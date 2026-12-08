@@ -24,6 +24,7 @@ Spec §5.9 sırasıyla:
 
 1. **Aç.** HTML dosyasını satırın "Açılış yolu"na göre açın. Sayfada "Equiset — Faz 0 prototipi" ve "sürüm 0.0.1" görünmelidir.
 2. **WASM hazır.** "WASM: hazır" yazısını bekleyin. "WASM: hata (...)" görürseniz kod ve fare üzerine gelince çıkan ayrıntıyı Notlar'a yazın.
+- **WebKit'te (Linux, Playwright) indirme adındaki boşluklar `_` olur.** WebKitGTK `suggestedFilename` içinde boşlukları alt çizgiye çevirir; e2e testi webkit için iki yanı da NFC'ye ve `_`'ye normalleştirir (uygulamanın ürettiği ad `indirmeAdi` birim testinde birebir sabitlenir). Gerçek Safari'de indirilen dosya adı, el ile Safari satırında kontrol edilmelidir.
 3. **Dosya seç.** `ornek-kucuk.xlsx` dosyasını seçin. Dosya seçme düğmesi WASM hazır olmadan kapalıdır.
 4. **Tablo.** Sayfa başlığı (ad, satır × sütun) ve önizleme tablosu görünmelidir. Türkçe karakterler doğru görünmelidir.
 5. **İndir.** "Yeni Excel'i indir" düğmesine basın. `equiset-onizleme-ornek-kucuk.xlsx` (ya da tarayıcının önerdiği ad) inmelidir. Dosya adındaki Türkçe karakterleri Notlar'a yazın.

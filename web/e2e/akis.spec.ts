@@ -82,7 +82,7 @@ test('ilk sayfası boş dosya iki sayfayı gösterir ve dışa aktarılır', asy
   expect(dl.suggestedFilename()).toBe('equiset-onizleme-cok-sayfali.xlsx');
 });
 
-test('Türkçe ve boşluklu dosya adı indirme adında korunur', async ({ page }) => {
+test('Türkçe ve boşluklu dosya adı indirme adında korunur', async ({ page }, info) => {
   await hazirAc(page);
   const { readFileSync } = await import('node:fs');
   await page.getByTestId('dosya-girdi').setInputFiles({
@@ -95,8 +95,16 @@ test('Türkçe ve boşluklu dosya adı indirme adında korunur', async ({ page }
     page.waitForEvent('download'),
     page.getByTestId('indir-dugmesi').click(),
   ]);
-  // WebKit/macOS dosya adını Unicode NFD'ye çevirebilir; karşılaştırma NFC üzerinden yapılır.
-  expect(dl.suggestedFilename().normalize('NFC')).toBe('equiset-onizleme-Öğrenci listesi ş.xlsx'.normalize('NFC'));
+  const beklenen = 'equiset-onizleme-Öğrenci listesi ş.xlsx';
+  const alinan = dl.suggestedFilename();
+  if (info.project.name === 'webkit') {
+    // WebKit: macOS adı NFD yapar, WebKitGTK/Linux boşlukları '_' yapar; iki yanı da
+    // normalleştiririz, Türkçe karakterler yine birebir denetlenir. Uygulama adı unit testte sabit.
+    const norm = (t: string) => t.normalize('NFC').replaceAll(' ', '_');
+    expect(norm(alinan)).toBe(norm(beklenen));
+  } else {
+    expect(alinan).toBe(beklenen);
+  }
 });
 
 test('ikinci dosya ilk dosyanın tablosunu değiştirir', async ({ page }) => {

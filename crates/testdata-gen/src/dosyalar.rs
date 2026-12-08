@@ -1,0 +1,361 @@
+//! 11 test dosyasının tanımları ve yazıcıları.
+
+use std::error::Error;
+use std::path::Path;
+
+use rand_chacha::ChaCha8Rng;
+use rand_chacha::rand_core::{Rng, SeedableRng};
+use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet};
+
+use crate::TOHUM;
+
+type Sonuc<T = ()> = Result<T, Box<dyn Error>>;
+type Yazici = fn(&mut Workbook, &mut ChaCha8Rng, &[&'static str]) -> Sonuc;
+
+pub struct Tanim {
+    pub ad: &'static str,
+    pub durum: &'static str,
+    pub basliklar: Vec<&'static str>,
+    yazici: Yazici,
+}
+
+const ORNEK: [&str; 6] = ["Kimlik", "Yaş", "Cinsiyet", "Öğrenim düzeyi", "İl", "Şube"];
+const CINSIYET: [&str; 2] = ["Kadın", "Erkek"];
+const OGRENIM: [&str; 4] = ["Lise", "Önlisans", "Lisans", "Yüksek lisans"];
+const IL: [&str; 6] = ["Ankara", "İzmir", "İstanbul", "Bursa", "Konya", "Trabzon"];
+const SUBE: [&str; 3] = ["A", "B", "C"];
+
+pub fn tanimlar() -> Vec<Tanim> {
+    fn t(
+        ad: &'static str,
+        durum: &'static str,
+        basliklar: Vec<&'static str>,
+        yazici: Yazici,
+    ) -> Tanim {
+        Tanim {
+            ad,
+            durum,
+            basliklar,
+            yazici,
+        }
+    }
+    let mut buyuk = vec!["Kimlik", "Ad"];
+    buyuk.extend([
+        "Yaş",
+        "Boy (cm)",
+        "Kilo (kg)",
+        "Puan 1",
+        "Puan 2",
+        "Puan 3",
+        "Puan 4",
+        "Puan 5",
+        "Puan 6",
+        "Cinsiyet",
+        "Öğrenim düzeyi",
+        "İl",
+        "Şube",
+    ]);
+    vec![
+        t(
+            "ornek-kucuk.xlsx",
+            "25 satır, temiz; prototipin ve e2e testinin girdisi; Türkçe başlıklar. Sayfa `Katılımcılar`, kimlikler K001–K025.",
+            ORNEK.to_vec(),
+            ornek_kucuk,
+        ),
+        t(
+            "turkce-basliklar.xlsx",
+            "ğ, ı, İ, ş, ç, ö, ü içeren başlıklar; başlıkta boşluk ve noktalama.",
+            vec![
+                "Kimlik",
+                "Yaş (yıl)",
+                "Öğrenim düzeyi",
+                "İlçe/İl",
+                "Çalışma şubesi",
+                "Ğ ı İ ş ç ö ü",
+            ],
+            turkce_basliklar,
+        ),
+        t(
+            "bos-satirlar.xlsx",
+            "Verinin arasına serpiştirilmiş (3. ve 8. veri satırından sonra) ve sonda (3 satır) boş satırlar.",
+            ORNEK.to_vec(),
+            bos_satirlar,
+        ),
+        t(
+            "metin-sayilar.xlsx",
+            "Metin olarak saklanmış sayılar (baştaki sıfır, \"12\" gibi). Sabit konum: sayfa 1, satır 2 (ilk veri satırı), sütun 2 (`Kod`) = metin `012`.",
+            vec!["Kimlik", "Kod", "Yaş", "Puan"],
+            metin_sayilar,
+        ),
+        t(
+            "ondalik-virgul.xlsx",
+            "\"3,5\" gibi metin değerler ile gerçek sayılar karışık (`Puan`, `Ağırlık`).",
+            vec!["Kimlik", "Puan", "Ağırlık"],
+            ondalik_virgul,
+        ),
+        t(
+            "birlesik-hucreler.xlsx",
+            "Başlıkta (`Ölçümler`, B1:C1) ve gövdede (`Şube`, 5'er satırlık gruplar) birleştirilmiş hücreler; 2. satır alt başlık.",
+            vec!["Kimlik", "Ölçümler", "", "Şube"],
+            birlesik_hucreler,
+        ),
+        t(
+            "sabit-ve-bos-sutun.xlsx",
+            "Tek değerli sütun (`Sabit değer`), tamamen boş sütun (`Boş sütun`), tek düzeyli kategorik (`Tek düzeyli kategori`).",
+            vec![
+                "Kimlik",
+                "Yaş",
+                "Sabit değer",
+                "Boş sütun",
+                "Tek düzeyli kategori",
+            ],
+            sabit_ve_bos,
+        ),
+        t(
+            "yinelenen-kimlik.xlsx",
+            "Aynı kimlik (`K007`) iki kez (7. ve 14. veri satırı).",
+            vec!["Kimlik", "Yaş", "Cinsiyet"],
+            yinelenen_kimlik,
+        ),
+        t(
+            "cok-duzeyli.xlsx",
+            "40 düzeyli kategorik sütun (`Meslek`), 120 veri satırı.",
+            vec!["Kimlik", "Yaş", "Meslek"],
+            cok_duzeyli,
+        ),
+        t(
+            "cok-sayfali.xlsx",
+            "Birden çok sayfa; ilk sayfa (`Boş`) hiç hücre içermez, ikinci sayfa (`Veri`) 10 veri satırlı.",
+            vec![],
+            cok_sayfali,
+        ),
+        t(
+            "buyuk-1000.xlsx",
+            "1.000 veri satırı × 15 sütun (Faz 1 performans ölçümü için).",
+            buyuk,
+            buyuk_1000,
+        ),
+    ]
+}
+
+pub fn yaz(t: &Tanim, sira: u64, yol: &Path) -> Sonuc {
+    let mut wb = Workbook::new();
+    let tarih = ExcelDateTime::from_ymd(2026, 1, 1)?.and_hms(0, 0, 0)?;
+    wb.set_properties(&DocProperties::new().set_creation_datetime(&tarih));
+    let mut rng = ChaCha8Rng::seed_from_u64(TOHUM ^ sira);
+    (t.yazici)(&mut wb, &mut rng, &t.basliklar)?;
+    wb.save(yol)?;
+    Ok(())
+}
+
+pub fn readme(tanimlar: &[Tanim]) -> String {
+    let mut s = String::from("# Sentetik test verisi\n\n");
+    s.push_str(
+        "Bu dosyalar `cargo run -p equiset-testdata-gen` ile üretilir; elle düzenlemeyin.\n\n",
+    );
+    s.push_str("Veriler sentetiktir; adlar \"Katılımcı 001\" biçimindedir, gerçek katılımcı verisi yoktur.\n\n");
+    s.push_str("| Dosya | Sınadığı durum |\n| --- | --- |\n");
+    for t in tanimlar {
+        s.push_str(&format!("| `{}` | {} |\n", t.ad, t.durum));
+    }
+    s
+}
+
+fn sec(rng: &mut ChaCha8Rng, n: usize) -> usize {
+    rng.next_u32() as usize % n
+}
+
+fn baslik(ws: &mut Worksheet, satir: u32, b: &[&str]) -> Sonuc {
+    for (c, h) in b.iter().enumerate() {
+        ws.write_string(satir, c as u16, *h)?;
+    }
+    Ok(())
+}
+
+fn kimlik(i: usize) -> String {
+    format!("K{i:03}")
+}
+
+/// ORNEK biçiminde bir veri satırı (6 sütun).
+fn ornek_satir(ws: &mut Worksheet, rng: &mut ChaCha8Rng, r: u32, kim: &str) -> Sonuc {
+    ws.write_string(r, 0, kim)?;
+    ws.write_number(r, 1, (18 + sec(rng, 48)) as f64)?;
+    ws.write_string(r, 2, CINSIYET[sec(rng, 2)])?;
+    ws.write_string(r, 3, OGRENIM[sec(rng, 4)])?;
+    ws.write_string(r, 4, IL[sec(rng, 6)])?;
+    ws.write_string(r, 5, SUBE[sec(rng, 3)])?;
+    Ok(())
+}
+
+fn ornek_kucuk(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    ws.set_name("Katılımcılar")?;
+    baslik(ws, 0, b)?;
+    for i in 1..=25 {
+        ornek_satir(ws, rng, i as u32, &kimlik(i))?;
+    }
+    Ok(())
+}
+
+fn turkce_basliklar(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    baslik(ws, 0, b)?;
+    for i in 1..=10 {
+        let r = i as u32;
+        ws.write_string(r, 0, kimlik(i))?;
+        ws.write_number(r, 1, (18 + sec(rng, 48)) as f64)?;
+        ws.write_string(r, 2, OGRENIM[sec(rng, 4)])?;
+        ws.write_string(r, 3, IL[sec(rng, 6)])?;
+        ws.write_string(r, 4, SUBE[sec(rng, 3)])?;
+        ws.write_number(r, 5, sec(rng, 100) as f64)?;
+    }
+    Ok(())
+}
+
+fn bos_satirlar(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    // Boş satırların dosyada gerçekten bulunması için biçimli boş hücre yazılır.
+    let bos = Format::new().set_font_size(12);
+    baslik(ws, 0, b)?;
+    let mut r = 1u32;
+    for i in 1..=12 {
+        ornek_satir(ws, rng, r, &kimlik(i))?;
+        r += 1;
+        if i == 3 || i == 8 {
+            for c in 0..6 {
+                ws.write_blank(r, c, &bos)?;
+            }
+            r += 1;
+        }
+    }
+    for _ in 0..3 {
+        for c in 0..6 {
+            ws.write_blank(r, c, &bos)?;
+        }
+        r += 1;
+    }
+    Ok(())
+}
+
+fn metin_sayilar(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    baslik(ws, 0, b)?;
+    let kodlar = ["012", "007", "100", "045", "003"];
+    for i in 1..=15 {
+        let r = i as u32;
+        ws.write_string(r, 0, kimlik(i))?;
+        ws.write_string(r, 1, kodlar[(i - 1) % kodlar.len()])?; // satır 2: "012"
+        ws.write_string(r, 2, (18 + sec(rng, 48)).to_string())?; // "12" gibi metin
+        ws.write_number(r, 3, sec(rng, 100) as f64)?;
+    }
+    Ok(())
+}
+
+fn ondalik_virgul(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    baslik(ws, 0, b)?;
+    for i in 1..=20 {
+        let r = i as u32;
+        ws.write_string(r, 0, kimlik(i))?;
+        for c in 1..=2u16 {
+            let onda = sec(rng, 1000) as f64 / 10.0;
+            if sec(rng, 2) == 0 {
+                ws.write_string(r, c, format!("{onda:.1}").replace('.', ","))?;
+            } else {
+                ws.write_number(r, c, onda)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn birlesik_hucreler(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    let f = Format::new();
+    ws.write_string(0, 0, b[0])?;
+    ws.merge_range(0, 1, 0, 2, b[1], &f)?;
+    ws.write_string(0, 3, b[3])?;
+    ws.write_string(1, 1, "Ön test")?;
+    ws.write_string(1, 2, "Son test")?;
+    for (g, sube) in SUBE.iter().enumerate() {
+        let ilk = 2 + g as u32 * 5;
+        for k in 0..5usize {
+            let r = ilk + k as u32;
+            ws.write_string(r, 0, kimlik(g * 5 + k + 1))?;
+            ws.write_number(r, 1, sec(rng, 100) as f64)?;
+            ws.write_number(r, 2, sec(rng, 100) as f64)?;
+        }
+        ws.merge_range(ilk, 3, ilk + 4, 3, sube, &f)?;
+    }
+    Ok(())
+}
+
+fn sabit_ve_bos(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    baslik(ws, 0, b)?;
+    for i in 1..=15 {
+        let r = i as u32;
+        ws.write_string(r, 0, kimlik(i))?;
+        ws.write_number(r, 1, (18 + sec(rng, 48)) as f64)?;
+        ws.write_number(r, 2, 5.0)?;
+        ws.write_string(r, 4, "Tek")?;
+    }
+    Ok(())
+}
+
+fn yinelenen_kimlik(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    baslik(ws, 0, b)?;
+    for i in 1..=15 {
+        let r = i as u32;
+        let kim = if i == 14 { kimlik(7) } else { kimlik(i) };
+        ws.write_string(r, 0, kim)?;
+        ws.write_number(r, 1, (18 + sec(rng, 48)) as f64)?;
+        ws.write_string(r, 2, CINSIYET[sec(rng, 2)])?;
+    }
+    Ok(())
+}
+
+fn cok_duzeyli(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    baslik(ws, 0, b)?;
+    for i in 1..=120 {
+        let r = i as u32;
+        ws.write_string(r, 0, kimlik(i))?;
+        ws.write_number(r, 1, (18 + sec(rng, 48)) as f64)?;
+        ws.write_string(r, 2, format!("Düzey {:02}", (i - 1) % 40 + 1))?;
+    }
+    Ok(())
+}
+
+fn cok_sayfali(wb: &mut Workbook, rng: &mut ChaCha8Rng, _b: &[&str]) -> Sonuc {
+    wb.add_worksheet().set_name("Boş")?;
+    let ws = wb.add_worksheet();
+    ws.set_name("Veri")?;
+    baslik(ws, 0, &ORNEK)?;
+    for i in 1..=10 {
+        ornek_satir(ws, rng, i as u32, &kimlik(i))?;
+    }
+    Ok(())
+}
+
+fn buyuk_1000(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    baslik(ws, 0, b)?;
+    for i in 1..=1000usize {
+        let r = i as u32;
+        ws.write_string(r, 0, format!("K{i:04}"))?;
+        ws.write_string(r, 1, format!("Katılımcı {i:04}"))?;
+        ws.write_number(r, 2, (18 + sec(rng, 48)) as f64)?;
+        ws.write_number(r, 3, (150 + sec(rng, 50)) as f64)?;
+        ws.write_number(r, 4, (45 + sec(rng, 70)) as f64)?;
+        for c in 5..=10u16 {
+            ws.write_number(r, c, sec(rng, 10000) as f64 / 100.0)?;
+        }
+        ws.write_string(r, 11, CINSIYET[sec(rng, 2)])?;
+        ws.write_string(r, 12, OGRENIM[sec(rng, 4)])?;
+        ws.write_string(r, 13, IL[sec(rng, 6)])?;
+        ws.write_string(r, 14, SUBE[sec(rng, 3)])?;
+    }
+    Ok(())
+}

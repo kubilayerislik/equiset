@@ -1,0 +1,19 @@
+# Sentetik test verisi
+
+Bu dosyalar `cargo run -p equiset-testdata-gen` ile üretilir; elle düzenlemeyin.
+
+Veriler sentetiktir; adlar "Katılımcı 001" biçimindedir, gerçek katılımcı verisi yoktur.
+
+| Dosya | Sınadığı durum |
+| --- | --- |
+| `ornek-kucuk.xlsx` | 25 satır, temiz; prototipin ve e2e testinin girdisi; Türkçe başlıklar. Sayfa `Katılımcılar`, kimlikler K001–K025. |
+| `turkce-basliklar.xlsx` | ğ, ı, İ, ş, ç, ö, ü içeren başlıklar; başlıkta boşluk ve noktalama. |
+| `bos-satirlar.xlsx` | Verinin arasına serpiştirilmiş (3. ve 8. veri satırından sonra) ve sonda (3 satır) boş satırlar. |
+| `metin-sayilar.xlsx` | Metin olarak saklanmış sayılar (baştaki sıfır, "12" gibi). Sabit konum: sayfa 1, satır 2 (ilk veri satırı), sütun 2 (`Kod`) = metin `012`. |
+| `ondalik-virgul.xlsx` | "3,5" gibi metin değerler ile gerçek sayılar karışık (`Puan`, `Ağırlık`). |
+| `birlesik-hucreler.xlsx` | Başlıkta (`Ölçümler`, B1:C1) ve gövdede (`Şube`, 5'er satırlık gruplar) birleştirilmiş hücreler; 2. satır alt başlık. |
+| `sabit-ve-bos-sutun.xlsx` | Tek değerli sütun (`Sabit değer`), tamamen boş sütun (`Boş sütun`), tek düzeyli kategorik (`Tek düzeyli kategori`). |
+| `yinelenen-kimlik.xlsx` | Aynı kimlik (`K007`) iki kez (7. ve 14. veri satırı). |
+| `cok-duzeyli.xlsx` | 40 düzeyli kategorik sütun (`Meslek`), 120 veri satırı. |
+| `cok-sayfali.xlsx` | Birden çok sayfa; ilk sayfa (`Boş`) hiç hücre içermez, ikinci sayfa (`Veri`) 10 veri satırlı. |
+| `buyuk-1000.xlsx` | 1.000 veri satırı × 15 sütun (Faz 1 performans ölçümü için). |

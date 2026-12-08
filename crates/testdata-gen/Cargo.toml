@@ -1,0 +1,12 @@
+[package]
+name = "equiset-testdata-gen"
+version = "0.0.1"
+edition.workspace = true
+publish = false
+
+[dependencies]
+rust_xlsxwriter.workspace = true
+rand_chacha.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

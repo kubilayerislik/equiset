@@ -1,5 +1,13 @@
 //! Equiset çekirdeği: saf Rust, ağ ve dosya erişimi yok.
 
+pub mod cell;
+pub mod error;
+pub mod io;
+
+pub use cell::{Cell, SheetInfo, WorkbookInfo};
+pub use error::CoreError;
+pub use io::{PREVIEW_ROWS, inspect};
+
 /// Çekirdek sürümü (Cargo paket sürümü).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 

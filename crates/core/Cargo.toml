@@ -4,3 +4,9 @@ version = "0.0.1"
 edition.workspace = true
 
 [dependencies]
+calamine.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+equiset-testdata-gen = { path = "../testdata-gen" }

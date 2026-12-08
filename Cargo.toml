@@ -9,6 +9,9 @@ edition = "2024"
 rust_xlsxwriter = "0.105.0"
 rand_chacha = { version = "0.10.0", default-features = false }
 tempfile = "3.27.0"
+calamine = { version = "0.40.0", default-features = false }
+serde = { version = "1.0.229", features = ["derive"] }
+thiserror = "2.0.21"
 
 [profile.release]
 opt-level = "z"

@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { CellView, InspectResult } from './generated/wasm-pkg/equiset_wasm';
+import { hataMetni } from './hatalar';
+import { indir, indirmeAdi } from './indir';
 import { WasmIstemcisi, type WasmIstemciHatasi } from './wasm-client';
 import { modulAktarimiDene, type ModulDeneyiSonucu } from './modul-deneyi';
 
@@ -37,8 +40,30 @@ function deneyMetni(d: ModulDeneyiSonucu | null): string {
     : `Modül aktarımı (deney): desteklenmiyor (${d.hata})`;
 }
 
+const SIMGELER: Record<CellView['tur'], [string, string]> = {
+  Empty: ['∅', 'boş'],
+  String: ['Aa', 'metin'],
+  Float: ['#', 'ondalıklı sayı'],
+  Int: ['#', 'tam sayı'],
+  Bool: ['◐', 'mantıksal'],
+  DateTime: ['📅', 'tarih'],
+  DateTimeIso: ['📅', 'tarih'],
+  DurationIso: ['⏱', 'süre'],
+  Error: ['⚠', 'hata'],
+};
+
+function hucreMetni(h: CellView): string {
+  return h.tur === 'Empty' ? '' : String(h.deger);
+}
+
+type Dosya = { ad: string; tampon: ArrayBuffer; sonuc: InspectResult };
+
 export function App() {
   const [wasm, setWasm] = useState<WasmDurumu>({ tur: 'yukleniyor' });
+  const [dosya, setDosya] = useState<Dosya | null>(null);
+  const [hata, setHata] = useState<string | null>(null);
+  const [mesgul, setMesgul] = useState(false);
+  const sira = useRef(0);
   const [deney, setDeney] = useState<ModulDeneyiSonucu | null>(null);
 
   useEffect(() => {
@@ -65,6 +90,41 @@ export function App() {
     };
   }, []);
 
+  async function dosyaSecildi(e: React.ChangeEvent<HTMLInputElement>) {
+    const girdi = e.currentTarget;
+    const secilen = girdi.files?.[0];
+    girdi.value = '';
+    if (!secilen || wasm.tur !== 'hazir') return;
+    const no = ++sira.current;
+    setDosya(null);
+    setHata(null);
+    setMesgul(true);
+    try {
+      const tampon = await secilen.arrayBuffer();
+      const sonuc = await wasm.istemci.incele(tampon.slice(0));
+      if (no === sira.current) setDosya({ ad: secilen.name, tampon, sonuc });
+    } catch (h) {
+      const { kod, ayrinti } = hataNesnesi(h);
+      if (no === sira.current) setHata(hataMetni(kod, ayrinti));
+    } finally {
+      if (no === sira.current) setMesgul(false);
+    }
+  }
+
+  async function indirTikla() {
+    if (!dosya || wasm.tur !== 'hazir') return;
+    setHata(null);
+    try {
+      const baytlar = await wasm.istemci.disaAktar(dosya.tampon.slice(0), dosya.ad, Date.now());
+      indir(baytlar, indirmeAdi(dosya.ad));
+    } catch (h) {
+      const { kod, ayrinti } = hataNesnesi(h);
+      setHata(hataMetni(kod, ayrinti));
+    }
+  }
+
+  const tabloSayfasi = dosya?.sonuc.sheets.find((s) => s.preview.length > 0);
+
   return (
     <main>
       <header>
@@ -77,6 +137,58 @@ export function App() {
         </span>
         {'   '}
         <span data-testid="modul-deneyi">{deneyMetni(deney)}</span>
+      </p>
+      <p>
+        <input
+          type="file"
+          data-testid="dosya-girdi"
+          accept=".xlsx,.xls,.xlsb,.ods"
+          disabled={wasm.tur !== 'hazir'}
+          onChange={dosyaSecildi}
+        />
+        {dosya && <span> {dosya.ad}</span>}
+      </p>
+      <div data-testid="hata-alani" role="alert" hidden={hata === null}>
+        {hata}
+      </div>
+      {dosya?.sonuc.sheets.map((s, i) => (
+        <h2 key={i} data-testid="sayfa-baslik">
+          Sayfa: {s.name} ({s.rows} satır × {s.cols} sütun)
+        </h2>
+      ))}
+      {tabloSayfasi && (
+        <table data-testid="tablo">
+          <thead>
+            <tr>
+              {tabloSayfasi.preview[0].map((h, i) => (
+                <th key={i}>{hucreMetni(h)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {tabloSayfasi.preview.slice(1).map((satir, r) => (
+              <tr key={r}>
+                {satir.map((h, c) => (
+                  <td key={c}>
+                    <span title={SIMGELER[h.tur][1]} aria-label={SIMGELER[h.tur][1]}>
+                      {SIMGELER[h.tur][0]}
+                    </span>{' '}
+                    {hucreMetni(h)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p>
+        <button
+          data-testid="indir-dugmesi"
+          disabled={!dosya || mesgul}
+          onClick={indirTikla}
+        >
+          Yeni Excel'i indir
+        </button>
       </p>
     </main>
   );

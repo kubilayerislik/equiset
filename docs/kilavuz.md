@@ -70,11 +70,13 @@ M ≥ 0'dır; gruplar ortalamalarda tam eşitse M = 0 olur.
 
 ### 2.4 M'nin dağılımı ve eşik a
 
-Rastgele atamada, örneklem yeterince büyük ve grup ortalamaları yaklaşık normal dağılıyorsa M yaklaşık olarak K serbestlik dereceli ki-kare dağılımına, χ²(K), uyar (Morgan ve Rubin, 2012). Kabul eşiği a, bu dağılımın p_a yüzdeliğidir:
+Tabakalamasız tam rastgele atamada, örneklem yeterince büyük ve grup ortalamaları yaklaşık normal dağılıyorsa M yaklaşık olarak K serbestlik dereceli ki-kare dağılımına, χ²(K), uyar (Morgan ve Rubin, 2012). Kabul eşiği a, bu dağılımın p_a yüzdeliğidir:
 
     a = χ²(K) dağılımının p_a yüzdeliği,  yani  P(χ²(K) ≤ a) = p_a
 
 Bir çekim M ≤ a ise kabul edilir, değilse yeni bir çekim yapılır.
+
+**Açık soru (proje sahibiyle karara bağlanacak):** Tabakalama yapıldığında tabaka değişkenleriyle ilişkili sütunlardaki ortalama farkları tam rastgele atamadakinden daha az yayılır; S ise tabakalamayı hesaba katmaz. Bu yüzden tabakalı çekimlerde M'nin dağılımı χ²(K)'nin biraz solunda kalabilir ve gerçek kabul oranı p_a'dan bir miktar yüksek olabilir. Bu kılavuzdaki ortalama çekim sayıları ve kabul olasılıkları planda belirlenen değerlerdir; tabakalı durumdaki farkın nasıl ele alınacağı henüz kararlaştırılmamıştır.
 
 ### 2.5 Kabul olasılığı p_a
 
@@ -141,7 +143,7 @@ Yeniden rastgelelemede "aynı mekanizma", aynı tabakalar ve aynı a eşiğiyle 
 
     p = (1 + #{ |τ_b| ≥ |τ̂| }) / (1 + B)
 
-olarak hesaplar; τ̂ gözlenen ortalama farkı, τ_b ise b. atamadaki farktır. Bu test atama sürecini birebir taklit ettiği için yeniden rastgelelemede de geçerlidir (Morgan ve Rubin, 2012). Güven aralığı, testin tersine çevrilmesiyle bulunur. Analiz modu Faz 1'den sonra ayrıca belgelenecektir.
+olarak hesaplar; τ̂ gözlenen ortalama farkı, τ_b ise b. atamadaki farktır. Bu test atama sürecini birebir taklit ettiği için yeniden rastgelelemede de geçerlidir (Morgan ve Rubin, 2012). %95 güven aralığı, sabit toplamsal etki varsayımıyla (etkinin her katılımcıda aynı τ0 olduğu varsayımı) testin tersine çevrilmesiyle bulunur. Analiz modu Faz 1'den sonra ayrıca belgelenecektir.
 
 ---
 
@@ -169,7 +171,9 @@ p_a küçüldükçe kabul edilen atama daha dengeli olur, ama hem atama hem anal
 | 20 | %53,6 | %64,0 | %73,8 |
 | 30 | %45,5 | %55,2 | %64,8 |
 
-(Değerler 100 · (1 − v_a) formülünden hesaplanmıştır.) Örneğin K = 15 iken 0,05'ten 0,01'e geçmek çekim sayısını 5 kat artırıp yaklaşık 11 puanlık ek azalma getirir; 0,01'den 0,001'e geçmek çekim sayısını 10 kat artırıp yaklaşık 9,5 puan getirir. Tablo ayrıca K büyüdükçe aynı p_a'nın daha az denge sağladığını gösterir; gereksiz değişkenleri ve nadir düzeyleri ölçütten çıkarmak bu yüzden de yararlıdır.
+(Değerler 100 · (1 − v_a) formülünden hesaplanmıştır.) Örneğin K = 15 iken 0,05'ten 0,01'e geçmek çekim sayısını 5 kat artırıp yaklaşık 11 puanlık ek azalma getirir; 0,01'den 0,001'e geçmek çekim sayısını 10 kat artırıp yaklaşık 9,5 puan getirir. Tablo ayrıca K büyüdükçe aynı p_a'nın her değişkende daha az denge sağladığını gösterir (Morgan ve Rubin, 2012).
+
+> **Öneri — gözden geçirilecek:** K ile denge arasındaki bu ödünleşim nedeniyle, sonucu öngörmesi beklenmeyen değişkenleri ölçüte koymamak ve nadir düzeyleri birleştirmek, sonucu öngören değişkenlerde dengeyi artırır. Sonucu öngören bir değişkeni ölçütten çıkarmak ise o değişkenin sağladığı R² kazancını kaybettirir (etki tahminindeki varyans azalması 100 · (1 − v_a) · R² olduğu için; Morgan ve Rubin, 2012). Hangi değişkenlerin sonucu öngördüğü önceki çalışmalara ya da kurama dayanarak, atamadan önce belirlenmelidir.
 
 Atama aşamasında süre genellikle sorun değildir: 1.000 katılımcı ve 15 değişkenle atama birkaç saniyede biter. Asıl yük analizdedir: p_a = 0,001 ile analiz 2 milyon çekim gerektirir ve saniyelerden dakikalara uzayabilir (ilerleme çubuğu ve iptal düğmesi vardır; B düşürülebilir).
 
@@ -179,7 +183,7 @@ p_a tasarımın parçasıdır: kabul edilebilir atamalar kümesini o belirler. R
 
 ### 3.4 Varsayılan neden 0,01?
 
-> **Öneri — gözden geçirilecek:** 0,01, denge kazancının büyük kısmını makul bir hesap yüküyle sağlayan orta noktadır. Morgan ve Rubin'in (2012) varyans azalması formülüne göre (3.2'deki tablo) 0,01, 0,001'in sağladığı azalmanın tipik K değerlerinde büyük kısmını sağlar; 0,001 ise ek birkaç puan için atama ve analiz yükünü 10 kat artırır (B = 2.000 için 200.000 yerine 2.000.000 çekim). Li, Ding ve Rubin (2018) de yeniden rastgelelemenin kazancını p_a'nın işlevi olarak asimptotik olarak inceler ve p_a küçüldükçe ek kazancın azaldığını gösterir. Öneri: K küçükse (yaklaşık 10'un altında) ya da analizde uzun hesap kabul edilemiyorsa 0,05; denge değişkenlerinin sonucu güçlü biçimde öngördüğü ve analiz süresinin sorun olmadığı çalışmalarda 0,001; diğer durumlarda 0,01. Seçim her durumda çalıştırmadan önce yapılır ve gerekçesi ön kayda yazılır (bkz. 5.2). K sınırları kaynakta yoktur; bunlar yazarın önerisidir.
+> **Öneri — gözden geçirilecek:** 0,01, denge kazancının büyük kısmını makul bir hesap yüküyle sağlayan orta noktadır. Morgan ve Rubin'in (2012) varyans azalması formülüne göre (3.2'deki tablo) 0,01, 0,001'in sağladığı azalmanın tipik K değerlerinde büyük kısmını sağlar; 0,001 ise yaklaşık 5–10 puanlık ek azalma için atama ve analiz yükünü 10 kat artırır (B = 2.000 için 200.000 yerine 2.000.000 çekim). Li, Ding ve Rubin (2018) de yeniden rastgelelemenin kazancını p_a'nın işlevi olarak asimptotik olarak inceler ve p_a küçüldükçe ek kazancın azaldığını gösterir. Öneri: K küçükse (yaklaşık 10'un altında) ya da analizde uzun hesap kabul edilemiyorsa 0,05; denge değişkenlerinin sonucu güçlü biçimde öngördüğü ve analiz süresinin sorun olmadığı çalışmalarda 0,001; diğer durumlarda 0,01. Seçim her durumda çalıştırmadan önce yapılır ve gerekçesi ön kayda yazılır (bkz. 5.2). K sınırları kaynakta yoktur; bunlar yazarın önerisidir.
 
 ---
 
@@ -196,7 +200,7 @@ Denge değişkenlerinde eksik değer varsa kullanıcı her atamada iki yöntemde
 
 **Genellenebilirlik açısından sonuç.** Deney örneklemi başlangıçtaki listenin tamamıdır; sonuçlar bu listeye genellenebilir. Ortalama atama yalnızca atamayı dengelemek için yapılan bir hesap aracıdır; katılımcının gerçek değeri hakkında bir tahmin olarak raporlanmamalıdır.
 
-**Neden geçerli?** Rastgele bir deneyde atamadan önceki değişkenler tasarım gereği gruptan bağımsızdır. Bu yüzden eksik temel değişkenler için ortalama atama ya da eksik göstergesi kullanmak, gözlemsel çalışmaların aksine, etki tahminini yanlı kılmaz (White ve Thompson, 2005; Groenwold ve ark., 2012). Bu kaynaklar yöntemi analiz aşamasında (kovaryat ayarında) inceler; aynı bağımsızlık gerekçesi atama aşamasında da geçerlidir.
+**Neden geçerli?** Yeniden rastgeleleme, atamadan önceki değişkenler üzerine kurulan ve çalıştırmadan önce sabitlenen her denge ölçütüyle geçerli kalır; analiz aynı ölçütü hesaba kattığı sürece (bkz. 2.11) çıkarım doğrudur (Morgan ve Rubin, 2012). Eksik değerlerin nasıl kodlandığı ölçütün bir parçasıdır: geçerliliği değil, yalnızca ne kadar denge kazanıldığını etkiler. Analiz aşamasında da rastgele deneylerde eksik temel değişkenler için ortalama atama ve eksik göstergesi, gözlemsel çalışmaların aksine, etki tahminini yanlı kılmayan yöntemler olarak önerilir (White ve Thompson, 2005; Groenwold ve ark., 2012).
 
 ### 4.2 Eksik satırları dışarıda bırakma
 
@@ -223,7 +227,9 @@ Gerekçe şudur. Yeniden rastgelelemenin geçerliliği, kabul ölçütünün ça
 1. **Seçim yanlılığı.** Araştırmacının beğenisi, katılımcılar hakkındaki bilgisine dayanabilir: örneğin belirli kişilerin deney grubunda olmasını istemek. Bu, rastgele atamanın önlemeye çalıştığı yanlılığın ta kendisidir; atamanın önceden kestirilememesi ve araştırmacının etkisinden korunması bu yüzden önemlidir (Schulz ve Grimes, 2002).
 2. **Geçersiz çıkarım.** Randomizasyon testi atamanın yalnızca M ≤ a ölçütüyle seçildiğini varsayar. Ek, yazılı olmayan bir ölçüt devreye girerse gerçek atama dağılımı bilinmez; analiz modundaki p-değeri ve güven aralığı artık doğru değildir.
 
-Denge raporunda |SMD| ≥ 0,1 ile işaretlenmiş bir değişken görmek de yeniden çalıştırma gerekçesi değildir: SMD bir kabul ölçütü değildir. Bir değişkende daha sıkı denge isteniyorsa bu çalıştırmadan önce düşünülmelidir (örneğin o değişkeni tabaka yapmak ya da daha küçük p_a seçmek).
+Denge raporunda |SMD| ≥ 0,1 ile işaretlenmiş bir değişken görmek de yeniden çalıştırma gerekçesi değildir: SMD bir kabul ölçütü değildir. Bir değişkende daha sıkı denge isteniyorsa bu çalıştırmadan önce düşünülmelidir.
+
+> **Öneri — gözden geçirilecek:** Belirli bir değişkende daha sıkı denge isteniyorsa, çalıştırmadan önce o değişken (kategorikse) tabaka yapılabilir ya da daha küçük bir p_a seçilebilir. Tabakalama tabaka değişkeninde dengeyi kesin olarak sağlar (bkz. 2.6); daha küçük p_a bütün değişkenlerde dengeyi artırır (bkz. 3.2). Bu karar da ön kayda yazılır (bkz. 5.2). Kaynak eklenecek.
 
 ### 5.2 Ayarları çalıştırmadan önce sabitleyin
 
@@ -233,7 +239,7 @@ Denge raporunda |SMD| ≥ 0,1 ile işaretlenmiş bir değişken görmek de yenid
 
 ### 5.3 Parametreler sayfasındaki kayıt
 
-Her çalıştırmanın tohumu ve çalıştırma zamanı Parametreler sayfasına yazılır; seçilen p_a ve eksik veri yöntemi de oradadır. Böylece hangi atamanın ne zaman, hangi ayarlarla üretildiği sonradan denetlenebilir. Sonuç dosyası değiştirilmeden saklanmalıdır.
+Her çalıştırmanın tohumu ve çalıştırma zamanı Parametreler sayfasına yazılır; seçilen p_a ve eksik veri yöntemi de oradadır. Böylece hangi atamanın ne zaman, hangi ayarlarla üretildiği sonradan denetlenebilir. Özgün sonuç dosyasının bir kopyası değiştirilmeden saklanmalıdır (analiz modu için sonuç sütunu başka bir kopyaya eklenir).
 
 ### 5.4 Hata yapıldığında
 

@@ -55,7 +55,7 @@ docs/kilavuz.md  docs/faz0-kontrol.md
 
 ---
 
-### Görev 1: Depo ve araç iskeleti
+### Task 1 (Görev 1): Depo ve araç iskeleti
 
 **Files:**
 - Create: `rust-toolchain.toml`, `Cargo.toml`, `.gitignore`, `.nvmrc`, `tools.env`, `package.json`, `pnpm-workspace.yaml`, `README.md`, `crates/core/Cargo.toml`, `crates/core/src/lib.rs`
@@ -88,7 +88,7 @@ git commit -m "chore: Cargo ve pnpm workspace iskeleti"
 
 ---
 
-### Görev 2: Sentetik test verisi üreteci
+### Task 2 (Görev 2): Sentetik test verisi üreteci
 
 **Files:**
 - Create: `crates/testdata-gen/Cargo.toml` (`publish = false`), `src/lib.rs`, `src/dosyalar.rs`, `src/main.rs`, `tests/belirlenimci.rs`
@@ -136,7 +136,7 @@ fn iki_uretim_bayt_bayt_ayni() {
 
 ---
 
-### Görev 3: core — okuma (`inspect`) ve hata tipi
+### Task 3 (Görev 3): core — okuma (`inspect`) ve hata tipi
 
 **Files:**
 - Create: `crates/core/src/error.rs`, `src/cell.rs`, `src/io/mod.rs`, `src/io/read.rs`, `tests/testdata.rs`
@@ -200,7 +200,7 @@ pub const PREVIEW_ROWS: usize = 20;
 
 ---
 
-### Görev 4: core — yazma (`export`)
+### Task 4 (Görev 4): core — yazma (`export`)
 
 **Files:**
 - Create: `crates/core/src/io/write.rs`
@@ -245,7 +245,7 @@ pub const SHEET_PARAMS: &str = "Parametreler";
 
 ---
 
-### Görev 5: WASM bağlaması ve derleme betiği
+### Task 5 (Görev 5): WASM bağlaması ve derleme betiği
 
 **Files:**
 - Create: `crates/wasm/Cargo.toml`, `crates/wasm/src/lib.rs`, `crates/wasm/src/types.rs`, `scripts/build-wasm.sh`, `scripts/embed-wasm.mjs`, `scripts/check-core-deps.sh`
@@ -286,7 +286,7 @@ pub const SHEET_PARAMS: &str = "Parametreler";
 
 ---
 
-### Görev 6: Web iskeleti — tek HTML, gömülü WASM, Worker el sıkışması
+### Task 6 (Görev 6): Web iskeleti — tek HTML, gömülü WASM, Worker el sıkışması
 
 **Files:**
 - Create: `web/package.json` (`@equiset/web`), `web/tsconfig.json`, `web/vite.config.ts`, `web/index.html`, `web/playwright.config.ts`, `web/src/main.tsx`, `web/src/App.tsx`, `web/src/protocol.ts`, `web/src/worker.ts`, `web/src/wasm-client.ts`, `web/src/modul-deneyi.ts`, `scripts/check-dist.mjs`, `web/e2e/yardimci.ts`, `web/e2e/baslangic.spec.ts`
@@ -362,7 +362,7 @@ Bir tarayıcı bu politikayla çalışmazsa en dar gevşetme yapılır ve gerek�
 
 ---
 
-### Görev 7: Prototip akışı — dosya oku, tablo göster, Excel indir
+### Task 7 (Görev 7): Prototip akışı — dosya oku, tablo göster, Excel indir
 
 **Files:**
 - Create: `web/src/hatalar.ts`, `web/src/indir.ts`, `web/e2e/akis.spec.ts`
@@ -434,7 +434,7 @@ test('ikinci dosya ilk dosyanın tablosunu değiştirir', async ({ page }) => {
 
 ---
 
-### Görev 8: CI iş akışı ve yerel CI betiği
+### Task 8 (Görev 8): CI iş akışı ve yerel CI betiği
 
 **Files:**
 - Create: `.github/workflows/ci.yml`, `scripts/ci-yerel.sh`
@@ -477,7 +477,7 @@ test('ikinci dosya ilk dosyanın tablosunu değiştirir', async ({ page }) => {
 
 ---
 
-### Görev 9: GitHub deposu ve ilk yeşil CI
+### Task 9 (Görev 9): GitHub deposu ve ilk yeşil CI
 
 **Files:** yok (dış eylem).
 
@@ -489,7 +489,7 @@ test('ikinci dosya ilk dosyanın tablosunu değiştirir', async ({ page }) => {
 
 ---
 
-### Görev 10: Elle kontrol listesi
+### Task 10 (Görev 10): Elle kontrol listesi
 
 **Files:**
 - Create: `docs/faz0-kontrol.md`
@@ -508,7 +508,7 @@ test('ikinci dosya ilk dosyanın tablosunu değiştirir', async ({ page }) => {
 
 ---
 
-### Görev 11: Kullanıcı kılavuzu taslağı
+### Task 11 (Görev 11): Kullanıcı kılavuzu taslağı
 
 **Files:**
 - Create: `docs/kilavuz.md`

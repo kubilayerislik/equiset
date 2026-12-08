@@ -130,3 +130,10 @@ fn ilk_satir_beklenen_basliklarla_eslesir() {
         assert_eq!(gercek, bekl, "{dosya}");
     }
 }
+
+#[test]
+fn yarim_xlsx_okunamadi_panik_yok() {
+    let b = oku("ornek-kucuk.xlsx");
+    let hata = inspect(&b[..b.len() / 2]).unwrap_err();
+    assert_eq!(hata.kod(), "OKUNAMADI");
+}

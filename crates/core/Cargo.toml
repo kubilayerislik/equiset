@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 calamine.workspace = true
+rust_xlsxwriter.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 

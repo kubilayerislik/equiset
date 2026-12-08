@@ -6,7 +6,7 @@ pub mod io;
 
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
 pub use error::CoreError;
-pub use io::{PREVIEW_ROWS, inspect};
+pub use io::{ExportMeta, PREVIEW_ROWS, SHEET_PARAMS, SHEET_PREVIEW, export, inspect};
 
 /// Çekirdek sürümü (Cargo paket sürümü).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

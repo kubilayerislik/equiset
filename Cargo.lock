@@ -130,6 +130,7 @@ version = "0.0.1"
 dependencies = [
  "calamine",
  "equiset-testdata-gen",
+ "rust_xlsxwriter",
  "serde",
  "thiserror",
 ]

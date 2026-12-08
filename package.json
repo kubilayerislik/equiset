@@ -3,6 +3,8 @@
   "private": true,
   "packageManager": "pnpm@12.28.0",
   "scripts": {
-    "wasm": "bash scripts/build-wasm.sh"
+    "wasm": "bash scripts/build-wasm.sh",
+    "build": "pnpm wasm && pnpm --filter @equiset/web build && node scripts/check-dist.mjs",
+    "test:e2e": "pnpm --filter @equiset/web exec playwright test"
   }
 }

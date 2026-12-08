@@ -1,0 +1,179 @@
+//! JS sınırındaki tipler: core tiplerinin tsify'lı aynaları.
+//! core'a tsify eklenmez; dönüşümler `From` ile yapılır.
+
+use serde::{Deserialize, Serialize};
+use tsify::Tsify;
+
+/// Ham hücre değeri; core `Cell` ile aynı biçim (`tur` / `deger`).
+#[derive(Debug, Clone, PartialEq, Tsify, Serialize, Deserialize)]
+#[serde(tag = "tur", content = "deger")]
+pub enum CellView {
+    Empty,
+    String(String),
+    Float(f64),
+    /// TS'te `number`; güvenli tamsayı aralığı dışı serileştirmede hata verir.
+    Int(i64),
+    Bool(bool),
+    DateTime(f64),
+    DateTimeIso(String),
+    DurationIso(String),
+    Error(String),
+}
+
+/// Bir sayfanın özeti.
+#[derive(Debug, Clone, PartialEq, Tsify, Serialize, Deserialize)]
+pub struct SheetView {
+    pub name: String,
+    pub rows: u32,
+    pub cols: u32,
+    pub preview: Vec<Vec<CellView>>,
+}
+
+/// `inspect` sonucu; core `WorkbookInfo` ile aynı şekil.
+#[derive(Debug, Clone, PartialEq, Tsify, Serialize, Deserialize)]
+pub struct InspectResult {
+    pub sheets: Vec<SheetView>,
+}
+
+/// JS'e atılan hata nesnesi.
+#[derive(Debug, Clone, PartialEq, Tsify, Serialize, Deserialize)]
+pub struct WasmHata {
+    pub kod: String,
+    pub ayrinti: String,
+}
+
+impl From<equiset_core::Cell> for CellView {
+    fn from(c: equiset_core::Cell) -> Self {
+        use equiset_core::Cell;
+        match c {
+            Cell::Empty => CellView::Empty,
+            Cell::String(s) => CellView::String(s),
+            Cell::Float(f) => CellView::Float(f),
+            Cell::Int(i) => CellView::Int(i),
+            Cell::Bool(b) => CellView::Bool(b),
+            Cell::DateTime(f) => CellView::DateTime(f),
+            Cell::DateTimeIso(s) => CellView::DateTimeIso(s),
+            Cell::DurationIso(s) => CellView::DurationIso(s),
+            Cell::Error(s) => CellView::Error(s),
+        }
+    }
+}
+
+impl From<equiset_core::SheetInfo> for SheetView {
+    fn from(s: equiset_core::SheetInfo) -> Self {
+        SheetView {
+            name: s.name,
+            rows: s.rows,
+            cols: s.cols,
+            preview: s
+                .preview
+                .into_iter()
+                .map(|row| row.into_iter().map(CellView::from).collect())
+                .collect(),
+        }
+    }
+}
+
+impl From<equiset_core::WorkbookInfo> for InspectResult {
+    fn from(w: equiset_core::WorkbookInfo) -> Self {
+        InspectResult {
+            sheets: w.sheets.into_iter().map(SheetView::from).collect(),
+        }
+    }
+}
+
+impl From<&equiset_core::CoreError> for WasmHata {
+    fn from(e: &equiset_core::CoreError) -> Self {
+        WasmHata {
+            kod: e.kod().into(),
+            ayrinti: e.to_string(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use equiset_core::{Cell, CoreError, SheetInfo, WorkbookInfo};
+
+    #[test]
+    fn hucre_donusumu_tum_varyantlar() {
+        let cases = [
+            (Cell::Empty, CellView::Empty),
+            (Cell::String("a".into()), CellView::String("a".into())),
+            (Cell::Float(1.5), CellView::Float(1.5)),
+            (Cell::Int(42), CellView::Int(42)),
+            (Cell::Bool(true), CellView::Bool(true)),
+            (Cell::DateTime(45000.25), CellView::DateTime(45000.25)),
+            (
+                Cell::DateTimeIso("2026-01-01T00:00:00".into()),
+                CellView::DateTimeIso("2026-01-01T00:00:00".into()),
+            ),
+            (
+                Cell::DurationIso("PT1H".into()),
+                CellView::DurationIso("PT1H".into()),
+            ),
+            (
+                Cell::Error("#DIV/0!".into()),
+                CellView::Error("#DIV/0!".into()),
+            ),
+        ];
+        for (core, view) in cases {
+            assert_eq!(CellView::from(core), view);
+        }
+    }
+
+    #[test]
+    fn hucre_serde_bicimi_core_ile_ayni() {
+        let cases = [
+            Cell::Empty,
+            Cell::String("Katılımcı 001".into()),
+            Cell::Float(1.5),
+            Cell::Int(42),
+            Cell::Bool(false),
+            Cell::DateTime(45000.5),
+            Cell::DateTimeIso("2026-01-01T00:00:00".into()),
+            Cell::DurationIso("PT1H".into()),
+            Cell::Error("#N/A".into()),
+        ];
+        for core in cases {
+            let view = CellView::from(core.clone());
+            assert_eq!(
+                serde_json::to_value(&core).unwrap(),
+                serde_json::to_value(&view).unwrap(),
+                "tur/deger biçimi core ile aynı olmalı: {core:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn sayfa_ve_kitap_donusumu() {
+        let info = WorkbookInfo {
+            sheets: vec![SheetInfo {
+                name: "Katılımcılar".into(),
+                rows: 2,
+                cols: 2,
+                preview: vec![
+                    vec![Cell::String("Kimlik".into()), Cell::String("Yaş".into())],
+                    vec![Cell::String("Katılımcı 001".into()), Cell::Int(30)],
+                ],
+            }],
+        };
+        let r = InspectResult::from(info);
+        assert_eq!(r.sheets.len(), 1);
+        let s = &r.sheets[0];
+        assert_eq!(s.name, "Katılımcılar");
+        assert_eq!((s.rows, s.cols), (2, 2));
+        assert_eq!(s.preview[1][0], CellView::String("Katılımcı 001".into()));
+        assert_eq!(s.preview[1][1], CellView::Int(30));
+    }
+
+    #[test]
+    fn hata_donusumu_kod_ve_ayrinti() {
+        let h = WasmHata::from(&CoreError::BosDosya);
+        assert_eq!(h.kod, "BOS_DOSYA");
+        assert_eq!(h.ayrinti, "dosya boş");
+        let h = WasmHata::from(&CoreError::Okunamadi("x".into()));
+        assert_eq!(h.kod, "OKUNAMADI");
+    }
+}

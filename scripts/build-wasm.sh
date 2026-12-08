@@ -33,11 +33,13 @@ wasm-opt -Oz -o "$WASM" "$WASM"
 # 4. Yapıştırıcıdaki varsayılan modül yolunu kaldır (bulunamazsa hata).
 node "$ROOT/scripts/patch-glue.mjs" "$GLUE"
 
-# 5. .wasm içinde mutlak yol olmamalı.
-if grep -aq "$HOME" "$WASM"; then
-  echo "HATA: wasm içinde mutlak yol var ($HOME)" >&2
-  exit 1
-fi
+# 5. .wasm içinde mutlak yol olmamalı (ev dizini ya da depo kökü).
+for yol in "$HOME" "$ROOT"; do
+  if grep -aqF "$yol" "$WASM"; then
+    echo "HATA: wasm içinde mutlak yol var ($yol)" >&2
+    exit 1
+  fi
+done
 
 # 6. base64 gömme.
 node "$ROOT/scripts/embed-wasm.mjs"

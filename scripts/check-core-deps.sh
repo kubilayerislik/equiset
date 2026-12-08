@@ -11,15 +11,39 @@ ALLOWED_ROOTS="calamine rust_xlsxwriter"
 WASM_TARGET="wasm32-unknown-unknown"
 fail=0
 
+# wasm-bindgen için ters ağaç sorgusu. Sonuç $tree_state içinde:
+#   bulundu  -> ağaç yazdırıldı (çıktı $tree_out)
+#   bos      -> cargo "nothing to print" (çıkış 0) ya da
+#               "`wasm-bindgen` did not match any packages" (çıkış != 0) dedi
+#   hata     -> başka her durum (bilinmeyen cargo hatası, ağ/kilit sorunu...):
+#               denetim kapalı başarısız olur.
+inverse_tree() {
+  local rc=0
+  tree_out="$(cargo tree -p equiset-core -i wasm-bindgen --edges normal "$@" 2>&1)" || rc=$?
+  if grep -Eq '^(0)?wasm-bindgen v' <<<"$tree_out"; then
+    tree_state=bulundu
+  elif [[ $rc -eq 0 ]] && grep -q 'nothing to print' <<<"$tree_out"; then
+    tree_state=bos
+  elif [[ $rc -ne 0 ]] && grep -q '`wasm-bindgen` did not match any packages' <<<"$tree_out"; then
+    tree_state=bos
+  else
+    tree_state=hata
+  fi
+}
+
 # 1) Ana makine hedefi.
-host_out="$(cargo tree -p equiset-core -i wasm-bindgen --edges normal 2>&1)" || true
-if grep -q '^wasm-bindgen v' <<<"$host_out"; then
-  echo "HATA: ana makine hedefinde equiset-core ağacında wasm-bindgen var:" >&2
-  echo "$host_out" >&2
-  fail=1
-else
-  echo "tamam: ana makine hedefinde wasm-bindgen yok"
-fi
+inverse_tree
+case "$tree_state" in
+  bos) echo "tamam: ana makine hedefinde wasm-bindgen yok" ;;
+  bulundu)
+    echo "HATA: ana makine hedefinde equiset-core ağacında wasm-bindgen var:" >&2
+    echo "$tree_out" >&2
+    fail=1 ;;
+  *)
+    echo "HATA: cargo tree beklenmeyen biçimde sonuçlandı (ana makine):" >&2
+    echo "$tree_out" >&2
+    fail=1 ;;
+esac
 
 # 2) wasm32: doğrudan bağımlılıklar.
 direct="$(cargo tree -p equiset-core --edges normal --target "$WASM_TARGET" --depth 1 --prefix none)"
@@ -33,28 +57,35 @@ else
 fi
 
 # 3) wasm32: wasm-bindgen'e giden yolların kökleri izin listesinde mi?
-inv="$(cargo tree -p equiset-core -i wasm-bindgen --edges normal --target "$WASM_TARGET" --prefix depth 2>&1)" || true
-if grep -q '^0wasm-bindgen v' <<<"$inv"; then
-  roots="$(awk '
-    match($0, /^[0-9]+/) {
-      d = substr($0, 1, RLENGTH) + 0
-      name = substr($0, RLENGTH + 1); sub(/ .*/, "", name)
-      stack[d] = name
-      if (name == "equiset-core") print (d > 0 ? stack[d - 1] : "?")
-    }' <<<"$inv" | sort -u)"
-  bad_roots=""
-  for r in $roots; do
-    if [[ " $ALLOWED_ROOTS " != *" $r "* ]]; then bad_roots+="$r "; fi
-  done
-  if [[ -z "$roots" || -n "$bad_roots" ]]; then
-    echo "HATA: $WASM_TARGET üzerinde izin listesi dışı wasm-bindgen yolu: ${bad_roots:-çözümlenemedi}" >&2
+# Bu dal bugün gerçekten çalışır: calamine → zip → getrandom ve
+# calamine → cfb → web-time → js-sys zincirleri (tasarım §5.2 istisnası).
+inverse_tree --target "$WASM_TARGET" --prefix depth
+inv="$tree_out"
+case "$tree_state" in
+  bulundu)
+    roots="$(awk '
+      match($0, /^[0-9]+/) {
+        d = substr($0, 1, RLENGTH) + 0
+        name = substr($0, RLENGTH + 1); sub(/ .*/, "", name)
+        stack[d] = name
+        if (name == "equiset-core") print (d > 0 ? stack[d - 1] : "?")
+      }' <<<"$inv" | sort -u)"
+    bad_roots=""
+    for r in $roots; do
+      if [[ " $ALLOWED_ROOTS " != *" $r "* ]]; then bad_roots+="$r "; fi
+    done
+    if [[ -z "$roots" || -n "$bad_roots" ]]; then
+      echo "HATA: $WASM_TARGET üzerinde izin listesi dışı wasm-bindgen yolu: ${bad_roots:-çözümlenemedi}" >&2
+      echo "$inv" >&2
+      fail=1
+    else
+      echo "tamam: $WASM_TARGET wasm-bindgen yolları yalnızca bilinen istisnalardan: $(echo $roots)"
+    fi ;;
+  bos) echo "tamam: $WASM_TARGET üzerinde wasm-bindgen yok" ;;
+  *)
+    echo "HATA: cargo tree beklenmeyen biçimde sonuçlandı ($WASM_TARGET):" >&2
     echo "$inv" >&2
-    fail=1
-  else
-    echo "tamam: $WASM_TARGET wasm-bindgen yolları yalnızca bilinen istisnalardan: $(echo $roots)"
-  fi
-else
-  echo "tamam: $WASM_TARGET üzerinde wasm-bindgen yok"
-fi
+    fail=1 ;;
+esac
 
 exit "$fail"

@@ -8,9 +8,9 @@ Sürümler depodaki dosyalardan okunur:
 
 - Rust: `rust-toolchain.toml` (1.100.1; `wasm32-unknown-unknown` hedefi ve rustfmt/clippy otomatik kurulur)
 - Node: `.nvmrc` (26.12.0)
-- pnpm: kök `package.json` içindeki `packageManager` alanı (12.28.0)
+- pnpm: kök `package.json` içindeki `packageManager` alanı (12.28.0). Node 26'da Corepack yoktur; kurulum: `npm i -g pnpm@12.28.0`
 - wasm-pack: `tools.env` içindeki `WASM_PACK_VERSION` (`cargo install wasm-pack --locked --version 0.15.1`)
-- binaryen (wasm-opt): `tools.env` içindeki `BINARYEN_VERSION` (version_134; macOS'ta `brew install binaryen`)
+- binaryen (wasm-opt): `tools.env` içindeki `BINARYEN_VERSION` (version_134; macOS'ta `brew install binaryen`). `BINARYEN_RELEASE_TAG` (version_134.a) GitHub sürüm etiketidir; CI arşivi bundan indirir, sürüm denetimi yalnızca `BINARYEN_VERSION` ile yapılır
 
 ## Kurulum
 
@@ -21,9 +21,20 @@ cargo test --workspace
 
 ## Komutlar
 
-Aşağıdakiler sonraki görevlerde eklenecektir:
-
 - `pnpm build`: WASM ve arayüzü derleyip tek HTML dosyası üretir
-- `pnpm test:e2e`: uçtan uca testler
-- `pnpm ci:yerel`: CI adımlarını yerelde çalıştırır
+- `pnpm test:unit`: arayüz birim testleri
+- `pnpm test:e2e`: uçtan uca testler (Chromium, Firefox, WebKit)
+- `pnpm ci:yerel`: CI adımlarının tümünü yerelde sırayla çalıştırır, ilk hatada durur
 - `cargo run -p equiset-testdata-gen`: sentetik test verisi üretir
+
+`pnpm ci:yerel` varsayılan olarak üç tarayıcıyı da çalıştırır. Yerelde bir tarayıcı kurulamıyorsa projeler daraltılabilir:
+
+```sh
+E2E_PROJECTS="chromium webkit" pnpm ci:yerel
+```
+
+## CI
+
+`.github/workflows/ci.yml` her push ve pull request'te `ubuntu-24.04` üzerinde tek işte araçları `tools.env`, `.nvmrc`, `rust-toolchain.toml` ve `packageManager` sürümleriyle kurar, ardından `pnpm ci:yerel` çalıştırır; yerel ve CI adımları böylece ayrışmaz. e2e üç tarayıcıda tek koşucuda sırayla çalışır.
+
+Yapıtlar 14 gün saklanır: `equiset-yapit` (`equiset-v*.html` ve `.html.sha256`) ve başarısızlıkta `test-results` (Playwright izleri).

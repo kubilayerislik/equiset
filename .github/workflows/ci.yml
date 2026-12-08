@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: tools.env değerlerini ortama oku
+        run: cat tools.env >> "$GITHUB_ENV"
+
+      # rust-toolchain.toml sürümü, hedefi ve bileşenleri belirler; rustup otomatik kurar.
+      - name: Rust araç zincirini kur
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: wasm-pack
+        run: cargo install wasm-pack --locked --version "$WASM_PACK_VERSION"
+
+      - name: binaryen (wasm-opt)
+        run: |
+          set -euo pipefail
+          url="https://github.com/WebAssembly/binaryen/releases/download/${BINARYEN_RELEASE_TAG}/binaryen-${BINARYEN_RELEASE_TAG}-x86_64-linux.tar.gz"
+          mkdir -p "$RUNNER_TEMP/binaryen"
+          curl -fsSL "$url" | tar -xz -C "$RUNNER_TEMP/binaryen" --strip-components=1
+          echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"
+
+      # Node 26'da Corepack yoktur; pnpm sürümü package.json'daki packageManager alanından gelir.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Bağımlılıkları kur
+        run: pnpm install --frozen-lockfile
+
+      - name: Playwright sürümü
+        id: pw
+        run: echo "surum=$(pnpm --filter @equiset/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Playwright tarayıcı önbelleği
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.surum }}
+
+      - name: Playwright tarayıcıları
+        run: pnpm --filter @equiset/web exec playwright install --with-deps chromium firefox webkit
+
+      # Yerel betikle aynı adımlar (e2e: üç proje, tek koşucuda sırayla).
+      - name: CI adımları
+        run: pnpm ci:yerel
+
+      - name: Yapıt (HTML ve sha256)
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: equiset-yapit
+          path: |
+            web/dist/equiset-v*.html
+            web/dist/equiset-v*.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Başarısızlıkta test sonuçları
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: web/test-results
+          if-no-files-found: ignore
+          retention-days: 14

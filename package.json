@@ -6,6 +6,7 @@
     "wasm": "bash scripts/build-wasm.sh",
     "build": "pnpm wasm && pnpm --filter @equiset/web build && node scripts/check-dist.mjs",
     "test:e2e": "pnpm --filter @equiset/web exec playwright test",
-    "test:unit": "pnpm --filter @equiset/web test:unit"
+    "test:unit": "pnpm --filter @equiset/web test:unit",
+    "ci:yerel": "bash scripts/ci-yerel.sh"
   }
 }

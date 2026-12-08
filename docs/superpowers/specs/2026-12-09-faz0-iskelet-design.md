@@ -1,4 +1,4 @@
-# Faz 0: iskelet, file:// prototipi, test verisi ve kılavuz taslağı — tasarım
+# Equiset Faz 0: iskelet, file:// prototipi, test verisi ve kılavuz taslağı — tasarım
 
 9 Aralık 2026 · Kaynak plan: `docs/plan.md`
 
@@ -107,7 +107,17 @@ equiset/
   README.md               geliştirici kurulumu (Rust, wasm-pack, binaryen, corepack/pnpm, Playwright)
 ```
 
-Ürün adı ve çıktı dosyası plana uyar: `grup-atama-v<sürüm>.html`. Faz 0 sürümü `0.0.1`. Tek sürüm kaynağı `crates/core/Cargo.toml`'daki sürümdür; web derlemesi bunu okur (nasıl okuyacağı derleyiciye bırakılmıştır). *(Benim kararım.)*
+**Ad:** projenin ve ürünün adı **Equiset**'tir (proje sahibinin kararı; `docs/plan.md`'deki "grup-atama" adının yerine geçer). Dosya ve paket adları buna uyar:
+
+| Öğe | Ad |
+| --- | --- |
+| Çıktı HTML | `equiset-v<sürüm>.html` (+ `equiset-v<sürüm>.html.sha256`) |
+| Rust paketleri | `equiset-core` (`crates/core`), `equiset-wasm` (`crates/wasm`), `equiset-testdata-gen` (`crates/testdata-gen`) |
+| WASM çıktısı | `equiset_wasm_bg.wasm` (wasm-bindgen'in paket adından türettiği ad) |
+| npm paketleri | kök `equiset`, arayüz `@equiset/web` |
+| Prototip indirme dosyası | `equiset-onizleme-<girdi adı>.xlsx` |
+
+Dizin adları (`crates/core`, `crates/wasm`, `web/`) `CLAUDE.md`'deki gibi kalır. Faz 0 sürümü `0.0.1`. Tek sürüm kaynağı `crates/core/Cargo.toml`'daki sürümdür; web derlemesi bunu okur (nasıl okuyacağı derleyiciye bırakılmıştır). *(Benim kararım.)*
 
 ### 5.2 `crates/core`
 
@@ -165,7 +175,7 @@ Her istek bir `id` taşır; Faz 1'de `ilerleme` ve `iptal` aynı birleşime ekle
 **Ekran (Türkçe, tek sayfa):**
 
 ```text
-Grup Atama — Faz 0 prototipi            sürüm 0.0.1
+Equiset — Faz 0 prototipi            sürüm 0.0.1
 WASM: hazır ✓   Modül aktarımı (deney): destekleniyor ✓
 
 [ Excel dosyası seç ]  ornek-kucuk.xlsx
@@ -176,7 +186,7 @@ Sayfa: Katılımcılar (25 satır × 6 sütun)
 │ (metin)    │(sayı)│ (metin)  │           │     simgeyle de gösterilir
 └────────────┴──────┴──────────┴───────────┘
 
-[ Yeni Excel'i indir ]   → onizleme-ornek-kucuk.xlsx
+[ Yeni Excel'i indir ]   → equiset-onizleme-ornek-kucuk.xlsx
 Hata durumunda: "Dosya okunamadı (OKUNAMADI): …"
 ```
 
@@ -188,7 +198,7 @@ Testlerin güvenebileceği sabit `data-testid` öznitelikleri konur (WASM durumu
 
 **Bilinen davranış:** Vite'ın inline Worker'ı Blob URL ile açılamazsa sessizce `data:` URL'ye düşer; `worker-src blob:` altında bu da engellenir. Yani bir Blob Worker hatası CSP hatası gibi görünebilir; kontrol listesi okunurken bu akılda tutulur.
 
-**Derleme çıktısı:** `web/dist/grup-atama-v0.0.1.html` ve yanında `.sha256`. CI dosya boyutunu yazdırır.
+**Derleme çıktısı:** `web/dist/equiset-v0.0.1.html` ve yanında `.sha256`. CI dosya boyutunu yazdırır.
 
 ### 5.5 Uçtan uca test (Playwright)
 
@@ -211,11 +221,11 @@ Testlerin güvenebileceği sabit `data-testid` öznitelikleri konur (WASM durumu
 Her push ve pull request'te, Ubuntu koşucusunda:
 
 1. **rust:** `cargo fmt --check`, `cargo clippy --workspace -- -D warnings`, `cargo test --workspace --locked`, core'da `wasm-bindgen` olmadığının kontrolü.
-2. **testdata:** `cargo run -p testdata-gen --locked` → `git status --porcelain testdata/` boş olmalıdır (değişen ve yeni eklenen dosyaları birlikte yakalar).
+2. **testdata:** `cargo run -p equiset-testdata-gen --locked` → `git status --porcelain testdata/` boş olmalıdır (değişen ve yeni eklenen dosyaları birlikte yakalar).
 3. **wasm:** sabit sürümlü araçlarla derleme (5.3); `.wasm` boyutu yazdırılır.
 4. **web:** `pnpm install --frozen-lockfile`, tip kontrolü, `pnpm build`.
 5. **e2e:** sabit Playwright sürümü ve tarayıcıları; üç proje. Başarısızlıkta iz (trace) yapıt olarak eklenir.
-6. **yapıt:** `grup-atama-v0.0.1.html` ve `.sha256` yüklenir; HTML boyutu ve tek gömme kontrolü (5.4) burada yapılır.
+6. **yapıt:** `equiset-v0.0.1.html` ve `.sha256` yüklenir; HTML boyutu ve tek gömme kontrolü (5.4) burada yapılır.
 
 Önbellek ve iş bölümü (tek iş mi, bağımlı işler mi) derleyiciye bırakılmıştır. Yerelde de aynı adımları çalıştıran kök betikler (`pnpm ci:yerel` gibi) bulunur.
 
@@ -223,7 +233,7 @@ Her push ve pull request'te, Ubuntu koşucusunda:
 
 ### 5.7 `crates/testdata-gen`
 
-`cargo run -p testdata-gen` komutu `testdata/` içine yaklaşık 10 xlsx dosyası yazar ve `testdata/README.md`'yi (dosya → sınadığı durum tablosu) üretir ya da günceller.
+`cargo run -p equiset-testdata-gen` komutu `testdata/` içine yaklaşık 10 xlsx dosyası yazar ve `testdata/README.md`'yi (dosya → sınadığı durum tablosu) üretir ya da günceller.
 
 - Veri sabit bir tohumla (`rand_chacha`, sürümü kilitli) üretilir. Adlar "Katılımcı 001" biçimindedir; gerçek kişi adı yoktur.
 - Belge özelliklerindeki oluşturulma tarihi sabitlenir; iki çalıştırma bayt bayt aynı dosyayı verir.

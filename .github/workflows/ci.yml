@@ -69,7 +69,7 @@ jobs:
           name: equiset-yapit
           path: |
             web/dist/equiset-v*.html
-            web/dist/equiset-v*.sha256
+            web/dist/equiset-v*.html.sha256
           if-no-files-found: error
           retention-days: 14
 

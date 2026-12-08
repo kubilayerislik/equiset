@@ -52,6 +52,8 @@ test('Excel olmayan dosya OKUNAMADI, ardından geçerli dosya çalışır', asyn
   });
   await expect(page.getByTestId('hata-alani')).toContainText('OKUNAMADI');
   await expect(page.getByTestId('hata-alani')).toContainText('Dosya okunamadı');
+  // Ayrıntı Rust'ın "dosya okunamadı: " önekini yinelememeli.
+  await expect(page.getByTestId('hata-alani')).not.toContainText('dosya okunamadı:');
   await expect(page.getByTestId('indir-dugmesi')).toBeDisabled();
   await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
   await expect(page.getByTestId('hata-alani')).toBeHidden();

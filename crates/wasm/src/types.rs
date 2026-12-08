@@ -86,7 +86,7 @@ impl From<&equiset_core::CoreError> for WasmHata {
     fn from(e: &equiset_core::CoreError) -> Self {
         WasmHata {
             kod: e.kod().into(),
-            ayrinti: e.to_string(),
+            ayrinti: e.ayrinti().into(),
         }
     }
 }
@@ -172,8 +172,12 @@ mod tests {
     fn hata_donusumu_kod_ve_ayrinti() {
         let h = WasmHata::from(&CoreError::BosDosya);
         assert_eq!(h.kod, "BOS_DOSYA");
-        assert_eq!(h.ayrinti, "dosya boş");
+        assert_eq!(h.ayrinti, "");
         let h = WasmHata::from(&CoreError::Okunamadi("x".into()));
         assert_eq!(h.kod, "OKUNAMADI");
+        assert_eq!(h.ayrinti, "x");
+        let h = WasmHata::from(&CoreError::Yazilamadi("y".into()));
+        assert_eq!(h.kod, "YAZILAMADI");
+        assert_eq!(h.ayrinti, "y");
     }
 }

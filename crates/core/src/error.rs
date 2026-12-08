@@ -23,4 +23,14 @@ impl CoreError {
             CoreError::Yazilamadi(_) => "YAZILAMADI",
         }
     }
+
+    /// Alttaki ayrıntı (ör. calamine iletisi); ayrıntısı olmayan varyantta boş.
+    /// Arayüz kodu kendi Türkçe başlığıyla birlikte gösterdiği için `Display`
+    /// önekini ("dosya okunamadı: ") içermez; böylece metin yinelenmez.
+    pub fn ayrinti(&self) -> &str {
+        match self {
+            CoreError::Okunamadi(m) | CoreError::Yazilamadi(m) => m,
+            CoreError::BosDosya => "",
+        }
+    }
 }

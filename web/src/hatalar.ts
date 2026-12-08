@@ -12,5 +12,6 @@ export const HATA_MESAJLARI: Record<string, string> = {
 
 export function hataMetni(kod: string, ayrinti: string): string {
   const mesaj = HATA_MESAJLARI[kod] ?? HATA_MESAJLARI.BILINMEYEN;
-  return `${mesaj} (${kod}): ${ayrinti}`;
+  // `ayrinti` yalnız alttaki ayrıntıdır (Rust tarafı önek eklemez); boşsa iki nokta yazılmaz.
+  return ayrinti ? `${mesaj} (${kod}): ${ayrinti}` : `${mesaj} (${kod})`;
 }

@@ -15,6 +15,7 @@ export function indir(baytlar: Uint8Array, ad: string): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  // İndirme başlatıldıktan sonra bırakılır.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  // Bazı tarayıcılar indirmeyi click() döndükten sonra eşzamansız başlatır; adres hemen
+  // bırakılırsa indirme başarısız olabilir. FileSaver.js gibi 40 s sonra bırakılır.
+  setTimeout(() => URL.revokeObjectURL(url), 40_000);
 }

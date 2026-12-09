@@ -174,6 +174,7 @@ export function App() {
       ))}
       {tabloSayfasi && (
         <table data-testid="tablo">
+          <caption data-testid="tablo-baslik">Sayfa: {tabloSayfasi.name}</caption>
           <thead>
             <tr>
               {tabloSayfasi.preview[0].map((h, i) => (
@@ -204,7 +205,10 @@ export function App() {
           onClick={indirTikla}
         >
           Yeni Excel'i indir
-        </button>
+        </button>{' '}
+        <small data-testid="indir-notu">
+          İndirilen dosyanın Önizleme sayfası, dosyanın ilk sayfasından oluşturulur.
+        </small>
       </p>
     </main>
   );

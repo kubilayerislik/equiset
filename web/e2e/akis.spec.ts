@@ -28,6 +28,8 @@ test('küçük dosya okunur, indirilir ve indirilen geri okunur', async ({ page 
     'Sayfa: Katılımcılar (26 satır × 6 sütun)',
   ]);
   await expect(page.getByTestId('tablo').locator('th')).toHaveText(KUCUK_BASLIKLAR);
+  await expect(page.getByTestId('tablo-baslik')).toHaveText('Sayfa: Katılımcılar');
+  await expect(page.getByTestId('indir-notu')).toContainText('ilk sayfasından');
   const [dl] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('indir-dugmesi').click(),
@@ -77,6 +79,8 @@ test('ilk sayfası boş dosya iki sayfayı gösterir ve dışa aktarılır', asy
     'Sayfa: Boş (0 satır × 0 sütun)',
     /^Sayfa: Veri /,
   ]);
+  // Tablo önizlemesi olan ilk sayfayı gösterir ve adını açıkça yazar.
+  await expect(page.getByTestId('tablo-baslik')).toHaveText('Sayfa: Veri');
   const [dl] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('indir-dugmesi').click(),

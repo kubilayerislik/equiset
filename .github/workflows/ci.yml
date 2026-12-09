@@ -29,9 +29,14 @@ jobs:
       - name: binaryen (wasm-opt)
         run: |
           set -euo pipefail
-          url="https://github.com/WebAssembly/binaryen/releases/download/${BINARYEN_RELEASE_TAG}/binaryen-${BINARYEN_RELEASE_TAG}-x86_64-linux.tar.gz"
+          arsiv="binaryen-${BINARYEN_RELEASE_TAG}-x86_64-linux.tar.gz"
+          url="https://github.com/WebAssembly/binaryen/releases/download/${BINARYEN_RELEASE_TAG}/${arsiv}"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o "$arsiv" "$url"
+          # Bütünlük: açmadan önce tools.env'deki BINARYEN_SHA256 ile karşılaştır.
+          echo "${BINARYEN_SHA256}  ${arsiv}" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/binaryen"
-          curl -fsSL "$url" | tar -xz -C "$RUNNER_TEMP/binaryen" --strip-components=1
+          tar -xzf "$arsiv" -C "$RUNNER_TEMP/binaryen" --strip-components=1
           echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"
 
       # Node 26'da Corepack yoktur; pnpm sürümü package.json'daki packageManager alanından gelir.

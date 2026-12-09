@@ -18,9 +18,12 @@ const IZINLI = ['file:', 'blob:', 'data:'];
 
 type Denetim = { istekler: string[]; hatalar: string[] };
 
-export const test = temel.extend<{ denetim: Denetim }>({
+export const test = temel.extend<{ denetim: Denetim; beklenenCspIhlali: string | null }>({
+  // Yalnız ağ yasağının negatif denetimi için: o test `test.use({ beklenenCspIhlali: 'connect-src' })`
+  // ile tek bir yönergeyi bildirir. Varsayılan null: diğer tüm testlerde hiçbir ihlale izin yoktur.
+  beklenenCspIhlali: [null, { option: true }],
   denetim: [
-    async ({ context, page }, use) => {
+    async ({ context, page, beklenenCspIhlali }, use) => {
       const istekler: string[] = [];
       const hatalar: string[] = [];
 
@@ -53,7 +56,17 @@ export const test = temel.extend<{ denetim: Denetim }>({
       // Sökülme: her test için zorunlu denetimler.
       expect(istekler, 'ağ isteği yapılmamalı').toEqual([]);
       const ihlaller = await page.evaluate(() => window.__cspIhlalleri ?? []);
-      expect(ihlaller, 'CSP ihlali olmamalı').toEqual([]);
+      if (beklenenCspIhlali === null) {
+        expect(ihlaller, 'CSP ihlali olmamalı').toEqual([]);
+      } else {
+        // Bildirilen yönerge en az bir kez ihlal edilmeli; başka hiçbir yönerge ihlal edilmemeli.
+        expect(ihlaller.length, `beklenen ${beklenenCspIhlali} ihlali kaydedilmeli`).toBeGreaterThan(0);
+        for (const i of ihlaller) {
+          expect(i.yonerge, 'yalnız bildirilen yönerge ihlal edilebilir').toMatch(
+            new RegExp(`^${beklenenCspIhlali}\\b`),
+          );
+        }
+      }
       expect(hatalar, 'sayfa hatası olmamalı').toEqual([]);
     },
     { auto: true },

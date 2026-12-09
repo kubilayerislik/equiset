@@ -24,5 +24,7 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
+    // Önyükleme çoklu dolgusu kullanılmayan bir fetch içerir; tek dosyada gerekmez.
+    modulePreload: { polyfill: false },
   },
 });

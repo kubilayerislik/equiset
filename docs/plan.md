@@ -69,19 +69,30 @@ Arayüz dosyanın baytlarını ve ayarları Worker'a, Worker da Rust çekirdeği
 
 Seçilen atama, önceden sabitlenmiş denge ölçütünü sağlayan ilk rastgele çekimdir. Böylece denge iyileşir ama atama rastgele kalır (Morgan ve Rubin, 2012). Ölçüt ve eşik çalıştırmadan önce belirlenir ve sonradan değiştirilmez.
 
-**Denge ölçütü.** Her çekim, deney ve kontrol ortalamaları arasındaki farkın Mahalanobis uzaklığıyla puanlanır:
+**Denge ölçütü.** Her çekim, deney ve kontrol ortalamaları arasındaki tabaka ağırlıklı farkın Mahalanobis uzaklığıyla puanlanır (Karar 1, 9 Aralık 2026):
 
 ```latex
-M = (\bar{x}_T - \bar{x}_C)^\top \left[ \left( \frac{1}{n_T} + \frac{1}{n_C} \right) S \right]^{-1} (\bar{x}_T - \bar{x}_C)
+d = \sum_s w_s \left( \bar{x}_{T,s} - \bar{x}_{C,s} \right), \qquad w_s = \frac{m_s}{m}
 ```
 
-S, tüm havuzdaki katılımcıların değişken kovaryans matrisidir ve bir kez hesaplanır. S tekilse (sabit sütun, doğrusal bağımlı kuklalar) sabit sütunlar düşürülür ve sözde ters kullanılır. M, rastgele atamada yaklaşık K serbestlik dereceli ki-kare dağılımına uyar; eşik a bu dağılımın p\_a yüzdeliğidir.
+```latex
+V = \sum_s w_s^2 \left( \frac{1}{n_{T,s}} + \frac{1}{n_{C,s}} \right) S_s, \qquad M = d^\top V^{+} d
+```
+
+m\_s tabakadaki deney + kontrol sayısı, m = n\_T + n\_C; S\_s tabaka içi kovaryans matrisidir ve tabakadaki tüm kişilerden bir kez hesaplanır. V tasarıma göre fark vektörünün kovaryansıdır; V⁺ sözde terstir. Serbestlik derecesi r = rank(V)'dir; en büyük tekil değerin 1e-10 katından küçük tekil değerler sıfır sayılır. Eşik a, χ²(r) dağılımının p\_a yüzdeliğidir; a ve r Parametreler sayfasına yazılır. Tabaka yoksa (tek tabaka) formül klasik biçime indirgenir: M = (x̄\_T − x̄\_C)ᵀ [(1/n\_T + 1/n\_C) S]⁺ (x̄\_T − x̄\_C), S tüm havuzun kovaryansıdır.
+
+Tabaka değişkenlerinin kuklaları değişken listesinde kalır: normal tabakalarda bu yönler V'de sıfırdır ve sözde ters onları dışarıda bırakır; birleştirilmiş "Küçük tabakalar" tabakasında ise dengelenirler. Kabul oranının p\_a'dan sapması randomizasyon testinin geçerliliğini bozmaz, çünkü analiz aynı a eşiğini Parametreler sayfasından okur ve atama sürecini birebir taklit eder.
 
 **Adımlar**
 
-1. Değişken matrisi: sayısal sütunlar olduğu gibi alınır. Kategorik sütunlar kukla değişkenlere çevrilir (L düzey için L−1 sütun). Toplam sütun sayısı K olur.
+1. Değişken matrisi: sayısal sütunlar olduğu gibi alınır. Kategorik sütunlar kukla değişkenlere çevrilir (L düzey için L−1 sütun). Toplam sütun sayısı K olur; ölçütün serbestlik derecesi r = rank(V) ≤ K'dır.
 2. Eksik değerler: kullanıcı her atamada iki yöntemden birini seçer. Varsayılan yöntemde sayısal sütuna ortalama atanır ve bir "eksik" gösterge sütunu eklenir, kategorik sütunda "Eksik" ayrı bir düzey olur. Diğer yöntemde eksik verisi olan kişiler atanmaz ve "Atanmadı" olarak işaretlenir.
-3. Tabakalar: seçilen tabaka sütunlarının her birleşimi bir tabakadır. Tabaka s'deki deney sayısı n\_T × N\_s / N oranından bulunur. Yuvarlama en büyük kalan yöntemiyle yapılır, eşitlikler tohumla rastgele bozulur. Böylece toplamlar tam tutar ve her tabakada orantıdan sapma en fazla 1 kişidir.
+3. Tabakalar (Karar 2, iki aşamalı paylaştırma): seçilen tabaka sütunlarının her birleşimi bir tabakadır.
+   - Küçük tabaka: N\_s × min(n\_T, n\_C) / N < 1 olan tabakalar tek bir "Küçük tabakalar" tabakasında birleşir. Bu tabaka da küçükse en küçük normal tabakayla birleşir. Tek tabaka kalırsa tabakalama devre dışı kalır ve uyarı verilir.
+   - Aşama 1: m < N ise m\_s, m × N\_s / N üzerinden en büyük kalan yöntemiyle bulunur; m = N ise m\_s = N\_s.
+   - Aşama 2: n\_T,s, n\_T × m\_s / m üzerinden en büyük kalan yöntemiyle bulunur; n\_C,s = m\_s − n\_T,s.
+   - Eşitlikler tohumla bozulur. Bir tabakada kollardan biri 0 kalırsa o tabaka küçük sayılır ve birleştirme adımına dönülür.
+   - Garanti: n\_T × m\_s / m ≤ m\_s olduğundan hiçbir tabakaya kişi sayısından fazla kontenjan düşmez; toplamlar tam tutar; her tabakada her kolun orantıdan sapması 1 kişiden azdır. Birleştirmeler Parametreler sayfasına ve uyarılara yazılır.
 4. Çekim: her tabakada katılımcılar Fisher–Yates ile karıştırılır; ilk n\_T,s kişi deney, sonraki n\_C,s kişi kontrol, kalanlar "Atanmadı" olur.
 5. Kabul: M ≤ a ise çekim kabul edilir, değilse 4. adıma dönülür. p\_a = 0,001 iken ortalama 1.000 çekimde bir kabul gelir.
 6. Rapor: kabul edilen atama için her değişkenin SMD'si ve p-değeri hesaplanır.
@@ -239,7 +250,7 @@ Doğrulama üç şeyi kanıtlamalı: kod doğru çalışıyor, istatistik doğru
 | Özellik testleri | Grup ve tabaka sayıları tam tutuyor; aynı tohum aynı sonucu veriyor; M ≥ 0 | proptest |
 | Altın dosyalar | testdata/ dosyalarında çıktı beklenenle birebir aynı | cargo test (anlık görüntü) |
 | WASM = yerel | Aynı girdi WASM'da ve yerelde aynı atamayı veriyor | wasm-bindgen-test |
-| İstatistiksel | p\_a = 1 iken M dağılımı χ²(K) ile uyumlu; kabul oranı p\_a'ya yakın; sıfır hipotezi altında testin tip-I hatası α'ya yakın | Rust simülasyonları |
+| İstatistiksel | p\_a = 1 iken M dağılımı χ²(r) ile uyumlu; tabakalı ve tabakasız senaryolarda kabul oranı p\_a'nın ±%20'si içinde (en az 200 kabulle ölçülür); sıfır hipotezi altında testin tip-I hatası α'ya yakın | Rust simülasyonları |
 | Çapraz kontrol | Mahalanobis, SMD, Welch t ve ki-kare değerleri R ile aynı (10⁻⁹ tolerans) | validation/ R betiğleri |
 | Uçtan uca | Derlenmiş HTML file:// ile Chromium, Firefox ve WebKit'te açılıyor, akış tamamlanıyor | Playwright |
 | Performans | 1.000 kişi × 15 değişken atama süresi; 10.000 kişi sınırı | criterion + tarayıcı ölçümü |
@@ -274,7 +285,7 @@ En büyük iki risk, file:// davranışının tarayıcılar arasında farklı ol
 | Analizde hesap yükü (B / p\_a çekim) | Uzun bekleme | Parçalı çalışma, ilerleme çubuğu, ayarlanabilir B |
 | Bağımlılık güncellemesi sonucu değiştirir | Eski atamalar yeniden üretilemez | Kilitli sürümler, altın dosya testleri, eski HTML arşivi |
 | Çok düzeyli kategorikler K'yı büyütür | Kabul zorlaşır, S tekilleşir | Nadir düzey birleştirme, sözde ters, uyarı |
-| Küçük tabakalar | Orantılı paylaştırma kaba kalır | Tabaka başına asgari kişi uyarısı |
+| Küçük tabakalar | Orantılı paylaştırma kaba kalır | N\_s × min(n\_T, n\_C) / N < 1 olan tabakalar "Küçük tabakalar"da birleşir; birleştirme uyarısı ve Parametreler kaydı |
 
 **Kararlar**
 
@@ -287,6 +298,8 @@ En büyük iki risk, file:// davranışının tarayıcılar arasında farklı ol
 | Alt kümenin listeyi temsil etmesi | v1'de aranmaz; yalnızca deney ile kontrol arasındaki denge ölçülür |
 | Değişken ağırlıkları | v2 kapsamında |
 | Arayüz kütüphanesi | React |
+| Tabakalı denge ölçütü | Tabaka ağırlıklı fark d, tasarıma göre kovaryans V, M = dᵀV⁺d, serbestlik derecesi r = rank(V) (Karar 1, 9 Aralık 2026) |
+| Tabaka kontenjanları | Küçük tabakaları birleştiren iki aşamalı paylaştırma: önce m\_s, sonra n\_T,s (Karar 2, 9 Aralık 2026) |
 
 ## Kaynaklar
 

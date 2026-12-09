@@ -50,11 +50,19 @@ Bunun bir koşulu vardır: **ölçüt ve eşik çalıştırmadan önce belirleni
 
 ### 2.3 Mahalanobis uzaklığı
 
-Equiset her çekimi tek bir sayıyla puanlar: deney ve kontrol ortalamaları arasındaki farkın Mahalanobis uzaklığı (Mahalanobis, 1936; Morgan ve Rubin, 2012).
+Equiset her çekimi tek bir sayıyla puanlar: deney ve kontrol ortalamaları arasındaki farkın Mahalanobis uzaklığı (Mahalanobis, 1936; Morgan ve Rubin, 2012). Tabakalama yoksa ölçüt klasik biçimdedir:
 
-    M = (x̄_T − x̄_C)ᵀ [ (1/n_T + 1/n_C) · S ]⁻¹ (x̄_T − x̄_C)
+    M = (x̄_T − x̄_C)ᵀ [ (1/n_T + 1/n_C) · S ]⁺ (x̄_T − x̄_C)
 
-Burada x̄_T ve x̄_C, K değişkenin deney ve kontrol grubundaki ortalamalarını içeren vektörlerdir; S, tüm havuzdaki katılımcılar üzerinden hesaplanan K × K kovaryans matrisidir ve bir kez hesaplanır. (1/n_T + 1/n_C) · S, rastgele atamada ortalama farkı vektörünün kovaryans matrisidir.
+Burada x̄_T ve x̄_C, K değişkenin deney ve kontrol grubundaki ortalamalarını içeren vektörlerdir; S, tüm havuzdaki katılımcılar üzerinden hesaplanan K × K kovaryans matrisidir ve bir kez hesaplanır. (1/n_T + 1/n_C) · S, rastgele atamada ortalama farkı vektörünün kovaryans matrisidir; ⁺ sözde tersi gösterir.
+
+**Tabakalı atamada.** Tabakalama yapıldığında fark ve kovaryans tasarıma göre hesaplanır:
+
+    d = Σ_s w_s (x̄_T,s − x̄_C,s),   w_s = m_s / m
+    V = Σ_s w_s² (1/n_T,s + 1/n_C,s) · S_s
+    M = dᵀ V⁺ d
+
+m_s tabakadaki deney + kontrol sayısı, m = n_T + n_C, S_s ise tabakadaki tüm kişilerden hesaplanan tabaka içi kovaryans matrisidir. V, tabakalı rastgele çekimde d'nin gerçek kovaryansıdır; bu yüzden M tabakalı atamada da doğru ölçeklenir. Tek tabaka varsa bu formül yukarıdaki klasik biçime indirgenir.
 
 **Neden tek sayı?** M, her değişkendeki ortalama farkını o farkın rastgele atamada beklenen yayılımına böler ve değişkenler arasındaki ilişkileri hesaba katarak toplar. Bunun üç sonucu vardır:
 
@@ -64,21 +72,21 @@ Burada x̄_T ve x̄_C, K değişkenin deney ve kontrol grubundaki ortalamaların
 
 M ≥ 0'dır; gruplar ortalamalarda tam eşitse M = 0 olur.
 
-**Değişken matrisinin kurulması.** Sayısal sütunlar olduğu gibi alınır. Kategorik bir sütun L düzeye sahipse L − 1 kukla (0/1) sütuna çevrilir. Toplam sütun sayısı K'dır. Görülme sıklığı %5'in altında kalan nadir düzeyler için Equiset bu düzeylerin "Diğer" altında birleştirilmesini önerir; çok düzeyli kategorikler K'yı büyütür, kabulü zorlaştırır ve S'nin tekilleşmesine yol açabilir.
+**Değişken matrisinin kurulması.** Sayısal sütunlar olduğu gibi alınır. Kategorik bir sütun L düzeye sahipse L − 1 kukla (0/1) sütuna çevrilir. Toplam sütun sayısı K'dır. Görülme sıklığı %5'in altında kalan nadir düzeyler için Equiset bu düzeylerin "Diğer" altında birleştirilmesini önerir; çok düzeyli kategorikler K'yı büyütür ve kabulü zorlaştırır.
 
-**S tekilse.** Sabit bir sütun ya da birbirinin doğrusal bileşimi olan kuklalar varsa S'nin tersi alınamaz. Bu durumda sabit sütunlar düşürülür ve sözde ters (Moore–Penrose) kullanılır.
+**Tabaka değişkenleri ölçütte kalır.** Tabaka değişkenlerinin kuklaları değişken listesinden çıkarılmaz. Normal tabakalarda bu değişkenler tabaka içinde sabittir; d'de ve V'de sıfır yön oluşturur ve sözde ters onları kendiliğinden dışarıda bırakır. Birleştirilmiş "Küçük tabakalar" tabakasında (2.6) ise bu kuklalar tabaka içinde değişir ve ölçüt onları da dengeler.
+
+**Sözde ters ve rank.** V'nin tersi her zaman alınamaz: sabit sütunlar, birbirinin doğrusal bileşimi olan kuklalar ya da tabaka içinde sabit kalan değişkenler V'de sıfır yön oluşturur. Equiset bu yüzden her zaman Moore–Penrose sözde tersini, V⁺, kullanır. V'nin tekil değerlerinden en büyüğünün 1e-10 katından küçük olanlar sıfır sayılır; geri kalanların sayısı V'nin rankıdır, r = rank(V) ≤ K.
 
 ### 2.4 M'nin dağılımı ve eşik a
 
-Tabakalamasız tam rastgele atamada, örneklem yeterince büyük ve grup ortalamaları yaklaşık normal dağılıyorsa M yaklaşık olarak K serbestlik dereceli ki-kare dağılımına, χ²(K), uyar (Morgan ve Rubin, 2012). Kabul eşiği a, bu dağılımın p_a yüzdeliğidir:
+Rastgele atamada, örneklem yeterince büyük ve fark vektörü yaklaşık normal dağılıyorsa M yaklaşık olarak r serbestlik dereceli ki-kare dağılımına, χ²(r), uyar (Morgan ve Rubin, 2012). Serbestlik derecesi değişken sayısı K değil, V'nin rankı r'dir: V'nin sıfır yönlerinde fark da sıfırdır ve M'ye katkı vermez. Kabul eşiği a, bu dağılımın p_a yüzdeliğidir:
 
-    a = χ²(K) dağılımının p_a yüzdeliği,  yani  P(χ²(K) ≤ a) = p_a
+    a = χ²(r) dağılımının p_a yüzdeliği,  yani  P(χ²(r) ≤ a) = p_a
 
-Bir çekim M ≤ a ise kabul edilir, değilse yeni bir çekim yapılır.
+Bir çekim M ≤ a ise kabul edilir, değilse yeni bir çekim yapılır. a ve r Parametreler sayfasına yazılır.
 
-**Açık soru (serbestlik derecesi):** S tekil olup sözde ters kullanıldığında M'nin yaklaşık dağılımının serbestlik derecesi K değil, S'nin rankı, rank(S), olur; plan şu an K'yı kullanmaktadır ve bu nokta proje sahibiyle karara bağlanacaktır.
-
-**Açık soru (proje sahibiyle karara bağlanacak):** Tabakalama yapıldığında tabaka değişkenleriyle ilişkili sütunlardaki ortalama farkları tam rastgele atamadakinden daha az yayılır; S ise tabakalamayı hesaba katmaz. Bu yüzden tabakalı çekimlerde M'nin dağılımı χ²(K)'nin biraz solunda kalabilir ve gerçek kabul oranı p_a'dan bir miktar yüksek olabilir. Bu kılavuzdaki ortalama çekim sayıları ve kabul olasılıkları planda belirlenen değerlerdir; tabakalı durumdaki farkın nasıl ele alınacağı henüz kararlaştırılmamıştır.
+**Gerçek kabul oranı.** χ²(r) bir yaklaşımdır; küçük örneklemlerde ya da seyrek kukla sütunlarda gerçek kabul oranı p_a'dan biraz sapabilir. Equiset'in doğrulama testleri, tabakalı ve tabakasız senaryolarda kabul oranının p_a'nın ±%20'si içinde kaldığını en az 200 kabulle ölçerek denetler. Bu sapma randomizasyon testinin geçerliliğini bozmaz: analiz modu aynı a eşiğini Parametreler sayfasından okur ve atama sürecini birebir taklit eder (2.11).
 
 ### 2.5 Kabul olasılığı p_a
 
@@ -86,26 +94,25 @@ p_a, rastgele bir çekimin ölçütü sağlama olasılığıdır. Equiset'te ü�
 
 p_a küçüldükçe kabul edilen atamalar daha dengeli olur. Morgan ve Rubin (2012), değişkenler normal dağıldığında her değişkenin ortalama farkının varyansının rastgele atamaya göre şu oranla küçüldüğünü gösterir:
 
-    v_a = P(χ²(K + 2) ≤ a) / P(χ²(K) ≤ a)
+    v_a = P(χ²(r + 2) ≤ a) / P(χ²(r) ≤ a)
     varyanstaki yüzde azalma = 100 · (1 − v_a)
 
 Sonuç değişkeninin denge değişkenleriyle açıklanan varyans oranı R² ise, etki tahmininin varyansı da 100 · (1 − v_a) · R² oranında azalır (Morgan ve Rubin, 2012).
 
-**Azami çekim.** Equiset en çok 1.000.000 çekim yapar. Bu sınır aşılırsa iş durur, hata ve öneri gösterilir. χ²(K) yaklaşımı geçerliyse bu neredeyse olanaksızdır (p_a = 0,001 iken bile ortalama 1.000 çekim yeterlidir); sınırın aşılması genellikle yaklaşımın bozulduğunu gösterir: örneğin örneklem K'ya göre çok küçüktür ya da çok sayıda seyrek kukla sütun vardır.
+**Azami çekim.** Equiset en çok 1.000.000 çekim yapar. Bu sınır aşılırsa iş durur, hata ve öneri gösterilir. χ²(r) yaklaşımı geçerliyse bu neredeyse olanaksızdır (p_a = 0,001 iken bile ortalama 1.000 çekim yeterlidir); sınırın aşılması genellikle yaklaşımın bozulduğunu gösterir: örneğin örneklem K'ya göre çok küçüktür ya da çok sayıda seyrek kukla sütun vardır.
 
 ### 2.6 Tabakalama ve orantılı paylaştırma
 
-Bir ya da birkaç kategorik sütun tabaka olarak seçilebilir. Seçilen tabaka sütunlarının her birleşimi bir tabakadır (örneğin "Kadın × Ankara"). Her tabakada gruplar orantılı paylaştırılır: tabaka s'de N_s kişi varsa deney grubuna düşen sayı
+Bir ya da birkaç kategorik sütun tabaka olarak seçilebilir. Seçilen tabaka sütunlarının her birleşimi bir tabakadır (örneğin "Kadın × Ankara"). Her tabakada gruplar orantılı paylaştırılır. Equiset kontenjanları iki aşamada bulur; N toplam katılımcı, N_s tabaka s'deki katılımcı, m = n_T + n_C atanacak toplam kişi sayısıdır.
 
-    n_T × N_s / N
+1. **Küçük tabakaların birleştirilmesi.** N_s × min(n_T, n_C) / N < 1 olan tabakalar, yani küçük kola orantılı olarak bir kişi bile düşmeyecek tabakalar, tek bir "Küçük tabakalar" tabakasında birleşir. Bu tabaka da küçükse en küçük normal tabakayla birleşir. Sonunda tek tabaka kalırsa tabakalama devre dışı kalır ve uyarı verilir.
+2. **Aşama 1, tabakaya düşen atanacak kişi sayısı.** m < N ise m_s, m × N_s / N oranından en büyük kalan yöntemiyle bulunur; m = N ise m_s = N_s.
+3. **Aşama 2, deney ve kontrol.** n_T,s, n_T × m_s / m oranından en büyük kalan yöntemiyle bulunur; n_C,s = m_s − n_T,s.
+4. Eşitlikler tohumla rastgele bozulur. Bir tabakada kollardan biri 0 kalırsa o tabaka küçük sayılır ve 1. adıma dönülür.
 
-oranından bulunur; kontrol için de aynı hesap n_C ile yapılır. Bu sayılar genellikle tam sayı çıkmaz. Yuvarlama en büyük kalan yöntemiyle yapılır: önce tam kısımlar verilir, kalan kişiler kesirli kısmı en büyük olan tabakalara sırayla dağıtılır; eşitlikler tohumla rastgele bozulur. Böylece grup toplamları tam tutar ve her tabakada orantıdan sapma en fazla 1 kişidir.
+En büyük kalan yönteminde önce tam kısımlar verilir, kalan kişiler kesirli kısmı en büyük olan tabakalara sırayla dağıtılır. Bu kural üç şeyi garanti eder: n_T × m_s / m ≤ m_s olduğundan hiçbir tabakaya kişi sayısından fazla kontenjan düşmez; grup toplamları tam tutar; her tabakada her kolun orantıdan sapması 1 kişiden azdır. Yapılan birleştirmeler Parametreler sayfasına ve uyarılara yazılır.
 
 Her çekimde her tabakanın içindeki katılımcılar Fisher–Yates yöntemiyle rastgele sıralanır; ilk n_T,s kişi deney, sonraki n_C,s kişi kontrol grubuna girer, kalanlar "Atanmadı" olur. Yeniden rastgeleleme bu tabakalı çekimin üstünde çalışır: tabakalama, tabaka değişkenlerinde dengeyi kesin olarak sağlar; Mahalanobis ölçütü diğer değişkenlerdeki dengeyi iyileştirir.
-
-Küçük tabakalarda orantılı paylaştırma kaba kalır (bir kişilik yuvarlama farkı oransal olarak büyüktür); Equiset bu durumda uyarı gösterir.
-
-**Açık soru (paylaştırma kuralı):** n_T ve n_C ayrı ayrı en büyük kalan yöntemiyle yuvarlandığında, n_T + n_C = N iken küçük bir tabakaya kişi sayısından fazla yer düşebilir. Örnek: N = 4, tabakalar 1 ve 3 kişilik, n_T = n_C = 2. Deney için 2 × 1/4 = 0,5 ve 2 × 3/4 = 1,5; kontrol için de aynı. En büyük kalan yöntemi her iki grupta da eşitliği tohumla bozar; ikisinde de bir kişilik tabaka seçilirse bu tabakaya 1 deney + 1 kontrol = 2 yer düşer, oysa tabakada 1 kişi vardır. Paylaştırma kuralı Faz 1'de proje sahibiyle karara bağlanacaktır.
 
 ### 2.7 Standartlaştırılmış ortalama farkı (SMD) ve 0,1 eşiği
 
@@ -167,7 +174,7 @@ Ortalama çekim sayısı 1 / p_a'dır. Bu bir ortalamadır; tek bir çalıştır
 
 p_a küçüldükçe kabul edilen atama daha dengeli olur, ama hem atama hem analiz için gereken çekim sayısı aynı oranda artar. Dengedeki kazanç ise azalarak artar. 2.5'teki formülle, değişkenler normal dağıldığında ortalama farkının varyansındaki yüzde azalma (Morgan ve Rubin, 2012):
 
-| K | p_a = 0,05 | p_a = 0,01 | p_a = 0,001 |
+| r | p_a = 0,05 | p_a = 0,01 | p_a = 0,001 |
 | --- | --- | --- | --- |
 | 5 | %84,3 | %92,2 | %97,0 |
 | 10 | %69,0 | %79,4 | %87,9 |
@@ -175,7 +182,7 @@ p_a küçüldükçe kabul edilen atama daha dengeli olur, ama hem atama hem anal
 | 20 | %53,6 | %64,0 | %73,8 |
 | 30 | %45,5 | %55,2 | %64,8 |
 
-(Değerler 100 · (1 − v_a) formülünden hesaplanmıştır.) Örneğin K = 15 iken 0,05'ten 0,01'e geçmek çekim sayısını 5 kat artırıp yaklaşık 11 puanlık ek azalma getirir; 0,01'den 0,001'e geçmek çekim sayısını 10 kat artırıp yaklaşık 9,5 puan getirir. Tablo ayrıca K büyüdükçe aynı p_a'nın her değişkende daha az denge sağladığını gösterir (Morgan ve Rubin, 2012).
+(Değerler 100 · (1 − v_a) formülünden hesaplanmıştır. r, ölçütün serbestlik derecesidir; değişkenler doğrusal bağımsızsa ve tabaka içinde sabit değilse r = K olur.) Örneğin r = 15 iken 0,05'ten 0,01'e geçmek çekim sayısını 5 kat artırıp yaklaşık 11 puanlık ek azalma getirir; 0,01'den 0,001'e geçmek çekim sayısını 10 kat artırıp yaklaşık 9,5 puan getirir. Tablo ayrıca r büyüdükçe aynı p_a'nın her değişkende daha az denge sağladığını gösterir (Morgan ve Rubin, 2012).
 
 > **Öneri — gözden geçirilecek:** K ile denge arasındaki bu ödünleşim nedeniyle, sonucu öngörmesi beklenmeyen değişkenleri ölçüte koymamak ve nadir düzeyleri birleştirmek, sonucu öngören değişkenlerde dengeyi artırır. Sonucu öngören bir değişkeni ölçütten çıkarmak ise o değişkenin sağladığı R² kazancını kaybettirir (etki tahminindeki varyans azalması 100 · (1 − v_a) · R² olduğu için; Morgan ve Rubin, 2012). Hangi değişkenlerin sonucu öngördüğü önceki çalışmalara ya da kurama dayanarak, atamadan önce belirlenmelidir.
 

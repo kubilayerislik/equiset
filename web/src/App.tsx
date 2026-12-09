@@ -69,12 +69,27 @@ export function App() {
   useEffect(() => {
     let etkin = true;
     istemciSozu ??= WasmIstemcisi.baslat();
+    let kaldir = () => {};
     istemciSozu.then(
-      (istemci) => etkin && setWasm({ tur: 'hazir', istemci }),
+      (istemci) => {
+        if (!etkin) return;
+        setWasm({ tur: 'hazir', istemci });
+        // El sıkışmadan sonra Worker çökerse durum "hazır" kalmamalı.
+        kaldir = istemci.onKapandi(({ kod, ayrinti }) => {
+          console.error('WASM Worker durdu', kod, ayrinti);
+          if (!etkin) return;
+          setWasm({ tur: 'hata', kod, ayrinti });
+          setHata(hataMetni(kod, ayrinti));
+          setMesgul(false);
+        });
+      },
       (h: unknown) => {
         const { kod, ayrinti } = hataNesnesi(h);
         console.error('WASM başlatılamadı', kod, ayrinti);
-        if (etkin) setWasm({ tur: 'hata', kod, ayrinti });
+        if (etkin) {
+          setWasm({ tur: 'hata', kod, ayrinti });
+          setHata(hataMetni(kod, ayrinti));
+        }
       },
     );
     deneySozu ??= modulAktarimiDene().catch((h: unknown) => ({
@@ -87,6 +102,7 @@ export function App() {
     });
     return () => {
       etkin = false;
+      kaldir();
     };
   }, []);
 

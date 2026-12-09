@@ -118,3 +118,20 @@ test('Worker açılamazsa WORKER_ACILAMADI', { timeout: 2000 }, async () => {
   );
   assert.equal(h.kod, K.WORKER_ACILAMADI);
 });
+
+test('çökmede onKapandi bir kez çağrılır; kapalıyken eklenen dinleyici hemen çağrılır', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const gelenler: WasmIstemciHatasi[] = [];
+  const kaldirilan: WasmIstemciHatasi[] = [];
+  i.onKapandi((n) => gelenler.push(n));
+  const kaldir = i.onKapandi((n) => kaldirilan.push(n));
+  kaldir();
+  k.cok('çöktü');
+  k.cok('yine');
+  assert.deepEqual(gelenler, [{ kod: K.WORKER_HATASI, ayrinti: 'çöktü' }]);
+  assert.deepEqual(kaldirilan, []);
+  const sonra: WasmIstemciHatasi[] = [];
+  i.onKapandi((n) => sonra.push(n));
+  assert.deepEqual(sonra, [{ kod: K.WORKER_HATASI, ayrinti: 'çöktü' }]);
+});

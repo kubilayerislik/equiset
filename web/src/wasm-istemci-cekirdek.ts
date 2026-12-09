@@ -57,6 +57,7 @@ export class WasmIstemcisi {
   private sonrakiId = 1;
   private readonly bekleyenler = new Map<number, Bekleyen>();
   private kapanmaNedeni: WasmIstemciHatasi | null = null;
+  private kapanmaDinleyicileri: ((neden: WasmIstemciHatasi) => void)[] = [];
 
   private constructor(kanal: IsciKanali, surum: string) {
     this.kanal = kanal;
@@ -131,6 +132,21 @@ export class WasmIstemcisi {
     return this.kapanmaNedeni !== null;
   }
 
+  /**
+   * İstemci el sıkışmadan sonra çökünce bir kez çağrılır (arayüz durumu güncellesin diye).
+   * Zaten kapalıysa hemen çağrılır. Dinleyiciyi kaldıran bir işlev döner.
+   */
+  onKapandi(dinleyici: (neden: WasmIstemciHatasi) => void): () => void {
+    if (this.kapanmaNedeni) {
+      dinleyici(this.kapanmaNedeni);
+      return () => {};
+    }
+    this.kapanmaDinleyicileri.push(dinleyici);
+    return () => {
+      this.kapanmaDinleyicileri = this.kapanmaDinleyicileri.filter((d) => d !== dinleyici);
+    };
+  }
+
   incele(dosya: ArrayBuffer): Promise<InspectResult> {
     return this.istekGonder((id) => ({ tur: 'incele', id, dosya }), [dosya]) as Promise<InspectResult>;
   }
@@ -171,6 +187,9 @@ export class WasmIstemcisi {
     this.bekleyenler.clear();
     this.kanal.kapat();
     for (const b of bekleyenler) b.reddet(neden);
+    const dinleyiciler = this.kapanmaDinleyicileri;
+    this.kapanmaDinleyicileri = [];
+    for (const d of dinleyiciler) d(neden);
   }
 
   private yanitIsle(y: Yanit): void {

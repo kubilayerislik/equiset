@@ -10,14 +10,18 @@ Sürümler depodaki dosyalardan okunur:
 - Node: `.nvmrc` (26.12.0)
 - pnpm: kök `package.json` içindeki `packageManager` alanı (12.28.0). Node 26'da Corepack yoktur; kurulum: `npm i -g pnpm@12.28.0`
 - wasm-pack: `tools.env` içindeki `WASM_PACK_VERSION` (`cargo install wasm-pack --locked --version 0.15.1`)
-- binaryen (wasm-opt): `tools.env` içindeki `BINARYEN_VERSION` (version_134; macOS'ta `brew install binaryen`). `BINARYEN_RELEASE_TAG` (version_134.a) GitHub sürüm etiketidir; CI arşivi bundan indirir, sürüm denetimi yalnızca `BINARYEN_VERSION` ile yapılır
+- binaryen (wasm-opt): `tools.env` içindeki `BINARYEN_VERSION` (version_134; macOS'ta `brew install binaryen`). `BINARYEN_RELEASE_TAG` (version_134.a) GitHub sürüm etiketidir; CI arşivi bundan indirir ve açmadan önce `BINARYEN_SHA256` ile doğrular, sürüm denetimi yalnızca `BINARYEN_VERSION` ile yapılır
+- wasm-bindgen CLI: ayrıca kurulmaz; wasm-pack derleme sırasında `Cargo.lock`'taki `wasm-bindgen` sürümüne uyan CLI'yi kendisi indirir (ilk derlemede ağ gerekir)
 
 ## Kurulum
 
 ```sh
 pnpm install
+pnpm --filter @equiset/web exec playwright install chromium firefox webkit
 cargo test --workspace
 ```
+
+İkinci satır, yeni bir klonda e2e testleri için Playwright tarayıcılarını indirir (bir kez yeterlidir).
 
 ## Komutlar
 

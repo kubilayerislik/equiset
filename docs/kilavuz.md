@@ -76,6 +76,8 @@ Tabakalamasız tam rastgele atamada, örneklem yeterince büyük ve grup ortalam
 
 Bir çekim M ≤ a ise kabul edilir, değilse yeni bir çekim yapılır.
 
+**Açık soru (serbestlik derecesi):** S tekil olup sözde ters kullanıldığında M'nin yaklaşık dağılımının serbestlik derecesi K değil, S'nin rankı, rank(S), olur; plan şu an K'yı kullanmaktadır ve bu nokta proje sahibiyle karara bağlanacaktır.
+
 **Açık soru (proje sahibiyle karara bağlanacak):** Tabakalama yapıldığında tabaka değişkenleriyle ilişkili sütunlardaki ortalama farkları tam rastgele atamadakinden daha az yayılır; S ise tabakalamayı hesaba katmaz. Bu yüzden tabakalı çekimlerde M'nin dağılımı χ²(K)'nin biraz solunda kalabilir ve gerçek kabul oranı p_a'dan bir miktar yüksek olabilir. Bu kılavuzdaki ortalama çekim sayıları ve kabul olasılıkları planda belirlenen değerlerdir; tabakalı durumdaki farkın nasıl ele alınacağı henüz kararlaştırılmamıştır.
 
 ### 2.5 Kabul olasılığı p_a
@@ -102,6 +104,8 @@ oranından bulunur; kontrol için de aynı hesap n_C ile yapılır. Bu sayılar 
 Her çekimde her tabakanın içindeki katılımcılar Fisher–Yates yöntemiyle rastgele sıralanır; ilk n_T,s kişi deney, sonraki n_C,s kişi kontrol grubuna girer, kalanlar "Atanmadı" olur. Yeniden rastgeleleme bu tabakalı çekimin üstünde çalışır: tabakalama, tabaka değişkenlerinde dengeyi kesin olarak sağlar; Mahalanobis ölçütü diğer değişkenlerdeki dengeyi iyileştirir.
 
 Küçük tabakalarda orantılı paylaştırma kaba kalır (bir kişilik yuvarlama farkı oransal olarak büyüktür); Equiset bu durumda uyarı gösterir.
+
+**Açık soru (paylaştırma kuralı):** n_T ve n_C ayrı ayrı en büyük kalan yöntemiyle yuvarlandığında, n_T + n_C = N iken küçük bir tabakaya kişi sayısından fazla yer düşebilir. Örnek: N = 4, tabakalar 1 ve 3 kişilik, n_T = n_C = 2. Deney için 2 × 1/4 = 0,5 ve 2 × 3/4 = 1,5; kontrol için de aynı. En büyük kalan yöntemi her iki grupta da eşitliği tohumla bozar; ikisinde de bir kişilik tabaka seçilirse bu tabakaya 1 deney + 1 kontrol = 2 yer düşer, oysa tabakada 1 kişi vardır. Paylaştırma kuralı Faz 1'de proje sahibiyle karara bağlanacaktır.
 
 ### 2.7 Standartlaştırılmış ortalama farkı (SMD) ve 0,1 eşiği
 

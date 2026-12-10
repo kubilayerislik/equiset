@@ -1,0 +1,178 @@
+//! Sütun türü önerisi ve şema uyarıları.
+
+use std::collections::HashMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::config::{LevelMerge, Role};
+use crate::encode::{build_levels, level_key, rare_suggestion};
+use crate::error::CoreError;
+use crate::io::{ParsedSheet, parse_sheet};
+use crate::schema::{Value, interpret};
+use crate::uyari::{Uyari, YinelenenDeger};
+
+/// Bir sayfanın sütun türü önerileri.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SheetSchema {
+    pub headers: Vec<String>,
+    pub n_rows: u32,
+    pub columns: Vec<ColumnSchema>,
+    pub warnings: Vec<Uyari>,
+}
+
+/// Tek sütunun önerisi ve özeti.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ColumnSchema {
+    pub index: u32,
+    pub header: String,
+    pub suggested: Role,
+    pub missing: u32,
+    pub distinct: u32,
+    /// `build_levels` sırasıyla (eksik düzey hariç); sayısal önerilen sütunda boş.
+    pub levels: Vec<(String, u32)>,
+    pub rare_merge: Option<LevelMerge>,
+}
+
+const KIMLIK_SOZCUKLERI: [&str; 5] = ["kimlik", "id", "no", "numara", "sicil"];
+
+fn baslik_kimlik_mi(baslik: &str) -> bool {
+    let kucuk = baslik.to_lowercase();
+    kucuk
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|w| KIMLIK_SOZCUKLERI.contains(&w))
+}
+
+/// Dosyayı okur ve sütun türlerini önerir.
+pub fn analyze_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<SheetSchema, CoreError> {
+    Ok(suggest(&parse_sheet(bytes, sheet, header_row)?))
+}
+
+/// Ayrıştırılmış sayfadan sütun türü önerir.
+pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
+    let n_rows = sheet.rows.len() as u32;
+    let mut warnings = sheet.warnings.clone();
+    let mut columns = Vec::with_capacity(sheet.headers.len());
+    let mut id_verildi = false;
+
+    for (j, header) in sheet.headers.iter().enumerate() {
+        let values: Vec<Value> = sheet
+            .rows
+            .iter()
+            .map(|r| r.cells.get(j).map_or(Value::Missing, interpret))
+            .collect();
+        let keys: Vec<Option<String>> = values.iter().map(level_key).collect();
+        let n = keys.iter().flatten().count() as u32;
+        let missing = n_rows - n;
+        let mut seen: HashMap<&str, ()> = HashMap::new();
+        for k in keys.iter().flatten() {
+            seen.insert(k.as_str(), ());
+        }
+        let d = seen.len() as u32;
+
+        let role;
+        let mut rare_merge = None;
+        let sutun = header.clone();
+        let hepsi_sayi = values
+            .iter()
+            .filter(|v| !matches!(v, Value::Missing))
+            .all(|v| matches!(v, Value::Number { .. }));
+        let id_turu = values.iter().all(|v| match v {
+            Value::Missing | Value::Text(_) => true,
+            Value::Number { value, .. } => value.is_finite() && value.fract() == 0.0,
+            _ => false,
+        });
+        let id_adayi = id_turu && (baslik_kimlik_mi(header) || (j == 0 && d == n));
+
+        if n == 0 {
+            role = Role::Unused;
+            warnings.push(Uyari::BosSutun { sutun });
+        } else if d == 1 {
+            role = Role::Unused;
+            warnings.push(Uyari::SabitSutun { sutun });
+        } else if !id_verildi && id_adayi {
+            id_verildi = true;
+            role = Role::Id;
+            if d < n {
+                let mut sirali: Vec<(&str, Vec<u32>)> = Vec::new();
+                let mut idx: HashMap<&str, usize> = HashMap::new();
+                for (row, k) in sheet.rows.iter().zip(&keys) {
+                    if let Some(k) = k {
+                        let e = *idx.entry(k.as_str()).or_insert_with(|| {
+                            sirali.push((k.as_str(), Vec::new()));
+                            sirali.len() - 1
+                        });
+                        sirali[e].1.push(row.excel_row);
+                    }
+                }
+                let degerler: Vec<YinelenenDeger> = sirali
+                    .into_iter()
+                    .filter(|(_, s)| s.len() > 1)
+                    .map(|(k, s)| YinelenenDeger {
+                        deger: k.to_string(),
+                        satirlar: s,
+                    })
+                    .collect();
+                warnings.push(Uyari::YinelenenKimlik { sutun, degerler });
+            }
+        } else if hepsi_sayi
+            && !values.iter().any(|v| {
+                matches!(
+                    v,
+                    Value::Number {
+                        leading_zero: true,
+                        ..
+                    }
+                )
+            })
+            && d > 10.min(n / 2)
+        {
+            role = Role::Numeric;
+        } else if values.iter().any(|v| matches!(v, Value::Date(_))) {
+            role = Role::Unused;
+        } else if d <= 20 {
+            role = Role::Categorical;
+        } else {
+            role = Role::Unused;
+            if values.iter().any(|v| matches!(v, Value::Text(_))) && d < n {
+                warnings.push(Uyari::CokDuzeyli {
+                    sutun,
+                    duzey_sayisi: d,
+                });
+            }
+        }
+
+        let mut levels = Vec::new();
+        if role != Role::Numeric
+            && n > 0
+            && let Ok(t) = build_levels(&keys, &[], false)
+        {
+            if role == Role::Categorical {
+                rare_merge = rare_suggestion(&t, n_rows);
+                if let Some(m) = &rare_merge {
+                    warnings.push(Uyari::NadirDuzey {
+                        sutun: header.clone(),
+                        duzeyler: m.from.clone(),
+                    });
+                }
+            }
+            levels = t.order.into_iter().zip(t.counts).collect();
+        }
+
+        columns.push(ColumnSchema {
+            index: j as u32,
+            header: header.clone(),
+            suggested: role,
+            missing,
+            distinct: d,
+            levels,
+            rare_merge,
+        });
+    }
+
+    SheetSchema {
+        headers: sheet.headers.clone(),
+        n_rows,
+        columns,
+        warnings,
+    }
+}

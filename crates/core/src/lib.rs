@@ -20,7 +20,9 @@ pub use io::{
     ExportMeta, PREVIEW_ROWS, ParsedRow, ParsedSheet, SHEET_PARAMS, SHEET_PREVIEW, export, inspect,
     parse_sheet, sutun_harfi,
 };
-pub use schema::{Value, interpret, iso_to_serial};
+pub use schema::{
+    ColumnSchema, SheetSchema, Value, analyze_sheet, interpret, iso_to_serial, suggest,
+};
 pub use uyari::{Uyari, YinelenenDeger};
 
 /// Çekirdek sürümü (Cargo paket sürümü).

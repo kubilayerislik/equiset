@@ -268,6 +268,12 @@ fn kriter_tabakali_r_ile_ayni() {
 }
 
 #[test]
+fn kriter_tabakali_birlesik_r_ile_ayni() {
+    // n_t = n_c = 50: Trabzon birleşir; birleşik tabaka kuklaları yapısal olarak bağımlıdır.
+    kriter_senaryosu("tabakali_birlesik", 1e-9);
+}
+
+#[test]
 fn kriter_kotu_kosullu_r_ile_ayni() {
     kriter_senaryosu("kotu_kosullu", 1e-6);
     // Senaryo eşikten uzaklaşmasın: sayılan en küçük özdeğer oranı eşiğin hemen üstünde,

@@ -9,7 +9,7 @@ Faz 1a'nın görev ve dal gözden geçirmelerinde bulunan, birleştirmeyi engell
 | Eksik tabaka değeri | `encode/matrix.rs`, 1b tabakalama testleri | `MeanIndicator`'da tabaka sütunu eksik olan kişinin "Eksik" tabakasına girdiği, tabakalama testlerinde de sınanmalı (encode düzeyinde test var). **1b'de yapıldı (f7b94b3).** |
 | `allow(dead_code)` | `rng.rs` | 1b `uretec`/`aralikli`'yi kullanmaya başlayınca kaldırılmalı. **1b'de yapıldı (f7b94b3);** yalnızca 1c'nin kullanacağı `Akis::Permutasyon` üzerindeki `allow(dead_code)` kalır. |
 | İl dağılımı | `tabakali-600.xlsx` | 240 / 210 / 120 / 24 / 6 sayıları 1b tabakalama testlerinde doğrulanmalı. **1b'de yapıldı (f7b94b3).** |
-| K × N boyut sınırı | `encode` / `Allocator::new` | Çok düzeyli bir sütun kategorik seçilirse matris çok büyüyebilir (WASM bellek sınırı). Bir üst sınır ve tipli hata düşünülmeli. **1b'de yapıldı (8320529):** K ≤ 200 (`DEGISKEN_SAYISI_COK_FAZLA`), N·K ≤ 10 milyon (`MATRIS_COK_BUYUK`). |
+| K × N boyut sınırı | `encode` / `Allocator::new` | Çok düzeyli bir sütun kategorik seçilirse matris çok büyüyebilir (WASM bellek sınırı). Bir üst sınır ve tipli hata düşünülmeli. **1b'de yapıldı (8320529, düzeltme: final gözden geçirme):** K ≤ 200 (`DEGISKEN_SAYISI_COK_FAZLA`), N·K ≤ 10 milyon (`MATRIS_COK_BUYUK`); `encode` içinde, sütun verisi ayrılmadan önce düzey tablolarından hesaplanan K ile denetlenir (`Kriter::kur` güvence olarak kalır). |
 | r < K uyarısı | 1b `Allocator` | rank(V) < K olduğunda (değişkenler birbirini belirliyor ya da tabaka içinde sabit) `OLCUT_YOK`'tan (r = 0) ayrı bir uyarı kodu verilmeli; ayrıntıda r, K ve mümkünse düşen yönlere katkı veren sütunlar. **1b'de yapıldı (8320529, 8f72d64):** `RANK_DUSUK`, yalnızca denge sütunlarında. |
 
 ## 1b'den ertelenenler
@@ -22,6 +22,14 @@ Faz 1a'nın görev ve dal gözden geçirmelerinde bulunan, birleştirmeyi engell
 | `best_m` ve `cekim_m` | `kriter`, `rerand` | Çekimden önce `best_m` 0,0 döner. `cekim_m`, `step` ile karıştırılmamalı. 1c, M'yi yeniden hesaplamamalı, `atama.m`'yi kullanmalı. |
 | Tabakasız KS sınırı | `istatistik` testleri | Tabakasız KS D değeri kritik değerin %86'sında. RNG sırası değişirse tohum yeniden seçilmeli; eşik asla gevşetilmemeli. |
 | Altın senaryolar | `testdata`, altın testler | Senaryolar kategorik sütunlarda zayıf. |
+
+## 1c'de yapılacaklar
+
+| Konu | Yer | Ne yapılmalı |
+| --- | --- | --- |
+| Tek tabakaya çökme etiketi | 1c rapor/Parametreler | Her şey tek tabakaya birleşince kullanılan etiketin (`"Tüm katılımcılar"`) doğru olup olmadığı proje sahibine sorulacak; sahip yanıtlayana dek etiket değişmez. |
+| `atama.m` yeniden kullanımı | 1c rapor | M, `AllocationResult::atama.m` alanından alınmalı; yeniden hesaplanmamalı. |
+| p_a nominal ifadesi | 1c Parametreler ve denge sayfaları | p_a nominaldir (χ² yaklaşımı); küçük/eşit olmayan gruplarda gerçekleşen kabul oranı farklı olabilir (İl×Şube, n 20/70: nominal %5'te ≈ %3,4). Sayfalarda "p_a nominal" yazılmalı; Faz 2 iletileri tabaka kuklalarının K ≤ 200 sınırına sayıldığını (81 düzey = 80 yuva) da belirtmeli. |
 
 ## Yapılandırma dosyadan yüklenmeden önce (1c / Faz 2)
 

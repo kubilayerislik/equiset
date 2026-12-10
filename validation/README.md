@@ -33,7 +33,7 @@ betiklerin SHA-256 özetleridir; Rust testi bunları diskle karşılaştırır v
 
 - `girdiler/<ad>-{matris,tabaka,atama,ozet}.csv`: kodlanmış matris (`{:.17e}`), kişi başına tabaka sırası,
   kişi başına `T`/`C`/`U`, `p_a` değerleri ve tabaka sütunu maskesi.
-  Senaryolar: `tabakasiz` (buyuk-1000), `tabakali` (tabakali-600), `kotu_kosullu` (X4 ≈ X1 + X2 gürültülü, özdeğer oranı eşiğin hemen üstünde; X5 ≈ X1 − X3, eşiğin çok altında).
+  Senaryolar: `tabakasiz` (buyuk-1000), `tabakali` (tabakali-600), `tabakali_birlesik` (tabakali-600, n 50/50: Trabzon birleşir), `kotu_kosullu` (X4 ≈ X1 + X2 gürültülü, özdeğer oranı eşiğin hemen üstünde; X5 ≈ X1 − X3, eşiğin çok altında).
 - `ortak.R`: CSV/JSON yardımcıları ve ölçüt (tasarım §5.6 kurallarıyla).
 - `kriter.R`, `matematik.R`: JSON üretir (`[çıktı_dizini]` verilebilir). `kriter.R` 1e-9 senaryolarında
   özdeğer boşluğu koşulunu (`bosluk_tamam`) da yazar.

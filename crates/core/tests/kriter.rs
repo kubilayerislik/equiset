@@ -196,7 +196,10 @@ fn yinelenen_sutun_rank_dusuk() {
     assert_eq!(oz.k_etkin, 3);
     assert_eq!(oz.r, 2);
     assert_eq!((oz.k_etkin_denge, oz.r_denge), (3, 2));
-    assert!(uy.contains(&Uyari::RankDusuk { k_etkin: 3, r: 2 }));
+    assert!(uy.contains(&Uyari::RankDusuk {
+        k_etkin_denge: 3,
+        r_denge: 2
+    }));
 }
 
 #[test]
@@ -214,7 +217,10 @@ fn rank_dusuk_yalniz_denge_sutunlarinda() {
     assert!(uy.iter().all(|u| u.kod() != "RANK_DUSUK"));
     // Aynı veri, hepsi denge sütunu: uyarı gelir.
     let (_, _, uy2) = Kriter::kur(veri, 3, &plan, 0.05, &[false; 3]).unwrap();
-    assert!(uy2.contains(&Uyari::RankDusuk { k_etkin: 3, r: 2 }));
+    assert!(uy2.contains(&Uyari::RankDusuk {
+        k_etkin_denge: 3,
+        r_denge: 2
+    }));
     // Yinelenen denge sütunu, yanında bağımsız bir tabaka sütunu: denge sayılarıyla uyarı.
     let mut v2 = rastgele(n, 3, 4);
     for i in 0..n {
@@ -222,7 +228,10 @@ fn rank_dusuk_yalniz_denge_sutunlarinda() {
     }
     let (_, oz3, uy3) = Kriter::kur(v2, 3, &plan, 0.05, &[false, false, true]).unwrap();
     assert_eq!((oz3.k_etkin_denge, oz3.r_denge), (2, 1));
-    assert!(uy3.contains(&Uyari::RankDusuk { k_etkin: 2, r: 1 }));
+    assert!(uy3.contains(&Uyari::RankDusuk {
+        k_etkin_denge: 2,
+        r_denge: 1
+    }));
 }
 
 #[test]

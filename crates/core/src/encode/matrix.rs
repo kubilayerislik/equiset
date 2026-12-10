@@ -6,6 +6,7 @@ use super::levels::{build_levels, level_key};
 use crate::config::{AllocationConfig, LevelMerge, MissingMethod, OndalikAyirici, Role};
 use crate::error::CoreError;
 use crate::io::ParsedSheet;
+use crate::kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE};
 use crate::schema::{Ayirici, OndalikCikarim, Value, interpret_with, ondalik_cikar};
 use crate::uyari::Uyari;
 
@@ -101,6 +102,23 @@ fn ayirici_coz(
         }
         OndalikCikarim::Belirsiz { .. } | OndalikCikarim::Celiski { .. } => Ok(None),
     }
+}
+
+/// K ve N·K sınırları (`Kriter::kur` ile aynı); matris verisi ayrılmadan önce çağrılır.
+fn sinir_denetle(n: usize, k: usize) -> Result<(), CoreError> {
+    if k > AZAMI_DEGISKEN as usize {
+        return Err(CoreError::DegiskenSayisiCokFazla {
+            k: k.min(u32::MAX as usize) as u32,
+            sinir: AZAMI_DEGISKEN,
+        });
+    }
+    if (n as u64) * (k as u64) > AZAMI_HUCRE {
+        return Err(CoreError::MatrisCokBuyuk {
+            n: n.min(u32::MAX as usize) as u32,
+            k: k as u32,
+        });
+    }
+    Ok(())
 }
 
 /// Kodlama: doğrulama, eksik veri işleme, kukla değişkenler.
@@ -250,6 +268,9 @@ pub fn encode(
     let mut strata_columns: Vec<u32> = Vec::new();
     let mut strata_keys: Vec<Vec<u32>> = vec![Vec::new(); n];
 
+    // Çalışan K: sınırlar, sütun verisi ayrılmadan önce her değişkende denetlenir.
+    let mut k_toplam: usize = 0;
+
     for (b, &ci) in balance.iter().enumerate() {
         let spec = &config.columns[ci];
         let source = spec.index;
@@ -273,6 +294,9 @@ pub fn encode(
                     }
                 }
                 let has_missing = persons.iter().any(|&p| col[p].is_none());
+                let ek = if !exclude && has_missing { 2 } else { 1 };
+                k_toplam += ek;
+                sinir_denetle(n, k_toplam)?;
                 let mean = if cnt == 0 { 0.0 } else { sum / f64::from(cnt) };
                 let mut values = Vec::with_capacity(n);
                 let mut indicator = Vec::with_capacity(n);
@@ -322,6 +346,8 @@ pub fn encode(
                     }
                 }
                 let table = build_levels(&keys, &merges, !exclude)?;
+                k_toplam += table.order.len().saturating_sub(1);
+                sinir_denetle(n, k_toplam)?;
                 let mut block = Vec::new();
                 for (j, level) in table.order.iter().enumerate().skip(1) {
                     columns.push(EncodedColumn::Dummy {

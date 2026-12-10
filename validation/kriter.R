@@ -9,7 +9,7 @@ args <- commandArgs(trailingOnly = TRUE)
 cikti <- if (length(args) >= 1) args[1] else file.path(kok, "beklenen")
 dir.create(cikti, showWarnings = FALSE, recursive = TRUE)
 
-senaryolar <- c("tabakasiz", "tabakali", "kotu_kosullu")
+senaryolar <- c("tabakasiz", "tabakali", "tabakali_birlesik", "kotu_kosullu")
 girdi <- file.path(kok, "girdiler")
 degerler <- list()
 for (ad in senaryolar) {
@@ -31,7 +31,7 @@ for (ad in senaryolar) {
     ekle("bosluk_oran_sifir", h$oran_sifir)
   }
   if (g$bosluk) ekle("bosluk_tamam", as.integer(h$bosluk_ok))
-  cat(sprintf("%-13s r=%d r_denge=%d k_etkin=%d k_etkin_denge=%d M=%.12g bosluk=%s\n",
+  cat(sprintf("%-17s r=%d r_denge=%d k_etkin=%d k_etkin_denge=%d M=%.12g bosluk=%s\n",
               ad, h$r, h$r_denge, h$k_etkin, h$k_etkin_denge, h$M,
               if (g$bosluk) as.character(h$bosluk_ok) else "-"))
 }

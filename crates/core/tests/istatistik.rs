@@ -79,6 +79,22 @@ fn tabakasiz(p_a: AcceptanceProb, tohum: u64) -> Allocator {
 
 /// tabakali-600: Kimlik, Yaş, Puan, Gelir, Cinsiyet, Öğrenim, İl, Şube.
 fn tabakali(p_a: AcceptanceProb, tohum: u64) -> Allocator {
+    tabakali_grup(p_a, tohum, 100)
+}
+
+/// n 50/50: küçük tabakalar (Trabzon) birleşir; planın birleşme içerdiği doğrulanır.
+fn tabakali_birlesik(p_a: AcceptanceProb, tohum: u64) -> Allocator {
+    let a = tabakali_grup(p_a, tohum, 50);
+    assert!(
+        a.uyarilar()
+            .iter()
+            .any(|u| u.kod() == "TABAKA_BIRLESTIRILDI"),
+        "tabakali_birlesik: birleşme beklenir"
+    );
+    a
+}
+
+fn tabakali_grup(p_a: AcceptanceProb, tohum: u64, n: u32) -> Allocator {
     let r = [
         Id,
         Numeric,
@@ -89,7 +105,7 @@ fn tabakali(p_a: AcceptanceProb, tohum: u64) -> Allocator {
         Stratum,
         Unused,
     ];
-    kur("tabakali-600.xlsx", &r, 100, 100, p_a, tohum)
+    kur("tabakali-600.xlsx", &r, n, n, p_a, tohum)
 }
 
 /// KS istatistiği: sıralı M değerlerinin ampirik dağılımı ile χ²(r) arasındaki en büyük fark.
@@ -125,6 +141,14 @@ fn ki_kare_uyumu_tabakali() {
     uyum(tabakali(AcceptanceProb::P05, TOHUM), "tabakali");
 }
 
+#[test]
+fn ki_kare_uyumu_tabakali_birlesik() {
+    uyum(
+        tabakali_birlesik(AcceptanceProb::P05, TOHUM),
+        "tabakali_birlesik",
+    );
+}
+
 fn oran(mut a: Allocator, p_a: f64, ad: &str) {
     let esik = a.kriter().a.expect("a tanımlı olmalı");
     assert!((a.kriter().p_a - p_a).abs() < 1e-15);
@@ -148,12 +172,22 @@ fn oran(mut a: Allocator, p_a: f64, ad: &str) {
 fn kabul_orani_p05() {
     oran(tabakasiz(AcceptanceProb::P05, TOHUM), 0.05, "tabakasiz");
     oran(tabakali(AcceptanceProb::P05, TOHUM), 0.05, "tabakali");
+    oran(
+        tabakali_birlesik(AcceptanceProb::P05, TOHUM),
+        0.05,
+        "tabakali_birlesik",
+    );
 }
 
 #[test]
 fn kabul_orani_p01() {
     oran(tabakasiz(AcceptanceProb::P01, TOHUM), 0.01, "tabakasiz");
     oran(tabakali(AcceptanceProb::P01, TOHUM), 0.01, "tabakali");
+    oran(
+        tabakali_birlesik(AcceptanceProb::P01, TOHUM),
+        0.01,
+        "tabakali_birlesik",
+    );
 }
 
 #[test]

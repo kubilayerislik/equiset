@@ -211,6 +211,17 @@ fn main() {
     let (s, maske) = atayici(&b, yapilandirma(&b, "Sheet1", &roller, 100, 100, TOHUM));
     yaz(&dizin, "tabakali", &s, &maske, true);
 
+    // tabakali_birlesik: aynı veri, n_t = n_c = 50; küçük tabakalar (Trabzon) birleşir.
+    let (s, maske) = atayici(&b, yapilandirma(&b, "Sheet1", &roller, 50, 50, TOHUM));
+    assert!(
+        !s.plan.birlesmeler.is_empty(),
+        "tabakali_birlesik: birleşme beklenir"
+    );
+    for m in &s.plan.birlesmeler {
+        println!("birleşme: {:?} -> {}", m.kaynak, m.hedef);
+    }
+    yaz(&dizin, "tabakali_birlesik", &s, &maske, true);
+
     let b = kotu_kosullu_xlsx();
     let roller = [Id, Numeric, Numeric, Numeric, Numeric, Numeric];
     let (s, maske) = atayici(&b, yapilandirma(&b, "Sheet1", &roller, 50, 50, TOHUM));

@@ -713,3 +713,43 @@ fn esit_sikliktaki_duzeyler_ilk_gorunus_sirasiyla() {
     let tabaka = m.variables.iter().find(|v| v.role == Stratum).unwrap();
     assert_eq!(tabaka.levels, ["ılık", "İzmir", "ırmak", "Işık"]);
 }
+
+/// Kimlik + tek kategorik sütun; `duzey` farklı düzey, `n` satır.
+fn cok_duzeyli(duzey: usize, n: usize) -> (ParsedSheet, AllocationConfig) {
+    let mut wb = rust_xlsxwriter::Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.write_string(0, 0, "Kimlik").unwrap();
+    ws.write_string(0, 1, "Sınıf").unwrap();
+    for i in 0..n {
+        ws.write_string(i as u32 + 1, 0, format!("K{i}")).unwrap();
+        ws.write_string(i as u32 + 1, 1, format!("D{}", i % duzey))
+            .unwrap();
+    }
+    let bayt = wb.save_to_buffer().unwrap();
+    let p = parse_sheet(&bayt, "Sheet1", 1).unwrap();
+    let c = yapilandirma(&p, &[Id, Categorical], MeanIndicator, 5, 5);
+    (p, c)
+}
+
+#[test]
+fn k_siniri_encode_icinde_denetlenir() {
+    let (p, c) = cok_duzeyli(300, 600);
+    let e = encode(&p, &c).unwrap_err();
+    assert_eq!(e.kod(), "DEGISKEN_SAYISI_COK_FAZLA");
+    assert!(matches!(
+        e,
+        CoreError::DegiskenSayisiCokFazla { k: 299, sinir: 200 }
+    ));
+    // K = 200 sınırda geçer.
+    let (p, c) = cok_duzeyli(201, 402);
+    let (m, _) = encode(&p, &c).unwrap();
+    assert_eq!(m.k, 200);
+}
+
+#[test]
+fn hucre_siniri_encode_icinde_denetlenir() {
+    // K = 200, N·K > 10 milyon için N > 50 000 gerekir; 50 001 satır.
+    let (p, c) = cok_duzeyli(201, 50_001);
+    let e = encode(&p, &c).unwrap_err();
+    assert_eq!(e.kod(), "MATRIS_COK_BUYUK");
+}

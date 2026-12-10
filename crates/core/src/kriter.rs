@@ -269,8 +269,8 @@ impl Kriter {
         };
         if r_denge < k_etkin_denge {
             uyarilar.push(Uyari::RankDusuk {
-                k_etkin: k_etkin_denge as u32,
-                r: r_denge as u32,
+                k_etkin_denge: k_etkin_denge as u32,
+                r_denge: r_denge as u32,
             });
         }
         let ozet = KriterOzeti {

@@ -63,8 +63,8 @@ pub enum Uyari {
     OlcutYok,
     /// Ölçütün sayısal ranku r, etkin değişken sayısından küçük: değişkenler birbirini belirliyor.
     RankDusuk {
-        k_etkin: u32,
-        r: u32,
+        k_etkin_denge: u32,
+        r_denge: u32,
     },
 }
 
@@ -136,7 +136,10 @@ mod tests {
             },
             Uyari::TabakalamaKapali,
             Uyari::OlcutYok,
-            Uyari::RankDusuk { k_etkin: 3, r: 2 },
+            Uyari::RankDusuk {
+                k_etkin_denge: 3,
+                r_denge: 2,
+            },
         ];
         // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
         for u in &ornekler {
@@ -191,5 +194,16 @@ mod tests {
             let v = serde_json::to_value(&u).unwrap();
             assert_eq!(v["kod"], u.kod());
         }
+    }
+
+    #[test]
+    fn rank_dusuk_alan_adlari_denge_sutunlarini_belirtir() {
+        let v = serde_json::to_value(Uyari::RankDusuk {
+            k_etkin_denge: 3,
+            r_denge: 2,
+        })
+        .unwrap();
+        assert_eq!(v["k_etkin_denge"], 3);
+        assert_eq!(v["r_denge"], 2);
     }
 }

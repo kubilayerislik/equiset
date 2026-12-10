@@ -128,8 +128,8 @@ fn uc_sayfa_sirasiyla() {
 
 #[test]
 fn ayni_sonuc_ayni_bayt() {
-    let r = kucuk(7);
-    assert_eq!(sonuc_yaz(&r).unwrap(), sonuc_yaz(&r).unwrap());
+    // İki bağımsız Allocator geçişi; aynı girdi, yapılandırma ve tohum.
+    assert_eq!(sonuc_yaz(&kucuk(7)).unwrap(), sonuc_yaz(&kucuk(7)).unwrap());
 }
 
 #[test]
@@ -407,4 +407,29 @@ fn denge_sayfasi_satirlari_rapora_uyar() {
         assert_eq!(metin(&x[0]), y.degisken);
         assert_eq!(metin(&x[1]), y.duzey.clone().unwrap_or_default());
     }
+}
+
+#[test]
+fn cok_uzun_uyari_kisaltilir_json_tam_kalir() {
+    use equiset_core::Uyari;
+    let mut r = kucuk(7);
+    r.uyarilar.push(Uyari::SayiOlmayanDeger {
+        sutun: "Puan".into(),
+        satirlar: (100_000..108_000).collect(),
+    });
+    let tam = serde_json::to_string(r.uyarilar.last().unwrap()).unwrap();
+    assert!(tam.encode_utf16().count() > 40_000);
+
+    let bayt = sonuc_yaz(&r).unwrap();
+    let b = bloklar(&bayt);
+    let uyari_blogu = &b[b.len() - 2];
+    let hucre = metin(&uyari_blogu.last().unwrap()[1]);
+    assert!(hucre.encode_utf16().count() <= 32_767);
+    assert!(hucre.ends_with("(kısaltıldı; tam değer yapılandırma JSON'unda)"));
+
+    let parcalar: Vec<String> = b.last().unwrap().iter().map(|s| metin(&s[2])).collect();
+    let j: serde_json::Value = serde_json::from_str(&parcalar.concat()).unwrap();
+    let u: Vec<Uyari> = serde_json::from_value(j["uyarilar"].clone()).unwrap();
+    assert_eq!(u, r.uyarilar);
+    assert!(j["atama_basliklari"].is_array() && j["degiskenler"].is_array());
 }

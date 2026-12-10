@@ -290,10 +290,34 @@ fn sayi_ya_da_yok(ws: &mut Worksheet, r: u32, c: u16, x: Option<f64>) -> Result<
     .map_err(yazilamadi)
 }
 
+const KISALTMA_SONEKI: &str = " … (kısaltıldı; tam değer yapılandırma JSON'unda)";
+
+/// Ekranda okunacak hücreyi `JSON_HUCRE_SINIRI` UTF-16 birimine indirir (karakter
+/// sınırında) ve kısaltma notunu ekler; toplam Excel sınırının (32.767) altında kalır.
+fn kisalt(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.encode_utf16().count() <= JSON_HUCRE_SINIRI {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    let mut p = json_parcala(s, JSON_HUCRE_SINIRI);
+    let mut ilk = p.swap_remove(0);
+    ilk.push_str(KISALTMA_SONEKI);
+    std::borrow::Cow::Owned(ilk)
+}
+
+trait KisaYaz {
+    fn write_kisa(&mut self, r: u32, c: u16, s: impl AsRef<str>) -> Result<&mut Self, XlsxError>;
+}
+
+impl KisaYaz for Worksheet {
+    fn write_kisa(&mut self, r: u32, c: u16, s: impl AsRef<str>) -> Result<&mut Self, XlsxError> {
+        self.write_string(r, c, kisalt(s.as_ref()).as_ref())
+    }
+}
+
 fn s3(ws: &mut Worksheet, r: u32, a: &str, b: &str, c: &str) -> Result<(), CoreError> {
-    ws.write_string(r, 0, a).map_err(yazilamadi)?;
-    ws.write_string(r, 1, b).map_err(yazilamadi)?;
-    ws.write_string(r, 2, c).map_err(yazilamadi)?;
+    ws.write_kisa(r, 0, a).map_err(yazilamadi)?;
+    ws.write_kisa(r, 1, b).map_err(yazilamadi)?;
+    ws.write_kisa(r, 2, c).map_err(yazilamadi)?;
     Ok(())
 }
 
@@ -333,28 +357,27 @@ fn denge_sayfasi_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<()
         "Eksik (D/K)",
     ];
     for (c, b) in basliklar.iter().enumerate() {
-        ws.write_string(ust, sutun_u16(c)?, *b)
-            .map_err(yazilamadi)?;
+        ws.write_kisa(ust, sutun_u16(c)?, *b).map_err(yazilamadi)?;
     }
     for (i, s) in result.rapor.satirlar.iter().enumerate() {
         let r = ust + 1 + sira_u32(i)?;
-        ws.write_string(r, 0, &s.degisken).map_err(yazilamadi)?;
+        ws.write_kisa(r, 0, &s.degisken).map_err(yazilamadi)?;
         if let Some(d) = &s.duzey {
-            ws.write_string(r, 1, d).map_err(yazilamadi)?;
+            ws.write_kisa(r, 1, d).map_err(yazilamadi)?;
         }
-        ws.write_string(r, 2, ozet_metni(&s.deney))
+        ws.write_kisa(r, 2, ozet_metni(&s.deney))
             .map_err(yazilamadi)?;
-        ws.write_string(r, 3, ozet_metni(&s.kontrol))
+        ws.write_kisa(r, 3, ozet_metni(&s.kontrol))
             .map_err(yazilamadi)?;
         sayi_ya_da_yok(ws, r, 4, s.smd)?;
         if s.smd_isareti {
-            ws.write_string(r, 5, "✓").map_err(yazilamadi)?;
+            ws.write_kisa(r, 5, "✓").map_err(yazilamadi)?;
         }
         sayi_ya_da_yok(ws, r, 6, s.test.as_ref().and_then(|t| t.p))?;
         if let Some(t) = &s.test {
-            ws.write_string(r, 7, test_adi(t.tur)).map_err(yazilamadi)?;
+            ws.write_kisa(r, 7, test_adi(t.tur)).map_err(yazilamadi)?;
         }
-        ws.write_string(r, 8, format!("{}/{}", s.eksik_t, s.eksik_c))
+        ws.write_kisa(r, 8, format!("{}/{}", s.eksik_t, s.eksik_c))
             .map_err(yazilamadi)?;
     }
     Ok(())
@@ -393,6 +416,9 @@ struct YapilandirmaJson<'a> {
     girdi_sha256: &'a str,
     veri_ozetleri: &'a crate::VeriOzetleri,
     atama_sutunlari: &'a AtamaSutunlari,
+    atama_basliklari: &'a [String],
+    degiskenler: &'a [crate::VariableEncoding],
+    uyarilar: &'a [crate::Uyari],
 }
 
 /// Parametreler sayfasını yazar.
@@ -552,29 +578,26 @@ fn parametreler_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(),
     .iter()
     .enumerate()
     {
-        ws.write_string(r, sutun_u16(j)?, *b).map_err(yazilamadi)?;
+        ws.write_kisa(r, sutun_u16(j)?, *b).map_err(yazilamadi)?;
     }
     r += 1;
     for v in &result.kodlama.variables {
         let sutun = c.columns.iter().find(|x| x.index == v.source);
         ws.write_number(r, 0, f64::from(v.source))
             .map_err(yazilamadi)?;
-        ws.write_string(r, 1, &v.header).map_err(yazilamadi)?;
-        ws.write_string(r, 2, etiket(&v.role)?)
-            .map_err(yazilamadi)?;
+        ws.write_kisa(r, 1, &v.header).map_err(yazilamadi)?;
+        ws.write_kisa(r, 2, etiket(&v.role)?).map_err(yazilamadi)?;
         if let Some(s) = sutun {
-            ws.write_string(r, 3, etiket(&s.ondalik_ayirici)?)
+            ws.write_kisa(r, 3, etiket(&s.ondalik_ayirici)?)
                 .map_err(yazilamadi)?;
-            ws.write_string(r, 7, json(&s.merges)?)
-                .map_err(yazilamadi)?;
+            ws.write_kisa(r, 7, json(&s.merges)?).map_err(yazilamadi)?;
         }
-        ws.write_string(r, 4, json(&v.levels)?)
-            .map_err(yazilamadi)?;
+        ws.write_kisa(r, 4, json(&v.levels)?).map_err(yazilamadi)?;
         if let Some(l) = v.levels.first() {
-            ws.write_string(r, 5, l).map_err(yazilamadi)?;
+            ws.write_kisa(r, 5, l).map_err(yazilamadi)?;
         }
         if let Some(m) = v.imputed_mean {
-            ws.write_string(r, 6, sayi_metni(m)).map_err(yazilamadi)?;
+            ws.write_kisa(r, 6, sayi_metni(m)).map_err(yazilamadi)?;
         }
         r += 1;
     }
@@ -585,17 +608,17 @@ fn parametreler_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(),
         .iter()
         .enumerate()
     {
-        ws.write_string(r, sutun_u16(j)?, *b).map_err(yazilamadi)?;
+        ws.write_kisa(r, sutun_u16(j)?, *b).map_err(yazilamadi)?;
     }
     r += 1;
     for (i, t) in result.plan.tabakalar.iter().enumerate() {
         ws.write_number(r, 0, (i + 1) as f64).map_err(yazilamadi)?;
-        ws.write_string(r, 1, &t.etiket).map_err(yazilamadi)?;
+        ws.write_kisa(r, 1, &t.etiket).map_err(yazilamadi)?;
         for (j, x) in [t.n_s, t.m_s, t.n_t, t.n_c].into_iter().enumerate() {
             ws.write_number(r, sutun_u16(j + 2)?, f64::from(x))
                 .map_err(yazilamadi)?;
         }
-        ws.write_string(r, 6, json(&t.ozgun)?).map_err(yazilamadi)?;
+        ws.write_kisa(r, 6, json(&t.ozgun)?).map_err(yazilamadi)?;
         r += 1;
     }
 
@@ -605,28 +628,27 @@ fn parametreler_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(),
         .iter()
         .enumerate()
     {
-        ws.write_string(r, sutun_u16(j)?, *b).map_err(yazilamadi)?;
+        ws.write_kisa(r, sutun_u16(j)?, *b).map_err(yazilamadi)?;
     }
     r += 1;
     for b in &result.plan.birlesmeler {
-        ws.write_string(r, 0, json(&b.kaynak)?)
-            .map_err(yazilamadi)?;
+        ws.write_kisa(r, 0, json(&b.kaynak)?).map_err(yazilamadi)?;
         ws.write_number(r, 1, f64::from(b.hedef))
             .map_err(yazilamadi)?;
-        ws.write_string(r, 2, json(&b.kaynak_etiketler)?)
+        ws.write_kisa(r, 2, json(&b.kaynak_etiketler)?)
             .map_err(yazilamadi)?;
-        ws.write_string(r, 3, &b.hedef_etiket).map_err(yazilamadi)?;
+        ws.write_kisa(r, 3, &b.hedef_etiket).map_err(yazilamadi)?;
         r += 1;
     }
 
     // Uyarılar.
     r += 1;
-    ws.write_string(r, 0, "kod").map_err(yazilamadi)?;
-    ws.write_string(r, 1, "ayrinti").map_err(yazilamadi)?;
+    ws.write_kisa(r, 0, "kod").map_err(yazilamadi)?;
+    ws.write_kisa(r, 1, "ayrinti").map_err(yazilamadi)?;
     r += 1;
     for u in &result.uyarilar {
-        ws.write_string(r, 0, u.kod()).map_err(yazilamadi)?;
-        ws.write_string(r, 1, json(u)?).map_err(yazilamadi)?;
+        ws.write_kisa(r, 0, u.kod()).map_err(yazilamadi)?;
+        ws.write_kisa(r, 1, json(u)?).map_err(yazilamadi)?;
         r += 1;
     }
 
@@ -641,13 +663,21 @@ fn parametreler_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(),
         girdi_sha256: &result.girdi_sha256,
         veri_ozetleri: &result.veri_ozetleri,
         atama_sutunlari: &ek,
+        atama_basliklari: &basliklar,
+        degiskenler: &result.kodlama.variables,
+        uyarilar: &result.uyarilar,
     })?;
-    for (i, p) in json_parcala(&tam, JSON_HUCRE_SINIRI).iter().enumerate() {
+    let parcalar = json_parcala(&tam, JSON_HUCRE_SINIRI);
+    for (i, p) in parcalar.iter().enumerate() {
         s3(
             ws,
             r,
             &format!("yapilandirma_json_{}", i + 1),
-            "Yapılandırma (JSON parçası)",
+            &format!(
+                "Yapılandırma JSON'u, parça {}/{} — parçalar sırayla art arda birleştirilir",
+                i + 1,
+                parcalar.len()
+            ),
             p,
         )?;
         r += 1;

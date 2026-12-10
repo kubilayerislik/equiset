@@ -9,6 +9,7 @@ pub mod linalg;
 pub mod math;
 mod rng;
 pub mod schema;
+pub mod strata;
 pub mod tohum;
 pub mod uyari;
 
@@ -30,6 +31,7 @@ pub use schema::{
     Ayirici, ColumnSchema, OndalikCikarim, SayiBicimi, SheetSchema, Value, analyze_sheet,
     interpret, interpret_with, iso_to_serial, ondalik_cikar, sayi_bicimi, sayi_metni_coz, suggest,
 };
+pub use strata::{Birlesme, StrataPlan, Tabaka, tabakalari_kur};
 pub use tohum::{tohum_coz, tohum_metni};
 pub use uyari::{Uyari, YinelenenDeger};
 

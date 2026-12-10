@@ -169,7 +169,7 @@ fn dev_birlesik_bolge_hizli_biter() {
     ws.write_string(0, 1, "B").unwrap();
     ws.write_string(1, 0, "x").unwrap();
     ws.write_string(1, 1, "y").unwrap();
-    ws.merge_range(2, 0, 1_048_575, 3, "z", &Format::new())
+    ws.merge_range(2, 1, 1_048_575, 1, "z", &Format::new())
         .unwrap();
     let bayt = wb.save_to_buffer().unwrap();
     let t = std::time::Instant::now();

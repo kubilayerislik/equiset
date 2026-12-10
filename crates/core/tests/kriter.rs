@@ -25,7 +25,7 @@ fn plan_kur(tabakalar: &[(usize, u32, u32)]) -> StrataPlan {
         v.push(Tabaka {
             etiket: format!("T{i}"),
             ozgun: vec![vec![i as u32]],
-            uyeler: (bas..bas + n_s).collect(),
+            uyeler: (bas as u32..(bas + n_s) as u32).collect(),
             n_s: n_s as u32,
             m_s: n_t + n_c,
             n_t,
@@ -33,10 +33,12 @@ fn plan_kur(tabakalar: &[(usize, u32, u32)]) -> StrataPlan {
         });
         bas += n_s;
     }
+    let etkin = v.len() > 1;
     StrataPlan {
-        etkin: v.len() > 1,
+        etkin,
         tabakalar: v,
         birlesmeler: vec![],
+        istendi: etkin,
     }
 }
 
@@ -47,9 +49,9 @@ fn gruplar_kur(plan: &StrataPlan) -> Vec<Grup> {
     for t in &plan.tabakalar {
         for (i, &p) in t.uyeler.iter().enumerate() {
             if i < t.n_t as usize {
-                g[p] = Grup::Deney;
+                g[p as usize] = Grup::Deney;
             } else if i < (t.n_t + t.n_c) as usize {
-                g[p] = Grup::Kontrol;
+                g[p as usize] = Grup::Kontrol;
             }
         }
     }

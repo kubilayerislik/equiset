@@ -27,7 +27,8 @@ Faz 1a'nın görev ve dal gözden geçirmelerinde bulunan, birleştirmeyi engell
 
 | Konu | Yer | Ne yapılmalı |
 | --- | --- | --- |
-| Tek tabakaya çökme etiketi | 1c rapor/Parametreler | Her şey tek tabakaya birleşince kullanılan etiketin (`"Tüm katılımcılar"`) doğru olup olmadığı proje sahibine sorulacak; sahip yanıtlayana dek etiket değişmez. |
+| Tek tabakaya çökme etiketi | 1c rapor/Parametreler | **Karara bağlandı (10 Aralık 2026):** çökmede etiket her durumda "Tüm katılımcılar"; birleşme kayıtları ve uyarılar korunur. Çekirdekte `StrataPlan.istendi` eklendi. |
+| Tabakalama durum ayrımı | 1c Parametreler | "Tabakalama: istenmedi" (`istendi = false`) ile "Tabakalama: istendi, devre dışı kaldı" (`istendi = true, etkin = false`) ayrı gösterilmeli. |
 | `atama.m` yeniden kullanımı | 1c rapor | M, `AllocationResult::atama.m` alanından alınmalı; yeniden hesaplanmamalı. |
 | p_a nominal ifadesi | 1c Parametreler ve denge sayfaları | p_a nominaldir (χ² yaklaşımı); küçük/eşit olmayan gruplarda gerçekleşen kabul oranı farklı olabilir (İl×Şube, n 20/70: nominal %5'te ≈ %3,4). Sayfalarda "p_a nominal" yazılmalı; Faz 2 iletileri tabaka kuklalarının K ≤ 200 sınırına sayıldığını (81 düzey = 80 yuva) da belirtmeli. |
 

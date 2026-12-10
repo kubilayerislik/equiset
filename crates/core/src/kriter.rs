@@ -57,7 +57,7 @@ pub struct Kriter {
     n_t: Vec<f64>,
     n_c: Vec<f64>,
     /// Tabaka başına üye konumları (matris satırları).
-    uyeler: Vec<Vec<usize>>,
+    uyeler: Vec<Vec<u32>>,
 }
 
 impl Kriter {
@@ -103,7 +103,7 @@ impl Kriter {
                 || t.n_c == 0
                 || t.uyeler.is_empty()
                 || u64::from(t.n_t) + u64::from(t.n_c) > t.uyeler.len() as u64
-                || t.uyeler.iter().any(|&p| p >= n)
+                || t.uyeler.iter().any(|&p| p as usize >= n)
             {
                 return Err(CoreError::IcHata("ölçüt: geçersiz tabaka planı".into()));
             }
@@ -158,8 +158,11 @@ impl Kriter {
                 if s_k[j] == 0.0 {
                     continue;
                 }
-                let ilk = veri[t.uyeler[0] * k + j].to_bits();
-                if t.uyeler.iter().any(|&p| veri[p * k + j].to_bits() != ilk) {
+                let ilk = veri[t.uyeler[0] as usize * k + j].to_bits();
+                if t.uyeler
+                    .iter()
+                    .any(|&p| veri[p as usize * k + j].to_bits() != ilk)
+                {
                     degisken[j] = true;
                     etkin_sutun[j] = true;
                 }
@@ -169,6 +172,7 @@ impl Kriter {
             if ns >= 2 && k > 0 {
                 let mut ort = vec![0.0f64; k];
                 for &p in &t.uyeler {
+                    let p = p as usize;
                     for j in 0..k {
                         ort[j] += veri[p * k + j];
                     }
@@ -180,6 +184,7 @@ impl Kriter {
                 let mut kov = vec![0.0f64; k * k];
                 let mut f = vec![0.0f64; k];
                 for &p in &t.uyeler {
+                    let p = p as usize;
                     for j in 0..k {
                         f[j] = if degisken[j] {
                             veri[p * k + j] - ort[j]
@@ -330,6 +335,7 @@ impl Kriter {
             st.iter_mut().for_each(|x| *x = 0.0);
             sc.iter_mut().for_each(|x| *x = 0.0);
             for &p in uy {
+                let p = p as usize;
                 let hedef = match gruplar.get(p) {
                     Some(Grup::Deney) => &mut st,
                     Some(Grup::Kontrol) => &mut sc,

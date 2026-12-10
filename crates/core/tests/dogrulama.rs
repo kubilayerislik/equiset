@@ -137,7 +137,7 @@ fn senaryo_oku(ad: &str) -> Senaryo {
         .collect();
     for (p, &s) in tab.iter().enumerate() {
         let t = &mut tabakalar[s];
-        t.uyeler.push(p);
+        t.uyeler.push(p as u32);
         t.n_s += 1;
         match gruplar[p] {
             Grup::Deney => t.n_t += 1,
@@ -165,6 +165,7 @@ fn senaryo_oku(ad: &str) -> Senaryo {
         k,
         plan: StrataPlan {
             etkin: tabakalar.len() > 1,
+            istendi: tabakalar.len() > 1,
             tabakalar,
             birlesmeler: vec![],
         },

@@ -36,9 +36,9 @@ pub struct VariableEncoding {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EncodedMatrix {
     /// Uygun kişiler: `ParsedSheet::rows` dizinleri, dosya sırasıyla.
-    pub persons: Vec<usize>,
+    pub persons: Vec<u32>,
     /// ExcludeRows ile çıkanlar (`ParsedSheet::rows` dizinleri).
-    pub excluded: Vec<usize>,
+    pub excluded: Vec<u32>,
     /// `persons` ile aynı sırada Excel satır numaraları (1'den başlar).
     pub person_rows: Vec<u32>,
     /// `excluded` ile aynı sırada Excel satır numaraları.
@@ -393,10 +393,20 @@ pub fn encode(
 
     let person_rows = persons.iter().map(|&i| sheet.rows[i].excel_row).collect();
     let excluded_rows = excluded.iter().map(|&i| sheet.rows[i].excel_row).collect();
+    let u32_cevir = |v: &[usize]| -> Result<Vec<u32>, CoreError> {
+        v.iter()
+            .map(|&x| {
+                u32::try_from(x)
+                    .map_err(|_| CoreError::IcHata("kodlama: satır sayısı taştı".into()))
+            })
+            .collect()
+    };
+    let persons_u32 = u32_cevir(&persons)?;
+    let excluded_u32 = u32_cevir(&excluded)?;
     Ok((
         EncodedMatrix {
-            persons,
-            excluded,
+            persons: persons_u32,
+            excluded: excluded_u32,
             person_rows,
             excluded_rows,
             k,

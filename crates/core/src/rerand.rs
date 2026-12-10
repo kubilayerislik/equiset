@@ -60,7 +60,7 @@ pub struct Allocator {
     uyarilar: Vec<Uyari>,
     rng: ChaCha20Rng,
     /// Tabaka sırasıyla üye dizileri; çekimler arasında karıştırılmış hâliyle sürer.
-    diziler: Vec<Vec<usize>>,
+    diziler: Vec<Vec<u32>>,
     esik: Option<f64>,
     cekim: u64,
     en_iyi_m: f64,
@@ -203,6 +203,7 @@ impl Allocator {
                 self.d.iter_mut().for_each(|x| *x = 0.0);
             }
             for (konum, &p) in dizi.iter().take(nt + nc).enumerate() {
+                let p = p as usize;
                 let hedef = if konum < nt {
                     &mut self.st
                 } else {
@@ -234,7 +235,7 @@ impl Allocator {
         for (dizi, t) in self.diziler.iter().zip(&self.plan.tabakalar) {
             let (nt, nc) = (t.n_t as usize, t.n_c as usize);
             for (konum, &p) in dizi.iter().take(nt + nc).enumerate() {
-                g[p] = if konum < nt {
+                g[p as usize] = if konum < nt {
                     Grup::Deney
                 } else {
                     Grup::Kontrol

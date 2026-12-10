@@ -97,7 +97,7 @@ fn tabaka_sayilari_tam() {
     let g = &s.atama.gruplar;
     assert_eq!(g.len(), s.kodlama.persons.len());
     for t in &s.plan.tabakalar {
-        let say = |h: Grup| t.uyeler.iter().filter(|&&p| g[p] == h).count();
+        let say = |h: Grup| t.uyeler.iter().filter(|&&p| g[p as usize] == h).count();
         assert_eq!(say(Grup::Deney), t.n_t as usize, "{}", t.etiket);
         assert_eq!(say(Grup::Kontrol), t.n_c as usize, "{}", t.etiket);
     }
@@ -243,7 +243,7 @@ fn eksik_tabaka_degeri_atanir() {
                 .plan
                 .tabakalar
                 .iter()
-                .find(|t| t.uyeler.contains(&p))
+                .find(|t| t.uyeler.contains(&(p as u32)))
                 .expect("kişi hiçbir tabakada değil");
             // Tabaka, özgün anahtarı Eksik düzeyi olan bir bileşimi içerir
             // (kendi tabakası ya da birleşmenin kaynağı olarak).
@@ -252,7 +252,7 @@ fn eksik_tabaka_degeri_atanir() {
             let say = |h: Grup| {
                 t.uyeler
                     .iter()
-                    .filter(|&&q| s.atama.gruplar[q] == h)
+                    .filter(|&&q| s.atama.gruplar[q as usize] == h)
                     .count()
             };
             assert_eq!(say(Grup::Deney), t.n_t as usize);

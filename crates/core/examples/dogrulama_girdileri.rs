@@ -107,7 +107,7 @@ fn yaz(dizin: &std::path::Path, ad: &str, s: &AllocationResult, maske: &[bool], 
     let mut tabaka = vec![usize::MAX; n];
     for (si, t) in s.plan.tabakalar.iter().enumerate() {
         for &p in &t.uyeler {
-            tabaka[p] = si;
+            tabaka[p as usize] = si;
         }
     }
     assert!(tabaka.iter().all(|&t| t != usize::MAX));
@@ -218,7 +218,7 @@ fn main() {
         "tabakali_birlesik: birleşme beklenir"
     );
     for m in &s.plan.birlesmeler {
-        println!("birleşme: {:?} -> {}", m.kaynak, m.hedef);
+        println!("birleşme: {:?} -> {}", m.kaynak_etiketler, m.hedef_etiket);
     }
     yaz(&dizin, "tabakali_birlesik", &s, &maske, true);
 

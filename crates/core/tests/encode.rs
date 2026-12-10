@@ -118,7 +118,7 @@ fn kukla_satir_toplami_birden_kucuk_esit() {
         for (i, &satir) in m.persons.iter().enumerate() {
             let toplam: f64 = sutunlar.iter().map(|&j| m.data[i * m.k + j]).sum();
             assert!(toplam == 0.0 || toplam == 1.0);
-            let hucre = interpret(&p.rows[satir].cells[v.source as usize]);
+            let hucre = interpret(&p.rows[satir as usize].cells[v.source as usize]);
             let anahtar = equiset_core::level_key(&hucre).unwrap();
             assert_eq!(toplam == 0.0, &anahtar == ref_dugumu);
             if toplam == 0.0 {
@@ -185,7 +185,7 @@ fn eksik_satirlari_disarida_birak() {
     let cikan: Vec<u32> = m
         .excluded
         .iter()
-        .map(|&i| p.rows[i].excel_row - 1)
+        .map(|&i| p.rows[i as usize].excel_row - 1)
         .collect();
     assert_eq!(cikan, [5, 7, 13, 14, 15, 21, 25, 26, 28, 35, 39]);
     assert_eq!(m.persons.len(), 29);
@@ -327,7 +327,7 @@ fn anahtarlari_dogrula(p: &ParsedSheet, m: &equiset_core::EncodedMatrix, kaynak:
     let pos = m.strata_columns.iter().position(|&c| c == kaynak).unwrap();
     assert_eq!(m.strata_keys.len(), m.persons.len());
     for (i, &satir) in m.persons.iter().enumerate() {
-        let hucre = interpret(&p.rows[satir].cells[kaynak as usize]);
+        let hucre = interpret(&p.rows[satir as usize].cells[kaynak as usize]);
         let anahtar = equiset_core::level_key(&hucre).unwrap();
         let beklenen = v.levels.iter().position(|l| *l == anahtar).unwrap() as u32;
         assert_eq!(m.strata_keys[i][pos], beklenen);

@@ -65,7 +65,7 @@ fn plan(
 fn matris(anahtarlar: &[&[u32]], duzeyler: &[&[&str]]) -> EncodedMatrix {
     let n = anahtarlar.len();
     EncodedMatrix {
-        persons: (0..n).collect(),
+        persons: (0..n as u32).collect(),
         excluded: vec![],
         person_rows: (0..n as u32).map(|i| i + 2).collect(),
         excluded_rows: vec![],
@@ -100,7 +100,7 @@ fn matris_boyutlardan(boyutlar: &[u32]) -> EncodedMatrix {
     let adlar: Vec<String> = (0..boyutlar.len()).map(|s| format!("S{s}")).collect();
     let mut m = matris(&[], &[]);
     let n = anahtarlar.len();
-    m.persons = (0..n).collect();
+    m.persons = (0..n as u32).collect();
     m.person_rows = (0..n as u32).map(|i| i + 2).collect();
     m.variables = vec![VariableEncoding {
         source: 0,
@@ -145,8 +145,13 @@ fn tabakali_600_il_dagilimi_ve_birlesme() {
             .any(|x| matches!(x, Uyari::TabakaBirlestirildi { .. }))
     );
     assert_eq!(p.birlesmeler.len(), u.len());
-    assert_eq!(p.birlesmeler[0].hedef, "Küçük tabakalar + Bursa");
-    assert_eq!(p.birlesmeler[0].kaynak, ["Trabzon", "Bursa"]);
+    let b = &p.birlesmeler[0];
+    assert_eq!(b.hedef_etiket, "Küçük tabakalar + Bursa");
+    assert_eq!(b.kaynak_etiketler, ["Trabzon", "Bursa"]);
+    // Kimlik etiketten bağımsız: özgün düzey dizini demetleri ve son plandaki sıra.
+    assert_eq!(b.kaynak, [vec![4u32], vec![3u32]]);
+    assert_eq!(b.hedef, 3);
+    assert_eq!(p.tabakalar[b.hedef as usize].etiket, b.hedef_etiket);
 }
 
 #[test]
@@ -253,7 +258,7 @@ fn eksik_tabaka_degeri_ayri_tabaka() {
     assert_eq!(eksik.uyeler, [20, 21, 22, 23, 24, 25]);
     let a = pl.tabakalar.iter().find(|t| t.etiket == "a").unwrap();
     assert_eq!(a.uyeler, (0..10).collect::<Vec<_>>());
-    let mut tum: Vec<usize> = pl.tabakalar.iter().flat_map(|t| t.uyeler.clone()).collect();
+    let mut tum: Vec<u32> = pl.tabakalar.iter().flat_map(|t| t.uyeler.clone()).collect();
     tum.sort_unstable();
     assert_eq!(tum, (0..26).collect::<Vec<_>>());
 }
@@ -275,7 +280,7 @@ fn eksik_veri_dosyasi_tabakasiz() {
 #[test]
 fn tabaka_sutunu_yoksa_tek_tabaka() {
     let mut m = matris(&[], &[]);
-    m.persons = (0..7).collect();
+    m.persons = (0..7u32).collect();
     m.person_rows = (2..9).collect();
     m.strata_keys = vec![vec![]; 7];
     let (p, u) = kur(&m, 2, 3, 1);
@@ -375,8 +380,63 @@ proptest! {
             prop_assert!(b < mm);
             prop_assert_eq!(t.uyeler.len() as u32, t.n_s);
         }
-        let mut tum: Vec<usize> = p.tabakalar.iter().flat_map(|t| t.uyeler.clone()).collect();
+        let mut tum: Vec<u32> = p.tabakalar.iter().flat_map(|t| t.uyeler.clone()).collect();
         tum.sort_unstable();
-        prop_assert_eq!(tum, (0..n as usize).collect::<Vec<_>>());
+        prop_assert_eq!(tum, (0..n).collect::<Vec<_>>());
     }
+}
+
+#[test]
+fn cokme_etiketi_istendi_ve_birlesmeler() {
+    // A(3), B(1), n_t = n_c = 2: tek tabakaya çöker.
+    let m = matris(&[&[0], &[0], &[0], &[1]], &[&["A", "B"]]);
+    let (p, u) = kur(&m, 2, 2, 1);
+    assert!(p.istendi);
+    assert!(!p.etkin);
+    assert_eq!(p.tabakalar.len(), 1);
+    assert_eq!(p.tabakalar[0].etiket, "Tüm katılımcılar");
+    assert!(!p.birlesmeler.is_empty());
+    for b in &p.birlesmeler {
+        assert_eq!(b.hedef, 0);
+        assert_eq!(b.hedef_etiket, "Tüm katılımcılar");
+        assert!(!b.kaynak.is_empty());
+    }
+    assert!(u.contains(&Uyari::TabakalamaKapali));
+    assert!(u.iter().any(
+        |x| matches!(x, Uyari::TabakaBirlestirildi { hedef, .. } if hedef == "Tüm katılımcılar")
+    ));
+}
+
+#[test]
+fn tabaka_sutunu_yoksa_istendi_yanlis() {
+    let mut m = matris(&[], &[]);
+    m.persons = (0..7u32).collect();
+    m.person_rows = (2..9).collect();
+    m.strata_keys = vec![vec![]; 7];
+    let (p, _) = kur(&m, 2, 3, 1);
+    assert!(!p.istendi && !p.etkin);
+    let m = matris(&[&[0], &[0], &[1], &[1]], &[&["A", "B"]]);
+    let (p, _) = kur(&m, 2, 2, 1);
+    assert!(p.istendi && p.etkin);
+}
+
+#[test]
+fn plan_json_gidis_donus_usize_yok() {
+    let (p, _) = plan("tabakali-600.xlsx", il_tabaka_rolleri(), 50, 50, 7);
+    let json = serde_json::to_string(&p).unwrap();
+    let geri: equiset_core::StrataPlan = serde_json::from_str(&json).unwrap();
+    assert_eq!(geri, p);
+    // Alanlar u32 ile okunabilmeli (usize kaynaklı alan yok).
+    let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+    for t in v["tabakalar"].as_array().unwrap() {
+        for x in t["uyeler"].as_array().unwrap() {
+            assert!(u32::try_from(x.as_u64().unwrap()).is_ok());
+        }
+    }
+    for b in v["birlesmeler"].as_array().unwrap() {
+        assert!(b["hedef"].as_u64().is_some());
+        assert!(b["kaynak"][0][0].as_u64().is_some());
+        assert!(b["kaynak_etiketler"][0].is_string());
+    }
+    assert!(v["istendi"].is_boolean());
 }

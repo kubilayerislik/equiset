@@ -97,10 +97,10 @@ proptest! {
                 prop_assert_eq!(m.person_rows.len(), m.persons.len());
                 prop_assert_eq!(m.excluded_rows.len(), m.excluded.len());
                 for (i, &r) in m.person_rows.iter().enumerate() {
-                    prop_assert_eq!(r, s.rows[m.persons[i]].excel_row);
+                    prop_assert_eq!(r, s.rows[m.persons[i] as usize].excel_row);
                 }
                 for (i, &r) in m.excluded_rows.iter().enumerate() {
-                    prop_assert_eq!(r, s.rows[m.excluded[i]].excel_row);
+                    prop_assert_eq!(r, s.rows[m.excluded[i] as usize].excel_row);
                 }
                 prop_assert!(m.data.iter().all(|x| x.is_finite()));
 

@@ -219,6 +219,7 @@ name = "equiset-core"
 version = "0.0.1"
 dependencies = [
  "calamine",
+ "equiset-core",
  "equiset-testdata-gen",
  "libm",
  "proptest",

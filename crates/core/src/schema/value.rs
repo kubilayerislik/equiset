@@ -243,8 +243,9 @@ fn interpret_digeri(c: &Cell) -> Value {
     match c {
         Cell::Empty | Cell::Error(_) => Value::Missing,
         Cell::Float(f) if !f.is_finite() => Value::Missing,
+        // -0.0, +0.0'a normalleştirilir (bit düzeyinde eşitlik denetimleri için).
         Cell::Float(f) => Value::Number {
-            value: *f,
+            value: if *f == 0.0 { 0.0 } else { *f },
             leading_zero: false,
         },
         Cell::Int(i) => Value::Number {
@@ -453,6 +454,18 @@ mod tests {
         assert_eq!(interpret(&Cell::Float(f64::NAN)), Missing);
         assert_eq!(interpret(&Cell::Float(f64::INFINITY)), Missing);
         assert_eq!(interpret(&Cell::Float(f64::NEG_INFINITY)), Missing);
+    }
+
+    #[test]
+    fn eksi_sifir_float_artiya_normallesir() {
+        match interpret(&Cell::Float(-0.0)) {
+            Number { value, .. } => assert_eq!(value.to_bits(), 0.0f64.to_bits()),
+            diger => panic!("{diger:?}"),
+        }
+        match interpret(&Cell::Int(0)) {
+            Number { value, .. } => assert_eq!(value.to_bits(), 0.0f64.to_bits()),
+            diger => panic!("{diger:?}"),
+        }
     }
 
     #[test]

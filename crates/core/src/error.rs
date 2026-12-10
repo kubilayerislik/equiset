@@ -31,8 +31,8 @@ pub enum CoreError {
     #[error("grup çok küçük: {n_t} / {n_c}")]
     GrupCokKucuk { n_t: u32, n_c: u32 },
     /// Azami çekim sayısına ulaşıldı, kabul edilen atama bulunamadı.
-    #[error("azami çekim sayısı aşıldı: {cekim}")]
-    AzamiCekimAsildi { cekim: u64 },
+    #[error("azami çekim sayısı aşıldı: {cekim} (r = {r}, K = {k}, N = {n})")]
+    AzamiCekimAsildi { cekim: u64, r: u32, k: u32, n: u32 },
     /// Hiçbir atama kabul edilmedi.
     #[error("kabul edilen atama yok")]
     KabulYok,
@@ -110,7 +110,9 @@ impl CoreError {
                 format!("n_t: {n_t}, n_c: {n_c}, n: {n}")
             }
             CoreError::GrupCokKucuk { n_t, n_c } => format!("n_t: {n_t}, n_c: {n_c}"),
-            CoreError::AzamiCekimAsildi { cekim } => format!("çekim: {cekim}"),
+            CoreError::AzamiCekimAsildi { cekim, r, k, n } => {
+                format!("çekim: {cekim}, r: {r}, K: {k}, N: {n}")
+            }
             CoreError::OndalikAyiriciCeliski {
                 sutun,
                 nokta,
@@ -158,7 +160,12 @@ mod tests {
                 n: 2,
             },
             CoreError::GrupCokKucuk { n_t: 1, n_c: 1 },
-            CoreError::AzamiCekimAsildi { cekim: 10 },
+            CoreError::AzamiCekimAsildi {
+                cekim: 10,
+                r: 2,
+                k: 3,
+                n: 40,
+            },
             CoreError::KabulYok,
             CoreError::GecersizYapilandirma(s()),
             CoreError::OndalikAyiriciCeliski {

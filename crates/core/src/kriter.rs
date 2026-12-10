@@ -44,7 +44,7 @@ pub struct KriterOzeti {
 pub struct Kriter {
     k: usize,
     r: usize,
-    /// N×K, satır öncelikli (kodlanmış matrisin kopyası).
+    /// N×K, satır öncelikli (kodlanmış matris; sahipliği alınmıştır).
     veri: Vec<f64>,
     /// r×K, satır öncelikli.
     w: Vec<f64>,
@@ -57,9 +57,10 @@ pub struct Kriter {
 }
 
 impl Kriter {
-    /// Ölçütü kurar. `veri`: N×K satır öncelikli kodlanmış matris; N = plandaki Σ n_s.
+    /// Ölçütü kurar. `veri`: N×K satır öncelikli kodlanmış matris (sahipliği alınır; `into_veri` geri verir);
+    /// N = plandaki Σ n_s.
     pub fn kur(
-        veri: &[f64],
+        veri: Vec<f64>,
         k: usize,
         plan: &StrataPlan,
         p_a: f64,
@@ -88,7 +89,12 @@ impl Kriter {
         }
         let mut m_toplam = 0.0f64;
         for t in &plan.tabakalar {
-            if t.n_t == 0 || t.n_c == 0 || t.uyeler.iter().any(|&p| p >= n) {
+            if t.n_t == 0
+                || t.n_c == 0
+                || t.uyeler.is_empty()
+                || u64::from(t.n_t) + u64::from(t.n_c) > t.uyeler.len() as u64
+                || t.uyeler.iter().any(|&p| p >= n)
+            {
                 return Err(CoreError::IcHata("ölçüt: geçersiz tabaka planı".into()));
             }
             m_toplam += f64::from(t.m_s);
@@ -248,7 +254,7 @@ impl Kriter {
         let kriter = Kriter {
             k,
             r,
-            veri: veri.to_vec(),
+            veri,
             w,
             w_s,
             n_t,
@@ -256,6 +262,16 @@ impl Kriter {
             uyeler,
         };
         Ok((kriter, ozet, uyarilar))
+    }
+
+    /// Kodlanmış matris (N×K, satır öncelikli).
+    pub fn veri(&self) -> &[f64] {
+        &self.veri
+    }
+
+    /// Kodlanmış matrisi (N×K) geri verir.
+    pub fn into_veri(self) -> Vec<f64> {
+        self.veri
     }
 
     /// Tabaka sırasıyla w_s = m_s / m.

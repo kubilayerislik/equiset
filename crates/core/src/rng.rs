@@ -1,7 +1,4 @@
 //! Belirlenimci rastgelelik: ChaCha20 üreteci ve yansız aralıklı tamsayı.
-//! Bu modülün işlevleri Faz 1b'de kullanılır; o zamana kadar yalnızca testler çağırır.
-
-#![cfg_attr(not(test), allow(dead_code))]
 
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::{Rng, SeedableRng};
@@ -14,7 +11,8 @@ pub(crate) enum Akis {
     Cekim = 0,
     /// Eşitlik bozma.
     EsitlikBozma = 1,
-    /// Permütasyon.
+    /// Permütasyon (Faz 1c kullanır).
+    #[allow(dead_code)]
     Permutasyon = 2,
 }
 

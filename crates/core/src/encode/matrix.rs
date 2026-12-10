@@ -1,0 +1,305 @@
+//! Değişken matrisi: sayısal sütunlar, kukla değişkenler, eksik veri yöntemleri.
+
+use serde::{Deserialize, Serialize};
+
+use super::levels::{build_levels, level_key};
+use crate::config::{AllocationConfig, MissingMethod, Role};
+use crate::error::CoreError;
+use crate::io::ParsedSheet;
+use crate::schema::{Value, interpret};
+use crate::uyari::Uyari;
+
+/// Kodlanmış matrisin bir sütununun kaynağı.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum EncodedColumn {
+    Numeric { source: u32 },
+    MissingIndicator { source: u32 },
+    Dummy { source: u32, level: String },
+}
+
+/// Bir denge değişkeninin kodlama bilgisi.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VariableEncoding {
+    pub source: u32,
+    pub header: String,
+    pub role: Role,
+    /// Kategorik/tabaka: `build_levels` sırası, `levels[0]` referans; sayısalda boş.
+    pub levels: Vec<String>,
+    /// MeanIndicator ve sütunda eksik varsa ortalama.
+    pub imputed_mean: Option<f64>,
+    /// Uygun havuzdaki eksik hücre sayısı (çıkarmadan önce).
+    pub missing: u32,
+}
+
+/// Kodlanmış değişken matrisi.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EncodedMatrix {
+    /// Uygun kişiler: `ParsedSheet::rows` dizinleri, dosya sırasıyla.
+    pub persons: Vec<usize>,
+    /// ExcludeRows ile çıkanlar (`ParsedSheet::rows` dizinleri).
+    pub excluded: Vec<usize>,
+    pub k: usize,
+    /// `persons.len() × k`, satır öncelikli.
+    pub data: Vec<f64>,
+    pub columns: Vec<EncodedColumn>,
+    pub variables: Vec<VariableEncoding>,
+    pub strata_columns: Vec<u32>,
+    /// Kişi başına (persons sırasıyla) her tabaka sütununun düzey dizini.
+    pub strata_keys: Vec<Vec<u32>>,
+}
+
+/// Bir denge değişkeninin ham (yorumlanmış) sütunu; tüm satırlar için.
+enum RawColumn {
+    Numeric(Vec<Option<f64>>),
+    Categorical(Vec<Option<String>>),
+}
+
+impl RawColumn {
+    fn is_missing(&self, row: usize) -> bool {
+        match self {
+            RawColumn::Numeric(v) => v[row].is_none(),
+            RawColumn::Categorical(v) => v[row].is_none(),
+        }
+    }
+}
+
+/// Kodlama: doğrulama, eksik veri işleme, kukla değişkenler.
+pub fn encode(
+    sheet: &ParsedSheet,
+    config: &AllocationConfig,
+) -> Result<(EncodedMatrix, Vec<Uyari>), CoreError> {
+    // 1. Sütun eşleşmesi.
+    if config.columns.len() != sheet.headers.len() {
+        return Err(CoreError::SutunYapilandirmasiUyumsuz {
+            ayrinti: format!(
+                "sütun sayısı uyuşmuyor: yapılandırmada {}, sayfada {}",
+                config.columns.len(),
+                sheet.headers.len()
+            ),
+        });
+    }
+    for (i, (spec, header)) in config.columns.iter().zip(&sheet.headers).enumerate() {
+        if spec.index as usize != i || &spec.header != header {
+            return Err(CoreError::SutunYapilandirmasiUyumsuz {
+                ayrinti: format!("sütun uyuşmuyor: {} (sıra {})", header, i),
+            });
+        }
+    }
+    // 2. Kimlik.
+    let ids: Vec<String> = config
+        .columns
+        .iter()
+        .filter(|c| c.role == Role::Id)
+        .map(|c| c.header.clone())
+        .collect();
+    if ids.len() > 1 {
+        return Err(CoreError::BirdenFazlaKimlik { sutunlar: ids });
+    }
+    // 3. Etiketler.
+    let (l_t, l_c) = &config.group_labels;
+    if l_t.trim().is_empty() || l_c.trim().is_empty() {
+        return Err(CoreError::GecersizYapilandirma(
+            "Grup etiketi boş olamaz".to_string(),
+        ));
+    }
+    if l_t == l_c {
+        return Err(CoreError::GecersizYapilandirma(
+            "Grup etiketleri aynı olamaz".to_string(),
+        ));
+    }
+
+    let mut warnings: Vec<Uyari> = Vec::new();
+    let n_rows = sheet.rows.len();
+    let balance: Vec<usize> = config
+        .columns
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| matches!(c.role, Role::Numeric | Role::Categorical | Role::Stratum))
+        .map(|(i, _)| i)
+        .collect();
+
+    // Ham sütunlar.
+    let mut raws: Vec<RawColumn> = Vec::with_capacity(balance.len());
+    for &ci in &balance {
+        let spec = &config.columns[ci];
+        let values: Vec<Value> = sheet
+            .rows
+            .iter()
+            .map(|r| r.cells.get(ci).map_or(Value::Missing, interpret))
+            .collect();
+        if spec.role == Role::Numeric {
+            let mut bad: Vec<u32> = Vec::new();
+            let mut col = Vec::with_capacity(n_rows);
+            for (r, v) in values.iter().enumerate() {
+                col.push(match v {
+                    Value::Number { value, .. } => Some(*value),
+                    Value::Date(s) => Some(*s),
+                    Value::Missing => None,
+                    Value::Text(_) | Value::Bool(_) => {
+                        bad.push(sheet.rows[r].excel_row);
+                        None
+                    }
+                });
+            }
+            if !bad.is_empty() {
+                warnings.push(Uyari::SayiOlmayanDeger {
+                    sutun: spec.header.clone(),
+                    satirlar: bad,
+                });
+            }
+            raws.push(RawColumn::Numeric(col));
+        } else {
+            raws.push(RawColumn::Categorical(
+                values.iter().map(level_key).collect(),
+            ));
+        }
+    }
+
+    // Eksik sayıları (çıkarmadan önce) ve dışarıda bırakma.
+    let missing_counts: Vec<u32> = raws
+        .iter()
+        .map(|c| (0..n_rows).filter(|&r| c.is_missing(r)).count() as u32)
+        .collect();
+    let exclude = config.missing == MissingMethod::ExcludeRows;
+    let mut persons: Vec<usize> = Vec::new();
+    let mut excluded: Vec<usize> = Vec::new();
+    for r in 0..n_rows {
+        if exclude && raws.iter().any(|c| c.is_missing(r)) {
+            excluded.push(r);
+        } else {
+            persons.push(r);
+        }
+    }
+    if !excluded.is_empty() {
+        warnings.push(Uyari::EksikNedeniyleDisarida {
+            sayi: excluded.len() as u32,
+        });
+    }
+
+    // Grup büyüklükleri.
+    let n = persons.len();
+    if config.n_t < 2 || config.n_c < 2 {
+        return Err(CoreError::GrupCokKucuk {
+            n_t: config.n_t,
+            n_c: config.n_c,
+        });
+    }
+    if u64::from(config.n_t) + u64::from(config.n_c) > n as u64 {
+        return Err(CoreError::GrupBuyukluguAsimi {
+            n_t: config.n_t,
+            n_c: config.n_c,
+            n: n as u32,
+        });
+    }
+
+    // Sütun blokları (her değişken için, kişi sırasıyla).
+    let mut columns: Vec<EncodedColumn> = Vec::new();
+    let mut blocks: Vec<Vec<Vec<f64>>> = Vec::new(); // değişken → sütun → kişi
+    let mut variables: Vec<VariableEncoding> = Vec::new();
+    let mut strata_columns: Vec<u32> = Vec::new();
+    let mut strata_keys: Vec<Vec<u32>> = vec![Vec::new(); n];
+
+    for (b, &ci) in balance.iter().enumerate() {
+        let spec = &config.columns[ci];
+        let source = spec.index;
+        let mut var = VariableEncoding {
+            source,
+            header: spec.header.clone(),
+            role: spec.role,
+            levels: Vec::new(),
+            imputed_mean: None,
+            missing: missing_counts[b],
+        };
+        match &raws[b] {
+            RawColumn::Numeric(col) => {
+                // Gözlenen değerlerin dosya sırasıyla toplamı.
+                let mut sum = 0.0_f64;
+                let mut cnt = 0u32;
+                for &p in &persons {
+                    if let Some(x) = col[p] {
+                        sum += x;
+                        cnt += 1;
+                    }
+                }
+                let has_missing = persons.iter().any(|&p| col[p].is_none());
+                let mean = if cnt == 0 { 0.0 } else { sum / f64::from(cnt) };
+                let mut values = Vec::with_capacity(n);
+                let mut indicator = Vec::with_capacity(n);
+                for &p in &persons {
+                    match col[p] {
+                        Some(x) => {
+                            values.push(x);
+                            indicator.push(0.0);
+                        }
+                        None => {
+                            values.push(mean);
+                            indicator.push(1.0);
+                        }
+                    }
+                }
+                columns.push(EncodedColumn::Numeric { source });
+                let mut block = vec![values];
+                if !exclude && has_missing {
+                    var.imputed_mean = Some(mean);
+                    columns.push(EncodedColumn::MissingIndicator { source });
+                    block.push(indicator);
+                }
+                blocks.push(block);
+            }
+            RawColumn::Categorical(col) => {
+                let keys: Vec<Option<String>> = persons.iter().map(|&p| col[p].clone()).collect();
+                let table = build_levels(&keys, &spec.merges, !exclude)?;
+                let mut block = Vec::new();
+                for (j, level) in table.order.iter().enumerate().skip(1) {
+                    columns.push(EncodedColumn::Dummy {
+                        source,
+                        level: level.clone(),
+                    });
+                    block.push(
+                        table
+                            .assignment
+                            .iter()
+                            .map(|a| if *a == Some(j as u32) { 1.0 } else { 0.0 })
+                            .collect(),
+                    );
+                }
+                if spec.role == Role::Stratum {
+                    strata_columns.push(source);
+                    for (i, a) in table.assignment.iter().enumerate() {
+                        // Eksik düzey varsa atanmıştır; ExcludeRows'ta eksik kalmaz.
+                        strata_keys[i].push(a.unwrap_or(0));
+                    }
+                }
+                var.levels = table.order;
+                blocks.push(block);
+            }
+        }
+        variables.push(var);
+    }
+
+    let k = columns.len();
+    let mut data = vec![0.0_f64; n * k];
+    let mut c = 0;
+    for block in &blocks {
+        for col in block {
+            for (i, x) in col.iter().enumerate() {
+                data[i * k + c] = *x;
+            }
+            c += 1;
+        }
+    }
+
+    Ok((
+        EncodedMatrix {
+            persons,
+            excluded,
+            k,
+            data,
+            columns,
+            variables,
+            strata_columns,
+            strata_keys,
+        },
+        warnings,
+    ))
+}

@@ -14,7 +14,10 @@ pub use config::{
     AcceptanceProb, AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, Role,
     VARSAYILAN_ETIKETLER,
 };
-pub use encode::{DUZEY_DIGER, DUZEY_EKSIK, LevelTable, build_levels, level_key, rare_suggestion};
+pub use encode::{
+    DUZEY_DIGER, DUZEY_EKSIK, EncodedColumn, EncodedMatrix, LevelTable, VariableEncoding,
+    build_levels, encode, level_key, rare_suggestion,
+};
 pub use error::CoreError;
 pub use io::{
     ExportMeta, PREVIEW_ROWS, ParsedRow, ParsedSheet, SHEET_PARAMS, SHEET_PREVIEW, export, inspect,

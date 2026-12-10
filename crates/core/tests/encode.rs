@@ -1,0 +1,315 @@
+//! `encode` testleri (sentetik veri).
+
+use equiset_core::MissingMethod::{ExcludeRows, MeanIndicator};
+use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
+use equiset_core::{
+    AcceptanceProb, AllocationConfig, ColumnSpec, CoreError, EncodedColumn, LevelMerge,
+    MissingMethod, ParsedSheet, Role, Uyari, Value, encode, interpret, parse_sheet,
+};
+use std::path::PathBuf;
+
+fn testdata_dizini() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata")
+}
+
+fn oku(ad: &str) -> Vec<u8> {
+    std::fs::read(testdata_dizini().join(ad)).expect("testdata dosyası okunamadı")
+}
+
+fn yapilandirma(
+    p: &ParsedSheet,
+    roller: &[Role],
+    missing: MissingMethod,
+    n_t: u32,
+    n_c: u32,
+) -> AllocationConfig {
+    AllocationConfig {
+        input_name: "test.xlsx".into(),
+        sheet: "Sheet1".into(),
+        header_row: 1,
+        columns: p
+            .headers
+            .iter()
+            .zip(roller)
+            .enumerate()
+            .map(|(i, (h, r))| ColumnSpec {
+                index: i as u32,
+                header: h.clone(),
+                role: *r,
+                merges: vec![],
+            })
+            .collect(),
+        n_t,
+        n_c,
+        group_labels: ("Deney".into(), "Kontrol".into()),
+        p_a: AcceptanceProb::P05,
+        missing,
+        seed: 1,
+        created_at_unix_ms: 0,
+    }
+}
+
+fn sayi(p: &ParsedSheet, satir: usize, sutun: usize) -> Option<f64> {
+    match interpret(&p.rows[satir].cells[sutun]) {
+        Value::Number { value, .. } => Some(value),
+        _ => None,
+    }
+}
+
+fn yas_k001(p: &ParsedSheet) -> f64 {
+    sayi(p, 0, 1).unwrap()
+}
+
+fn gozlenen_yas_toplami(p: &ParsedSheet) -> f64 {
+    let mut t = 0.0;
+    for i in 0..p.rows.len() {
+        if let Some(x) = sayi(p, i, 1) {
+            t += x;
+        }
+    }
+    t
+}
+
+#[test]
+fn ornek_kucuk_kodlama() {
+    let p = parse_sheet(&oku("ornek-kucuk.xlsx"), "Katılımcılar", 1).unwrap();
+    let c = yapilandirma(
+        &p,
+        &[Id, Numeric, Categorical, Categorical, Categorical, Stratum],
+        MeanIndicator,
+        10,
+        10,
+    );
+    let (m, uyarilar) = encode(&p, &c).unwrap();
+    assert_eq!(m.persons.len(), 25);
+    assert_eq!(m.k, 1 + 1 + 3 + 5 + 2);
+    assert!(matches!(m.columns[0], EncodedColumn::Numeric { source: 1 }));
+    assert_eq!(m.data[0], 0.0 + yas_k001(&p));
+    assert_eq!(m.strata_columns, [5]);
+    assert_eq!(m.strata_keys.len(), 25);
+    assert!(uyarilar.is_empty());
+}
+
+#[test]
+fn kukla_satir_toplami_birden_kucuk_esit() {
+    let p = parse_sheet(&oku("ornek-kucuk.xlsx"), "Katılımcılar", 1).unwrap();
+    let c = yapilandirma(
+        &p,
+        &[Id, Numeric, Categorical, Categorical, Categorical, Stratum],
+        MeanIndicator,
+        10,
+        10,
+    );
+    let (m, _) = encode(&p, &c).unwrap();
+    for v in m.variables.iter().filter(|v| v.role != Numeric) {
+        let sutunlar: Vec<usize> = m
+            .columns
+            .iter()
+            .enumerate()
+            .filter(
+                |(_, c)| matches!(c, EncodedColumn::Dummy { source, .. } if *source == v.source),
+            )
+            .map(|(j, _)| j)
+            .collect();
+        assert_eq!(sutunlar.len(), v.levels.len() - 1);
+        let ref_dugumu = &v.levels[0];
+        let mut referans_sayisi = 0;
+        for (i, &satir) in m.persons.iter().enumerate() {
+            let toplam: f64 = sutunlar.iter().map(|&j| m.data[i * m.k + j]).sum();
+            assert!(toplam == 0.0 || toplam == 1.0);
+            let hucre = interpret(&p.rows[satir].cells[v.source as usize]);
+            let anahtar = equiset_core::level_key(&hucre).unwrap();
+            assert_eq!(toplam == 0.0, &anahtar == ref_dugumu);
+            if toplam == 0.0 {
+                referans_sayisi += 1;
+            }
+        }
+        assert!(referans_sayisi > 0);
+    }
+}
+
+#[test]
+fn ortalama_ve_gosterge() {
+    let p = parse_sheet(&oku("eksik-veri.xlsx"), "Sheet1", 1).unwrap();
+    let c = yapilandirma(
+        &p,
+        &[
+            Id,
+            Numeric,
+            Numeric,
+            Categorical,
+            Categorical,
+            Unused,
+            Unused,
+        ],
+        MeanIndicator,
+        10,
+        10,
+    );
+    let (m, _) = encode(&p, &c).unwrap();
+    assert_eq!(m.persons.len(), 40);
+    let yas = &m.variables[0];
+    assert_eq!(yas.missing, 4);
+    let ort = yas.imputed_mean.unwrap();
+    assert_eq!(ort, gozlenen_yas_toplami(&p) / 36.0);
+    assert!(matches!(
+        m.columns[1],
+        EncodedColumn::MissingIndicator { source: 1 }
+    ));
+    assert_eq!(m.data[4 * m.k], ort);
+    assert_eq!(m.data[4 * m.k + 1], 1.0);
+    let cins = m.variables.iter().find(|v| v.header == "Cinsiyet").unwrap();
+    assert_eq!(cins.levels.last().unwrap(), "Eksik");
+}
+
+#[test]
+fn eksik_satirlari_disarida_birak() {
+    let p = parse_sheet(&oku("eksik-veri.xlsx"), "Sheet1", 1).unwrap();
+    let c = yapilandirma(
+        &p,
+        &[
+            Id,
+            Numeric,
+            Numeric,
+            Categorical,
+            Categorical,
+            Unused,
+            Unused,
+        ],
+        ExcludeRows,
+        10,
+        10,
+    );
+    let (m, uyarilar) = encode(&p, &c).unwrap();
+    let cikan: Vec<u32> = m
+        .excluded
+        .iter()
+        .map(|&i| p.rows[i].excel_row - 1)
+        .collect();
+    assert_eq!(cikan, [5, 7, 13, 14, 15, 21, 25, 26, 28, 35, 39]);
+    assert_eq!(m.persons.len(), 29);
+    assert!(
+        m.columns
+            .iter()
+            .all(|c| !matches!(c, EncodedColumn::MissingIndicator { .. }))
+    );
+    assert!(uyarilar.contains(&Uyari::EksikNedeniyleDisarida { sayi: 11 }));
+}
+
+#[test]
+fn grup_buyuklugu_denetimi() {
+    let p = parse_sheet(&oku("eksik-veri.xlsx"), "Sheet1", 1).unwrap();
+    let r = [
+        Id,
+        Numeric,
+        Numeric,
+        Categorical,
+        Categorical,
+        Unused,
+        Unused,
+    ];
+    let e = encode(&p, &yapilandirma(&p, &r, ExcludeRows, 15, 15)).unwrap_err();
+    assert!(matches!(e, CoreError::GrupBuyukluguAsimi { n: 29, .. }));
+    assert_eq!(
+        encode(&p, &yapilandirma(&p, &r, MeanIndicator, 1, 10))
+            .unwrap_err()
+            .kod(),
+        "GRUP_COK_KUCUK"
+    );
+}
+
+#[test]
+fn yapilandirma_uyumsuz() {
+    let p = parse_sheet(&oku("ornek-kucuk.xlsx"), "Katılımcılar", 1).unwrap();
+    let mut c = yapilandirma(
+        &p,
+        &[
+            Id,
+            Numeric,
+            Categorical,
+            Categorical,
+            Categorical,
+            Categorical,
+        ],
+        MeanIndicator,
+        5,
+        5,
+    );
+    c.columns[2].header = "Cinsiyet (eski)".into();
+    assert_eq!(
+        encode(&p, &c).unwrap_err().kod(),
+        "SUTUN_YAPILANDIRMASI_UYUMSUZ"
+    );
+    c.columns.pop();
+    assert_eq!(
+        encode(&p, &c).unwrap_err().kod(),
+        "SUTUN_YAPILANDIRMASI_UYUMSUZ"
+    );
+}
+
+#[test]
+fn birden_fazla_kimlik() {
+    let p = parse_sheet(&oku("ornek-kucuk.xlsx"), "Katılımcılar", 1).unwrap();
+    let c = yapilandirma(
+        &p,
+        &[Id, Id, Categorical, Categorical, Categorical, Categorical],
+        MeanIndicator,
+        5,
+        5,
+    );
+    assert_eq!(encode(&p, &c).unwrap_err().kod(), "BIRDEN_FAZLA_KIMLIK");
+}
+
+#[test]
+fn grup_etiketleri_denetimi() {
+    let p = parse_sheet(&oku("ornek-kucuk.xlsx"), "Katılımcılar", 1).unwrap();
+    let r = [
+        Id,
+        Numeric,
+        Categorical,
+        Categorical,
+        Categorical,
+        Categorical,
+    ];
+    let mut c = yapilandirma(&p, &r, MeanIndicator, 5, 5);
+    c.group_labels = ("A".into(), "A".into());
+    assert_eq!(encode(&p, &c).unwrap_err().kod(), "GECERSIZ_YAPILANDIRMA");
+    c.group_labels = ("".into(), "B".into());
+    assert_eq!(encode(&p, &c).unwrap_err().kod(), "GECERSIZ_YAPILANDIRMA");
+}
+
+#[test]
+fn sayi_olmayan_metin_eksik_ve_uyari() {
+    let p = parse_sheet(&oku("ornek-kucuk.xlsx"), "Katılımcılar", 1).unwrap();
+    let c = yapilandirma(
+        &p,
+        &[Id, Numeric, Numeric, Categorical, Categorical, Categorical],
+        MeanIndicator,
+        5,
+        5,
+    );
+    let (m, uyarilar) = encode(&p, &c).unwrap();
+    assert!(uyarilar.iter().any(|u| matches!(u, Uyari::SayiOlmayanDeger { sutun, satirlar } if sutun == "Cinsiyet" && satirlar.len() == 25)));
+    assert_eq!(m.variables[1].missing, 25);
+    assert_eq!(m.variables[1].imputed_mean, Some(0.0));
+    assert!(m.data.iter().all(|x| x.is_finite()));
+}
+
+#[test]
+fn birlestirme_uygulanir() {
+    let p = parse_sheet(&oku("eksik-veri.xlsx"), "Sheet1", 1).unwrap();
+    let mut c = yapilandirma(
+        &p,
+        &[Id, Unused, Unused, Unused, Categorical, Unused, Unused],
+        MeanIndicator,
+        10,
+        10,
+    );
+    c.columns[4].merges = vec![LevelMerge {
+        from: vec!["Merkez".into(), "Ada".into()],
+        to: "Diğer".into(),
+    }];
+    let (m, _) = encode(&p, &c).unwrap();
+    assert_eq!(m.variables[0].levels.last().unwrap(), "Diğer");
+    assert_eq!(m.k, 4);
+}

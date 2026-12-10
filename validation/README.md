@@ -19,9 +19,10 @@ cargo run -p equiset-core --example dogrulama_girdileri
 # 2. Beklenen değerler (validation/beklenen/ altına yazılır)
 Rscript validation/kriter.R
 Rscript validation/matematik.R
+Rscript validation/denge.R
 
 # 3. Denetim
-cargo test -p equiset-core --test dogrulama
+cargo test -p equiset-core --test dogrulama --test dogrulama_denge
 Rscript validation/karsilastir.R     # betikleri geçici dizine yazdırıp depodakiyle karşılaştırır
 ```
 
@@ -34,7 +35,20 @@ betiklerin SHA-256 özetleridir; Rust testi bunları diskle karşılaştırır v
 - `girdiler/<ad>-{matris,tabaka,atama,ozet}.csv`: kodlanmış matris (`{:.17e}`), kişi başına tabaka sırası,
   kişi başına `T`/`C`/`U`, `p_a` değerleri ve tabaka sütunu maskesi.
   Senaryolar: `tabakasiz` (buyuk-1000), `tabakali` (tabakali-600), `tabakali_birlesik` (tabakali-600, n 50/50: Trabzon birleşir), `kotu_kosullu` (X4 ≈ X1 + X2 gürültülü, özdeğer oranı eşiğin hemen üstünde; X5 ≈ X1 − X3, eşiğin çok altında).
+- `girdiler/<ad>-ham.csv`: kişi başına grup (`T`/`C`/`U`) ve denge değişkenlerinin gözlenen değerleri
+  (başlık `s:<sayısal>`, `k:<kategorik>`; sayısal `{:.17e}`/`NA`, kategorik düzey metni, eksik: `Eksik`).
+  Beş senaryo yukarıdakilerdir; ek olarak `denge_seyrek` (40 kişi: 2×2 seyrek Fisher, 3 düzeyli seyrek permütasyon,
+  toplamı 0 olup düşen düzey, MeanIndicator'da `Eksik` düzeyi ve gösterge satırı, iki grupta sıfır varyanslı sayısal) ve
+  `denge_haric` (aynı veri, ExcludeRows). Senaryolar `crates/core/tests/senaryolar/mod.rs` içinde kurulur; örnek ve
+  `dogrulama_denge` testi aynı kodu kullanır. Bu iki senaryonun grupları kodda sabitlenir (yalnız `-ham.csv` yazılır).
 - `ortak.R`: CSV/JSON yardımcıları ve ölçüt (tasarım §5.6 kurallarıyla).
+- `denge.R`: `beklenen/denge.json` (SMD, `t.test`, `chisq.test(correct = FALSE)`, `fisher.test`; seyrek çok düzeyli
+  tabloda `chisq.test(simulate.p.value = TRUE, B = 1e6)` p'si `set.seed(1)` ile). Anahtar:
+  `<senaryo>|<değişken>|<düzey ya da ->|<alan>`; testler `<değişken>|-|{test,istatistik,df,p}` altındadır
+  (test: 1 Welch, 2 ki-kare, 3 Fisher, 4 permütasyon); tanımsız değerin anahtarı yoktur.
+  Rust testi (`dogrulama_denge`): p saf göreli `1e-9` (R < 1e-12 ise Rust < 1e-12), SMD/t/X² için
+  `|Δ| ≤ 1e-9·max(|y|, 1e-6)`, df saf göreli `1e-9`, permütasyon p'si için
+  `|Δ| ≤ 4·sqrt(p(1−p)/10000) + 1e-4` (Rust B = 10000, R B = 1e6); test türü birebir.
 - `kriter.R`, `matematik.R`: JSON üretir (`[çıktı_dizini]` verilebilir). `kriter.R` 1e-9 senaryolarında
   özdeğer boşluğu koşulunu (`bosluk_tamam`) da yazar.
 - `karsilastir.R`: depodaki JSON'u yeni üretilenle karşılaştırır (özetler birebir); değerler anahtara göre

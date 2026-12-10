@@ -10,6 +10,7 @@ on:
       - 'crates/core/src/**'
       - 'crates/core/Cargo.toml'
       - 'crates/core/examples/dogrulama_girdileri.rs'
+      - 'crates/core/tests/senaryolar/**'
       - 'Cargo.lock'
       - '.github/workflows/dogrulama.yml'
   pull_request:
@@ -19,6 +20,7 @@ on:
       - 'crates/core/src/**'
       - 'crates/core/Cargo.toml'
       - 'crates/core/examples/dogrulama_girdileri.rs'
+      - 'crates/core/tests/senaryolar/**'
       - 'Cargo.lock'
       - '.github/workflows/dogrulama.yml'
   workflow_dispatch:
@@ -55,7 +57,8 @@ jobs:
           gecici="$(mktemp -d)"
           Rscript validation/kriter.R "$gecici"
           Rscript validation/matematik.R "$gecici"
+          Rscript validation/denge.R "$gecici"
           Rscript validation/karsilastir.R "$gecici"
 
       - name: Rust doğrulama testi
-        run: cargo test --locked -p equiset-core --test dogrulama
+        run: cargo test --locked -p equiset-core --test dogrulama --test dogrulama_denge

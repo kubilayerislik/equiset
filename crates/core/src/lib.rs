@@ -5,6 +5,7 @@ pub mod config;
 pub mod error;
 pub mod io;
 mod rng;
+pub mod schema;
 pub mod uyari;
 
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
@@ -17,6 +18,7 @@ pub use io::{
     ExportMeta, PREVIEW_ROWS, ParsedRow, ParsedSheet, SHEET_PARAMS, SHEET_PREVIEW, export, inspect,
     parse_sheet, sutun_harfi,
 };
+pub use schema::{Value, interpret, iso_to_serial};
 pub use uyari::{Uyari, YinelenenDeger};
 
 /// Çekirdek sürümü (Cargo paket sürümü).

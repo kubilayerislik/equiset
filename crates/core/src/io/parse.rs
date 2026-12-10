@@ -150,18 +150,15 @@ pub fn parse_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<ParsedS
         else {
             continue;
         };
-        for mr in b.start.0..=b.end.0 {
-            let Some(satir) = mr
-                .checked_sub(baslangic.0)
-                .and_then(|i| izgara.get_mut(i as usize))
-            else {
+        // Bölgeyi aralığın sınırlarına kırp; kesişmiyorsa atla.
+        let r_son = b.end.0.min(bitis.0);
+        let c_son = b.end.1.min(bitis.1);
+        for mr in b.start.0.max(baslangic.0)..=r_son {
+            let Some(satir) = izgara.get_mut((mr - baslangic.0) as usize) else {
                 continue;
             };
-            for mc in b.start.1..=b.end.1 {
-                if let Some(h) = mc
-                    .checked_sub(baslangic.1)
-                    .and_then(|i| satir.get_mut(i as usize))
-                {
+            for mc in b.start.1.max(baslangic.1)..=c_son {
+                if let Some(h) = satir.get_mut((mc - baslangic.1) as usize) {
                     *h = deger.clone();
                 }
             }

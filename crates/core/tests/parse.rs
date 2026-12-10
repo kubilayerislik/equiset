@@ -2,7 +2,7 @@
 
 use equiset_core::io::parse::hucre_temizle;
 use equiset_core::{Cell, Uyari, parse_sheet, sutun_harfi};
-use rust_xlsxwriter::{Formula, Workbook};
+use rust_xlsxwriter::{Format, Formula, Workbook};
 use std::path::PathBuf;
 
 fn testdata_dizini() -> PathBuf {
@@ -159,4 +159,50 @@ fn hucre_temizle_hatayi_bosa_cevirir() {
         (Cell::String(" x ".into()), false)
     );
     assert_eq!(hucre_temizle(Cell::Int(1)), (Cell::Int(1), false));
+}
+
+#[test]
+fn dev_birlesik_bolge_hizli_biter() {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.write_string(0, 0, "A").unwrap();
+    ws.write_string(0, 1, "B").unwrap();
+    ws.write_string(1, 0, "x").unwrap();
+    ws.write_string(1, 1, "y").unwrap();
+    ws.merge_range(2, 0, 1_048_575, 3, "z", &Format::new())
+        .unwrap();
+    let bayt = wb.save_to_buffer().unwrap();
+    let t = std::time::Instant::now();
+    let p = parse_sheet(&bayt, "Sheet1", 1).unwrap();
+    assert!(t.elapsed().as_secs() < 20);
+    assert!(
+        p.warnings
+            .contains(&Uyari::BirlesikHucre { bolge_sayisi: 1 })
+    );
+}
+
+#[test]
+fn aralik_a1de_baslamiyorsa_ofsetler_dogru() {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.write_string(2, 2, "P").unwrap(); // C3
+    ws.write_string(2, 3, "Q").unwrap(); // D3
+    // E3 boş başlık
+    ws.write_string(3, 2, "a").unwrap();
+    ws.write_string(3, 3, "b").unwrap();
+    ws.write_string(3, 4, "c").unwrap();
+    ws.write_string(4, 2, "d").unwrap();
+    ws.write_string(4, 3, "e").unwrap();
+    ws.write_string(4, 4, "f").unwrap();
+    let bayt = wb.save_to_buffer().unwrap();
+    let p = parse_sheet(&bayt, "Sheet1", 3).unwrap();
+    assert_eq!(p.headers, ["P", "Q", "Sütun E"]);
+    let satirlar: Vec<u32> = p.rows.iter().map(|r| r.excel_row).collect();
+    assert_eq!(satirlar, [4, 5]);
+    for satir in [1, 2] {
+        assert_eq!(
+            parse_sheet(&bayt, "Sheet1", satir).unwrap_err().kod(),
+            "BASLIK_SATIRI_GECERSIZ"
+        );
+    }
 }

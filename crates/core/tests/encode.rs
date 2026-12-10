@@ -3,7 +3,7 @@
 use equiset_core::MissingMethod::{ExcludeRows, MeanIndicator};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, ColumnSpec, CoreError, EncodedColumn, LevelMerge,
+    AcceptanceProb, AllocationConfig, Cell, ColumnSpec, CoreError, EncodedColumn, LevelMerge,
     MissingMethod, ParsedSheet, Role, Uyari, Value, encode, interpret, parse_sheet,
 };
 use std::path::PathBuf;
@@ -216,6 +216,13 @@ fn grup_buyuklugu_denetimi() {
             .kod(),
         "GRUP_COK_KUCUK"
     );
+    // Her iki denetim de başarısız: GrupCokKucuk önce gelir.
+    assert_eq!(
+        encode(&p, &yapilandirma(&p, &r, MeanIndicator, 1, 100))
+            .unwrap_err()
+            .kod(),
+        "GRUP_COK_KUCUK"
+    );
 }
 
 #[test]
@@ -312,4 +319,80 @@ fn birlestirme_uygulanir() {
     let (m, _) = encode(&p, &c).unwrap();
     assert_eq!(m.variables[0].levels.last().unwrap(), "Diğer");
     assert_eq!(m.k, 4);
+}
+
+fn anahtarlari_dogrula(p: &ParsedSheet, m: &equiset_core::EncodedMatrix, kaynak: u32) {
+    let v = m.variables.iter().find(|v| v.source == kaynak).unwrap();
+    let pos = m.strata_columns.iter().position(|&c| c == kaynak).unwrap();
+    assert_eq!(m.strata_keys.len(), m.persons.len());
+    for (i, &satir) in m.persons.iter().enumerate() {
+        let hucre = interpret(&p.rows[satir].cells[kaynak as usize]);
+        let anahtar = equiset_core::level_key(&hucre).unwrap();
+        let beklenen = v.levels.iter().position(|l| *l == anahtar).unwrap() as u32;
+        assert_eq!(m.strata_keys[i][pos], beklenen);
+    }
+}
+
+#[test]
+fn tabaka_anahtarlari_dizin_ve_sira() {
+    let p = parse_sheet(&oku("ornek-kucuk.xlsx"), "Katılımcılar", 1).unwrap();
+    let c = yapilandirma(
+        &p,
+        &[Id, Numeric, Categorical, Categorical, Categorical, Stratum],
+        MeanIndicator,
+        10,
+        10,
+    );
+    let (m, _) = encode(&p, &c).unwrap();
+    anahtarlari_dogrula(&p, &m, 5);
+
+    let p = parse_sheet(&oku("eksik-veri.xlsx"), "Sheet1", 1).unwrap();
+    let c = yapilandirma(
+        &p,
+        &[Id, Numeric, Unused, Unused, Stratum, Unused, Unused],
+        ExcludeRows,
+        10,
+        10,
+    );
+    let (m, _) = encode(&p, &c).unwrap();
+    assert_eq!(m.persons.len(), 36);
+    assert!(m.persons.windows(2).all(|w| w[0] < w[1]));
+    anahtarlari_dogrula(&p, &m, 4);
+}
+
+#[test]
+fn duzeyler_yalniz_uygun_kisilerden() {
+    use equiset_core::ParsedRow;
+    let satir = |n: u32, x: Option<f64>, g: &str| ParsedRow {
+        excel_row: n,
+        cells: vec![
+            Cell::String(format!("K{n}")),
+            x.map_or(Cell::Empty, Cell::Float),
+            Cell::String(g.into()),
+        ],
+    };
+    let p = ParsedSheet {
+        headers: vec!["Kimlik".into(), "X".into(), "G".into()],
+        rows: vec![
+            satir(2, None, "Z"),
+            satir(3, Some(1.0), "a"),
+            satir(4, Some(2.0), "a"),
+            satir(5, Some(3.0), "b"),
+            satir(6, Some(4.0), "b"),
+            satir(7, Some(5.0), "a"),
+        ],
+        warnings: vec![],
+    };
+    let c = yapilandirma(&p, &[Id, Numeric, Categorical], ExcludeRows, 2, 2);
+    let (m, _) = encode(&p, &c).unwrap();
+    assert_eq!(m.excluded, [0]);
+    let g = m.variables.iter().find(|v| v.header == "G").unwrap();
+    assert!(!g.levels.iter().any(|l| l == "Z"));
+    assert_eq!(g.levels, ["a", "b"]);
+    assert!(
+        m.columns
+            .iter()
+            .all(|c| !matches!(c, EncodedColumn::Dummy { level, .. } if level == "Z"))
+    );
+    assert_eq!(m.k, 2);
 }

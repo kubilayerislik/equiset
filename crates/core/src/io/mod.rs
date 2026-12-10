@@ -2,6 +2,7 @@
 
 pub mod parse;
 pub mod read;
+pub mod sonuc;
 pub mod write;
 
 pub use parse::{ParsedRow, ParsedSheet, parse_sheet, sutun_harfi};

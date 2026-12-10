@@ -257,7 +257,7 @@ fn interpret_digeri(c: &Cell) -> Value {
         Cell::DateTime(f) => Value::Date(*f),
         Cell::DateTimeIso(s) => match iso_to_serial(s) {
             Some(serial) => Value::Date(serial),
-            None => Value::Text(s.clone()),
+            None => Value::Text(s.trim().to_string()),
         },
         Cell::DurationIso(s) => Value::Text(s.trim().to_string()),
     }
@@ -414,6 +414,7 @@ mod tests {
                 Date(45658.5),
             ),
             (Cell::DateTimeIso("bozuk".into()), Text("bozuk".into())),
+            (Cell::DateTimeIso(" bozuk ".into()), Text("bozuk".into())),
         ];
         for (c, beklenen) in durumlar {
             assert_eq!(interpret(&c), beklenen, "{c:?}");

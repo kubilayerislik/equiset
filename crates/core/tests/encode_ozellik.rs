@@ -94,6 +94,14 @@ proptest! {
                 prop_assert_eq!(m.data.len(), m.persons.len() * m.k);
                 prop_assert_eq!(m.persons.len() + m.excluded.len(), s.rows.len());
                 prop_assert!(m.persons.windows(2).all(|w| w[0] < w[1]));
+                prop_assert_eq!(m.person_rows.len(), m.persons.len());
+                prop_assert_eq!(m.excluded_rows.len(), m.excluded.len());
+                for (i, &r) in m.person_rows.iter().enumerate() {
+                    prop_assert_eq!(r, s.rows[m.persons[i]].excel_row);
+                }
+                for (i, &r) in m.excluded_rows.iter().enumerate() {
+                    prop_assert_eq!(r, s.rows[m.excluded[i]].excel_row);
+                }
                 prop_assert!(m.data.iter().all(|x| x.is_finite()));
 
                 // Her kategorik değişkenin kuklalarının kişi başına toplamı 0 ya da 1.

@@ -121,7 +121,7 @@ AllocationConfig {
   group_labels: (String, String), // varsayılan ("Deney", "Kontrol")
   p_a: AcceptanceProb,            // P05 | P01 | P001 (serde'de "0.05" | "0.01" | "0.001")
   missing: MissingMethod,         // MeanIndicator (varsayılan) | ExcludeRows
-  seed: u64,
+  seed: u64,                      // Rust'ta u64; JSON'da ondalık metin "18446744073709551615" (proje sahibinin kararı, 10 Aralık 2026; tohum_metni/tohum_coz)
   created_at_unix_ms: i64,
 }
 ColumnSpec { index: u32, header: String, role: Role, merges: Vec<LevelMerge>, ondalik_ayirici: OndalikAyirici }
@@ -204,13 +204,15 @@ Tabaka rolü hiçbir zaman otomatik önerilmez: tabakalama araştırmacının ç
 - **Nadir düzey önerisi:** uygun havuzda payı %5'in altında olan düzeyler en az iki taneyse `SheetSchema`/şema önerisinde "Diğer" altında birleştirme önerilir (tek bir nadir düzeyi yeniden adlandırmak işe yaramaz). Öneri yalnızca öneridir; uygulanması `merges` ile yapılandırmaya yazılır. Eksik ve tabaka sütunları için de aynı öneri yapılır. Bütün düzeyler nadirse öneri yapılmaz *(1a planında karara bağlandı)*.
 - Sabit (tek düzeyli) sütunlar ve doğrusal bağımlılıklar matriste kalabilir; sözde ters onları dışarıda bırakır (Karar 1).
 
+`EncodedMatrix` ayrıca `person_rows` ve `excluded_rows` taşır: sırasıyla `persons` ve `excluded` ile aynı sırada Excel satır numaraları (`ParsedRow::excel_row`); 1c'de `ParsedSheet` ile kodlanmış matrisi bağlayan anahtardır.
+
 **Sütun sırası (K):** girdi sütun sırasıyla; sayısal sütunun hemen ardından onun eksik göstergesi; kategorik sütunun kuklaları düzey sırasıyla.
 
 ### 5.5 `strata` (Karar 2)
 
 Girdi: uygun havuz, tabaka sütunlarının kodlanmış düzeyleri, n_T, n_C, akış 1.
 
-- Tabaka = tabaka sütunlarındaki düzeylerin bileşimi. **Tabaka sırası:** düzey dizinlerinden oluşan demetin sözlük sırası (5.4'teki düzey sırasına göre). Üyeler dosya sırasıyla. Tabaka sütunu yoksa tek tabaka vardır.
+- Tabaka = tabaka sütunlarındaki düzeylerin bileşimi. **Tabaka sırası:** düzey dizinlerinden oluşan demetin sözlük sırası (5.4'teki düzey sırasına göre). Eşit sıklıktaki düzeyler dosyadaki ilk görünüş sırasıyla; yerel ayara bağlı sıralama kullanılmaz. Parametreler sayfası tabakaları okunabilirlik için başka sırada listeleyebilir; her tabakanın yanında iç sıra numarası yazılır (1c) *(proje sahibinin kararı, 10 Aralık 2026)*. Üyeler dosya sırasıyla. Tabaka sütunu yoksa tek tabaka vardır.
 - **Bütün paylaştırma tamsayı aritmetiğiyle yapılır** (`u64`/`u128`); kayan nokta kullanılmaz. Küçüklük ölçütü `N_s · min(n_T, n_C) < N`; en büyük kalan yönteminde kalanlar `m · N_s mod N` gibi tam sayılarla karşılaştırılır. *(benim kararım — eşitlik durumları kesin olur.)*
 - **Eşitlik bozma:** akış 1'den bir kez, tabaka sayısı uzunluğunda rastgele bir öncelik permütasyonu çekilir; her eşitlik (en büyük kalan, en küçük normal tabaka seçimi) bu öncelikle bozulur. Birleştirmeden sonra yeni oluşan tabakalara (Küçük tabakalar) öncelik, üyelerinin en yüksek önceliği olarak verilir. *(benim kararım)*
 - Adımlar Karar 2'deki gibidir:
@@ -281,7 +283,7 @@ Sayfa adları: "Atama", "Denge raporu", "Parametreler". Oluşturulma zamanı `cr
 
 **Parametreler sayfası** — iki bölüm:
 
-1. **İnsan için:** `Ayar | Değer` satırları: araç sürümü; çalıştırma zamanı (UTC, ISO 8601); tohum (**metin olarak**, çünkü 2^53'ün üstündeki tamsayılar Excel'de sayı olarak kaybolur); p_a; a (17 anlamlı basamakla metin olarak da); r; K; eksik veri yöntemi; n_T, n_C; N (toplam satır) ve uygun N; çekim sayısı; M; grup etiketleri; girdi dosyasının adı, sayfası, başlık satırı ve SHA-256 özeti; değişkenler ve kodlamaları (sütun, rol, sütun başına ondalık ayırıcı *(proje sahibinin kararı, 10 Aralık 2026)*, düzey sırası, referans düzey, birleştirmeler, doldurma ortalaması); tabakalar tablosu (etiket, N_s, m_s, n_T,s, n_C,s, birleştirilen özgün tabakalar).
+1. **İnsan için:** `Ayar | Değer` satırları: araç sürümü; çalıştırma zamanı (UTC, ISO 8601); tohum (**metin olarak**, çünkü 2^53'ün üstündeki tamsayılar Excel'de sayı olarak kaybolur; `tohum_metni` ile metin hücresine yazılır, `tohum_coz` ile okunur); p_a; a (17 anlamlı basamakla metin olarak da); r; K; eksik veri yöntemi; n_T, n_C; N (toplam satır) ve uygun N; çekim sayısı; M; grup etiketleri; girdi dosyasının adı, sayfası, başlık satırı ve SHA-256 özeti; değişkenler ve kodlamaları (sütun, rol, sütun başına ondalık ayırıcı *(proje sahibinin kararı, 10 Aralık 2026)*, düzey sırası, referans düzey, birleştirmeler, doldurma ortalaması); tabakalar tablosu (etiket, N_s, m_s, n_T,s, n_C,s, birleştirilen özgün tabakalar).
 2. **Makine için:** son satırda "Yapılandırma (JSON)" hücresi: `AllocationConfig`'in tamamı + sonuç özeti (r, a, çekim sayısı, M, girdi SHA-256'sı, `format_version: 1`). Analiz modu yalnızca bu hücreyi okur; insan satırları yalnızca bilgidir. JSON 32.767 karakterlik hücre sınırını aşarsa sıradaki hücrelere bölünür (birleştirme kuralı belgelenir). *(benim kararım)*
 
 Kılavuzun 6.1–6.3 bölümleri bu biçime göre doldurulur; 6.4–6.5 Faz 2'ye kalır.

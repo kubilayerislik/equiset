@@ -7,6 +7,7 @@ pub mod error;
 pub mod io;
 mod rng;
 pub mod schema;
+pub mod tohum;
 pub mod uyari;
 
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
@@ -27,6 +28,7 @@ pub use schema::{
     Ayirici, ColumnSchema, OndalikCikarim, SayiBicimi, SheetSchema, Value, analyze_sheet,
     interpret, interpret_with, iso_to_serial, ondalik_cikar, sayi_bicimi, sayi_metni_coz, suggest,
 };
+pub use tohum::{tohum_coz, tohum_metni};
 pub use uyari::{Uyari, YinelenenDeger};
 
 /// Çekirdek sürümü (Cargo paket sürümü).

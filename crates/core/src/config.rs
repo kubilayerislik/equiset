@@ -17,6 +17,8 @@ pub struct AllocationConfig {
     pub group_labels: (String, String),
     pub p_a: AcceptanceProb,
     pub missing: MissingMethod,
+    /// Tohum; JSON'da ondalık metin (bkz. `tohum`).
+    #[serde(with = "crate::tohum::seed_serde")]
     pub seed: u64,
     pub created_at_unix_ms: i64,
 }
@@ -146,6 +148,7 @@ mod tests {
         };
         let j = serde_json::to_string(&c).unwrap();
         assert_eq!(serde_json::from_str::<AllocationConfig>(&j).unwrap(), c);
+        assert!(j.contains("\"seed\":\"18446744073709551615\""));
         assert!(j.contains("\"mean_indicator\"") && j.contains("\"categorical\""));
     }
 

@@ -38,6 +38,10 @@ pub struct EncodedMatrix {
     pub persons: Vec<usize>,
     /// ExcludeRows ile çıkanlar (`ParsedSheet::rows` dizinleri).
     pub excluded: Vec<usize>,
+    /// `persons` ile aynı sırada Excel satır numaraları (1'den başlar).
+    pub person_rows: Vec<u32>,
+    /// `excluded` ile aynı sırada Excel satır numaraları.
+    pub excluded_rows: Vec<u32>,
     pub k: usize,
     /// `persons.len() × k`, satır öncelikli.
     pub data: Vec<f64>,
@@ -361,10 +365,14 @@ pub fn encode(
         }
     }
 
+    let person_rows = persons.iter().map(|&i| sheet.rows[i].excel_row).collect();
+    let excluded_rows = excluded.iter().map(|&i| sheet.rows[i].excel_row).collect();
     Ok((
         EncodedMatrix {
             persons,
             excluded,
+            person_rows,
+            excluded_rows,
             k,
             data,
             columns,

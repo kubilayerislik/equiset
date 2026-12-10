@@ -10,6 +10,7 @@ Faz 1a'nın görev ve dal gözden geçirmelerinde bulunan, birleştirmeyi engell
 | `allow(dead_code)` | `rng.rs` | 1b `uretec`/`aralikli`'yi kullanmaya başlayınca kaldırılmalı. |
 | İl dağılımı | `tabakali-600.xlsx` | 240 / 210 / 120 / 24 / 6 sayıları 1b tabakalama testlerinde doğrulanmalı. |
 | K × N boyut sınırı | `encode` / `Allocator::new` | Çok düzeyli bir sütun kategorik seçilirse matris çok büyüyebilir (WASM bellek sınırı). Bir üst sınır ve tipli hata düşünülmeli. |
+| r < K uyarısı | 1b `Allocator` | rank(V) < K olduğunda (değişkenler birbirini belirliyor ya da tabaka içinde sabit) `OLCUT_YOK`'tan (r = 0) ayrı bir uyarı kodu verilmeli; ayrıntıda r, K ve mümkünse düşen yönlere katkı veren sütunlar. |
 
 ## Yapılandırma dosyadan yüklenmeden önce (1c / Faz 2)
 
@@ -34,6 +35,7 @@ Faz 1a'nın görev ve dal gözden geçirmelerinde bulunan, birleştirmeyi engell
 | Sayısal veride `-0.0` | `schema/value.rs` | Düzey anahtarında `-0` = `0` yapıldı; sayısal değerde `-0.0` korunuyor. Gidiş-dönüşte bir yazıcı/okuyucu normalleştirirse bit eşitliği bozulabilir; `interpret`'te `value + 0.0` ile normalleştirilmeli. |
 | ISO tarih biçimleri | `schema/value.rs` | `Z`, saat dilimi, boşluk ayırıcı ve saniyesiz `HH:MM` metne düşüyor; calamine bunları üretmiyor, ama belgelenmeli. |
 | `DateTimeIso` geri dönüşü | `schema/value.rs` | Çözümlenemeyen `DateTimeIso` metni kırpılmadan `Text` oluyor; `.trim()` eklenmeli. |
+| Çalışma kitabı oluşturulma zamanı | `io/write.rs`, sonuç dosyası yazıcısı | rust_xlsxwriter belge özelliklerine varsayılan olarak o anki saati yazar; `DocProperties::set_creation_datetime` `created_at_unix_ms`'ten ayarlanmalı (Faz 0 `export` bunu zaten yapıyor; sonuç dosyası yazıcısında da korunmalı) ve "aynı girdi aynı bayt" testiyle sabitlenmeli. |
 
 ## İstenirse (davranış doğru, kapsam ya da üslup)
 

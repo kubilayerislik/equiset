@@ -643,3 +643,73 @@ mod ondalik {
         ));
     }
 }
+
+#[test]
+fn satir_numaralari_eksik_veri() {
+    let p = parse_sheet(&oku("eksik-veri.xlsx"), "Sheet1", 1).unwrap();
+    let c = yapilandirma(
+        &p,
+        &[
+            Id,
+            Numeric,
+            Numeric,
+            Categorical,
+            Categorical,
+            Unused,
+            Unused,
+        ],
+        ExcludeRows,
+        10,
+        10,
+    );
+    let (m, _) = encode(&p, &c).unwrap();
+    assert_eq!(m.excluded_rows, [6, 8, 14, 15, 16, 22, 26, 27, 29, 36, 40]);
+    assert_eq!(m.person_rows.len(), 29);
+    assert!(m.person_rows.windows(2).all(|w| w[0] < w[1]));
+}
+
+#[test]
+fn satir_numaralari_ornek_kucuk() {
+    let p = parse_sheet(&oku("ornek-kucuk.xlsx"), "Katılımcılar", 1).unwrap();
+    let c = yapilandirma(
+        &p,
+        &[Id, Numeric, Categorical, Categorical, Categorical, Stratum],
+        MeanIndicator,
+        10,
+        10,
+    );
+    let (m, _) = encode(&p, &c).unwrap();
+    assert_eq!(m.person_rows, (2..=26).collect::<Vec<u32>>());
+    assert!(m.excluded_rows.is_empty());
+}
+
+#[test]
+fn esit_sikliktaki_duzeyler_ilk_gorunus_sirasiyla() {
+    let sayfa = |gs: &[&str]| {
+        let satirlar: Vec<(Option<f64>, &str)> = gs
+            .iter()
+            .enumerate()
+            .map(|(i, g)| (Some(i as f64), *g))
+            .collect();
+        kategorik_sayfa(&satirlar)
+    };
+    let roller = [Id, Numeric, Stratum];
+    let ileri = [
+        "ırmak", "Işık", "İzmir", "ılık", "Işık", "ırmak", "İzmir", "ılık",
+    ];
+    let p = sayfa(&ileri);
+    let c = yapilandirma(&p, &roller, MeanIndicator, 2, 2);
+    let (m, _) = encode(&p, &c).unwrap();
+    let tabaka = m.variables.iter().find(|v| v.role == Stratum).unwrap();
+    assert_eq!(tabaka.levels, ["ırmak", "Işık", "İzmir", "ılık"]);
+    let anahtarlar: Vec<u32> = m.strata_keys.iter().map(|k| k[0]).collect();
+    assert_eq!(anahtarlar, [0, 1, 2, 3, 1, 0, 2, 3]);
+
+    let mut ters = ileri;
+    ters.reverse();
+    let p = sayfa(&ters);
+    let c = yapilandirma(&p, &roller, MeanIndicator, 2, 2);
+    let (m, _) = encode(&p, &c).unwrap();
+    let tabaka = m.variables.iter().find(|v| v.role == Stratum).unwrap();
+    assert_eq!(tabaka.levels, ["ılık", "İzmir", "ırmak", "Işık"]);
+}

@@ -1,8 +1,9 @@
 //! Girdi ve veri özetleri (SHA-256). Kurallı metin biçimi bağlayıcıdır; Faz 4 aynı kuralı uygular.
 //!
 //! Sütun özeti: kullanılan (rolü `Unused` olmayan) her sütun için her kişi satırı bir satır üretir
-//! (`M`, `N:<bits>:<0|1>`, `T:<metin>`, `B:<0|1>`, `D:<bits>`); satırlar `\n` ile birleşir ve
-//! SHA-256'sı alınır. Toplam: sütun özetlerinin hex metinlerinin `\n` birleşiminin SHA-256'sı.
+//! (`M`, `N:<bits>:<0|1>`, `T:<utf8 bayt uzunluğu>:<metin>`, `B:<0|1>`, `D:<bits>`); satırlar `\n` ile birleşir ve
+//! SHA-256'sı alınır. Metin satırı uzunluk önekli olduğundan (satır sonu içeren metin dahil)
+//! kodlama birebirdir (injective). Toplam: sütun özetlerinin hex metinlerinin `\n` birleşiminin SHA-256'sı.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -49,7 +50,7 @@ fn satir(v: &Value) -> String {
             value,
             leading_zero,
         } => format!("N:{:016x}:{}", value.to_bits(), u8::from(*leading_zero)),
-        Value::Text(t) => format!("T:{t}"),
+        Value::Text(t) => format!("T:{}:{t}", t.len()),
         Value::Bool(b) => format!("B:{}", u8::from(*b)),
         Value::Date(s) => format!("D:{:016x}", s.to_bits()),
     }

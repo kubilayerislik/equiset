@@ -75,7 +75,7 @@ fn veri_ozeti_kurali_metin() {
     let b = ["Sayi", "Kat"];
     let o = veri_ozetleri(&sayfa(&b, iki_satir()), &cfg(&b, &[Numeric, Categorical])).unwrap();
     let h1 = sha("N:3ff8000000000000:0\nM");
-    let h2 = sha("T:a\nN:4028000000000000:1");
+    let h2 = sha("T:1:a\nN:4028000000000000:1");
     assert_eq!(o.sutunlar.len(), 2);
     assert_eq!(o.sutunlar[0].sha256, h1);
     assert_eq!(o.sutunlar[0].index, 0);
@@ -145,4 +145,35 @@ fn allocation_result_alanlari() {
     assert_eq!(s.girdi_sha256, girdi_ozeti(&bayt));
     assert_eq!(s.sayfa.rows.len(), 25);
     assert_eq!(s.veri_ozetleri.sutunlar.len(), 3);
+}
+
+fn tek_sutun(hucreler: Vec<Cell>) -> String {
+    let b = ["X"];
+    veri_ozetleri(&sayfa(&b, vec![hucreler]), &cfg(&b, &[Categorical]))
+        .unwrap()
+        .sutunlar[0]
+        .sha256
+        .clone()
+}
+
+#[test]
+fn metin_icinde_satir_sonu_carpismaz() {
+    let a = tek_sutun(vec![Cell::String("a\nT:b".into())]);
+    let b = tek_sutun(vec![Cell::String("a".into()), Cell::String("b".into())]);
+    assert_ne!(a, b);
+    assert_eq!(a, sha("T:5:a\nT:b"));
+}
+
+#[test]
+fn bool_tarih_ve_float_satirlari_sabit() {
+    assert_eq!(tek_sutun(vec![Cell::Bool(true)]), sha("B:1"));
+    assert_eq!(tek_sutun(vec![Cell::Bool(false)]), sha("B:0"));
+    assert_eq!(
+        tek_sutun(vec![Cell::DateTime(44197.0)]),
+        sha("D:40e594a000000000")
+    );
+    assert_eq!(
+        tek_sutun(vec![Cell::Float(1.5)]),
+        sha("N:3ff8000000000000:0")
+    );
 }

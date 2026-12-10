@@ -299,7 +299,7 @@ mod ondalik {
             "{adlar:?}"
         );
         let m = c.rare_merge.clone().expect("nadir düzey önerisi");
-        assert_eq!(m.from, ["3.300", "4.400"]);
+        assert_eq!(m.from, ["3.300", "4.400", "yok"]);
         // Önerilen birleştirme encode'da hata vermez.
         let cfg = AllocationConfig {
             input_name: "t.xlsx".into(),

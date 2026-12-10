@@ -2,6 +2,7 @@
 
 pub mod cell;
 pub mod config;
+pub mod encode;
 pub mod error;
 pub mod io;
 mod rng;
@@ -13,6 +14,7 @@ pub use config::{
     AcceptanceProb, AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, Role,
     VARSAYILAN_ETIKETLER,
 };
+pub use encode::{DUZEY_DIGER, DUZEY_EKSIK, LevelTable, build_levels, level_key, rare_suggestion};
 pub use error::CoreError;
 pub use io::{
     ExportMeta, PREVIEW_ROWS, ParsedRow, ParsedSheet, SHEET_PARAMS, SHEET_PREVIEW, export, inspect,

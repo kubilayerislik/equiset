@@ -64,7 +64,14 @@ fn dokum(xlsx: &[u8], sayfa: &str) -> Vec<Vec<String>> {
     r.rows().map(|s| s.iter().map(hucre).collect()).collect()
 }
 
-/// Kodda kurulan A(29)/B(1) girdisi: B küçük, tabaka çöker.
+const COKME: &[u8] = include_bytes!("../../../testdata/altin/cokme-girdi.xlsx");
+/// Donmuş girdinin SHA-256'sı; sapma bağımlılık değil girdi sapmasıdır.
+const COKME_SHA256: &str = "fc10ca4b6b170257574327cc15bd002ae9f5f291eec96c481189e4e3d4fb3f8c";
+
+/// A(29)/B(1) girdisini kurar (B küçük, tabaka çöker). Yalnızca `cokme-girdi.xlsx`'i
+/// bir kez üretmek içindir; bağımlılık yükseltmesinde yeniden üretilmez
+/// (testdata/altin/README.md).
+#[cfg(not(target_family = "wasm"))]
 fn cokme_girdisi() -> Vec<u8> {
     let mut wb = Workbook::new();
     // Oluşturma zamanı sabitlenmezse girdi baytları (ve girdi_sha256) her çalıştırmada değişir.
@@ -278,7 +285,7 @@ fn cokme() {
     dogrula(
         &Senaryo {
             ad: "cokme",
-            bayt: cokme_girdisi(),
+            bayt: COKME.to_vec(),
             sayfa: "Sheet1",
             roller: vec![Id, Numeric, Stratum],
             n_t: 5,
@@ -289,4 +296,24 @@ fn cokme() {
         },
         A_COKME,
     );
+}
+
+#[test]
+fn cokme_girdisi_donmus() {
+    assert_eq!(
+        sha(COKME),
+        COKME_SHA256,
+        "cokme-girdi.xlsx değişti: girdi sapması. Dosya donmuştur, bağımlılık yükseltmesinde \
+         yeniden üretilmez (testdata/altin/README.md)."
+    );
+}
+
+/// Donmuş girdiyi yazar: `cargo test -p equiset-core --test altin -- --ignored cokme_girdisi_uret`.
+#[cfg(not(target_family = "wasm"))]
+#[test]
+#[ignore = "yalnızca donmuş girdiyi bir kez üretmek için"]
+fn cokme_girdisi_uret() {
+    let yol = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/altin/cokme-girdi.xlsx");
+    std::fs::write(yol, cokme_girdisi()).unwrap();
 }

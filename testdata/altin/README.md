@@ -19,3 +19,10 @@ Aynı altın dosya yerelde ve `wasm32-wasip1` altında doğrulanır (CI `wasm-es
 Yenileme (yalnızca yerelde): `EQUISET_ALTIN_GUNCELLE=1 cargo test -p equiset-core --test altin`.
 Anlamsal döküm değişmişse güncelleme reddedilir; yalnızca bilinçli, gerekçeli bir değişiklikte
 `EQUISET_ALTIN_ANLAMSAL=1` de verilir.
+
+## Donmuş girdi: `cokme-girdi.xlsx`
+
+`cokme` senaryosunun girdisi bir kez üretilip depoya konmuştur; `girdi_sha256`'sı anlamsal altının
+(`Parametreler`) parçasıdır. Bu dosya **donmuştur**: rust_xlsxwriter/zip yükseltmelerinde
+**yeniden üretilmez** (üretilirse anlamsal altın değişir, bu kurala aykırıdır).
+`cokme_girdisi_donmus` testi dosyanın SHA-256'sını sabitler; sapma "girdi sapması" olarak bildirilir.

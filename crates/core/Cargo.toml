@@ -13,3 +13,4 @@ thiserror.workspace = true
 [dev-dependencies]
 serde_json.workspace = true
 equiset-testdata-gen = { path = "../testdata-gen" }
+proptest.workspace = true

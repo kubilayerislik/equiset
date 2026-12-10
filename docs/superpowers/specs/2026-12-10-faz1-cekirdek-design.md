@@ -162,10 +162,11 @@ AllocationResult { config, schema_summary, encoded_summary, strata, allocation, 
 - Bütün hücreleri boş olan satırlar katılımcı sayılmaz, atlanır ve sayısı uyarıyla bildirilir.
 - **Birleştirilmiş hücreler (gövdede):** calamine'in birleştirme bilgisini verdiği biçimlerde, birleştirilmiş aralığın değeri aralıktaki her hücreye kopyalanır ve `BIRLESIK_HUCRE` uyarısı verilir. Bilgi verilmeyen biçimlerde boş kalan hücreler eksik sayılır. *(benim kararım — kullanıcının niyeti büyük olasılıkla "bu 5 satırın şubesi A"dır.)*
 - Hata hücreleri (`#DIV/0!` gibi) eksik sayılır; `HATALI_HUCRE` uyarısı.
+- **Birleştirme bilgisi:** xlsx, xls ve xlsb için calamine'in `merge_cells_by_sheet_name` işleviyle okunur; ods bilgi vermez *(1a planında karara bağlandı)*.
 
 **Değer yorumlama** (bir hücrenin sayı olup olmadığı)
 
-- `Float`, `Int` → sayı. `Int(n)` ile `Float(n)` her yerde eşdeğerdir (gidiş-dönüşte biri diğerine dönebilir).
+- `Float`, `Int` → sayı. `Int(n)` ile `Float(n)` her yerde eşdeğerdir (gidiş-dönüşte biri diğerine dönebilir). Taşan rakam dizileri metin olur, sonlu olmayan kayan noktalı değerler eksik sayılır *(1a planında karara bağlandı)*.
 - `String`: baştaki ve sondaki boşluk atılır; `^[+-]?\d+([.,]\d+)?$` kalıbına uyuyorsa sayı (ondalık ayırıcı nokta ya da virgül). Binlik ayırıcı kabul edilmez; hem nokta hem virgül içeren metin sayı değildir. Baştaki sıfırlı tamsayı metni ("012") sayıya çevrilebilir ama sütunda böyle değerler varsa sayısal önerilmez (kimlik ya da kod olduğu varsayılır). *(benim kararım)*
 - `Bool` → kategorik düzey ("DOĞRU"/"YANLIŞ").
 - `DateTime(seri)` ve `DateTimeIso` → tarih. Tarih sütunu "Kullanılmayacak" önerilir; kullanıcı sayısal yaparsa değer Excel seri gün sayısıdır (ISO metin aynı seriye çevrilir). *(benim kararım)*
@@ -173,10 +174,10 @@ AllocationResult { config, schema_summary, encoded_summary, strata, allocation, 
 **Rol önerisi** (sırayla ilk uyan) *(eşikler benim kararım)*
 
 1. Tamamen boş ya da tek değerli → Kullanılmayacak (`BOS_SUTUN` / `SABIT_SUTUN` uyarısı).
-2. Değerlerin tamamı farklı, metin ya da tamsayı, ve başlık "kimlik", "id", "no", "numara", "sicil" içeriyor ya da ilk sütun → Kimlik. Kimlik sütunu en fazla bir kez önerilir.
-3. Boş olmayan değerlerin tamamı sayı, baştaki sıfırlı metin yok, farklı değer sayısı > 10 → Sayısal.
+2. Değerlerin tamamı farklı, metin ya da tamsayı, ve başlık "kimlik", "id", "no", "numara", "sicil" içeriyor ya da ilk sütun → Kimlik. Başlığı kimlik sözcüğü içeren sütun yinelenen değer içerse de kimlik önerilir *(1a planında karara bağlandı)*. Kimlik sütunu en fazla bir kez önerilir.
+3. Boş olmayan değerlerin tamamı sayı, baştaki sıfırlı metin yok, farklı değer sayısı `d > min(10, n/2)` → Sayısal *(1a planında karara bağlandı)*.
 4. Tarih → Kullanılmayacak.
-5. Farklı değer sayısı ≤ 20 → Kategorik; 20'nin üstünde metin → Kullanılmayacak (`COK_DUZEYLI` uyarısı; kullanıcı yine de kategorik seçebilir).
+5. Farklı değer sayısı ≤ 20 → Kategorik; 20'nin üstünde metin → Kullanılmayacak (`COK_DUZEYLI` uyarısı; kullanıcı yine de kategorik seçebilir). `COK_DUZEYLI` yalnızca d < n ise verilir *(1a planında karara bağlandı)*.
 6. Geri kalan sayısal görünümlü sütunlar → Sayısal.
 
 Tabaka rolü hiçbir zaman otomatik önerilmez: tabakalama araştırmacının çalıştırmadan önce sabitlediği bir tasarım kararıdır (kılavuz 5.2). *(benim kararım)*
@@ -188,16 +189,17 @@ Tabaka rolü hiçbir zaman otomatik önerilmez: tabakalama araştırmacının ç
 **Uygun kişiler ve eksik veri**
 
 - Değişkenler: `Numeric`, `Categorical`, `Stratum` rolündeki sütunlar. `Id` ve `Unused` eksikliği hiçbir şeyi etkilemez.
+- Sayısal sütunda sayı olmayan değer eksik sayılır ve `SAYI_OLMAYAN_DEGER` uyarısı verilir *(1a planında karara bağlandı)*. Hiç gözlenen değeri olmayan sayısal sütunun ortalaması 0.0 olur *(1a planında karara bağlandı)*.
 - `MeanIndicator` (varsayılan): sayısal sütunda eksik hücreye, uygun havuzdaki gözlenen değerlerin ortalaması yazılır; sütunda en az bir eksik varsa bir gösterge sütunu (eksik = 1) eklenir. Kategorik ve tabaka sütunlarında "Eksik" ayrı bir düzey olur (tabakada "Eksik" de bir tabaka değeridir).
 - `ExcludeRows`: değişkenlerden herhangi birinde eksik olan kişi uygun havuzdan çıkar, Grup = Atanmadı, neden = "Eksik veri".
 - N = uygun havuzdaki kişi sayısı. `n_T + n_C > N` hata (`GRUP_BUYUKLUGU_ASIMI`, ayrıntıda N). `n_T < 2` ya da `n_C < 2` hata (Welch t ve kovaryans için). *(alt sınır benim kararım)*
 
 **Kategorik kodlama**
 
-- Düzey değeri: kırpılmış metin, büyük-küçük harf korunur; sayı hücreleri kategorik sütunda en kısa ondalık gösterimine çevrilir (`3` ve `3.0` aynı düzeydir).
+- Düzey değeri: kırpılmış metin, büyük-küçük harf korunur; sayı hücreleri kategorik sütunda en kısa ondalık gösterimine çevrilir (`3` ve `3.0` aynı düzeydir). `-0` ile `0` aynı düzeydir *(1a planında karara bağlandı)*.
 - Önce `merges` uygulanır (ör. nadir düzeyler → "Diğer").
 - Düzey sırası: sıklığa göre azalan; eşitlikte dosyada ilk görülme sırası; "Diğer" ve "Eksik" her zaman sonda (bu sırayla). Kukla matriste ilk düzey (en sık) referans olarak düşürülür (L → L−1). Rapor bütün L düzeyi gösterir. *(benim kararım — referans seçimi M'yi değiştirmez, yalnızca matrisin görünümünü belirler.)*
-- **Nadir düzey önerisi:** uygun havuzda payı %5'in altında olan düzeyler en az iki taneyse `SheetSchema`/şema önerisinde "Diğer" altında birleştirme önerilir (tek bir nadir düzeyi yeniden adlandırmak işe yaramaz). Öneri yalnızca öneridir; uygulanması `merges` ile yapılandırmaya yazılır. Eksik ve tabaka sütunları için de aynı öneri yapılır.
+- **Nadir düzey önerisi:** uygun havuzda payı %5'in altında olan düzeyler en az iki taneyse `SheetSchema`/şema önerisinde "Diğer" altında birleştirme önerilir (tek bir nadir düzeyi yeniden adlandırmak işe yaramaz). Öneri yalnızca öneridir; uygulanması `merges` ile yapılandırmaya yazılır. Eksik ve tabaka sütunları için de aynı öneri yapılır. Bütün düzeyler nadirse öneri yapılmaz *(1a planında karara bağlandı)*.
 - Sabit (tek düzeyli) sütunlar ve doğrusal bağımlılıklar matriste kalabilir; sözde ters onları dışarıda bırakır (Karar 1).
 
 **Sütun sırası (K):** girdi sütun sırasıyla; sayısal sütunun hemen ardından onun eksik göstergesi; kategorik sütunun kuklaları düzey sırasıyla.
@@ -286,7 +288,7 @@ Kılavuzun 6.1–6.3 bölümleri bu biçime göre doldurulur; 6.4–6.5 Faz 2'ye
 
 `CoreError`'a eklenecek kodlar (bağlayıcı küme; ayrıntı alanları derleyiciye bırakılmıştır): `SAYFA_YOK`, `BASLIK_SATIRI_GECERSIZ`, `SUTUN_YAPILANDIRMASI_UYUMSUZ` (yapılandırmadaki sütunlar dosyayla eşleşmiyor), `BIRDEN_FAZLA_KIMLIK`, `GRUP_BUYUKLUGU_ASIMI`, `GRUP_COK_KUCUK`, `AZAMI_CEKIM_ASILDI`, `KABUL_YOK`, `GECERSIZ_YAPILANDIRMA`, `IC_HATA` (beklenmeyen sayısal durum; panik yerine). Var olanlar (`OKUNAMADI`, `BOS_DOSYA`, `YAZILAMADI`) korunur.
 
-Uyarılar ayrı bir `Uyari` tipidir (kod + ayrıntı), atamayı durdurmaz: `YINELENEN_KIMLIK`, `SABIT_SUTUN`, `BOS_SUTUN`, `COK_DUZEYLI`, `NADIR_DUZEY`, `BIRLESIK_HUCRE`, `HATALI_HUCRE`, `BOS_SATIR`, `YINELENEN_BASLIK`, `TABAKA_BIRLESTIRILDI`, `TABAKALAMA_KAPALI`, `OLCUT_YOK`, `EKSIK_NEDENIYLE_DISARIDA` (kaç kişi).
+Uyarılar ayrı bir `Uyari` tipidir (kod + ayrıntı), atamayı durdurmaz: `YINELENEN_KIMLIK`, `SABIT_SUTUN`, `BOS_SUTUN`, `COK_DUZEYLI`, `NADIR_DUZEY`, `BIRLESIK_HUCRE`, `HATALI_HUCRE`, `SAYI_OLMAYAN_DEGER`, `BOS_SATIR`, `YINELENEN_BASLIK`, `TABAKA_BIRLESTIRILDI`, `TABAKALAMA_KAPALI`, `OLCUT_YOK`, `EKSIK_NEDENIYLE_DISARIDA` (kaç kişi).
 
 ### 5.10 Bağımlılıklar
 

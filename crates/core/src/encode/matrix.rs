@@ -68,11 +68,11 @@ impl RawColumn {
     }
 }
 
-/// Bir denge sütununun ondalık ayırıcısını çözer.
+/// Bir sütunun ondalık ayırıcısını çözer (encode ve veri özetleri ortak kullanır).
 ///
 /// Sayısal sütunda belirsizlik ve çelişki hatadır. Kategorik ve tabaka sütununda
 /// hata verilmez: belirsiz metin olduğu gibi düzey metni kalır.
-fn ayirici_coz(
+pub(crate) fn sutun_ayiricisi(
     sheet: &ParsedSheet,
     spec: &crate::config::ColumnSpec,
     ci: usize,
@@ -179,7 +179,7 @@ pub fn encode(
     // 4. Ondalık ayırıcı (sütun sırasıyla, ilk hatalı sütun).
     let mut ayiricilar: Vec<Option<Ayirici>> = Vec::with_capacity(balance.len());
     for &ci in &balance {
-        ayiricilar.push(ayirici_coz(sheet, &config.columns[ci], ci)?);
+        ayiricilar.push(sutun_ayiricisi(sheet, &config.columns[ci], ci)?);
     }
 
     // Ham sütunlar.

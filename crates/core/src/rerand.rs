@@ -9,8 +9,9 @@ use serde::{Deserialize, Serialize};
 use crate::config::{AllocationConfig, Role};
 use crate::encode::{EncodedColumn, EncodedMatrix, encode};
 use crate::error::CoreError;
-use crate::io::parse_sheet;
+use crate::io::{ParsedSheet, parse_sheet};
 use crate::kriter::{Grup, Kriter, KriterOzeti};
+use crate::ozet::{VeriOzetleri, girdi_ozeti, veri_ozetleri};
 use crate::rng::{Akis, aralikli, uretec};
 use crate::strata::{StrataPlan, tabakalari_kur};
 use crate::uyari::Uyari;
@@ -47,6 +48,11 @@ pub struct AllocationResult {
     pub kriter: KriterOzeti,
     pub atama: Allocation,
     pub uyarilar: Vec<Uyari>,
+    /// Ayrıştırılmış girdi sayfası.
+    pub sayfa: ParsedSheet,
+    /// Girdi dosyası baytlarının SHA-256'sı (hex, küçük harf).
+    pub girdi_sha256: String,
+    pub veri_ozetleri: VeriOzetleri,
 }
 
 /// Adım adım çalışan atayıcı.
@@ -58,6 +64,9 @@ pub struct Allocator {
     kriter: Kriter,
     ozet: KriterOzeti,
     uyarilar: Vec<Uyari>,
+    sayfa: ParsedSheet,
+    girdi_sha256: String,
+    veri_ozetleri: VeriOzetleri,
     rng: ChaCha20Rng,
     /// Tabaka sırasıyla üye dizileri; çekimler arasında karıştırılmış hâliyle sürer.
     diziler: Vec<Vec<u32>>,
@@ -75,7 +84,8 @@ impl Allocator {
     pub fn new(bytes: &[u8], config: AllocationConfig) -> Result<Allocator, CoreError> {
         let sayfa = parse_sheet(bytes, &config.sheet, config.header_row)?;
         let (mut kodlama, mut uyarilar) = encode(&sayfa, &config)?;
-        drop(sayfa);
+        let girdi_sha256 = girdi_ozeti(bytes);
+        let veri_ozetleri = veri_ozetleri(&sayfa, &config)?;
         let (plan, u2) = tabakalari_kur(&kodlama, config.n_t, config.n_c, config.seed)?;
         uyarilar.extend(u2);
         let veri = std::mem::take(&mut kodlama.data);
@@ -108,6 +118,9 @@ impl Allocator {
             kriter,
             ozet,
             uyarilar,
+            sayfa,
+            girdi_sha256,
+            veri_ozetleri,
             rng,
             diziler,
             cekim: 0,
@@ -178,6 +191,9 @@ impl Allocator {
             kriter: self.ozet,
             atama,
             uyarilar: self.uyarilar,
+            sayfa: self.sayfa,
+            girdi_sha256: self.girdi_sha256,
+            veri_ozetleri: self.veri_ozetleri,
         })
     }
 

@@ -1,0 +1,40 @@
+# R ile doğrulama
+
+Karar 1 ölçütü (r, M, k_etkin, a) ve `math` modülündeki sayısal işlevler, bağımsız yazılmış R betikleriyle
+çapraz denetlenir. Beklenen değerler `validation/beklenen/*.json` içinde depoya işlenir; Rust testi
+(`cargo test -p equiset-core --test dogrulama`) R gerektirmez, bu JSON'ları okur.
+
+Tolerans: `|x − y| ≤ 1e-9 · max(1, |y|)`; olasılıklarda R değeri `1e-12`'den küçükse Rust değerinin
+`1e-12`'den küçük olması yeter; `r` birebir; `kotu_kosullu` senaryosunda M için `1e-6`.
+
+## Yeniden üretme
+
+R 4.6.1, yalnızca base + stats.
+
+```sh
+# 1. Girdiler (Allocator ile sabit tohumdan atama; validation/girdiler/ altına yazılır)
+cargo run -p equiset-core --example dogrulama_girdileri
+
+# 2. Beklenen değerler (validation/beklenen/ altına yazılır)
+Rscript validation/kriter.R
+Rscript validation/matematik.R
+
+# 3. Denetim
+cargo test -p equiset-core --test dogrulama
+Rscript validation/karsilastir.R     # betikleri geçici dizine yazdırıp depodakiyle karşılaştırır
+```
+
+**Kural: girdi ya da betik değişince JSON'u yeniden üretin.** JSON içindeki `ozetler`, girdi CSV'lerinin ve
+betiklerin SHA-256 özetleridir; Rust testi bunları diskle karşılaştırır ve tutmazsa
+"validation/ altındaki beklenen değerler eski" iletisiyle düşer.
+
+## Dosyalar
+
+- `girdiler/<ad>-{matris,tabaka,atama,ozet}.csv`: kodlanmış matris (`{:.17e}`), kişi başına tabaka sırası,
+  kişi başına `T`/`C`/`U`, `p_a` değerleri ve tabaka sütunu maskesi.
+  Senaryolar: `tabakasiz` (buyuk-1000), `tabakali` (tabakali-600), `kotu_kosullu` (4. sütun ≈ 1. + 2. sütun).
+- `ortak.R`: CSV/JSON yardımcıları ve ölçüt (tasarım §5.6 kurallarıyla).
+- `kriter.R`, `matematik.R`: JSON üretir (`[çıktı_dizini]` verilebilir). `kriter.R` 1e-9 senaryolarında
+  özdeğer boşluğu koşulunu (`bosluk_tamam`) da yazar.
+- `karsilastir.R`: depodaki JSON'u yeni üretilenle karşılaştırır (özetler birebir, değerler göreli `1e-12`);
+  fark varsa çıkış kodu 1.

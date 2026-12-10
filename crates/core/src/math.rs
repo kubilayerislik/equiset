@@ -278,7 +278,8 @@ pub fn t_iki_yonlu_p(t: f64, df: f64) -> f64 {
     // x = df/(df+t²) ve y = t²/(df+t²) ayrı hesaplanır: küçük |t|'de 1 − x iptali olmaz.
     let toplam = df + t2;
     let (x, y) = (df / toplam, t2 / toplam);
-    if y >= 1.0 || x == 0.0 {
+    // y yuvarlamayla 1'e eşit olabilir (|t| ≫ √df); x hâlâ doğrudur ve kuyruğu belirler.
+    if x == 0.0 {
         return 0.0;
     }
     beta_inc_xy(df / 2.0, 0.5, x, y, libm::log(y))
@@ -400,6 +401,15 @@ mod tests {
             assert!(yakin(t_iki_yonlu_p(t, df), beklenen, 1e-9), "t={t} df={df}");
         }
         assert_eq!(t_iki_yonlu_p(0.0, 10.0), 1.0);
+    }
+
+    #[test]
+    fn t_cok_buyuk_mutlak_deger_kuyrugu() {
+        // df = 1 (Cauchy): p = (2/π)·atan(1/t) ≈ 2/(π t); t² + df yuvarlamayla t²'ye eşit olsa da 0 dönmez.
+        let t = 3_183_098_861.837_906_4;
+        let beklenen = 2.0 / (core::f64::consts::PI * t);
+        let p = t_iki_yonlu_p(t, 1.0);
+        assert!((p - beklenen).abs() <= 1e-9 * beklenen, "p = {p}");
     }
 
     #[test]

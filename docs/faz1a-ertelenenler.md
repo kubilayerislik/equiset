@@ -6,11 +6,22 @@ Faz 1a'nın görev ve dal gözden geçirmelerinde bulunan, birleştirmeyi engell
 
 | Konu | Yer | Ne yapılmalı |
 | --- | --- | --- |
-| Eksik tabaka değeri | `encode/matrix.rs`, 1b tabakalama testleri | `MeanIndicator`'da tabaka sütunu eksik olan kişinin "Eksik" tabakasına girdiği, tabakalama testlerinde de sınanmalı (encode düzeyinde test var). |
-| `allow(dead_code)` | `rng.rs` | 1b `uretec`/`aralikli`'yi kullanmaya başlayınca kaldırılmalı. |
-| İl dağılımı | `tabakali-600.xlsx` | 240 / 210 / 120 / 24 / 6 sayıları 1b tabakalama testlerinde doğrulanmalı. |
-| K × N boyut sınırı | `encode` / `Allocator::new` | Çok düzeyli bir sütun kategorik seçilirse matris çok büyüyebilir (WASM bellek sınırı). Bir üst sınır ve tipli hata düşünülmeli. |
-| r < K uyarısı | 1b `Allocator` | rank(V) < K olduğunda (değişkenler birbirini belirliyor ya da tabaka içinde sabit) `OLCUT_YOK`'tan (r = 0) ayrı bir uyarı kodu verilmeli; ayrıntıda r, K ve mümkünse düşen yönlere katkı veren sütunlar. |
+| Eksik tabaka değeri | `encode/matrix.rs`, 1b tabakalama testleri | `MeanIndicator`'da tabaka sütunu eksik olan kişinin "Eksik" tabakasına girdiği, tabakalama testlerinde de sınanmalı (encode düzeyinde test var). **1b'de yapıldı (f7b94b3).** |
+| `allow(dead_code)` | `rng.rs` | 1b `uretec`/`aralikli`'yi kullanmaya başlayınca kaldırılmalı. **1b'de yapıldı (f7b94b3);** yalnızca 1c'nin kullanacağı `Akis::Permutasyon` üzerindeki `allow(dead_code)` kalır. |
+| İl dağılımı | `tabakali-600.xlsx` | 240 / 210 / 120 / 24 / 6 sayıları 1b tabakalama testlerinde doğrulanmalı. **1b'de yapıldı (f7b94b3).** |
+| K × N boyut sınırı | `encode` / `Allocator::new` | Çok düzeyli bir sütun kategorik seçilirse matris çok büyüyebilir (WASM bellek sınırı). Bir üst sınır ve tipli hata düşünülmeli. **1b'de yapıldı (8320529):** K ≤ 200 (`DEGISKEN_SAYISI_COK_FAZLA`), N·K ≤ 10 milyon (`MATRIS_COK_BUYUK`). |
+| r < K uyarısı | 1b `Allocator` | rank(V) < K olduğunda (değişkenler birbirini belirliyor ya da tabaka içinde sabit) `OLCUT_YOK`'tan (r = 0) ayrı bir uyarı kodu verilmeli; ayrıntıda r, K ve mümkünse düşen yönlere katkı veren sütunlar. **1b'de yapıldı (8320529, 8f72d64):** `RANK_DUSUK`, yalnızca denge sütunlarında. |
+
+## 1b'den ertelenenler
+
+| Konu | Yer | Not |
+| --- | --- | --- |
+| χ² yüzdeliği yavaş yakınsama | `math` | Büyük serbestlik derecesinde p ≈ 1e-300 için yakınsama yavaş (1e-30'dan itibaren sorunsuz). 0 < df < 1 kabul ediliyor; `ln_gamma` x ≤ 0 için NaN döndürmüyor. |
+| Rank-eksik test boşluğu | `linalg` | n ≈ 100 boyutunda rank-eksik matris testi yok. |
+| Ulaşılamayan dallar | `strata` | Yeniden başlatma ve zorla birleştirme yolları büyük olasılıkla ulaşılamaz ve sınanmamış; `as u32` dönüşümleri gözden geçirilmeli. |
+| `best_m` ve `cekim_m` | `kriter`, `rerand` | Çekimden önce `best_m` 0,0 döner. `cekim_m`, `step` ile karıştırılmamalı. 1c, M'yi yeniden hesaplamamalı, `atama.m`'yi kullanmalı. |
+| Tabakasız KS sınırı | `istatistik` testleri | Tabakasız KS D değeri kritik değerin %86'sında. RNG sırası değişirse tohum yeniden seçilmeli; eşik asla gevşetilmemeli. |
+| Altın senaryolar | `testdata`, altın testler | Senaryolar kategorik sütunlarda zayıf. |
 
 ## Yapılandırma dosyadan yüklenmeden önce (1c / Faz 2)
 

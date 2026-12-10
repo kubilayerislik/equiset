@@ -3,10 +3,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::levels::{build_levels, level_key};
-use crate::config::{AllocationConfig, LevelMerge, MissingMethod, Role};
+use crate::config::{AllocationConfig, LevelMerge, MissingMethod, OndalikAyirici, Role};
 use crate::error::CoreError;
 use crate::io::ParsedSheet;
-use crate::schema::{Value, interpret};
+use crate::schema::{Ayirici, OndalikCikarim, Value, interpret_with, ondalik_cikar};
 use crate::uyari::Uyari;
 
 /// Kodlanmış matrisin bir sütununun kaynağı.
@@ -60,6 +60,42 @@ impl RawColumn {
             RawColumn::Numeric(v) => v[row].is_none(),
             RawColumn::Categorical(v) => v[row].is_none(),
         }
+    }
+}
+
+/// Bir denge sütununun ondalık ayırıcısını çözer.
+///
+/// Sayısal sütunda belirsizlik ve çelişki hatadır. Kategorik ve tabaka sütununda
+/// hata verilmez: belirsiz metin olduğu gibi düzey metni kalır.
+fn ayirici_coz(
+    sheet: &ParsedSheet,
+    spec: &crate::config::ColumnSpec,
+    ci: usize,
+) -> Result<Option<Ayirici>, CoreError> {
+    let sayisal = spec.role == Role::Numeric;
+    match spec.ondalik_ayirici {
+        OndalikAyirici::Nokta => return Ok(Some(Ayirici::Nokta)),
+        OndalikAyirici::Virgul => return Ok(Some(Ayirici::Virgul)),
+        OndalikAyirici::Otomatik => {}
+    }
+    match ondalik_cikar(sheet.rows.iter().filter_map(|r| r.cells.get(ci))) {
+        OndalikCikarim::Kesin(a) => Ok(Some(a)),
+        OndalikCikarim::Gereksiz if sayisal => Ok(Some(Ayirici::Nokta)),
+        OndalikCikarim::Gereksiz => Ok(None),
+        OndalikCikarim::Belirsiz { ornekler } if sayisal => {
+            Err(CoreError::OndalikAyiriciBelirsiz {
+                sutun: spec.header.clone(),
+                ornekler,
+            })
+        }
+        OndalikCikarim::Celiski { nokta, virgul } if sayisal => {
+            Err(CoreError::OndalikAyiriciCeliski {
+                sutun: spec.header.clone(),
+                nokta,
+                virgul,
+            })
+        }
+        OndalikCikarim::Belirsiz { .. } | OndalikCikarim::Celiski { .. } => Ok(None),
     }
 }
 
@@ -118,14 +154,25 @@ pub fn encode(
         .map(|(i, _)| i)
         .collect();
 
+    // 4. Ondalık ayırıcı (sütun sırasıyla, ilk hatalı sütun).
+    let mut ayiricilar: Vec<Option<Ayirici>> = Vec::with_capacity(balance.len());
+    for &ci in &balance {
+        ayiricilar.push(ayirici_coz(sheet, &config.columns[ci], ci)?);
+    }
+
     // Ham sütunlar.
     let mut raws: Vec<RawColumn> = Vec::with_capacity(balance.len());
-    for &ci in &balance {
+    for (b, &ci) in balance.iter().enumerate() {
         let spec = &config.columns[ci];
+        let ayirici = ayiricilar[b];
         let values: Vec<Value> = sheet
             .rows
             .iter()
-            .map(|r| r.cells.get(ci).map_or(Value::Missing, interpret))
+            .map(|r| {
+                r.cells
+                    .get(ci)
+                    .map_or(Value::Missing, |c| interpret_with(c, ayirici))
+            })
             .collect();
         if spec.role == Role::Numeric {
             let mut bad: Vec<u32> = Vec::new();

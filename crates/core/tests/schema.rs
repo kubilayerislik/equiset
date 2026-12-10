@@ -185,3 +185,88 @@ fn buyuk_harf_turkce_kimlik_basliklari() {
         assert_eq!(s.columns[1].suggested == Role::Id, id_olmali, "{baslik}");
     }
 }
+
+mod ondalik {
+    use equiset_core::{Ayirici, Cell, OndalikCikarim, ParsedRow, ParsedSheet, Role, suggest};
+
+    fn s(t: &str) -> Cell {
+        Cell::String(t.into())
+    }
+
+    fn sayfa(hucreler: Vec<Cell>) -> ParsedSheet {
+        ParsedSheet {
+            headers: vec!["Maaş".into()],
+            rows: hucreler
+                .into_iter()
+                .enumerate()
+                .map(|(i, c)| ParsedRow {
+                    excel_row: i as u32 + 2,
+                    cells: vec![c],
+                })
+                .collect(),
+            warnings: vec![],
+        }
+    }
+
+    #[test]
+    fn maas_senaryosu() {
+        let p = sayfa(vec![
+            Cell::Float(12500.0),
+            s("12.500"),
+            s("15.750,50"),
+            s("9.800"),
+            Cell::Empty,
+        ]);
+        let sch = suggest(&p);
+        assert_eq!(
+            sch.columns[0].ondalik,
+            OndalikCikarim::Kesin(Ayirici::Virgul)
+        );
+        assert_eq!(sch.columns[0].suggested, Role::Numeric);
+        // Sayı olmayan bir hücre ("bilinmiyor") varsa sütun sayısal önerilmez (kural 3).
+        let p = sayfa(vec![
+            Cell::Float(12500.0),
+            s("12.500"),
+            s("15.750,50"),
+            s("9.800"),
+            Cell::Empty,
+            s("bilinmiyor"),
+        ]);
+        let sch = suggest(&p);
+        assert_eq!(
+            sch.columns[0].ondalik,
+            OndalikCikarim::Kesin(Ayirici::Virgul)
+        );
+        assert_ne!(sch.columns[0].suggested, Role::Numeric);
+    }
+
+    #[test]
+    fn yalniz_belirsiz_maaslar() {
+        let p = sayfa(vec![
+            s("12.500"),
+            s("9.800"),
+            Cell::Float(11000.0),
+            Cell::Float(10000.0),
+        ]);
+        let sch = suggest(&p);
+        assert_eq!(
+            sch.columns[0].ondalik,
+            OndalikCikarim::Belirsiz {
+                ornekler: vec!["12.500".into(), "9.800".into()]
+            }
+        );
+        assert_eq!(sch.columns[0].suggested, Role::Numeric);
+    }
+
+    #[test]
+    fn celiski_ve_gereksiz_hata_vermez() {
+        let p = sayfa(vec![s("12.5"), s("3,5"), s("1"), s("2")]);
+        let sch = suggest(&p);
+        assert!(matches!(
+            sch.columns[0].ondalik,
+            OndalikCikarim::Celiski { .. }
+        ));
+        let p = sayfa(vec![s("1"), s("2"), s("3"), s("4")]);
+        assert_eq!(suggest(&p).columns[0].ondalik, OndalikCikarim::Gereksiz);
+    }
+}

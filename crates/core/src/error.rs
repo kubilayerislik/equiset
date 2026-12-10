@@ -39,6 +39,19 @@ pub enum CoreError {
     /// Yapılandırma geçersiz.
     #[error("geçersiz yapılandırma: {0}")]
     GecersizYapilandirma(String),
+    /// Sütunda hem nokta hem virgül ondalık ayırıcı kanıtı var.
+    #[error("sütunda çelişkili ondalık ayırıcı: {sutun}")]
+    OndalikAyiriciCeliski {
+        sutun: String,
+        nokta: Vec<String>,
+        virgul: Vec<String>,
+    },
+    /// Sütundaki sayı metinlerinin ondalık ayırıcısı belirlenemiyor.
+    #[error("sütunda ondalık ayırıcı belirsiz: {sutun}")]
+    OndalikAyiriciBelirsiz {
+        sutun: String,
+        ornekler: Vec<String>,
+    },
     /// Beklenmeyen iç hata.
     #[error("iç hata: {0}")]
     IcHata(String),
@@ -60,6 +73,8 @@ impl CoreError {
             CoreError::AzamiCekimAsildi { .. } => "AZAMI_CEKIM_ASILDI",
             CoreError::KabulYok => "KABUL_YOK",
             CoreError::GecersizYapilandirma(_) => "GECERSIZ_YAPILANDIRMA",
+            CoreError::OndalikAyiriciCeliski { .. } => "ONDALIK_AYIRICI_CELISKI",
+            CoreError::OndalikAyiriciBelirsiz { .. } => "ONDALIK_AYIRICI_BELIRSIZ",
             CoreError::IcHata(_) => "IC_HATA",
         }
     }
@@ -88,6 +103,18 @@ impl CoreError {
             }
             CoreError::GrupCokKucuk { n_t, n_c } => format!("n_t: {n_t}, n_c: {n_c}"),
             CoreError::AzamiCekimAsildi { cekim } => format!("çekim: {cekim}"),
+            CoreError::OndalikAyiriciCeliski {
+                sutun,
+                nokta,
+                virgul,
+            } => format!(
+                "sütun: {sutun}; nokta örnekleri: {}; virgül örnekleri: {}",
+                nokta.join(", "),
+                virgul.join(", ")
+            ),
+            CoreError::OndalikAyiriciBelirsiz { sutun, ornekler } => {
+                format!("sütun: {sutun}; örnekler: {}", ornekler.join(", "))
+            }
         }
     }
 }
@@ -120,6 +147,15 @@ mod tests {
             CoreError::AzamiCekimAsildi { cekim: 10 },
             CoreError::KabulYok,
             CoreError::GecersizYapilandirma(s()),
+            CoreError::OndalikAyiriciCeliski {
+                sutun: s(),
+                nokta: vec![s()],
+                virgul: vec![s()],
+            },
+            CoreError::OndalikAyiriciBelirsiz {
+                sutun: s(),
+                ornekler: vec![s()],
+            },
             CoreError::IcHata(s()),
         ];
         // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
@@ -137,10 +173,12 @@ mod tests {
                 | CoreError::AzamiCekimAsildi { .. }
                 | CoreError::KabulYok
                 | CoreError::GecersizYapilandirma(_)
+                | CoreError::OndalikAyiriciCeliski { .. }
+                | CoreError::OndalikAyiriciBelirsiz { .. }
                 | CoreError::IcHata(_) => {}
             }
         }
-        assert_eq!(ornekler.len(), 13);
+        assert_eq!(ornekler.len(), 15);
         ornekler
     }
 
@@ -173,6 +211,8 @@ mod tests {
             "AZAMI_CEKIM_ASILDI",
             "KABUL_YOK",
             "GECERSIZ_YAPILANDIRMA",
+            "ONDALIK_AYIRICI_CELISKI",
+            "ONDALIK_AYIRICI_BELIRSIZ",
             "IC_HATA",
         ];
         let gercek: Vec<&str> = ornek_hatalar().iter().map(|e| e.kod()).collect();
@@ -187,6 +227,23 @@ mod tests {
             }
             .ayrinti(),
             "sayfa: Veri2"
+        );
+        assert_eq!(
+            CoreError::OndalikAyiriciBelirsiz {
+                sutun: "Maaş".into(),
+                ornekler: vec!["12.500".into(), "9.800".into()]
+            }
+            .ayrinti(),
+            "sütun: Maaş; örnekler: 12.500, 9.800"
+        );
+        assert_eq!(
+            CoreError::OndalikAyiriciCeliski {
+                sutun: "Maaş".into(),
+                nokta: vec!["12.5".into()],
+                virgul: vec!["3,5".into()]
+            }
+            .ayrinti(),
+            "sütun: Maaş; nokta örnekleri: 12.5; virgül örnekleri: 3,5"
         );
         assert_eq!(CoreError::BosDosya.ayrinti(), "");
         assert_eq!(CoreError::Okunamadi("ham".into()).ayrinti(), "ham");

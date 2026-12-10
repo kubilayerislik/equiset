@@ -68,6 +68,7 @@ fn yapilandirma_2_2(s: &ParsedSheet, missing: MissingMethod) -> AllocationConfig
                     Categorical
                 },
                 merges: vec![],
+                ondalik_ayirici: Default::default(),
             })
             .collect(),
         n_t: 2,

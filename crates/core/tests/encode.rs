@@ -37,6 +37,7 @@ fn yapilandirma(
                 header: h.clone(),
                 role: *r,
                 merges: vec![],
+                ondalik_ayirici: Default::default(),
             })
             .collect(),
         n_t,
@@ -463,4 +464,182 @@ fn eksik_tabaka_degeri_eksik_duzeyine_gider() {
     let v = m.variables.iter().find(|v| v.header == "G").unwrap();
     let eksik = v.levels.iter().position(|l| l == "Eksik").unwrap() as u32;
     assert_eq!(m.strata_keys[2], [eksik]);
+}
+
+// ---- Sütun başına ondalık ayırıcı ----
+
+mod ondalik {
+    use super::*;
+    use equiset_core::{OndalikAyirici, ParsedRow};
+
+    fn s(t: &str) -> Cell {
+        Cell::String(t.into())
+    }
+
+    /// Kimlik + tek denge sütunu ("Maaş") içeren sentetik sayfa.
+    fn sayfa(hucreler: Vec<Cell>) -> ParsedSheet {
+        ParsedSheet {
+            headers: vec!["Kimlik".into(), "Maaş".into()],
+            rows: hucreler
+                .into_iter()
+                .enumerate()
+                .map(|(i, c)| ParsedRow {
+                    excel_row: i as u32 + 2,
+                    cells: vec![Cell::String(format!("P{i:03}")), c],
+                })
+                .collect(),
+            warnings: vec![],
+        }
+    }
+
+    fn yap(
+        p: &ParsedSheet,
+        rol: Role,
+        ayirici: OndalikAyirici,
+        missing: MissingMethod,
+    ) -> AllocationConfig {
+        let mut c = yapilandirma(p, &[Id, rol], missing, 2, 2);
+        c.columns[1].ondalik_ayirici = ayirici;
+        c
+    }
+
+    fn sayisal_sutun(m: &equiset_core::EncodedMatrix) -> Vec<f64> {
+        (0..m.persons.len()).map(|i| m.data[i * m.k]).collect()
+    }
+
+    fn maas_sayfasi() -> ParsedSheet {
+        sayfa(vec![
+            Cell::Float(12500.0),
+            s("12.500"),
+            s("15.750,50"),
+            s("9.800"),
+            Cell::Empty,
+            s("bilinmiyor"),
+        ])
+    }
+
+    #[test]
+    fn maas_senaryosu_otomatik() {
+        let p = maas_sayfasi();
+        let c = yap(&p, Numeric, OndalikAyirici::Otomatik, MeanIndicator);
+        let (m, w) = encode(&p, &c).unwrap();
+        let v = sayisal_sutun(&m);
+        assert_eq!(&v[..4], &[12500.0, 12500.0, 15750.5, 9800.0]);
+        // Boş ve "bilinmiyor" eksik: ortalama ile doldurulur, gösterge 1.
+        let ort = (12500.0 + 12500.0 + 15750.5 + 9800.0) / 4.0;
+        assert_eq!(v[4], ort);
+        assert_eq!(v[5], ort);
+        assert_eq!(m.variables[0].missing, 2);
+        assert!(w.iter().any(|u| matches!(
+            u,
+            Uyari::SayiOlmayanDeger { satirlar, .. } if satirlar == &vec![7]
+        )));
+    }
+
+    #[test]
+    fn yalniz_belirsiz_maaslar() {
+        let p = sayfa(vec![
+            s("12.500"),
+            s("9.800"),
+            Cell::Float(11000.0),
+            Cell::Float(10000.0),
+        ]);
+        let c = yap(&p, Numeric, OndalikAyirici::Otomatik, MeanIndicator);
+        match encode(&p, &c) {
+            Err(e @ CoreError::OndalikAyiriciBelirsiz { .. }) => {
+                assert_eq!(e.kod(), "ONDALIK_AYIRICI_BELIRSIZ");
+                assert_eq!(e.ayrinti(), "sütun: Maaş; örnekler: 12.500, 9.800");
+            }
+            diger => panic!("{diger:?}"),
+        }
+        let c = yap(&p, Numeric, OndalikAyirici::Virgul, MeanIndicator);
+        let (m, _) = encode(&p, &c).unwrap();
+        assert_eq!(sayisal_sutun(&m), [12500.0, 9800.0, 11000.0, 10000.0]);
+        let c = yap(&p, Numeric, OndalikAyirici::Nokta, MeanIndicator);
+        let (m, _) = encode(&p, &c).unwrap();
+        assert_eq!(sayisal_sutun(&m), [12.5, 9.8, 11000.0, 10000.0]);
+    }
+
+    #[test]
+    fn celiski_ve_nokta_secimi() {
+        let p = sayfa(vec![
+            s("12.5"),
+            s("3,5"),
+            Cell::Float(1.0),
+            Cell::Float(2.0),
+        ]);
+        let c = yap(&p, Numeric, OndalikAyirici::Otomatik, MeanIndicator);
+        match encode(&p, &c) {
+            Err(e @ CoreError::OndalikAyiriciCeliski { .. }) => {
+                assert_eq!(e.kod(), "ONDALIK_AYIRICI_CELISKI");
+            }
+            diger => panic!("{diger:?}"),
+        }
+        let c = yap(&p, Numeric, OndalikAyirici::Nokta, MeanIndicator);
+        let (m, w) = encode(&p, &c).unwrap();
+        assert_eq!(m.variables[0].missing, 1);
+        let v = sayisal_sutun(&m);
+        assert_eq!(&v[..1], &[12.5]);
+        assert!(w.iter().any(|u| matches!(
+            u,
+            Uyari::SayiOlmayanDeger { satirlar, .. } if satirlar == &vec![3]
+        )));
+    }
+
+    #[test]
+    fn kategorik_ve_tabaka_belirsizde_hata_vermez() {
+        let p = sayfa(vec![s("1.100"), s("1.100"), s("2.200"), s("2.200")]);
+        for rol in [Categorical, Stratum] {
+            let c = yap(&p, rol, OndalikAyirici::Otomatik, MeanIndicator);
+            let (m, _) = encode(&p, &c).unwrap();
+            assert_eq!(m.variables[0].levels, ["1.100", "2.200"], "{rol:?}");
+        }
+        // Çelişki de kategorikte hata vermez.
+        let p = sayfa(vec![s("12.5"), s("3,5"), s("12.5"), s("3,5")]);
+        let c = yap(&p, Categorical, OndalikAyirici::Otomatik, MeanIndicator);
+        assert!(encode(&p, &c).is_ok());
+    }
+
+    #[test]
+    fn ayirici_dogrulamasi_grup_etiketlerinden_sonra() {
+        let p = sayfa(vec![s("12.500"), s("9.800"), s("1.000"), s("2.000")]);
+        let mut c = yap(&p, Numeric, OndalikAyirici::Otomatik, MeanIndicator);
+        c.group_labels = ("A".into(), "A".into());
+        assert!(matches!(
+            encode(&p, &c),
+            Err(CoreError::GecersizYapilandirma(_))
+        ));
+    }
+
+    #[test]
+    fn ayirici_dogrulamasi_disarida_birakmadan_once() {
+        // Belirsiz metin yalnızca dışarıda bırakılacak satırda olsa da hata verir.
+        let p = ParsedSheet {
+            headers: vec!["Kimlik".into(), "A".into(), "B".into()],
+            rows: (0..5)
+                .map(|i| ParsedRow {
+                    excel_row: i + 2,
+                    cells: vec![
+                        s(&format!("P{i}")),
+                        if i == 0 {
+                            Cell::Empty
+                        } else {
+                            Cell::Float(i as f64)
+                        },
+                        if i == 0 {
+                            s("1.100")
+                        } else {
+                            Cell::Float(i as f64)
+                        },
+                    ],
+                })
+                .collect(),
+            warnings: vec![],
+        };
+        let c = yapilandirma(&p, &[Id, Numeric, Numeric], ExcludeRows, 2, 2);
+        assert!(matches!(
+            encode(&p, &c),
+            Err(CoreError::OndalikAyiriciBelirsiz { ref sutun, .. }) if sutun == "B"
+        ));
+    }
 }

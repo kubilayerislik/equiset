@@ -124,7 +124,7 @@ AllocationConfig {
   seed: u64,
   created_at_unix_ms: i64,
 }
-ColumnSpec { index: u32, header: String, role: Role, merges: Vec<LevelMerge> }
+
 Role = Id | Numeric | Categorical | Stratum | Unused
 LevelMerge { from: Vec<String>, to: String }   // ör. nadir düzeyler → "Diğer"
 ```
@@ -167,7 +167,8 @@ AllocationResult { config, schema_summary, encoded_summary, strata, allocation, 
 **Değer yorumlama** (bir hücrenin sayı olup olmadığı)
 
 - `Float`, `Int` → sayı. `Int(n)` ile `Float(n)` her yerde eşdeğerdir (gidiş-dönüşte biri diğerine dönebilir). Taşan rakam dizileri metin olur, sonlu olmayan kayan noktalı değerler eksik sayılır *(1a planında karara bağlandı)*.
-- `String`: baştaki ve sondaki boşluk atılır; `^[+-]?\d+([.,]\d+)?$` kalıbına uyuyorsa sayı (ondalık ayırıcı nokta ya da virgül). Binlik ayırıcı kabul edilmez; hem nokta hem virgül içeren metin sayı değildir. Baştaki sıfırlı tamsayı metni ("012") sayıya çevrilebilir ama sütunda böyle değerler varsa sayısal önerilmez (kimlik ya da kod olduğu varsayılır). *(benim kararım)*
+- `String`: baştaki ve sondaki boşluk atılır; `^[+-]?\d+([.,]\d+)?$` kalıbına uyuyorsa sayı; ondalık ayırıcı sütun başına belirlenir (aşağıda). Baştaki sıfırlı tamsayı metni ("012") sayıya çevrilebilir ama sütunda böyle değerler varsa sayısal önerilmez (kimlik ya da kod olduğu varsayılır). *(benim kararım)*
+- **Sütun başına ondalık ayırıcı:** *(proje sahibinin kararı, 10 Aralık 2026)* Metin yalnızca ASCII rakam, `.` ve `,` içerir (işaret isteğe bağlı). `sayi_bicimi` her metni `Ayiricisiz`, `Kesin(nokta|virgül)` ya da `Belirsiz` sınıflar: iki tür ayırıcı birlikteyse sonda tek geçen ondalıktır, öncesi binlik gruplamasıdır (ilk grup 1–3 rakam ve `0` ile başlamaz, sonrakiler tam 3); tek ayırıcı bir kez ve sonrasında 3'ten farklı sayıda rakam varsa ondalıktır; sonrasında tam 3 rakam, öncesinde 1–3 rakam (ilk rakam `0` değil) varsa `Belirsiz` ("12.500"); aynı ayırıcı birden çok kez yalnızca binlik olabilir. `ondalik_cikar` sütunun metin hücrelerinden `Gereksiz`, `Kesin`, `Belirsiz { ornekler }` ya da `Celiski { nokta, virgul }` (en çok 5 yinelenmeyen örnek) üretir; Excel'in gerçek sayıları sayılmaz. `ColumnSpec.ondalik_ayirici` `Otomatik` ise sayısal sütunda `Belirsiz` ve `Celiski` hata olur; kategorik ve tabaka sütununda hata verilmez (belirsiz metin düzey metni kalır). `Nokta`/`Virgul` seçimi çıkarımı geçersiz kılar; seçilen ayırıcıya göre çözülemeyen metin sayı olmayan değerdir. `ColumnSchema.ondalik` çıkarımı arayüze taşır; rol önerisinde `Belirsiz` yalnızca sınıflama için nokta sayılır.
 - `Bool` → kategorik düzey ("DOĞRU"/"YANLIŞ").
 - `DateTime(seri)` ve `DateTimeIso` → tarih. Tarih sütunu "Kullanılmayacak" önerilir; kullanıcı sayısal yaparsa değer Excel seri gün sayısıdır (ISO metin aynı seriye çevrilir). *(benim kararım)*
 
@@ -279,14 +280,14 @@ Sayfa adları: "Atama", "Denge raporu", "Parametreler". Oluşturulma zamanı `cr
 
 **Parametreler sayfası** — iki bölüm:
 
-1. **İnsan için:** `Ayar | Değer` satırları: araç sürümü; çalıştırma zamanı (UTC, ISO 8601); tohum (**metin olarak**, çünkü 2^53'ün üstündeki tamsayılar Excel'de sayı olarak kaybolur); p_a; a (17 anlamlı basamakla metin olarak da); r; K; eksik veri yöntemi; n_T, n_C; N (toplam satır) ve uygun N; çekim sayısı; M; grup etiketleri; girdi dosyasının adı, sayfası, başlık satırı ve SHA-256 özeti; değişkenler ve kodlamaları (sütun, rol, düzey sırası, referans düzey, birleştirmeler, doldurma ortalaması); tabakalar tablosu (etiket, N_s, m_s, n_T,s, n_C,s, birleştirilen özgün tabakalar).
+1. **İnsan için:** `Ayar | Değer` satırları: araç sürümü; çalıştırma zamanı (UTC, ISO 8601); tohum (**metin olarak**, çünkü 2^53'ün üstündeki tamsayılar Excel'de sayı olarak kaybolur); p_a; a (17 anlamlı basamakla metin olarak da); r; K; eksik veri yöntemi; n_T, n_C; N (toplam satır) ve uygun N; çekim sayısı; M; grup etiketleri; girdi dosyasının adı, sayfası, başlık satırı ve SHA-256 özeti; değişkenler ve kodlamaları (sütun, rol, sütun başına ondalık ayırıcı *(proje sahibinin kararı, 10 Aralık 2026)*, düzey sırası, referans düzey, birleştirmeler, doldurma ortalaması); tabakalar tablosu (etiket, N_s, m_s, n_T,s, n_C,s, birleştirilen özgün tabakalar).
 2. **Makine için:** son satırda "Yapılandırma (JSON)" hücresi: `AllocationConfig`'in tamamı + sonuç özeti (r, a, çekim sayısı, M, girdi SHA-256'sı, `format_version: 1`). Analiz modu yalnızca bu hücreyi okur; insan satırları yalnızca bilgidir. JSON 32.767 karakterlik hücre sınırını aşarsa sıradaki hücrelere bölünür (birleştirme kuralı belgelenir). *(benim kararım)*
 
 Kılavuzun 6.1–6.3 bölümleri bu biçime göre doldurulur; 6.4–6.5 Faz 2'ye kalır.
 
 ### 5.9 Hatalar ve uyarılar
 
-`CoreError`'a eklenecek kodlar (bağlayıcı küme; ayrıntı alanları derleyiciye bırakılmıştır): `SAYFA_YOK`, `BASLIK_SATIRI_GECERSIZ`, `SUTUN_YAPILANDIRMASI_UYUMSUZ` (yapılandırmadaki sütunlar dosyayla eşleşmiyor), `BIRDEN_FAZLA_KIMLIK`, `GRUP_BUYUKLUGU_ASIMI`, `GRUP_COK_KUCUK`, `AZAMI_CEKIM_ASILDI`, `KABUL_YOK`, `GECERSIZ_YAPILANDIRMA`, `IC_HATA` (beklenmeyen sayısal durum; panik yerine). Var olanlar (`OKUNAMADI`, `BOS_DOSYA`, `YAZILAMADI`) korunur.
+`CoreError`'a eklenecek kodlar (bağlayıcı küme; ayrıntı alanları derleyiciye bırakılmıştır): `SAYFA_YOK`, `BASLIK_SATIRI_GECERSIZ`, `SUTUN_YAPILANDIRMASI_UYUMSUZ` (yapılandırmadaki sütunlar dosyayla eşleşmiyor), `BIRDEN_FAZLA_KIMLIK`, `GRUP_BUYUKLUGU_ASIMI`, `GRUP_COK_KUCUK`, `AZAMI_CEKIM_ASILDI`, `KABUL_YOK`, `GECERSIZ_YAPILANDIRMA`, `ONDALIK_AYIRICI_CELISKI` (sütunda hem nokta hem virgül ondalık kanıtı var), `ONDALIK_AYIRICI_BELIRSIZ` (yalnızca "12.500" gibi belirsiz metin var; sayısal sütunda ayırıcı seçilmeden devam edilmez) *(proje sahibinin kararı, 10 Aralık 2026)*, `IC_HATA` (beklenmeyen sayısal durum; panik yerine). Var olanlar (`OKUNAMADI`, `BOS_DOSYA`, `YAZILAMADI`) korunur.
 
 Uyarılar ayrı bir `Uyari` tipidir (kod + ayrıntı), atamayı durdurmaz: `YINELENEN_KIMLIK`, `SABIT_SUTUN`, `BOS_SUTUN`, `COK_DUZEYLI`, `NADIR_DUZEY`, `BIRLESIK_HUCRE`, `HATALI_HUCRE`, `SAYI_OLMAYAN_DEGER`, `BOS_SATIR`, `YINELENEN_BASLIK`, `TABAKA_BIRLESTIRILDI`, `TABAKALAMA_KAPALI`, `OLCUT_YOK`, `EKSIK_NEDENIYLE_DISARIDA` (kaç kişi).
 

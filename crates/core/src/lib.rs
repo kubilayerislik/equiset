@@ -11,7 +11,7 @@ pub mod uyari;
 
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
 pub use config::{
-    AcceptanceProb, AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, Role,
+    AcceptanceProb, AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role,
     VARSAYILAN_ETIKETLER,
 };
 pub use encode::{
@@ -24,7 +24,8 @@ pub use io::{
     parse_sheet, sutun_harfi,
 };
 pub use schema::{
-    ColumnSchema, SheetSchema, Value, analyze_sheet, interpret, iso_to_serial, suggest,
+    Ayirici, ColumnSchema, OndalikCikarim, SayiBicimi, SheetSchema, Value, analyze_sheet,
+    interpret, interpret_with, iso_to_serial, ondalik_cikar, sayi_bicimi, sayi_metni_coz, suggest,
 };
 pub use uyari::{Uyari, YinelenenDeger};
 

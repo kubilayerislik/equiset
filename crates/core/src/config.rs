@@ -29,6 +29,20 @@ pub struct ColumnSpec {
     pub header: String,
     pub role: Role,
     pub merges: Vec<LevelMerge>,
+    /// Sayı metinlerinin ondalık ayırıcısı; yoksa `otomatik` okunur.
+    #[serde(default)]
+    pub ondalik_ayirici: OndalikAyirici,
+}
+
+/// Sütun başına ondalık ayırıcı seçimi.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OndalikAyirici {
+    /// Sütundaki metinlerden çıkarılır.
+    #[default]
+    Otomatik,
+    Nokta,
+    Virgul,
 }
 
 /// Sütun rolü.
@@ -109,6 +123,7 @@ mod tests {
                     header: "Kimlik".into(),
                     role: Role::Id,
                     merges: vec![],
+                    ondalik_ayirici: OndalikAyirici::Otomatik,
                 },
                 ColumnSpec {
                     index: 1,
@@ -118,6 +133,7 @@ mod tests {
                         from: vec!["K".into(), "Kadın".into()],
                         to: "K".into(),
                     }],
+                    ondalik_ayirici: OndalikAyirici::Virgul,
                 },
             ],
             n_t: 10,
@@ -136,5 +152,34 @@ mod tests {
     #[test]
     fn eksik_yontemi_varsayilan() {
         assert_eq!(MissingMethod::default(), MissingMethod::MeanIndicator);
+    }
+
+    #[test]
+    fn ondalik_ayirici_eski_json_otomatik() {
+        let j = r#"{"index":0,"header":"A","role":"numeric","merges":[]}"#;
+        let c: ColumnSpec = serde_json::from_str(j).unwrap();
+        assert_eq!(c.ondalik_ayirici, OndalikAyirici::Otomatik);
+    }
+
+    #[test]
+    fn ondalik_ayirici_serde_gidis_donus() {
+        for (a, m) in [
+            (OndalikAyirici::Otomatik, "\"otomatik\""),
+            (OndalikAyirici::Nokta, "\"nokta\""),
+            (OndalikAyirici::Virgul, "\"virgul\""),
+        ] {
+            assert_eq!(serde_json::to_string(&a).unwrap(), m);
+            assert_eq!(serde_json::from_str::<OndalikAyirici>(m).unwrap(), a);
+        }
+        let c = ColumnSpec {
+            index: 0,
+            header: "A".into(),
+            role: Role::Numeric,
+            merges: vec![],
+            ondalik_ayirici: OndalikAyirici::Virgul,
+        };
+        let j = serde_json::to_string(&c).unwrap();
+        assert!(j.contains("\"ondalik_ayirici\":\"virgul\""));
+        assert_eq!(serde_json::from_str::<ColumnSpec>(&j).unwrap(), c);
     }
 }

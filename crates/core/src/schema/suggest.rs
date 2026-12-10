@@ -8,7 +8,7 @@ use crate::config::{LevelMerge, Role};
 use crate::encode::{build_levels, level_key, rare_suggestion};
 use crate::error::CoreError;
 use crate::io::{ParsedSheet, parse_sheet};
-use crate::schema::{Value, interpret};
+use crate::schema::{Ayirici, OndalikCikarim, Value, interpret_with, ondalik_cikar};
 use crate::uyari::{Uyari, YinelenenDeger};
 
 /// Bir sayfanın sütun türü önerileri.
@@ -31,6 +31,8 @@ pub struct ColumnSchema {
     /// `build_levels` sırasıyla (eksik düzey hariç); sayısal önerilen sütunda boş.
     pub levels: Vec<(String, u32)>,
     pub rare_merge: Option<LevelMerge>,
+    /// Sütundaki sayı metinlerinin ondalık ayırıcı çıkarımı (bütün satırlar).
+    pub ondalik: OndalikCikarim,
 }
 
 const KIMLIK_SOZCUKLERI: [&str; 5] = ["kimlik", "id", "no", "numara", "sicil"];
@@ -56,10 +58,21 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
     let mut id_verildi = false;
 
     for (j, header) in sheet.headers.iter().enumerate() {
+        let ondalik = ondalik_cikar(sheet.rows.iter().filter_map(|r| r.cells.get(j)));
+        // Belirsiz için `Nokta` yalnızca sınıflama içindir: iki yorum da sayıdır.
+        let ayirici = match &ondalik {
+            OndalikCikarim::Kesin(a) => Some(*a),
+            OndalikCikarim::Belirsiz { .. } => Some(Ayirici::Nokta),
+            OndalikCikarim::Celiski { .. } | OndalikCikarim::Gereksiz => None,
+        };
         let values: Vec<Value> = sheet
             .rows
             .iter()
-            .map(|r| r.cells.get(j).map_or(Value::Missing, interpret))
+            .map(|r| {
+                r.cells
+                    .get(j)
+                    .map_or(Value::Missing, |c| interpret_with(c, ayirici))
+            })
             .collect();
         let keys: Vec<Option<String>> = values.iter().map(level_key).collect();
         let n = keys.iter().flatten().count() as u32;
@@ -167,6 +180,7 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             distinct: d,
             levels,
             rare_merge,
+            ondalik,
         });
     }
 

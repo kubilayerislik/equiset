@@ -150,13 +150,16 @@ pub fn beta_inc(a: f64, b: f64, x: f64) -> f64 {
     if x == 1.0 {
         return 1.0;
     }
-    let bt = libm::exp(
-        ln_gamma(a + b) - ln_gamma(a) - ln_gamma(b) + a * libm::log(x) + b * libm::log1p(-x),
-    );
+    beta_inc_xy(a, b, x, 1.0 - x, libm::log1p(-x))
+}
+
+/// I_x(a, b); y = 1 − x ve ln y çağıran tarafından (iptalsiz) verilir. 0 < x < 1.
+fn beta_inc_xy(a: f64, b: f64, x: f64, y: f64, ln_y: f64) -> f64 {
+    let bt = libm::exp(ln_gamma(a + b) - ln_gamma(a) - ln_gamma(b) + a * libm::log(x) + b * ln_y);
     if x < (a + 1.0) / (a + b + 2.0) {
         bt * beta_kesir(a, b, x) / a
     } else {
-        1.0 - bt * beta_kesir(b, a, 1.0 - x) / b
+        1.0 - bt * beta_kesir(b, a, y) / b
     }
 }
 
@@ -268,7 +271,17 @@ pub fn t_iki_yonlu_p(t: f64, df: f64) -> f64 {
     if t.is_infinite() {
         return 0.0;
     }
-    beta_inc(df / 2.0, 0.5, df / (df + t * t))
+    let t2 = t * t;
+    if t2 == 0.0 {
+        return 1.0;
+    }
+    // x = df/(df+t²) ve y = t²/(df+t²) ayrı hesaplanır: küçük |t|'de 1 − x iptali olmaz.
+    let toplam = df + t2;
+    let (x, y) = (df / toplam, t2 / toplam);
+    if y >= 1.0 || x == 0.0 {
+        return 0.0;
+    }
+    beta_inc_xy(df / 2.0, 0.5, x, y, libm::log(y))
 }
 
 /// ln C(n, k), 0 ≤ k ≤ n.
@@ -361,6 +374,32 @@ mod tests {
                 assert!(yakin(t_iki_yonlu_p(v, df), 2.0 * (1.0 - t.cdf(v)), 1e-10));
             }
         }
+    }
+
+    #[test]
+    fn t_kucuk_mutlak_deger() {
+        // R: 2*pt(t, df, lower.tail=FALSE), 17 basamak.
+        assert!(yakin(
+            t_iki_yonlu_p(1e-7, 10.0),
+            0.999_999_922_178_323_2,
+            1e-9
+        ));
+        let tablo = [
+            (1e-9, 10.0, 0.999_999_999_221_783_2),
+            (1e-8, 10.0, 0.999_999_992_217_832_3),
+            (1e-7, 10.0, 0.999_999_922_178_323_2),
+            (1e-6, 10.0, 0.999_999_221_783_232_1),
+            (1e-3, 10.0, 0.999_221_783_374_741),
+            (1e-9, 100.0, 0.999_999_999_204_107_6),
+            (1e-8, 100.0, 0.999_999_992_041_076_3),
+            (1e-7, 100.0, 0.999_999_920_410_762_6),
+            (1e-6, 100.0, 0.999_999_204_107_626_1),
+            (1e-3, 100.0, 0.999_204_107_760_103_5),
+        ];
+        for (t, df, beklenen) in tablo {
+            assert!(yakin(t_iki_yonlu_p(t, df), beklenen, 1e-9), "t={t} df={df}");
+        }
+        assert_eq!(t_iki_yonlu_p(0.0, 10.0), 1.0);
     }
 
     #[test]

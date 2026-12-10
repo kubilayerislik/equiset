@@ -242,20 +242,26 @@ mod ondalik {
 
     #[test]
     fn yalniz_belirsiz_maaslar() {
-        let p = sayfa(vec![
+        // Kimlik sütunu önde: ilk sütun kuralı Maaş'ı kimlik yapmasın.
+        let mut p = sayfa(vec![
             s("12.500"),
             s("9.800"),
             Cell::Float(11000.0),
             Cell::Float(10000.0),
         ]);
+        p.headers.insert(0, "Kimlik".into());
+        for (i, r) in p.rows.iter_mut().enumerate() {
+            r.cells.insert(0, s(&format!("P{i}")));
+        }
         let sch = suggest(&p);
+        assert_eq!(sch.columns[0].suggested, Role::Id);
         assert_eq!(
-            sch.columns[0].ondalik,
+            sch.columns[1].ondalik,
             OndalikCikarim::Belirsiz {
                 ornekler: vec!["12.500".into(), "9.800".into()]
             }
         );
-        assert_eq!(sch.columns[0].suggested, Role::Numeric);
+        assert_eq!(sch.columns[1].suggested, Role::Numeric);
     }
 
     #[test]
@@ -268,5 +274,53 @@ mod ondalik {
         ));
         let p = sayfa(vec![s("1"), s("2"), s("3"), s("4")]);
         assert_eq!(suggest(&p).columns[0].ondalik, OndalikCikarim::Gereksiz);
+    }
+
+    #[test]
+    fn kategorik_belirsiz_duzeyler_ham_metin_kalir() {
+        use equiset_core::{AcceptanceProb, AllocationConfig, ColumnSpec, MissingMethod, encode};
+        let mut h = Vec::new();
+        for i in 0..30 {
+            h.push(s(if i % 2 == 0 { "1.100" } else { "2.200" }));
+            h.push(s(if i % 3 == 0 { "1.100" } else { "2.200" }));
+        }
+        h.push(s("3.300"));
+        h.push(s("4.400"));
+        h.push(s("yok"));
+        let mut p = sayfa(h);
+        p.headers = vec!["Kod".into()];
+        let sch = suggest(&p);
+        let c = &sch.columns[0];
+        assert!(matches!(c.ondalik, OndalikCikarim::Belirsiz { .. }));
+        assert_eq!(c.suggested, Role::Categorical);
+        let adlar: Vec<&str> = c.levels.iter().map(|(k, _)| k.as_str()).collect();
+        assert!(
+            adlar.contains(&"1.100") && adlar.contains(&"3.300"),
+            "{adlar:?}"
+        );
+        let m = c.rare_merge.clone().expect("nadir düzey önerisi");
+        assert_eq!(m.from, ["3.300", "4.400"]);
+        // Önerilen birleştirme encode'da hata vermez.
+        let cfg = AllocationConfig {
+            input_name: "t.xlsx".into(),
+            sheet: "S".into(),
+            header_row: 1,
+            columns: vec![ColumnSpec {
+                index: 0,
+                header: "Kod".into(),
+                role: Role::Categorical,
+                merges: vec![m],
+                ondalik_ayirici: Default::default(),
+            }],
+            n_t: 2,
+            n_c: 2,
+            group_labels: ("Deney".into(), "Kontrol".into()),
+            p_a: AcceptanceProb::P05,
+            missing: MissingMethod::MeanIndicator,
+            seed: 1,
+            created_at_unix_ms: 0,
+        };
+        let (mat, _) = encode(&p, &cfg).expect("önerilen birleştirme geçerli");
+        assert!(mat.variables[0].levels.contains(&"1.100".to_string()));
     }
 }

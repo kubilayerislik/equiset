@@ -59,21 +59,35 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
 
     for (j, header) in sheet.headers.iter().enumerate() {
         let ondalik = ondalik_cikar(sheet.rows.iter().filter_map(|r| r.cells.get(j)));
-        // Belirsiz için `Nokta` yalnızca sınıflama içindir: iki yorum da sayıdır.
+        // Kategorik sütunda `encode`un kullanacağı ayırıcı: düzeyler, nadir birleştirme,
+        // farklı değer sayısı ve kimlik denetimi buna göre hesaplanır.
         let ayirici = match &ondalik {
             OndalikCikarim::Kesin(a) => Some(*a),
-            OndalikCikarim::Belirsiz { .. } => Some(Ayirici::Nokta),
-            OndalikCikarim::Celiski { .. } | OndalikCikarim::Gereksiz => None,
+            _ => None,
         };
-        let values: Vec<Value> = sheet
-            .rows
+        // Belirsiz için `Nokta` yalnızca sayısal kuralı (kural 3) içindir: iki yorum da sayıdır.
+        let sayisal_ayirici = match &ondalik {
+            OndalikCikarim::Belirsiz { .. } => Some(Ayirici::Nokta),
+            _ => ayirici,
+        };
+        let yorumla = |a: Option<Ayirici>| -> Vec<Value> {
+            sheet
+                .rows
+                .iter()
+                .map(|r| {
+                    r.cells
+                        .get(j)
+                        .map_or(Value::Missing, |c| interpret_with(c, a))
+                })
+                .collect()
+        };
+        let values = yorumla(ayirici);
+        let sayisal_values = yorumla(sayisal_ayirici);
+        let sayisal_d = sayisal_values
             .iter()
-            .map(|r| {
-                r.cells
-                    .get(j)
-                    .map_or(Value::Missing, |c| interpret_with(c, ayirici))
-            })
-            .collect();
+            .filter_map(level_key)
+            .collect::<std::collections::HashSet<_>>()
+            .len() as u32;
         let keys: Vec<Option<String>> = values.iter().map(level_key).collect();
         let n = keys.iter().flatten().count() as u32;
         let missing = n_rows - n;
@@ -86,7 +100,7 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
         let role;
         let mut rare_merge = None;
         let sutun = header.clone();
-        let hepsi_sayi = values
+        let hepsi_sayi = sayisal_values
             .iter()
             .filter(|v| !matches!(v, Value::Missing))
             .all(|v| matches!(v, Value::Number { .. }));
@@ -129,7 +143,7 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
                 warnings.push(Uyari::YinelenenKimlik { sutun, degerler });
             }
         } else if hepsi_sayi
-            && !values.iter().any(|v| {
+            && !sayisal_values.iter().any(|v| {
                 matches!(
                     v,
                     Value::Number {
@@ -138,7 +152,7 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
                     }
                 )
             })
-            && d > 10.min(n / 2)
+            && sayisal_d > 10.min(n / 2)
         {
             role = Role::Numeric;
         } else if values.iter().any(|v| matches!(v, Value::Date(_))) {

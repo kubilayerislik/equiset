@@ -13,7 +13,10 @@ pub use config::{
     VARSAYILAN_ETIKETLER,
 };
 pub use error::CoreError;
-pub use io::{ExportMeta, PREVIEW_ROWS, SHEET_PARAMS, SHEET_PREVIEW, export, inspect};
+pub use io::{
+    ExportMeta, PREVIEW_ROWS, ParsedRow, ParsedSheet, SHEET_PARAMS, SHEET_PREVIEW, export, inspect,
+    parse_sheet, sutun_harfi,
+};
 pub use uyari::{Uyari, YinelenenDeger};
 
 /// Çekirdek sürümü (Cargo paket sürümü).

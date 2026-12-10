@@ -1,0 +1,245 @@
+//! Sayfa ayrıştırma: başlık satırı, birleştirilmiş hücreler, boş ve hatalı hücreler.
+
+use crate::cell::Cell;
+use crate::error::CoreError;
+use crate::uyari::Uyari;
+use calamine::{Data, Dimensions, Reader, Sheets, open_workbook_auto_from_rs};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use std::io::Cursor;
+
+/// Ayrıştırılmış veri satırı; `cells.len() == headers.len()`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ParsedRow {
+    pub excel_row: u32,
+    pub cells: Vec<Cell>,
+}
+
+/// Ayrıştırılmış sayfa.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ParsedSheet {
+    pub headers: Vec<String>,
+    pub rows: Vec<ParsedRow>,
+    pub warnings: Vec<Uyari>,
+}
+
+/// 0 tabanlı sütun indeksinin Excel harfi: 0 → "A", 25 → "Z", 26 → "AA".
+pub fn sutun_harfi(sutun0: u32) -> String {
+    let mut n = u64::from(sutun0) + 1;
+    let mut harfler = Vec::new();
+    while n > 0 {
+        let kalan = ((n - 1) % 26) as u8;
+        harfler.push(char::from(b'A' + kalan));
+        n = (n - 1) / 26;
+    }
+    harfler.iter().rev().collect()
+}
+
+fn okunamadi(e: impl std::fmt::Display) -> CoreError {
+    CoreError::Okunamadi(e.to_string())
+}
+
+fn hucre(d: &Data) -> Cell {
+    match d {
+        Data::Empty => Cell::Empty,
+        Data::String(s) => Cell::String(s.clone()),
+        Data::Float(f) => Cell::Float(*f),
+        Data::Int(i) => Cell::Int(*i),
+        Data::Bool(b) => Cell::Bool(*b),
+        Data::DateTime(t) => Cell::DateTime(t.as_f64()),
+        Data::DateTimeIso(s) => Cell::DateTimeIso(s.clone()),
+        Data::DurationIso(s) => Cell::DurationIso(s.clone()),
+        Data::Error(e) => Cell::Error(e.to_string()),
+    }
+}
+
+/// Hata hücresini boşa çevirir; ikinci değer "dönüştürüldü mü".
+pub fn hucre_temizle(c: Cell) -> (Cell, bool) {
+    match c {
+        Cell::Error(_) => (Cell::Empty, true),
+        diger => (diger, false),
+    }
+}
+
+fn bos_mu(c: &Cell) -> bool {
+    match c {
+        Cell::Empty => true,
+        Cell::String(s) => s.trim().is_empty(),
+        _ => false,
+    }
+}
+
+fn baslik_metni(c: &Cell) -> String {
+    match c {
+        Cell::Empty | Cell::Error(_) => String::new(),
+        Cell::String(s) => s.trim().to_string(),
+        Cell::Float(f) => f.to_string(),
+        Cell::Int(i) => i.to_string(),
+        Cell::Bool(true) => "DOĞRU".to_string(),
+        Cell::Bool(false) => "YANLIŞ".to_string(),
+        Cell::DateTime(f) => f.to_string(),
+        Cell::DateTimeIso(s) | Cell::DurationIso(s) => s.trim().to_string(),
+    }
+}
+
+fn birlesik_bolgeler<RS: std::io::Read + std::io::Seek>(
+    kitap: &mut Sheets<RS>,
+    sayfa: &str,
+) -> Result<Vec<Dimensions>, CoreError> {
+    match kitap {
+        Sheets::Xlsx(x) => x.merge_cells_by_sheet_name(sayfa).map_err(okunamadi),
+        Sheets::Xls(x) => x.merge_cells_by_sheet_name(sayfa).map_err(okunamadi),
+        Sheets::Xlsb(x) => x.merge_cells_by_sheet_name(sayfa).map_err(okunamadi),
+        _ => Ok(Vec::new()),
+    }
+}
+
+/// Sayfayı ayrıştırır; `header_row` 1 tabanlı Excel satırıdır.
+pub fn parse_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<ParsedSheet, CoreError> {
+    if bytes.is_empty() {
+        return Err(CoreError::BosDosya);
+    }
+    let mut kitap = open_workbook_auto_from_rs(Cursor::new(bytes)).map_err(okunamadi)?;
+    if !kitap.sheet_names().iter().any(|n| n == sheet) {
+        return Err(CoreError::SayfaYok {
+            sayfa: sheet.to_string(),
+        });
+    }
+    let bolgeler = birlesik_bolgeler(&mut kitap, sheet)?;
+    let aralik = kitap.worksheet_range(sheet).map_err(okunamadi)?;
+
+    let (Some(baslangic), Some(bitis)) = (aralik.start(), aralik.end()) else {
+        return Err(CoreError::BaslikSatiriGecersiz {
+            satir: header_row,
+            son_satir: 0,
+        });
+    };
+    let ilk_satir = baslangic.0 + 1;
+    let son_satir = bitis.0 + 1;
+    if header_row == 0 || header_row < ilk_satir || header_row > son_satir {
+        return Err(CoreError::BaslikSatiriGecersiz {
+            satir: header_row,
+            son_satir,
+        });
+    }
+
+    let mut izgara: Vec<Vec<Cell>> = aralik
+        .rows()
+        .map(|s| s.iter().map(hucre).collect())
+        .collect();
+    let sutun_sayisi = izgara.first().map_or(0, Vec::len);
+
+    // Birleştirilmiş bölgeler: sol üst değer bölgedeki bütün hücrelere kopyalanır.
+    let mut uyarilar = Vec::new();
+    let baslik_mutlak = header_row - 1;
+    let mut baslik_alti_bolge = 0u32;
+    for b in &bolgeler {
+        if b.end.0 > baslik_mutlak {
+            baslik_alti_bolge += 1;
+        }
+        let (Some(r), Some(c)) = (
+            b.start.0.checked_sub(baslangic.0),
+            b.start.1.checked_sub(baslangic.1),
+        ) else {
+            continue;
+        };
+        let Some(deger) = izgara
+            .get(r as usize)
+            .and_then(|s| s.get(c as usize))
+            .cloned()
+        else {
+            continue;
+        };
+        for mr in b.start.0..=b.end.0 {
+            let Some(satir) = mr
+                .checked_sub(baslangic.0)
+                .and_then(|i| izgara.get_mut(i as usize))
+            else {
+                continue;
+            };
+            for mc in b.start.1..=b.end.1 {
+                if let Some(h) = mc
+                    .checked_sub(baslangic.1)
+                    .and_then(|i| satir.get_mut(i as usize))
+                {
+                    *h = deger.clone();
+                }
+            }
+        }
+    }
+    if baslik_alti_bolge > 0 {
+        uyarilar.push(Uyari::BirlesikHucre {
+            bolge_sayisi: baslik_alti_bolge,
+        });
+    }
+
+    // Başlıklar.
+    let baslik_idx = (header_row - ilk_satir) as usize;
+    let mut basliklar: Vec<String> = Vec::with_capacity(sutun_sayisi);
+    let mut kullanilan: BTreeSet<String> = BTreeSet::new();
+    for (i, c) in izgara[baslik_idx].iter().enumerate() {
+        let harf = sutun_harfi(baslangic.1 + i as u32);
+        let mut ad = baslik_metni(c);
+        if ad.is_empty() {
+            ad = format!("Sütun {harf}");
+        }
+        if kullanilan.contains(&ad) {
+            let mut n = 2u32;
+            let yeni_ad = loop {
+                let aday = format!("{ad} ({n})");
+                if !kullanilan.contains(&aday) {
+                    break aday;
+                }
+                n += 1;
+            };
+            uyarilar.push(Uyari::YinelenenBaslik {
+                baslik: ad,
+                yeni_ad: yeni_ad.clone(),
+            });
+            ad = yeni_ad;
+        }
+        kullanilan.insert(ad.clone());
+        basliklar.push(ad);
+    }
+
+    // Veri satırları.
+    let mut satirlar = Vec::new();
+    let mut atlanan = 0u32;
+    let mut hatalar: Vec<Vec<u32>> = vec![Vec::new(); sutun_sayisi];
+    for (i, satir) in izgara.drain(..).enumerate().skip(baslik_idx + 1) {
+        let excel_row = ilk_satir + i as u32;
+        let mut hucreler = Vec::with_capacity(sutun_sayisi);
+        for (j, c) in satir.into_iter().enumerate() {
+            let (c, hata) = hucre_temizle(c);
+            if hata {
+                hatalar[j].push(excel_row);
+            }
+            hucreler.push(c);
+        }
+        if hucreler.iter().all(bos_mu) {
+            atlanan += 1;
+        } else {
+            satirlar.push(ParsedRow {
+                excel_row,
+                cells: hucreler,
+            });
+        }
+    }
+    if atlanan > 0 {
+        uyarilar.push(Uyari::BosSatir { sayi: atlanan });
+    }
+    for (j, rows) in hatalar.into_iter().enumerate() {
+        if !rows.is_empty() {
+            uyarilar.push(Uyari::HataliHucre {
+                sutun: basliklar[j].clone(),
+                satirlar: rows,
+            });
+        }
+    }
+
+    Ok(ParsedSheet {
+        headers: basliklar,
+        rows: satirlar,
+        warnings: uyarilar,
+    })
+}

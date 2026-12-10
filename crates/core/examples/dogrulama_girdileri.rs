@@ -19,6 +19,7 @@ use rand_chacha::rand_core::{Rng, SeedableRng};
 use rust_xlsxwriter::Workbook;
 
 const TOHUM: u64 = 20_261_210;
+const GURULTU4: f64 = 1e-3;
 
 fn testdata(ad: &str) -> Vec<u8> {
     let d = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata");
@@ -146,21 +147,23 @@ fn tekduze(r: &mut ChaCha20Rng) -> f64 {
     (r.next_u64() >> 11) as f64 / 9_007_199_254_740_992.0
 }
 
-/// 200 kişi, 4 sütun; 4. sütun = 1. + 2. sütun + 1e-7 ölçekli gürültü.
+/// 200 kişi, 5 sütun. X4 = X1 + X2 + gürültü (ölçeklenmiş V'de özdeğer oranı ≈ 3e-9: eşiğin hemen
+/// üstünde, sayılır); X5 = X1 − X3 + 1e-9 ölçekli gürültü (oran ≪ 1e-12: sıfır sayılır).
 fn kotu_kosullu_xlsx() -> Vec<u8> {
     let mut r = ChaCha20Rng::from_seed([7u8; 32]);
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
-    for (j, b) in ["Kimlik", "X1", "X2", "X3", "X4"].iter().enumerate() {
+    for (j, b) in ["Kimlik", "X1", "X2", "X3", "X4", "X5"].iter().enumerate() {
         ws.write_string(0, j as u16, *b).unwrap();
     }
     for i in 0..200u32 {
         let x1 = 10.0 * tekduze(&mut r);
         let x2 = 5.0 * tekduze(&mut r) + 1.0;
         let x3 = tekduze(&mut r) + tekduze(&mut r) + tekduze(&mut r);
-        let x4 = x1 + x2 + 1e-7 * (tekduze(&mut r) - 0.5);
+        let x4 = x1 + x2 + GURULTU4 * (tekduze(&mut r) - 0.5);
+        let x5 = x1 - x3 + 1e-9 * (tekduze(&mut r) - 0.5);
         ws.write_string(i + 1, 0, format!("K{i:03}")).unwrap();
-        for (j, x) in [x1, x2, x3, x4].iter().enumerate() {
+        for (j, x) in [x1, x2, x3, x4, x5].iter().enumerate() {
             ws.write_number(i + 1, j as u16 + 1, *x).unwrap();
         }
     }
@@ -209,7 +212,7 @@ fn main() {
     yaz(&dizin, "tabakali", &s, &maske, true);
 
     let b = kotu_kosullu_xlsx();
-    let roller = [Id, Numeric, Numeric, Numeric, Numeric];
+    let roller = [Id, Numeric, Numeric, Numeric, Numeric, Numeric];
     let (s, maske) = atayici(&b, yapilandirma(&b, "Sheet1", &roller, 50, 50, TOHUM));
     yaz(&dizin, "kotu_kosullu", &s, &maske, false);
 }

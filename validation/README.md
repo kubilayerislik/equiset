@@ -4,8 +4,9 @@ Karar 1 ölçütü (r, M, k_etkin, a) ve `math` modülündeki sayısal işlevler
 çapraz denetlenir. Beklenen değerler `validation/beklenen/*.json` içinde depoya işlenir; Rust testi
 (`cargo test -p equiset-core --test dogrulama`) R gerektirmez, bu JSON'ları okur.
 
-Tolerans: `|x − y| ≤ 1e-9 · max(1, |y|)`; olasılıklarda R değeri `1e-12`'den küçükse Rust değerinin
-`1e-12`'den küçük olması yeter; `r` birebir; `kotu_kosullu` senaryosunda M için `1e-6`.
+Tolerans: sayısal işlevlerde saf göreli `|x − y| ≤ 1e-9·|y|` (y = 0 ise x = 0; olasılıklarda R değeri
+`1e-12`'den küçükse Rust değerinin `1e-12`'den küçük olması yeter); `a` için saf göreli `1e-9`;
+`M` için `|ΔM| ≤ 1e-9·max(|M|, 1e-6·a)` (`kotu_kosullu`: `1e-6`); `r`, `k_etkin` birebir.
 
 ## Yeniden üretme
 
@@ -32,7 +33,7 @@ betiklerin SHA-256 özetleridir; Rust testi bunları diskle karşılaştırır v
 
 - `girdiler/<ad>-{matris,tabaka,atama,ozet}.csv`: kodlanmış matris (`{:.17e}`), kişi başına tabaka sırası,
   kişi başına `T`/`C`/`U`, `p_a` değerleri ve tabaka sütunu maskesi.
-  Senaryolar: `tabakasiz` (buyuk-1000), `tabakali` (tabakali-600), `kotu_kosullu` (4. sütun ≈ 1. + 2. sütun).
+  Senaryolar: `tabakasiz` (buyuk-1000), `tabakali` (tabakali-600), `kotu_kosullu` (X4 ≈ X1 + X2 gürültülü, özdeğer oranı eşiğin hemen üstünde; X5 ≈ X1 − X3, eşiğin çok altında).
 - `ortak.R`: CSV/JSON yardımcıları ve ölçüt (tasarım §5.6 kurallarıyla).
 - `kriter.R`, `matematik.R`: JSON üretir (`[çıktı_dizini]` verilebilir). `kriter.R` 1e-9 senaryolarında
   özdeğer boşluğu koşulunu (`bosluk_tamam`) da yazar.

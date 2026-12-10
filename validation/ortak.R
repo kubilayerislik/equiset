@@ -18,7 +18,7 @@ json_yaz <- function(yol, ozetler, degerler) {
   deger_s <- sprintf('    "%s": %s', names(degerler), vapply(degerler, sayi_metni, ""))
   govde <- c(
     "{",
-    sprintf('  "r_surumu": "%s",', as.character(getRversion())),
+    sprintf('  "r_surumu": "%s",', R.version.string),
     '  "ozetler": {',
     paste(ozet_s, collapse = ",\n"),
     "  },",
@@ -128,13 +128,19 @@ kriter_hesapla <- function(X, tab, atama, p_a, maske) {
   r <- rank_say(sv$d)
   ev <- eigen(Vt, symmetric = TRUE, only.values = TRUE)$values
   stopifnot(rank_say(sort(ev, decreasing = TRUE)) == r)
-  M <- 0; M_mah <- 0
+  M <- 0
   if (r > 0) {
     U <- sv$u[, seq_len(r), drop = FALSE]
     lam <- sv$d[seq_len(r)]
     z <- as.numeric(crossprod(U, dt))
     M <- sum(z^2 / lam)
-    M_mah <- mahalanobis(matrix(z, nrow = 1), rep(0, r), diag(lam, r))
+  }
+  # SVD'den bağımsız denetim: tam ranklı durumda (r = dışarıda kalmayan sütun sayısı)
+  # stats::mahalanobis() doğrudan ölçeklenmiş d~ ve V~ üzerinde (solve() ile).
+  M_mah <- NA_real_
+  tut <- which(s_k > 0)
+  if (length(tut) > 0 && r == length(tut)) {
+    M_mah <- mahalanobis(matrix(dt[tut], nrow = 1), rep(0, length(tut)), Vt[tut, tut, drop = FALSE])
   }
 
   # Denge sütunlarına kısıtlı rank

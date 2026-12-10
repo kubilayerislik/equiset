@@ -2,13 +2,22 @@ name: R doğrulama
 
 on:
   push:
+    branches: ['**']
+    tags: ['v*']
     paths:
       - 'validation/**'
       - 'testdata/**'
       - 'crates/core/src/math.rs'
       - 'crates/core/src/kriter.rs'
       - 'crates/core/src/linalg.rs'
-    tags: ['v*']
+      - 'crates/core/src/rerand.rs'
+      - 'crates/core/src/encode/**'
+      - 'crates/core/src/strata.rs'
+      - 'crates/core/src/schema/**'
+      - 'crates/core/src/io/**'
+      - 'crates/core/examples/dogrulama_girdileri.rs'
+      - 'Cargo.lock'
+      - '.github/workflows/dogrulama.yml'
   pull_request:
     paths:
       - 'validation/**'
@@ -16,6 +25,14 @@ on:
       - 'crates/core/src/math.rs'
       - 'crates/core/src/kriter.rs'
       - 'crates/core/src/linalg.rs'
+      - 'crates/core/src/rerand.rs'
+      - 'crates/core/src/encode/**'
+      - 'crates/core/src/strata.rs'
+      - 'crates/core/src/schema/**'
+      - 'crates/core/src/io/**'
+      - 'crates/core/examples/dogrulama_girdileri.rs'
+      - 'Cargo.lock'
+      - '.github/workflows/dogrulama.yml'
   workflow_dispatch:
 
 permissions:
@@ -42,6 +59,7 @@ jobs:
         run: |
           cargo run --locked -p equiset-core --example dogrulama_girdileri
           git diff --exit-code validation/girdiler
+          test -z "$(git status --porcelain validation/girdiler)"
 
       - name: R betiklerini geçici dizine yazdır ve depodakiyle karşılaştır
         run: |

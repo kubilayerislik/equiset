@@ -1,6 +1,6 @@
 # Depodaki beklenen JSON'ları yeni üretilenlerle karşılaştırır.
 # Kullanım: Rscript karsilastir.R [yeni_dizin]
-# yeni_dizin verilmezse betikler geçici bir dizine yazdırılır. Özetler birebir, değerler göreli 1e-12
+# yeni_dizin verilmezse betikler geçici bir dizine yazdırılır. Özetler birebir, değerler göreli 1e-12 (y = 0 ise x = 0)
 # (R sürümleri arası son basamak farkına izin). Fark varsa çıkış kodu 1.
 kok <- local({
   arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
@@ -32,7 +32,7 @@ for (dosya in c("kriter.json", "matematik.json")) {
     hata <- hata + 1
     next
   }
-  fark <- abs(eski$degerler - yeni_j$degerler) > 1e-12 * pmax(1, abs(yeni_j$degerler))
+  fark <- abs(eski$degerler - yeni_j$degerler) > 1e-12 * abs(yeni_j$degerler)
   for (a in names(eski$degerler)[fark]) {
     cat(sprintf("%s: %s eski=%.17g yeni=%.17g\n", dosya, a, eski$degerler[a], yeni_j$degerler[a]))
     hata <- hata + 1

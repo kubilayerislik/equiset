@@ -56,9 +56,14 @@ fn degerler(j: &Value) -> BTreeMap<String, f64> {
         .collect()
 }
 
-/// Genel tolerans: |x − y| ≤ 1e-9·max(1, |y|).
+/// Saf göreli tolerans: |x − y| ≤ tol·|y|; y = 0 ise x = 0.
 fn yakin(x: f64, y: f64, tol: f64) -> bool {
-    (x - y).abs() <= tol * y.abs().max(1.0)
+    (x - y).abs() <= tol * y.abs()
+}
+
+/// M için: |ΔM| ≤ tol·max(|M|, 1e-6·a) (a: senaryonun en küçük eşiği).
+fn m_yakin(x: f64, y: f64, a_en_kucuk: f64, tol: f64) -> bool {
+    (x - y).abs() <= tol * y.abs().max(1e-6 * a_en_kucuk)
 }
 
 /// Olasılıklarda R değeri 1e-12'den küçükse Rust'ın 1e-12'den küçük olması yeter.
@@ -70,8 +75,13 @@ fn olasilik_yakin(x: f64, y: f64) -> bool {
     }
 }
 
+/// Saf göreli fark (rapor için).
 fn goreli(x: f64, y: f64) -> f64 {
-    (x - y).abs() / y.abs().max(1.0)
+    if y == 0.0 {
+        x.abs()
+    } else {
+        (x - y).abs() / y.abs()
+    }
 }
 
 fn csv_satirlari(ad: &str) -> Vec<String> {
@@ -209,22 +219,38 @@ fn kriter_senaryosu(ad: &str, m_tol: f64) {
         al(&d, &format!("{ad}.k_etkin_denge")),
         "{ad}: k_etkin_denge"
     );
+    let a_en_kucuk = s
+        .p_a
+        .iter()
+        .filter_map(|p| d.get(&format!("{ad}.a_{p}")).copied())
+        .fold(f64::INFINITY, f64::min);
+    assert!(a_en_kucuk.is_finite(), "{ad}: a değerleri yok");
     let m = kriter.m(&s.gruplar);
     let m_r = al(&d, &format!("{ad}.M"));
     eprintln!(
-        "{ad}: M rust = {m:.17e} R = {m_r:.17e} göreli = {:e}",
+        "{ad}: M rust = {m:.17e} R = {m_r:.17e} saf göreli = {:e}",
         goreli(m, m_r)
     );
-    assert!(yakin(m, m_r, m_tol), "{ad}: M rust {m} R {m_r}");
+    assert!(
+        m_yakin(m, m_r, a_en_kucuk, m_tol),
+        "{ad}: M rust {m} R {m_r}"
+    );
     if let Some(&mm) = d.get(&format!("{ad}.M_mahalanobis")) {
-        assert!(yakin(m, mm, m_tol), "{ad}: M mahalanobis() {mm} rust {m}");
+        eprintln!(
+            "{ad}: M mahalanobis() = {mm:.17e} saf göreli = {:e}",
+            goreli(m, mm)
+        );
+        assert!(
+            m_yakin(m, mm, a_en_kucuk, m_tol),
+            "{ad}: M mahalanobis() {mm} rust {m}"
+        );
     }
     for &p in &s.p_a {
         let (_, o, _) = Kriter::kur(s.veri.clone(), s.k, &s.plan, p, &s.maske).unwrap();
         let a = o.a.unwrap();
         let a_r = al(&d, &format!("{ad}.a_{p}"));
         eprintln!(
-            "{ad}: a(p_a = {p}) rust = {a:.17e} R = {a_r:.17e} göreli = {:e}",
+            "{ad}: a(p_a = {p}) rust = {a:.17e} R = {a_r:.17e} saf göreli = {:e}",
             goreli(a, a_r)
         );
         assert!(yakin(a, a_r, 1e-9), "{ad}: a(p_a = {p}) rust {a} R {a_r}");
@@ -244,6 +270,13 @@ fn kriter_tabakali_r_ile_ayni() {
 #[test]
 fn kriter_kotu_kosullu_r_ile_ayni() {
     kriter_senaryosu("kotu_kosullu", 1e-6);
+    // Senaryo eşikten uzaklaşmasın: sayılan en küçük özdeğer oranı eşiğin hemen üstünde,
+    // sıfır sayılanlar çok altında.
+    let d = degerler(&json_oku("kriter.json"));
+    let say = al(&d, "kotu_kosullu.bosluk_oran_say");
+    let sifir = al(&d, "kotu_kosullu.bosluk_oran_sifir");
+    assert!((1e-9..=1e-8).contains(&say), "oran_say = {say:e}");
+    assert!(sifir <= 1e-12, "oran_sifir = {sifir:e}");
 }
 
 fn sayilar(arg: &str) -> Vec<f64> {
@@ -255,8 +288,7 @@ fn matematik_r_ile_ayni() {
     let d = degerler(&json_oku("matematik.json"));
     assert!(d.len() > 500);
     let mut hatalar = Vec::new();
-    let mut en_buyuk = 0.0f64;
-    let mut en_kotu = String::new();
+    let mut en_buyuk: BTreeMap<String, (f64, String)> = BTreeMap::new();
     for (anahtar, &y) in &d {
         let (islev, arg) = anahtar.split_once(':').unwrap();
         let a = sayilar(arg);
@@ -280,18 +312,22 @@ fn matematik_r_ile_ayni() {
         } else {
             yakin(x, y, 1e-9)
         };
-        if (y >= 1e-12 || !olasilik) && goreli(x, y) > en_buyuk {
-            en_buyuk = goreli(x, y);
-            en_kotu = anahtar.clone();
+        if y >= 1e-12 || !olasilik {
+            let g = goreli(x, y);
+            let e = en_buyuk
+                .entry(islev.to_owned())
+                .or_insert((0.0, String::new()));
+            if g > e.0 {
+                *e = (g, anahtar.clone());
+            }
         }
         if !tamam {
             hatalar.push(format!("{anahtar}: rust {x:.17e} R {y:.17e}"));
         }
     }
-    eprintln!(
-        "matematik: {} değer, en büyük göreli fark = {en_buyuk:e} ({en_kotu})",
-        d.len()
-    );
+    for (islev, (g, nerede)) in &en_buyuk {
+        eprintln!("matematik {islev}: en büyük saf göreli fark = {g:e} ({nerede})");
+    }
     assert!(
         hatalar.is_empty(),
         "{} değer toleransı aştı:\n{}",

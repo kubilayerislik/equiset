@@ -24,12 +24,13 @@ for (ad in senaryolar) {
   for (i in seq_along(g$p_a)) {
     if (h$r > 0) ekle(paste0("a_", format(g$p_a[i])), h$a[i])
   }
-  if (ad == "tabakasiz") ekle("M_mahalanobis", h$M_mah)
-  if (g$bosluk) {
-    ekle("bosluk_tamam", as.integer(h$bosluk_ok))
+  if (!is.na(h$M_mah)) ekle("M_mahalanobis", h$M_mah)
+  # oran_say: sıfır sayılmayan en küçük özdeğer / en büyük; oran_sifir: sıfır sayılanların en büyüğü / en büyük.
+  if (h$r > 0) {
     ekle("bosluk_oran_say", h$oran_say)
     ekle("bosluk_oran_sifir", h$oran_sifir)
   }
+  if (g$bosluk) ekle("bosluk_tamam", as.integer(h$bosluk_ok))
   cat(sprintf("%-13s r=%d r_denge=%d k_etkin=%d k_etkin_denge=%d M=%.12g bosluk=%s\n",
               ad, h$r, h$r_denge, h$k_etkin, h$k_etkin_denge, h$M,
               if (g$bosluk) as.character(h$bosluk_ok) else "-"))

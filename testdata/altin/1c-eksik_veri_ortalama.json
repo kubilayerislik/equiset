@@ -1,0 +1,708 @@
+{
+  "sayfalar": {
+    "Atama": "cf0ab7e6947a5111fbd4a1d3f517f1d19fac74f2f8ab85124ea96f45ae61a80d",
+    "Denge raporu": [
+      [
+        "s:Anahtar",
+        "s:Ayar",
+        "s:Değer",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:m",
+        "s:Dengesizlik ölçütü (M)",
+        "s:7.4485174544850874e-1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:a",
+        "s:Eşik (a)",
+        "s:8.7209033015658621e-1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:r",
+        "s:Ölçüt sıra sayısı (r)",
+        "s:6",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:k",
+        "s:Değişken sütun sayısı (k)",
+        "s:6",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:p_a",
+        "s:Kabul olasılığı (nominal, χ² yaklaşımı)",
+        "s:0.01",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:cekim",
+        "s:Çekim sayısı",
+        "s:106",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:n_t",
+        "s:Deney grubu büyüklüğü",
+        "s:8",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:n_c",
+        "s:Kontrol grubu büyüklüğü",
+        "s:8",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Değişken",
+        "s:Düzey",
+        "s:Deney",
+        "s:Kontrol",
+        "s:SMD",
+        "s:|SMD| ≥ 0,1",
+        "s:p-değeri",
+        "s:Test",
+        "s:Eksik (D/K)"
+      ],
+      [
+        "s:Yaş",
+        "e:",
+        "s:39,143 (12,294)",
+        "s:39,571 (13,697)",
+        "f:-0.03292993924730583",
+        "e:",
+        "f:0.9519021904315186",
+        "s:Welch t",
+        "s:1/1"
+      ],
+      [
+        "s:Eksik: Yaş",
+        "e:",
+        "s:12,5 %",
+        "s:12,5 %",
+        "f:0",
+        "e:",
+        "f:0.9999999999999993",
+        "s:Fisher kesin",
+        "s:0/0"
+      ],
+      [
+        "s:Gelir",
+        "e:",
+        "s:53418,000 (24598,742)",
+        "s:57190,667 (21347,346)",
+        "f:-0.16381180098370932",
+        "s:✓",
+        "f:0.772710836079993",
+        "s:Welch t",
+        "s:1/2"
+      ],
+      [
+        "s:Eksik: Gelir",
+        "e:",
+        "s:12,5 %",
+        "s:25,0 %",
+        "f:-0.3244428422615251",
+        "s:✓",
+        "f:1",
+        "s:Fisher kesin",
+        "s:0/0"
+      ],
+      [
+        "s:Cinsiyet",
+        "s:Erkek",
+        "s:50,0 %",
+        "s:50,0 %",
+        "f:0",
+        "e:",
+        "f:1",
+        "s:Permütasyon (10.000)",
+        "s:0/0"
+      ],
+      [
+        "s:Cinsiyet",
+        "s:Kadın",
+        "s:37,5 %",
+        "s:37,5 %",
+        "f:0",
+        "e:",
+        "s:—",
+        "e:",
+        "s:0/0"
+      ],
+      [
+        "s:Cinsiyet",
+        "s:Eksik",
+        "s:12,5 %",
+        "s:12,5 %",
+        "f:0",
+        "e:",
+        "s:—",
+        "e:",
+        "s:0/0"
+      ]
+    ],
+    "Parametreler": [
+      [
+        "s:Anahtar",
+        "s:Ayar",
+        "s:Değer",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:bicim_surumu",
+        "s:Biçim sürümü",
+        "s:1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:arac_surumu",
+        "s:Araç sürümü",
+        "s:0.0.1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:olusturma_zamani",
+        "s:Oluşturma zamanı (UTC)",
+        "s:2023-11-14T22:13:20Z",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:girdi_dosyasi",
+        "s:Girdi dosyası",
+        "s:altin.xlsx",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:girdi_sayfasi",
+        "s:Girdi sayfası",
+        "s:Sheet1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:baslik_satiri",
+        "s:Başlık satırı",
+        "s:1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:girdi_sha256",
+        "s:Girdi dosyası SHA-256",
+        "s:0e230f365d19ffe5ed93b4fee9567ff4a7d86f804560979d2b133febcbeb2ab9",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:veri_ozeti_toplam",
+        "s:Veri özeti (toplam) SHA-256",
+        "s:52387dce6734d93a00cf5c38780182c1e40755b750d2c4366c701de564209b66",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:veri_ozeti_0",
+        "s:Kimlik",
+        "s:accf4e5d41de27bfd91f35f5161e3dea0c9154c083a0c6248b5d5dd8fbdf35f5",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:veri_ozeti_1",
+        "s:Yaş",
+        "s:2942a95fbc6e0792e109e6683ac92d39c82d4b50e6081df37bded0f55d970e52",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:veri_ozeti_2",
+        "s:Gelir",
+        "s:09f9febd7d631ab5b7e5944c769ae241498d0c251aa15b6f07118268a8a725ef",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:veri_ozeti_3",
+        "s:Cinsiyet",
+        "s:0694fb5e6b6c22f672356ad7f3e7f1f7cb5f750e47db8a7156acbe5b30afac54",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:tohum",
+        "s:Tohum",
+        "s:7",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:p_a",
+        "s:Kabul olasılığı (nominal, χ² yaklaşımı)",
+        "s:0.01",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:a",
+        "s:Eşik (a)",
+        "s:8.7209033015658621e-1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:m",
+        "s:Dengesizlik ölçütü (M)",
+        "s:7.4485174544850874e-1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:k",
+        "s:Değişken sütun sayısı (k)",
+        "s:6",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:r",
+        "s:Ölçüt sıra sayısı (r)",
+        "s:6",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:k_etkin_denge",
+        "s:Etkin değişken sütun sayısı (denge)",
+        "s:6",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:r_denge",
+        "s:Ölçüt sıra sayısı (denge)",
+        "s:6",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:sabit_sutunlar",
+        "s:Sabit sütunlar",
+        "s:-",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:eksik_veri_yontemi",
+        "s:Eksik veri: ortalama ve eksik göstergesi",
+        "s:mean_indicator",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:n_t",
+        "s:Deney grubu büyüklüğü",
+        "s:8",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:n_c",
+        "s:Kontrol grubu büyüklüğü",
+        "s:8",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:n_toplam",
+        "s:Toplam satır sayısı",
+        "s:40",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:n_uygun",
+        "s:Uygun katılımcı sayısı",
+        "s:40",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:grup_etiketi_deney",
+        "s:Deney grubu etiketi",
+        "s:Deney",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:grup_etiketi_kontrol",
+        "s:Kontrol grubu etiketi",
+        "s:Kontrol",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:cekim",
+        "s:Çekim sayısı",
+        "s:106",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:tabakalama_durumu",
+        "s:Tabakalama: istenmedi",
+        "s:istenmedi",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:atama_sutun_satir_no",
+        "s:Satır no",
+        "s:Satır no",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:atama_sutun_grup",
+        "s:Grup",
+        "s:Grup",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:atama_sutun_tabaka",
+        "s:Tabaka",
+        "s:Tabaka",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:atama_sutun_neden",
+        "s:Atanmama nedeni",
+        "s:Atanmama nedeni",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:atama_basliklari",
+        "s:Atama sayfası başlıkları",
+        "s:[\"Kimlik\",\"Yaş\",\"Gelir\",\"Cinsiyet\",\"Bölge\",\"Kayıt tarihi\",\"Gönüllü\",\"Satır no\",\"Grup\",\"Tabaka\",\"Atanmama nedeni\"]",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:index",
+        "s:baslik",
+        "s:rol",
+        "s:ondalik_ayirici",
+        "s:duzeyler",
+        "s:referans",
+        "s:doldurma_ortalamasi",
+        "s:birlestirmeler"
+      ],
+      [
+        "f:1",
+        "s:Yaş",
+        "s:numeric",
+        "s:otomatik",
+        "s:[]",
+        "e:",
+        "s:3.9833333333333336e1",
+        "s:[]"
+      ],
+      [
+        "f:2",
+        "s:Gelir",
+        "s:numeric",
+        "s:otomatik",
+        "s:[]",
+        "e:",
+        "s:6.4028000000000000e4",
+        "s:[]"
+      ],
+      [
+        "f:3",
+        "s:Cinsiyet",
+        "s:categorical",
+        "s:otomatik",
+        "s:[\"Erkek\",\"Kadın\",\"Eksik\"]",
+        "s:Erkek",
+        "e:",
+        "s:[]"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:sira",
+        "s:etiket",
+        "s:n_s",
+        "s:m_s",
+        "s:n_t",
+        "s:n_c",
+        "s:ozgun",
+        "e:"
+      ],
+      [
+        "f:1",
+        "s:Tüm katılımcılar",
+        "f:40",
+        "f:16",
+        "f:8",
+        "f:8",
+        "s:[[]]",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:kaynak",
+        "s:hedef",
+        "s:kaynak_etiketler",
+        "s:hedef_etiket",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:kod",
+        "s:ayrinti",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:yapilandirma_json_1",
+        "s:Yapılandırma JSON'u, parça 1/1 — parçalar sırayla art arda birleştirilir",
+        "s:{\"bicim_surumu\":1,\"config\":{\"input_name\":\"altin.xlsx\",\"sheet\":\"Sheet1\",\"header_row\":1,\"columns\":[{\"index\":0,\"header\":\"Kimlik\",\"role\":\"id\",\"merges\":[],\"ondalik_ayirici\":\"otomatik\"},{\"index\":1,\"header\":\"Yaş\",\"role\":\"numeric\",\"merges\":[],\"ondalik_ayirici\":\"otomatik\"},{\"index\":2,\"header\":\"Gelir\",\"role\":\"numeric\",\"merges\":[],\"ondalik_ayirici\":\"otomatik\"},{\"index\":3,\"header\":\"Cinsiyet\",\"role\":\"categorical\",\"merges\":[],\"ondalik_ayirici\":\"otomatik\"},{\"index\":4,\"header\":\"Bölge\",\"role\":\"unused\",\"merges\":[],\"ondalik_ayirici\":\"otomatik\"},{\"index\":5,\"header\":\"Kayıt tarihi\",\"role\":\"unused\",\"merges\":[],\"ondalik_ayirici\":\"otomatik\"},{\"index\":6,\"header\":\"Gönüllü\",\"role\":\"unused\",\"merges\":[],\"ondalik_ayirici\":\"otomatik\"}],\"n_t\":8,\"n_c\":8,\"group_labels\":[\"Deney\",\"Kontrol\"],\"p_a\":\"0.01\",\"missing\":\"mean_indicator\",\"seed\":\"7\",\"created_at_unix_ms\":1700000000000},\"kriter\":{\"k\":6,\"k_etkin\":6,\"r\":6,\"k_etkin_denge\":6,\"r_denge\":6,\"sabit_sutunlar\":[],\"a\":0.8720903301565862,\"p_a\":0.01},\"atama\":{\"gruplar\":[\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"deney\",\"kontrol\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"deney\",\"atanmadi\",\"deney\",\"atanmadi\",\"deney\",\"atanmadi\",\"atanmadi\",\"kontrol\",\"deney\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"deney\",\"kontrol\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"atanmadi\",\"deney\",\"atanmadi\",\"kontrol\"],\"cekim\":106,\"m\":0.7448517454485087},\"plan\":{\"tabakalar\":[{\"etiket\":\"Tüm katılımcılar\",\"ozgun\":[[]],\"uyeler\":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39],\"n_s\":40,\"m_s\":16,\"n_t\":8,\"n_c\":8}],\"birlesmeler\":[],\"etkin\":false,\"istendi\":false},\"girdi_sha256\":\"0e230f365d19ffe5ed93b4fee9567ff4a7d86f804560979d2b133febcbeb2ab9\",\"veri_ozetleri\":{\"sutunlar\":[{\"index\":0,\"baslik\":\"Kimlik\",\"sha256\":\"accf4e5d41de27bfd91f35f5161e3dea0c9154c083a0c6248b5d5dd8fbdf35f5\"},{\"index\":1,\"baslik\":\"Yaş\",\"sha256\":\"2942a95fbc6e0792e109e6683ac92d39c82d4b50e6081df37bded0f55d970e52\"},{\"index\":2,\"baslik\":\"Gelir\",\"sha256\":\"09f9febd7d631ab5b7e5944c769ae241498d0c251aa15b6f07118268a8a725ef\"},{\"index\":3,\"baslik\":\"Cinsiyet\",\"sha256\":\"0694fb5e6b6c22f672356ad7f3e7f1f7cb5f750e47db8a7156acbe5b30afac54\"}],\"toplam\":\"52387dce6734d93a00cf5c38780182c1e40755b750d2c4366c701de564209b66\"},\"atama_sutunlari\":{\"satir_no\":\"Satır no\",\"grup\":\"Grup\",\"tabaka\":\"Tabaka\",\"neden\":\"Atanmama nedeni\"},\"atama_basliklari\":[\"Kimlik\",\"Yaş\",\"Gelir\",\"Cinsiyet\",\"Bölge\",\"Kayıt tarihi\",\"Gönüllü\",\"Satır no\",\"Grup\",\"Tabaka\",\"Atanmama nedeni\"],\"degiskenler\":[{\"source\":1,\"header\":\"Yaş\",\"role\":\"numeric\",\"levels\":[],\"imputed_mean\":39.833333333333336,\"missing\":4},{\"source\":2,\"header\":\"Gelir\",\"role\":\"numeric\",\"levels\":[],\"imputed_mean\":64028.0,\"missing\":5},{\"source\":3,\"header\":\"Cinsiyet\",\"role\":\"categorical\",\"levels\":[\"Erkek\",\"Kadın\",\"Eksik\"],\"imputed_mean\":null,\"missing\":3}],\"uyarilar\":[]}",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ]
+    ]
+  },
+  "xlsx_sha256": "318df2253639d434f5f9b20b9047ed9747d7fc0ce0d09354e99122a39422b16c"
+}

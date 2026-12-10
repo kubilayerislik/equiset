@@ -1,0 +1,21 @@
+# Altın dosyalar
+
+- `1b-tekrar.json`: atama tekrar üretimi (grup dizisi, M ve a bitleri). `tekrar_uretim` testi.
+- `1c-<senaryo>.json`: sonuç çalışma kitabı. `altin` testi. Senaryolar: `ornek_kucuk`,
+  `eksik_veri_ortalama`, `eksik_veri_disarida`, `tabakali_600`, `cokme`.
+  Biçim: `xlsx_sha256` (xlsx baytları) ve `sayfalar` (Atama için sayfa dökümünün SHA-256'sı;
+  Denge raporu ve Parametreler için hücre dökümü, `tur:deger`; ayrıntı `crates/core/tests/altin.rs`).
+
+Aynı altın dosya yerelde ve `wasm32-wasip1` altında doğrulanır (CI `wasm-esitlik` işi): yerel = wasm32 bayt eşitliği.
+
+## Yenileme kuralı (proje sahibinin kararı, 10 Aralık 2026)
+
+- Anlamsal altınlar (sayfa dökümleri) hiçbir bağımlılık yükseltmesinde değişmez; değişirse hata vardır.
+- Bayt düzeyindeki `xlsx_sha256` yalnızca rust_xlsxwriter/zip gibi bir bağımlılık yükseltmesinde,
+  anlamsal altınlar aynı kalırken bilinçli olarak yenilenir. Commit mesajında şu biçimde belirtilir:
+  `altın xlsx baytları yenilendi: <bağımlılık> <eski> → <yeni>`.
+- Test, anlamsal fark yokken yalnızca bayt farkı varsa bu kuralı hatırlatan bir iletiyle düşer.
+
+Yenileme (yalnızca yerelde): `EQUISET_ALTIN_GUNCELLE=1 cargo test -p equiset-core --test altin`.
+Anlamsal döküm değişmişse güncelleme reddedilir; yalnızca bilinçli, gerekçeli bir değişiklikte
+`EQUISET_ALTIN_ANLAMSAL=1` de verilir.

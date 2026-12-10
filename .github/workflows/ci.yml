@@ -134,7 +134,7 @@ jobs:
           tar -xJf "$arsiv" -C "$RUNNER_TEMP/wasmtime" --strip-components=1
           echo "$RUNNER_TEMP/wasmtime" >> "$GITHUB_PATH"
 
-      - name: Yerel = wasm32 tekrar üretim
+      - name: Yerel = wasm32 tekrar üretim ve altın dosyalar
         env:
           CARGO_TARGET_WASM32_WASIP1_RUNNER: wasmtime
-        run: cargo test -p equiset-core --target wasm32-wasip1 --locked --test tekrar_uretim
+        run: cargo test -p equiset-core --target wasm32-wasip1 --locked --test tekrar_uretim --test altin

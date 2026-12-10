@@ -1,0 +1,61 @@
+name: R doğrulama
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths:
+      - 'validation/**'
+      - 'testdata/**'
+      - 'crates/core/src/**'
+      - 'crates/core/Cargo.toml'
+      - 'crates/core/examples/dogrulama_girdileri.rs'
+      - 'Cargo.lock'
+      - '.github/workflows/dogrulama.yml'
+  pull_request:
+    paths:
+      - 'validation/**'
+      - 'testdata/**'
+      - 'crates/core/src/**'
+      - 'crates/core/Cargo.toml'
+      - 'crates/core/examples/dogrulama_girdileri.rs'
+      - 'Cargo.lock'
+      - '.github/workflows/dogrulama.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dogrulama:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # rust-toolchain.toml sürümü belirler; rustup otomatik kurar.
+      - name: Rust araç zincirini kur
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.6.1'
+
+      - name: Girdileri yeniden üret ve değişmediğini denetle
+        run: |
+          cargo run --locked -p equiset-core --example dogrulama_girdileri
+          git diff --exit-code validation/girdiler
+          test -z "$(git status --porcelain validation/girdiler)"
+
+      - name: R betiklerini geçici dizine yazdır ve depodakiyle karşılaştır
+        run: |
+          set -euo pipefail
+          gecici="$(mktemp -d)"
+          Rscript validation/kriter.R "$gecici"
+          Rscript validation/matematik.R "$gecici"
+          Rscript validation/karsilastir.R "$gecici"
+
+      - name: Rust doğrulama testi
+        run: cargo test --locked -p equiset-core --test dogrulama

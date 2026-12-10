@@ -116,9 +116,9 @@ fn kukla_satir_toplami_birden_kucuk_esit() {
         let ref_dugumu = &v.levels[0];
         let mut referans_sayisi = 0;
         for (i, &satir) in m.persons.iter().enumerate() {
-            let toplam: f64 = sutunlar.iter().map(|&j| m.data[i * m.k + j]).sum();
+            let toplam: f64 = sutunlar.iter().map(|&j| m.data[i * m.k as usize + j]).sum();
             assert!(toplam == 0.0 || toplam == 1.0);
-            let hucre = interpret(&p.rows[satir].cells[v.source as usize]);
+            let hucre = interpret(&p.rows[satir as usize].cells[v.source as usize]);
             let anahtar = equiset_core::level_key(&hucre).unwrap();
             assert_eq!(toplam == 0.0, &anahtar == ref_dugumu);
             if toplam == 0.0 {
@@ -157,8 +157,8 @@ fn ortalama_ve_gosterge() {
         m.columns[1],
         EncodedColumn::MissingIndicator { source: 1 }
     ));
-    assert_eq!(m.data[4 * m.k], ort);
-    assert_eq!(m.data[4 * m.k + 1], 1.0);
+    assert_eq!(m.data[4 * m.k as usize], ort);
+    assert_eq!(m.data[4 * m.k as usize + 1], 1.0);
     let cins = m.variables.iter().find(|v| v.header == "Cinsiyet").unwrap();
     assert_eq!(cins.levels.last().unwrap(), "Eksik");
 }
@@ -185,7 +185,7 @@ fn eksik_satirlari_disarida_birak() {
     let cikan: Vec<u32> = m
         .excluded
         .iter()
-        .map(|&i| p.rows[i].excel_row - 1)
+        .map(|&i| p.rows[i as usize].excel_row - 1)
         .collect();
     assert_eq!(cikan, [5, 7, 13, 14, 15, 21, 25, 26, 28, 35, 39]);
     assert_eq!(m.persons.len(), 29);
@@ -327,7 +327,7 @@ fn anahtarlari_dogrula(p: &ParsedSheet, m: &equiset_core::EncodedMatrix, kaynak:
     let pos = m.strata_columns.iter().position(|&c| c == kaynak).unwrap();
     assert_eq!(m.strata_keys.len(), m.persons.len());
     for (i, &satir) in m.persons.iter().enumerate() {
-        let hucre = interpret(&p.rows[satir].cells[kaynak as usize]);
+        let hucre = interpret(&p.rows[satir as usize].cells[kaynak as usize]);
         let anahtar = equiset_core::level_key(&hucre).unwrap();
         let beklenen = v.levels.iter().position(|l| *l == anahtar).unwrap() as u32;
         assert_eq!(m.strata_keys[i][pos], beklenen);
@@ -504,7 +504,9 @@ mod ondalik {
     }
 
     fn sayisal_sutun(m: &equiset_core::EncodedMatrix) -> Vec<f64> {
-        (0..m.persons.len()).map(|i| m.data[i * m.k]).collect()
+        (0..m.persons.len())
+            .map(|i| m.data[i * m.k as usize])
+            .collect()
     }
 
     fn maas_sayfasi() -> ParsedSheet {
@@ -712,4 +714,44 @@ fn esit_sikliktaki_duzeyler_ilk_gorunus_sirasiyla() {
     let (m, _) = encode(&p, &c).unwrap();
     let tabaka = m.variables.iter().find(|v| v.role == Stratum).unwrap();
     assert_eq!(tabaka.levels, ["ılık", "İzmir", "ırmak", "Işık"]);
+}
+
+/// Kimlik + tek kategorik sütun; `duzey` farklı düzey, `n` satır.
+fn cok_duzeyli(duzey: usize, n: usize) -> (ParsedSheet, AllocationConfig) {
+    let mut wb = rust_xlsxwriter::Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.write_string(0, 0, "Kimlik").unwrap();
+    ws.write_string(0, 1, "Sınıf").unwrap();
+    for i in 0..n {
+        ws.write_string(i as u32 + 1, 0, format!("K{i}")).unwrap();
+        ws.write_string(i as u32 + 1, 1, format!("D{}", i % duzey))
+            .unwrap();
+    }
+    let bayt = wb.save_to_buffer().unwrap();
+    let p = parse_sheet(&bayt, "Sheet1", 1).unwrap();
+    let c = yapilandirma(&p, &[Id, Categorical], MeanIndicator, 5, 5);
+    (p, c)
+}
+
+#[test]
+fn k_siniri_encode_icinde_denetlenir() {
+    let (p, c) = cok_duzeyli(300, 600);
+    let e = encode(&p, &c).unwrap_err();
+    assert_eq!(e.kod(), "DEGISKEN_SAYISI_COK_FAZLA");
+    assert!(matches!(
+        e,
+        CoreError::DegiskenSayisiCokFazla { k: 299, sinir: 200 }
+    ));
+    // K = 200 sınırda geçer.
+    let (p, c) = cok_duzeyli(201, 402);
+    let (m, _) = encode(&p, &c).unwrap();
+    assert_eq!(m.k, 200);
+}
+
+#[test]
+fn hucre_siniri_encode_icinde_denetlenir() {
+    // K = 200, N·K > 10 milyon için N > 50 000 gerekir; 50 001 satır.
+    let (p, c) = cok_duzeyli(201, 50_001);
+    let e = encode(&p, &c).unwrap_err();
+    assert_eq!(e.kod(), "MATRIS_COK_BUYUK");
 }

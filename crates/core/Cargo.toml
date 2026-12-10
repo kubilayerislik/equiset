@@ -9,8 +9,16 @@ rust_xlsxwriter.workspace = true
 rand_chacha.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+libm.workspace = true
+
+[features]
+# Yalnızca testler için yardımcılar; normal ve WASM derlemelerinde kapalıdır.
+test-helpers = []
 
 [dev-dependencies]
+equiset-core = { path = ".", features = ["test-helpers"] }
 serde_json.workspace = true
 equiset-testdata-gen = { path = "../testdata-gen" }
 proptest.workspace = true
+statrs.workspace = true
+sha2.workspace = true

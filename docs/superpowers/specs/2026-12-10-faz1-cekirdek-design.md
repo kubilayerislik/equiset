@@ -45,8 +45,8 @@ Bu yüzden Faz 1'in iki temel sözü vardır:
 
 - `crates/core` WASM'a bağımlı değildir (`scripts/check-core-deps.sh` geçerli kalır). Ağ ve dosya sistemi erişimi yoktur; girdi bayt dizisidir, zaman damgası dışarıdan verilir.
 - `panic` yerine `thiserror` ile tipli hata. Her hata ve uyarının kalıcı bir kodu (`kod()`) ve yapılandırılmış ayrıntısı vardır; Türkçe mesaj eşlemesi arayüzde yapılır.
-- Paralellik yok; toplama sırası belgelenmiş ve sabit; bağımlılık sürümleri `Cargo.lock` ile kilitli. `rand_chacha`, `nalgebra`, `libm`, `calamine`, `rust_xlsxwriter` yükseltmeleri altın dosya ve tekrar üretilebilirlik testleri geçmeden birleştirilmez.
-- Kütüphaneler: calamine, rust_xlsxwriter, nalgebra, rand_chacha, sha2, serde, thiserror; testlerde proptest ve criterion. statrs için bkz. 5.1.
+- Paralellik yok; toplama sırası belgelenmiş ve sabit; bağımlılık sürümleri `Cargo.lock` ile kilitli. `rand_chacha`, `libm`, `calamine`, `rust_xlsxwriter` yükseltmeleri altın dosya ve tekrar üretilebilirlik testleri geçmeden birleştirilmez.
+- Kütüphaneler: calamine, rust_xlsxwriter, rand_chacha, sha2, serde, thiserror; testlerde proptest ve criterion. statrs için bkz. 5.1. nalgebra kullanılmadı (Jacobi, 5.1-6).
 - Gerçek katılımcı verisi depoya girmez; testler `testdata/` altındaki sentetik dosyalarla yapılır.
 - Arayüz metinleri Türkçedir; çekirdeğin ürettiği sayfa adları, sütun başlıkları ve etiketler de Türkçedir.
 
@@ -102,9 +102,10 @@ Bunlar bütün modüller için bağlayıcıdır.
    - akış 2: denge raporundaki permütasyon p-değerleri.
 2. **Aralıklı tamsayı.** `0..n` aralığında tamsayı, `next_u64` üzerinden reddetmeli örneklemeyle üretilir (Lemire yöntemi; algoritma kodda belgelenir ve birim testle sabitlenir). `rand`'ın `gen_range`/`shuffle` işlevleri kullanılmaz; sürümler arasında algoritmaları değişebilir. *(benim kararım)*
 3. **Kayan nokta.** Atamayı ya da sonuç dosyasını etkileyen her hesapta yalnızca IEEE-754'ün tam yuvarlanan işlemleri (+ − × ÷ √) ve `libm` crate'inin işlevleri kullanılır. Rust'ın `f64::ln`, `exp`, `powf`, `hypot` gibi yöntemleri yerelde işletim sisteminin matematik kütüphanesine, `wasm32`'de başka bir uygulamaya gider ve son basamakta farklı sonuç verebilir; çekirdekte bunlar yasaktır (Clippy `disallowed_methods` ile denetlenir). Derleyici bayrağıyla FMA birleştirmesi açılmaz. *(benim kararım)*
-4. **Özel işlevler.** χ² yüzdeliği (a), χ² ve t dağılım işlevleri, log-gamma ve hipergeometrik olasılıklar çekirdekteki `math` modülünde, `libm` üzerine yazılır. statrs, iç hesaplarında `std` yöntemlerini kullandığı için çekirdeğin normal bağımlılığı olmaz; yalnızca geliştirme bağımlılığı olarak çapraz kontrolde kullanılır. (Planın kütüphane listesinden sapma; proje sahibi onayladı, 10 Aralık 2026. Her işlev R ile 1e-9 toleransla doğrulanır.)
+4. **Özel işlevler.** χ² yüzdeliği (a), χ² ve t dağılım işlevleri, log-gamma ve hipergeometrik olasılıklar çekirdekteki `math` modülünde, `libm` üzerine yazılır. statrs, iç hesaplarında `std` yöntemlerini kullandığı için çekirdeğin normal bağımlılığı olmaz; yalnızca geliştirme bağımlılığı olarak çapraz kontrolde kullanılır. (Planın kütüphane listesinden sapma; proje sahibi onayladı, 10 Aralık 2026. Her işlev R ile 1e-9 toleransla doğrulanır; kesin kural saf göreli 1e-9 ve R < 1e-12 olasılıklarda Rust < 1e-12'dir, bkz. 6.4.)
 5. **Toplama sırası.** Bütün toplamlar belgelenmiş sabit sırada yapılır: tabakalar tabaka sırasında (5.4), kişiler ilgili dizideki sırada, sütunlar sütun sırasında. Kahan toplaması gibi sırayı değiştiren iyileştirmeler yapılmaz.
 6. **Doğrusal cebir.** V'nin ayrışımı yalnızca bir kez (çekim döngüsünden önce) yapılır. Kullanılan nalgebra yolunun (simetrik özdeğer ya da SVD) 3. kurala uyduğu, yani `hypot` gibi `std` aşkın işlevleri çağırmadığı derleyici tarafından doğrulanır; uymuyorsa yalnızca + − × ÷ √ kullanan döngüsel Jacobi özdeğer ayrışımı çekirdekte yazılır (K en fazla birkaç yüz olduğu için yeterince hızlıdır).
+   **Karar:** nalgebra kullanılmadı; çekirdekte `linalg` modülünde döngüsel Jacobi yazıldı. *(1b planında karara bağlandı)* Süpürme satır öncelikli (p < q) sırayla yapılır; |a_pq| ≤ 1e-300 olan çift atlanır; dış köşegen kareleri toplamı off² ≤ (1e-15)² · Σ a_ii² olunca durulur; 100 süpürmede yakınsamazsa `IC_HATA`. Özdeğerler azalan sırada döner (eşitlikte kararlı sıralama).
 7. **Saat yok.** Çalıştırma zamanı yapılandırmanın parçasıdır (`created_at_unix_ms`); çekirdek saati okumaz.
 
 ### 5.2 Ortak tipler (1a'nın ilk görevi)
@@ -204,7 +205,7 @@ Tabaka rolü hiçbir zaman otomatik önerilmez: tabakalama araştırmacının ç
 - **Nadir düzey önerisi:** uygun havuzda payı %5'in altında olan düzeyler en az iki taneyse `SheetSchema`/şema önerisinde "Diğer" altında birleştirme önerilir (tek bir nadir düzeyi yeniden adlandırmak işe yaramaz). Öneri yalnızca öneridir; uygulanması `merges` ile yapılandırmaya yazılır. Eksik ve tabaka sütunları için de aynı öneri yapılır. Bütün düzeyler nadirse öneri yapılmaz *(1a planında karara bağlandı)*.
 - Sabit (tek düzeyli) sütunlar ve doğrusal bağımlılıklar matriste kalabilir; sözde ters onları dışarıda bırakır (Karar 1).
 
-`EncodedMatrix` ayrıca `person_rows` ve `excluded_rows` taşır: sırasıyla `persons` ve `excluded` ile aynı sırada Excel satır numaraları (`ParsedRow::excel_row`); 1c'de `ParsedSheet` ile kodlanmış matrisi bağlayan anahtardır.
+`persons` ve `excluded`, dosya satır konumlarını platformdan bağımsız `Vec<u32>` olarak tutar (5.5'teki `u32` kuralı; dönüşüm `u32::try_from`, taşma `IcHata`). `EncodedMatrix` ayrıca `person_rows` ve `excluded_rows` taşır: sırasıyla `persons` ve `excluded` ile aynı sırada Excel satır numaraları (`ParsedRow::excel_row`); 1c'de `ParsedSheet` ile kodlanmış matrisi bağlayan anahtardır.
 
 **Sütun sırası (K):** girdi sütun sırasıyla; sayısal sütunun hemen ardından onun eksik göstergesi; kategorik sütunun kuklaları düzey sırasıyla.
 
@@ -215,8 +216,10 @@ Girdi: uygun havuz, tabaka sütunlarının kodlanmış düzeyleri, n_T, n_C, ak�
 - Tabaka = tabaka sütunlarındaki düzeylerin bileşimi. **Tabaka sırası:** düzey dizinlerinden oluşan demetin sözlük sırası (5.4'teki düzey sırasına göre). Eşit sıklıktaki düzeyler dosyadaki ilk görünüş sırasıyla; yerel ayara bağlı sıralama kullanılmaz. Parametreler sayfası tabakaları okunabilirlik için başka sırada listeleyebilir; her tabakanın yanında iç sıra numarası yazılır (1c) *(proje sahibinin kararı, 10 Aralık 2026)*. Üyeler dosya sırasıyla. Tabaka sütunu yoksa tek tabaka vardır.
 - **Bütün paylaştırma tamsayı aritmetiğiyle yapılır** (`u64`/`u128`); kayan nokta kullanılmaz. Küçüklük ölçütü `N_s · min(n_T, n_C) < N`; en büyük kalan yönteminde kalanlar `m · N_s mod N` gibi tam sayılarla karşılaştırılır. *(benim kararım — eşitlik durumları kesin olur.)*
 - **Eşitlik bozma:** akış 1'den bir kez, tabaka sayısı uzunluğunda rastgele bir öncelik permütasyonu çekilir; her eşitlik (en büyük kalan, en küçük normal tabaka seçimi) bu öncelikle bozulur. Birleştirmeden sonra yeni oluşan tabakalara (Küçük tabakalar) öncelik, üyelerinin en yüksek önceliği olarak verilir. *(benim kararım)*
+  **Tanım:** öncelik, akış 1'deki Fisher–Yates permütasyonunda tabakanın konumudur (küçük değer = önce gelir, eşitlikte kazanır); birleşik tabakanın önceliği üyelerinin en küçük konum değeridir. *(1b planında karara bağlandı)*
 - Adımlar Karar 2'deki gibidir:
   1. Küçük tabakalar "Küçük tabakalar" adlı tek tabakada birleşir; o da küçükse en küçük N_s'li normal tabakayla birleşir (etiket: "Küçük tabakalar + <tabaka>"). Tek tabaka kalırsa tabakalama devre dışı kalır, `TABAKALAMA_KAPALI` uyarısı.
+     Yerleşim ve kayıt *(1b planında karara bağlandı)*: "Küçük tabakalar" tabaka sırasında en sona konur; "Küçük tabakalar + X" X'in yerinde kalır. İkisi de kayıtta TEK birleştirme olarak geçer. Havuzlanan "Küçük tabakalar"ın kolu boş kalırsa (4. adım) o tabaka en küçük normal tabakayla birleştirilir (sonlanma güvencesi). Tabaka sütunu yoksa tek tabaka "Tüm katılımcılar" olur ve uyarı verilmez. **Çökme etiketi** *(proje sahibinin kararı, 10 Aralık 2026)*: `StrataPlan.etkin == false` olduğunda tek tabakanın etiketi her durumda "Tüm katılımcılar"dır; `birlesmeler` kayıtları ve `TABAKA_BIRLESTIRILDI` / `TABAKALAMA_KAPALI` uyarıları korunur. **`istendi`** *(aynı karar)*: `StrataPlan.istendi: bool`, kullanıcı en az bir tabaka sütunu seçtiyse `true`; böylece Parametreler sayfası "Tabakalama: istenmedi" (`istendi = false`) ile "Tabakalama: istendi, devre dışı kaldı" (`istendi = true, etkin = false`) durumlarını ayırır (sayfa 1c'nin işi). **`Birlesme` kimliği etiketten bağımsızdır** *(aynı karar)*: `kaynak: Vec<Vec<u32>>` (birleşen özgün tabakaların düzey dizini demetleri, `strata_keys` biçiminde, özgün sırayla), `hedef: u32` (hedef tabakanın son plandaki sıra numarası), `kaynak_etiketler` ve `hedef_etiket` yalnızca görüntü içindir. Çökmede `hedef` = 0 ve `hedef_etiket` = "Tüm katılımcılar". `Uyari::TabakaBirlestirildi` görüntü amaçlı olduğundan etiket metinleriyle kalır. **Platformdan bağımsız genişlik** *(aynı karar)*: serileştirilen ya da karşılaştırılan tiplerde `usize` kullanılmaz; üye konumları `u32`'dir (`Tabaka.uyeler: Vec<u32>`), dönüşümler `u32::try_from` ile yapılır ve taşma `IcHata` verir (N zaten N·K ≤ 10M sınırıyla sınırlıdır).
   2. m < N ise m_s, m · N_s / N üzerinden en büyük kalanla; m = N ise m_s = N_s.
   3. n_T,s, n_T · m_s / m üzerinden en büyük kalanla; n_C,s = m_s − n_T,s.
   4. Bir tabakada n_T,s = 0 ya da n_C,s = 0 ise o tabaka küçük sayılır ve 1. adıma dönülür. Her turda küçük kümesi büyüdüğü için döngü sonlanır.
@@ -230,14 +233,17 @@ Girdi: uygun havuz, tabaka sütunlarının kodlanmış düzeyleri, n_T, n_C, ak�
 - Her tabaka için kovaryans S_s: tabakadaki bütün uygun kişilerden, bölen N_s − 1. N_s = 1 ise S_s = 0. (Karar 2'den sonra her tabakada m_s ≥ 2 olur.) Bu, yerine koymadan atamada fark vektörünün kesin kovaryansını verir ve R'ın `cov()` işleviyle aynıdır.
 - w_s = m_s / m; V = Σ_s w_s² (1/n_T,s + 1/n_C,s) S_s (tabaka sırasıyla toplanır).
 - **Ölçekleme (proje sahibi onayladı, 10 Aralık 2026):** rank eşiği ham V'ye değil, ölçeklenmiş V'ye uygulanır. D = diag(1/s_k), s_k: k. sütunun bütün uygun havuzdaki standart sapması (bölen N − 1); havuzda sabit sütunlarda (s_k = 0) D_kk = 0. Ṽ = D V D, d̃ = D d. Böylece maaş gibi büyük varyanslı bir sütun, küçük varyanslı bir kuklanın yönünü sessizce sıfırlatamaz. Tam ranklı durumda M değişmez; yalnızca r'nin belirlenmesi birimden bağımsız olur. R betikleri aynı kuralı uygular.
-- Ṽ'nin ayrışımı; σ_i < 1e-10 · σ_max olan bileşenler sıfır; r = kalanların sayısı; beyazlatma matrisi W = Σ_r^{-1/2} U_rᵀ D (r × K). M = ‖W d‖² = d̃ᵀ Ṽ⁺ d̃.
+- Ṽ'nin ayrışımı; λ ≤ 1e-10 · λ_max olan bileşenler sıfır (kesin eşik; bkz. aşağıdaki bit düzeyi kuralları); r = kalanların sayısı; beyazlatma matrisi W = Σ_r^{-1/2} U_rᵀ D (r × K). M = ‖W d‖² = d̃ᵀ Ṽ⁺ d̃.
 - a = χ²(r) dağılımının p_a yüzdeliği (`math` modülü).
+- **Bit düzeyi kuralları** *(1b planında karara bağlandı)*: havuzda bit düzeyinde sabit sütun s_k = 0 alınır, hesaptan dışarıda kalır ve `sabit_sutunlar`'da listelenir. Bir tabaka içinde bit düzeyinde sabit sütun S_s'ye tam olarak 0 katkı verir. `k_etkin`, sabit olmayan (bit eşitsizliğiyle belirlenen) sütun sayısıdır *(proje sahibinin kararı, 10 Aralık 2026)*. Eşik kesin eşitsizliktir: λ > 1e-10 · λ_max. `-0.0`, `+0.0`'a ölçütte değil okuma sırasında (`schema/value.rs`) normalleştirilir.
+- **RANK_DUSUK** *(1b planında karara bağlandı)*: r < k_etkin olduğunda uyarı; yalnızca tabaka dışı (denge) sütunlarında değerlendirilir (`k_etkin_denge`, `r_denge`), çünkü birleştirilmiş tabakalarda tabaka kuklaları yapısal olarak bağımlıdır. Ayrıntıda r, k_etkin ve mümkünse düşen yönlere katkı veren sütunlar bulunur; `OLCUT_YOK`'tan (r = 0) ayrıdır.
+- **Sınırlar** *(1b planında karara bağlandı)*: K ≤ 200 (aşılırsa `DEGISKEN_SAYISI_COK_FAZLA`; kategorik düzeyleri birleştirme önerilir; sınır proje sahibinin kararıdır) ve N · K ≤ 10.000.000 hücre (`MATRIS_COK_BUYUK`). Sınırlar `encode` içinde, düzey tablolarından hesaplanan K ile, hiçbir sütun verisi ayrılmadan önce denetlenir (`Kriter::kur` aynı denetimi güvence olarak korur); böylece WASM belleği gerçekten korunur. Tabaka kuklaları da K'ya sayılır: örneğin 81 düzeyli bir tabaka sütunu 80 yuva kullanır (K ≤ 200 içinde); Faz 2 iletileri bunu belirtmelidir. **p_a nominaldir** (χ² yaklaşımı): küçük ya da eşit olmayan gruplarda gerçekleşen kabul oranı nominalden sapabilir (örn. İl×Şube, n 20/70: nominal %5'te ≈ %3,4). Eşik nominalden sıkıdır; yeniden rastgeleleme testinin geçerliliği etkilenmez. 1c, Parametreler ve denge sayfalarında "p_a nominal" ifadesini açıkça belirtmelidir.
 - **r = 0** (değişken seçilmemiş ya da hepsi tabaka içinde sabit): ölçüt tanımsızdır; ilk çekim kabul edilir, `OLCUT_YOK` uyarısı verilir, Parametreler sayfasında r = 0 ve a = "—" yazılır. Bu, yeniden rastgelelemesiz tabakalı rastgele atamadır. *(benim kararım)*
 
 **Çekim (her adım)**
 
 - Her tabakada, tabaka sırasıyla, üye dizisi üzerinde **kısmi ileri Fisher–Yates**: i = 0..m_s−1 için j = i + aralıklı_tamsayı(N_s − i), dizi[i] ↔ dizi[j]. İlk n_T,s konum T, sonraki n_C,s konum C, kalanlar Atanmadı. Dizi her çekimde baştan kurulmaz, bir önceki çekimin sırası üzerinden karıştırılır. *(benim kararım — dağılım aynıdır, yeniden üretim için biçim sabitlenir.)*
-- d: her tabakada T ve C toplamları (konum sırasıyla), x̄ = toplam / n, d = Σ_s w_s (x̄_T,s − x̄_C,s).
+- d: her tabakada T ve C toplamları (konum sırasıyla), x̄ = toplam / n, d = Σ_s w_s (x̄_T,s − x̄_C,s). Çekim toplamları konum sırasıyla alınır; `Kriter::m` toplamları üye sırasıyla alır. 1c, M'yi yeniden hesaplamaz, `atama.m`'yi kullanır. *(1b planında karara bağlandı)*
 - M ≤ a ise kabul.
 
 **API**
@@ -253,10 +259,22 @@ Allocator::finish(self) -> Result<AllocationResult, CoreError>
 export(result: &AllocationResult) -> Result<Vec<u8>, CoreError>
 ```
 
-- Azami çekim 1.000.000; aşılırsa `step` `AZAMI_CEKIM_ASILDI` döner (ayrıntıda r, K, N; arayüz öneriyi gösterir).
+- Azami çekim 1.000.000; aşılırsa `step` `AZAMI_CEKIM_ASILDI` döner (ayrıntıda r, K, N; arayüz öneriyi gösterir). Gerçekleşen biçim *(1b planında karara bağlandı)*: `AzamiCekimAsildi { cekim, r, k, n }`.
 - Sonuç `step` çağrılarının nasıl bölündüğünden bağımsızdır (özellik testi: rastgele bölmelerle aynı atama).
 - İptal, nesnenin bırakılmasıdır; ayrı bir çağrı yoktur.
 - Kabul edildikten sonra `step` çağrılırsa yeni çekim yapmaz (anti-hedef: "sonraki kabul edilen atama" yok).
+
+**Gerçekleşen API (1b)** *(1b planında karara bağlandı)*
+
+```text
+Kriter::kur(veri: Vec<f64>, k, &StrataPlan, p_a, tabaka_sutunu: &[bool]) -> Result<(Kriter, KriterOzeti, Vec<Uyari>), CoreError>
+Allocator::kriter(&self) -> &KriterOzeti
+KriterOzeti { k, k_etkin, r, k_etkin_denge, r_denge, sabit_sutunlar, a: Option<f64>, p_a }
+AllocationResult { config, kodlama, plan, kriter, atama, uyarilar }
+    // 1c: rapor ve girdi SHA-256'sı eklenir
+```
+
+- Test yardımcıları `cekim_m` ve `esik_ile` `test-helpers` özelliğinin arkasındadır *(proje sahibinin kararı, 10 Aralık 2026)*; WASM derlemesine girmez ve `scripts/check-core-deps.sh` bunu denetler. `cekim_m`, `step` ile karıştırılmamalıdır.
 
 ### 5.7 `balance`
 
@@ -290,13 +308,13 @@ Kılavuzun 6.1–6.3 bölümleri bu biçime göre doldurulur; 6.4–6.5 Faz 2'ye
 
 ### 5.9 Hatalar ve uyarılar
 
-`CoreError`'a eklenecek kodlar (bağlayıcı küme; ayrıntı alanları derleyiciye bırakılmıştır): `SAYFA_YOK`, `BASLIK_SATIRI_GECERSIZ`, `SUTUN_YAPILANDIRMASI_UYUMSUZ` (yapılandırmadaki sütunlar dosyayla eşleşmiyor), `BIRDEN_FAZLA_KIMLIK`, `GRUP_BUYUKLUGU_ASIMI`, `GRUP_COK_KUCUK`, `AZAMI_CEKIM_ASILDI`, `KABUL_YOK`, `GECERSIZ_YAPILANDIRMA`, `ONDALIK_AYIRICI_CELISKI` (sütunda hem nokta hem virgül ondalık kanıtı var), `ONDALIK_AYIRICI_BELIRSIZ` (yalnızca "12.500" gibi belirsiz metin var; sayısal sütunda ayırıcı seçilmeden devam edilmez) *(proje sahibinin kararı, 10 Aralık 2026)*, `IC_HATA` (beklenmeyen sayısal durum; panik yerine). Var olanlar (`OKUNAMADI`, `BOS_DOSYA`, `YAZILAMADI`) korunur.
+`CoreError`'a eklenecek kodlar (bağlayıcı küme; ayrıntı alanları derleyiciye bırakılmıştır): `SAYFA_YOK`, `BASLIK_SATIRI_GECERSIZ`, `SUTUN_YAPILANDIRMASI_UYUMSUZ` (yapılandırmadaki sütunlar dosyayla eşleşmiyor), `BIRDEN_FAZLA_KIMLIK`, `GRUP_BUYUKLUGU_ASIMI`, `GRUP_COK_KUCUK`, `AZAMI_CEKIM_ASILDI`, `KABUL_YOK`, `GECERSIZ_YAPILANDIRMA`, `ONDALIK_AYIRICI_CELISKI` (sütunda hem nokta hem virgül ondalık kanıtı var), `ONDALIK_AYIRICI_BELIRSIZ` (yalnızca "12.500" gibi belirsiz metin var; sayısal sütunda ayırıcı seçilmeden devam edilmez) *(proje sahibinin kararı, 10 Aralık 2026)*, `IC_HATA` (beklenmeyen sayısal durum; panik yerine), `DEGISKEN_SAYISI_COK_FAZLA` (K > 200, proje sahibinin kararı, 10 Aralık 2026) ve `MATRIS_COK_BUYUK` (N · K > 10 milyon hücre) *(1b planında karara bağlandı)*. Var olanlar (`OKUNAMADI`, `BOS_DOSYA`, `YAZILAMADI`) korunur.
 
-Uyarılar ayrı bir `Uyari` tipidir (kod + ayrıntı), atamayı durdurmaz: `YINELENEN_KIMLIK`, `SABIT_SUTUN`, `BOS_SUTUN`, `COK_DUZEYLI`, `NADIR_DUZEY`, `BIRLESIK_HUCRE`, `HATALI_HUCRE`, `SAYI_OLMAYAN_DEGER`, `BOS_SATIR`, `YINELENEN_BASLIK`, `TABAKA_BIRLESTIRILDI`, `TABAKALAMA_KAPALI`, `OLCUT_YOK`, `EKSIK_NEDENIYLE_DISARIDA` (kaç kişi).
+Uyarılar ayrı bir `Uyari` tipidir (kod + ayrıntı), atamayı durdurmaz: `YINELENEN_KIMLIK`, `SABIT_SUTUN`, `BOS_SUTUN`, `COK_DUZEYLI`, `NADIR_DUZEY`, `BIRLESIK_HUCRE`, `HATALI_HUCRE`, `SAYI_OLMAYAN_DEGER`, `BOS_SATIR`, `YINELENEN_BASLIK`, `TABAKA_BIRLESTIRILDI`, `TABAKALAMA_KAPALI`, `OLCUT_YOK`, `EKSIK_NEDENIYLE_DISARIDA` (kaç kişi), `RANK_DUSUK` (r_denge < k_etkin_denge; alanlar `k_etkin_denge`, `r_denge`; yalnızca denge sütunlarında) *(1b planında karara bağlandı)*.
 
 ### 5.10 Bağımlılıklar
 
-Normal: calamine, rust_xlsxwriter, serde, serde_json (Parametreler JSON'u), thiserror, rand_chacha, nalgebra (`default-features = false`, yalnızca gereken özellikler), libm, sha2. Geliştirme: proptest, criterion, statrs, equiset-testdata-gen. Sürümler `[workspace.dependencies]`'te tam sürümle yazılır; `scripts/check-core-deps.sh` yeni bağımlılıklarla da geçmelidir.
+Normal: calamine, rust_xlsxwriter, serde, serde_json (Parametreler JSON'u), thiserror, rand_chacha, libm, sha2 (nalgebra kullanılmadı, bkz. 5.1-6 *(1b planında karara bağlandı)*). Geliştirme: proptest, criterion, statrs, equiset-testdata-gen. Sürümler `[workspace.dependencies]`'te tam sürümle yazılır; `scripts/check-core-deps.sh` yeni bağımlılıklarla da geçmelidir.
 
 ## 6. Test ve doğrulama
 
@@ -313,17 +331,19 @@ Normal: calamine, rust_xlsxwriter, serde, serde_json (Parametreler JSON'u), this
 
 ### 6.3 İstatistiksel testler (sabit tohumlu, belirlenimci)
 
-- **p_a = 1 iken M'nin dağılımı χ²(r) ile uyumlu:** tabakasız ve tabakalı senaryoda en az 2.000 çekim, Kolmogorov–Smirnov testi p > 0,01. *(çekim sayısı ve eşik benim kararım)*
-- **Kabul oranı:** tabakasız ve tabakalı senaryoda, her üç p_a için en az 200 kabul gelene kadar çekim; gözlenen oran p_a'nın ±%20'si içinde. Senaryolar χ² yaklaşımının geçerli olacağı büyüklükte seçilir (N ≈ 600, K ≈ 10). p_a = 0,001 testi uzun sürebilir; `--release` ile ayrı bir CI adımında koşar.
+- **p_a = 1 iken M'nin dağılımı χ²(r) ile uyumlu:** tabakasız ve tabakalı senaryoda en az 2.000 çekim, Kolmogorov–Smirnov testi p > 0,01. *(çekim sayısı ve eşik benim kararım)* Gerçekleşen ölçüt *(1b planında karara bağlandı)*: 2000 çekim, D < 1,628/√n (asimptotik α = 0,01 kritik değeri).
+- **Kabul oranı:** tabakasız ve tabakalı senaryoda, her üç p_a için en az 200 kabul gelene kadar çekim; gözlenen oran p_a'nın ±%20'si içinde. Senaryolar χ² yaklaşımının geçerli olacağı büyüklükte seçilir (N ≈ 600, K ≈ 10). p_a = 0,001 testi uzun sürebilir; `--release` ile ayrı bir CI adımında koşar. Gerçekleşen biçim *(1b planında karara bağlandı)*: kabul döngüsü en az 200 kabul gelene kadar sürer; p_a = 0,001 testi `#[ignore]`'dır ve `--release` CI işinde (`--ignored`) koşar. Birleşik tabaka senaryosu *(final gözden geçirme)*: `tabakali_birlesik` (tabakali-600, İl tabakası, n_T = n_C = 50; Trabzon "Küçük tabakalar + Bursa"ya birleşir, r = 8) KS (D = 0,0183 < 0,0364) ve p_a = 0,05 / 0,01 kabul oranı (0,0487 / 0,0098) testlerine eklenir; testte planda birleşme bulunduğu doğrulanır.
 
 ### 6.4 R çapraz kontrolü
 
-- `validation/` altında R betikleri. Yalnızca base R ve `stats` kullanılır; ek paket yok. Sözde ters, base `svd()` ile Rust'takiyle aynı kuralla (σ_i < 1e-10 · σ_max) yazılır; `mahalanobis()` tabakasız tam ranklı senaryoda ek kontrol olarak kullanılır.
+- `validation/` altında R betikleri. Yalnızca base R ve `stats` kullanılır; ek paket yok. Sözde ters, base `svd()` ile Rust'takiyle aynı kuralla (λ ≤ 1e-10 · λ_max olanlar sıfır, kesin eşik; bkz. 5.6 bit düzeyi kuralları) yazılır; `mahalanobis()` tabakasız tam ranklı senaryoda ek kontrol olarak kullanılır.
 - R ChaCha çekimlerini üretemediği için atama vektörleri depoda sabit dosyalardır (`validation/atamalar/*.csv`). R aynı veri ve atama için M, r, a (`qchisq`), SMD, Welch t (`t.test(var.equal = FALSE)`), ki-kare (`chisq.test(correct = FALSE)`) ve 2 × 2 Fisher (`fisher.test`) değerlerini hesaplar. Kodlanmış matris de R'a hazır verilir (Rust'ın yazdığı CSV), böylece R kodlamayı yeniden uygulamaz; kodlama ayrıca Rust birim testleriyle sınanır. *(benim kararım)*
 - Çıktı: `validation/beklenen/*.json`, 17 anlamlı basamak. JSON'da ayrıca betiğin SHA-256'sı, okuduğu her girdi dosyasının (veri, atama, matris) SHA-256'sı ve `R.version.string` bulunur. Rust testi bütün özetleri denetler; biri tutmazsa "beklenen değerleri yeniden üretin" iletisiyle düşer.
-- Tolerans: |rust − r| ≤ 1e-9 · max(1, |r|) (göreli, küçük değerlerde mutlak). Permütasyon p-değeri bu karşılaştırmaya girmez.
+- Tolerans: aşağıdaki "Gerçekleşen tolerans" kuralı bu ilk taslağın yerine geçer (proje sahibinin kararı). Permütasyon p-değeri karşılaştırmaya girmez.
+- **Gerçekleşen tolerans** *(proje sahibinin kararı, 10 Aralık 2026; 1b planında uygulandı)*: sayısal işlevlerde saf göreli 1e-9 (y = 0 ise x = 0); R değeri 1e-12'den küçük olasılıklarda Rust değerinin 1e-12'den küçük olması yeter. `a` için saf göreli 1e-9. M için |ΔM| ≤ 1e-9 · max(|M|, 1e-6 · a). r ve `k_etkin` birebir. `kotu_kosullu` senaryosunda M için aynı biçimde 1e-6; tutulan özdeğer oranı [1e-9, 1e-8] aralığında, düşen oran ≤ 1e-12 olarak denetlenir. R betikleri Rust'taki bit düzeyi kurallarını (5.6) aynen uygular. `mahalanobis()` kontrolü tabakasız tam ranklı senaryoda `solve()` ile yapılır. Birleşik tabaka senaryosu `tabakali_birlesik` (n 50/50) aynı kurallarla eklenir: r = 8, r_denge = 7, M ve a için saf göreli fark ≤ 1,5e-15, özdeğer boşluğu koşulu sağlanır (sayılan oran 0,26, sıfır sayılan en çok 8,9e-17; yapısal sıfırlar serbest).
+- **Biçim** *(1b planında karara bağlandı)*: beklenen JSON'lar düzdür (iç içe nesne yok; anahtar = değer). `karsilastir.R`, depodaki JSON'u yeniden üretilenle karşılaştırır: özetler birebir, değerler saf göreli 1e-12 (R sürümleri arası farkları yakalamak için).
 - **Koşullanma.** M, eşiğin hemen üstündeki küçük tekil değerlere bölündüğü için kötü koşullu V'de iki ayrı SVD uygulaması 1e-9'dan çok ayrışabilir; eşiğe çok yakın bir tekil değer r'yi bile değiştirebilir. Bu yüzden: (a) r her senaryoda **birebir** karşılaştırılır; (b) 1e-9 kapısına giren senaryolar, sıfır sayılan yönler dışında tekil değer oranları eşikten en az 10³ kat uzak olacak biçimde kurulur (yapısal sıfırlar, ör. tabaka içinde sabit kuklalar, serbesttir) ve bu koşul R betiğinde denetlenip JSON'a yazılır; (c) ayrıca bilerek kötü koşullu bir senaryo (eşiğe yakın, neredeyse doğrusal bağımlı kuklalar) eklenir; onda yalnızca r eşitliği ve M için gevşek tolerans (1e-6) denetlenir. *(benim kararım)*
-- **CI:** ana iş R kurmaz. Ayrı `validation` işi R'ı sabit sürümle kurar, betikleri koşar ve depodaki JSON'larla karşılaştırır; yalnızca `validation/**` ya da `testdata/**` değiştiğinde (`paths:` süzgeci), sürüm etiketinde ve elle tetiklendiğinde çalışır.
+- **CI:** ana iş R kurmaz. Ayrı `validation` işi R'ı sabit sürümle kurar, betikleri koşar ve depodaki JSON'larla karşılaştırır; yalnızca `validation/**` ya da `testdata/**` değiştiğinde (`paths:` süzgeci), sürüm etiketinde ve elle tetiklendiğinde çalışır. Gerçekleşen tetikleyiciler *(1b planında karara bağlandı)*: ilgili dallar + `paths` (girdiyi belirleyen çekirdek kodu da dahil), etiketler ve `workflow_dispatch`.
 
 ### 6.5 Altın dosyalar
 
@@ -335,7 +355,7 @@ criterion ile `buyuk-1000.xlsx` (1.000 kişi × 15 değişken) üzerinde `Alloca
 
 ### 6.7 Yerel = wasm32 (Faz 1'de)
 
-Anti-hedeflerden biri yerel ile WASM'ın ayrışması olduğu ve sonuç dosyası biçimi Faz 1'de sabitlendiği için bu denetim Faz 2'ye bırakılmaz. CI'a bir iş eklenir: çekirdeğin tekrar üretilebilirlik ve altın dosya testleri `wasm32-wasip1` hedefinde derlenip wasmtime altında koşar (wasmtime, binaryen gibi sabit sürümle ve SHA-256 doğrulamasıyla indirilir). Çekirdek `std` aşkın işlevleri kullanmadığı için (5.1-3) `wasm32-wasip1` ile tarayıcıdaki `wasm32-unknown-unknown` aynı kayan nokta yolunu izler; tarayıcıdaki asıl denetim Faz 2'de wasm-bindgen-test ile yapılır. İş 1b'de eklenir; altın dosya testleri 1c'de ona bağlanır. *(benim kararım)*
+Anti-hedeflerden biri yerel ile WASM'ın ayrışması olduğu ve sonuç dosyası biçimi Faz 1'de sabitlendiği için bu denetim Faz 2'ye bırakılmaz. CI'a bir iş eklenir: çekirdeğin tekrar üretilebilirlik ve altın dosya testleri `wasm32-wasip1` hedefinde derlenip wasmtime altında koşar (wasmtime, binaryen gibi sabit sürümle ve SHA-256 doğrulamasıyla indirilir). Çekirdek `std` aşkın işlevleri kullanmadığı için (5.1-3) `wasm32-wasip1` ile tarayıcıdaki `wasm32-unknown-unknown` aynı kayan nokta yolunu izler; tarayıcıdaki asıl denetim Faz 2'de wasm-bindgen-test ile yapılır. İş 1b'de eklenir; altın dosya testleri 1c'de ona bağlanır. *(benim kararım)* Gerçekleşen biçim *(1b planında karara bağlandı)*: `wasm32-wasip1` + wasmtime işi (wasmtime sürümü ve SHA-256'sı `tools.env`'de) `tekrar_uretim` testini koşar; bu test bit düzeyinde birebir altın değerleri (gruplar, çekim sayısı, m ve a'nın bitleri) denetler.
 
 ## 7. Alt planlar
 

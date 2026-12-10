@@ -1,0 +1,261 @@
+//! Karar 3: yeniden rastgeleleme (tasarım §5.6). Tabaka içi kısmi Fisher–Yates çekimleri,
+//! M ≤ a kabulü, adım adım ilerleme.
+//!
+//! Çekim akışı 0'dır. d toplamları konum sırasıyla (karıştırılmış dizinin sırası) yapılır.
+
+use rand_chacha::ChaCha20Rng;
+use serde::{Deserialize, Serialize};
+
+use crate::config::{AllocationConfig, Role};
+use crate::encode::{EncodedColumn, EncodedMatrix, encode};
+use crate::error::CoreError;
+use crate::io::parse_sheet;
+use crate::kriter::{Grup, Kriter, KriterOzeti};
+use crate::rng::{Akis, aralikli, uretec};
+use crate::strata::{StrataPlan, tabakalari_kur};
+use crate::uyari::Uyari;
+
+/// Azami çekim sayısı.
+pub const AZAMI_CEKIM: u64 = 1_000_000;
+
+/// `step` sonrası ilerleme.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Progress {
+    /// Şimdiye dek yapılan çekim sayısı.
+    pub draws: u64,
+    /// Şimdiye dek görülen en küçük M (r = 0'da 0.0).
+    pub best_m: f64,
+    pub accepted: bool,
+}
+
+/// Kabul edilen atama.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Allocation {
+    /// `EncodedMatrix::persons` sırasıyla.
+    pub gruplar: Vec<Grup>,
+    /// Kabul edilen çekimin sırası (1'den başlar).
+    pub cekim: u64,
+    pub m: f64,
+}
+
+/// Tamamlanmış atama ve onu üreten her şey.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AllocationResult {
+    pub config: AllocationConfig,
+    pub kodlama: EncodedMatrix,
+    pub plan: StrataPlan,
+    pub kriter: KriterOzeti,
+    pub atama: Allocation,
+    pub uyarilar: Vec<Uyari>,
+}
+
+/// Adım adım çalışan atayıcı.
+pub struct Allocator {
+    config: AllocationConfig,
+    /// `data` alanı boşaltılmıştır; matris `kriter` içinde durur ve `finish`'te geri konur.
+    kodlama: EncodedMatrix,
+    plan: StrataPlan,
+    kriter: Kriter,
+    ozet: KriterOzeti,
+    uyarilar: Vec<Uyari>,
+    rng: ChaCha20Rng,
+    /// Tabaka sırasıyla üye dizileri; çekimler arasında karıştırılmış hâliyle sürer.
+    diziler: Vec<Vec<u32>>,
+    esik: Option<f64>,
+    cekim: u64,
+    en_iyi_m: f64,
+    atama: Option<Allocation>,
+    d: Vec<f64>,
+    st: Vec<f64>,
+    sc: Vec<f64>,
+}
+
+impl Allocator {
+    /// Dosyayı okur, kodlar, tabakaları ve ölçütü kurar.
+    pub fn new(bytes: &[u8], config: AllocationConfig) -> Result<Allocator, CoreError> {
+        let sayfa = parse_sheet(bytes, &config.sheet, config.header_row)?;
+        let (mut kodlama, mut uyarilar) = encode(&sayfa, &config)?;
+        drop(sayfa);
+        let (plan, u2) = tabakalari_kur(&kodlama, config.n_t, config.n_c, config.seed)?;
+        uyarilar.extend(u2);
+        let veri = std::mem::take(&mut kodlama.data);
+        let maske: Vec<bool> = kodlama
+            .columns
+            .iter()
+            .map(|c| {
+                let kaynak = match c {
+                    EncodedColumn::Numeric { source }
+                    | EncodedColumn::MissingIndicator { source }
+                    | EncodedColumn::Dummy { source, .. } => *source,
+                };
+                kodlama
+                    .variables
+                    .iter()
+                    .any(|v| v.source == kaynak && v.role == Role::Stratum)
+            })
+            .collect();
+        let (kriter, ozet, u3) =
+            Kriter::kur(veri, kodlama.k as usize, &plan, config.p_a.value(), &maske)?;
+        uyarilar.extend(u3);
+        let k = kodlama.k as usize;
+        let diziler = plan.tabakalar.iter().map(|t| t.uyeler.clone()).collect();
+        let rng = uretec(config.seed, Akis::Cekim);
+        Ok(Allocator {
+            esik: ozet.a,
+            config,
+            kodlama,
+            plan,
+            kriter,
+            ozet,
+            uyarilar,
+            rng,
+            diziler,
+            cekim: 0,
+            en_iyi_m: f64::INFINITY,
+            atama: None,
+            d: vec![0.0; k],
+            st: vec![0.0; k],
+            sc: vec![0.0; k],
+        })
+    }
+
+    /// Ölçüt özeti (k, r, a, p_a ...); atama bitmeden de okunabilir.
+    pub fn kriter(&self) -> &KriterOzeti {
+        &self.ozet
+    }
+
+    /// Kurulum uyarıları (kodlama, tabakalama, ölçüt sırasıyla).
+    pub fn uyarilar(&self) -> &[Uyari] {
+        &self.uyarilar
+    }
+
+    /// En çok `max_draws` çekim yapar; kabul gelince durur. Kabul sonrası çekim yapmaz.
+    pub fn step(&mut self, max_draws: u32) -> Result<Progress, CoreError> {
+        let mut kalan = max_draws;
+        while kalan > 0 && self.atama.is_none() {
+            if self.cekim >= AZAMI_CEKIM {
+                return Err(CoreError::AzamiCekimAsildi {
+                    cekim: AZAMI_CEKIM,
+                    r: self.ozet.r,
+                    k: self.ozet.k,
+                    n: self.kodlama.persons.len() as u32,
+                });
+            }
+            kalan -= 1;
+            self.cekim += 1;
+            let m = self.cekim_yap();
+            if m < self.en_iyi_m {
+                self.en_iyi_m = m;
+            }
+            let kabul = match self.esik {
+                None => true,
+                Some(a) => m <= a,
+            };
+            if kabul {
+                self.atama = Some(Allocation {
+                    gruplar: self.gruplari_cikar(),
+                    cekim: self.cekim,
+                    m,
+                });
+            }
+        }
+        Ok(Progress {
+            draws: self.cekim,
+            best_m: if self.cekim == 0 { 0.0 } else { self.en_iyi_m },
+            accepted: self.atama.is_some(),
+        })
+    }
+
+    /// Kabul edilen atamayı ve girdilerini döner; kabul yoksa `KabulYok`.
+    pub fn finish(self) -> Result<AllocationResult, CoreError> {
+        let atama = self.atama.ok_or(CoreError::KabulYok)?;
+        let mut kodlama = self.kodlama;
+        kodlama.data = self.kriter.into_veri();
+        Ok(AllocationResult {
+            config: self.config,
+            kodlama,
+            plan: self.plan,
+            kriter: self.ozet,
+            atama,
+            uyarilar: self.uyarilar,
+        })
+    }
+
+    /// Bir çekim yapar (dizileri bir önceki çekimin sırasından sürdürür) ve M'yi döner.
+    fn cekim_yap(&mut self) -> f64 {
+        let k = self.ozet.k as usize;
+        let (w, r) = self.kriter.beyazlatma();
+        let w_s = self.kriter.w_s();
+        let veri = self.kriter.veri();
+        for (s, dizi) in self.diziler.iter_mut().enumerate() {
+            let t = &self.plan.tabakalar[s];
+            let (nt, nc) = (t.n_t as usize, t.n_c as usize);
+            let n_s = dizi.len();
+            for i in 0..nt + nc {
+                let j = i + aralikli(&mut self.rng, (n_s - i) as u64) as usize;
+                dizi.swap(i, j);
+            }
+            if r == 0 {
+                continue;
+            }
+            self.st.iter_mut().for_each(|x| *x = 0.0);
+            self.sc.iter_mut().for_each(|x| *x = 0.0);
+            if s == 0 {
+                self.d.iter_mut().for_each(|x| *x = 0.0);
+            }
+            for (konum, &p) in dizi.iter().take(nt + nc).enumerate() {
+                let p = p as usize;
+                let hedef = if konum < nt {
+                    &mut self.st
+                } else {
+                    &mut self.sc
+                };
+                for j in 0..k {
+                    hedef[j] += veri[p * k + j];
+                }
+            }
+            let (nt_f, nc_f) = (f64::from(t.n_t), f64::from(t.n_c));
+            for j in 0..k {
+                self.d[j] += w_s[s] * (self.st[j] / nt_f - self.sc[j] / nc_f);
+            }
+        }
+        let mut toplam = 0.0;
+        for i in 0..r {
+            let mut z = 0.0;
+            for j in 0..k {
+                z += w[i * k + j] * self.d[j];
+            }
+            toplam += z * z;
+        }
+        toplam
+    }
+
+    /// Dizilerin güncel sırasından grup etiketlerini (persons sırasıyla) çıkarır.
+    fn gruplari_cikar(&self) -> Vec<Grup> {
+        let mut g = vec![Grup::Atanmadi; self.kodlama.persons.len()];
+        for (dizi, t) in self.diziler.iter().zip(&self.plan.tabakalar) {
+            let (nt, nc) = (t.n_t as usize, t.n_c as usize);
+            for (konum, &p) in dizi.iter().take(nt + nc).enumerate() {
+                g[p as usize] = if konum < nt {
+                    Grup::Deney
+                } else {
+                    Grup::Kontrol
+                };
+            }
+        }
+        g
+    }
+
+    /// Yalnızca testler: bir çekim yapar, M'yi döner; kabul denetlemez, sayaçlara dokunmaz.
+    #[cfg(feature = "test-helpers")]
+    pub fn cekim_m(&mut self) -> f64 {
+        self.cekim_yap()
+    }
+
+    /// Yalnızca testler: kabul eşiğini değiştirir.
+    #[cfg(feature = "test-helpers")]
+    pub fn esik_ile(mut self, a: Option<f64>) -> Self {
+        self.esik = a;
+        self
+    }
+}

@@ -65,6 +65,9 @@ jobs:
 
       # Yerel betikle aynı adımlar (e2e: üç proje, tek koşucuda sırayla).
       - name: CI adımları
+        env:
+          # Yavaş istatistik testleri ayrı `istatistik` işinde çalışır.
+          EQUISET_CI_ISTATISTIK_AYRI: '1'
         run: pnpm ci:yerel
 
       - name: Yapıt (HTML ve sha256)
@@ -86,3 +89,52 @@ jobs:
           path: web/test-results
           if-no-files-found: ignore
           retention-days: 14
+
+  istatistik:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust araç zincirini kur
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: İstatistik testleri (yavaş olanlar dahil)
+        run: cargo test -p equiset-core --release --test istatistik --locked -- --ignored
+
+  wasm-esitlik:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: tools.env değerlerini ortama oku
+        run: cat tools.env >> "$GITHUB_ENV"
+
+      - name: Rust araç zincirini kur
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: wasm32-wasip1 hedefi
+        run: rustup target add wasm32-wasip1
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: wasmtime
+        run: |
+          set -euo pipefail
+          arsiv="wasmtime-${WASMTIME_VERSION}-x86_64-linux.tar.xz"
+          url="https://github.com/bytecodealliance/wasmtime/releases/download/${WASMTIME_VERSION}/${arsiv}"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o "$arsiv" "$url"
+          # Bütünlük: açmadan önce tools.env'deki WASMTIME_SHA256 ile karşılaştır.
+          echo "${WASMTIME_SHA256}  ${arsiv}" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/wasmtime"
+          tar -xJf "$arsiv" -C "$RUNNER_TEMP/wasmtime" --strip-components=1
+          echo "$RUNNER_TEMP/wasmtime" >> "$GITHUB_PATH"
+
+      - name: Yerel = wasm32 tekrar üretim
+        env:
+          CARGO_TARGET_WASM32_WASIP1_RUNNER: wasmtime
+        run: cargo test -p equiset-core --target wasm32-wasip1 --locked --test tekrar_uretim

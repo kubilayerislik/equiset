@@ -76,7 +76,7 @@ M ≥ 0'dır; gruplar ortalamalarda tam eşitse M = 0 olur.
 
 **Tabaka değişkenleri ölçütte kalır.** Tabaka değişkenlerinin kuklaları değişken listesinden çıkarılmaz. Normal tabakalarda bu değişkenler tabaka içinde sabittir; d'de ve V'de sıfır yön oluşturur ve sözde ters onları kendiliğinden dışarıda bırakır. Birleştirilmiş "Küçük tabakalar" tabakasında (2.6) ise bu kuklalar tabaka içinde değişir ve ölçüt onları da dengeler.
 
-**Sözde ters ve rank.** V'nin tersi her zaman alınamaz: sabit sütunlar, birbirinin doğrusal bileşimi olan kuklalar ya da tabaka içinde sabit kalan değişkenler V'de sıfır yön oluşturur. Equiset bu yüzden her zaman Moore–Penrose sözde tersini, V⁺, kullanır. V'nin tekil değerlerinden en büyüğünün 1e-10 katından küçük olanlar sıfır sayılır; geri kalanların sayısı V'nin rankıdır, r = rank(V) ≤ K.
+**Sözde ters ve rank.** V'nin tersi her zaman alınamaz: sabit sütunlar, birbirinin doğrusal bileşimi olan kuklalar ya da tabaka içinde sabit kalan değişkenler V'de sıfır yön oluşturur. Equiset bu yüzden her zaman Moore–Penrose sözde tersini, V⁺, kullanır. V'nin tekil değerlerinden en büyüğünün 1e-10 katından küçük olanlar sıfır sayılır; geri kalanların sayısı V'nin rankıdır, r = rank(V) ≤ K. RANK_DUSUK uyarısı yalnızca tabaka dışı denge değişkenleri arasındaki doğrusal bağımlılıkları bildirir; bilgilendirme amaçlıdır, M her durumda (sözde tersle) doğru hesaplanır; tabaka kuklalarıyla ilgili bağımlılıklar tasarımdan gelir ve uyarı üretmez.
 
 ### 2.4 M'nin dağılımı ve eşik a
 

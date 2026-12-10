@@ -37,6 +37,10 @@ cargo test --workspace
 E2E_PROJECTS="chromium webkit" pnpm ci:yerel
 ```
 
+## Doğrulama
+
+Karar 1 ölçütü ve sayısal işlevler R ile çapraz denetlenir; beklenen değerler depoya işlenmiştir ve Rust testi R gerektirmez. Ayrıntı ve yeniden üretme adımları: [validation/README.md](validation/README.md).
+
 ## CI
 
 `.github/workflows/ci.yml` her push ve pull request'te `ubuntu-24.04` üzerinde tek işte araçları `tools.env`, `.nvmrc`, `rust-toolchain.toml` ve `packageManager` sürümleriyle kurar, ardından `pnpm ci:yerel` çalıştırır; yerel ve CI adımları böylece ayrışmaz. e2e üç tarayıcıda tek koşucuda sırayla çalışır.

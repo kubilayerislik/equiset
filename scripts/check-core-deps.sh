@@ -88,4 +88,18 @@ case "$tree_state" in
     fail=1 ;;
 esac
 
+# 4) test-helpers özelliği WASM derlemesinde kapalı olmalı.
+feat="$(cargo tree -p equiset-wasm --target "$WASM_TARGET" -e features -i equiset-core 2>&1)" || {
+  echo "HATA: cargo tree (özellikler) çalışmadı:" >&2
+  echo "$feat" >&2
+  exit 1
+}
+if grep -q 'test-helpers' <<<"$feat"; then
+  echo "HATA: test-helpers özelliği WASM derlemesinde açık:" >&2
+  echo "$feat" >&2
+  fail=1
+else
+  echo "tamam: test-helpers WASM derlemesinde kapalı"
+fi
+
 exit "$fail"

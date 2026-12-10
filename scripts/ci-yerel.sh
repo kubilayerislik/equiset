@@ -11,19 +11,35 @@ adim() {
   echo "==> [$1] $2"
 }
 
-adim 1/10 "cargo fmt --check"
+adim 1/12 "cargo fmt --check"
 cargo fmt --check
 
-adim 2/10 "cargo clippy"
+adim 2/12 "cargo clippy"
 cargo clippy --workspace --all-targets -- -D warnings
 
-adim 3/10 "cargo test"
+adim 3/12 "cargo test"
 cargo test --workspace --locked
 
-adim 4/10 "çekirdek bağımlılık denetimi"
+adim 4/12 "istatistik testleri (yavaş, --release)"
+if [ "${EQUISET_CI_ISTATISTIK_AYRI:-}" = "1" ]; then
+  echo "EQUISET_CI_ISTATISTIK_AYRI=1: istatistik testleri ayrı CI işinde çalışır; bu adım atlandı."
+else
+  cargo test -p equiset-core --release --test istatistik --locked -- --ignored
+fi
+
+adim 5/12 "yerel = wasm32 (wasmtime)"
+if command -v wasmtime >/dev/null 2>&1; then
+  rustup target add wasm32-wasip1
+  CARGO_TARGET_WASM32_WASIP1_RUNNER=wasmtime \
+    cargo test -p equiset-core --target wasm32-wasip1 --locked --test tekrar_uretim
+else
+  echo "wasmtime bulunamadı; wasm adımı atlandı (CI'da wasm-esitlik işi çalışır)."
+fi
+
+adim 6/12 "çekirdek bağımlılık denetimi"
 bash scripts/check-core-deps.sh
 
-adim 5/10 "test verisi yeniden üretimi"
+adim 7/12 "test verisi yeniden üretimi"
 cargo run -p equiset-testdata-gen --locked
 test -z "$(git status --porcelain testdata/)" || {
   echo "HATA: testdata/ yeniden üretimde değişti" >&2
@@ -31,19 +47,19 @@ test -z "$(git status --porcelain testdata/)" || {
   exit 1
 }
 
-adim 6/10 "pnpm install"
+adim 8/12 "pnpm install"
 pnpm install --frozen-lockfile
 
-adim 7/10 "birim testleri"
+adim 9/12 "birim testleri"
 pnpm test:unit
 
-adim 8/10 "pnpm build"
+adim 10/12 "pnpm build"
 pnpm build
 
-adim 9/10 "tip denetimi"
+adim 11/12 "tip denetimi"
 pnpm --filter @equiset/web exec tsc --noEmit
 
-adim 10/10 "e2e ($E2E_PROJECTS)"
+adim 12/12 "e2e ($E2E_PROJECTS)"
 proje_bayraklari=()
 for p in $E2E_PROJECTS; do
   proje_bayraklari+=("--project=$p")

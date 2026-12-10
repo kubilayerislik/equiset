@@ -6,6 +6,7 @@ use super::levels::{build_levels, level_key};
 use crate::config::{AllocationConfig, LevelMerge, MissingMethod, OndalikAyirici, Role};
 use crate::error::CoreError;
 use crate::io::ParsedSheet;
+use crate::kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE};
 use crate::schema::{Ayirici, OndalikCikarim, Value, interpret_with, ondalik_cikar};
 use crate::uyari::Uyari;
 
@@ -35,14 +36,14 @@ pub struct VariableEncoding {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EncodedMatrix {
     /// Uygun kişiler: `ParsedSheet::rows` dizinleri, dosya sırasıyla.
-    pub persons: Vec<usize>,
+    pub persons: Vec<u32>,
     /// ExcludeRows ile çıkanlar (`ParsedSheet::rows` dizinleri).
-    pub excluded: Vec<usize>,
+    pub excluded: Vec<u32>,
     /// `persons` ile aynı sırada Excel satır numaraları (1'den başlar).
     pub person_rows: Vec<u32>,
     /// `excluded` ile aynı sırada Excel satır numaraları.
     pub excluded_rows: Vec<u32>,
-    pub k: usize,
+    pub k: u32,
     /// `persons.len() × k`, satır öncelikli.
     pub data: Vec<f64>,
     pub columns: Vec<EncodedColumn>,
@@ -101,6 +102,23 @@ fn ayirici_coz(
         }
         OndalikCikarim::Belirsiz { .. } | OndalikCikarim::Celiski { .. } => Ok(None),
     }
+}
+
+/// K ve N·K sınırları (`Kriter::kur` ile aynı); matris verisi ayrılmadan önce çağrılır.
+fn sinir_denetle(n: usize, k: usize) -> Result<(), CoreError> {
+    if k > AZAMI_DEGISKEN as usize {
+        return Err(CoreError::DegiskenSayisiCokFazla {
+            k: k.min(u32::MAX as usize) as u32,
+            sinir: AZAMI_DEGISKEN,
+        });
+    }
+    if (n as u64) * (k as u64) > AZAMI_HUCRE {
+        return Err(CoreError::MatrisCokBuyuk {
+            n: n.min(u32::MAX as usize) as u32,
+            k: k as u32,
+        });
+    }
+    Ok(())
 }
 
 /// Kodlama: doğrulama, eksik veri işleme, kukla değişkenler.
@@ -250,6 +268,9 @@ pub fn encode(
     let mut strata_columns: Vec<u32> = Vec::new();
     let mut strata_keys: Vec<Vec<u32>> = vec![Vec::new(); n];
 
+    // Çalışan K: sınırlar, sütun verisi ayrılmadan önce her değişkende denetlenir.
+    let mut k_toplam: usize = 0;
+
     for (b, &ci) in balance.iter().enumerate() {
         let spec = &config.columns[ci];
         let source = spec.index;
@@ -273,6 +294,9 @@ pub fn encode(
                     }
                 }
                 let has_missing = persons.iter().any(|&p| col[p].is_none());
+                let ek = if !exclude && has_missing { 2 } else { 1 };
+                k_toplam += ek;
+                sinir_denetle(n, k_toplam)?;
                 let mean = if cnt == 0 { 0.0 } else { sum / f64::from(cnt) };
                 let mut values = Vec::with_capacity(n);
                 let mut indicator = Vec::with_capacity(n);
@@ -322,6 +346,8 @@ pub fn encode(
                     }
                 }
                 let table = build_levels(&keys, &merges, !exclude)?;
+                k_toplam += table.order.len().saturating_sub(1);
+                sinir_denetle(n, k_toplam)?;
                 let mut block = Vec::new();
                 for (j, level) in table.order.iter().enumerate().skip(1) {
                     columns.push(EncodedColumn::Dummy {
@@ -354,6 +380,8 @@ pub fn encode(
     }
 
     let k = columns.len();
+    let k_u32 =
+        u32::try_from(k).map_err(|_| CoreError::IcHata("kodlama: sütun sayısı taştı".into()))?;
     let mut data = vec![0.0_f64; n * k];
     let mut c = 0;
     for block in &blocks {
@@ -367,13 +395,23 @@ pub fn encode(
 
     let person_rows = persons.iter().map(|&i| sheet.rows[i].excel_row).collect();
     let excluded_rows = excluded.iter().map(|&i| sheet.rows[i].excel_row).collect();
+    let u32_cevir = |v: &[usize]| -> Result<Vec<u32>, CoreError> {
+        v.iter()
+            .map(|&x| {
+                u32::try_from(x)
+                    .map_err(|_| CoreError::IcHata("kodlama: satır sayısı taştı".into()))
+            })
+            .collect()
+    };
+    let persons_u32 = u32_cevir(&persons)?;
+    let excluded_u32 = u32_cevir(&excluded)?;
     Ok((
         EncodedMatrix {
-            persons,
-            excluded,
+            persons: persons_u32,
+            excluded: excluded_u32,
             person_rows,
             excluded_rows,
-            k,
+            k: k_u32,
             data,
             columns,
             variables,

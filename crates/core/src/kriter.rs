@@ -32,6 +32,10 @@ pub struct KriterOzeti {
     /// En az bir tabakada kodlanmış değerleri bit düzeyinde eşit olmayan sütun sayısı.
     pub k_etkin: u32,
     pub r: u32,
+    /// `k_etkin` ile aynı kural, yalnızca tabaka sütunu olmayan (denge) sütunlarda.
+    pub k_etkin_denge: u32,
+    /// Ṽ'nin denge sütunlarına kısıtlı alt matrisinin ranku.
+    pub r_denge: u32,
     /// Havuzda sabit (s_k = 0) sütunların dizinleri.
     pub sabit_sutunlar: Vec<u32>,
     /// χ²(r) yüzdeliği; r = 0 ise `None`.
@@ -64,6 +68,7 @@ impl Kriter {
         k: usize,
         plan: &StrataPlan,
         p_a: f64,
+        tabaka_sutunu: &[bool],
     ) -> Result<(Kriter, KriterOzeti, Vec<Uyari>), CoreError> {
         // 1. Sınırlar (veri kurulmadan).
         if k > AZAMI_DEGISKEN as usize {
@@ -82,6 +87,11 @@ impl Kriter {
         if veri.len() != n * k {
             return Err(CoreError::IcHata(
                 "ölçüt: veri boyutu planla uyuşmuyor".into(),
+            ));
+        }
+        if tabaka_sutunu.len() != k {
+            return Err(CoreError::IcHata(
+                "ölçüt: tabaka sütunu maskesi K ile uyuşmuyor".into(),
             ));
         }
         if plan.tabakalar.is_empty() || n < 2 {
@@ -195,6 +205,8 @@ impl Kriter {
             uyeler.push(t.uyeler.clone());
         }
         let k_etkin = etkin_sutun.iter().filter(|&&e| e).count();
+        let denge: Vec<usize> = (0..k).filter(|&j| !tabaka_sutunu[j]).collect();
+        let k_etkin_denge = denge.iter().filter(|&&j| etkin_sutun[j]).count();
 
         // Ṽ = D V D (üst üçgen; alt üçgen yansıtılır).
         let d: Vec<f64> = s_k
@@ -229,6 +241,24 @@ impl Kriter {
             }
         }
 
+        // Denge sütunlarına kısıtlı rank (tabaka dummy'lerinin birleşmeden doğan bağımlılığı sayılmaz).
+        let mut r_denge = 0usize;
+        let kd = denge.len();
+        if kd > 0 {
+            let mut alt = vec![0.0f64; kd * kd];
+            for (a, &ja) in denge.iter().enumerate() {
+                for (b, &jb) in denge.iter().enumerate() {
+                    alt[a * kd + b] = vt[ja * k + jb];
+                }
+            }
+            let oz = simetrik_ozayrisim(&alt, kd)?;
+            let lmax = oz.degerler[0];
+            if lmax > 0.0 {
+                let esik = 1e-10 * lmax;
+                r_denge = oz.degerler.iter().filter(|&&l| l > esik).count();
+            }
+        }
+
         // 6. Eşik ve uyarılar.
         let mut uyarilar = Vec::new();
         let a = if r == 0 {
@@ -237,16 +267,18 @@ impl Kriter {
         } else {
             Some(ki_kare_yuzdelik(p_a, r as f64))
         };
-        if r > 0 && r < k_etkin {
+        if r_denge < k_etkin_denge {
             uyarilar.push(Uyari::RankDusuk {
-                k_etkin: k_etkin as u32,
-                r: r as u32,
+                k_etkin: k_etkin_denge as u32,
+                r: r_denge as u32,
             });
         }
         let ozet = KriterOzeti {
             k: k as u32,
             k_etkin: k_etkin as u32,
             r: r as u32,
+            k_etkin_denge: k_etkin_denge as u32,
+            r_denge: r_denge as u32,
             sabit_sutunlar,
             a,
             p_a,

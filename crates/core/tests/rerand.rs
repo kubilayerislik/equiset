@@ -118,6 +118,7 @@ fn m_kriter_m_ile_uyumlu() {
         s.kodlama.k,
         &s.plan,
         AcceptanceProb::P05.value(),
+        &vec![false; s.kodlama.k],
     )
     .unwrap();
     let m = kr.m(&s.atama.gruplar);
@@ -218,32 +219,52 @@ fn eksik_tabaka_degeri_atanir() {
     // eksik-veri: Cinsiyet tabaka (3 kişide eksik), Yaş ve Gelir sayısal; N = 40.
     let b = oku("eksik-veri.xlsx");
     let r = [Id, Numeric, Numeric, Stratum, Unused, Unused, Unused];
-    let c = yapilandirma(&b, "Sheet1", &r, 5, 5, AcceptanceProb::P05, 4);
-    let a = Allocator::new(&b, c).unwrap();
-    let s = bitir(a);
-    assert_eq!(s.kodlama.persons.len(), 40);
-    // Eksik tabaka değeri olan kişiler (K013, K026, K039 = satır 14, 27, 40) bir tabakada yer alır.
-    let tum: usize = s.plan.tabakalar.iter().map(|t| t.uyeler.len()).sum();
-    assert_eq!(tum, 40);
-    for t in &s.plan.tabakalar {
-        let say = |h: Grup| {
-            t.uyeler
-                .iter()
-                .filter(|&&p| s.atama.gruplar[p] == h)
-                .count()
-        };
-        assert_eq!(say(Grup::Deney), t.n_t as usize);
-        assert_eq!(say(Grup::Kontrol), t.n_c as usize);
-    }
-    for satir in [14u32, 27, 40] {
-        let p = s
-            .kodlama
-            .person_rows
+    let eksik_satirlar = [14u32, 27, 40]; // K013, K026, K039
+    let mut eksik_atandi = false;
+    for tohum in 1..=12u64 {
+        let c = yapilandirma(&b, "Sheet1", &r, 5, 5, AcceptanceProb::P05, tohum);
+        let s = bitir(Allocator::new(&b, c).unwrap());
+        assert_eq!(s.kodlama.persons.len(), 40);
+        let degisken = s.kodlama.variables.iter().find(|v| v.source == 3).unwrap();
+        let eksik_duzey = degisken
+            .levels
             .iter()
-            .position(|&x| x == satir)
-            .unwrap();
-        assert!(s.plan.tabakalar.iter().any(|t| t.uyeler.contains(&p)));
+            .position(|l| l == equiset_core::DUZEY_EKSIK)
+            .expect("Eksik düzeyi yok") as u32;
+        for satir in eksik_satirlar {
+            let p = s
+                .kodlama
+                .person_rows
+                .iter()
+                .position(|&x| x == satir)
+                .unwrap();
+            assert_eq!(s.kodlama.strata_keys[p], [eksik_duzey]);
+            let t = s
+                .plan
+                .tabakalar
+                .iter()
+                .find(|t| t.uyeler.contains(&p))
+                .expect("kişi hiçbir tabakada değil");
+            // Tabaka, özgün anahtarı Eksik düzeyi olan bir bileşimi içerir
+            // (kendi tabakası ya da birleşmenin kaynağı olarak).
+            assert!(t.ozgun.contains(&vec![eksik_duzey]), "{}", t.etiket);
+            let g = s.atama.gruplar[p];
+            let say = |h: Grup| {
+                t.uyeler
+                    .iter()
+                    .filter(|&&q| s.atama.gruplar[q] == h)
+                    .count()
+            };
+            assert_eq!(say(Grup::Deney), t.n_t as usize);
+            assert_eq!(say(Grup::Kontrol), t.n_c as usize);
+            assert!(t.n_t + t.n_c <= t.uyeler.len() as u32);
+            if g != Grup::Atanmadi {
+                eksik_atandi = true;
+            }
+        }
     }
+    // Eksik tabaka değerli kişiler atamaya uygundur: bazı tohumlarda Deney/Kontrol alırlar.
+    assert!(eksik_atandi);
 }
 
 #[test]
@@ -306,8 +327,11 @@ fn cekim_m_ve_m_dagilimi_uyumlu() {
     }
 }
 
+/// P001 ile tohum 36, 554. çekimde kabul alır; böylece bölmelerin hepsi gerçekten bölünür.
+const UZUN_TOHUM: u64 = 36;
+
 fn kucuk_m_tek_adim(tohum: u64) -> (Vec<Grup>, u64, u64) {
-    let r = bitir(kucuk(5, 5, AcceptanceProb::P05, tohum));
+    let r = bitir(kucuk(5, 5, AcceptanceProb::P001, tohum));
     (r.atama.gruplar, r.atama.cekim, r.atama.m.to_bits())
 }
 
@@ -315,16 +339,39 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(32))]
     #[test]
     fn sonuc_adim_bolunmesinden_bagimsiz(bolmeler in prop::collection::vec(1u32..50, 1..20)) {
-        let beklenen = kucuk_m_tek_adim(99);
-        let mut a = kucuk(5, 5, AcceptanceProb::P05, 99);
+        let beklenen = kucuk_m_tek_adim(UZUN_TOHUM);
+        prop_assert!(beklenen.1 >= 200, "kabul çok erken: {}", beklenen.1);
+        let mut a = kucuk(5, 5, AcceptanceProb::P001, UZUN_TOHUM);
         let mut i = 0usize;
+        let mut adim = 0usize;
         loop {
             let p = a.step(bolmeler[i % bolmeler.len()]).unwrap();
             i += 1;
+            adim += 1;
             if p.accepted { break; }
             prop_assert!(i < 100_000);
         }
+        // Her bölme < 50 < kabul çekimi: en az iki adım atılmıştır.
+        prop_assert!(adim >= 2);
         let r = a.finish().unwrap();
         prop_assert_eq!((r.atama.gruplar, r.atama.cekim, r.atama.m.to_bits()), beklenen);
     }
+}
+
+#[test]
+fn birlesen_tabakada_rank_dusuk_yok() {
+    // tabakali-600, İl tabaka: Trabzon + Bursa birleşir, ama bu uyarı doğurmaz.
+    let a = tabakali(50, 50, AcceptanceProb::P05, 7);
+    assert!(
+        a.uyarilar()
+            .iter()
+            .any(|u| u.kod() == "TABAKA_BIRLESTIRILDI"),
+        "{:?}",
+        a.uyarilar()
+    );
+    assert!(
+        a.uyarilar().iter().all(|u| u.kod() != "RANK_DUSUK"),
+        "{:?}",
+        a.uyarilar()
+    );
 }

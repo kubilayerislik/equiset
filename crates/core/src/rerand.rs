@@ -6,8 +6,8 @@
 use rand_chacha::ChaCha20Rng;
 use serde::{Deserialize, Serialize};
 
-use crate::config::AllocationConfig;
-use crate::encode::{EncodedMatrix, encode};
+use crate::config::{AllocationConfig, Role};
+use crate::encode::{EncodedColumn, EncodedMatrix, encode};
 use crate::error::CoreError;
 use crate::io::parse_sheet;
 use crate::kriter::{Grup, Kriter, KriterOzeti};
@@ -79,7 +79,22 @@ impl Allocator {
         let (plan, u2) = tabakalari_kur(&kodlama, config.n_t, config.n_c, config.seed)?;
         uyarilar.extend(u2);
         let veri = std::mem::take(&mut kodlama.data);
-        let (kriter, ozet, u3) = Kriter::kur(veri, kodlama.k, &plan, config.p_a.value())?;
+        let maske: Vec<bool> = kodlama
+            .columns
+            .iter()
+            .map(|c| {
+                let kaynak = match c {
+                    EncodedColumn::Numeric { source }
+                    | EncodedColumn::MissingIndicator { source }
+                    | EncodedColumn::Dummy { source, .. } => *source,
+                };
+                kodlama
+                    .variables
+                    .iter()
+                    .any(|v| v.source == kaynak && v.role == Role::Stratum)
+            })
+            .collect();
+        let (kriter, ozet, u3) = Kriter::kur(veri, kodlama.k, &plan, config.p_a.value(), &maske)?;
         uyarilar.extend(u3);
         let k = kodlama.k;
         let diziler = plan.tabakalar.iter().map(|t| t.uyeler.clone()).collect();

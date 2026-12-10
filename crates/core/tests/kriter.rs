@@ -67,7 +67,7 @@ fn kur(
     k: usize,
     plan: &StrataPlan,
 ) -> Result<(Kriter, KriterOzeti, Vec<Uyari>), CoreError> {
-    Kriter::kur(veri.to_vec(), k, plan, 0.05)
+    Kriter::kur(veri.to_vec(), k, plan, 0.05, &vec![false; k])
 }
 
 fn goreli_yakin(x: f64, y: f64, tol: f64) -> bool {
@@ -195,7 +195,43 @@ fn yinelenen_sutun_rank_dusuk() {
     let (_, oz, uy) = kur(&veri, 3, &plan).unwrap();
     assert_eq!(oz.k_etkin, 3);
     assert_eq!(oz.r, 2);
+    assert_eq!((oz.k_etkin_denge, oz.r_denge), (3, 2));
     assert!(uy.contains(&Uyari::RankDusuk { k_etkin: 3, r: 2 }));
+}
+
+#[test]
+fn rank_dusuk_yalniz_denge_sutunlarinda() {
+    let n = 24;
+    let plan = plan_kur(&[(n, 6, 6)]);
+    // Üçüncü sütun (tabaka sütunu) ilk ikisinin toplamı: genel rank düşer, denge ranku düşmez.
+    let mut veri = rastgele(n, 3, 9);
+    for i in 0..n {
+        veri[i * 3 + 2] = veri[i * 3] + veri[i * 3 + 1];
+    }
+    let (_, oz, uy) = Kriter::kur(veri.clone(), 3, &plan, 0.05, &[false, false, true]).unwrap();
+    assert_eq!((oz.k_etkin, oz.r), (3, 2));
+    assert_eq!((oz.k_etkin_denge, oz.r_denge), (2, 2));
+    assert!(uy.iter().all(|u| u.kod() != "RANK_DUSUK"));
+    // Aynı veri, hepsi denge sütunu: uyarı gelir.
+    let (_, _, uy2) = Kriter::kur(veri, 3, &plan, 0.05, &[false; 3]).unwrap();
+    assert!(uy2.contains(&Uyari::RankDusuk { k_etkin: 3, r: 2 }));
+    // Yinelenen denge sütunu, yanında bağımsız bir tabaka sütunu: denge sayılarıyla uyarı.
+    let mut v2 = rastgele(n, 3, 4);
+    for i in 0..n {
+        v2[i * 3 + 1] = v2[i * 3];
+    }
+    let (_, oz3, uy3) = Kriter::kur(v2, 3, &plan, 0.05, &[false, false, true]).unwrap();
+    assert_eq!((oz3.k_etkin_denge, oz3.r_denge), (2, 1));
+    assert!(uy3.contains(&Uyari::RankDusuk { k_etkin: 2, r: 1 }));
+}
+
+#[test]
+fn maske_boyutu_uyusmazsa_ic_hata() {
+    let plan = plan_kur(&[(12, 3, 3)]);
+    let e = Kriter::kur(rastgele(12, 2, 1), 2, &plan, 0.05, &[false])
+        .err()
+        .unwrap();
+    assert_eq!(e.kod(), "IC_HATA");
 }
 
 #[test]
@@ -235,7 +271,9 @@ fn tabaka_icinde_sabit_ondalik_sahte_uyari_uretmez() {
 fn degisken_sayisi_siniri() {
     let plan = plan_kur(&[(10, 3, 3)]);
     assert_eq!(AZAMI_DEGISKEN, 200);
-    let e = Kriter::kur(vec![], 201, &plan, 0.05).err().unwrap();
+    let e = Kriter::kur(vec![], 201, &plan, 0.05, &vec![false; 201])
+        .err()
+        .unwrap();
     assert_eq!(e.kod(), "DEGISKEN_SAYISI_COK_FAZLA");
     assert!(matches!(
         e,
@@ -244,7 +282,9 @@ fn degisken_sayisi_siniri() {
     let aydin = e.ayrinti();
     assert!(aydin.contains("birleştir"), "{aydin}");
     // K = 200: bu hata verilmez (veri boş olduğundan başka bir hata beklenir).
-    let e2 = Kriter::kur(vec![], 200, &plan, 0.05).err().unwrap();
+    let e2 = Kriter::kur(vec![], 200, &plan, 0.05, &[false; 200])
+        .err()
+        .unwrap();
     assert_ne!(e2.kod(), "DEGISKEN_SAYISI_COK_FAZLA");
 }
 
@@ -278,7 +318,7 @@ fn degisken_yoksa_r_sifir() {
 fn esik_p_a_yuzdeligi() {
     let plan = plan_kur(&[(20, 5, 5)]);
     let veri = rastgele(20, 3, 17);
-    let (_, oz, _) = Kriter::kur(veri.clone(), 3, &plan, 0.01).unwrap();
+    let (_, oz, _) = Kriter::kur(veri.clone(), 3, &plan, 0.01, &[false; 3]).unwrap();
     assert_eq!(oz.r, 3);
     assert_eq!(oz.p_a, 0.01);
     assert_eq!(
@@ -291,12 +331,16 @@ fn esik_p_a_yuzdeligi() {
 fn matris_sinirini_asarsa_hata() {
     // N = 50.001, K = 200: N·K = 10.000.200 > 10.000.000; veri boş, MATRIS_COK_BUYUK IC_HATA'dan önce gelir.
     let plan = plan_kur(&[(50_001, 3, 3)]);
-    let e = Kriter::kur(vec![], 200, &plan, 0.05).err().unwrap();
+    let e = Kriter::kur(vec![], 200, &plan, 0.05, &[false; 200])
+        .err()
+        .unwrap();
     assert_eq!(e.kod(), "MATRIS_COK_BUYUK");
     assert!(matches!(e, CoreError::MatrisCokBuyuk { n: 50_001, k: 200 }));
     // Tam sınırda (N·K = 10.000.000) hata değil; veri boş olduğundan IC_HATA.
     let plan2 = plan_kur(&[(50_000, 3, 3)]);
-    let e2 = Kriter::kur(vec![], 200, &plan2, 0.05).err().unwrap();
+    let e2 = Kriter::kur(vec![], 200, &plan2, 0.05, &[false; 200])
+        .err()
+        .unwrap();
     assert_eq!(e2.kod(), "IC_HATA");
 }
 
@@ -304,12 +348,14 @@ fn matris_sinirini_asarsa_hata() {
 fn gecersiz_tabaka_plani_ic_hata() {
     let mut bos = plan_kur(&[(10, 3, 3), (10, 3, 3)]);
     bos.tabakalar[1].uyeler.clear();
-    let e = Kriter::kur(vec![0.0; 10], 1, &bos, 0.05).err().unwrap();
+    let e = Kriter::kur(vec![0.0; 10], 1, &bos, 0.05, &[false])
+        .err()
+        .unwrap();
     assert_eq!(e.kod(), "IC_HATA");
 
     let mut tasan = plan_kur(&[(10, 3, 3)]);
     tasan.tabakalar[0].n_c = 8; // 3 + 8 > 10
-    let e = Kriter::kur(rastgele(10, 1, 3), 1, &tasan, 0.05)
+    let e = Kriter::kur(rastgele(10, 1, 3), 1, &tasan, 0.05, &[false])
         .err()
         .unwrap();
     assert_eq!(e.kod(), "IC_HATA");
@@ -319,6 +365,6 @@ fn gecersiz_tabaka_plani_ic_hata() {
 fn into_veri_ayni_veriyi_geri_verir() {
     let plan = plan_kur(&[(12, 3, 3)]);
     let veri = rastgele(12, 2, 5);
-    let (kr, _, _) = Kriter::kur(veri.clone(), 2, &plan, 0.05).unwrap();
+    let (kr, _, _) = Kriter::kur(veri.clone(), 2, &plan, 0.05, &[false; 2]).unwrap();
     assert_eq!(kr.into_veri(), veri);
 }

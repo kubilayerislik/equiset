@@ -94,6 +94,19 @@ fn birlesik_bolgeler<RS: std::io::Read + std::io::Seek>(
     }
 }
 
+/// Birleştirilmiş bölgeyi aralığın (mutlak, dahil) sınırlarına kırpar; kesişmiyorsa `None`.
+fn bolgeyi_kirp(
+    bolge: &Dimensions,
+    baslangic: (u32, u32),
+    bitis: (u32, u32),
+) -> Option<((u32, u32), (u32, u32))> {
+    let r0 = bolge.start.0.max(baslangic.0);
+    let c0 = bolge.start.1.max(baslangic.1);
+    let r1 = bolge.end.0.min(bitis.0);
+    let c1 = bolge.end.1.min(bitis.1);
+    (r0 <= r1 && c0 <= c1).then_some(((r0, c0), (r1, c1)))
+}
+
 /// Sayfayı ayrıştırır; `header_row` 1 tabanlı Excel satırıdır.
 pub fn parse_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<ParsedSheet, CoreError> {
     if bytes.is_empty() {
@@ -150,14 +163,14 @@ pub fn parse_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<ParsedS
         else {
             continue;
         };
-        // Bölgeyi aralığın sınırlarına kırp; kesişmiyorsa atla.
-        let r_son = b.end.0.min(bitis.0);
-        let c_son = b.end.1.min(bitis.1);
-        for mr in b.start.0.max(baslangic.0)..=r_son {
+        let Some(((r0, c0), (r1, c1))) = bolgeyi_kirp(b, baslangic, bitis) else {
+            continue;
+        };
+        for mr in r0..=r1 {
             let Some(satir) = izgara.get_mut((mr - baslangic.0) as usize) else {
                 continue;
             };
-            for mc in b.start.1.max(baslangic.1)..=c_son {
+            for mc in c0..=c1 {
                 if let Some(h) = satir.get_mut((mc - baslangic.1) as usize) {
                     *h = deger.clone();
                 }
@@ -239,4 +252,30 @@ pub fn parse_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<ParsedS
         rows: satirlar,
         warnings: uyarilar,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kirpma_dev_bolgeyi_araliga_indirir() {
+        // A1:XFD1048576, küçük aralık C3:E5 (mutlak 0 tabanlı).
+        let b = Dimensions::new((0, 0), (1_048_575, 16_383));
+        assert_eq!(bolgeyi_kirp(&b, (2, 2), (4, 4)), Some(((2, 2), (4, 4))));
+    }
+
+    #[test]
+    fn kirpma_disarida_none() {
+        let b = Dimensions::new((10, 0), (20, 3));
+        assert_eq!(bolgeyi_kirp(&b, (2, 2), (4, 4)), None);
+        let b = Dimensions::new((2, 10), (4, 12));
+        assert_eq!(bolgeyi_kirp(&b, (2, 2), (4, 4)), None);
+    }
+
+    #[test]
+    fn kirpma_kismi_kesisim() {
+        let b = Dimensions::new((3, 0), (9, 3));
+        assert_eq!(bolgeyi_kirp(&b, (2, 2), (6, 6)), Some(((3, 2), (6, 3))));
+    }
 }

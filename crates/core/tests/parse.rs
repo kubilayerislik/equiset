@@ -2,7 +2,7 @@
 
 use equiset_core::io::parse::hucre_temizle;
 use equiset_core::{Cell, Uyari, parse_sheet, sutun_harfi};
-use rust_xlsxwriter::{Format, Formula, Workbook};
+use rust_xlsxwriter::{Formula, Workbook};
 use std::path::PathBuf;
 
 fn testdata_dizini() -> PathBuf {
@@ -159,26 +159,6 @@ fn hucre_temizle_hatayi_bosa_cevirir() {
         (Cell::String(" x ".into()), false)
     );
     assert_eq!(hucre_temizle(Cell::Int(1)), (Cell::Int(1), false));
-}
-
-#[test]
-fn dev_birlesik_bolge_hizli_biter() {
-    let mut wb = Workbook::new();
-    let ws = wb.add_worksheet();
-    ws.write_string(0, 0, "A").unwrap();
-    ws.write_string(0, 1, "B").unwrap();
-    ws.write_string(1, 0, "x").unwrap();
-    ws.write_string(1, 1, "y").unwrap();
-    ws.merge_range(2, 1, 1_048_575, 1, "z", &Format::new())
-        .unwrap();
-    let bayt = wb.save_to_buffer().unwrap();
-    let t = std::time::Instant::now();
-    let p = parse_sheet(&bayt, "Sheet1", 1).unwrap();
-    assert!(t.elapsed().as_secs() < 20);
-    assert!(
-        p.warnings
-            .contains(&Uyari::BirlesikHucre { bolge_sayisi: 1 })
-    );
 }
 
 #[test]

@@ -6,6 +6,7 @@
 use rand_chacha::ChaCha20Rng;
 use serde::{Deserialize, Serialize};
 
+use crate::balance::{BalanceReport, denge_raporu};
 use crate::config::{AllocationConfig, Role};
 use crate::encode::{EncodedColumn, EncodedMatrix, encode};
 use crate::error::CoreError;
@@ -53,6 +54,8 @@ pub struct AllocationResult {
     /// Girdi dosyası baytlarının SHA-256'sı (hex, küçük harf).
     pub girdi_sha256: String,
     pub veri_ozetleri: VeriOzetleri,
+    /// Denge raporu (yalnızca Deney ve Kontrol).
+    pub rapor: BalanceReport,
 }
 
 /// Adım adım çalışan atayıcı.
@@ -184,7 +187,7 @@ impl Allocator {
         let atama = self.atama.ok_or(CoreError::KabulYok)?;
         let mut kodlama = self.kodlama;
         kodlama.data = self.kriter.into_veri();
-        Ok(AllocationResult {
+        let mut sonuc = AllocationResult {
             config: self.config,
             kodlama,
             plan: self.plan,
@@ -194,7 +197,10 @@ impl Allocator {
             sayfa: self.sayfa,
             girdi_sha256: self.girdi_sha256,
             veri_ozetleri: self.veri_ozetleri,
-        })
+            rapor: BalanceReport::bos(),
+        };
+        sonuc.rapor = denge_raporu(&sonuc)?;
+        Ok(sonuc)
     }
 
     /// Bir çekim yapar (dizileri bir önceki çekimin sırasından sürdürür) ve M'yi döner.

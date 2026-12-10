@@ -1,5 +1,6 @@
 //! Equiset çekirdeği: saf Rust, ağ ve dosya erişimi yok.
 
+pub mod balance;
 pub mod cell;
 pub mod config;
 pub mod encode;
@@ -16,6 +17,10 @@ pub mod strata;
 pub mod tohum;
 pub mod uyari;
 
+pub use balance::{
+    BalanceReport, GenelSatir, Ozet, PERMUTASYON_SAYISI, RaporSatiri, SMD_ESIGI, SatirTuru,
+    TestSonucu, TestTuru, denge_raporu, smd_isaretli,
+};
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
 pub use config::{
     AcceptanceProb, AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role,

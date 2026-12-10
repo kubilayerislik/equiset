@@ -36,7 +36,8 @@ pub struct ColumnSchema {
 const KIMLIK_SOZCUKLERI: [&str; 5] = ["kimlik", "id", "no", "numara", "sicil"];
 
 fn baslik_kimlik_mi(baslik: &str) -> bool {
-    let kucuk = baslik.to_lowercase();
+    // 'İ' küçültülünce birleştirici nokta (U+0307) kalmasın; 'I' → 'i' (ID eşleşir).
+    let kucuk = baslik.replace('İ', "i").to_lowercase();
     kucuk
         .split(|c: char| !c.is_alphanumeric())
         .any(|w| KIMLIK_SOZCUKLERI.contains(&w))

@@ -159,6 +159,27 @@ mod tests {
     }
 
     #[test]
+    fn hata_kodlari_sabit() {
+        let beklenen = [
+            "OKUNAMADI",
+            "BOS_DOSYA",
+            "YAZILAMADI",
+            "SAYFA_YOK",
+            "BASLIK_SATIRI_GECERSIZ",
+            "SUTUN_YAPILANDIRMASI_UYUMSUZ",
+            "BIRDEN_FAZLA_KIMLIK",
+            "GRUP_BUYUKLUGU_ASIMI",
+            "GRUP_COK_KUCUK",
+            "AZAMI_CEKIM_ASILDI",
+            "KABUL_YOK",
+            "GECERSIZ_YAPILANDIRMA",
+            "IC_HATA",
+        ];
+        let gercek: Vec<&str> = ornek_hatalar().iter().map(|e| e.kod()).collect();
+        assert_eq!(gercek, beklenen);
+    }
+
+    #[test]
     fn ayrinti_yapilandirilmis() {
         assert_eq!(
             CoreError::SayfaYok {

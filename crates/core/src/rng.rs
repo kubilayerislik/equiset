@@ -80,6 +80,28 @@ mod tests {
     }
 
     #[test]
+    fn akis_1_ve_2_sabit() {
+        let mut e = uretec(0x0123_4567_89AB_CDEF, Akis::EsitlikBozma);
+        assert_eq!(
+            [e.next_u64(), e.next_u64(), e.next_u64()],
+            [
+                8225329149863805184,
+                7189436246118055640,
+                6812644028319682225
+            ]
+        );
+        let mut p = uretec(0x0123_4567_89AB_CDEF, Akis::Permutasyon);
+        assert_eq!(
+            [p.next_u64(), p.next_u64(), p.next_u64()],
+            [
+                421217942479609032,
+                17093601624459859231,
+                1640574459694061966
+            ]
+        );
+    }
+
+    #[test]
     fn aralikli_sabit_dizi() {
         let mut r = uretec(7, Akis::Cekim);
         let v: Vec<u64> = (0..8).map(|_| aralikli(&mut r, 10)).collect();

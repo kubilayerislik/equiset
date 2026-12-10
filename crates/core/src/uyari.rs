@@ -155,6 +155,28 @@ mod tests {
     }
 
     #[test]
+    fn uyari_kodlari_sabit() {
+        let beklenen = [
+            "YINELENEN_KIMLIK",
+            "SABIT_SUTUN",
+            "BOS_SUTUN",
+            "COK_DUZEYLI",
+            "NADIR_DUZEY",
+            "BIRLESIK_HUCRE",
+            "HATALI_HUCRE",
+            "BOS_SATIR",
+            "YINELENEN_BASLIK",
+            "SAYI_OLMAYAN_DEGER",
+            "EKSIK_NEDENIYLE_DISARIDA",
+            "TABAKA_BIRLESTIRILDI",
+            "TABAKALAMA_KAPALI",
+            "OLCUT_YOK",
+        ];
+        let gercek: Vec<&str> = ornek_uyarilar().iter().map(|u| u.kod()).collect();
+        assert_eq!(gercek, beklenen);
+    }
+
+    #[test]
     fn uyari_kod_serde_etiketiyle_ayni() {
         for u in ornek_uyarilar() {
             let v = serde_json::to_value(&u).unwrap();

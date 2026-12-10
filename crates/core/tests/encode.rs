@@ -396,3 +396,71 @@ fn duzeyler_yalniz_uygun_kisilerden() {
     );
     assert_eq!(m.k, 2);
 }
+
+fn kategorik_sayfa(satirlar: &[(Option<f64>, &str)]) -> ParsedSheet {
+    use equiset_core::ParsedRow;
+    ParsedSheet {
+        headers: vec!["Kimlik".into(), "X".into(), "G".into()],
+        rows: satirlar
+            .iter()
+            .enumerate()
+            .map(|(i, (x, g))| ParsedRow {
+                excel_row: i as u32 + 2,
+                cells: vec![
+                    Cell::String(format!("K{i}")),
+                    x.map_or(Cell::Empty, Cell::Float),
+                    Cell::String((*g).into()),
+                ],
+            })
+            .collect(),
+        warnings: vec![],
+    }
+}
+
+#[test]
+fn birlestirme_dislanan_satirdaki_nadir_duzey() {
+    let p = kategorik_sayfa(&[
+        (None, "Ada"),
+        (Some(1.0), "Merkez"),
+        (Some(2.0), "Merkez"),
+        (Some(3.0), "Kuzey"),
+        (Some(4.0), "Kuzey"),
+        (Some(5.0), "Kuzey"),
+    ]);
+    let mut c = yapilandirma(&p, &[Id, Numeric, Categorical], ExcludeRows, 2, 2);
+    c.columns[2].merges = vec![LevelMerge {
+        from: vec!["Ada".into(), "Merkez".into()],
+        to: "Diğer".into(),
+    }];
+    let (m, _) = encode(&p, &c).unwrap();
+    assert_eq!(m.excluded, [0]);
+    let g = m.variables.iter().find(|v| v.header == "G").unwrap();
+    assert_eq!(g.levels, ["Kuzey", "Diğer"]);
+    assert!(!g.levels.iter().any(|l| l == "Ada"));
+
+    // Hiçbir satırda olmayan değer yine hatadır.
+    c.columns[2].merges = vec![LevelMerge {
+        from: vec!["Yok".into()],
+        to: "Diğer".into(),
+    }];
+    assert!(matches!(
+        encode(&p, &c),
+        Err(CoreError::GecersizYapilandirma(_))
+    ));
+}
+
+#[test]
+fn eksik_tabaka_degeri_eksik_duzeyine_gider() {
+    let p = kategorik_sayfa(&[
+        (Some(1.0), "a"),
+        (Some(2.0), "b"),
+        (Some(3.0), ""),
+        (Some(4.0), "a"),
+        (Some(5.0), "b"),
+    ]);
+    let c = yapilandirma(&p, &[Id, Numeric, Stratum], MeanIndicator, 2, 2);
+    let (m, _) = encode(&p, &c).unwrap();
+    let v = m.variables.iter().find(|v| v.header == "G").unwrap();
+    let eksik = v.levels.iter().position(|l| l == "Eksik").unwrap() as u32;
+    assert_eq!(m.strata_keys[2], [eksik]);
+}

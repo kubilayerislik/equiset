@@ -181,3 +181,35 @@ reason = "platforma bağlı sonuç; libm kullanın (tasarım §5.1-3)"
 [[disallowed-methods]]
 path = "f32::mul_add"
 reason = "platforma bağlı sonuç; libm kullanın (tasarım §5.1-3)"
+
+[[disallowed-methods]]
+path = "f64::asinh"
+reason = "platforma bağlı sonuç; libm kullanın (tasarım §5.1-3)"
+
+[[disallowed-methods]]
+path = "f32::asinh"
+reason = "platforma bağlı sonuç; libm kullanın (tasarım §5.1-3)"
+
+[[disallowed-methods]]
+path = "f64::acosh"
+reason = "platforma bağlı sonuç; libm kullanın (tasarım §5.1-3)"
+
+[[disallowed-methods]]
+path = "f32::acosh"
+reason = "platforma bağlı sonuç; libm kullanın (tasarım §5.1-3)"
+
+[[disallowed-methods]]
+path = "f64::atanh"
+reason = "platforma bağlı sonuç; libm kullanın (tasarım §5.1-3)"
+
+[[disallowed-methods]]
+path = "f32::atanh"
+reason = "platforma bağlı sonuç; libm kullanın (tasarım §5.1-3)"
+
+[[disallowed-methods]]
+path = "f64::sin_cos"
+reason = "platforma bağlı sonuç; libm kullanın (tasarım §5.1-3)"
+
+[[disallowed-methods]]
+path = "f32::sin_cos"
+reason = "platforma bağlı sonuç; libm kullanın (tasarım §5.1-3)"

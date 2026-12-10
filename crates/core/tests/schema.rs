@@ -157,3 +157,31 @@ fn eksik_ve_nadir_duzey_bilgisi() {
             .any(|u| matches!(u, Uyari::NadirDuzey { sutun, .. } if sutun == "Bölge"))
     );
 }
+
+#[test]
+fn buyuk_harf_turkce_kimlik_basliklari() {
+    use equiset_core::{Cell, ParsedRow, ParsedSheet, suggest};
+    for (baslik, id_olmali) in [
+        ("KİMLİK", true),
+        ("SİCİL", true),
+        ("TC KİMLİK NO", true),
+        ("ID", true),
+        ("YAŞ", false),
+    ] {
+        let p = ParsedSheet {
+            headers: vec!["Yaş".into(), baslik.into()],
+            rows: (0..4u32)
+                .map(|i| ParsedRow {
+                    excel_row: i + 2,
+                    cells: vec![
+                        Cell::Float(20.5 + f64::from(i % 2)),
+                        Cell::String(format!("K{i}")),
+                    ],
+                })
+                .collect(),
+            warnings: vec![],
+        };
+        let s = suggest(&p);
+        assert_eq!(s.columns[1].suggested == Role::Id, id_olmali, "{baslik}");
+    }
+}

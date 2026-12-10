@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::levels::{build_levels, level_key};
-use crate::config::{AllocationConfig, MissingMethod, Role};
+use crate::config::{AllocationConfig, LevelMerge, MissingMethod, Role};
 use crate::error::CoreError;
 use crate::io::ParsedSheet;
 use crate::schema::{Value, interpret};
@@ -248,7 +248,29 @@ pub fn encode(
             }
             RawColumn::Categorical(col) => {
                 let keys: Vec<Option<String>> = persons.iter().map(|&p| col[p].clone()).collect();
-                let table = build_levels(&keys, &spec.merges, !exclude)?;
+                // Birleştirmelerin `from` değerleri tüm satırlarda aranır; yalnızca
+                // uygun kişilerde bulunanlar `build_levels`e geçirilir.
+                let mut merges: Vec<LevelMerge> = Vec::with_capacity(spec.merges.len());
+                for m in &spec.merges {
+                    let mut from = Vec::with_capacity(m.from.len());
+                    for f in &m.from {
+                        if !col.iter().any(|k| k.as_deref() == Some(f.as_str())) {
+                            return Err(CoreError::GecersizYapilandirma(format!(
+                                "Birleştirilecek düzey veride yok: {f}"
+                            )));
+                        }
+                        if keys.iter().any(|k| k.as_deref() == Some(f.as_str())) {
+                            from.push(f.clone());
+                        }
+                    }
+                    if !from.is_empty() {
+                        merges.push(LevelMerge {
+                            from,
+                            to: m.to.clone(),
+                        });
+                    }
+                }
+                let table = build_levels(&keys, &merges, !exclude)?;
                 let mut block = Vec::new();
                 for (j, level) in table.order.iter().enumerate().skip(1) {
                     columns.push(EncodedColumn::Dummy {
@@ -267,7 +289,10 @@ pub fn encode(
                     strata_columns.push(source);
                     for (i, a) in table.assignment.iter().enumerate() {
                         // Eksik düzey varsa atanmıştır; ExcludeRows'ta eksik kalmaz.
-                        strata_keys[i].push(a.unwrap_or(0));
+                        let a = a.ok_or_else(|| {
+                            CoreError::IcHata("Tabaka değeri atanmamış kişi".to_string())
+                        })?;
+                        strata_keys[i].push(a);
                     }
                 }
                 var.levels = table.order;

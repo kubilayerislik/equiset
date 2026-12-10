@@ -19,7 +19,7 @@ pub fn beklenen_basliklar() -> Vec<(&'static str, Vec<&'static str>)> {
         .collect()
 }
 
-/// `hedef` dizinine 11 xlsx dosyasını ve `README.md`'yi yazar.
+/// `hedef` dizinine 13 xlsx dosyasını ve `README.md`'yi yazar.
 /// Üretilen xlsx yollarını ad sırasıyla döner.
 pub fn uret(hedef: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
     std::fs::create_dir_all(hedef)?;

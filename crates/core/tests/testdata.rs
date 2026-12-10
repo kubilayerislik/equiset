@@ -44,7 +44,7 @@ fn ornek_kucuk_basliklar() {
 #[test]
 fn tum_testdata_okunur() {
     let dosyalar = xlsx_dosyalari();
-    assert_eq!(dosyalar.len(), 11);
+    assert_eq!(dosyalar.len(), 13);
     for f in dosyalar {
         inspect(&std::fs::read(&f).unwrap()).unwrap();
     }
@@ -206,4 +206,15 @@ fn aralik_disi_tarih_hata() {
     };
     let e = export(&w, &m).unwrap_err();
     assert_eq!(e.kod(), "YAZILAMADI");
+}
+
+#[test]
+fn eksik_veri_ham_hucreler() {
+    let w = inspect(&oku("eksik-veri.xlsx")).unwrap();
+    let s = &w.sheets[0];
+    assert_eq!((s.rows, s.cols), (41, 7));
+    assert_eq!(s.preview[5][1], Cell::Empty); // i = 5, Yaş boş
+    assert!(matches!(s.preview[1][5], Cell::DateTime(_))); // tarih
+    assert!(matches!(s.preview[1][6], Cell::Bool(_))); // mantıksal
+    assert_eq!(s.preview[1][4], Cell::String("Merkez".into()));
 }

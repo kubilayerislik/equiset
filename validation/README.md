@@ -37,5 +37,12 @@ betiklerin SHA-256 özetleridir; Rust testi bunları diskle karşılaştırır v
 - `ortak.R`: CSV/JSON yardımcıları ve ölçüt (tasarım §5.6 kurallarıyla).
 - `kriter.R`, `matematik.R`: JSON üretir (`[çıktı_dizini]` verilebilir). `kriter.R` 1e-9 senaryolarında
   özdeğer boşluğu koşulunu (`bosluk_tamam`) da yazar.
-- `karsilastir.R`: depodaki JSON'u yeni üretilenle karşılaştırır (özetler birebir, değerler göreli `1e-12`);
-  fark varsa çıkış kodu 1.
+- `karsilastir.R`: depodaki JSON'u yeni üretilenle karşılaştırır (özetler birebir); değerler anahtara göre
+  toleranslıdır (platformlar arası son bit farkı için, ör. macOS ↔ Linux):
+  `*.bosluk_oran_sifir` (gürültü düzeyinde atılan özdeğer oranı) eski ve yeni ikisi de `≤ 1e-12` ise geçer;
+  `kotu_kosullu.*` göreli `1e-6` (Rust testindeki senaryo toleransı); diğer her şey göreli `1e-12`
+  (y = 0 ise x = 0). Anahtar kümesi farklıysa yalnız eskide/yalnız yenide olan anahtarlar yazdırılır.
+  Fark varsa çıkış kodu 1.
+- `matematik.R` ızgara argümanları platformdan bağımsız olmalıdır (anahtar argüman metninden kurulur):
+  `qchisq`/`qt`/`which.min` ile hesaplanan noktalar, `beklenen/matematik.json` anahtarlarından alınan sabitlerle
+  dondurulmuştur; yeni nokta eklerken de değeri sabit olarak yazın.

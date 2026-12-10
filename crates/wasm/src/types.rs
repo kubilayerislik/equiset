@@ -86,7 +86,7 @@ impl From<&equiset_core::CoreError> for WasmHata {
     fn from(e: &equiset_core::CoreError) -> Self {
         WasmHata {
             kod: e.kod().into(),
-            ayrinti: e.ayrinti().into(),
+            ayrinti: e.ayrinti(),
         }
     }
 }

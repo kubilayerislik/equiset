@@ -12,6 +12,36 @@ pub enum CoreError {
     /// Çıktı dosyası yazılamadı.
     #[error("dosya yazılamadı: {0}")]
     Yazilamadi(String),
+    /// İstenen sayfa çalışma kitabında yok.
+    #[error("sayfa bulunamadı: {sayfa}")]
+    SayfaYok { sayfa: String },
+    /// Başlık satırı sayfa sınırları dışında.
+    #[error("başlık satırı geçersiz: {satir} (son satır {son_satir})")]
+    BaslikSatiriGecersiz { satir: u32, son_satir: u32 },
+    /// Sütun yapılandırması sayfayla uyumsuz.
+    #[error("sütun yapılandırması sayfayla uyumsuz: {ayrinti}")]
+    SutunYapilandirmasiUyumsuz { ayrinti: String },
+    /// Birden fazla kimlik sütunu seçildi.
+    #[error("birden fazla kimlik sütunu: {}", sutunlar.join(", "))]
+    BirdenFazlaKimlik { sutunlar: Vec<String> },
+    /// Grup büyüklükleri toplamı katılımcı sayısını aşıyor.
+    #[error("grup büyüklükleri katılımcı sayısını aşıyor: {n_t} + {n_c} > {n}")]
+    GrupBuyukluguAsimi { n_t: u32, n_c: u32, n: u32 },
+    /// Gruplardan biri çok küçük.
+    #[error("grup çok küçük: {n_t} / {n_c}")]
+    GrupCokKucuk { n_t: u32, n_c: u32 },
+    /// Azami çekim sayısına ulaşıldı, kabul edilen atama bulunamadı.
+    #[error("azami çekim sayısı aşıldı: {cekim}")]
+    AzamiCekimAsildi { cekim: u64 },
+    /// Hiçbir atama kabul edilmedi.
+    #[error("kabul edilen atama yok")]
+    KabulYok,
+    /// Yapılandırma geçersiz.
+    #[error("geçersiz yapılandırma: {0}")]
+    GecersizYapilandirma(String),
+    /// Beklenmeyen iç hata.
+    #[error("iç hata: {0}")]
+    IcHata(String),
 }
 
 impl CoreError {
@@ -21,16 +51,123 @@ impl CoreError {
             CoreError::Okunamadi(_) => "OKUNAMADI",
             CoreError::BosDosya => "BOS_DOSYA",
             CoreError::Yazilamadi(_) => "YAZILAMADI",
+            CoreError::SayfaYok { .. } => "SAYFA_YOK",
+            CoreError::BaslikSatiriGecersiz { .. } => "BASLIK_SATIRI_GECERSIZ",
+            CoreError::SutunYapilandirmasiUyumsuz { .. } => "SUTUN_YAPILANDIRMASI_UYUMSUZ",
+            CoreError::BirdenFazlaKimlik { .. } => "BIRDEN_FAZLA_KIMLIK",
+            CoreError::GrupBuyukluguAsimi { .. } => "GRUP_BUYUKLUGU_ASIMI",
+            CoreError::GrupCokKucuk { .. } => "GRUP_COK_KUCUK",
+            CoreError::AzamiCekimAsildi { .. } => "AZAMI_CEKIM_ASILDI",
+            CoreError::KabulYok => "KABUL_YOK",
+            CoreError::GecersizYapilandirma(_) => "GECERSIZ_YAPILANDIRMA",
+            CoreError::IcHata(_) => "IC_HATA",
         }
     }
 
-    /// Alttaki ayrıntı (ör. calamine iletisi); ayrıntısı olmayan varyantta boş.
+    /// Alttaki ayrıntı (ör. calamine iletisi) ya da yapılandırılmış alanların
+    /// kısa dökümü; ayrıntısı olmayan varyantta boş.
     /// Arayüz kodu kendi Türkçe başlığıyla birlikte gösterdiği için `Display`
     /// önekini ("dosya okunamadı: ") içermez; böylece metin yinelenmez.
-    pub fn ayrinti(&self) -> &str {
+    pub fn ayrinti(&self) -> String {
         match self {
-            CoreError::Okunamadi(m) | CoreError::Yazilamadi(m) => m,
-            CoreError::BosDosya => "",
+            CoreError::Okunamadi(m)
+            | CoreError::Yazilamadi(m)
+            | CoreError::GecersizYapilandirma(m)
+            | CoreError::IcHata(m) => m.clone(),
+            CoreError::BosDosya | CoreError::KabulYok => String::new(),
+            CoreError::SayfaYok { sayfa } => format!("sayfa: {sayfa}"),
+            CoreError::BaslikSatiriGecersiz { satir, son_satir } => {
+                format!("satır: {satir}, son satır: {son_satir}")
+            }
+            CoreError::SutunYapilandirmasiUyumsuz { ayrinti } => ayrinti.clone(),
+            CoreError::BirdenFazlaKimlik { sutunlar } => {
+                format!("sütunlar: {}", sutunlar.join(", "))
+            }
+            CoreError::GrupBuyukluguAsimi { n_t, n_c, n } => {
+                format!("n_t: {n_t}, n_c: {n_c}, n: {n}")
+            }
+            CoreError::GrupCokKucuk { n_t, n_c } => format!("n_t: {n_t}, n_c: {n_c}"),
+            CoreError::AzamiCekimAsildi { cekim } => format!("çekim: {cekim}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ornek_hatalar() -> Vec<CoreError> {
+        let s = || "x".to_string();
+        let ornekler = vec![
+            CoreError::Okunamadi(s()),
+            CoreError::BosDosya,
+            CoreError::Yazilamadi(s()),
+            CoreError::SayfaYok { sayfa: s() },
+            CoreError::BaslikSatiriGecersiz {
+                satir: 5,
+                son_satir: 3,
+            },
+            CoreError::SutunYapilandirmasiUyumsuz { ayrinti: s() },
+            CoreError::BirdenFazlaKimlik {
+                sutunlar: vec![s()],
+            },
+            CoreError::GrupBuyukluguAsimi {
+                n_t: 1,
+                n_c: 2,
+                n: 2,
+            },
+            CoreError::GrupCokKucuk { n_t: 1, n_c: 1 },
+            CoreError::AzamiCekimAsildi { cekim: 10 },
+            CoreError::KabulYok,
+            CoreError::GecersizYapilandirma(s()),
+            CoreError::IcHata(s()),
+        ];
+        // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
+        for e in &ornekler {
+            match e {
+                CoreError::Okunamadi(_)
+                | CoreError::BosDosya
+                | CoreError::Yazilamadi(_)
+                | CoreError::SayfaYok { .. }
+                | CoreError::BaslikSatiriGecersiz { .. }
+                | CoreError::SutunYapilandirmasiUyumsuz { .. }
+                | CoreError::BirdenFazlaKimlik { .. }
+                | CoreError::GrupBuyukluguAsimi { .. }
+                | CoreError::GrupCokKucuk { .. }
+                | CoreError::AzamiCekimAsildi { .. }
+                | CoreError::KabulYok
+                | CoreError::GecersizYapilandirma(_)
+                | CoreError::IcHata(_) => {}
+            }
+        }
+        assert_eq!(ornekler.len(), 13);
+        ornekler
+    }
+
+    #[test]
+    fn hata_kodlari_benzersiz_ve_buyuk_harf() {
+        let kodlar: Vec<&str> = ornek_hatalar().iter().map(|e| e.kod()).collect();
+        let mut tekil = kodlar.clone();
+        tekil.sort();
+        tekil.dedup();
+        assert_eq!(tekil.len(), kodlar.len());
+        assert!(
+            kodlar
+                .iter()
+                .all(|k| k.chars().all(|c| c.is_ascii_uppercase() || c == '_'))
+        );
+    }
+
+    #[test]
+    fn ayrinti_yapilandirilmis() {
+        assert_eq!(
+            CoreError::SayfaYok {
+                sayfa: "Veri2".into()
+            }
+            .ayrinti(),
+            "sayfa: Veri2"
+        );
+        assert_eq!(CoreError::BosDosya.ayrinti(), "");
+        assert_eq!(CoreError::Okunamadi("ham".into()).ayrinti(), "ham");
     }
 }

@@ -133,6 +133,7 @@ dependencies = [
  "rand_chacha",
  "rust_xlsxwriter",
  "serde",
+ "serde_json",
  "thiserror",
 ]
 

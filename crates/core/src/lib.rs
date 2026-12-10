@@ -1,13 +1,20 @@
 //! Equiset çekirdeği: saf Rust, ağ ve dosya erişimi yok.
 
 pub mod cell;
+pub mod config;
 pub mod error;
 pub mod io;
 mod rng;
+pub mod uyari;
 
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
+pub use config::{
+    AcceptanceProb, AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, Role,
+    VARSAYILAN_ETIKETLER,
+};
 pub use error::CoreError;
 pub use io::{ExportMeta, PREVIEW_ROWS, SHEET_PARAMS, SHEET_PREVIEW, export, inspect};
+pub use uyari::{Uyari, YinelenenDeger};
 
 /// Çekirdek sürümü (Cargo paket sürümü).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

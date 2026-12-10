@@ -124,7 +124,8 @@ AllocationConfig {
   seed: u64,
   created_at_unix_ms: i64,
 }
-
+ColumnSpec { index: u32, header: String, role: Role, merges: Vec<LevelMerge>, ondalik_ayirici: OndalikAyirici }
+OndalikAyirici = Otomatik | Nokta | Virgul   // serde "otomatik" | "nokta" | "virgul"; alan yoksa otomatik (proje sahibinin kararı, 10 Aralık 2026)
 Role = Id | Numeric | Categorical | Stratum | Unused
 LevelMerge { from: Vec<String>, to: String }   // ör. nadir düzeyler → "Diğer"
 ```

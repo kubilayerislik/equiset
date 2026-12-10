@@ -3,6 +3,7 @@
 pub mod cell;
 pub mod error;
 pub mod io;
+mod rng;
 
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
 pub use error::CoreError;

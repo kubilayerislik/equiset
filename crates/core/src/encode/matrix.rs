@@ -43,7 +43,7 @@ pub struct EncodedMatrix {
     pub person_rows: Vec<u32>,
     /// `excluded` ile aynı sırada Excel satır numaraları.
     pub excluded_rows: Vec<u32>,
-    pub k: usize,
+    pub k: u32,
     /// `persons.len() × k`, satır öncelikli.
     pub data: Vec<f64>,
     pub columns: Vec<EncodedColumn>,
@@ -380,6 +380,8 @@ pub fn encode(
     }
 
     let k = columns.len();
+    let k_u32 =
+        u32::try_from(k).map_err(|_| CoreError::IcHata("kodlama: sütun sayısı taştı".into()))?;
     let mut data = vec![0.0_f64; n * k];
     let mut c = 0;
     for block in &blocks {
@@ -409,7 +411,7 @@ pub fn encode(
             excluded: excluded_u32,
             person_rows,
             excluded_rows,
-            k,
+            k: k_u32,
             data,
             columns,
             variables,

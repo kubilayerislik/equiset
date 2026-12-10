@@ -116,7 +116,7 @@ fn kukla_satir_toplami_birden_kucuk_esit() {
         let ref_dugumu = &v.levels[0];
         let mut referans_sayisi = 0;
         for (i, &satir) in m.persons.iter().enumerate() {
-            let toplam: f64 = sutunlar.iter().map(|&j| m.data[i * m.k + j]).sum();
+            let toplam: f64 = sutunlar.iter().map(|&j| m.data[i * m.k as usize + j]).sum();
             assert!(toplam == 0.0 || toplam == 1.0);
             let hucre = interpret(&p.rows[satir as usize].cells[v.source as usize]);
             let anahtar = equiset_core::level_key(&hucre).unwrap();
@@ -157,8 +157,8 @@ fn ortalama_ve_gosterge() {
         m.columns[1],
         EncodedColumn::MissingIndicator { source: 1 }
     ));
-    assert_eq!(m.data[4 * m.k], ort);
-    assert_eq!(m.data[4 * m.k + 1], 1.0);
+    assert_eq!(m.data[4 * m.k as usize], ort);
+    assert_eq!(m.data[4 * m.k as usize + 1], 1.0);
     let cins = m.variables.iter().find(|v| v.header == "Cinsiyet").unwrap();
     assert_eq!(cins.levels.last().unwrap(), "Eksik");
 }
@@ -504,7 +504,9 @@ mod ondalik {
     }
 
     fn sayisal_sutun(m: &equiset_core::EncodedMatrix) -> Vec<f64> {
-        (0..m.persons.len()).map(|i| m.data[i * m.k]).collect()
+        (0..m.persons.len())
+            .map(|i| m.data[i * m.k as usize])
+            .collect()
     }
 
     fn maas_sayfasi() -> ParsedSheet {

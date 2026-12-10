@@ -94,9 +94,10 @@ impl Allocator {
                     .any(|v| v.source == kaynak && v.role == Role::Stratum)
             })
             .collect();
-        let (kriter, ozet, u3) = Kriter::kur(veri, kodlama.k, &plan, config.p_a.value(), &maske)?;
+        let (kriter, ozet, u3) =
+            Kriter::kur(veri, kodlama.k as usize, &plan, config.p_a.value(), &maske)?;
         uyarilar.extend(u3);
-        let k = kodlama.k;
+        let k = kodlama.k as usize;
         let diziler = plan.tabakalar.iter().map(|t| t.uyeler.clone()).collect();
         let rng = uretec(config.seed, Akis::Cekim);
         Ok(Allocator {

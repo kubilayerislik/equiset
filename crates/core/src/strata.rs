@@ -218,7 +218,8 @@ pub fn tabakalari_kur(
                 }
                 birlesmeler.push(Birlesme {
                     kaynak: h_demet,
-                    hedef: en_kucuk as u32,
+                    hedef: u32::try_from(en_kucuk)
+                        .map_err(|_| CoreError::IcHata("tabakalama: tabaka sayısı taştı".into()))?,
                     kaynak_etiketler: h_kaynak,
                     hedef_etiket: hedef.clone(),
                 });
@@ -230,7 +231,8 @@ pub fn tabakalari_kur(
             } else {
                 birlesmeler.push(Birlesme {
                     kaynak: h_demet,
-                    hedef: gruplar.len() as u32,
+                    hedef: u32::try_from(gruplar.len())
+                        .map_err(|_| CoreError::IcHata("tabakalama: tabaka sayısı taştı".into()))?,
                     kaynak_etiketler: h_kaynak,
                     hedef_etiket: ETIKET_KUCUK.into(),
                 });

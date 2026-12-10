@@ -91,7 +91,7 @@ proptest! {
         match encode(&s, &c) {
             Err(e) => prop_assert!(matches!(e.kod(), "GRUP_BUYUKLUGU_ASIMI")),
             Ok((m, _)) => {
-                prop_assert_eq!(m.data.len(), m.persons.len() * m.k);
+                prop_assert_eq!(m.data.len(), m.persons.len() * m.k as usize);
                 prop_assert_eq!(m.persons.len() + m.excluded.len(), s.rows.len());
                 prop_assert!(m.persons.windows(2).all(|w| w[0] < w[1]));
                 prop_assert_eq!(m.person_rows.len(), m.persons.len());
@@ -114,7 +114,7 @@ proptest! {
                         .map(|(j, _)| j)
                         .collect();
                     for i in 0..m.persons.len() {
-                        let t: f64 = sutunlar.iter().map(|&j| m.data[i * m.k + j]).sum();
+                        let t: f64 = sutunlar.iter().map(|&j| m.data[i * m.k as usize + j]).sum();
                         prop_assert!(t == 0.0 || t == 1.0);
                     }
                 }

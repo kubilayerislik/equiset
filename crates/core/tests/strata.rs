@@ -421,7 +421,7 @@ fn tabaka_sutunu_yoksa_istendi_yanlis() {
 }
 
 #[test]
-fn plan_json_gidis_donus_usize_yok() {
+fn plan_json_gidis_donus() {
     let (p, _) = plan("tabakali-600.xlsx", il_tabaka_rolleri(), 50, 50, 7);
     let json = serde_json::to_string(&p).unwrap();
     let geri: equiset_core::StrataPlan = serde_json::from_str(&json).unwrap();

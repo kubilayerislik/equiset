@@ -89,7 +89,7 @@ fn atayici(bayt: &[u8], c: AllocationConfig) -> (AllocationResult, Vec<bool>) {
 }
 
 fn yaz(dizin: &std::path::Path, ad: &str, s: &AllocationResult, maske: &[bool], bosluk: bool) {
-    let k = s.kodlama.k;
+    let k = s.kodlama.k as usize;
     let n = s.kodlama.persons.len();
     let mut m = String::new();
     let basliklar: Vec<String> = (1..=k).map(|j| format!("s{j}")).collect();

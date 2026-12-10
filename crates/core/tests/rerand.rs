@@ -115,10 +115,10 @@ fn m_kriter_m_ile_uyumlu() {
     let s = bitir(tabakali(100, 100, AcceptanceProb::P05, 11));
     let (kr, _, _) = Kriter::kur(
         s.kodlama.data.clone(),
-        s.kodlama.k,
+        s.kodlama.k as usize,
         &s.plan,
         AcceptanceProb::P05.value(),
-        &vec![false; s.kodlama.k],
+        &vec![false; s.kodlama.k as usize],
     )
     .unwrap();
     let m = kr.m(&s.atama.gruplar);

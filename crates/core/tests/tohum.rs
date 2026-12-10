@@ -1,0 +1,88 @@
+//! Tohum metin serileştirmesi testleri.
+
+use equiset_core::{
+    AcceptanceProb, AllocationConfig, Cell, CoreError, MissingMethod, inspect, tohum_coz,
+    tohum_metni,
+};
+use rust_xlsxwriter::Workbook;
+
+fn yapilandirma(seed: u64) -> AllocationConfig {
+    AllocationConfig {
+        input_name: "a.xlsx".into(),
+        sheet: "S".into(),
+        header_row: 1,
+        columns: vec![],
+        n_t: 2,
+        n_c: 2,
+        group_labels: ("Deney".into(), "Kontrol".into()),
+        p_a: AcceptanceProb::P05,
+        missing: MissingMethod::MeanIndicator,
+        seed,
+        created_at_unix_ms: 0,
+    }
+}
+
+#[test]
+fn json_gidis_donus_metin() {
+    for s in [u64::MAX, 0, 1, 9_007_199_254_740_993] {
+        let c = yapilandirma(s);
+        let j = serde_json::to_string(&c).unwrap();
+        assert!(j.contains(&format!("\"seed\":\"{s}\"")), "{j}");
+        let d: AllocationConfig = serde_json::from_str(&j).unwrap();
+        assert_eq!(d.seed, s);
+        assert_eq!(d, c);
+        assert_eq!(serde_json::to_string(&d).unwrap(), j);
+    }
+}
+
+#[test]
+fn gecersiz_tohum_reddedilir() {
+    let taban = serde_json::to_string(&yapilandirma(1)).unwrap();
+    assert!(taban.contains("\"seed\":\"1\""));
+    let sayi = taban.replace("\"seed\":\"1\"", "\"seed\":42");
+    assert!(serde_json::from_str::<AllocationConfig>(&sayi).is_err());
+    for kotu in [
+        "",
+        " 42",
+        "42 ",
+        "042",
+        "-1",
+        "+1",
+        "18446744073709551616",
+        "1e3",
+        "4.2",
+        "٤٢",
+    ] {
+        let j = taban.replace("\"seed\":\"1\"", &format!("\"seed\":\"{kotu}\""));
+        assert!(
+            serde_json::from_str::<AllocationConfig>(&j).is_err(),
+            "{kotu:?}"
+        );
+        assert!(tohum_coz(kotu).is_err(), "{kotu:?}");
+    }
+}
+
+#[test]
+fn tohum_coz_ve_metni() {
+    assert_eq!(tohum_metni(0), "0");
+    assert_eq!(tohum_metni(u64::MAX), "18446744073709551615");
+    assert_eq!(tohum_coz("0").unwrap(), 0);
+    assert_eq!(tohum_coz("18446744073709551615").unwrap(), u64::MAX);
+    let e = tohum_coz("12a").unwrap_err();
+    assert_eq!(e.kod(), "GECERSIZ_YAPILANDIRMA");
+    assert!(matches!(&e, CoreError::GecersizYapilandirma(m) if m == "tohum geçersiz: 12a"));
+}
+
+#[test]
+fn xlsx_gidis_donus() {
+    let mut kitap = Workbook::new();
+    let sayfa = kitap.add_worksheet();
+    sayfa.write_string(0, 0, tohum_metni(u64::MAX)).unwrap();
+    let bayt = kitap.save_to_buffer().unwrap();
+    let bilgi = inspect(&bayt).unwrap();
+    let hucre = &bilgi.sheets[0].preview[0][0];
+    let Cell::String(s) = hucre else {
+        panic!("metin hücresi bekleniyordu: {hucre:?}");
+    };
+    assert_eq!(tohum_coz(s).unwrap(), u64::MAX);
+}

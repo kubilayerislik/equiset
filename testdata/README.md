@@ -17,3 +17,5 @@ Veriler sentetiktir; adlar "Katılımcı 001" biçimindedir, gerçek katılımc�
 | `cok-duzeyli.xlsx` | 40 düzeyli kategorik sütun (`Meslek`), 120 veri satırı. |
 | `cok-sayfali.xlsx` | Birden çok sayfa; ilk sayfa (`Boş`) hiç hücre içermez, ikinci sayfa (`Veri`) 10 veri satırlı. |
 | `buyuk-1000.xlsx` | 1.000 veri satırı × 15 sütun (Faz 1 performans ölçümü için). |
+| `eksik-veri.xlsx` | 40 veri satırı; belirlenimci eksik değerler (`Yaş` 4, `Gelir` 5, `Cinsiyet` 3; en az birinde eksik olan 11 satır), tarih (`Kayıt tarihi`, gg.aa.yyyy) ve mantıksal (`Gönüllü`) sütunları; `Bölge` ilk iki satırda `Merkez` ve `Ada`. |
+| `tabakali-600.xlsx` | 600 veri satırı; `İl` belirlenimci dağılımlı (Ankara 240, İstanbul 210, İzmir 120, Bursa 24, Trabzon 6); tabakalı denge ve kontenjan testleri için. |

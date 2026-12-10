@@ -1,12 +1,35 @@
 //! Equiset çekirdeği: saf Rust, ağ ve dosya erişimi yok.
 
 pub mod cell;
+pub mod config;
+pub mod encode;
 pub mod error;
 pub mod io;
+mod rng;
+pub mod schema;
+pub mod tohum;
+pub mod uyari;
 
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
+pub use config::{
+    AcceptanceProb, AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role,
+    VARSAYILAN_ETIKETLER,
+};
+pub use encode::{
+    DUZEY_DIGER, DUZEY_EKSIK, EncodedColumn, EncodedMatrix, LevelTable, VariableEncoding,
+    build_levels, encode, level_key, rare_suggestion,
+};
 pub use error::CoreError;
-pub use io::{ExportMeta, PREVIEW_ROWS, SHEET_PARAMS, SHEET_PREVIEW, export, inspect};
+pub use io::{
+    ExportMeta, PREVIEW_ROWS, ParsedRow, ParsedSheet, SHEET_PARAMS, SHEET_PREVIEW, export, inspect,
+    parse_sheet, sutun_harfi,
+};
+pub use schema::{
+    Ayirici, ColumnSchema, OndalikCikarim, SayiBicimi, SheetSchema, Value, analyze_sheet,
+    interpret, interpret_with, iso_to_serial, ondalik_cikar, sayi_bicimi, sayi_metni_coz, suggest,
+};
+pub use tohum::{tohum_coz, tohum_metni};
+pub use uyari::{Uyari, YinelenenDeger};
 
 /// Çekirdek sürümü (Cargo paket sürümü).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -51,11 +51,11 @@ Sonuç sütunu: `geçti` ya da `kaldı`. Hücreleri deneyen kişi doldurur.
 
 | Tarayıcı | Sürüm | İşletim sistemi | Açılış yolu | Tarih | Deneyen | Sonuç (geçti/kaldı) | Modül deneyi | CSP | Notlar |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Edge |  | Windows | yerel dosya (çift tıklama) |  |  |  |  |  |  |
-| Edge |  | Windows | e-posta ekinden kaydedilmiş dosya (Mark-of-the-Web) |  |  |  |  |  |  |
-| Edge |  | Windows | ağ paylaşımı (`\\sunucu\paylasim\...`, `file://sunucu/...`) |  |  |  |  |  |  |
-| Chrome |  | Windows | yerel dosya |  |  |  |  |  |  |
-| Safari |  | macOS | yerel dosya |  |  |  |  |  |  |
+| Edge |  | Windows | yerel dosya (çift tıklama) | 10.12.2026 |  | geçti | destekleniyor | ihlal yok |  |
+| Edge |  | Windows | e-posta ekinden kaydedilmiş dosya (Mark-of-the-Web) | 10.12.2026 |  | geçti | destekleniyor | ihlal yok |  |
+| Edge |  | Windows | ağ paylaşımı (`\\sunucu\paylasim\...`, `file://sunucu/...`) | 10.12.2026 |  | geçti | destekleniyor | ihlal yok |  |
+| Chrome |  | Windows | yerel dosya | 10.12.2026 |  | geçti | destekleniyor | ihlal yok |  |
+| Safari |  | macOS | yerel dosya | 10.12.2026 |  | geçti | destekleniyor | ihlal yok |  |
 
 ## İsteğe bağlı satırlar
 
@@ -106,6 +106,8 @@ Son derlemede `equiset-v0.0.1.html` yaklaşık 1,81 MiB (1.893.093 bayt); bunun 
 ## Geçici çözümler
 
 Bir zorunlu satır kalırsa, çözüm ya da kullanıcıya verilecek talimat önce burada yazılır, sonra `docs/kilavuz.md`'ye taşınır. Kılavuza yazılmadan Faz 1'e geçilmez.
+
+Zorunlu satırların tümü 10 Aralık 2026'da geçti; geçici çözüm gerekmedi.
 
 | Başarısız satır | Belirti | Kullanıcıya talimat | Kılavuza taşındı mı |
 | --- | --- | --- | --- |

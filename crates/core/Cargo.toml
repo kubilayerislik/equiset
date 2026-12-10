@@ -6,8 +6,11 @@ edition.workspace = true
 [dependencies]
 calamine.workspace = true
 rust_xlsxwriter.workspace = true
+rand_chacha.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 equiset-testdata-gen = { path = "../testdata-gen" }
+proptest.workspace = true

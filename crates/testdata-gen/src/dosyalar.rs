@@ -1,4 +1,4 @@
-//! 11 test dosyasının tanımları ve yazıcıları.
+//! 13 test dosyasının tanımları ve yazıcıları.
 
 use std::error::Error;
 use std::path::Path;
@@ -134,6 +134,35 @@ pub fn tanimlar() -> Vec<Tanim> {
             "1.000 veri satırı × 15 sütun (Faz 1 performans ölçümü için).",
             buyuk,
             buyuk_1000,
+        ),
+        t(
+            "eksik-veri.xlsx",
+            "40 veri satırı; belirlenimci eksik değerler (`Yaş` 4, `Gelir` 5, `Cinsiyet` 3; en az birinde eksik olan 11 satır), tarih (`Kayıt tarihi`, gg.aa.yyyy) ve mantıksal (`Gönüllü`) sütunları; `Bölge` ilk iki satırda `Merkez` ve `Ada`.",
+            vec![
+                "Kimlik",
+                "Yaş",
+                "Gelir",
+                "Cinsiyet",
+                "Bölge",
+                "Kayıt tarihi",
+                "Gönüllü",
+            ],
+            eksik_veri,
+        ),
+        t(
+            "tabakali-600.xlsx",
+            "600 veri satırı; `İl` belirlenimci dağılımlı (Ankara 240, İstanbul 210, İzmir 120, Bursa 24, Trabzon 6); tabakalı denge ve kontenjan testleri için.",
+            vec![
+                "Kimlik",
+                "Yaş",
+                "Puan",
+                "Gelir",
+                "Cinsiyet",
+                "Öğrenim düzeyi",
+                "İl",
+                "Şube",
+            ],
+            tabakali_600,
         ),
     ]
 }
@@ -356,6 +385,66 @@ fn buyuk_1000(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
         ws.write_string(r, 12, OGRENIM[sec(rng, 4)])?;
         ws.write_string(r, 13, IL[sec(rng, 6)])?;
         ws.write_string(r, 14, SUBE[sec(rng, 3)])?;
+    }
+    Ok(())
+}
+
+fn eksik_veri(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    baslik(ws, 0, b)?;
+    let tarih_bicimi = Format::new().set_num_format("dd.mm.yyyy");
+    let bolgeler = ["Kuzey", "Güney", "Doğu", "Batı"];
+    for i in 1..=40usize {
+        let r = i as u32;
+        ws.write_string(r, 0, kimlik(i))?;
+        let yas = (18 + sec(rng, 48)) as f64;
+        if i % 10 != 5 {
+            ws.write_number(r, 1, yas)?;
+        }
+        let gelir = (20_000 + sec(rng, 80_000)) as f64;
+        if i % 7 != 0 {
+            ws.write_number(r, 2, gelir)?;
+        }
+        let cins = CINSIYET[sec(rng, 2)];
+        if i % 13 != 0 {
+            ws.write_string(r, 3, cins)?;
+        }
+        let bolge = bolgeler[sec(rng, 4)];
+        let bolge = match i {
+            1 => "Merkez",
+            2 => "Ada",
+            _ => bolge,
+        };
+        ws.write_string(r, 4, bolge)?;
+        let tarih = ExcelDateTime::from_ymd(2025, 1, 1)?.and_hms(0, 0, 0)?;
+        let tarih = ExcelDateTime::from_serial_datetime(tarih.to_excel() + i as f64)?;
+        ws.write_datetime_with_format(r, 5, &tarih, &tarih_bicimi)?;
+        ws.write_boolean(r, 6, sec(rng, 2) == 0)?;
+    }
+    Ok(())
+}
+
+fn tabakali_600(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    baslik(ws, 0, b)?;
+    for i in 1..=600usize {
+        let r = i as u32;
+        ws.write_string(r, 0, format!("K{i:03}"))?;
+        ws.write_number(r, 1, (18 + sec(rng, 48)) as f64)?;
+        ws.write_number(r, 2, sec(rng, 1000) as f64 / 10.0)?;
+        ws.write_number(r, 3, (20_000 + sec(rng, 80_000)) as f64)?;
+        ws.write_string(r, 4, CINSIYET[sec(rng, 2)])?;
+        ws.write_string(r, 5, OGRENIM[sec(rng, 4)])?;
+        let bl = (i - 1) % 100;
+        let il = match bl {
+            0..=39 => "Ankara",
+            40..=74 => "İstanbul",
+            75..=94 => "İzmir",
+            95..=98 => "Bursa",
+            _ => "Trabzon",
+        };
+        ws.write_string(r, 6, il)?;
+        ws.write_string(r, 7, SUBE[sec(rng, 3)])?;
     }
     Ok(())
 }

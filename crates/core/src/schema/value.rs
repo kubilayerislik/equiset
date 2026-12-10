@@ -18,6 +18,7 @@ pub enum Value {
 pub fn interpret(c: &Cell) -> Value {
     match c {
         Cell::Empty | Cell::Error(_) => Value::Missing,
+        Cell::Float(f) if !f.is_finite() => Value::Missing,
         Cell::Float(f) => Value::Number {
             value: *f,
             leading_zero: false,
@@ -47,11 +48,12 @@ fn interpret_text(s: &str) -> Value {
         Some(leading_zero) => {
             let normalized = t.replace(',', ".");
             match normalized.parse::<f64>() {
-                Ok(value) => Value::Number {
+                Ok(value) if value.is_finite() => Value::Number {
                     value,
                     leading_zero,
                 },
-                Err(_) => Value::Text(t.to_string()),
+                // Aşırı uzun rakam dizileri taşarak sonsuza gider; metin olarak tutulur.
+                _ => Value::Text(t.to_string()),
             }
         }
         None => Value::Text(t.to_string()),
@@ -112,6 +114,9 @@ fn sayi_oku(b: &[u8], n: usize) -> Option<i64> {
 /// ISO tarih ya da tarih-saat metnini Excel seri numarasına çevirir.
 ///
 /// Kabul edilen biçimler: `YYYY-MM-DD` ve `YYYY-MM-DDTHH:MM:SS[.fff]`.
+///
+/// Excel'in var olmayan 1900-02-29 gününü (Lotus 1-2-3 uyumluluğu hatası) desteklemez:
+/// `1900-02-29` `None` döner; 1900 yılı normal kurala göre artık yıl değildir.
 pub fn iso_to_serial(s: &str) -> Option<f64> {
     let b = s.as_bytes();
     let y = sayi_oku(b, 4)?;
@@ -210,5 +215,70 @@ mod tests {
         assert_eq!(iso_to_serial("1900-03-01"), Some(61.0));
         assert_eq!(iso_to_serial("2024-02-29"), Some(45351.0));
         assert_eq!(iso_to_serial("2024-02-30"), None);
+    }
+
+    #[test]
+    fn sayi_kalibi_reddedilenler() {
+        for metin in ["+", "1,", ",5", "1,2,3", "\u{0661}\u{0662}", "-", ""] {
+            let beklenen = if metin.is_empty() {
+                Missing
+            } else {
+                Text(metin.into())
+            };
+            assert_eq!(
+                interpret(&Cell::String(metin.into())),
+                beklenen,
+                "{metin:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn asiri_uzun_rakam_metin_olur() {
+        let metin = format!("1{}", "0".repeat(400));
+        assert_eq!(interpret(&Cell::String(metin.clone())), Text(metin));
+    }
+
+    #[test]
+    fn sonlu_olmayan_float_eksik_olur() {
+        assert_eq!(interpret(&Cell::Float(f64::NAN)), Missing);
+        assert_eq!(interpret(&Cell::Float(f64::INFINITY)), Missing);
+        assert_eq!(interpret(&Cell::Float(f64::NEG_INFINITY)), Missing);
+    }
+
+    #[test]
+    fn eksi_isaretli_bastaki_sifir() {
+        assert_eq!(
+            interpret(&Cell::String("-012".into())),
+            Number {
+                value: -12.0,
+                leading_zero: true
+            }
+        );
+    }
+
+    #[test]
+    fn bozuk_iso_metinleri_none() {
+        for metin in [
+            "2025-01-01T",
+            "2025-0\u{e9}-01",
+            "2025-01-01T12:00",
+            "2025-13-01",
+            "2025-01-01T25:00:00",
+        ] {
+            assert_eq!(iso_to_serial(metin), None, "{metin:?}");
+        }
+    }
+
+    #[test]
+    fn kesirli_saniye() {
+        let s = iso_to_serial("2025-01-01T12:00:00.5").expect("geçerli");
+        let beklenen = 45658.0 + 43200.5 / 86400.0;
+        assert!((s - beklenen).abs() < 1e-12, "{s}");
+    }
+
+    #[test]
+    fn excel_hayali_1900_subati_desteklenmez() {
+        assert_eq!(iso_to_serial("1900-02-29"), None);
     }
 }

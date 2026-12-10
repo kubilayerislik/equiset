@@ -50,3 +50,7 @@ Hücreler "medyan / en kötü" biçimindedir (5 tohum üzerinden); süreler sani
 ## Planın beklentisiyle karşılaştırma
 
 Plan "birkaç saniye" bekliyordu. Ölçülen en kötü toplam süre yerelde 0,17 s (İl tabakalı, p_a = 0,001, tohum 4: 5.101 çekim), wasmtime altında 0,27 s; yani beklentinin yaklaşık 10 kat altında. p_a = 0,05 ve 0,01'de toplam her iki ortamda 0,07 s'nin altında. Süre sabit maliyetlerin (new ≈ 20–26 ms: xlsx okuma ve kodlama; sonuc_yaz ≈ 13–18 ms) ve p_a küçüldükçe artan çekim sayısının toplamıdır; çekim başına maliyet yerelde ≈ 26 µs, wasm'da ≈ 44 µs. Eşik kapısı yoktur; bu belge yalnızca ölçümü kaydeder. Çekim sayısı tohuma çok bağlıdır (p_a = 0,001'de 156 ile 5.101 arası); en kötü durum için tek tohum yeterli değildir, 5 tohumun en kötüsü rapor edilmiştir.
+
+## Permütasyon yolu
+
+`buyuk-1000` seyrek tablo içermediği için permütasyon yolu bu ölçümlerde çalışmaz. Maliyeti B·(n_t+n_c)·(seyrek kategorik sayısı) ile ölçeklenir; örneğin N = 1000, n_t+n_c = 100 ve her biri 40 düzeyli beş seyrek kategorik değişkenle yerelde ölçülen süre ≈ 82 ms'dir. Seyrek kategorik içeren bir yapılandırma ölçüm tablosuna henüz eklenmedi (Faz 2).

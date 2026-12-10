@@ -292,7 +292,7 @@ Sayfanın üstünde genel satırlar yer alır: M (kabul edilen atamanın dengesi
 
 Altındaki tabloda her denge değişkeni (ve kategorik değişkenin her düzeyi) için bir satır vardır. Sütunlar: Değişken, Düzey, Deney, Kontrol, SMD, |SMD| ≥ 0,1, p-değeri, Test ve Eksik (D/K).
 
-- **Deney ve Kontrol:** sayısal değişkenlerde "ortalama (standart sapma)"; kategorik değişkenlerde her düzeyin oranı. Yalnızca gözlenen değerler kullanılır; ortalamayla doldurulmuş değerler raporda yer almaz. Eksik veriler "Eksik (D/K)" sütununda deney/kontrol sayısı olarak gösterilir. Eksik veri yöntemi ortalama ve eksik göstergesi ise her eksikli sütun için ayrıca "Eksik: <sütun>" adlı bir ikili değişken satırı bulunur.
+- **Deney ve Kontrol:** sayısal değişkenlerde "ortalama (standart sapma)"; kategorik değişkenlerde her düzeyin oranı. Yalnızca gözlenen değerler kullanılır; ortalamayla doldurulmuş değerler raporda yer almaz. Eksik veriler "Eksik (D/K)" sütununda deney/kontrol sayısı olarak gösterilir. Eksik veri yöntemi ortalama ve eksik göstergesi ise eksik değeri olan her sayısal sütun için ayrıca "Eksik: <sütun>" adlı bir ikili değişken satırı bulunur; kategorik sütunlarda eksik değerler zaten "Eksik" adlı bir düzey olarak görünür.
 - **SMD (birincil denge ölçüsü):** iki grup arasındaki standartlaştırılmış ortalama farkı, (ortalama_D − ortalama_K) / √((s_D² + s_K²)/2). Kategorik değişkenlerde her düzey için aynı fark oranlara uygulanır. |SMD| ≥ 0,1 olan satırlar ✓ ile işaretlenir; bu işaret yalnızca bilgidir, bir kabul ölçütü değildir ve yeniden çalıştırma gerekçesi olamaz (bkz. 5.1).
 - **p-değeri (ikincil, betimleyici):** değişken başına bir test uygulanır ve p-değeri yalnızca ilk düzeyin satırında gösterilir. Test seçimi şöyledir: sayısal değişkende Welch t; kategorik değişkende Yates düzeltmesiz Pearson ki-kare; beklenen sıklığı 5'in altında hücre varsa 2 × 2 tabloda iki yönlü Fisher kesin testi; daha büyük tablolarda kenar toplamları sabit tutan permütasyon testi (10.000 permütasyon; p = (1 + b) / (1 + 10.000); b, ki-kare istatistiği gözlenenden küçük olmayan permütasyonların sayısıdır). Test sütunu hangisinin kullanıldığını yazar. Tanımsız durumlarda (örneğin iki grupta da sıfır varyans, ya da düzeylerden yalnızca biri doluyken) SMD ya da p-değeri "—" olarak gösterilir. İki grubun toplamı sıfır olan düzeyler teste girmez.
 
@@ -300,7 +300,7 @@ Altındaki tabloda her denge değişkeni (ve kategorik değişkenin her düzeyi)
 
 ### 6.3 Parametreler sayfası
 
-Parametreler sayfası atamayı denetlemek ve yeniden üretmek için gereken her şeyi içerir. Üç sütunludur: **Anahtar** (makine adı, sabit ASCII), **Ayar** (Türkçe açıklama) ve **Değer**. Her değer bir metin hücresidir; bu bilinçlidir: Excel 15 basamaktan uzun sayıları kırpar ve çok büyük tamsayıları (tohum) sayıya çevirip bozar, metin hücresi ise değeri olduğu gibi korur. Boş değerler "-" ile gösterilir.
+Parametreler sayfası atamayı denetlemek ve yeniden üretmek için gereken her şeyi içerir. Üç sütunludur: **Anahtar** (makine adı, sabit ASCII), **Ayar** (Türkçe açıklama) ve **Değer**. Anahtar/değer satırlarında her değer bir metin hücresidir (alt tablolardaki index, n_s, m_s, n_t, n_c, hedef gibi sütunlar sayı hücresidir); bu bilinçlidir: Excel 15 basamaktan uzun sayıları kırpar ve çok büyük tamsayıları (tohum) sayıya çevirip bozar, metin hücresi ise değeri olduğu gibi korur. Boş değerler "-" ile gösterilir.
 
 Başlıca satırlar:
 

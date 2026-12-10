@@ -14,6 +14,10 @@ Aynı altın dosya yerelde ve `wasm32-wasip1` altında doğrulanır (CI `wasm-es
 - Bayt düzeyindeki `xlsx_sha256` yalnızca rust_xlsxwriter/zip gibi bir bağımlılık yükseltmesinde,
   anlamsal altınlar aynı kalırken bilinçli olarak yenilenir. Commit mesajında şu biçimde belirtilir:
   `altın xlsx baytları yenilendi: <bağımlılık> <eski> → <yeni>`.
+- Sürüm istisnası: anlamsal altınlar `arac_surumu` içerir; bu yüzden crate sürümü yükseltildiğinde anlamsal altınlar
+  meşru olarak değişir ve `EQUISET_ALTIN_ANLAMSAL=1` ile yenilenir; bu commit mesajında belirtilir.
+- JSON parçaları metin olarak karşılaştırılır: yalnızca biçimlendirme değiştiren bir serde_json yükseltmesi
+  anlamsal fark olarak görünür; bu körü körüne yenilenmez, nedeni araştırılır.
 - Test, anlamsal fark yokken yalnızca bayt farkı varsa bu kuralı hatırlatan bir iletiyle düşer.
 
 Yenileme (yalnızca yerelde): `EQUISET_ALTIN_GUNCELLE=1 cargo test -p equiset-core --test altin`.

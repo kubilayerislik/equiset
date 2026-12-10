@@ -38,6 +38,14 @@ Faz 1a'nın görev ve dal gözden geçirmelerinde bulunan, birleştirmeyi engell
 | --- | --- | --- |
 | Zincirleme ve çakışan birleştirmeler | `encode/levels.rs` | A→B ve B→C gibi zincirler ya da aynı düzeyin iki birleştirmede geçmesi doğrulanmıyor. Arayüz bunları üretmez; elle düzenlenmiş JSON üretebilir. `GECERSIZ_YAPILANDIRMA` ile reddedilmeli. **Faz 2'ye kaldı** (yapılandırma henüz dosyadan yüklenmiyor). |
 
+## Faz 2'de yapılacak (1c final incelemesi)
+
+| Konu | Yer | Not |
+| --- | --- | --- |
+| Ayrılmış grup etiketi | grup etiketi doğrulaması | "Atanmadı" ayrılmıştır; buna eşit bir grup etiketi reddedilmeli. **Faz 2'ye kaldı.** |
+| Hücre/başlık uzunluğu | girdi çözümleme | 32.767 UTF-16 birimini aşan girdi hücre ve başlıkları çözümleme sırasında denetlenmeli; böylece `sonuc_yaz` başarılı bir ayırmadan sonra hata veremez. **Faz 2'ye kaldı.** |
+| Seyrek kategorik ölçümü | `docs/faz1-performans.md`, bench | Seyrek kategorik içeren bir yapılandırma performans belgesine ve bench'e eklenmeli. **Faz 2'ye kaldı.** |
+
 ## Faz 2'de kaldırılacak
 
 | Konu | Yer | Ne yapılmalı |

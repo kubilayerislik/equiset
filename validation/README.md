@@ -37,7 +37,7 @@ betiklerin SHA-256 özetleridir; Rust testi bunları diskle karşılaştırır v
   Senaryolar: `tabakasiz` (buyuk-1000), `tabakali` (tabakali-600), `tabakali_birlesik` (tabakali-600, n 50/50: Trabzon birleşir), `kotu_kosullu` (X4 ≈ X1 + X2 gürültülü, özdeğer oranı eşiğin hemen üstünde; X5 ≈ X1 − X3, eşiğin çok altında).
 - `girdiler/<ad>-ham.csv`: kişi başına grup (`T`/`C`/`U`) ve denge değişkenlerinin gözlenen değerleri
   (başlık `s:<sayısal>`, `k:<kategorik>`; sayısal `{:.17e}`/`NA`, kategorik düzey metni, eksik: `Eksik`).
-  Beş senaryo yukarıdakilerdir; ek olarak `denge_seyrek` (40 kişi: 2×2 seyrek Fisher, 3 düzeyli seyrek permütasyon,
+  Dört senaryo yukarıdakilerdir; ek olarak iki senaryo daha vardır: `denge_seyrek` (40 kişi: 2×2 seyrek Fisher, 3 düzeyli seyrek permütasyon,
   toplamı 0 olup düşen düzey, MeanIndicator'da `Eksik` düzeyi ve gösterge satırı, iki grupta sıfır varyanslı sayısal) ve
   `denge_haric` (aynı veri, ExcludeRows). Senaryolar `crates/core/tests/senaryolar/mod.rs` içinde kurulur; örnek ve
   `dogrulama_denge` testi aynı kodu kullanır. Bu iki senaryonun grupları kodda sabitlenir (yalnız `-ham.csv` yazılır).

@@ -12,7 +12,7 @@ declare global {
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 export const htmlYolu =
-  'file://' + path.resolve(buDizin, '..', 'dist', 'equiset-v0.0.1.html');
+  'file://' + path.resolve(buDizin, '..', 'dist', 'equiset-v0.1.0.html');
 
 const IZINLI = ['file:', 'blob:', 'data:'];
 

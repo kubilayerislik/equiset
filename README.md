@@ -1,6 +1,6 @@
 # Equiset
 
-Çevrimdışı, tek HTML dosyası olarak çalışan araç (Rust çekirdeği, WASM, React/Vite). Bu depo Faz 0 iskeletidir.
+Çevrimdışı, tek HTML dosyası olarak çalışan araç (Rust çekirdeği, WASM, React/Vite). Bu depo Faz 0 iskeletini ve Faz 1 çekirdeğini (okuma, atama, denge raporu, sonuç xlsx) içerir; arayüz Faz 2'de çekirdeğe bağlanacak.
 
 ## Gereken araçlar
 
@@ -40,6 +40,15 @@ E2E_PROJECTS="chromium webkit" pnpm ci:yerel
 ## Doğrulama
 
 Karar 1 ölçütü ve sayısal işlevler R ile çapraz denetlenir; beklenen değerler depoya işlenmiştir ve Rust testi R gerektirmez. Ayrıntı ve yeniden üretme adımları: [validation/README.md](validation/README.md).
+
+## Belgeler
+
+- [docs/kilavuz.md](docs/kilavuz.md): kullanıcı kılavuzu (§6.1–6.3: sonuç dosyası, Denge raporu, Parametreler)
+- [docs/superpowers/specs/2026-12-10-faz1-cekirdek-design.md](docs/superpowers/specs/2026-12-10-faz1-cekirdek-design.md): Faz 1 çekirdek tasarımı
+- [docs/faz1-kapi.md](docs/faz1-kapi.md): Faz 1 çıkış kapısı (durum ve kanıtlar)
+- [docs/faz1-performans.md](docs/faz1-performans.md): 1.000 × 15 performans ölçümü
+- [docs/faz1a-ertelenenler.md](docs/faz1a-ertelenenler.md): ertelenen maddeler
+- [testdata/altin/README.md](testdata/altin/README.md): altın dosyalar ve yenileme kuralı
 
 ## CI
 

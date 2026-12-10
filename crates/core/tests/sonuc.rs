@@ -1,0 +1,435 @@
+//! Sonuç çalışma kitabı: üç sayfa, Parametreler anahtarları, kayıpsız değerler (sentetik veri).
+
+use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
+use equiset_core::MissingMethod::MeanIndicator;
+use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
+use equiset_core::io::sonuc::{
+    BICIM_SURUMU, JSON_HUCRE_SINIRI, SAYFA_ATAMA, SAYFA_DENGE, SAYFA_PARAMETRELER, sayi_metni,
+    sonuc_yaz,
+};
+use equiset_core::{
+    AcceptanceProb, AllocationConfig, AllocationResult, Allocator, ColumnSpec, OndalikAyirici,
+    Role, parse_sheet, tohum_coz, tohum_metni,
+};
+use rust_xlsxwriter::Workbook;
+use std::io::Cursor;
+use std::path::PathBuf;
+
+fn oku(ad: &str) -> Vec<u8> {
+    let d = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata");
+    std::fs::read(d.join(ad)).expect("testdata dosyası okunamadı")
+}
+
+fn yapilandirma(
+    bayt: &[u8],
+    sayfa: &str,
+    roller: &[Role],
+    n_t: u32,
+    n_c: u32,
+    tohum: u64,
+) -> AllocationConfig {
+    let p = parse_sheet(bayt, sayfa, 1).unwrap();
+    AllocationConfig {
+        input_name: "test.xlsx".into(),
+        sheet: sayfa.into(),
+        header_row: 1,
+        columns: p
+            .headers
+            .iter()
+            .zip(roller)
+            .enumerate()
+            .map(|(i, (h, r))| ColumnSpec {
+                index: i as u32,
+                header: h.clone(),
+                role: *r,
+                merges: vec![],
+                ondalik_ayirici: OndalikAyirici::Otomatik,
+            })
+            .collect(),
+        n_t,
+        n_c,
+        group_labels: ("Deney".into(), "Kontrol".into()),
+        p_a: AcceptanceProb::P01,
+        missing: MeanIndicator,
+        seed: tohum,
+        created_at_unix_ms: 1_700_000_000_000,
+    }
+}
+
+fn calistir(bayt: &[u8], c: AllocationConfig) -> AllocationResult {
+    let mut a = Allocator::new(bayt, c).unwrap();
+    let p = a.step(u32::MAX).unwrap();
+    assert!(p.accepted);
+    a.finish().unwrap()
+}
+
+fn kucuk(tohum: u64) -> AllocationResult {
+    let b = oku("ornek-kucuk.xlsx");
+    let c = yapilandirma(
+        &b,
+        "Katılımcılar",
+        &[Id, Numeric, Categorical, Unused, Stratum, Unused],
+        12,
+        13,
+        tohum,
+    );
+    calistir(&b, c)
+}
+
+fn satirlar(bayt: &[u8], sayfa: &str) -> Vec<Vec<Data>> {
+    let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(bayt.to_vec())).unwrap();
+    let r = wb.worksheet_range(sayfa).unwrap();
+    r.rows().map(|s| s.to_vec()).collect()
+}
+
+fn metin(h: &Data) -> String {
+    match h {
+        Data::String(s) => s.clone(),
+        Data::Empty => String::new(),
+        x => panic!("metin değil: {x:?}"),
+    }
+}
+
+/// Parametreler: anahtar-değer bloğu (ilk boş satıra dek) ve ardından gelen bloklar.
+fn bloklar(bayt: &[u8]) -> Vec<Vec<Vec<Data>>> {
+    let mut sonuc: Vec<Vec<Vec<Data>>> = vec![vec![]];
+    for s in satirlar(bayt, SAYFA_PARAMETRELER) {
+        if s.iter().all(|h| matches!(h, Data::Empty)) {
+            sonuc.push(vec![]);
+        } else {
+            sonuc.last_mut().unwrap().push(s);
+        }
+    }
+    sonuc.retain(|b| !b.is_empty());
+    sonuc
+}
+
+fn deger(bayt: &[u8], anahtar: &str) -> String {
+    for b in bloklar(bayt) {
+        for s in b {
+            if matches!(&s[0], Data::String(a) if a == anahtar) {
+                return metin(&s[2]);
+            }
+        }
+    }
+    panic!("anahtar yok: {anahtar}");
+}
+
+#[test]
+fn uc_sayfa_sirasiyla() {
+    let bayt = sonuc_yaz(&kucuk(7)).unwrap();
+    let wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(bayt)).unwrap();
+    assert_eq!(
+        wb.sheet_names(),
+        vec![SAYFA_ATAMA, SAYFA_DENGE, SAYFA_PARAMETRELER]
+    );
+    assert_eq!(BICIM_SURUMU, 1);
+}
+
+#[test]
+fn ayni_sonuc_ayni_bayt() {
+    // İki bağımsız Allocator geçişi; aynı girdi, yapılandırma ve tohum.
+    assert_eq!(sonuc_yaz(&kucuk(7)).unwrap(), sonuc_yaz(&kucuk(7)).unwrap());
+}
+
+#[test]
+fn parametreler_anahtarlari_sabit_ve_ascii() {
+    let r = kucuk(7);
+    let bayt = sonuc_yaz(&r).unwrap();
+    let b = bloklar(&bayt);
+
+    let mut beklenen: Vec<String> = [
+        "bicim_surumu",
+        "arac_surumu",
+        "olusturma_zamani",
+        "girdi_dosyasi",
+        "girdi_sayfasi",
+        "baslik_satiri",
+        "girdi_sha256",
+        "veri_ozeti_toplam",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    for o in &r.veri_ozetleri.sutunlar {
+        beklenen.push(format!("veri_ozeti_{}", o.index));
+    }
+    beklenen.extend(
+        [
+            "tohum",
+            "p_a",
+            "a",
+            "m",
+            "k",
+            "r",
+            "k_etkin_denge",
+            "r_denge",
+            "sabit_sutunlar",
+            "eksik_veri_yontemi",
+            "n_t",
+            "n_c",
+            "n_toplam",
+            "n_uygun",
+            "grup_etiketi_deney",
+            "grup_etiketi_kontrol",
+            "cekim",
+            "tabakalama_durumu",
+            "atama_sutun_satir_no",
+            "atama_sutun_grup",
+            "atama_sutun_tabaka",
+            "atama_sutun_neden",
+            "atama_basliklari",
+        ]
+        .iter()
+        .map(|s| s.to_string()),
+    );
+    let anahtarlar: Vec<String> = b[0].iter().skip(1).map(|s| metin(&s[0])).collect();
+    assert_eq!(anahtarlar, beklenen);
+    for s in b[0].iter().skip(1) {
+        assert!(metin(&s[0]).is_ascii());
+        assert!(matches!(s[2], Data::String(_)), "Değer metin değil: {s:?}");
+    }
+
+    // Alt tablo başlıkları ASCII ve sabit.
+    let baslik = |blok: &Vec<Vec<Data>>| -> Vec<String> {
+        blok[0]
+            .iter()
+            .map(metin)
+            .filter(|x| !x.is_empty())
+            .collect()
+    };
+    assert_eq!(
+        baslik(&b[1]),
+        [
+            "index",
+            "baslik",
+            "rol",
+            "ondalik_ayirici",
+            "duzeyler",
+            "referans",
+            "doldurma_ortalamasi",
+            "birlestirmeler"
+        ]
+    );
+    assert_eq!(
+        baslik(&b[2]),
+        ["sira", "etiket", "n_s", "m_s", "n_t", "n_c", "ozgun"]
+    );
+    assert_eq!(
+        baslik(&b[3]),
+        ["kaynak", "hedef", "kaynak_etiketler", "hedef_etiket"]
+    );
+    assert_eq!(baslik(&b[4]), ["kod", "ayrinti"]);
+
+    // Son blok: yapilandirma_json_1, _2, …
+    let son = b.last().unwrap();
+    for (i, s) in son.iter().enumerate() {
+        assert_eq!(metin(&s[0]), format!("yapilandirma_json_{}", i + 1));
+        assert!(matches!(s[2], Data::String(_)));
+    }
+}
+
+#[test]
+fn kritik_degerler_metin_ve_kayipsiz() {
+    let r = kucuk(u64::MAX);
+    let bayt = sonuc_yaz(&r).unwrap();
+    assert_eq!(tohum_coz(&deger(&bayt, "tohum")).unwrap(), u64::MAX);
+    assert_eq!(deger(&bayt, "tohum"), tohum_metni(u64::MAX));
+    let m: f64 = deger(&bayt, "m").parse().unwrap();
+    assert_eq!(m.to_bits(), r.atama.m.to_bits());
+    let a: f64 = deger(&bayt, "a").parse().unwrap();
+    assert_eq!(a.to_bits(), r.kriter.a.unwrap().to_bits());
+    assert_eq!(deger(&bayt, "n_t"), "12");
+    assert_eq!(deger(&bayt, "olusturma_zamani"), "2023-11-14T22:13:20Z");
+    for x in [0.0, 1.0 / 3.0, -2.5e-300, f64::MAX, 123456.789] {
+        assert_eq!(sayi_metni(x).parse::<f64>().unwrap().to_bits(), x.to_bits());
+    }
+}
+
+#[test]
+fn p_a_nominal_notu() {
+    let bayt = sonuc_yaz(&kucuk(7)).unwrap();
+    assert_eq!(deger(&bayt, "p_a"), "0.01");
+    let ayar: Vec<String> = bloklar(&bayt)[0]
+        .iter()
+        .filter(|s| matches!(&s[0], Data::String(a) if a == "p_a"))
+        .map(|s| metin(&s[1]))
+        .collect();
+    assert!(ayar[0].contains("nominal"));
+    let denge = satirlar(&bayt, SAYFA_DENGE);
+    assert!(denge.iter().any(|s| {
+        matches!(&s[0], Data::String(a) if a == "p_a")
+            && s.iter()
+                .any(|h| matches!(h, Data::String(t) if t.contains("nominal")))
+    }));
+}
+
+#[test]
+fn tabakalama_durumu_uc_hal() {
+    // Çöken: A(7), B(1).
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    for (c, h) in ["Kimlik", "Puan", "Grup"].iter().enumerate() {
+        ws.write_string(0, c as u16, *h).unwrap();
+    }
+    for (i, (p, t)) in [
+        (1.0, "A"),
+        (2.5, "A"),
+        (4.0, "A"),
+        (3.0, "B"),
+        (7.5, "A"),
+        (5.0, "A"),
+        (9.0, "A"),
+        (6.0, "A"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        ws.write_number(i as u32 + 1, 0, i as f64 + 1.0).unwrap();
+        ws.write_number(i as u32 + 1, 1, *p).unwrap();
+        ws.write_string(i as u32 + 1, 2, *t).unwrap();
+    }
+    let bayt = wb.save_to_buffer().unwrap();
+    let c = yapilandirma(&bayt, "Sheet1", &[Id, Numeric, Unused], 3, 3, 3);
+    let yok = calistir(&bayt, c);
+    assert!(!yok.plan.istendi);
+    assert_eq!(
+        deger(&sonuc_yaz(&yok).unwrap(), "tabakalama_durumu"),
+        "istenmedi"
+    );
+    let c = yapilandirma(&bayt, "Sheet1", &[Id, Numeric, Stratum], 3, 3, 3);
+    let cok = calistir(&bayt, c);
+    assert!(cok.plan.istendi && !cok.plan.etkin);
+    let x = sonuc_yaz(&cok).unwrap();
+    assert_eq!(deger(&x, "tabakalama_durumu"), "istendi_devre_disi");
+    let ayar = bloklar(&x)[0]
+        .iter()
+        .find(|s| matches!(&s[0], Data::String(a) if a == "tabakalama_durumu"))
+        .map(|s| metin(&s[1]))
+        .unwrap();
+    assert_eq!(ayar, "Tabakalama: istendi, devre dışı kaldı");
+
+    // Etkin.
+    let b = oku("tabakali-600.xlsx");
+    let c = yapilandirma(
+        &b,
+        "Sheet1",
+        &[
+            Id, Numeric, Numeric, Numeric, Unused, Unused, Stratum, Unused,
+        ],
+        100,
+        100,
+        1,
+    );
+    let et = calistir(&b, c);
+    assert!(et.plan.etkin);
+    assert_eq!(
+        deger(&sonuc_yaz(&et).unwrap(), "tabakalama_durumu"),
+        "etkin"
+    );
+}
+
+#[test]
+fn yapilandirma_json_birlesince_gecerli() {
+    let r = kucuk(u64::MAX);
+    let bayt = sonuc_yaz(&r).unwrap();
+    let parcalar: Vec<String> = bloklar(&bayt)
+        .last()
+        .unwrap()
+        .iter()
+        .map(|s| metin(&s[2]))
+        .collect();
+    let j: serde_json::Value = serde_json::from_str(&parcalar.concat()).unwrap();
+    assert_eq!(j["bicim_surumu"], 1);
+    let c: AllocationConfig = serde_json::from_value(j["config"].clone()).unwrap();
+    assert_eq!(c, r.config);
+    let m = j["atama"]["m"].as_f64().unwrap();
+    assert_eq!(m.to_bits(), r.atama.m.to_bits());
+    assert!(j["atama"]["gruplar"].is_array());
+    assert!(j.get("rapor").is_none());
+    for k in [
+        "kriter",
+        "plan",
+        "girdi_sha256",
+        "veri_ozetleri",
+        "atama_sutunlari",
+    ] {
+        assert!(j.get(k).is_some(), "{k}");
+    }
+    for p in &parcalar {
+        assert!(p.encode_utf16().count() <= JSON_HUCRE_SINIRI);
+    }
+}
+
+#[test]
+fn uzun_json_hucrelere_bolunur() {
+    use equiset_core::io::sonuc::json_parcala;
+    let mut s = String::new();
+    while s.encode_utf16().count() < 70_000 {
+        s.push_str("çğıöşü İ🙂abc🙂");
+    }
+    let p = json_parcala(&s, JSON_HUCRE_SINIRI);
+    assert!(p.len() >= 3);
+    for x in &p {
+        assert!(x.encode_utf16().count() <= JSON_HUCRE_SINIRI);
+        assert!(!x.is_empty());
+    }
+    assert_eq!(p.concat(), s);
+    // Sınırda vekil çifti bölünmez: sınır 3, "a🙂" -> ["a", "🙂"] (2 birim sığar).
+    assert_eq!(json_parcala("aa🙂", 3), vec!["aa", "🙂"]);
+    assert_eq!(json_parcala("", 3), Vec::<String>::new());
+}
+
+#[test]
+fn denge_sayfasi_satirlari_rapora_uyar() {
+    let r = kucuk(7);
+    let bayt = sonuc_yaz(&r).unwrap();
+    let s = satirlar(&bayt, SAYFA_DENGE);
+    let genel: Vec<(String, String)> = s
+        .iter()
+        .take_while(|x| !matches!(&x[0], Data::Empty))
+        .skip(1)
+        .map(|x| (metin(&x[0]), metin(&x[2])))
+        .collect();
+    let m = genel.iter().find(|(k, _)| k == "m").unwrap();
+    assert_eq!(m.1, sayi_metni(r.atama.m));
+    assert_eq!(
+        genel.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(),
+        ["m", "a", "r", "k", "p_a", "cekim", "n_t", "n_c"]
+    );
+    let bas = s
+        .iter()
+        .position(|x| matches!(&x[0], Data::String(a) if a == "Değişken"))
+        .unwrap();
+    let tablo = &s[bas + 1..];
+    assert_eq!(tablo.len(), r.rapor.satirlar.len());
+    for (x, y) in tablo.iter().zip(&r.rapor.satirlar) {
+        assert_eq!(metin(&x[0]), y.degisken);
+        assert_eq!(metin(&x[1]), y.duzey.clone().unwrap_or_default());
+    }
+}
+
+#[test]
+fn cok_uzun_uyari_kisaltilir_json_tam_kalir() {
+    use equiset_core::Uyari;
+    let mut r = kucuk(7);
+    r.uyarilar.push(Uyari::SayiOlmayanDeger {
+        sutun: "Puan".into(),
+        satirlar: (100_000..108_000).collect(),
+    });
+    let tam = serde_json::to_string(r.uyarilar.last().unwrap()).unwrap();
+    assert!(tam.encode_utf16().count() > 40_000);
+
+    let bayt = sonuc_yaz(&r).unwrap();
+    let b = bloklar(&bayt);
+    let uyari_blogu = &b[b.len() - 2];
+    let hucre = metin(&uyari_blogu.last().unwrap()[1]);
+    assert!(hucre.encode_utf16().count() <= 32_767);
+    assert!(hucre.ends_with("(kısaltıldı; tam değer yapılandırma JSON'unda)"));
+
+    let parcalar: Vec<String> = b.last().unwrap().iter().map(|s| metin(&s[2])).collect();
+    let j: serde_json::Value = serde_json::from_str(&parcalar.concat()).unwrap();
+    let u: Vec<Uyari> = serde_json::from_value(j["uyarilar"].clone()).unwrap();
+    assert_eq!(u, r.uyarilar);
+    assert!(j["atama_basliklari"].is_array() && j["degiskenler"].is_array());
+}

@@ -1,6 +1,6 @@
 [package]
 name = "equiset-core"
-version = "0.0.1"
+version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
@@ -10,6 +10,8 @@ rand_chacha.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 libm.workspace = true
+sha2.workspace = true
+serde_json.workspace = true
 
 [features]
 # Yalnızca testler için yardımcılar; normal ve WASM derlemelerinde kapalıdır.
@@ -17,8 +19,6 @@ test-helpers = []
 
 [dev-dependencies]
 equiset-core = { path = ".", features = ["test-helpers"] }
-serde_json.workspace = true
 equiset-testdata-gen = { path = "../testdata-gen" }
 proptest.workspace = true
 statrs.workspace = true
-sha2.workspace = true

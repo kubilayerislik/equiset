@@ -262,19 +262,59 @@ Gerçek bir hata, atamanın içeriğine bakmadan tanımlanabilen bir sorundur: y
 
 ## 6. Sonuç dosyası ve Parametreler sayfası
 
-*Faz 1'de doldurulacak.* Bu bölümde şunlar yer alacak:
+Her çalıştırma tek bir Excel dosyası üretir; dosyada üç sayfa vardır: **Atama**, **Denge raporu** ve **Parametreler**. Dosyayı açıp denetlemek için Excel yeterlidir; Equiset'e geri yüklemek gerekmez. Aynı girdi, aynı ayarlar, aynı tohum ve aynı Equiset sürümü her seferinde aynı dosyayı verir.
+
+> **Önemli:** Sonuç dosyasını Excel'de açıp kaydetmeyin. Excel dosyayı yeniden yazar; metin olarak saklanan kritik değerleri (tohum, a, M, özetler) ve sayfaların biçimini değiştirebilir. Özgün dosyanın değiştirilmemiş bir kopyasını arşivleyin; incelemek ve düzenlemek için ayrı bir kopya kullanın. **Parametreler sayfası çalıştırmanın denetim kaydıdır**; arşivlenen dosyada olduğu gibi kalmalıdır.
 
 ### 6.1 Atama sayfası
 
-Faz 1'de doldurulacak: sütunlar (kimlik, grup, tabaka), "Atanmadı" işareti.
+Atama sayfası girdi dosyanızın sayfasıdır: bütün sütunlar özgün sırasıyla ve her katılımcı satırı özgün sırasıyla gelir (boş satırlar hariç). Sağda dört sütun eklenir:
+
+| Sütun | Anlamı |
+| --- | --- |
+| **Satır no** | Katılımcının girdi dosyasındaki Excel satır numarası. |
+| **Grup** | Atanan grubun etiketi (varsayılan olarak ayarlarda yazdığınız deney ve kontrol etiketleri) ya da **Atanmadı**. |
+| **Tabaka** | Katılımcının atandığı tabakanın etiketi. Tabakalama kullanılmadıysa ya da tek tabakaya inildiyse "Tüm katılımcılar"; Eksik veri nedeniyle atanmayan kişilerde boş ("Rastgele seçilmedi" olanlar tabaka etiketini korur). |
+| **Atanmama nedeni** | Atanmayan kişilerde nedeni; atananlarda boş (aşağıya bakın). |
+
+Bu adlar girdi dosyanızdaki bir başlıkla çakışırsa eklenen sütunun adına "(atama)" eklenir (örneğin "Grup (atama)"; o da doluysa "Grup (atama 2)"). Gerçek adlar Parametreler sayfasında yazılıdır.
+
+**Atanmama nedenleri**
+
+- **Eksik veri:** Eksik veri yöntemi "eksik satırlar dışarıda" iken, kullanılan bir sütunda değeri eksik olan kişi. Bu kişi hiçbir gruba girmez; Grup sütununda "Atanmadı" yazar.
+- **Rastgele seçilmedi:** Uygun olduğu halde grup büyüklükleri toplamı uygun kişi sayısından küçük olduğu için (n_T + n_C < uygun kişi sayısı) rastgele dışarıda kalan kişi.
+
+**Hücreler olduğu gibi geri yazılır.** Metin metin kalır ("012" ya da "3,5" gibi değerler sayıya çevrilmez), sayı sayı, mantıksal değer mantıksal, tarih tarih olarak yazılır. Yazılan değer ile okunan değer aynıdır; bu sayede sonuç dosyasındaki Atama sayfası aynı sütun ayarlarıyla yeniden okunduğunda özgün girdiyle aynı kodlamayı verir. Birleştirilmiş hücrelerde kopyalanmış değer, formüllü hücrelerde son hesaplanan değer yazılır; hata hücreleri boş yazılır (ikisi de eksik sayılır). Metin "=" ile başlıyorsa metin olarak kalır, formüle dönüşmez.
 
 ### 6.2 Denge raporu sayfası
 
-Faz 1'de doldurulacak: M ve eşik a, değişken başına grup ortalamaları ya da oranları, SMD, p-değeri ve kullanılan test, |SMD| ≥ 0,1 işaretleri.
+Sayfanın üstünde genel satırlar yer alır: M (kabul edilen atamanın dengesizlik ölçütü), eşik a, ölçütün sıra sayısı r, değişken sütun sayısı k, p_a, çekim sayısı ve grup büyüklükleri n_T ve n_C. M, atama sırasında hesaplanan değerdir; rapor onu yeniden hesaplamaz. **p_a nominaldir:** χ² yaklaşımına dayanır ve küçük ya da eşit olmayan gruplarda gerçekleşen kabul oranı bundan biraz farklı olabilir.
+
+Altındaki tabloda her denge değişkeni (ve kategorik değişkenin her düzeyi) için bir satır vardır. Sütunlar: Değişken, Düzey, Deney, Kontrol, SMD, |SMD| ≥ 0,1, p-değeri, Test ve Eksik (D/K).
+
+- **Deney ve Kontrol:** sayısal değişkenlerde "ortalama (standart sapma)"; kategorik değişkenlerde her düzeyin oranı. Yalnızca gözlenen değerler kullanılır; ortalamayla doldurulmuş değerler raporda yer almaz. Eksik veriler "Eksik (D/K)" sütununda deney/kontrol sayısı olarak gösterilir. Eksik veri yöntemi ortalama ve eksik göstergesi ise eksik değeri olan her sayısal sütun için ayrıca "Eksik: <sütun>" adlı bir ikili değişken satırı bulunur; kategorik sütunlarda eksik değerler zaten "Eksik" adlı bir düzey olarak görünür.
+- **SMD (birincil denge ölçüsü):** iki grup arasındaki standartlaştırılmış ortalama farkı, (ortalama_D − ortalama_K) / √((s_D² + s_K²)/2). Kategorik değişkenlerde her düzey için aynı fark oranlara uygulanır. |SMD| ≥ 0,1 olan satırlar ✓ ile işaretlenir; bu işaret yalnızca bilgidir, bir kabul ölçütü değildir ve yeniden çalıştırma gerekçesi olamaz (bkz. 5.1).
+- **p-değeri (ikincil, betimleyici):** değişken başına bir test uygulanır ve p-değeri yalnızca ilk düzeyin satırında gösterilir. Test seçimi şöyledir: sayısal değişkende Welch t; kategorik değişkende Yates düzeltmesiz Pearson ki-kare; beklenen sıklığı 5'in altında hücre varsa 2 × 2 tabloda iki yönlü Fisher kesin testi; daha büyük tablolarda kenar toplamları sabit tutan permütasyon testi (10.000 permütasyon; p = (1 + b) / (1 + 10.000); b, ki-kare istatistiği gözlenenden küçük olmayan permütasyonların sayısıdır). Test sütunu hangisinin kullanıldığını yazar. Tanımsız durumlarda (örneğin iki grupta da sıfır varyans, ya da düzeylerden yalnızca biri doluyken) SMD ya da p-değeri "—" olarak gösterilir. İki grubun toplamı sıfır olan düzeyler teste girmez.
+
+> **p-değerleri hakkında uyarı.** Yeniden rastgeleleme dengeli atamaları seçtiği için denge raporundaki p-değerleri büyük çıkma eğilimindedir ve tabakalamayı hesaba katmaz; denge için SMD'ye bakın, p-değerleri betimleyicidir. Ayrıca p > 0,05 olması grupların eşit olduğunun kanıtı değildir (Altman ve Bland, 1995); küçük bir p-değeri de çalıştırmayı yenilemek için bir gerekçe sayılmaz (bkz. 5.1).
 
 ### 6.3 Parametreler sayfası
 
-Faz 1'de doldurulacak: Equiset sürümü, tohum, çalıştırma zamanı, p_a, eksik veri yöntemi, girdi dosyasının SHA-256 özeti ve atamayı yeniden üretmeye yeten diğer bilgiler.
+Parametreler sayfası atamayı denetlemek ve yeniden üretmek için gereken her şeyi içerir. Üç sütunludur: **Anahtar** (makine adı, sabit ASCII), **Ayar** (Türkçe açıklama) ve **Değer**. Anahtar/değer satırlarında her değer bir metin hücresidir (alt tablolardaki index, n_s, m_s, n_t, n_c, hedef gibi sütunlar sayı hücresidir); bu bilinçlidir: Excel 15 basamaktan uzun sayıları kırpar ve çok büyük tamsayıları (tohum) sayıya çevirip bozar, metin hücresi ise değeri olduğu gibi korur. Boş değerler "-" ile gösterilir.
+
+Başlıca satırlar:
+
+- **Sürüm ve girdi:** biçim sürümü, Equiset sürümü, oluşturma zamanı (UTC; ayarlardan gelir, aracın saatinden değil), girdi dosyasının adı, sayfası, başlık satırı ve SHA-256 özeti, ayrıca kullanılan sütunların ayrıştırılmış değerlerinden hesaplanan sütun başına ve toplam veri özeti. Girdi dosyasının özetini kendi kopyanızınkiyle karşılaştırarak aynı dosyadan çalışıldığını doğrulayabilirsiniz.
+- **Ölçüt ve atama:** tohum, p_a (nominal), a ve M (17 anlamlı basamakla, örneğin 1.2345678901234567e0 biçiminde, nokta ondalık ayırıcıyla), k, r, denge için etkin k ve r, sabit sütunlar, eksik veri yöntemi, n_T, n_C, toplam ve uygun katılımcı sayısı, grup etiketleri, çekim sayısı.
+- **Tabakalama durumu:** üç durumdan biri yazılır: *istenmedi* (tabaka sütunu seçilmedi), *istendi, devre dışı kaldı* (tabaka sütunu seçildi ama tabakalar birleştirilince tek tabaka kaldığı için tabakalama uygulanmadı) ve *etkin*. Tabakaların büyüklükleri, kontenjanları ve birleştirilen küçük tabakalar tabloda yazılıdır.
+- **Atama sayfasının sütun adları:** Satır no, Grup, Tabaka, Atanmama nedeni için kullanılan gerçek adlar (çakışma olduysa sonekli).
+- **Değişkenler:** her sütunun rolü, ondalık ayırıcısı, düzey sırası, referans düzey, doldurma ortalaması ve nadir düzey birleştirmeleri.
+- **Uyarılar:** çalıştırma sırasında üretilen bütün uyarılar, kodlarıyla.
+- **Yapılandırma (JSON):** sayfanın sonunda, yeniden üretim için gereken bütün bilgiyi içeren makine kaydı. Excel'in hücre sınırını aşmamak için gerekirse sıralı parçalara bölünür; parçalar sırayla art arda eklenerek birleştirilir. Bu kayıt Faz 4'teki analiz modunun okuduğu kayıttır.
+
+**Kısaltılmış hücreler.** Ekranda okunmak için gösterilen çok uzun hücreler (örneğin pek çok uyarı içeren bir liste) 30.000 UTF-16 biriminden (yaklaşık karakter) sonra kesilir ve sonuna "… (kısaltıldı; tam değer yapılandırma JSON'unda)" eklenir. Kesilmeyen tam değer her zaman JSON kaydındadır.
+
+**p_a ile ilgili not.** Parametreler ve Denge raporu sayfalarında p_a "nominal" olarak adlandırılır: kabul eşiği χ² yaklaşımından türetilir, yaklaşım küçük ya da eşit olmayan gruplarda tam tutmayabilir.
 
 ### 6.4 Yeniden üretim için gereken sürüm
 

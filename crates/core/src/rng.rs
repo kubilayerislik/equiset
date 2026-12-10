@@ -11,8 +11,7 @@ pub(crate) enum Akis {
     Cekim = 0,
     /// Eşitlik bozma.
     EsitlikBozma = 1,
-    /// Permütasyon (Faz 1c kullanır).
-    #[allow(dead_code)]
+    /// Permütasyon (denge raporu).
     Permutasyon = 2,
 }
 

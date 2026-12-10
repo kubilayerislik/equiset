@@ -1,5 +1,6 @@
 //! Equiset çekirdeği: saf Rust, ağ ve dosya erişimi yok.
 
+pub mod balance;
 pub mod cell;
 pub mod config;
 pub mod encode;
@@ -8,6 +9,7 @@ pub mod io;
 pub mod kriter;
 pub mod linalg;
 pub mod math;
+pub mod ozet;
 pub mod rerand;
 mod rng;
 pub mod schema;
@@ -15,6 +17,10 @@ pub mod strata;
 pub mod tohum;
 pub mod uyari;
 
+pub use balance::{
+    BalanceReport, GenelSatir, Ozet, PERMUTASYON_SAYISI, RaporSatiri, SMD_ESIGI, SatirTuru,
+    TestSonucu, TestTuru, denge_raporu, smd_isaretli,
+};
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
 pub use config::{
     AcceptanceProb, AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role,
@@ -25,11 +31,15 @@ pub use encode::{
     build_levels, encode, level_key, rare_suggestion,
 };
 pub use error::CoreError;
+pub use io::sonuc::{
+    BICIM_SURUMU, JSON_HUCRE_SINIRI, SAYFA_DENGE, SAYFA_PARAMETRELER, sayi_metni, sonuc_yaz,
+};
 pub use io::{
     ExportMeta, PREVIEW_ROWS, ParsedRow, ParsedSheet, SHEET_PARAMS, SHEET_PREVIEW, export, inspect,
     parse_sheet, sutun_harfi,
 };
 pub use kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE, Grup, Kriter, KriterOzeti};
+pub use ozet::{SutunOzeti, VeriOzetleri, girdi_ozeti, veri_ozetleri};
 pub use rerand::{AZAMI_CEKIM, Allocation, AllocationResult, Allocator, Progress};
 pub use schema::{
     Ayirici, ColumnSchema, OndalikCikarim, SayiBicimi, SheetSchema, Value, analyze_sheet,
@@ -48,6 +58,6 @@ mod tests {
 
     #[test]
     fn surum_cargo_ile_ayni() {
-        assert_eq!(VERSION, "0.0.1");
+        assert_eq!(VERSION, "0.1.0");
     }
 }

@@ -176,7 +176,7 @@ fn gidis_donus() {
         &out.sheets[0].preview,
         &w.sheets[0].preview
     ));
-    assert_eq!(out.sheets[1].preview[1][1], Cell::String("0.0.1".into()));
+    assert_eq!(out.sheets[1].preview[1][1], Cell::String("0.1.0".into()));
     assert_eq!(
         out.sheets[1].preview[2][1],
         Cell::String("ornek-kucuk.xlsx".into())

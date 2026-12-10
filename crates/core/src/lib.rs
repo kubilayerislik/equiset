@@ -5,6 +5,7 @@ pub mod config;
 pub mod encode;
 pub mod error;
 pub mod io;
+pub mod linalg;
 pub mod math;
 mod rng;
 pub mod schema;

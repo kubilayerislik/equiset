@@ -52,6 +52,12 @@ pub enum CoreError {
         sutun: String,
         ornekler: Vec<String>,
     },
+    /// Kodlanmış sütun sayısı K azami sınırı aşıyor.
+    #[error("değişken sayısı çok fazla: {k} (sınır {sinir})")]
+    DegiskenSayisiCokFazla { k: u32, sinir: u32 },
+    /// Kodlanmış matrisin hücre sayısı (N·K) azami sınırı aşıyor.
+    #[error("veri matrisi çok büyük: {n} × {k}")]
+    MatrisCokBuyuk { n: u32, k: u32 },
     /// Beklenmeyen iç hata.
     #[error("iç hata: {0}")]
     IcHata(String),
@@ -75,6 +81,8 @@ impl CoreError {
             CoreError::GecersizYapilandirma(_) => "GECERSIZ_YAPILANDIRMA",
             CoreError::OndalikAyiriciCeliski { .. } => "ONDALIK_AYIRICI_CELISKI",
             CoreError::OndalikAyiriciBelirsiz { .. } => "ONDALIK_AYIRICI_BELIRSIZ",
+            CoreError::DegiskenSayisiCokFazla { .. } => "DEGISKEN_SAYISI_COK_FAZLA",
+            CoreError::MatrisCokBuyuk { .. } => "MATRIS_COK_BUYUK",
             CoreError::IcHata(_) => "IC_HATA",
         }
     }
@@ -114,6 +122,12 @@ impl CoreError {
             ),
             CoreError::OndalikAyiriciBelirsiz { sutun, ornekler } => {
                 format!("sütun: {sutun}; örnekler: {}", ornekler.join(", "))
+            }
+            CoreError::DegiskenSayisiCokFazla { k, sinir } => format!(
+                "kodlanmış değişken sayısı: {k}, sınır: {sinir}; çok düzeyli kategorik sütunlarda nadir düzeyleri birleştirin"
+            ),
+            CoreError::MatrisCokBuyuk { n, k } => {
+                format!("katılımcı: {n}, değişken: {k}; hücre sayısı en çok 10.000.000 olabilir")
             }
         }
     }
@@ -156,6 +170,8 @@ mod tests {
                 sutun: s(),
                 ornekler: vec![s()],
             },
+            CoreError::DegiskenSayisiCokFazla { k: 201, sinir: 200 },
+            CoreError::MatrisCokBuyuk { n: 50_001, k: 200 },
             CoreError::IcHata(s()),
         ];
         // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
@@ -175,10 +191,12 @@ mod tests {
                 | CoreError::GecersizYapilandirma(_)
                 | CoreError::OndalikAyiriciCeliski { .. }
                 | CoreError::OndalikAyiriciBelirsiz { .. }
+                | CoreError::DegiskenSayisiCokFazla { .. }
+                | CoreError::MatrisCokBuyuk { .. }
                 | CoreError::IcHata(_) => {}
             }
         }
-        assert_eq!(ornekler.len(), 15);
+        assert_eq!(ornekler.len(), 17);
         ornekler
     }
 
@@ -213,6 +231,8 @@ mod tests {
             "GECERSIZ_YAPILANDIRMA",
             "ONDALIK_AYIRICI_CELISKI",
             "ONDALIK_AYIRICI_BELIRSIZ",
+            "DEGISKEN_SAYISI_COK_FAZLA",
+            "MATRIS_COK_BUYUK",
             "IC_HATA",
         ];
         let gercek: Vec<&str> = ornek_hatalar().iter().map(|e| e.kod()).collect();

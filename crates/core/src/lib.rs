@@ -5,6 +5,7 @@ pub mod config;
 pub mod encode;
 pub mod error;
 pub mod io;
+pub mod kriter;
 pub mod linalg;
 pub mod math;
 mod rng;
@@ -27,6 +28,7 @@ pub use io::{
     ExportMeta, PREVIEW_ROWS, ParsedRow, ParsedSheet, SHEET_PARAMS, SHEET_PREVIEW, export, inspect,
     parse_sheet, sutun_harfi,
 };
+pub use kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE, Grup, Kriter, KriterOzeti};
 pub use schema::{
     Ayirici, ColumnSchema, OndalikCikarim, SayiBicimi, SheetSchema, Value, analyze_sheet,
     interpret, interpret_with, iso_to_serial, ondalik_cikar, sayi_bicimi, sayi_metni_coz, suggest,

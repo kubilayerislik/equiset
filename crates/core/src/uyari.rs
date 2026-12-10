@@ -61,6 +61,11 @@ pub enum Uyari {
     TabakalamaKapali,
     /// 1b kullanır.
     OlcutYok,
+    /// Ölçütün sayısal ranku r, etkin değişken sayısından küçük: değişkenler birbirini belirliyor.
+    RankDusuk {
+        k_etkin: u32,
+        r: u32,
+    },
 }
 
 impl Uyari {
@@ -81,6 +86,7 @@ impl Uyari {
             Uyari::TabakaBirlestirildi { .. } => "TABAKA_BIRLESTIRILDI",
             Uyari::TabakalamaKapali => "TABAKALAMA_KAPALI",
             Uyari::OlcutYok => "OLCUT_YOK",
+            Uyari::RankDusuk { .. } => "RANK_DUSUK",
         }
     }
 }
@@ -130,6 +136,7 @@ mod tests {
             },
             Uyari::TabakalamaKapali,
             Uyari::OlcutYok,
+            Uyari::RankDusuk { k_etkin: 3, r: 2 },
         ];
         // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
         for u in &ornekler {
@@ -147,10 +154,11 @@ mod tests {
                 | Uyari::EksikNedeniyleDisarida { .. }
                 | Uyari::TabakaBirlestirildi { .. }
                 | Uyari::TabakalamaKapali
-                | Uyari::OlcutYok => {}
+                | Uyari::OlcutYok
+                | Uyari::RankDusuk { .. } => {}
             }
         }
-        assert_eq!(ornekler.len(), 14);
+        assert_eq!(ornekler.len(), 15);
         ornekler
     }
 
@@ -171,6 +179,7 @@ mod tests {
             "TABAKA_BIRLESTIRILDI",
             "TABAKALAMA_KAPALI",
             "OLCUT_YOK",
+            "RANK_DUSUK",
         ];
         let gercek: Vec<&str> = ornek_uyarilar().iter().map(|u| u.kod()).collect();
         assert_eq!(gercek, beklenen);

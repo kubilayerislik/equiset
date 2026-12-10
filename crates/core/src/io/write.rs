@@ -39,6 +39,8 @@ fn hucre_yaz(ws: &mut Worksheet, r: u32, c: u16, h: &Cell) -> Result<(), XlsxErr
     Ok(())
 }
 
+/// Yalnızca prototip; Faz 2'de kaldırılacak.
+///
 /// İki sayfalı bir xlsx üretir: `Önizleme` (ilk sayfanın önizlemesi; sayfa
 /// yoksa boş) ve `Parametreler` (`Ayar | Değer` başlığı, araç sürümü, girdi
 /// adı, sayfa sayısı).

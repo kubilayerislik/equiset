@@ -1,13 +1,12 @@
-//! Sonuç çalışma kitabı: Atama sayfası ve ortak yardımcılar.
+//! Sonuç çalışma kitabı: Atama, Denge raporu ve Parametreler sayfaları.
 
-// `sonuc_yaz` (sonraki görev) bu işlevleri kullanana kadar.
-#![allow(dead_code)]
-
+use crate::balance::{Ozet, TestTuru};
+use crate::encode::EncodedColumn;
 use crate::kriter::Grup;
 use crate::rerand::AllocationResult;
 use crate::schema::iso_to_serial;
-use crate::{Cell, CoreError};
-use rust_xlsxwriter::{Format, Worksheet, XlsxError};
+use crate::{Cell, CoreError, VERSION, tohum_metni};
+use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet, XlsxError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -19,6 +18,13 @@ pub const SUTUN_NEDEN: &str = "Atanmama nedeni";
 pub const NEDEN_EKSIK: &str = "Eksik veri";
 pub const NEDEN_SECILMEDI: &str = "Rastgele seçilmedi";
 pub const GRUP_ATANMADI: &str = "Atanmadı";
+pub const SAYFA_DENGE: &str = "Denge raporu";
+pub const SAYFA_PARAMETRELER: &str = "Parametreler";
+/// Sonuç dosyası biçim sürümü (Parametreler: `bicim_surumu`).
+pub const BICIM_SURUMU: u32 = 1;
+/// Bir JSON hücresinin en çok UTF-16 birimi; Excel sınırı 32.767 birimdir.
+pub const JSON_HUCRE_SINIRI: usize = 30_000;
+const YOK: &str = "—";
 
 /// Tarih hücrelerinin sayı biçimi.
 const TARIH_BICIMI: &str = "yyyy-mm-dd hh:mm:ss";
@@ -175,6 +181,499 @@ pub(crate) fn atama_sayfasi_yaz(
         }
     }
     Ok(())
+}
+
+/// Kayan noktayı 17 anlamlı basamakla yazar; `str::parse::<f64>` aynı bitleri verir.
+pub fn sayi_metni(x: f64) -> String {
+    format!("{x:.16e}")
+}
+
+/// Metni, her parçası en çok `sinir` UTF-16 birimi olacak biçimde karakter
+/// sınırlarında böler (vekil çiftler bölünmez); birleşim özgün metindir.
+pub fn json_parcala(s: &str, sinir: usize) -> Vec<String> {
+    let mut parcalar = Vec::new();
+    let mut simdiki = String::new();
+    let mut birim = 0usize;
+    for ch in s.chars() {
+        let u = ch.len_utf16();
+        if birim + u > sinir && !simdiki.is_empty() {
+            parcalar.push(std::mem::take(&mut simdiki));
+            birim = 0;
+        }
+        simdiki.push(ch);
+        birim += u;
+    }
+    if !simdiki.is_empty() {
+        parcalar.push(simdiki);
+    }
+    parcalar
+}
+
+/// Unix zamanını (saniye) UTC ISO 8601 metnine çevirir; tamsayı aritmetiği.
+fn iso_utc(saniye: i64) -> String {
+    let gun = saniye.div_euclid(86_400);
+    let sn = saniye.rem_euclid(86_400);
+    // Howard Hinnant, civil_from_days.
+    let z = gun + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let g = doy - (153 * mp + 2) / 5 + 1;
+    let ay = if mp < 10 { mp + 3 } else { mp - 9 };
+    let yil = yoe + era * 400 + i64::from(ay <= 2);
+    format!(
+        "{yil:04}-{ay:02}-{g:02}T{:02}:{:02}:{:02}Z",
+        sn / 3600,
+        (sn % 3600) / 60,
+        sn % 60
+    )
+}
+
+fn json_hata(e: serde_json::Error) -> CoreError {
+    CoreError::Yazilamadi(e.to_string())
+}
+
+fn json<T: Serialize + ?Sized>(x: &T) -> Result<String, CoreError> {
+    serde_json::to_string(x).map_err(json_hata)
+}
+
+/// Serde ile kalıcı etiketli bir sayımın (rol, ayırıcı, yöntem) metni.
+fn etiket<T: Serialize>(x: &T) -> Result<String, CoreError> {
+    match serde_json::to_value(x).map_err(json_hata)? {
+        serde_json::Value::String(s) => Ok(s),
+        v => Ok(v.to_string()),
+    }
+}
+
+/// Virgüllü, sabit basamaklı gösterim metni (yalnızca ekranda okunmak için).
+fn gosterim(x: f64, basamak: usize) -> String {
+    if x.is_finite() {
+        format!("{x:.basamak$}").replace('.', ",")
+    } else {
+        YOK.to_string()
+    }
+}
+
+fn ozet_metni(o: &Ozet) -> String {
+    match o {
+        Ozet::Sayisal { ortalama, ss, .. } => match ortalama {
+            None => YOK.to_string(),
+            Some(m) => match ss {
+                Some(s) => format!("{} ({})", gosterim(*m, 3), gosterim(*s, 3)),
+                None => format!("{} ({YOK})", gosterim(*m, 3)),
+            },
+        },
+        Ozet::Oran { oran, .. } => match oran {
+            Some(p) => format!("{} %", gosterim(p * 100.0, 1)),
+            None => YOK.to_string(),
+        },
+    }
+}
+
+fn test_adi(t: TestTuru) -> &'static str {
+    match t {
+        TestTuru::WelchT => "Welch t",
+        TestTuru::KiKare => "Ki-kare",
+        TestTuru::FisherKesin => "Fisher kesin",
+        TestTuru::Permutasyon => "Permütasyon (10.000)",
+    }
+}
+
+fn sayi_ya_da_yok(ws: &mut Worksheet, r: u32, c: u16, x: Option<f64>) -> Result<(), CoreError> {
+    match x.filter(|v| v.is_finite()) {
+        Some(v) => ws.write_number(r, c, v),
+        None => ws.write_string(r, c, YOK),
+    }
+    .map(|_| ())
+    .map_err(yazilamadi)
+}
+
+fn s3(ws: &mut Worksheet, r: u32, a: &str, b: &str, c: &str) -> Result<(), CoreError> {
+    ws.write_string(r, 0, a).map_err(yazilamadi)?;
+    ws.write_string(r, 1, b).map_err(yazilamadi)?;
+    ws.write_string(r, 2, c).map_err(yazilamadi)?;
+    Ok(())
+}
+
+fn a_metni(result: &AllocationResult, yok: &str) -> String {
+    result.kriter.a.map_or_else(|| yok.to_string(), sayi_metni)
+}
+
+const P_A_AYAR: &str = "Kabul olasılığı (nominal, χ² yaklaşımı)";
+
+/// Denge raporu sayfasını yazar.
+fn denge_sayfasi_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(), CoreError> {
+    let g = &result.rapor.genel;
+    s3(ws, 0, "Anahtar", "Ayar", "Değer")?;
+    let genel = [
+        ("m", "Dengesizlik ölçütü (M)", sayi_metni(result.atama.m)),
+        ("a", "Eşik (a)", a_metni(result, YOK)),
+        ("r", "Ölçüt sıra sayısı (r)", g.r.to_string()),
+        ("k", "Değişken sütun sayısı (k)", g.k.to_string()),
+        ("p_a", P_A_AYAR, result.config.p_a.value().to_string()),
+        ("cekim", "Çekim sayısı", result.atama.cekim.to_string()),
+        ("n_t", "Deney grubu büyüklüğü", g.n_t.to_string()),
+        ("n_c", "Kontrol grubu büyüklüğü", g.n_c.to_string()),
+    ];
+    for (i, (k, ayar, d)) in genel.iter().enumerate() {
+        s3(ws, sira_u32(i + 1)?, k, ayar, d)?;
+    }
+    let ust = sira_u32(genel.len() + 2)?;
+    let basliklar = [
+        "Değişken",
+        "Düzey",
+        "Deney",
+        "Kontrol",
+        "SMD",
+        "|SMD| ≥ 0,1",
+        "p-değeri",
+        "Test",
+        "Eksik (D/K)",
+    ];
+    for (c, b) in basliklar.iter().enumerate() {
+        ws.write_string(ust, sutun_u16(c)?, *b)
+            .map_err(yazilamadi)?;
+    }
+    for (i, s) in result.rapor.satirlar.iter().enumerate() {
+        let r = ust + 1 + sira_u32(i)?;
+        ws.write_string(r, 0, &s.degisken).map_err(yazilamadi)?;
+        if let Some(d) = &s.duzey {
+            ws.write_string(r, 1, d).map_err(yazilamadi)?;
+        }
+        ws.write_string(r, 2, ozet_metni(&s.deney))
+            .map_err(yazilamadi)?;
+        ws.write_string(r, 3, ozet_metni(&s.kontrol))
+            .map_err(yazilamadi)?;
+        sayi_ya_da_yok(ws, r, 4, s.smd)?;
+        if s.smd_isareti {
+            ws.write_string(r, 5, "✓").map_err(yazilamadi)?;
+        }
+        sayi_ya_da_yok(ws, r, 6, s.test.as_ref().and_then(|t| t.p))?;
+        if let Some(t) = &s.test {
+            ws.write_string(r, 7, test_adi(t.tur)).map_err(yazilamadi)?;
+        }
+        ws.write_string(r, 8, format!("{}/{}", s.eksik_t, s.eksik_c))
+            .map_err(yazilamadi)?;
+    }
+    Ok(())
+}
+
+/// Sabit sütun dizinini okunur ada çevirir.
+fn sutun_adi(result: &AllocationResult, i: u32) -> String {
+    match result.kodlama.columns.get(i as usize) {
+        Some(EncodedColumn::Numeric { source }) => baslik_kaynak(result, *source),
+        Some(EncodedColumn::MissingIndicator { source }) => {
+            format!("{} (eksik göstergesi)", baslik_kaynak(result, *source))
+        }
+        Some(EncodedColumn::Dummy { source, level }) => {
+            format!("{} = {level}", baslik_kaynak(result, *source))
+        }
+        None => i.to_string(),
+    }
+}
+
+fn baslik_kaynak(result: &AllocationResult, source: u32) -> String {
+    result
+        .sayfa
+        .headers
+        .get(source as usize)
+        .cloned()
+        .unwrap_or_else(|| source.to_string())
+}
+
+#[derive(Serialize)]
+struct YapilandirmaJson<'a> {
+    bicim_surumu: u32,
+    config: &'a crate::AllocationConfig,
+    kriter: &'a crate::KriterOzeti,
+    atama: &'a crate::Allocation,
+    plan: &'a crate::StrataPlan,
+    girdi_sha256: &'a str,
+    veri_ozetleri: &'a crate::VeriOzetleri,
+    atama_sutunlari: &'a AtamaSutunlari,
+}
+
+/// Parametreler sayfasını yazar.
+fn parametreler_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(), CoreError> {
+    let c = &result.config;
+    let k = &result.kriter;
+    let ek = atama_sutunlari(&result.sayfa.headers);
+    let mut r = 0u32;
+    s3(ws, r, "Anahtar", "Ayar", "Değer")?;
+    r += 1;
+    let mut satir = |ws: &mut Worksheet, a: &str, b: &str, d: &str| -> Result<(), CoreError> {
+        // Boş metin hücresi yazılamadığından (xlsx boş dizeyi atlar) `-` yazılır.
+        s3(ws, r, a, b, if d.is_empty() { "-" } else { d })?;
+        r += 1;
+        Ok(())
+    };
+
+    satir(
+        ws,
+        "bicim_surumu",
+        "Biçim sürümü",
+        &BICIM_SURUMU.to_string(),
+    )?;
+    satir(ws, "arac_surumu", "Araç sürümü", VERSION)?;
+    satir(
+        ws,
+        "olusturma_zamani",
+        "Oluşturma zamanı (UTC)",
+        &iso_utc(c.created_at_unix_ms.div_euclid(1000)),
+    )?;
+    satir(ws, "girdi_dosyasi", "Girdi dosyası", &c.input_name)?;
+    satir(ws, "girdi_sayfasi", "Girdi sayfası", &c.sheet)?;
+    satir(
+        ws,
+        "baslik_satiri",
+        "Başlık satırı",
+        &c.header_row.to_string(),
+    )?;
+    satir(
+        ws,
+        "girdi_sha256",
+        "Girdi dosyası SHA-256",
+        &result.girdi_sha256,
+    )?;
+    satir(
+        ws,
+        "veri_ozeti_toplam",
+        "Veri özeti (toplam) SHA-256",
+        &result.veri_ozetleri.toplam,
+    )?;
+    for o in &result.veri_ozetleri.sutunlar {
+        satir(ws, &format!("veri_ozeti_{}", o.index), &o.baslik, &o.sha256)?;
+    }
+    satir(ws, "tohum", "Tohum", &tohum_metni(c.seed))?;
+    satir(ws, "p_a", P_A_AYAR, &c.p_a.value().to_string())?;
+    satir(ws, "a", "Eşik (a)", &a_metni(result, "-"))?;
+    satir(
+        ws,
+        "m",
+        "Dengesizlik ölçütü (M)",
+        &sayi_metni(result.atama.m),
+    )?;
+    satir(ws, "k", "Değişken sütun sayısı (k)", &k.k.to_string())?;
+    satir(ws, "r", "Ölçüt sıra sayısı (r)", &k.r.to_string())?;
+    satir(
+        ws,
+        "k_etkin_denge",
+        "Etkin değişken sütun sayısı (denge)",
+        &k.k_etkin_denge.to_string(),
+    )?;
+    satir(
+        ws,
+        "r_denge",
+        "Ölçüt sıra sayısı (denge)",
+        &k.r_denge.to_string(),
+    )?;
+    let sabit: Vec<String> = k
+        .sabit_sutunlar
+        .iter()
+        .map(|&i| sutun_adi(result, i))
+        .collect();
+    satir(ws, "sabit_sutunlar", "Sabit sütunlar", &sabit.join("; "))?;
+    let yontem = etiket(&c.missing)?;
+    let yontem_ayar = match c.missing {
+        crate::MissingMethod::MeanIndicator => "Eksik veri: ortalama ve eksik göstergesi",
+        crate::MissingMethod::ExcludeRows => "Eksik veri: eksik satırlar dışarıda",
+    };
+    satir(ws, "eksik_veri_yontemi", yontem_ayar, &yontem)?;
+    satir(ws, "n_t", "Deney grubu büyüklüğü", &c.n_t.to_string())?;
+    satir(ws, "n_c", "Kontrol grubu büyüklüğü", &c.n_c.to_string())?;
+    satir(
+        ws,
+        "n_toplam",
+        "Toplam satır sayısı",
+        &result.sayfa.rows.len().to_string(),
+    )?;
+    satir(
+        ws,
+        "n_uygun",
+        "Uygun katılımcı sayısı",
+        &result.kodlama.persons.len().to_string(),
+    )?;
+    satir(
+        ws,
+        "grup_etiketi_deney",
+        "Deney grubu etiketi",
+        &c.group_labels.0,
+    )?;
+    satir(
+        ws,
+        "grup_etiketi_kontrol",
+        "Kontrol grubu etiketi",
+        &c.group_labels.1,
+    )?;
+    satir(ws, "cekim", "Çekim sayısı", &result.atama.cekim.to_string())?;
+    let (durum, durum_ayar) = if !result.plan.istendi {
+        ("istenmedi", "Tabakalama: istenmedi")
+    } else if !result.plan.etkin {
+        (
+            "istendi_devre_disi",
+            "Tabakalama: istendi, devre dışı kaldı",
+        )
+    } else {
+        ("etkin", "Tabakalama: etkin")
+    };
+    satir(ws, "tabakalama_durumu", durum_ayar, durum)?;
+    satir(ws, "atama_sutun_satir_no", "Satır no", &ek.satir_no)?;
+    satir(ws, "atama_sutun_grup", "Grup", &ek.grup)?;
+    satir(ws, "atama_sutun_tabaka", "Tabaka", &ek.tabaka)?;
+    satir(ws, "atama_sutun_neden", "Atanmama nedeni", &ek.neden)?;
+    let mut basliklar = result.sayfa.headers.clone();
+    basliklar.extend([
+        ek.satir_no.clone(),
+        ek.grup.clone(),
+        ek.tabaka.clone(),
+        ek.neden.clone(),
+    ]);
+    satir(
+        ws,
+        "atama_basliklari",
+        "Atama sayfası başlıkları",
+        &json(&basliklar)?,
+    )?;
+
+    // Değişkenler.
+    r += 1;
+    for (j, b) in [
+        "index",
+        "baslik",
+        "rol",
+        "ondalik_ayirici",
+        "duzeyler",
+        "referans",
+        "doldurma_ortalamasi",
+        "birlestirmeler",
+    ]
+    .iter()
+    .enumerate()
+    {
+        ws.write_string(r, sutun_u16(j)?, *b).map_err(yazilamadi)?;
+    }
+    r += 1;
+    for v in &result.kodlama.variables {
+        let sutun = c.columns.iter().find(|x| x.index == v.source);
+        ws.write_number(r, 0, f64::from(v.source))
+            .map_err(yazilamadi)?;
+        ws.write_string(r, 1, &v.header).map_err(yazilamadi)?;
+        ws.write_string(r, 2, etiket(&v.role)?)
+            .map_err(yazilamadi)?;
+        if let Some(s) = sutun {
+            ws.write_string(r, 3, etiket(&s.ondalik_ayirici)?)
+                .map_err(yazilamadi)?;
+            ws.write_string(r, 7, json(&s.merges)?)
+                .map_err(yazilamadi)?;
+        }
+        ws.write_string(r, 4, json(&v.levels)?)
+            .map_err(yazilamadi)?;
+        if let Some(l) = v.levels.first() {
+            ws.write_string(r, 5, l).map_err(yazilamadi)?;
+        }
+        if let Some(m) = v.imputed_mean {
+            ws.write_string(r, 6, sayi_metni(m)).map_err(yazilamadi)?;
+        }
+        r += 1;
+    }
+
+    // Tabakalar.
+    r += 1;
+    for (j, b) in ["sira", "etiket", "n_s", "m_s", "n_t", "n_c", "ozgun"]
+        .iter()
+        .enumerate()
+    {
+        ws.write_string(r, sutun_u16(j)?, *b).map_err(yazilamadi)?;
+    }
+    r += 1;
+    for (i, t) in result.plan.tabakalar.iter().enumerate() {
+        ws.write_number(r, 0, (i + 1) as f64).map_err(yazilamadi)?;
+        ws.write_string(r, 1, &t.etiket).map_err(yazilamadi)?;
+        for (j, x) in [t.n_s, t.m_s, t.n_t, t.n_c].into_iter().enumerate() {
+            ws.write_number(r, sutun_u16(j + 2)?, f64::from(x))
+                .map_err(yazilamadi)?;
+        }
+        ws.write_string(r, 6, json(&t.ozgun)?).map_err(yazilamadi)?;
+        r += 1;
+    }
+
+    // Birleştirmeler.
+    r += 1;
+    for (j, b) in ["kaynak", "hedef", "kaynak_etiketler", "hedef_etiket"]
+        .iter()
+        .enumerate()
+    {
+        ws.write_string(r, sutun_u16(j)?, *b).map_err(yazilamadi)?;
+    }
+    r += 1;
+    for b in &result.plan.birlesmeler {
+        ws.write_string(r, 0, json(&b.kaynak)?)
+            .map_err(yazilamadi)?;
+        ws.write_number(r, 1, f64::from(b.hedef))
+            .map_err(yazilamadi)?;
+        ws.write_string(r, 2, json(&b.kaynak_etiketler)?)
+            .map_err(yazilamadi)?;
+        ws.write_string(r, 3, &b.hedef_etiket).map_err(yazilamadi)?;
+        r += 1;
+    }
+
+    // Uyarılar.
+    r += 1;
+    ws.write_string(r, 0, "kod").map_err(yazilamadi)?;
+    ws.write_string(r, 1, "ayrinti").map_err(yazilamadi)?;
+    r += 1;
+    for u in &result.uyarilar {
+        ws.write_string(r, 0, u.kod()).map_err(yazilamadi)?;
+        ws.write_string(r, 1, json(u)?).map_err(yazilamadi)?;
+        r += 1;
+    }
+
+    // Tam yapılandırma JSON'u.
+    r += 1;
+    let tam = json(&YapilandirmaJson {
+        bicim_surumu: BICIM_SURUMU,
+        config: &result.config,
+        kriter: &result.kriter,
+        atama: &result.atama,
+        plan: &result.plan,
+        girdi_sha256: &result.girdi_sha256,
+        veri_ozetleri: &result.veri_ozetleri,
+        atama_sutunlari: &ek,
+    })?;
+    for (i, p) in json_parcala(&tam, JSON_HUCRE_SINIRI).iter().enumerate() {
+        s3(
+            ws,
+            r,
+            &format!("yapilandirma_json_{}", i + 1),
+            "Yapılandırma (JSON parçası)",
+            p,
+        )?;
+        r += 1;
+    }
+    Ok(())
+}
+
+/// Sonuç çalışma kitabını üretir: `Atama`, `Denge raporu`, `Parametreler`.
+/// Aynı sonuç aynı baytları verir; oluşturulma zamanı `created_at_unix_ms`'ten gelir.
+pub fn sonuc_yaz(result: &AllocationResult) -> Result<Vec<u8>, CoreError> {
+    let tarih = ExcelDateTime::from_timestamp(result.config.created_at_unix_ms.div_euclid(1000))
+        .map_err(yazilamadi)?;
+    let mut wb = Workbook::new();
+    wb.set_properties(&DocProperties::new().set_creation_datetime(&tarih));
+
+    let ws = wb.add_worksheet();
+    ws.set_name(SAYFA_ATAMA).map_err(yazilamadi)?;
+    atama_sayfasi_yaz(ws, result)?;
+    let ws = wb.add_worksheet();
+    ws.set_name(SAYFA_DENGE).map_err(yazilamadi)?;
+    denge_sayfasi_yaz(ws, result)?;
+    let ws = wb.add_worksheet();
+    ws.set_name(SAYFA_PARAMETRELER).map_err(yazilamadi)?;
+    parametreler_yaz(ws, result)?;
+
+    wb.save_to_buffer().map_err(yazilamadi)
 }
 
 /// Yalnızca testler: Atama sayfasını tek başına içeren çalışma kitabı baytları.

@@ -31,6 +31,9 @@ pub use encode::{
     build_levels, encode, level_key, rare_suggestion,
 };
 pub use error::CoreError;
+pub use io::sonuc::{
+    BICIM_SURUMU, JSON_HUCRE_SINIRI, SAYFA_DENGE, SAYFA_PARAMETRELER, sayi_metni, sonuc_yaz,
+};
 pub use io::{
     ExportMeta, PREVIEW_ROWS, ParsedRow, ParsedSheet, SHEET_PARAMS, SHEET_PREVIEW, export, inspect,
     parse_sheet, sutun_harfi,

@@ -38,6 +38,12 @@ Faz 1a'nın görev ve dal gözden geçirmelerinde bulunan, birleştirmeyi engell
 | --- | --- | --- |
 | Zincirleme ve çakışan birleştirmeler | `encode/levels.rs` | A→B ve B→C gibi zincirler ya da aynı düzeyin iki birleştirmede geçmesi doğrulanmıyor. Arayüz bunları üretmez; elle düzenlenmiş JSON üretebilir. `GECERSIZ_YAPILANDIRMA` ile reddedilmeli. |
 
+## Faz 2'de kaldırılacak
+
+| Konu | Yer | Ne yapılmalı |
+| --- | --- | --- |
+| Faz 0 `export` | `io/write.rs` | Yalnızca prototip; kaldırılacak. Tek yazma yolu `sonuc_yaz`. |
+
 ## Faz 2'de uyarılar arayüzde gösterilmeden önce
 
 | Konu | Yer | Ne yapılmalı |

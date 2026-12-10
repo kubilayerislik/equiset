@@ -274,7 +274,7 @@ Atama sayfası girdi dosyanızın sayfasıdır: bütün sütunlar özgün sıras
 | --- | --- |
 | **Satır no** | Katılımcının girdi dosyasındaki Excel satır numarası. |
 | **Grup** | Atanan grubun etiketi (varsayılan olarak ayarlarda yazdığınız deney ve kontrol etiketleri) ya da **Atanmadı**. |
-| **Tabaka** | Katılımcının atandığı tabakanın etiketi. Tabakalama kullanılmadıysa ya da tek tabakaya inildiyse "Tüm katılımcılar"; atanmayan kişilerde boş. |
+| **Tabaka** | Katılımcının atandığı tabakanın etiketi. Tabakalama kullanılmadıysa ya da tek tabakaya inildiyse "Tüm katılımcılar"; Eksik veri nedeniyle atanmayan kişilerde boş ("Rastgele seçilmedi" olanlar tabaka etiketini korur). |
 | **Atanmama nedeni** | Atanmayan kişilerde nedeni; atananlarda boş (aşağıya bakın). |
 
 Bu adlar girdi dosyanızdaki bir başlıkla çakışırsa eklenen sütunun adına "(atama)" eklenir (örneğin "Grup (atama)"; o da doluysa "Grup (atama 2)"). Gerçek adlar Parametreler sayfasında yazılıdır.
@@ -312,7 +312,7 @@ Başlıca satırlar:
 - **Uyarılar:** çalıştırma sırasında üretilen bütün uyarılar, kodlarıyla.
 - **Yapılandırma (JSON):** sayfanın sonunda, yeniden üretim için gereken bütün bilgiyi içeren makine kaydı. Excel'in hücre sınırını aşmamak için gerekirse sıralı parçalara bölünür; parçalar sırayla art arda eklenerek birleştirilir. Bu kayıt Faz 4'teki analiz modunun okuduğu kayıttır.
 
-**Kısaltılmış hücreler.** Ekranda okunmak için gösterilen çok uzun hücreler (örneğin pek çok uyarı içeren bir liste) 30.000 karakterden sonra kesilir ve sonuna "… (kısaltıldı; tam değer yapılandırma JSON'unda)" eklenir. Kesilmeyen tam değer her zaman JSON kaydındadır.
+**Kısaltılmış hücreler.** Ekranda okunmak için gösterilen çok uzun hücreler (örneğin pek çok uyarı içeren bir liste) 30.000 UTF-16 biriminden (yaklaşık karakter) sonra kesilir ve sonuna "… (kısaltıldı; tam değer yapılandırma JSON'unda)" eklenir. Kesilmeyen tam değer her zaman JSON kaydındadır.
 
 **p_a ile ilgili not.** Parametreler ve Denge raporu sayfalarında p_a "nominal" olarak adlandırılır: kabul eşiği χ² yaklaşımından türetilir, yaklaşım küçük ya da eşit olmayan gruplarda tam tutmayabilir.
 

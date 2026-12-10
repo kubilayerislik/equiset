@@ -49,7 +49,7 @@ Kapıyı engellemez; her biri sahibiyle yazılıdır.
 
 1. **Faz 0 `export` hâlâ kodda** (`io/write.rs`): yalnızca prototip; Faz 2'de kaldırılacak (proje sahibinin kararı). `docs/faz1a-ertelenenler.md` "Faz 2'de kaldırılacak".
 2. **Yerel Firefox başlamıyor** ve **wasmtime bu makinede kurulu değil**: `ci:yerel` yalnızca bu iki adımda eksik kalır; CI'da ikisi de koşar. Bu belgenin 7. madde kanıtı, wasmtime'ın görev 6'daki yerel koşusu ve CI işidir; bu oturumda yeniden koşturulmadı.
-3. **İstatistik tolerans tabanı:** SMD, t ve ki-kare için `|Δ| ≤ 1e-9·max(|y|, 1e-6)` (1e-6 tabanı plan kararıdır; SMD sıfıra çok yakın olabildiği için). Planda proje sahibine gösterilmesi öngörülmüştü; kararın onayı bu belgeyle birlikte istenir.
+3. **İstatistik tolerans tabanı (onaylandı, kapanmış madde):** SMD, t ve ki-kare için `|Δ| ≤ 1e-9·max(|y|, 1e-6)` (1e-6 tabanı plan kararıdır; SMD sıfıra çok yakın olabildiği için). Proje sahibi onayladı, 10 Aralık 2026 ("Taban uygun").
 4. **Kılavuz:** §6.1–6.3 dolduruldu. §6.4, §6.5 ve §7 (kullanım adımları) Faz 2 sonrası doldurulacak; arayüz olmadan yazılamazlar.
 5. **Faz 2 öncesi bekleyenler:** zincirleme birleştirme doğrulaması, uyarıların arayüzde gösterilmesinden önceki düzeltmeler ve K ≤ 200 iletisi (`docs/faz1a-ertelenenler.md`).
 6. **Birleştirme:** `faz1c` dalı henüz `main`'e birleşmedi (pull request ve gözden geçirme bekliyor).

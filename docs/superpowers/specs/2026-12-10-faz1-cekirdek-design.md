@@ -46,7 +46,7 @@ Bu yüzden Faz 1'in iki temel sözü vardır:
 - `crates/core` WASM'a bağımlı değildir (`scripts/check-core-deps.sh` geçerli kalır). Ağ ve dosya sistemi erişimi yoktur; girdi bayt dizisidir, zaman damgası dışarıdan verilir.
 - `panic` yerine `thiserror` ile tipli hata. Her hata ve uyarının kalıcı bir kodu (`kod()`) ve yapılandırılmış ayrıntısı vardır; Türkçe mesaj eşlemesi arayüzde yapılır.
 - Paralellik yok; toplama sırası belgelenmiş ve sabit; bağımlılık sürümleri `Cargo.lock` ile kilitli. `rand_chacha`, `libm`, `calamine`, `rust_xlsxwriter` yükseltmeleri altın dosya ve tekrar üretilebilirlik testleri geçmeden birleştirilmez.
-- Kütüphaneler: calamine, rust_xlsxwriter, rand_chacha, sha2, serde, thiserror; testlerde proptest ve criterion. statrs için bkz. 5.1. nalgebra kullanılmadı (Jacobi, 5.1-6).
+- Kütüphaneler: calamine, rust_xlsxwriter, rand_chacha, sha2, serde, thiserror; testlerde proptest (criterion kullanılmadı; ölçüm `examples/performans.rs`, bkz. 6.6). statrs için bkz. 5.1. nalgebra kullanılmadı (Jacobi, 5.1-6).
 - Gerçek katılımcı verisi depoya girmez; testler `testdata/` altındaki sentetik dosyalarla yapılır.
 - Arayüz metinleri Türkçedir; çekirdeğin ürettiği sayfa adları, sütun başlıkları ve etiketler de Türkçedir.
 
@@ -300,17 +300,17 @@ Sayfa adları: "Atama", "Denge raporu", "Parametreler". Oluşturulma zamanı `cr
 
 **Atama sayfası** (Karar: 4.3 A)
 
-- 1. satır: girdinin başlık satırı (5.3'teki ad düzeltmeleri uygulanmış) + "Grup", "Tabaka", "Atanmama nedeni".
+- 1. satır: girdinin başlık satırı (5.3'teki ad düzeltmeleri uygulanmış) + dört ek sütun, sonda: "Satır no", "Grup", "Tabaka", "Atanmama nedeni".
 - Sonraki satırlar: girdideki her katılımcı satırı (boş satırlar hariç), özgün sırasıyla, bütün sütunlar özgün sırasıyla. Grup değeri grup etiketi ya da "Atanmadı"; neden "Eksik veri" ya da "Rastgele seçilmedi" (atanan kişilerde boş).
 - **Hücreler ham türleriyle geri yazılır:** metin metin olarak ("3,5" ve "012" dahil), sayı sayı, mantıksal mantıksal, tarih seri sayı + tarih biçimi. Birleştirilmiş hücrelerin kopyalanmış değeri yazılır; hata hücreleri boş yazılır (her ikisi de eksiktir). `DurationIso` metin olarak yazılır.
 - **Gidiş-dönüş sözü:** sonuç dosyasının Atama sayfası, başlık satırı 1 ve aynı `columns` ile okunduğunda, `EncodedMatrix` ve `StrataPlan` özgün girdidekiyle bit düzeyinde aynıdır. Bu, her `testdata` dosyası için test edilir. Faz 4'teki analiz modu buna dayanır.
 
-**Denge raporu sayfası:** üstte genel satır (M, a, r, K, p_a, çekim sayısı, n_T, n_C); altında tablo: Değişken | Düzey | Deney | Kontrol | SMD | |SMD| ≥ 0,1 | p-değeri | Test | Eksik (T/C). Deney/Kontrol hücreleri sayısalda "ort (ss)", kategorikte oran. Sütun biçimleri (ondalık sayısı) derleyiciye bırakılmıştır.
+**Denge raporu sayfası:** üstte genel satır (M, a, r, K, p_a, çekim sayısı, n_T, n_C); altında tablo: Değişken | Düzey | Deney | Kontrol | SMD | |SMD| ≥ 0,1 | p-değeri | Test | Eksik (D/K). Deney/Kontrol hücreleri sayısalda "ort (ss)", kategorikte oran. Sütun biçimleri (ondalık sayısı) derleyiciye bırakılmıştır.
 
 **Parametreler sayfası** — iki bölüm:
 
-1. **İnsan için:** `Ayar | Değer` satırları: araç sürümü; çalıştırma zamanı (UTC, ISO 8601); tohum (**metin olarak**, çünkü 2^53'ün üstündeki tamsayılar Excel'de sayı olarak kaybolur; `tohum_metni` ile metin hücresine yazılır, `tohum_coz` ile okunur); p_a; a (17 anlamlı basamakla metin olarak da); r; K; eksik veri yöntemi; n_T, n_C; N (toplam satır) ve uygun N; çekim sayısı; M; grup etiketleri; girdi dosyasının adı, sayfası, başlık satırı ve SHA-256 özeti; değişkenler ve kodlamaları (sütun, rol, sütun başına ondalık ayırıcı *(proje sahibinin kararı, 10 Aralık 2026)*, düzey sırası, referans düzey, birleştirmeler, doldurma ortalaması); tabakalar tablosu (etiket, N_s, m_s, n_T,s, n_C,s, birleştirilen özgün tabakalar).
-2. **Makine için:** son satırda "Yapılandırma (JSON)" hücresi: `AllocationConfig`'in tamamı + sonuç özeti (r, a, çekim sayısı, M, girdi SHA-256'sı, `format_version: 1`). Analiz modu yalnızca bu hücreyi okur; insan satırları yalnızca bilgidir. JSON 32.767 karakterlik hücre sınırını aşarsa sıradaki hücrelere bölünür (birleştirme kuralı belgelenir). *(benim kararım)*
+1. **İnsan için:** `Anahtar | Ayar | Değer` satırları (üç sütun): araç sürümü; çalıştırma zamanı (UTC, ISO 8601); tohum (**metin olarak**, çünkü 2^53'ün üstündeki tamsayılar Excel'de sayı olarak kaybolur; `tohum_metni` ile metin hücresine yazılır, `tohum_coz` ile okunur); p_a; a (17 anlamlı basamakla metin olarak da); r; K; eksik veri yöntemi; n_T, n_C; N (toplam satır) ve uygun N; çekim sayısı; M; grup etiketleri; girdi dosyasının adı, sayfası, başlık satırı ve SHA-256 özeti; değişkenler ve kodlamaları (sütun, rol, sütun başına ondalık ayırıcı *(proje sahibinin kararı, 10 Aralık 2026)*, düzey sırası, referans düzey, birleştirmeler, doldurma ortalaması); tabakalar tablosu (etiket, N_s, m_s, n_T,s, n_C,s, birleştirilen özgün tabakalar).
+2. **Makine için:** son satırda "Yapılandırma (JSON)" hücresi: `AllocationConfig`'in tamamı + sonuç özeti (r, a, çekim sayısı, M, girdi SHA-256'sı, `format_version: 1`). Analiz modu yalnızca bu hücreyi okur; insan satırları yalnızca bilgidir. JSON 30.000 UTF-16 birimini aşarsa (Excel sınırı 32.767) sıradaki hücrelere bölünür (birleştirme kuralı belgelenir). *(benim kararım)*
 
 Kılavuzun 6.1–6.3 bölümleri bu biçime göre doldurulur; 6.4–6.5 Faz 2'ye kalır.
 
@@ -334,7 +334,7 @@ Uyarılar ayrı bir `Uyari` tipidir (kod + ayrıntı), atamayı durdurmaz: `YINE
 
 ### 5.10 Bağımlılıklar
 
-Normal: calamine, rust_xlsxwriter, serde, serde_json (Parametreler JSON'u), thiserror, rand_chacha, libm, sha2 (nalgebra kullanılmadı, bkz. 5.1-6 *(1b planında karara bağlandı)*). Geliştirme: proptest, criterion, statrs, equiset-testdata-gen. Sürümler `[workspace.dependencies]`'te tam sürümle yazılır; `scripts/check-core-deps.sh` yeni bağımlılıklarla da geçmelidir.
+Normal: calamine, rust_xlsxwriter, serde, serde_json (Parametreler JSON'u), thiserror, rand_chacha, libm, sha2 (nalgebra kullanılmadı, bkz. 5.1-6 *(1b planında karara bağlandı)*). Geliştirme: proptest, statrs, equiset-testdata-gen (criterion kullanılmadı; ölçüm `examples/performans.rs`, bkz. 6.6). Sürümler `[workspace.dependencies]`'te tam sürümle yazılır; `scripts/check-core-deps.sh` yeni bağımlılıklarla da geçmelidir.
 
 ## 6. Test ve doğrulama
 
@@ -365,7 +365,7 @@ Normal: calamine, rust_xlsxwriter, serde, serde_json (Parametreler JSON'u), this
 - **Koşullanma.** M, eşiğin hemen üstündeki küçük tekil değerlere bölündüğü için kötü koşullu V'de iki ayrı SVD uygulaması 1e-9'dan çok ayrışabilir; eşiğe çok yakın bir tekil değer r'yi bile değiştirebilir. Bu yüzden: (a) r her senaryoda **birebir** karşılaştırılır; (b) 1e-9 kapısına giren senaryolar, sıfır sayılan yönler dışında tekil değer oranları eşikten en az 10³ kat uzak olacak biçimde kurulur (yapısal sıfırlar, ör. tabaka içinde sabit kuklalar, serbesttir) ve bu koşul R betiğinde denetlenip JSON'a yazılır; (c) ayrıca bilerek kötü koşullu bir senaryo (eşiğe yakın, neredeyse doğrusal bağımlı kuklalar) eklenir; onda yalnızca r eşitliği ve M için gevşek tolerans (1e-6) denetlenir. *(benim kararım)*
 - **CI:** ana iş R kurmaz. Ayrı `validation` işi R'ı sabit sürümle kurar, betikleri koşar ve depodaki JSON'larla karşılaştırır; yalnızca `validation/**` ya da `testdata/**` değiştiğinde (`paths:` süzgeci), sürüm etiketinde ve elle tetiklendiğinde çalışır. Gerçekleşen tetikleyiciler *(1b planında karara bağlandı)*: ilgili dallar + `paths` (girdiyi belirleyen çekirdek kodu da dahil), etiketler ve `workflow_dispatch`.
 
-**1c'de eklenenler** *(1c planında karara bağlandı; tolerans kuralı proje sahibinin kararı, 10 Aralık 2026)*: `validation/denge.R`, SMD, `t.test` (Welch), `chisq.test(correct = FALSE)` ve `fisher.test` değerlerini ve seyrek çok düzeyli tabloda `chisq.test(simulate.p.value = TRUE, B = 1e6)` p'sini (`set.seed(1)`) `validation/beklenen/denge.json`'a yazar. Rust testi `dogrulama_denge.rs`: p-değerleri saf göreli 1e-9 (R değeri < 1e-12 ise Rust < 1e-12 yeter); SMD, t ve ki-kare istatistiği |Δ| ≤ 1e-9 · max(|y|, 1e-6) (taban 1e-6: SMD sıfıra çok yakın olabildiği için, plan kararı); serbestlik derecesi saf göreli 1e-9; permütasyon p'si |Δ| ≤ 4 · √(p(1−p)/10.000) + 1e-4 (Rust B = 10.000, R B = 1e6); test türü birebir. Senaryolar: `tabakasiz`, `tabakali`, `tabakali_birlesik`, `kotu_kosullu` ve yeni `denge_seyrek` (40 kişi: 2 × 2 seyrek Fisher, 3 düzeyli seyrek permütasyon, toplamı 0 olup düşen düzey, `Eksik` düzeyi, iki grupta sıfır varyans) ile `denge_haric` (aynı veri, `ExcludeRows`). Senaryo kurulumu `tests/senaryolar/mod.rs`'te ortaktır.
+**1c'de eklenenler** *(1c planında karara bağlandı; tolerans kuralı proje sahibinin kararı, 10 Aralık 2026)*: `validation/denge.R`, SMD, `t.test` (Welch), `chisq.test(correct = FALSE)` ve `fisher.test` değerlerini ve seyrek çok düzeyli tabloda `chisq.test(simulate.p.value = TRUE, B = 1e6)` p'sini (`set.seed(1)`) `validation/beklenen/denge.json`'a yazar. Rust testi `dogrulama_denge.rs`: p-değerleri saf göreli 1e-9 (R değeri < 1e-12 ise Rust < 1e-12 yeter); SMD, t ve ki-kare istatistiği |Δ| ≤ 1e-9 · max(|y|, 1e-6) (taban 1e-6: SMD sıfıra çok yakın olabildiği için, proje sahibinin kararı, 10 Aralık 2026); serbestlik derecesi saf göreli 1e-9; permütasyon p'si |Δ| ≤ 4 · √(p(1−p)/10.000) + 1e-4 (Rust B = 10.000, R B = 1e6); test türü birebir. Senaryolar: `tabakasiz`, `tabakali`, `tabakali_birlesik`, `kotu_kosullu` ve yeni `denge_seyrek` (40 kişi: 2 × 2 seyrek Fisher, 3 düzeyli seyrek permütasyon, toplamı 0 olup düşen düzey, `Eksik` düzeyi, iki grupta sıfır varyans) ile `denge_haric` (aynı veri, `ExcludeRows`). Senaryo kurulumu `tests/senaryolar/mod.rs`'te ortaktır.
 
 ### 6.5 Altın dosyalar
 
@@ -375,7 +375,7 @@ Normal: calamine, rust_xlsxwriter, serde, serde_json (Parametreler JSON'u), this
 
 ### 6.6 Performans
 
-criterion ile `buyuk-1000.xlsx` (1.000 kişi × 15 değişken) üzerinde `Allocator::new` + p_a = 0,01 ve 0,001 için kabul edilene kadar çekim süresi. Sonuç, makine bilgisiyle `docs/faz1-performans.md`'ye yazılır. Planın "birkaç saniye" beklentisi bu ölçümle karşılaştırılır; Faz 1'de bir eşik kapısı yoktur.
+*(Aşağıdaki yöntem 1c'de değişti; bkz. "Gerçekleşen ölçüm yöntemi".)* criterion ile `buyuk-1000.xlsx` (1.000 kişi × 15 değişken) üzerinde `Allocator::new` + p_a = 0,01 ve 0,001 için kabul edilene kadar çekim süresi. Sonuç, makine bilgisiyle `docs/faz1-performans.md`'ye yazılır. Planın "birkaç saniye" beklentisi bu ölçümle karşılaştırılır; Faz 1'de bir eşik kapısı yoktur.
 
 **Gerçekleşen ölçüm yöntemi** *(1c planında karara bağlandı)*: criterion yerine `std::time::Instant` kullanan bir örnek program (`crates/core/examples/performans.rs`, girdi `include_bytes!` ile gömülü) yazıldı; böylece aynı program hem yerelde hem `wasm32-wasip1` altında wasmtime ile çalışır (criterion wasm32'de çalışmaz). Çekirdek kitaplık saati hâlâ okumaz; saat yalnızca örnektedir. 1.000 × 15, her p_a (nominal) için 5 tohum, tabakasız ve İl tabakalı; `new`, çekim, `finish` (denge raporu dahil) ve `sonuc_yaz` süreleri ayrı ölçülür. Sonuçlar, makine bilgisi ve komutlar `docs/faz1-performans.md`'dedir.
 
@@ -416,7 +416,7 @@ Her alt plan ayrı bir uygulama planı (`superpowers:writing-plans`) ve ayrı bi
 6. `scripts/check-core-deps.sh` ve mevcut CI geçiyor; çekirdekte `std` aşkın kayan nokta yöntemi kullanılmıyor (Clippy).
 7. Tekrar üretilebilirlik ve altın dosya testleri `wasm32-wasip1` altında da geçiyor ve yerel sonuçla aynı (6.7).
 
-**Durum** *(1c sonunda; kanıtlar, test adları ve commit'ler `docs/faz1-kapi.md`'dedir)*: 1 geçti; 2 geçti; 3 geçti (ölçüt ve denge istatistikleri); 4 geçti; 5 geçti (`docs/faz1-performans.md`); 6 geçti (`pnpm ci:yerel` 1–11. adımlar; e2e'de yerel Firefox başlamadı, CI'da koşar); 7 geçti (CI `wasm-esitlik` işi; wasmtime 48.0.11 ile yerelde 1c görev 6'da koşuldu). Kapı engelleyen açık madde yoktur; açık kalanlar (Faz 0 `export`, 1e-6 tolerans tabanının onayı, `main`'e birleştirme) `docs/faz1-kapi.md`'de yazılıdır.
+**Durum** *(1c sonunda; kanıtlar, test adları ve commit'ler `docs/faz1-kapi.md`'dedir)*: 1 geçti; 2 geçti; 3 geçti (ölçüt ve denge istatistikleri); 4 geçti; 5 geçti (`docs/faz1-performans.md`); 6 geçti (`pnpm ci:yerel` 1–11. adımlar; e2e'de yerel Firefox başlamadı, CI'da koşar); 7 geçti (CI `wasm-esitlik` işi; wasmtime 48.0.11 ile yerelde 1c görev 6'da koşuldu). Kapı engelleyen açık madde yoktur; açık kalanlar (Faz 0 `export`, `main`'e birleştirme) `docs/faz1-kapi.md`'de yazılıdır.
 
 ## 9. Plandan sapmalar ve Karar 1'in yorumu (onaylandı)
 

@@ -21,7 +21,7 @@ class SahteKanal implements IsciKanali {
     if (this.gonderHatasi) throw this.gonderHatasi;
     this.gonderilenler.push(m);
     if (m.tur === 'baslat' && this.kendiligindenHazir) {
-      queueMicrotask(() => this.ilet({ tur: 'hazir', surum: '0.0.1' }));
+      queueMicrotask(() => this.ilet({ tur: 'hazir', surum: '0.1.0' }));
     }
   }
   kapat(): void {
@@ -52,7 +52,7 @@ async function reddedilir(s: Promise<unknown>): Promise<WasmIstemciHatasi> {
 test('el sıkışmadan sonra Worker çökerse bekleyen tüm istekler reddedilir', { timeout: 2000 }, async () => {
   const k = new SahteKanal();
   const i = await WasmIstemcisi.baslat(ac(k));
-  assert.equal(i.surum, '0.0.1');
+  assert.equal(i.surum, '0.1.0');
   const s1 = i.incele(new ArrayBuffer(1));
   const s2 = i.disaAktar(new ArrayBuffer(1), 'a.xlsx', 0);
   k.cok('çöktü');

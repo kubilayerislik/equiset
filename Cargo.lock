@@ -202,7 +202,7 @@ dependencies = [
 
 [[package]]
 name = "equiset-core"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "calamine",
  "equiset-core",
@@ -220,7 +220,7 @@ dependencies = [
 
 [[package]]
 name = "equiset-testdata-gen"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "rand_chacha",
  "rust_xlsxwriter",
@@ -229,7 +229,7 @@ dependencies = [
 
 [[package]]
 name = "equiset-wasm"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "equiset-core",
  "rust_xlsxwriter",

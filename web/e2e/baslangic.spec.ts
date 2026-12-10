@@ -3,7 +3,7 @@ import { test, expect, htmlYolu } from './yardimci';
 test('WASM gömülü baytlardan Worker içinde başlar', async ({ page }) => {
   await page.goto(htmlYolu);
   await expect(page.getByTestId('wasm-durum')).toHaveText('WASM: hazır');
-  await expect(page.getByTestId('surum')).toHaveText('sürüm 0.0.1');
+  await expect(page.getByTestId('surum')).toHaveText('sürüm 0.1.0');
 });
 
 test('modül aktarımı deneyi bir sonuç bildirir', async ({ page }, info) => {

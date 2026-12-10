@@ -118,6 +118,11 @@ impl Allocator {
         })
     }
 
+    /// Ölçüt özeti (k, r, a, p_a ...); atama bitmeden de okunabilir.
+    pub fn kriter(&self) -> &KriterOzeti {
+        &self.ozet
+    }
+
     /// Kurulum uyarıları (kodlama, tabakalama, ölçüt sırasıyla).
     pub fn uyarilar(&self) -> &[Uyari] {
         &self.uyarilar

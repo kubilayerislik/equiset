@@ -1,0 +1,174 @@
+// Dosya ekranı (tasarım §5.1): okuma, hatalar, sayfa seçimi, şablon içe aktarma, okuma iptali.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test, expect, htmlYolu } from './yardimci';
+
+const buDizin = path.dirname(fileURLToPath(import.meta.url));
+const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
+const SURUM_SONUCU = testdata('surumler/v0.1.0-ornek-kucuk-sonuc.xlsx');
+
+async function ac(page: import('@playwright/test').Page) {
+  await page.goto(htmlYolu);
+  await expect(page.getByTestId('birakma-alani')).toBeVisible();
+}
+
+test('küçük dosya okunur: kart kişi ve bilgi sayısını gösterir, Devam etkinleşir', async ({ page }) => {
+  await ac(page);
+  await expect(page.getByText('Dosya bilgisayarınızdan çıkmaz.')).toBeVisible();
+  await expect(page.getByTestId('devam')).toBeDisabled();
+  await expect(page.getByTestId('devam-nedeni')).toHaveText('Önce bir dosya seçin.');
+  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
+  const kart = page.getByTestId('dosya-karti');
+  await expect(kart).toContainText('ornek-kucuk.xlsx');
+  await expect(kart).toContainText('25 kişi');
+  await expect(kart).toContainText('6 bilgi');
+  await expect(kart).toContainText('Sayfa: Katılımcılar');
+  await expect(kart).toContainText('Başlık satırı: 1');
+  await expect(page.getByTestId('devam')).toBeEnabled();
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+});
+
+test('bırakma alanı tıklama ve klavyeyle dosya seçme penceresini açar; sürükle-bırak okur', async ({ page }) => {
+  await ac(page);
+  const alan = page.getByTestId('birakma-alani');
+  await expect(alan).toContainText('Dosyayı buraya bırakın');
+  await expect(alan).toContainText('ya da tıklayıp seçin');
+  const [secici] = await Promise.all([page.waitForEvent('filechooser'), alan.click()]);
+  expect(secici.isMultiple()).toBe(false);
+  await alan.focus();
+  const [secici2] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
+  await secici2.setFiles(testdata('ornek-kucuk.xlsx'));
+  await expect(page.getByTestId('dosya-karti')).toContainText('ornek-kucuk.xlsx');
+
+  await page.goto('about:blank');
+  await ac(page);
+  const veri = await page.evaluateHandle(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(['merhaba'], 'notlar.txt', { type: 'text/plain' }));
+    return dt;
+  });
+  await page.getByTestId('birakma-alani').dispatchEvent('drop', { dataTransfer: veri });
+  await expect(page.getByTestId('dosya-hatasi')).toContainText('OKUNAMADI');
+});
+
+test('Excel olmayan dosya: OKUNAMADI metni ve gri kod', async ({ page }) => {
+  await ac(page);
+  await page.getByTestId('dosya-girdi').setInputFiles({
+    name: 'notlar.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('bu bir Excel dosyası değil'),
+  });
+  const hata = page.getByTestId('dosya-hatasi');
+  await expect(hata).toContainText('Dosya okunamadı.');
+  await expect(hata.locator('code')).toHaveText('OKUNAMADI');
+  await expect(page.getByTestId('birakma-alani')).toBeVisible();
+  await expect(page.getByTestId('devam')).toBeDisabled();
+});
+
+test('boş dosya: BOS_DOSYA', async ({ page }) => {
+  await ac(page);
+  await page.getByTestId('dosya-girdi').setInputFiles({
+    name: 'bos.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.alloc(0),
+  });
+  const hata = page.getByTestId('dosya-hatasi');
+  await expect(hata).toContainText('Dosya boş.');
+  await expect(hata.locator('code')).toHaveText('BOS_DOSYA');
+});
+
+test('birden çok veri sayfası: sayfa seçimi yeniden okur; başlık satırı değiştirilebilir', async ({ page }) => {
+  await ac(page);
+  // Sürüm fikstürü üç veri sayfası taşır: Atama, Denge raporu, Parametreler.
+  await page.getByTestId('dosya-girdi').setInputFiles(SURUM_SONUCU);
+  const kart = page.getByTestId('dosya-karti');
+  await expect(kart).toContainText('Sayfa: Atama');
+  await expect(kart).toContainText('25 kişi');
+  await kart.getByRole('button', { name: 'Sayfa değiştir' }).click();
+  const secim = kart.getByTestId('sayfa-secimi');
+  await expect(secim.locator('option')).toHaveText(['Atama', 'Denge raporu', 'Parametreler']);
+  await secim.selectOption('Parametreler');
+  await expect(kart).toContainText('Sayfa: Parametreler');
+  await expect(kart).not.toContainText('25 kişi');
+  await expect(page.getByTestId('devam')).toBeEnabled();
+
+  // Tek veri sayfalı dosyada (ilk sayfası boş) seçim yok; veri içeren ilk sayfa seçilir.
+  await expect(kart.getByRole('button', { name: 'Başka dosya' })).toBeVisible();
+  await page.getByTestId('dosya-girdi').setInputFiles(testdata('cok-sayfali.xlsx'));
+  await expect(kart).toContainText('Sayfa: Veri');
+  await expect(kart).toContainText('10 kişi');
+  await expect(kart.getByRole('button', { name: 'Sayfa değiştir' })).toHaveCount(0);
+
+  await kart.getByRole('button', { name: 'Başlık satırı değiştir' }).click();
+  const satir = kart.getByTestId('baslik-satiri');
+  await satir.fill('2');
+  await satir.press('Enter');
+  await expect(kart).toContainText('Başlık satırı: 2');
+  await expect(kart).toContainText('9 kişi');
+});
+
+test('önceki sonuç dosyası şablon olarak yüklenir; dosya okununca eşleştirilir; Vazgeç kaldırır', async ({ page }) => {
+  await ac(page);
+  const bag = page.getByRole('button', { name: 'Önceki bir çalışmanın ayarlarını kullan' });
+  const [secici] = await Promise.all([page.waitForEvent('filechooser'), bag.click()]);
+  await secici.setFiles(SURUM_SONUCU);
+  const sablon = page.getByTestId('sablon-durumu');
+  await expect(sablon).toContainText(
+    '✓ Önceki çalışmanın ayarları kullanılacak (v0.1.0-ornek-kucuk-sonuc.xlsx)',
+  );
+  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
+  await expect(page.getByTestId('dosya-karti')).toContainText('25 kişi');
+  await expect(sablon).toContainText('v0.1.0-ornek-kucuk-sonuc.xlsx');
+  await expect(page.getByTestId('devam')).toBeEnabled();
+  await sablon.getByRole('button', { name: 'Vazgeç' }).click();
+  await expect(page.getByTestId('sablon-durumu')).toHaveCount(0);
+  await expect(bag).toBeVisible();
+
+  // Dosya okunduktan sonra yüklenen şablon da eşleştirilir.
+  await page.getByTestId('sablon-girdi').setInputFiles(SURUM_SONUCU);
+  await expect(page.getByTestId('sablon-durumu')).toContainText('v0.1.0-ornek-kucuk-sonuc.xlsx');
+  await expect(page.getByTestId('sablon-hatasi')).toHaveCount(0);
+});
+
+test('bozuk JSON şablon: SABLON_OKUNAMADI ve Ayrıntı satırı bağlantının altında', async ({ page }) => {
+  await ac(page);
+  await page.getByTestId('sablon-girdi').setInputFiles({
+    name: 'bozuk.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"sablon_surumu": 1,'),
+  });
+  const hata = page.getByTestId('sablon-hatasi');
+  await expect(hata).toContainText('Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.');
+  await expect(hata.locator('code')).toHaveText('SABLON_OKUNAMADI');
+  await expect(hata.getByTestId('hata-teknik')).toContainText('Ayrıntı:');
+  await expect(page.getByTestId('sablon-durumu')).toHaveCount(0);
+});
+
+test('büyük dosyada okuma İptal ile 1 sn içinde bırakılır; ardından küçük dosya normal okunur', async ({ page }, info) => {
+  const yol = process.env.EQUISET_IPTAL_YOL;
+  expect(yol, 'globalSetup iptal girdisini üretmeli').toBeTruthy();
+  await ac(page);
+  await page.getByTestId('dosya-girdi').setInputFiles(yol!);
+  const okuma = page.getByTestId('okuma-karti');
+  await expect(okuma).toContainText('Dosya okunuyor…');
+  await expect(okuma.getByRole('progressbar')).toBeVisible();
+  await expect(page.getByTestId('devam')).toBeDisabled();
+  // Okuma Worker'da sürerken (en az 1 sn geçmiş) iptal edilir; geçen süre gösterilir.
+  await expect(okuma).toContainText(/\b[1-9]\d* sn/, { timeout: 5000 });
+  const t0 = Date.now();
+  await okuma.getByRole('button', { name: 'İptal' }).click();
+  await expect(page.getByTestId('birakma-alani')).toBeVisible({ timeout: 1000 });
+  const gecikme = Date.now() - t0;
+  info.annotations.push({ type: 'okuma-iptal-gecikmesi-ms', description: String(gecikme) });
+  expect(gecikme).toBeLessThanOrEqual(1000);
+  await expect(page.getByTestId('okuma-karti')).toHaveCount(0);
+  await expect(page.getByTestId('bildirim')).toContainText('İptal edildi.');
+  await expect(page.getByTestId('bildirim').locator('code')).toHaveText('IPTAL_EDILDI');
+  await expect(page.getByTestId('devam')).toBeDisabled();
+
+  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
+  await expect(page.getByTestId('dosya-karti')).toContainText('25 kişi', { timeout: 15_000 });
+  await expect(page.getByTestId('bildirim')).toHaveCount(0);
+  await expect(page.getByTestId('devam')).toBeEnabled();
+});

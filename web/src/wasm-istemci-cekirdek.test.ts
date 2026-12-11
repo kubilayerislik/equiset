@@ -475,6 +475,30 @@ test('analizKur sürerken iptal: kanal kapatılır, yeni kanal açılır ve basl
   assert.equal(i.kapali, false);
 });
 
+test('incele sürerken iptal: Worker yeniden açılır, istek IPTAL_EDILDI ile reddedilir, hatırlanan analiz korunur', { timeout: 2000 }, async () => {
+  const { acici, kanallar } = cokKanalli();
+  const i = await WasmIstemcisi.baslat(acici);
+  const a = i.analizKur(new ArrayBuffer(4), 'A', 1);
+  kanallar[0].ilet({ tur: 'sonuc', id: sonMesaj(kanallar[0]).id, veri: { sema: '{}', girdiOzeti: 'x' } });
+  await a;
+  const s = i.incele(new ArrayBuffer(4));
+  i.iptal();
+  assert.equal(kanallar.length, 2);
+  assert.equal(kanallar[0].kapatildi, true);
+  assert.equal((await reddedilir(s)).kod, K.IPTAL_EDILDI);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(i.durum, 'hazir');
+  // Önceki analiz silinmedi: ANALIZ_YOK gelince hatırlanan girdiyle örtük analizKur yapılır.
+  const { sonuc } = i.kalanKisi({ columns: [], missing: 'mean_indicator' });
+  kanallar[1].ilet({ tur: 'hata', id: sonMesaj(kanallar[1]).id, kod: 'ANALIZ_YOK', ayrinti: 'yok' });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(sonMesaj(kanallar[1]).tur, 'analizKur');
+  kanallar[1].ilet({ tur: 'sonuc', id: sonMesaj(kanallar[1]).id, veri: { sema: '{}', girdiOzeti: 'x' } });
+  await new Promise((r) => setImmediate(r));
+  kanallar[1].ilet({ tur: 'sonuc', id: sonMesaj(kanallar[1]).id, veri: '{"kalan":1}' });
+  assert.deepEqual(await sonuc, { kalan: 1 });
+});
+
 test('atamaBaslat kurulumBitti gelmeden iptal: Worker yeniden açılır; geldikten sonra iptal: iptal mesajı gönderilir, kanal kapanmaz', { timeout: 2000 }, async () => {
   const { acici, kanallar } = cokKanalli();
   const i = await WasmIstemcisi.baslat(acici);

@@ -282,8 +282,14 @@ export class WasmIstemcisi {
     };
   }
 
+  /**
+   * Çalışma kitabının sayfa özetleri. Büyük dosyada saniyeler sürebildiği için kurulum gibi
+   * iptal edilebilir: `iptal()` Worker'ı yeniden açar (hatırlanan analiz girdisine dokunmaz).
+   */
   incele(dosya: ArrayBuffer): Promise<InspectResult> {
-    return this.istekGonder((id) => ({ tur: 'incele', id, dosya }), [dosya]) as Promise<InspectResult>;
+    return this.istekGonder((id) => ({ tur: 'incele', id, dosya }), [dosya], {
+      kurulum: true,
+    }) as Promise<InspectResult>;
   }
 
   analiz(dosya: ArrayBuffer, sayfa: string, baslikSatiri: number): Promise<string> {
@@ -448,7 +454,7 @@ export class WasmIstemcisi {
   }
 
   /**
-   * İptal. Kurulum aşamasında (kuyrukta ya da Worker'da bekleyen `analizKur`; `kurulumBitti`
+   * İptal. Kurulum aşamasında (kuyrukta ya da Worker'da bekleyen `incele` ya da `analizKur`; `kurulumBitti`
    * gelmemiş atama) Worker kapatılıp yeniden açılır (`yenidenBaslatiliyor`) ve bekleyen istekler
    * IPTAL_EDILDI ile reddedilir; iptal edilen bir `analizKur`ın hatırlanan girdisi silinir
    * (atama iptalinde önceki analiz girdisi korunur, `kalanKisi` onu yeniden kurar).

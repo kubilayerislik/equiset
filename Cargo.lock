@@ -223,6 +223,7 @@ dependencies = [
 name = "equiset-testdata-gen"
 version = "0.1.0"
 dependencies = [
+ "equiset-core",
  "rand_chacha",
  "rust_xlsxwriter",
  "tempfile",

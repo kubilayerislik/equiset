@@ -1,0 +1,69 @@
+// Durum → çekirdeğin `AllocationConfig` ve `KalanKisiIstegi` biçimleri; şablon ön değerleri.
+import type { AllocationConfig } from "../tipler/cekirdek/AllocationConfig.ts";
+import type { ColumnSpec } from "../tipler/cekirdek/ColumnSpec.ts";
+import type { KalanKisiIstegi } from "../tipler/cekirdek/KalanKisiIstegi.ts";
+import type { LevelMerge } from "../tipler/cekirdek/LevelMerge.ts";
+import type { Role } from "../tipler/cekirdek/Role.ts";
+import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
+import type { BilgiAyari, Durum } from "./durum.ts";
+
+function rol(d: Durum, b: BilgiAyari): Role {
+  if (b.index === d.kimlik) return "id";
+  if (!b.acik) return "unused";
+  if (b.rol === "categorical" && b.tabaka) return "stratum";
+  return b.rol;
+}
+
+function birlestirmeler(d: Durum, b: BilgiAyari, r: Role): LevelMerge[] {
+  if (!b.digerBirlestir || (r !== "categorical" && r !== "stratum")) return [];
+  const sablondaki = d.sablon?.eslesme?.sutunlar.find((s) => s.index === b.index);
+  if (sablondaki) return sablondaki.birlestirmeler;
+  const oneri = d.dosya?.sema.columns.find((c) => c.index === b.index)?.rare_merge;
+  return oneri ? [oneri] : [];
+}
+
+/** Sayfanın bütün sütunları, sayfa sırasıyla. */
+function sutunlar(d: Durum): ColumnSpec[] {
+  return d.bilgiler.map((b) => {
+    const r = rol(d, b);
+    return {
+      index: b.index,
+      header: b.baslik,
+      role: r,
+      merges: birlestirmeler(d, b, r),
+      ondalik_ayirici: b.ayirici,
+    };
+  });
+}
+
+/** Atama yapılandırması; dosya okunmuş olmalıdır. */
+export function yapilandirmaKur(d: Durum, simdiMs: number): AllocationConfig {
+  if (!d.dosya) throw new Error("yapilandirmaKur: dosya okunmadı");
+  return {
+    input_name: d.dosya.ad,
+    sheet: d.dosya.sayfa,
+    header_row: d.dosya.baslikSatiri,
+    columns: sutunlar(d),
+    n_t: d.gruplar.n_t,
+    n_c: d.gruplar.n_c,
+    group_labels: [d.gruplar.adlar[0], d.gruplar.adlar[1]],
+    p_a: d.gelismis.p_a,
+    missing: d.gelismis.eksik,
+    seed: d.gelismis.tohum,
+    created_at_unix_ms: simdiMs,
+  };
+}
+
+/** Canlı sayım isteği: yapılandırmayla aynı sütunlar ve eksik veri yöntemi. */
+export function kalanIstegi(d: Durum): KalanKisiIstegi {
+  return { columns: sutunlar(d), missing: d.gelismis.eksik };
+}
+
+/** Şablondaki p_a, eksik veri yöntemi ve grup adları Gruplar ekranına ön değer olur. */
+export function sablondanUygula(e: SablonEslesmesi, d: Durum): Durum {
+  return {
+    ...d,
+    gruplar: { ...d.gruplar, adlar: [e.grup_etiketleri[0], e.grup_etiketleri[1]] },
+    gelismis: { ...d.gelismis, p_a: e.p_a, eksik: e.eksik },
+  };
+}

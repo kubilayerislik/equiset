@@ -75,7 +75,9 @@ test('belirsiz ayırıcı: soru ve okunuş düğmeleri; seçim sonrası çelişk
     'Puan sütunundaki sayılar okunamıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.',
   );
   const celiski = satir(page, 'Puan').getByTestId('hata-kutusu');
-  await expect(celiski).toContainText('“Puan” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor.');
+  await expect(celiski.locator('p').first()).toHaveText(
+    '“Puan” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.',
+  );
   await expect(celiski.locator('code')).toHaveText('ONDALIK_AYIRICI_CELISKI');
   await anahtar(page, 'Puan').click();
   await expect(anahtar(page, 'Puan')).toHaveAttribute('aria-checked', 'false');

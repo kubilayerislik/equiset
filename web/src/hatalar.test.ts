@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { HATA_METINLERI, UYARI_METINLERI, birlestirmeMetni, hataGosterimi, uyariMetni } from './hatalar.ts';
+import {
+  HATA_METINLERI,
+  UYARI_METINLERI,
+  birlestirmeMetni,
+  hataGosterimi,
+  hataNesnesi,
+  uyariMetni,
+} from './hatalar.ts';
 import { ISTEMCI_HATA_KODLARI } from './wasm-istemci-cekirdek.ts';
 import type { Uyari } from './tipler/cekirdek/Uyari';
 
@@ -131,6 +138,9 @@ test('HUCRE_COK_UZUN satır numarasını ayrıntıdan alır; yoksa genel metin',
 test('ONDALIK_AYIRICI_CELISKI sütun adını gösterir (adda “;” olsa da)', () => {
   const g = hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'sütun: Maaş; Ek; nokta örnekleri: 12.5; virgül örnekleri: 3,5');
   assert.match(g.metin, /^“Maaş; Ek” sütununda /);
+  // Tasarım §5.2: kutu da Devam nedeni gibi bilgiyi kapatmayı önerir.
+  assert.match(g.metin, /; bu bilgiyi kapatın ya da dosyayı düzeltin\.$/);
+  assert.match(HATA_METINLERI.ONDALIK_AYIRICI_CELISKI, /; bu bilgiyi kapatın ya da dosyayı düzeltin\.$/);
   assert.equal(g.teknik, null);
   assert.equal(hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'bozuk').teknik, 'bozuk');
   assert.equal(hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'bozuk').metin, HATA_METINLERI.ONDALIK_AYIRICI_CELISKI);
@@ -265,4 +275,18 @@ test('TABAKA_BIRLESTIRILDI: çekirdeğin her etiket biçiminde düz Türkçe, �
   }
   // Ekranın cümlesi aynı işlevden gelir (çökmede ekranda cümle yok: TABAKALAMA_KAPALI anlatır).
   assert.equal(birlestirmeMetni({ ozgun: ['Bursa'], hedef: 'Tüm katılımcılar' }), null);
+});
+
+test('DEGISKEN_SAYISI_COK_FAZLA ayrıntısı (çekirdeğin sayıları) ekranda gösterilmez', () => {
+  const g = hataGosterimi('DEGISKEN_SAYISI_COK_FAZLA', 'K: 120, N: 80');
+  assert.equal(g.metin, HATA_METINLERI.DEGISKEN_SAYISI_COK_FAZLA);
+  assert.equal(g.teknik, null);
+});
+
+test('hataNesnesi: tipli hata korunur; başka değerler BILINMEYEN olur', () => {
+  assert.deepEqual(hataNesnesi({ kod: 'OKUNAMADI', ayrinti: 'x' }), { kod: 'OKUNAMADI', ayrinti: 'x' });
+  assert.deepEqual(hataNesnesi({ kod: 'IC_HATA' }), { kod: 'IC_HATA', ayrinti: '' });
+  assert.deepEqual(hataNesnesi({ kod: 7, ayrinti: 3 }), { kod: '7', ayrinti: '3' });
+  assert.deepEqual(hataNesnesi(new Error('bozuk')), { kod: 'BILINMEYEN', ayrinti: 'Error: bozuk' });
+  assert.deepEqual(hataNesnesi(null), { kod: 'BILINMEYEN', ayrinti: 'null' });
 });

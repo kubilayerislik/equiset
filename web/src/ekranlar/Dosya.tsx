@@ -2,12 +2,13 @@
 // seçimi, önceki çalışmanın ayarlarını (şablon) içe aktarma.
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { EkranOzellikleri } from '../App';
-import { hataGosterimi } from '../hatalar';
-import { devamNedeni } from '../model/durum';
+import { hataGosterimi, hataNesnesi } from '../hatalar';
+import { devamNedeni, indirilmemisSonucVar } from '../model/durum';
 import { yeniTohum } from '../model/tohum';
 import type { Sablon } from '../tipler/cekirdek/Sablon';
 import { AltCubuk } from '../ui/AltCubuk';
 import { HataKutusu } from '../ui/HataKutusu';
+import { YeniDosyaOnayi } from '../ui/YeniDosyaOnayi';
 import { ISTEMCI_HATA_KODLARI, type WasmIstemciHatasi } from '../wasm-client';
 
 /** Okunan dosyanın baytları ve veri içeren sayfaları (dosya durumu silinse de seçim sürsün diye). */
@@ -22,14 +23,6 @@ const veriSayfalari = new WeakMap<ArrayBuffer, string[]>();
 /** En son başlatılan okumanın numarası; eski (iptal edilmiş ya da yerine yenisi seçilmiş) okumalar sonucunu atar. */
 let okumaNo = 0;
 
-function hataNesnesi(h: unknown): WasmIstemciHatasi {
-  if (h && typeof h === 'object' && 'kod' in h) {
-    const { kod, ayrinti } = h as { kod: unknown; ayrinti?: unknown };
-    return { kod: String(kod), ayrinti: String(ayrinti ?? '') };
-  }
-  return { kod: 'BILINMEYEN', ayrinti: String(h) };
-}
-
 const sayi = (n: number) => n.toLocaleString('tr-TR');
 
 const BAG = 'cursor-pointer border-0 bg-transparent p-0 text-link hover:underline';
@@ -39,6 +32,12 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
   durumRef.current = durum;
   const dosyaGirdisi = useRef<HTMLInputElement>(null);
   const sablonGirdisi = useRef<HTMLInputElement>(null);
+  const birakmaAlani = useRef<HTMLButtonElement>(null);
+  const baskaDosyaDugmesi = useRef<HTMLButtonElement>(null);
+  const sayfaDugmesi = useRef<HTMLButtonElement>(null);
+  const satirDugmesi = useRef<HTMLButtonElement>(null);
+  /** Okuma iptal edildi: İptal düğmesi kalkınca odak bırakma alanına geçer. */
+  const birakmaAlaninaOdak = useRef(false);
 
   const [kaynak, setKaynak] = useState<Kaynak | null>(() =>
     durum.dosya
@@ -62,8 +61,22 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
   const [surukleniyor, setSurukleniyor] = useState(false);
   const [gecen, setGecen] = useState(0);
   const [yenidenBaslatiliyor, setYenidenBaslatiliyor] = useState(istemci.yenidenBaslatiliyor);
+  /** İndirilmemiş sonuç varken onay bekleyen dosya değişikliği ve Vazgeç'te odağın döneceği öğe. */
+  const [bekleyen, setBekleyen] = useState<{ islem: () => void; odak: HTMLElement | null } | null>(null);
 
-  useEffect(() => istemci.onDurumDegisti((d) => setYenidenBaslatiliyor(d.yenidenBaslatiliyor)), [istemci]);
+  // İlk değer çizimde okunur, dinleyici etkide bağlanır: arada gelen bir durum değişikliği
+  // kaçmasın diye bağlandıktan hemen sonra güncel değer yeniden okunur (Gruplar ile aynı).
+  useEffect(() => {
+    const birak = istemci.onDurumDegisti((d) => setYenidenBaslatiliyor(d.yenidenBaslatiliyor));
+    setYenidenBaslatiliyor(istemci.yenidenBaslatiliyor);
+    return birak;
+  }, [istemci]);
+
+  useEffect(() => {
+    if (!birakmaAlaninaOdak.current || !birakmaAlani.current) return;
+    birakmaAlaninaOdak.current = false;
+    birakmaAlani.current.focus();
+  });
 
   // Okuma sürerken geçen süre (sn).
   useEffect(() => {
@@ -100,6 +113,30 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
       },
     );
   }, [durum.sablon, durum.dosya, durum.okunuyor, gonder, istemci]);
+
+  /**
+   * Dosya değişikliği (başka dosya, bırakılan dosya, sayfa ya da başlık satırı) sonucu siler:
+   * indirilmemiş sonuç varsa önce sorulur (tasarım §5.5), yoksa hemen yapılır. `odak`: Vazgeç'te
+   * odağın döneceği öğe.
+   */
+  function sonucuSilerek(islem: () => void, odak: HTMLElement | null) {
+    if (indirilmemisSonucVar(durumRef.current)) setBekleyen({ islem, odak });
+    else islem();
+  }
+
+  function onayVazgec() {
+    const odak = bekleyen?.odak;
+    setBekleyen(null);
+    (odak?.isConnected ? odak : baskaDosyaDugmesi.current)?.focus();
+  }
+
+  function onayGec() {
+    const b = bekleyen;
+    setBekleyen(null);
+    if (!b) return;
+    b.odak?.focus();
+    b.islem();
+  }
 
   /** Durumu baştan kurar; yüklenmiş şablon korunur (yeni dosyada yeniden eşleştirilir). */
   function sifirla() {
@@ -194,6 +231,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
     setSayfaAcik(false);
     setSatirAcik(false);
     setIptalBildirimi(true);
+    birakmaAlaninaOdak.current = true;
     sifirla();
   }
 
@@ -224,14 +262,14 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
     e.preventDefault();
     setSurukleniyor(false);
     const f = e.dataTransfer.files[0];
-    if (f) void dosyaSecildi(f);
+    if (f) sonucuSilerek(() => void dosyaSecildi(f), baskaDosyaDugmesi.current);
   }
 
   function satirOnayla(metin: string) {
     setSatirAcik(false);
     const n = Number(metin);
     if (!Number.isInteger(n) || n < 1 || n === secim.satir) return;
-    void yenidenKur(secim.sayfa, n);
+    sonucuSilerek(() => void yenidenKur(secim.sayfa, n), satirDugmesi.current);
   }
 
   function satirTusu(e: KeyboardEvent<HTMLInputElement>) {
@@ -255,8 +293,9 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
         />
         <div className="min-w-0 flex-1">
           <div className="font-semibold break-words">{okunanAd ?? kaynak?.ad ?? dosya?.ad}</div>
-          <div className="text-sm text-ink-2" aria-live="polite">
-            Dosya okunuyor… <span className="tabular-nums">{gecen} sn</span>
+          {/* Yalnız aşama metni duyurulur; her saniye değişen sayaç canlı bölgenin dışında. */}
+          <div className="text-sm text-ink-2">
+            <span aria-live="polite">Dosya okunuyor…</span> <span className="tabular-nums">{gecen} sn</span>
           </div>
         </div>
         <button
@@ -291,7 +330,11 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
             {kaynak.sayfalar.length > 1 && (
               <>
                 {' · '}
-                <button type="button" aria-label="Sayfa değiştir" className={BAG} onClick={() => setSayfaAcik((a) => !a)}>
+                <button
+                  ref={sayfaDugmesi}
+                  type="button"
+                  aria-label="Sayfa değiştir"
+                  className={BAG} onClick={() => setSayfaAcik((a) => !a)}>
                   değiştir
                 </button>
               </>
@@ -303,8 +346,9 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
               aria-label="Sayfa"
               value={secim.sayfa}
               onChange={(e) => {
+                const sayfa = e.currentTarget.value;
                 setSayfaAcik(false);
-                void yenidenKur(e.currentTarget.value, secim.satir);
+                sonucuSilerek(() => void yenidenKur(sayfa, secim.satir), sayfaDugmesi.current);
               }}
               className="my-1 rounded-lg border border-line-strong bg-surface px-2 py-1 text-ink"
             >
@@ -318,7 +362,11 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
           <div>
             Başlık satırı: {secim.satir}
             {' · '}
-            <button type="button" aria-label="Başlık satırı değiştir" className={BAG} onClick={() => setSatirAcik((a) => !a)}>
+            <button
+              ref={satirDugmesi}
+              type="button"
+              aria-label="Başlık satırı değiştir"
+              className={BAG} onClick={() => setSatirAcik((a) => !a)}>
               değiştir
             </button>
           </div>
@@ -337,7 +385,12 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
             />
           )}
         </div>
-        <button type="button" className={`${BAG} text-[15px]`} onClick={() => dosyaGirdisi.current?.click()}>
+        <button
+          ref={baskaDosyaDugmesi}
+          type="button"
+          className={`${BAG} text-[15px]`}
+          onClick={(e) => sonucuSilerek(() => dosyaGirdisi.current?.click(), e.currentTarget)}
+        >
           Başka dosya
         </button>
       </div>
@@ -345,6 +398,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
   } else {
     alan = (
       <button
+        ref={birakmaAlani}
         type="button"
         data-testid="birakma-alani"
         onClick={() => dosyaGirdisi.current?.click()}
@@ -387,6 +441,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
         onChange={dosyaGirdiDegisti}
       />
       {alan}
+      {bekleyen && <YeniDosyaOnayi className="mt-4" onVazgec={onayVazgec} onGec={onayGec} />}
       <p className="mt-2.5 text-sm text-ink-2">Dosya bilgisayarınızdan çıkmaz.</p>
       {hata && (
         <div data-testid="dosya-hatasi" className="mt-2.5">

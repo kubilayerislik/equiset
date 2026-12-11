@@ -4,10 +4,10 @@
 // (M, a, r, SMD, p) yalnız katlı raporun içindedir.
 import { useRef, useState } from 'react';
 import type { EkranOzellikleri } from '../App';
-import { hataGosterimi, uyariMetni } from '../hatalar';
+import { TABAKALAMA_KAPALI_METNI, hataGosterimi, hataNesnesi, uyariMetni } from '../hatalar';
 import { indir } from '../indir';
 import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
-import { tekrarUyarisiMetni } from '../model/durum';
+import { indirilmemisSonucVar, tekrarUyarisiMetni } from '../model/durum';
 import { bilgiDurumlari, hukum, loveSatirlari, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
 import { yeniTohum } from '../model/tohum';
 import type { Ozet } from '../tipler/cekirdek/Ozet';
@@ -15,12 +15,11 @@ import type { RaporSatiri } from '../tipler/cekirdek/RaporSatiri';
 import type { TestTuru } from '../tipler/cekirdek/TestTuru';
 import { HataKutusu } from '../ui/HataKutusu';
 import { LoveGrafigi } from '../ui/LoveGrafigi';
+import { YeniDosyaOnayi } from '../ui/YeniDosyaOnayi';
 import type { WasmIstemciHatasi } from '../wasm-client';
 
 const P_NOTU =
   "p-değerleri yalnızca betimleyicidir: bu yöntem dengeli atamaları seçtiği için büyük çıkma eğilimindedir ve tabakalamayı hesaba katmaz. Dengeyi SMD'ye bakarak değerlendirin.";
-const COKMUS_ACIKLAMA = 'Seçeneklerde gruplara bölünecek kadar kişi yok; bu bilgi diğer bilgilerle birlikte dengelendi.';
-const YENI_DOSYA_SORUSU = "Excel'i indirmediniz. Yine de yeni dosyaya geçilsin mi?";
 
 const KART = 'rounded-[18px] bg-surface px-[clamp(14px,3vw,22px)] py-5';
 const BAG = 'cursor-pointer border-0 bg-transparent p-0 text-link hover:underline';
@@ -37,14 +36,6 @@ const TEST_ADLARI: Record<TestTuru, string> = {
 const HUKUM_RENGI: Record<Hukum['tur'], string> = { iyi: 'text-success', dikkat: 'text-warning', notr: 'text-ink' };
 
 const sayi = (n: number) => n.toLocaleString('tr-TR');
-
-function hataNesnesi(h: unknown): WasmIstemciHatasi {
-  if (h && typeof h === 'object' && 'kod' in h) {
-    const { kod, ayrinti } = h as { kod: unknown; ayrinti?: unknown };
-    return { kod: String(kod), ayrinti: String(ayrinti ?? '') };
-  }
-  return { kod: 'BILINMEYEN', ayrinti: String(h) };
-}
 
 /** Grubun özeti: sayısalda "ortalama (SS)", oranda yüzde; tanımsız "—". */
 function ozetMetni(o: Ozet): string {
@@ -88,7 +79,7 @@ function DurumSatiri({ d }: { d: BilgiDurumu }) {
           )}
         </div>
         {d.aciklama && <p className={`m-0 mt-1 ${KUCUK}`}>{d.aciklama}</p>}
-        {d.tabaka === 'cokmus' && <p className={`m-0 mt-1 ${KUCUK}`}>{COKMUS_ACIKLAMA}</p>}
+        {d.tabaka === 'cokmus' && <p className={`m-0 mt-1 ${KUCUK}`}>{TABAKALAMA_KAPALI_METNI}</p>}
         {d.birlestirme && (
           <p data-testid="birlestirme" className="m-0 mt-1.5 rounded-[10px] bg-info-bg px-3 py-2 text-sm text-info">
             {d.birlestirme}
@@ -282,24 +273,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
         </div>
       </details>
 
-      {onaySoruluyor && (
-        <div
-          data-testid="yeni-dosya-onayi"
-          role="alertdialog"
-          aria-label="Yeni dosyayla başla"
-          className="mt-7 rounded-[14px] bg-warning-bg px-4 py-3 text-[15px] text-warning"
-        >
-          <p className="m-0">{YENI_DOSYA_SORUSU}</p>
-          <div className="mt-3 flex flex-wrap gap-3">
-            <button type="button" autoFocus className={IKINCIL_DUGME} onClick={vazgec}>
-              Vazgeç
-            </button>
-            <button type="button" className={IKINCIL_DUGME} onClick={yeniDosya}>
-              Yeni dosyaya geç
-            </button>
-          </div>
-        </div>
-      )}
+      {onaySoruluyor && <YeniDosyaOnayi className="mt-7" onVazgec={vazgec} onGec={yeniDosya} />}
 
       <div className="mt-7 flex flex-wrap items-center gap-3.5 border-t border-line-strong pt-5">
         <button type="button" onClick={() => git(3)} className={IKINCIL_DUGME}>
@@ -310,7 +284,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
           ref={yeniDugmesi}
           type="button"
           className={`${BAG} text-[15px]`}
-          onClick={() => (sonuc.indirildi ? yeniDosya() : setOnaySoruluyor(true))}
+          onClick={() => (indirilmemisSonucVar(durum) ? setOnaySoruluyor(true) : yeniDosya())}
         >
           Yeni dosyayla başla
         </button>

@@ -225,3 +225,102 @@ test('Love grafiği: 8\'den fazla seçenekli bilgi klavyeyle katlanır ve açıl
     }
   }
 });
+
+/**
+ * 20 kişi, "Sigara" 5 Evet / 15 Hayır ve beş sayı sütunu (sentetik). İki grup 10'ar kişi
+ * olduğunda tek sayıdaki "Evet" iki gruba eşit bölünemez: en dengeli bölünme 3 / 2'dir
+ * (%30 / %20), bu da başlangıç sayısından ve hassasiyetten bağımsız olarak Sigara'da
+ * |SMD| ≥ 0,1 verir. Sayı sütunları kabul eşiğini genişletir (tek bilgiyle eşik, 3 / 2
+ * bölünmenin bile altında kalır ve atama hiç kabul edilmez). "Normal" hassasiyet aramayı kısa
+ * tutar. Başlangıç sayısı sabittir: hangi grubun fazla aldığı her çalışmada aynıdır.
+ */
+function kucukFarkDosyasi(ad = 'kucuk-fark.xlsx') {
+  const satirlar: Hucre[][] = [['Kimlik', 'Sigara', 'S1', 'S2', 'S3', 'S4', 'S5']];
+  for (let i = 0; i < 20; i++)
+    satirlar.push([
+      `K${String(i + 1).padStart(2, '0')}`,
+      i % 4 === 0 ? 'Evet' : 'Hayır',
+      ...[0, 1, 2, 3, 4].map((j) => ((i + 1) * (7 + 4 * j) + 3 * j) % 23),
+    ]);
+  return xlsxDosyasi(ad, satirlar);
+}
+
+const KUCUK_FARK_TOHUMU = '20261211';
+
+/** Gruplar'da "Normal" hassasiyet ve sabit başlangıç sayısı. */
+async function normalVeSabitTohum(page: Page) {
+  await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Normal' }).click();
+  await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(KUCUK_FARK_TOHUMU);
+}
+
+test('küçük fark: açıklama cümlesi ve öneri Sonuç ekranında görünür (katlı raporun dışında)', async ({ page }) => {
+  await gruplaraGec(page, kucukFarkDosyasi(), false);
+  await normalVeSabitTohum(page);
+  await olustur(page);
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/küçük fark var$/);
+  const sigara = page.locator('[data-testid="durum-satiri"][data-baslik="Sigara"]');
+  await expect(sigara).toContainText('▲ Küçük fark');
+  const cumle = sigara.locator('p').first();
+  await expect(cumle).toBeVisible();
+  // Sabit başlangıç sayısıyla Deney 2 Evet / 8 Hayır, Kontrol 3 Evet / 7 Hayır alır.
+  await expect(cumle).toHaveText(
+    '“Hayır” seçeneği Deney grubunda biraz daha fazla (%80 / %70). Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara birebir eşit dağıt” seçeneğini kullanın.',
+  );
+});
+
+test('Dosya ekranında indirilmemiş sonuç varken başka dosyaya geçmek onay ister', async ({ page }) => {
+  await gruplaraGec(page, kucukFarkDosyasi(), false);
+  await normalVeSabitTohum(page);
+  await olustur(page);
+  // Sonuç'tan tarayıcı geriyle Dosya ekranına (Gruplar → Bilgiler → Dosya).
+  for (const n of [3, 2, 1]) {
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`#adim-${n}$`));
+  }
+  const kart = page.getByTestId('dosya-karti');
+  const baska = kart.getByRole('button', { name: 'Başka dosya' });
+  const onay = page.getByTestId('yeni-dosya-onayi');
+
+  // "Başka dosya": önce sorulur; Vazgeç sonucu korur ve odağı düğmeye döndürür.
+  await baska.click();
+  await expect(onay).toContainText("Excel'i indirmediniz. Yine de yeni dosyaya geçilsin mi?");
+  await expect(onay.getByRole('button', { name: 'Vazgeç' })).toBeFocused();
+  await onay.getByRole('button', { name: 'Vazgeç' }).click();
+  await expect(onay).toHaveCount(0);
+  await expect(baska).toBeFocused();
+  await expect(kart).toContainText('kucuk-fark.xlsx');
+
+  // Kartın üstüne bırakılan dosya da sorulur; Vazgeç'te okunmaz.
+  const veri = await page.evaluateHandle(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(['merhaba'], 'notlar.txt', { type: 'text/plain' }));
+    return dt;
+  });
+  await kart.dispatchEvent('drop', { dataTransfer: veri });
+  await expect(onay).toBeVisible();
+  await onay.getByRole('button', { name: 'Vazgeç' }).click();
+  await expect(onay).toHaveCount(0);
+  await expect(page.getByTestId('dosya-hatasi')).toHaveCount(0);
+
+  // Sonuç korundu: ileri gidilince aynı sonuç görünür.
+  for (const n of [2, 3, 5]) {
+    await page.goForward();
+    await expect(page).toHaveURL(new RegExp(`#adim-${n}$`));
+  }
+  await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 10 kişi · Kontrol 10 kişi');
+  for (const n of [3, 2, 1]) {
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`#adim-${n}$`));
+  }
+
+  // Onaylanınca dosya seçme penceresi açılır ve yeni dosya okunur; sonuç bırakılır.
+  await baska.click();
+  const secici = page.waitForEvent('filechooser');
+  await onay.getByRole('button', { name: 'Yeni dosyaya geç' }).click();
+  await (await secici).setFiles(kucukFarkDosyasi('ikinci.xlsx'));
+  await expect(kart).toContainText('ikinci.xlsx');
+  await expect(onay).toHaveCount(0);
+  expect(await ayrilmaEngelli(page)).toBe(false);
+});

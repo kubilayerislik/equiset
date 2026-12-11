@@ -2,9 +2,9 @@
 // (denge hassasiyeti, bilgisi eksik kişiler, başlangıç sayısı, tekrar uyarısı, şablon kaydetme).
 import { useEffect, useId, useRef, useState } from 'react';
 import type { EkranOzellikleri } from '../App';
-import { hataGosterimi } from '../hatalar';
+import { hataGosterimi, hataNesnesi } from '../hatalar';
 import { indir } from '../indir';
-import { devamNedeni, grupHatalari, tekrarUyarisiMetni } from '../model/durum';
+import { calismaSuruyor, devamNedeni, grupHatalari, tekrarUyarisiMetni } from '../model/durum';
 import { sablonDosyaAdi } from '../model/dosya-adi';
 import { yeniTohum } from '../model/tohum';
 import { kalanIstegi, yapilandirmaKur } from '../model/yapilandirma';
@@ -47,14 +47,6 @@ const GIRDI = 'rounded-lg border bg-surface px-2 py-1 text-ink';
 const HATA_METNI = 'm-0 mt-2 rounded-[10px] bg-danger-bg px-3 py-2 text-sm text-danger';
 const KART = 'rounded-[18px] bg-surface px-[22px] py-5';
 const ACIKLAMA = 'm-0 mt-1.5 text-sm text-ink-2';
-
-function hataNesnesi(h: unknown): WasmIstemciHatasi {
-  if (h && typeof h === 'object' && 'kod' in h) {
-    const { kod, ayrinti } = h as { kod: unknown; ayrinti?: unknown };
-    return { kod: String(kod), ayrinti: String(ayrinti ?? '') };
-  }
-  return { kod: 'BILINMEYEN', ayrinti: String(h) };
-}
 
 const sayi = (n: number) => n.toLocaleString('tr-TR');
 
@@ -190,7 +182,7 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
   }
 
   // İptal edilen iş Worker'da durana kadar (çekimde bir dilim sınırı) yeni atama başlatılmaz.
-  const durduruluyor = durum.calisma.tur === 'kurulum' || durum.calisma.tur === 'cekim';
+  const durduruluyor = calismaSuruyor(durum);
   const neden = kalanHatasi
     ? 'Kişi sayısı hesaplanamadı.'
     : (devamNedeni(durum, 3) ?? (yenidenBaslatiliyor || durduruluyor ? 'Hazırlanıyor…' : null));

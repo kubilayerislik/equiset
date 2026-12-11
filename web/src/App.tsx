@@ -4,8 +4,17 @@ import { Dosya } from './ekranlar/Dosya';
 import { Gruplar } from './ekranlar/Gruplar';
 import { Olusturuluyor } from './ekranlar/Olusturuluyor';
 import { Sonuc } from './ekranlar/Sonuc';
-import { hataGosterimi } from './hatalar';
-import { baslangicDurumu, indirge, izinliEnIleri, type Adim, type Durum, type Eylem } from './model/durum';
+import { hataGosterimi, hataNesnesi } from './hatalar';
+import {
+  baslangicDurumu,
+  calismaSuruyor,
+  indirge,
+  indirilmemisSonucVar,
+  izinliEnIleri,
+  type Adim,
+  type Durum,
+  type Eylem,
+} from './model/durum';
 import { tarayiciGecmisiKur, type AdimGecmisi } from './model/gecmis';
 import { yeniTohum } from './model/tohum';
 import { yapilandirmaKur } from './model/yapilandirma';
@@ -23,21 +32,9 @@ function istemci(): WasmIstemcisi {
   return istemciKaydi;
 }
 
-function hataNesnesi(h: unknown): WasmIstemciHatasi {
-  if (h && typeof h === 'object' && 'kod' in h) {
-    const { kod, ayrinti } = h as { kod: unknown; ayrinti?: unknown };
-    return { kod: String(kod), ayrinti: String(ayrinti ?? '') };
-  }
-  return { kod: 'BILINMEYEN', ayrinti: String(h) };
-}
-
-function calisiyor(d: Durum): boolean {
-  return d.calisma.tur === 'kurulum' || d.calisma.tur === 'cekim';
-}
-
 /** Adresle gidilen adım açılabilir mi: Oluşturuluyor yalnız iş sürerken, diğerleri izin verilen en ileriye kadar. */
 function adimAcik(d: Durum, n: Adim): boolean {
-  if (n === 4) return calisiyor(d);
+  if (n === 4) return calismaSuruyor(d);
   return n <= izinliEnIleri(d);
 }
 
@@ -75,7 +72,7 @@ export function App() {
   const iptalIstendi = useRef(false);
 
   const atamaIptal = useCallback(() => {
-    if (!calisiyor(durumRef.current)) return;
+    if (!calismaSuruyor(durumRef.current)) return;
     iptalIstendi.current = true;
     istemci().iptal();
   }, []);
@@ -96,8 +93,11 @@ export function App() {
   }, []);
 
   // Bırakma alanı dışına bırakılan dosyayı tarayıcı açmasın (file:// sayfası terk edilir, durum kaybolur).
+  // Yalnız dosya taşıyan sürüklemeler engellenir; bir alana metin bırakmak çalışmayı sürdürür.
   useEffect(() => {
-    const engelle = (e: DragEvent) => e.preventDefault();
+    const engelle = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+    };
     window.addEventListener('dragover', engelle);
     window.addEventListener('drop', engelle);
     return () => {
@@ -144,7 +144,7 @@ export function App() {
 
   const atamaBaslat = useCallback(() => {
     const d = durumRef.current;
-    if (!d.dosya || calisiyor(d)) return;
+    if (!d.dosya || calismaSuruyor(d)) return;
     const yapilandirma = yapilandirmaKur(d, Date.now());
     /** İptal ya da hata: durum işlenir, Oluşturuluyor hâlâ açıksa Gruplar'a geri sarılır. */
     const bitmedi = (e: WasmIstemciHatasi) => {
@@ -191,7 +191,7 @@ export function App() {
 
   // Ayrılma uyarısı: sonuç var ve Excel indirilmediyse (tarayıcının kendi diyaloğu; uygulama içi
   // adım gezinmesi `beforeunload` tetiklemez).
-  const ayrilmaUyarisi = durum.sonuc !== null && !durum.sonuc.indirildi;
+  const ayrilmaUyarisi = indirilmemisSonucVar(durum);
   useEffect(() => {
     if (!ayrilmaUyarisi) return;
     const uyar = (e: BeforeUnloadEvent) => {

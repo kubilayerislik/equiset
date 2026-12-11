@@ -141,6 +141,19 @@ const VARSAYILAN_ADLAR: [string, string] = ["Deney", "Kontrol"];
 const VARSAYILAN_P_A: AcceptanceProb = "0.01";
 const VARSAYILAN_EKSIK: MissingMethod = "mean_indicator";
 
+/** Atama sürüyor mu (kurulum ya da çekim); iptal edilen iş Worker'da durana kadar da sürer. */
+export function calismaSuruyor(d: Durum): boolean {
+  return d.calisma.tur === "kurulum" || d.calisma.tur === "cekim";
+}
+
+/**
+ * İndirilmemiş bir sonuç var mı: sayfadan ayrılırken tarayıcı uyarısı, yeni dosyaya geçerken
+ * uygulama içi onay (tasarım §5.5).
+ */
+export function indirilmemisSonucVar(d: Durum): boolean {
+  return d.sonuc !== null && !d.sonuc.indirildi;
+}
+
 /** `tohum`: çağıranın `yeniTohum()` ile ürettiği ilk başlangıç sayısı. */
 export function baslangicDurumu(tohum: string): Durum {
   return {

@@ -2,7 +2,7 @@
 // Metinler sorunu ve kullanıcının yapacağı şeyi söyler; istatistik terimi içermez.
 import type { HataKodu } from './tipler/cekirdek/HataKodu';
 import type { Uyari } from './tipler/cekirdek/Uyari';
-import type { ISTEMCI_HATA_KODLARI } from './wasm-istemci-cekirdek';
+import type { ISTEMCI_HATA_KODLARI, WasmIstemciHatasi } from './wasm-istemci-cekirdek';
 
 /** Çekirdekte olmayan, yalnız web tarafının ürettiği kodlar. */
 export type WebKodu =
@@ -32,7 +32,7 @@ export const HATA_METINLERI: Record<HataKodu | WebKodu, string> = {
   KABUL_YOK: `${DENGE_BULUNAMADI} Denge hassasiyetini “Normal” yapıp yeniden deneyin.`,
   GECERSIZ_YAPILANDIRMA: 'Ayarlardan biri geçersiz. Başlangıç sayısını ve diğer ayarları denetleyin.',
   ONDALIK_AYIRICI_CELISKI:
-    'Bir sütunda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor. Sayıları tek biçimde yazıp dosyayı yeniden seçin.',
+    'Bir sütunda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.',
   ONDALIK_AYIRICI_BELIRSIZ:
     'Bir sütundaki sayılarda ondalık ayırıcının nokta mı virgül mü olduğu anlaşılamadı. Sütunun ayarından birini seçin.',
   DEGISKEN_SAYISI_COK_FAZLA:
@@ -80,7 +80,8 @@ function ozelMetin(kod: string, ayrinti: string): string | undefined {
       // "sütun: <ad>; nokta örnekleri: ...; virgül örnekleri: ..." (ad ";" içerebilir: açgözlü eşleşme)
       const m = /^sütun: (.*); nokta örnekleri: /.exec(ayrinti);
       if (!m) return undefined;
-      return `“${m[1]}” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor. Sayıları tek biçimde yazıp dosyayı yeniden seçin.`;
+      // Tasarım §5.2: Devam nedeniyle ("… bu bilgiyi kapatın ya da dosyayı düzeltin.") aynı öneri.
+      return `“${m[1]}” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.`;
     }
     case 'ONDALIK_AYIRICI_BELIRSIZ': {
       // "sütun: <ad>; örnekler: ..." (ad ";" içerebilir: açgözlü eşleşme)
@@ -104,10 +105,25 @@ function ozelMetin(kod: string, ayrinti: string): string | undefined {
   }
 }
 
+/**
+ * İstemciden ya da çekirdekten gelen yakalanmış değeri `{ kod, ayrinti }`'ya çevirir; `kod`
+ * taşımayan her değer (ör. beklenmeyen bir `Error`) `BILINMEYEN` olur.
+ */
+export function hataNesnesi(h: unknown): WasmIstemciHatasi {
+  if (h && typeof h === 'object' && 'kod' in h) {
+    const { kod, ayrinti } = h as { kod: unknown; ayrinti?: unknown };
+    return { kod: String(kod), ayrinti: String(ayrinti ?? '') };
+  }
+  return { kod: 'BILINMEYEN', ayrinti: String(h) };
+}
+
 export type HataGosterimi = { metin: string; kod: string; teknik: string | null };
 
-/** Ayrıntısı ekranda gösterilmeyen kodlar (ör. `AZAMI_CEKIM_ASILDI`: r/K/N istatistik simgeleri taşır). */
-const TEKNIGI_GIZLI: ReadonlySet<string> = new Set(['AZAMI_CEKIM_ASILDI']);
+/**
+ * Ayrıntısı ekranda gösterilmeyen kodlar: istatistik simgeleri (r/K/N) ya da iç sayılar taşır
+ * (`AZAMI_CEKIM_ASILDI`, `DEGISKEN_SAYISI_COK_FAZLA`).
+ */
+const TEKNIGI_GIZLI: ReadonlySet<string> = new Set(['AZAMI_CEKIM_ASILDI', 'DEGISKEN_SAYISI_COK_FAZLA']);
 
 /**
  * Yerleşim B için hata gösterimi: Türkçe cümle, gri kod ve (varsa) gri "Ayrıntı" olarak
@@ -121,6 +137,10 @@ export function hataGosterimi(kod: string, ayrinti: string): HataGosterimi {
   const teknik = ozel !== undefined || TEKNIGI_GIZLI.has(kod) || !ayrinti ? null : ayrinti;
   return { metin, kod, teknik };
 }
+
+/** `TABAKALAMA_KAPALI` metni; Sonuç ekranı çöken tabaka satırının altında da aynı cümleyi gösterir. */
+export const TABAKALAMA_KAPALI_METNI =
+  'Seçeneklerde gruplara bölünecek kadar kişi yok; bu bilgi diğer bilgilerle birlikte dengelendi.';
 
 const tirnak = (s: string) => `“${s}”`;
 
@@ -210,8 +230,7 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
       ? `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için ${tirnak(adlar[0])} ya da ${tirnak(adlar[1])} grubuna alınmadı.`
       : `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için gruplara alınmadı.`,
   TABAKA_BIRLESTIRILDI: (u) => birlestirmeMetni(u) ?? BIRLESTIRME_COKTU,
-  TABAKALAMA_KAPALI: () =>
-    'Seçeneklerde gruplara bölünecek kadar kişi yok; bu bilgi diğer bilgilerle birlikte dengelendi.',
+  TABAKALAMA_KAPALI: () => TABAKALAMA_KAPALI_METNI,
   OLCUT_YOK: () => 'Dengelenecek ek bilgi kalmadı; gruplar ek denge araması yapılmadan oluşturuldu.',
   RANK_DUSUK: () =>
     'Seçtiğiniz bilgilerden bazıları birbirinden türetilebiliyor (aynı şeyi ölçüyor); bunlar dengede tek bilgi gibi ele alındı.',

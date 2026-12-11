@@ -156,6 +156,8 @@ test('büyük dosyada okuma İptal ile 1 sn içinde bırakılır; ardından kü�
   await expect(page.getByTestId('devam')).toBeDisabled();
   // Okuma Worker'da sürerken (en az 1 sn geçmiş) iptal edilir; geçen süre gösterilir.
   await expect(okuma).toContainText(/\b[1-9]\d* sn/, { timeout: 5000 });
+  // Ekran okuyucu yalnız aşama metnini duyurur; her saniye değişen sayaç canlı bölgenin dışında.
+  await expect(okuma.locator('[aria-live]')).toHaveText('Dosya okunuyor…');
   const t0 = Date.now();
   await okuma.getByRole('button', { name: 'İptal' }).click();
   await expect(page.getByTestId('birakma-alani')).toBeVisible({ timeout: 1000 });
@@ -165,6 +167,8 @@ test('büyük dosyada okuma İptal ile 1 sn içinde bırakılır; ardından kü�
   await expect(page.getByTestId('okuma-karti')).toHaveCount(0);
   await expect(page.getByTestId('bildirim').locator('p').first()).toHaveText('İptal edildi.');
   await expect(page.getByTestId('bildirim').locator('code')).toHaveText('OKUMA_IPTAL_EDILDI');
+  // İptal düğmesi kalkınca odak bırakma alanına geçer (sayfa gövdesine düşmez).
+  await expect(page.getByTestId('birakma-alani')).toBeFocused();
   await expect(page.getByTestId('devam')).toBeDisabled();
 
   await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
@@ -253,6 +257,17 @@ test('alan dışına bırakılan dosyayı tarayıcı açmaz; kartın üstüne b�
     };
   });
   expect(engellendi).toEqual({ dragover: true, drop: true });
+  // Metin sürüklemesi (ör. bir alana metin bırakmak) engellenmez: yalnız dosya taşıyanlar.
+  const metinEngellendi = await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.setData('text/plain', 'merhaba');
+    const olay = (tur: string) => new DragEvent(tur, { bubbles: true, cancelable: true, dataTransfer: dt });
+    return {
+      dragover: !document.body.dispatchEvent(olay('dragover')),
+      drop: !document.body.dispatchEvent(olay('drop')),
+    };
+  });
+  expect(metinEngellendi).toEqual({ dragover: false, drop: false });
   expect(page.url()).toBe(adres);
   await expect(page.getByTestId('dosya-karti')).toContainText('ornek-kucuk.xlsx');
 

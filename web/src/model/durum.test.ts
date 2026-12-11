@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import {
   TEKRAR_UYARISI,
   baslangicDurumu,
+  calismaSuruyor,
   devamNedeni,
   grupHatalari,
   indirge,
+  indirilmemisSonucVar,
   izinliEnIleri,
   tekrarUyarisiMetni,
   type Durum,
@@ -544,4 +546,25 @@ test("devamNedeni(3): Bilgiler engeli önce gelir", () => {
   assert.equal(devamNedeni(s, 3), "Kişileri tanıtan sütunu seçin.");
   // Kimlik değişince canlı sayım yenilenir.
   assert.equal(devamNedeni(uygula(s, { tur: "kimlikSec", index: 3 }, kalan(25)), 3), null);
+});
+
+test("calismaSuruyor: yalnız kurulum ve çekimde", () => {
+  const d = hazir();
+  assert.equal(calismaSuruyor(d), false);
+  const kurulum = indirge(d, { tur: "calismaBasladi" });
+  assert.equal(calismaSuruyor(kurulum), true);
+  const cekim = indirge(kurulum, { tur: "calismaKurulumBitti" });
+  assert.equal(calismaSuruyor(cekim), true);
+  assert.equal(calismaSuruyor(indirge(cekim, { tur: "calismaIptal" })), false);
+  assert.equal(calismaSuruyor(indirge(cekim, { tur: "calismaHata", kod: "X", ayrinti: "" })), false);
+  assert.equal(calismaSuruyor(bitti(cekim)), false);
+});
+
+test("indirilmemisSonucVar: sonuç var ve indirilmediyse; indirilince ya da yeni dosyada yok", () => {
+  const d = hazir();
+  assert.equal(indirilmemisSonucVar(d), false);
+  const s = bitti(d);
+  assert.equal(indirilmemisSonucVar(s), true);
+  assert.equal(indirilmemisSonucVar(indirge(s, { tur: "indirildi" })), false);
+  assert.equal(indirilmemisSonucVar(oku(TEMEL, "b".repeat(64), s)), false);
 });

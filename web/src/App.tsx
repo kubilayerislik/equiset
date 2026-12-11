@@ -169,6 +169,15 @@ function Uygulama() {
     const d = durumRef.current;
     if (!d.dosya || d.calisma.tur === 'kurulum' || d.calisma.tur === 'cekim') return;
     const yapilandirma = yapilandirmaKur(d, Date.now());
+    /** İptal ya da hata: durum işlenir, Oluşturuluyor hâlâ açıksa Gruplar'a geri sarılır. */
+    const bitmedi = (e: WasmIstemciHatasi) => {
+      gonder(
+        e.kod === ISTEMCI_HATA_KODLARI.IPTAL_EDILDI
+          ? { tur: 'calismaIptal' }
+          : { tur: 'calismaHata', kod: e.kod, ayrinti: e.ayrinti },
+      );
+      if (adimRef.current === 4) geri();
+    };
     gonder({ tur: 'calismaBasladi' });
     git(4);
     istemci()
@@ -178,25 +187,22 @@ function Uygulama() {
       })
       .then(
         (s) => {
-          gonder({
-            tur: 'calismaBitti',
-            rapor: JSON.parse(s.rapor) as BalanceReport,
-            uyarilar: JSON.parse(s.uyarilar) as Uyari[],
-            kriter: JSON.parse(s.kriter) as KriterOzeti,
-            xlsx: s.xlsx,
-            yapilandirma,
-          });
+          // Worker yanıtı çözülemezse iş hata olarak biter (Oluşturuluyor'da takılı kalınmasın).
+          let cozulmus;
+          try {
+            cozulmus = {
+              rapor: JSON.parse(s.rapor) as BalanceReport,
+              uyarilar: JSON.parse(s.uyarilar) as Uyari[],
+              kriter: JSON.parse(s.kriter) as KriterOzeti,
+            };
+          } catch (h) {
+            bitmedi({ kod: 'IC_HATA', ayrinti: `Atama sonucu çözülemedi: ${String(h)}` });
+            return;
+          }
+          gonder({ tur: 'calismaBitti', ...cozulmus, xlsx: s.xlsx, yapilandirma });
           if (adimRef.current === 4) git(5, true);
         },
-        (h: unknown) => {
-          const e = hataNesnesi(h);
-          gonder(
-            e.kod === ISTEMCI_HATA_KODLARI.IPTAL_EDILDI
-              ? { tur: 'calismaIptal' }
-              : { tur: 'calismaHata', kod: e.kod, ayrinti: e.ayrinti },
-          );
-          if (adimRef.current === 4) geri();
-        },
+        (h: unknown) => bitmedi(hataNesnesi(h)),
       );
   }, [git, geri]);
 

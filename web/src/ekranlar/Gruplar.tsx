@@ -123,7 +123,14 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
   const tohumRef = useRef<HTMLInputElement>(null);
   const kimlik = useId();
 
-  useEffect(() => istemci.onDurumDegisti((d) => setYenidenBaslatiliyor(d.yenidenBaslatiliyor)), [istemci]);
+  // İlk değer çizimde okunur, dinleyici etkide bağlanır: arada gelen bir durum değişikliği
+  // kaçmasın diye bağlandıktan hemen sonra güncel değer yeniden okunur. Değer true → false
+  // döndüyse aşağıdaki sayım etkisi bağımlılığı değiştiği için bekleyen isteği yeniden gönderir.
+  useEffect(() => {
+    const birak = istemci.onDurumDegisti((d) => setYenidenBaslatiliyor(d.yenidenBaslatiliyor));
+    setYenidenBaslatiliyor(istemci.yenidenBaslatiliyor);
+    return birak;
+  }, [istemci]);
 
   // Canlı sayım: istek (açık bilgiler + eksik veri yöntemi) değişince indirgeyici `kalan`'ı siler;
   // son değişiklikten ≈150 ms sonra yeni sayı istenir. Yalnız en son isteğin sonucu yazılır
@@ -240,9 +247,12 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
             sira={i}
             ad={adlar[i]}
             kisi={i === 0 ? n_t : n_c}
-            hataliAd={hatalar.ad !== null}
-            hataliSayi={hatalar.sayi !== null}
-            hataKimlikleri={{ ad: adHataKimligi, sayi: sayiHataKimligi }}
+            hataliAd={hatalar.hataliAd[i]}
+            hataliSayi={hatalar.hataliSayi[i]}
+            hataKimlikleri={{
+              ad: hatalar.hataliAd[i] ? adHataKimligi : undefined,
+              sayi: hatalar.hataliSayi[i] ? sayiHataKimligi : undefined,
+            }}
             onAd={(ad) => gonder({ tur: 'grupAdi', grup: i, ad })}
             onSayi={(n) => gonder({ tur: 'grupSayisi', grup: i, sayi: n })}
           />

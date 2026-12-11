@@ -466,7 +466,13 @@ test("Adım 3: başlangıç sayısı geçersiz", () => {
 });
 
 test("grupHatalari: her alanın hatası ayrı; birden çok alan aynı anda hatalı olabilir", () => {
-  assert.deepEqual(grupHatalari(hazir()), { ad: null, sayi: null, tohum: null });
+  assert.deepEqual(grupHatalari(hazir()), {
+    ad: null,
+    sayi: null,
+    tohum: null,
+    hataliAd: [false, false],
+    hataliSayi: [false, false],
+  });
   const d = uygula(
     hazir(),
     { tur: "grupAdi", grup: 0, ad: "Atanmadı" },
@@ -477,9 +483,21 @@ test("grupHatalari: her alanın hatası ayrı; birden çok alan aynı anda hatal
     ad: "Grup adı “Atanmadı” olamaz.",
     sayi: "Toplam 25 kişiyi geçemez.",
     tohum: "Başlangıç sayısı geçersiz.",
+    hataliAd: [true, false],
+    hataliSayi: [true, true],
   });
   assert.equal(devamNedeni(d, 3), "Grup adı “Atanmadı” olamaz.");
-  assert.equal(grupHatalari(indirge(hazir(), { tur: "grupSayisi", grup: 1, sayi: Number.NaN })).sayi, "Her grupta en az 2 kişi olmalı.");
+  const nan = grupHatalari(indirge(hazir(), { tur: "grupSayisi", grup: 1, sayi: Number.NaN }));
+  assert.equal(nan.sayi, "Her grupta en az 2 kişi olmalı.");
+  assert.deepEqual(nan.hataliSayi, [false, true]);
+});
+
+test("grupHatalari: yalnız hatalı alan işaretlenir; aynı ad iki alanı da işaretler", () => {
+  const ad = (grup: 0 | 1, a: string) => grupHatalari(indirge(hazir(), { tur: "grupAdi", grup, ad: a })).hataliAd;
+  assert.deepEqual(ad(0, "Atanmadı"), [true, false]);
+  assert.deepEqual(ad(1, " "), [false, true]);
+  assert.deepEqual(ad(0, "Kontrol"), [true, true]);
+  assert.deepEqual(ad(1, "x".repeat(256)), [false, true]);
 });
 
 test("Adım 3: kalan henüz yok", () => {

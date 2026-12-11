@@ -94,7 +94,15 @@ test('doğrulama: "Atanmadı", aynı ad, 1 kişilik grup, toplam aşımı; alan�
   await expect(page.getByTestId('ad-hatasi')).toHaveClass(/bg-danger-bg/);
   await expect(devam).toBeDisabled();
   await expect(ad(page, 0)).toBeFocused();
+  // Yalnız hatalı alan işaretlenir; metin tek ve ortak.
+  await expect(ad(page, 0)).toHaveAttribute('aria-invalid', 'true');
+  await expect(ad(page, 0)).toHaveClass(/border-danger/);
+  await expect(ad(page, 1)).toHaveAttribute('aria-invalid', 'false');
+  await expect(ad(page, 1)).not.toHaveClass(/border-danger/);
+  await expect(ad(page, 0)).toHaveAccessibleDescription('Grup adı “Atanmadı” olamaz.');
   await ad(page, 0).fill('Kontrol');
+  await expect(ad(page, 0)).toHaveAttribute('aria-invalid', 'true');
+  await expect(ad(page, 1)).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByTestId('ad-hatasi')).toHaveText('İki grubun adı aynı olamaz.');
   await expect(devam).toBeDisabled();
   await ad(page, 0).fill('Deney');
@@ -105,6 +113,8 @@ test('doğrulama: "Atanmadı", aynı ad, 1 kişilik grup, toplam aşımı; alan�
   await expect(page.getByTestId('sayi-hatasi')).toHaveText('Her grupta en az 2 kişi olmalı.');
   await expect(devam).toBeDisabled();
   await expect(sayi(page, 1)).toBeFocused();
+  await expect(sayi(page, 1)).toHaveAttribute('aria-invalid', 'true');
+  await expect(sayi(page, 0)).toHaveAttribute('aria-invalid', 'false');
 
   await sayi(page, 1).fill('25');
   await expect(page.getByTestId('sayi-hatasi')).toHaveText('Toplam 40 kişiyi geçemez.');

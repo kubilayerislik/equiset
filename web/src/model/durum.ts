@@ -443,31 +443,58 @@ const ATANMADI = "Atanmadı";
 const GRUP_ADI_SINIRI = 255;
 
 /** Gruplar ekranında alanların altında gösterilen doğrulama metinleri (yoksa `null`). */
-export type GrupHatalari = { ad: string | null; sayi: string | null; tohum: string | null };
+/**
+ * Gruplar ekranında alanların altında gösterilen doğrulama metinleri (yoksa `null`) ve
+ * metnin ilgilendirdiği alanlar (`[birinci, ikinci]`; yalnız hatalı alan işaretlenir).
+ */
+export type GrupHatalari = {
+  ad: string | null;
+  sayi: string | null;
+  tohum: string | null;
+  hataliAd: [boolean, boolean];
+  hataliSayi: [boolean, boolean];
+};
 
-function adHatasi(d: Durum): string | null {
-  const [a, b] = d.gruplar.adlar;
-  if (a.trim() === "" || b.trim() === "") return "Grup adı boş olamaz.";
-  if (a.trim() === ATANMADI || b.trim() === ATANMADI) return "Grup adı “Atanmadı” olamaz.";
-  if (a.trim() === b.trim()) return "İki grubun adı aynı olamaz.";
-  if (a.length > GRUP_ADI_SINIRI || b.length > GRUP_ADI_SINIRI)
-    return `Grup adı en çok ${GRUP_ADI_SINIRI} karakter olabilir.`;
+type AlanHatasi = { metin: string; alanlar: [boolean, boolean] } | null;
+
+/** Kuralı ilk çiğneyen alan(lar)ın hatası; iki alan aynı kuralı çiğniyorsa ikisi de işaretlenir. */
+function ilkHata(kurallar: [metin: string, hatali: (i: 0 | 1) => boolean][]): AlanHatasi {
+  for (const [metin, hatali] of kurallar) {
+    const alanlar: [boolean, boolean] = [hatali(0), hatali(1)];
+    if (alanlar[0] || alanlar[1]) return { metin, alanlar };
+  }
   return null;
 }
 
-function sayiHatasi(d: Durum): string | null {
-  const { n_t, n_c } = d.gruplar;
-  if (!Number.isInteger(n_t) || !Number.isInteger(n_c) || n_t < 2 || n_c < 2)
-    return "Her grupta en az 2 kişi olmalı.";
-  if (d.kalan && n_t + n_c > d.kalan.kalan) return `Toplam ${d.kalan.kalan} kişiyi geçemez.`;
-  return null;
+function adHatasi(d: Durum): AlanHatasi {
+  const adlar = d.gruplar.adlar;
+  const ayni = adlar[0].trim() === adlar[1].trim();
+  return ilkHata([
+    ["Grup adı boş olamaz.", (i) => adlar[i].trim() === ""],
+    ["Grup adı “Atanmadı” olamaz.", (i) => adlar[i].trim() === ATANMADI],
+    ["İki grubun adı aynı olamaz.", () => ayni],
+    [`Grup adı en çok ${GRUP_ADI_SINIRI} karakter olabilir.`, (i) => adlar[i].length > GRUP_ADI_SINIRI],
+  ]);
+}
+
+function sayiHatasi(d: Durum): AlanHatasi {
+  const sayilar = [d.gruplar.n_t, d.gruplar.n_c];
+  const kalan = d.kalan?.kalan;
+  return ilkHata([
+    ["Her grupta en az 2 kişi olmalı.", (i) => !Number.isInteger(sayilar[i]) || sayilar[i] < 2],
+    [`Toplam ${kalan ?? 0} kişiyi geçemez.`, () => kalan !== undefined && sayilar[0] + sayilar[1] > kalan],
+  ]);
 }
 
 export function grupHatalari(d: Durum): GrupHatalari {
+  const ad = adHatasi(d);
+  const sayi = sayiHatasi(d);
   return {
-    ad: adHatasi(d),
-    sayi: sayiHatasi(d),
+    ad: ad?.metin ?? null,
+    sayi: sayi?.metin ?? null,
     tohum: tohumDenetle(d.gelismis.tohum) ? null : "Başlangıç sayısı geçersiz.",
+    hataliAd: ad?.alanlar ?? [false, false],
+    hataliSayi: sayi?.alanlar ?? [false, false],
   };
 }
 

@@ -98,3 +98,37 @@ Kaynak: `faz2a` dalının bütün dal gözden geçirmesi (11 Aralık 2026). 2a'd
 - `encode_ozellik.rs`: `Err` dalının baskın olmadığını gösteren sayaç; sayısal sütunların `starts_with('S')` ile bulunması yerine açık liste.
 - Üslup: `tabakali_600`'da `kimlik()` yardımcısı, `HashMap<&str, ()>` yerine `HashSet`, `proptest` sürüm yazımının diğer bağımlılıklarla aynı biçime getirilmesi.
 - Kabul edildi, değişiklik gerekmez: kesirli saniyenin `format!` ile çözümlenmesi; 400 sıfırlı "0,000…1" metninin 0'a yuvarlanması.
+
+## 2b-1'den devredilenler (11 Aralık 2026)
+
+Kaynak: 2b-1 görev gözden geçirmeleri ve bütün dal incelemesi (PR #5).
+
+### Proje sahibinin kararı (Karar 3 değişikliği, 2b-2'de yapılır)
+
+- **Okuma uyarıları sonuç dosyasında:** kullanılan sütunlara (rolü "kullanılmayacak" olmayan) ait okuma uyarıları sonuç dosyasının Uyarılar listesine **tam olarak** girer; kullanılmayan sütunlarınki tek satırlık bir sayı özetiyle geçer. Altın dosyalar bilinçli olarak yenilenir. Gerekçe: sonuç dosyası atamanın denetim kaydıdır; bir hücrenin eksik sayılması atamayı etkiler ve izi dosyada kalmalıdır.
+
+### 2b-2 arayüzünün karşılaması gerekenler
+
+| Konu | Not |
+| --- | --- |
+| Yeni kodların Türkçe metinleri | Hata: `SABLON_SURUMU_YENI`, `SABLON_OKUNAMADI`, `PARAMETRELER_OKUNAMADI`, `BICIM_SURUMU_YENI`. Uyarı: `HATALI_BASLIK`, `SONLU_OLMAYAN_ISTATISTIK`. |
+| `SABLON_OKUNAMADI` ayrıntısı | serde/UTF-8 iletisi İngilizce ve teknik; ekranda Türkçe başlık + gri teknik ayrıntı olarak gösterilir. |
+| Kapsamlı kod eşlemesi | `HataKodu` yalnızca çekirdek kodları + `GECERSIZ_DURUM`; web'e özgü kodlar (`ILETI_GONDERILEMEDI`, `IS_SURUYOR` …) için `HataKodu \| WebKodu` birleşimi. |
+| `HATALI_BASLIK.sutun` | 1 tabanlı sütun **numarası**; diğer uyarılarda `sutun` başlık metnidir. |
+| `kalanKisi` hataları | `BIRDEN_FAZLA_KIMLIK`, `ONDALIK_AYIRICI_BELIRSIZ` vb. arayüz durumudur (Devam pasif + neden), çökme değil. |
+| Hüküm | "Küçük fark" hükmü `smd` üzerinden verilir (`smd_isareti` değil; `null` SMD hükme katılmaz). |
+| `en_iyi_m` gösterimi | Sonlu olmayan/`null` değer "—" (savunmacı biçimlendirme). |
+| Kimlik çakışması | `SablonEslesmesi.kimlik_cakismasi` Bilgiler ekranında gösterilir (geri çekildi / öneri kaldı). |
+| Dosya adı temizleme | Tasarım §6.4 (TS tarafı). |
+
+### Ertelenen küçük bulgular (çekirdek/test bakımı)
+
+- `sonlu.rs`: eşlem anahtarı yolu `{anahtar N}` (anahtar metni yok).
+- `rerand`: bütün M'ler NaN ise `best_m` `Some(INFINITY)` olabilir; `IlerlemeView` yolu sonlu denetiminden geçmez (`finish` yakalar).
+- Testlerde senaryo yapılandırmaları iki yerde (`tests/sonlu.rs`, `tests/altin.rs` ↔ `tests/senaryolar`).
+- `sablon_surumu` 0 ve eski sürümler sessizce kabul edilir.
+- `tests/sablon_eslestir.rs` `ayarlar_kopyalanir`: varsayılan `MissingMethod` ile zayıf iddia.
+- `suggest.rs`: `d < n` kaldırıldıktan sonra boş `{}` bloğu; yalnız "012"/"12" içeren kimlik sütunu kimlik denetiminden önce sabit sütun sayılır (nadir).
+- `parse.rs`: `baslik_alti_bolge` adı artık yanıltıcı.
+- `HATA_KODLARI` üçüncü elle tutulan liste (22 sayısıyla korunuyor); `sablon_yaz_metni` `ic::json`'dan geçmez (f64 yok; yorum eklenmeli).
+- `web/src/wasm-baglama.test.ts` test adı; `crates/wasm/tests/baglama.rs` `kalan_kisi` iki kez çağrılıyor.

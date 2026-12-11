@@ -1,0 +1,91 @@
+//! Sonuç xlsx'inin Parametreler sayfasındaki makine JSON'unu okuyan ortak işlev
+//! (ayar şablonu içe aktarma ve Faz 4 kullanır).
+
+use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
+use serde::Deserialize;
+use std::collections::BTreeMap;
+use std::io::Cursor;
+
+use crate::io::sonuc::{AtamaSutunlari, BICIM_SURUMU, SAYFA_PARAMETRELER};
+use crate::{
+    Allocation, AllocationConfig, CoreError, KriterOzeti, StrataPlan, Uyari, VariableEncoding,
+    VeriOzetleri,
+};
+
+const PARCA_ONEKI: &str = "yapilandirma_json_";
+
+/// Parametreler sayfasındaki makine JSON'u; `sonuc.rs` `YapilandirmaJson`'un sahipli aynası
+/// (aynı alan adları ve sırası).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct SonucParametreleri {
+    pub bicim_surumu: u32,
+    pub config: AllocationConfig,
+    pub kriter: KriterOzeti,
+    pub atama: Allocation,
+    pub plan: StrataPlan,
+    pub girdi_sha256: String,
+    pub veri_ozetleri: VeriOzetleri,
+    pub atama_sutunlari: AtamaSutunlari,
+    pub atama_basliklari: Vec<String>,
+    pub degiskenler: Vec<VariableEncoding>,
+    pub uyarilar: Vec<Uyari>,
+}
+
+fn okunamadi(m: impl std::fmt::Display) -> CoreError {
+    CoreError::ParametrelerOkunamadi(m.to_string())
+}
+
+/// Parametreler sayfasında `yapilandirma_json_1`, `_2`, … parçalarını (C sütunu) sırayla,
+/// arasına bir şey eklemeden birleştirip çözer.
+pub fn parametreler_oku(xlsx: &[u8]) -> Result<SonucParametreleri, CoreError> {
+    let mut kitap: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx))
+        .map_err(|e| okunamadi(format!("dosya açılamadı: {e}")))?;
+    let aralik = kitap
+        .worksheet_range(SAYFA_PARAMETRELER)
+        .map_err(|_| okunamadi(format!("\"{SAYFA_PARAMETRELER}\" sayfası yok")))?;
+
+    let mut parcalar: BTreeMap<u32, String> = BTreeMap::new();
+    if let (Some((ilk, _)), Some((son, _))) = (aralik.start(), aralik.end()) {
+        for satir in ilk..=son {
+            let Some(Data::String(a)) = aralik.get_value((satir, 0)) else {
+                continue;
+            };
+            let Some(no) = a.strip_prefix(PARCA_ONEKI) else {
+                continue;
+            };
+            let no: u32 = no
+                .parse()
+                .map_err(|_| okunamadi(format!("geçersiz parça adı: {a}")))?;
+            let Some(Data::String(metin)) = aralik.get_value((satir, 2)) else {
+                return Err(okunamadi(format!("{a} parçası metin değil")));
+            };
+            if parcalar.insert(no, metin.clone()).is_some() {
+                return Err(okunamadi(format!("{a} parçası yinelenmiş")));
+            }
+        }
+    }
+    if parcalar.is_empty() {
+        return Err(okunamadi("yapılandırma JSON'u parçası yok"));
+    }
+    for (beklenen, (&no, _)) in (1u32..).zip(parcalar.iter()) {
+        if no != beklenen {
+            return Err(okunamadi(format!(
+                "{PARCA_ONEKI}{beklenen} parçası eksik (kesintili numara)"
+            )));
+        }
+    }
+    let tam: String = parcalar.into_values().collect();
+
+    let deger: serde_json::Value = serde_json::from_str(&tam).map_err(okunamadi)?;
+    let surum = deger
+        .get("bicim_surumu")
+        .and_then(serde_json::Value::as_u64)
+        .ok_or_else(|| okunamadi("bicim_surumu yok ya da sayı değil"))?;
+    if surum > u64::from(BICIM_SURUMU) {
+        return Err(CoreError::BicimSurumuYeni {
+            surum: u32::try_from(surum).unwrap_or(u32::MAX),
+            desteklenen: BICIM_SURUMU,
+        });
+    }
+    serde_json::from_value(deger).map_err(okunamadi)
+}

@@ -91,30 +91,8 @@ pub struct LevelMerge {
 impl AllocationConfig {
     /// Dosyaya bakmadan yapılabilen denetimler: grup etiketleri ve sütun birleştirmeleri.
     pub fn dogrula(&self) -> Result<(), CoreError> {
+        etiketleri_dogrula(&self.group_labels)?;
         let gecersiz = |m: String| Err(CoreError::GecersizYapilandirma(m));
-        let (l_t, l_c) = (self.group_labels.0.trim(), self.group_labels.1.trim());
-        if l_t.is_empty() || l_c.is_empty() {
-            return gecersiz("Grup etiketi boş olamaz".to_string());
-        }
-        if l_t == l_c {
-            return gecersiz("Grup etiketleri aynı olamaz".to_string());
-        }
-        for (ad, etiket) in [
-            ("Deney", &self.group_labels.0),
-            ("Kontrol", &self.group_labels.1),
-        ] {
-            let birim = etiket.encode_utf16().count();
-            if birim > GRUP_ETIKETI_SINIRI {
-                return gecersiz(format!(
-                    "{ad} grubu etiketi çok uzun ({birim} karakter); en çok {GRUP_ETIKETI_SINIRI} karakter olabilir"
-                ));
-            }
-        }
-        if l_t == GRUP_ATANMADI || l_c == GRUP_ATANMADI {
-            return gecersiz(format!(
-                "Grup etiketi \"{GRUP_ATANMADI}\" olamaz (atanmayan katılımcılar için ayrılmıştır)"
-            ));
-        }
         if !CREATED_AT_ARALIGI.contains(&self.created_at_unix_ms) {
             return gecersiz("Oluşturulma zamanı geçerli aralıkta değil (1900–9999)".to_string());
         }
@@ -123,6 +101,32 @@ impl AllocationConfig {
         }
         Ok(())
     }
+}
+
+/// Grup etiketi kuralları (yapılandırma ve ayar şablonu ortak kullanır).
+pub fn etiketleri_dogrula(etiketler: &(String, String)) -> Result<(), CoreError> {
+    let gecersiz = |m: String| Err(CoreError::GecersizYapilandirma(m));
+    let (l_t, l_c) = (etiketler.0.trim(), etiketler.1.trim());
+    if l_t.is_empty() || l_c.is_empty() {
+        return gecersiz("Grup etiketi boş olamaz".to_string());
+    }
+    if l_t == l_c {
+        return gecersiz("Grup etiketleri aynı olamaz".to_string());
+    }
+    for (ad, etiket) in [("Deney", &etiketler.0), ("Kontrol", &etiketler.1)] {
+        let birim = etiket.encode_utf16().count();
+        if birim > GRUP_ETIKETI_SINIRI {
+            return gecersiz(format!(
+                "{ad} grubu etiketi çok uzun ({birim} karakter); en çok {GRUP_ETIKETI_SINIRI} karakter olabilir"
+            ));
+        }
+    }
+    if l_t == GRUP_ATANMADI || l_c == GRUP_ATANMADI {
+        return gecersiz(format!(
+            "Grup etiketi \"{GRUP_ATANMADI}\" olamaz (atanmayan katılımcılar için ayrılmıştır)"
+        ));
+    }
+    Ok(())
 }
 
 /// Bir sütunun birleştirmeleri: bir düzey en çok bir hedefe gider (çakışma yok) ve bir

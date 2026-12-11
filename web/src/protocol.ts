@@ -8,6 +8,7 @@ export type Istek =
 
 export type Yanit =
   | { tur: 'hazir'; surum: string }
+  | { tur: 'baslatmaHatasi'; kod: string; ayrinti: string }
   | { tur: 'sonuc'; id: number; veri: InspectResult | Uint8Array }
   | { tur: 'hata'; id: number | null; kod: string; ayrinti: string }
   | { tur: 'cspIhlali'; yonerge: string; engellenen: string };

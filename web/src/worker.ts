@@ -2,6 +2,7 @@
 // WASM Worker'ı: baytları ana sayfadan alır (transfer), initSync ile başlar.
 import { initSync, inspect, exportXlsx, version } from './generated/wasm-pkg/equiset_wasm';
 import type { Istek, Yanit } from './protocol';
+import { hataMetni } from './wasm-istemci-cekirdek';
 
 const kapsam = self as unknown as DedicatedWorkerGlobalScope;
 
@@ -30,7 +31,7 @@ kapsam.addEventListener('message', (olay: MessageEvent<Istek>) => {
         initSync({ module: new Uint8Array(m.wasm) });
         gonder({ tur: 'hazir', surum: version() });
       } catch (h) {
-        gonder(hataYaniti(null, h));
+        gonder({ tur: 'baslatmaHatasi', kod: 'WASM_BASLATILAMADI', ayrinti: hataMetni(h) });
       }
       return;
     case 'incele':

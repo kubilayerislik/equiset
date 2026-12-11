@@ -3,6 +3,8 @@ export const HATA_MESAJLARI: Record<string, string> = {
   BOS_DOSYA: 'Dosya boş',
   YAZILAMADI: 'Excel dosyası yazılamadı',
   BILINMEYEN: 'Beklenmeyen bir hata oluştu',
+  WASM_BASLATILAMADI:
+    'Hesaplama modülü bu tarayıcıda başlatılamadı. Tarayıcınızı güncelleyip sayfayı yeniden açın.',
   WORKER_ACILAMADI: 'Hesap motoru başlatılamadı',
   WORKER_HATASI: 'Hesap motoru beklenmedik biçimde durdu',
   BASLATMA_ZAMAN_ASIMI: 'Hesap motoru zamanında başlamadı',

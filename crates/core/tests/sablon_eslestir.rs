@@ -6,11 +6,10 @@ mod senaryolar;
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
 use equiset_core::config::birlestirmeleri_dogrula;
 use equiset_core::{
-    AcceptanceProb, BulunamayanDuzey, Cell, ColumnSpec, EslesmeDurumu, LevelMerge, MissingMethod,
-    OndalikAyirici, OndalikCikarim, ParsedRow, ParsedSheet, Role, SABLON_SURUMU, Sablon,
-    SablonEslesmesi, SablonSutunu, SheetSchema, analyze_sheet, sablon_eslestir, sablon_oku,
-    suggest,
-    kalan_kisi,
+    AcceptanceProb, BulunamayanDuzey, Cell, ColumnSpec, EslesmeDurumu, KimlikCakismasi, LevelMerge,
+    MissingMethod, OndalikAyirici, OndalikCikarim, ParsedRow, ParsedSheet, Role, SABLON_SURUMU,
+    Sablon, SablonEslesmesi, SablonSutunu, SheetSchema, analyze_sheet, kalan_kisi, sablon_eslestir,
+    sablon_oku, suggest,
 };
 use senaryolar::testdata;
 
@@ -324,44 +323,8 @@ fn durum_serde_snake_case() {
     );
 }
 
-#[test]
-fn sablonda_kimlik_varsa_yeni_kimlik_onerisi_kullanilmaz() {
-    // Şablonda "Kimlik" = Id; yeni dosyada ayrıca tamamen benzersiz bir "Sıra no" sütunu var
-    // (öneri: Id). Sonuçta tek bir Id olmalı.
-    let sm = sema(
-        &["Sıra no", "Kimlik", "Yaş"],
-        vec![
-            (1..=20).map(|i| Cell::Int(i as i64)).collect(),
-            kimlikler(20),
-            yaslar(20),
-        ],
-    );
-    assert_eq!(sm.columns[0].suggested, Id, "önkoşul: Sıra no için öneri Id");
-    let s = sablon(vec![sutun("Kimlik", Id), sutun("Yaş", Numeric)]);
-    let e = sablon_eslestir(&s, &sm);
-    let yeni = bul(&e, "Sıra no");
-    assert_eq!(yeni.durum, EslesmeDurumu::Yeni);
-    assert_eq!(yeni.rol, Unused);
-    assert_eq!(e.sutunlar.iter().filter(|c| c.rol == Id).count(), 1);
-    assert_eq!(bul(&e, "Kimlik").rol, Id);
-
-    // Sonuç ColumnSpec'lere çevrilince `kalan_kisi` BIRDEN_FAZLA_KIMLIK vermemeli.
-    let sayfa = ParsedSheet {
-        headers: sm.headers.clone(),
-        rows: (0..20)
-            .map(|i| ParsedRow {
-                excel_row: i as u32 + 2,
-                cells: vec![
-                    Cell::Int(i as i64 + 1),
-                    Cell::String(format!("K{}", i + 1)),
-                    Cell::Int(20 + i as i64),
-                ],
-            })
-            .collect(),
-        warnings: vec![],
-    };
-    let kolonlar: Vec<ColumnSpec> = e
-        .sutunlar
+fn spec_ler(e: &SablonEslesmesi) -> Vec<ColumnSpec> {
+    e.sutunlar
         .iter()
         .map(|c| ColumnSpec {
             index: c.index,
@@ -370,15 +333,94 @@ fn sablonda_kimlik_varsa_yeni_kimlik_onerisi_kullanilmaz() {
             merges: c.birlestirmeler.clone(),
             ondalik_ayirici: c.ondalik_ayirici,
         })
-        .collect();
-    let k = kalan_kisi(&sayfa, &kolonlar, MissingMethod::MeanIndicator).unwrap();
-    assert_eq!(k.kalan, 20);
+        .collect()
 }
 
 #[test]
-fn sablonda_kimlik_yoksa_yeni_kimlik_onerisi_korunur() {
+fn kimlik_cakismasi_geri_cekilir() {
+    // Şablonda "Kimlik" = Id; dosyada ayrıca benzersiz bir "Sıra no" (öneri: Id) var.
+    let sm = sema(
+        &["Sıra no", "Kimlik", "Yaş"],
+        vec![
+            (1..=20).map(|i| Cell::Int(i as i64)).collect(),
+            kimlikler(20),
+            yaslar(20),
+        ],
+    );
+    assert_eq!(
+        sm.columns[0].suggested, Id,
+        "önkoşul: Sıra no için öneri Id"
+    );
+    let s = sablon(vec![sutun("Kimlik", Id), sutun("Yaş", Numeric)]);
+    let e = sablon_eslestir(&s, &sm);
+    let yeni = bul(&e, "Sıra no");
+    assert_eq!(yeni.durum, EslesmeDurumu::GozdenGecir);
+    assert_eq!(yeni.rol, Unused);
+    assert_eq!(e.sutunlar.iter().filter(|c| c.rol == Id).count(), 1);
+    assert_eq!(bul(&e, "Kimlik").rol, Id);
+    assert_eq!(
+        e.kimlik_cakismasi,
+        Some(KimlikCakismasi {
+            sablondaki: "Kimlik".into(),
+            yeni: "Sıra no".into(),
+            geri_cekildi: true
+        })
+    );
+    kalan_denetle(&sm, &e);
+}
+
+#[test]
+fn kimlik_cakismasi_sablon_kimligi_dosyada_yok() {
+    let sm = sema(&["Sıra no", "Yaş"], vec![kimlikler(20), yaslar(20)]);
+    assert_eq!(sm.columns[0].suggested, Id);
+    let s = sablon(vec![sutun("Kimlik", Id), sutun("Yaş", Numeric)]);
+    let e = sablon_eslestir(&s, &sm);
+    let yeni = bul(&e, "Sıra no");
+    assert_eq!(yeni.durum, EslesmeDurumu::GozdenGecir);
+    assert_eq!(yeni.rol, Id);
+    assert_eq!(
+        e.kimlik_cakismasi,
+        Some(KimlikCakismasi {
+            sablondaki: "Kimlik".into(),
+            yeni: "Sıra no".into(),
+            geri_cekildi: false
+        })
+    );
+    assert_eq!(e.dosyada_olmayan, ["Kimlik"]);
+    kalan_denetle(&sm, &e);
+}
+
+#[test]
+fn kimlik_cakismasi_yoksa_kayit_yok() {
     let sm = sema(&["Sıra no", "Yaş"], vec![kimlikler(20), yaslar(20)]);
     let s = sablon(vec![sutun("Yaş", Numeric)]);
     let e = sablon_eslestir(&s, &sm);
     assert_eq!(bul(&e, "Sıra no").rol, sm.columns[0].suggested);
+    assert_eq!(bul(&e, "Sıra no").durum, EslesmeDurumu::Yeni);
+    assert_eq!(e.kimlik_cakismasi, None);
+}
+
+/// Eşleştirme sonucundan kurulan ColumnSpec'ler `kalan_kisi`'de BIRDEN_FAZLA_KIMLIK vermez.
+fn kalan_denetle(sm: &SheetSchema, e: &SablonEslesmesi) {
+    let n = 20;
+    let sayfa = ParsedSheet {
+        headers: sm.headers.clone(),
+        rows: (0..n)
+            .map(|i| ParsedRow {
+                excel_row: i as u32 + 2,
+                cells: sm
+                    .headers
+                    .iter()
+                    .map(|h| match h.as_str() {
+                        "Yaş" => Cell::Int(20 + i as i64),
+                        "Sıra no" => Cell::Int(i as i64 + 1),
+                        _ => Cell::String(format!("K{}", i + 1)),
+                    })
+                    .collect(),
+            })
+            .collect(),
+        warnings: vec![],
+    };
+    let k = kalan_kisi(&sayfa, &spec_ler(e), MissingMethod::MeanIndicator).unwrap();
+    assert_eq!(k.kalan, n as u32);
 }

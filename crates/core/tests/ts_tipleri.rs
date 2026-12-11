@@ -89,6 +89,7 @@ fn tipler_uretilir() {
         "EslesenSutun",
         "EslesmeDurumu",
         "BulunamayanDuzey",
+        "KimlikCakismasi",
         "HataKodu",
     ] {
         assert!(!oku(&format!("{ad}.ts")).is_empty(), "{ad}");

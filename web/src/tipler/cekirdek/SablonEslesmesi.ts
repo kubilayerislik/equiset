@@ -2,6 +2,7 @@
 import type { AcceptanceProb } from "./AcceptanceProb";
 import type { BulunamayanDuzey } from "./BulunamayanDuzey";
 import type { EslesenSutun } from "./EslesenSutun";
+import type { KimlikCakismasi } from "./KimlikCakismasi";
 import type { MissingMethod } from "./MissingMethod";
 
 /**
@@ -19,4 +20,8 @@ dosyada_olmayan: Array<string>,
 /**
  * Sütun başına bir kayıt, şablon sırasıyla.
  */
-bulunamayan_duzeyler: Array<BulunamayanDuzey>, p_a: AcceptanceProb, eksik: MissingMethod, grup_etiketleri: [string, string], };
+bulunamayan_duzeyler: Array<BulunamayanDuzey>, 
+/**
+ * Şablonun kimlik sütunu ile dosyada yeni önerilen kimlik sütunu çakışıyorsa kaydı.
+ */
+kimlik_cakismasi: KimlikCakismasi | null, p_a: AcceptanceProb, eksik: MissingMethod, grup_etiketleri: [string, string], };

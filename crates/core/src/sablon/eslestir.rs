@@ -41,6 +41,20 @@ pub struct BulunamayanDuzey {
     pub duzeyler: Vec<String>,
 }
 
+/// Şablondaki kimlik sütunu ile dosyada yeni önerilen kimlik sütunu arasındaki çakışma.
+/// Eşleştirme asla iki kimlik üretmez; çakışma burada kaydedilir, kullanıcı gözden geçirir.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct KimlikCakismasi {
+    /// Şablondaki kimlik sütununun başlığı.
+    pub sablondaki: String,
+    /// Dosyada kimlik olarak önerilen yeni sütunun başlığı.
+    pub yeni: String,
+    /// `true`: yeni sütunun kimlik önerisi geri çekildi (rol `Unused`);
+    /// `false`: şablonun kimliği dosyada yok, öneri korundu.
+    pub geri_cekildi: bool,
+}
+
 /// Şablonun dosyaya uygulanmış hali.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -51,6 +65,8 @@ pub struct SablonEslesmesi {
     pub dosyada_olmayan: Vec<String>,
     /// Sütun başına bir kayıt, şablon sırasıyla.
     pub bulunamayan_duzeyler: Vec<BulunamayanDuzey>,
+    /// Şablonun kimlik sütunu ile dosyada yeni önerilen kimlik sütunu çakışıyorsa kaydı.
+    pub kimlik_cakismasi: Option<KimlikCakismasi>,
     pub p_a: AcceptanceProb,
     pub eksik: MissingMethod,
     pub grup_etiketleri: (String, String),
@@ -96,18 +112,8 @@ pub fn sablon_eslestir(s: &Sablon, sema: &SheetSchema) -> SablonEslesmesi {
             }),
         }
     }
-    // Şablonun kimlik sütunu eşleştiyse, yeni sütunların kimlik önerisi uygulanmaz: tek kimlik.
-    if sutunlar
-        .iter()
-        .any(|c| c.durum != EslesmeDurumu::Yeni && c.rol == Role::Id)
-    {
-        for c in sutunlar
-            .iter_mut()
-            .filter(|c| c.durum == EslesmeDurumu::Yeni && c.rol == Role::Id)
-        {
-            c.rol = Role::Unused;
-        }
-    }
+    // Kimlik çakışması: şablonun kimliği ile dosyanın yeni sütununun kimlik önerisi.
+    let kimlik_cakismasi = kimlik_cakismasi_coz(s, &kullanilan, &mut sutunlar);
     // Kararlı sıralama: aynı şablon sütunu birden çok dosya sütununa denk gelirse dosya sırası korunur.
     bulunamayan.sort_by_key(|(k, _)| *k);
 
@@ -121,6 +127,7 @@ pub fn sablon_eslestir(s: &Sablon, sema: &SheetSchema) -> SablonEslesmesi {
             .map(|(c, _)| c.baslik.clone())
             .collect(),
         bulunamayan_duzeyler: bulunamayan.into_iter().map(|(_, b)| b).collect(),
+        kimlik_cakismasi,
         p_a: s.p_a,
         eksik: s.eksik,
         grup_etiketleri: s.grup_etiketleri.clone(),
@@ -174,4 +181,40 @@ fn eslesen(cs: &ColumnSchema, baslik: &str, sc: &SablonSutunu) -> (EslesenSutun,
         },
         eksik,
     )
+}
+
+/// Şablonda kimlik sütunu varsa ve dosyada yeni bir sütun kimlik önerildiyse çakışmayı kaydeder;
+/// sonuçta en fazla bir kimlik kalır. Çakışan yeni sütunun durumu `GozdenGecir` olur.
+fn kimlik_cakismasi_coz(
+    s: &Sablon,
+    kullanilan: &[bool],
+    sutunlar: &mut [EslesenSutun],
+) -> Option<KimlikCakismasi> {
+    let (k, sablondaki) = s
+        .sutunlar
+        .iter()
+        .enumerate()
+        .find(|(_, c)| c.rol == Role::Id)
+        .map(|(k, c)| (k, c.baslik.clone()))?;
+    let eslesti = kullanilan[k];
+    let mut yeni: Option<String> = None;
+    for c in sutunlar
+        .iter_mut()
+        .filter(|c| c.durum == EslesmeDurumu::Yeni && c.rol == Role::Id)
+    {
+        c.durum = EslesmeDurumu::GozdenGecir;
+        if yeni.is_none() {
+            yeni = Some(c.baslik.clone());
+            if !eslesti {
+                continue;
+            }
+        }
+        // Şablonun kimliği eşleşti ya da bu zaten ikinci öneri: tek kimlik kuralı.
+        c.rol = Role::Unused;
+    }
+    yeni.map(|yeni| KimlikCakismasi {
+        sablondaki,
+        yeni,
+        geri_cekildi: eslesti,
+    })
 }

@@ -3,9 +3,9 @@
 use std::collections::BTreeSet;
 
 use super::{SABLON_SURUMU, Sablon};
-use crate::{CoreError, Role};
 use crate::config::{birlestirmeleri_dogrula, etiketleri_dogrula};
 use crate::io::parametreler::parametreler_oku;
+use crate::{CoreError, Role};
 
 fn okunamadi(m: impl std::fmt::Display) -> CoreError {
     CoreError::SablonOkunamadi(m.to_string())

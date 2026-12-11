@@ -11,7 +11,8 @@ use crate::{
 };
 
 pub use eslestir::{
-    BulunamayanDuzey, EslesenSutun, EslesmeDurumu, SablonEslesmesi, sablon_eslestir,
+    BulunamayanDuzey, EslesenSutun, EslesmeDurumu, KimlikCakismasi, SablonEslesmesi,
+    sablon_eslestir,
 };
 pub use oku::sablon_oku;
 

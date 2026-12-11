@@ -5,6 +5,7 @@ import type { ColumnSpec } from "../tipler/cekirdek/ColumnSpec.ts";
 import type { KriterOzeti } from "../tipler/cekirdek/KriterOzeti.ts";
 import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
+import { birlestirmeMetni } from "../hatalar.ts";
 
 /** |SMD| bu değerden küçük değilse "küçük fark" (çekirdekteki `SMD_ESIGI`). */
 const SMD_ESIGI = 0.1;
@@ -104,44 +105,6 @@ function aciklama(s: RaporSatiri, adlar: [string, string]): string {
   return `${ilk} ${ONERI}`;
 }
 
-const tirnak = (s: string) => `“${s}”`;
-
-/** "“A”, “B” ve “C”" */
-function liste(ogeler: string[]): string {
-  const t = ogeler.map(tirnak);
-  if (t.length <= 1) return t.join("");
-  return t.slice(0, -1).join(", ") + " ve " + t[t.length - 1];
-}
-
-/** Çekirdeğin birleşik tabaka etiketleri (crates/core/src/strata.rs `ETIKET_KUCUK`). */
-const KUCUKLER = "Küçük tabakalar";
-const KUCUKLER_ARTI = KUCUKLER + " + ";
-
-/**
- * `TABAKA_BIRLESTIRILDI` uyarısının Sonuç ekranındaki düz cümlesi ("tabaka" kelimesi geçmez).
- * Hedef "Küçük tabakalar": az kişili seçenekler kendi aralarında birleşti. Hedef
- * "Küçük tabakalar + X": az kişili seçenekler X'e katıldı; çekirdek X'i `ozgun`'un sonuna da
- * yazar, ama X'te az kişi olduğu söylenmez. Başka hedef (çökmede "Tüm katılımcılar") → `null`.
- */
-export function birlestirmeMetni(u: { ozgun: string[]; hedef: string }): string | null {
-  let kucukler = u.ozgun;
-  let ortak: string | null = null;
-  if (u.hedef.startsWith(KUCUKLER_ARTI)) {
-    ortak = u.hedef.slice(KUCUKLER_ARTI.length);
-    const i = kucukler.lastIndexOf(ortak);
-    if (i >= 0) kucukler = [...kucukler.slice(0, i), ...kucukler.slice(i + 1)];
-  } else if (u.hedef !== KUCUKLER) {
-    return null;
-  }
-  if (kucukler.length === 0) return null;
-  const tek = kucukler.length === 1;
-  const neden = `${liste(kucukler)} ${tek ? "seçeneğinde" : "seçeneklerinde"} az kişi olduğu için`;
-  if (ortak !== null) return `${neden} ${tirnak(ortak)} ile birlikte eşit dağıtıldı.`;
-  return tek
-    ? `${neden} bu seçenek ayrı olarak eşit dağıtıldı.`
-    : `${neden} bu seçenekler birlikte eşit dağıtıldı.`;
-}
-
 export function bilgiDurumlari(
   rapor: BalanceReport,
   config: AllocationConfig,
@@ -234,4 +197,12 @@ export function sayiBicim(x: number | null, basamak: number): string {
   const govde = ondalik === undefined ? gruplu : `${gruplu},${ondalik}`;
   const sifir = /^[0.,]*$/.test(govde);
   return x < 0 && !sifir ? "−" + govde : govde;
+}
+
+/** Love grafiği ekseninin yarı genişliği (tasarım §5.5.1): en az 0,2; daha büyük |SMD| varsa 0,05'in katına yuvarlanarak genişler. */
+export function eksenSiniri(gruplar: LoveGrup[]): number {
+  let en = 0;
+  for (const g of gruplar)
+    for (const s of g.satirlar) if (s.smd !== null && Number.isFinite(s.smd)) en = Math.max(en, Math.abs(s.smd));
+  return en <= 0.2 ? 0.2 : Math.ceil(en / 0.05 - 1e-9) * 0.05;
 }

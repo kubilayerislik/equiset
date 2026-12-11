@@ -8,7 +8,7 @@ import type { Role } from "../tipler/cekirdek/Role.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import {
   bilgiDurumlari,
-  birlestirmeMetni,
+  eksenSiniri,
   hukum,
   loveSatirlari,
   sayiBicim,
@@ -202,42 +202,6 @@ test("TABAKA_BIRLESTIRILDI → birleştirme metni", () => {
   );
 });
 
-// Çekirdeğin etiket biçimleri (crates/core/src/strata.rs): havuz kendi tabakası olursa hedef
-// "Küçük tabakalar"; havuz en küçük normal tabakaya katılırsa hedef "Küçük tabakalar + <etiket>"
-// ve `ozgun` sonunda o normal tabakanın etiketini taşır. Çok sütunlu etiketler " × " ile birleşir.
-test("birlestirmeMetni: çekirdeğin hedef etiketleri, “tabaka” kelimesi yok", () => {
-  assert.equal(
-    birlestirmeMetni({ ozgun: ["Bursa", "Trabzon"], hedef: "Küçük tabakalar" }),
-    "“Bursa” ve “Trabzon” seçeneklerinde az kişi olduğu için bu seçenekler birlikte eşit dağıtıldı.",
-  );
-  assert.equal(
-    birlestirmeMetni({ ozgun: ["Trabzon", "İzmir"], hedef: "Küçük tabakalar + İzmir" }),
-    "“Trabzon” seçeneğinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.",
-  );
-  assert.equal(
-    birlestirmeMetni({ ozgun: ["Bursa", "Rize", "Trabzon", "İzmir"], hedef: "Küçük tabakalar + İzmir" }),
-    "“Bursa”, “Rize” ve “Trabzon” seçeneklerinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.",
-  );
-  assert.equal(
-    birlestirmeMetni({
-      ozgun: ["Bursa × Erkek", "Bursa × Kadın", "İzmir × Kadın"],
-      hedef: "Küçük tabakalar + İzmir × Kadın",
-    }),
-    "“Bursa × Erkek” ve “Bursa × Kadın” seçeneklerinde az kişi olduğu için “İzmir × Kadın” ile birlikte eşit dağıtıldı.",
-  );
-  assert.equal(
-    birlestirmeMetni({ ozgun: ["Bursa"], hedef: "Küçük tabakalar" }),
-    "“Bursa” seçeneğinde az kişi olduğu için bu seçenek ayrı olarak eşit dağıtıldı.",
-  );
-  // Çökmede hedef "Tüm katılımcılar": birleştirme cümlesi yok (TABAKALAMA_KAPALI anlatır).
-  assert.equal(birlestirmeMetni({ ozgun: ["Bursa", "Trabzon"], hedef: "Tüm katılımcılar" }), null);
-  for (const m of [
-    birlestirmeMetni({ ozgun: ["A", "B"], hedef: "Küçük tabakalar" }),
-    birlestirmeMetni({ ozgun: ["A", "X"], hedef: "Küçük tabakalar + X" }),
-  ])
-    assert.doesNotMatch(m ?? "", /tabaka/i);
-});
-
 test("başka uyarılar birleştirme metnini etkilemez", () => {
   const c = yapilandirma([["İl", "stratum"]]);
   const r = rapor([oranli("İl", "Bursa", "Duzey", 0)]);
@@ -350,4 +314,19 @@ test("sayiBicim", () => {
   assert.equal(sayiBicim(1234567.891, 2), "1.234.567,89");
   assert.equal(sayiBicim(-0.0001, 2), "0,00");
   assert.equal(sayiBicim(12, 0), "12");
+});
+
+test("eksenSiniri: en az 0,2; aşan |SMD| 0,05 katına; negatif, null ve sonlu olmayan", () => {
+  const g = (...smd: (number | null)[]) =>
+    eksenSiniri([
+      { degisken: "A", tabaka: false, katli: false, duzeySayisi: 0, maxSmd: null, satirlar: smd.map((x) => ({ etiket: "A", smd: x, isaret: false })) },
+    ]);
+  assert.equal(eksenSiniri([]), 0.2);
+  assert.equal(g(0.2), 0.2);
+  assert.equal(g(0.05, -0.12), 0.2);
+  assert.ok(Math.abs(g(0.23) - 0.25) < 1e-12);
+  assert.ok(Math.abs(g(-0.23) - 0.25) < 1e-12);
+  assert.ok(Math.abs(g(0.25) - 0.25) < 1e-12);
+  assert.ok(Math.abs(g(-0.31, 0.1) - 0.35) < 1e-12);
+  assert.equal(g(null, Infinity, NaN, -Infinity, 0.1), 0.2);
 });

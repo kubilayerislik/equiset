@@ -137,6 +137,41 @@ export function veListesi(ogeler: string[]): string {
   return t.length <= 1 ? (t[0] ?? '') : `${t.slice(0, -1).join(', ')} ve ${t[t.length - 1]}`;
 }
 
+/** Çekirdeğin birleşik tabaka etiketleri (crates/core/src/strata.rs `ETIKET_KUCUK`). */
+const KUCUKLER = 'Küçük tabakalar';
+const KUCUKLER_ARTI = KUCUKLER + ' + ';
+
+/**
+ * Tabakalama tek tabakaya çöktüğünde (hedef "Tüm katılımcılar") birleştirme uyarısının metni.
+ * `TABAKALAMA_KAPALI` ile aynı uyarı listesinde yan yana çıktığı için aynı cümle yinelenmez;
+ * yalnız birebir eşit dağıtılamadığını ve nedenini söyler.
+ */
+const BIRLESTIRME_COKTU = 'Seçeneklerde gruplara bölünecek kadar kişi olmadığı için bu bilgi birebir eşit dağıtılamadı.';
+
+/**
+ * `TABAKA_BIRLESTIRILDI` için düz cümle ("tabaka" kelimesi geçmez); Sonuç ekranı ve uyarı
+ * listesi aynı cümleyi kullanır. Hedef "Küçük tabakalar": az kişili seçenekler kendi aralarında
+ * birleşti. Hedef "Küçük tabakalar + X": az kişili seçenekler X'e katıldı; çekirdek X'i
+ * `ozgun`'un sonuna da yazar, ama X'te az kişi olduğu söylenmez. Başka hedef (çökmede
+ * "Tüm katılımcılar") → `null`.
+ */
+export function birlestirmeMetni(u: { ozgun: string[]; hedef: string }): string | null {
+  let kucukler = u.ozgun;
+  let ortak: string | null = null;
+  if (u.hedef.startsWith(KUCUKLER_ARTI)) {
+    ortak = u.hedef.slice(KUCUKLER_ARTI.length);
+    const i = kucukler.lastIndexOf(ortak);
+    if (i >= 0) kucukler = [...kucukler.slice(0, i), ...kucukler.slice(i + 1)];
+  } else if (u.hedef !== KUCUKLER) {
+    return null;
+  }
+  if (kucukler.length === 0) return null;
+  const tek = kucukler.length === 1;
+  const neden = `${veListesi(kucukler)} ${tek ? 'seçeneğinde' : 'seçeneklerinde'} az kişi olduğu için`;
+  if (ortak !== null) return `${neden} ${tirnak(ortak)} ile birlikte eşit dağıtıldı.`;
+  return tek ? `${neden} bu seçenek ayrı olarak eşit dağıtıldı.` : `${neden} bu seçenekler birlikte eşit dağıtıldı.`;
+}
+
 function liste(ogeler: string[], sinir = 10): string {
   const ilk = ogeler.slice(0, sinir).map(tirnak).join(', ');
   const kalan = ogeler.length - sinir;
@@ -174,10 +209,7 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
     adlar
       ? `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için ${tirnak(adlar[0])} ya da ${tirnak(adlar[1])} grubuna alınmadı.`
       : `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için gruplara alınmadı.`,
-  TABAKA_BIRLESTIRILDI: (u) =>
-    u.ozgun.length === 1
-      ? `${veListesi(u.ozgun)} seçeneğinde az kişi olduğu için bu seçenek ${tirnak(u.hedef)} adıyla birlikte eşit dağıtıldı.`
-      : `${veListesi(u.ozgun)} seçeneklerinde az kişi olduğu için bunlar ${tirnak(u.hedef)} adıyla birlikte eşit dağıtıldı.`,
+  TABAKA_BIRLESTIRILDI: (u) => birlestirmeMetni(u) ?? BIRLESTIRME_COKTU,
   TABAKALAMA_KAPALI: () =>
     'Seçeneklerde gruplara bölünecek kadar kişi yok; bu bilgi diğer bilgilerle birlikte dengelendi.',
   OLCUT_YOK: () => 'Dengelenecek ek bilgi kalmadı; gruplar ek denge araması yapılmadan oluşturuldu.',

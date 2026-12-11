@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Dialog, Page } from '@playwright/test';
 import { test, expect, htmlYolu } from './yardimci';
+import { xlsxDosyasi, type Hucre } from './xlsx-uret.ts';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
@@ -21,7 +22,7 @@ const satir = (page: Page, baslik: string) =>
   page.locator(`[data-testid="bilgi-satiri"][data-baslik="${baslik}"]`);
 
 /** Dosyayı okur, Bilgiler'den (isteğe bağlı İl tabakasıyla) Gruplar'a geçer. */
-async function gruplaraGec(page: Page, dosya: string, ilTabaka: boolean, okumaSuresi = 30_000) {
+async function gruplaraGec(page: Page, dosya: string | ReturnType<typeof xlsxDosyasi>, ilTabaka: boolean, okumaSuresi = 30_000) {
   await page.goto(htmlYolu);
   await page.getByTestId('dosya-girdi').setInputFiles(dosya);
   await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: okumaSuresi });
@@ -137,6 +138,7 @@ test('tekrar uyarısı: aynı dosyayla ikinci atama; "Yeni dosyayla başla" indi
   await expect(onay).toContainText("Excel'i indirmediniz. Yine de yeni dosyaya geçilsin mi?");
   await onay.getByRole('button', { name: 'Vazgeç' }).click();
   await expect(onay).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Yeni dosyayla başla' })).toBeFocused();
   await expect(page).toHaveURL(/#adim-5$/);
 
   await page.getByRole('button', { name: 'Yeni dosyayla başla' }).click();
@@ -188,4 +190,38 @@ test('Oluşturuluyor: İptal ve tarayıcı geri Gruplar\'a döner, iş durur; so
   await page.locator('summary', { hasText: 'Gelişmiş' }).click();
   await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Normal' }).click();
   await olustur(page);
+});
+
+/** 10 seçenekli "Bölüm" (her biri 20 kişi), sentetik. */
+function onSecenekliDosya() {
+  const satirlar: Hucre[][] = [['Kimlik', 'Bölüm', 'Yaş']];
+  for (let i = 0; i < 200; i++) satirlar.push([`K${String(i + 1).padStart(3, '0')}`, `B${(i % 10) + 1}`, 20 + ((i * 7) % 30)]);
+  return xlsxDosyasi('on-secenek.xlsx', satirlar);
+}
+
+test('Love grafiği: 8\'den fazla seçenekli bilgi klavyeyle katlanır ve açılır (aria-expanded, aria-controls)', async ({ page }) => {
+  await gruplaraGec(page, onSecenekliDosya(), false);
+  await olustur(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  const dugme = page.getByRole('button', { name: /^Bölüm · 10 seçenek$/ });
+  await expect(dugme).toBeVisible();
+  const hedef = page.locator(`[id="${await dugme.getAttribute('aria-controls')}"]`);
+  await expect(hedef).toHaveCount(1);
+  const duzey = page.getByRole('img', { name: /^Bölüm, B1: SMD / });
+
+  const durum = async () => (await dugme.getAttribute('aria-expanded')) === 'true';
+  const ilk = await durum();
+  for (const [tus, beklenen] of [['Enter', !ilk], [' ', ilk], ['Enter', !ilk]] as const) {
+    await dugme.focus();
+    await page.keyboard.press(tus === ' ' ? 'Space' : tus);
+    await expect(dugme).toHaveAttribute('aria-expanded', String(beklenen));
+    await expect(dugme).toBeFocused();
+    if (beklenen) {
+      await expect(hedef).toBeVisible();
+      await expect(duzey).toBeVisible();
+    } else {
+      await expect(hedef).toBeHidden();
+      await expect(page.getByRole('img', { name: /^Bölüm: SMD / })).toBeVisible();
+    }
+  }
 });

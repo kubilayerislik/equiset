@@ -1,20 +1,11 @@
 // Love grafiği (tasarım §5.5.1): satır başına küçük bir SVG; eksen −0,2…0,2 (daha büyük |SMD|
 // varsa genişler), 0 çizgisi, ±0,1 bandı `surface-2`; noktalar `accent`, |SMD| ≥ 0,1 `warning` ▲.
 // Bütün satırlar tek ızgarada: grafik sütunu her satırda aynı genişliktedir (eksenler hizalı).
-import { useState } from 'react';
-import { sayiBicim, type LoveGrup, type LoveSatiri } from '../model/sonuc';
+import { useId, useState } from 'react';
+import { eksenSiniri, sayiBicim, type LoveGrup, type LoveSatiri } from '../model/sonuc';
 
 const BAND = 0.1;
-const TABAN_EKSEN = 0.2;
 const IZGARA = 'grid grid-cols-[minmax(72px,220px)_minmax(120px,320px)_64px] items-center gap-x-2.5 text-[13px]';
-
-/** Eksenin yarı genişliği: en az 0,2; daha büyük |SMD| varsa 0,05'in katına yuvarlanarak genişler. */
-export function eksenSiniri(gruplar: LoveGrup[]): number {
-  let en = 0;
-  for (const g of gruplar)
-    for (const s of g.satirlar) if (s.smd !== null && Number.isFinite(s.smd)) en = Math.max(en, Math.abs(s.smd));
-  return en <= TABAN_EKSEN ? TABAN_EKSEN : Math.ceil(en / 0.05 - 1e-9) * 0.05;
-}
 
 const yuzde = (v: number, r: number) => `${((v + r) / (2 * r)) * 100}%`;
 
@@ -54,6 +45,7 @@ function Satir({ etiket, ad, s, r, girinti }: { etiket: string; ad: string; s: L
 }
 
 function Grup({ g, r, acik, onDegistir }: { g: LoveGrup; r: number; acik: boolean; onDegistir: () => void }) {
+  const satirlarKimligi = useId();
   const katlanabilir = g.duzeySayisi > 8;
   // Sayısal ve iki düzeyli bilgide satır etiketi bilginin adını zaten taşır; çok düzeylide başlık satırı.
   if (g.duzeySayisi <= 2)
@@ -64,42 +56,47 @@ function Grup({ g, r, acik, onDegistir }: { g: LoveGrup; r: number; acik: boolea
         ))}
       </>
     );
-  const dugme = katlanabilir && (
-    <button
-      type="button"
-      aria-expanded={acik}
-      onClick={onDegistir}
-      className="cursor-pointer border-0 bg-transparent p-0 text-left text-[13px] text-link hover:underline"
-    >
-      <span aria-hidden="true">{acik ? '▾' : '▸'} </span>
-      {g.degisken} · {g.duzeySayisi} seçenek
-    </button>
-  );
-  if (katlanabilir && !acik) {
-    const en = { smd: g.maxSmd, isaret: g.maxSmd !== null && Math.abs(g.maxSmd) >= BAND };
-    return (
-      <div data-testid="love-satiri" className={`${IZGARA} min-h-[24px]`}>
-        <div className="min-w-0 break-words">{dugme}</div>
-        <Cubuk smd={en.smd} isaret={en.isaret} r={r} ad={`${g.degisken}: SMD ${sayiBicim(en.smd, 3)}`} />
-        <Deger s={en} />
-      </div>
-    );
-  }
+  const katli = katlanabilir && !acik;
+  const en = { smd: g.maxSmd, isaret: g.maxSmd !== null && Math.abs(g.maxSmd) >= BAND };
   return (
     <>
-      <div className={`${IZGARA} min-h-[24px]`}>
-        <div className="min-w-0 break-words font-medium">{dugme || g.degisken}</div>
+      <div data-testid={katli ? 'love-satiri' : undefined} className={`${IZGARA} min-h-[24px]`}>
+        <div className="min-w-0 break-words font-medium">
+          {katlanabilir ? (
+            <button
+              type="button"
+              aria-expanded={acik}
+              aria-controls={satirlarKimligi}
+              onClick={onDegistir}
+              className="cursor-pointer border-0 bg-transparent p-0 text-left text-[13px] font-normal text-link hover:underline"
+            >
+              <span aria-hidden="true">{acik ? '▾' : '▸'} </span>
+              {g.degisken} · {g.duzeySayisi} seçenek
+            </button>
+          ) : (
+            g.degisken
+          )}
+        </div>
+        {katli && (
+          <>
+            <Cubuk smd={en.smd} isaret={en.isaret} r={r} ad={`${g.degisken}: SMD ${sayiBicim(en.smd, 3)}`} />
+            <Deger s={en} />
+          </>
+        )}
       </div>
-      {g.satirlar.map((s, i) => (
-        <Satir
-          key={i}
-          etiket={s.etiket}
-          ad={s.etiket.startsWith(`${g.degisken} · `) ? s.etiket : `${g.degisken}, ${s.etiket}`}
-          s={s}
-          r={r}
-          girinti
-        />
-      ))}
+      {/* Katlı bilgide satırlar DOM'da kalır, gizlenir (düğmenin aria-controls hedefi). */}
+      <div id={satirlarKimligi} hidden={katli} className="flex flex-col gap-0.5">
+        {g.satirlar.map((s, i) => (
+          <Satir
+            key={i}
+            etiket={s.etiket}
+            ad={s.etiket.startsWith(`${g.degisken} · `) ? s.etiket : `${g.degisken}, ${s.etiket}`}
+            s={s}
+            r={r}
+            girinti
+          />
+        ))}
+      </div>
     </>
   );
 }

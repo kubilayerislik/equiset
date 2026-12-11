@@ -2,7 +2,7 @@
 // durum listesi, tekrar uyarısı, katlı "Ayrıntılı denge raporu" (Love grafiği, tablo, p-notu,
 // teknik özet, uyarılar), "Ayarlara dön" ve onaylı "Yeni dosyayla başla". İstatistik terimleri
 // (M, a, r, SMD, p) yalnız katlı raporun içindedir.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { EkranOzellikleri } from '../App';
 import { hataGosterimi, uyariMetni } from '../hatalar';
 import { indir } from '../indir';
@@ -146,6 +146,7 @@ function RaporTablosu({ satirlar, adlar }: { satirlar: RaporSatiri[]; adlar: [st
 export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   const [sablonHatasi, setSablonHatasi] = useState<WasmIstemciHatasi | null>(null);
   const [onaySoruluyor, setOnaySoruluyor] = useState(false);
+  const yeniDugmesi = useRef<HTMLButtonElement>(null);
   const sonuc = durum.sonuc;
   if (!sonuc) return null;
 
@@ -172,6 +173,12 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
     } catch (e) {
       setSablonHatasi(hataNesnesi(e));
     }
+  }
+
+  /** Onaydan vazgeçilince odak onayı açan düğmeye döner. */
+  function vazgec() {
+    setOnaySoruluyor(false);
+    yeniDugmesi.current?.focus();
   }
 
   function yeniDosya() {
@@ -284,7 +291,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
         >
           <p className="m-0">{YENI_DOSYA_SORUSU}</p>
           <div className="mt-3 flex flex-wrap gap-3">
-            <button type="button" autoFocus className={IKINCIL_DUGME} onClick={() => setOnaySoruluyor(false)}>
+            <button type="button" autoFocus className={IKINCIL_DUGME} onClick={vazgec}>
               Vazgeç
             </button>
             <button type="button" className={IKINCIL_DUGME} onClick={yeniDosya}>
@@ -300,6 +307,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
         </button>
         <span className="flex-1" />
         <button
+          ref={yeniDugmesi}
           type="button"
           className={`${BAG} text-[15px]`}
           onClick={() => (sonuc.indirildi ? yeniDosya() : setOnaySoruluyor(true))}

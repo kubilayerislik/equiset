@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { HATA_METINLERI, UYARI_METINLERI, hataGosterimi, uyariMetni } from './hatalar.ts';
+import { HATA_METINLERI, UYARI_METINLERI, birlestirmeMetni, hataGosterimi, uyariMetni } from './hatalar.ts';
 import { ISTEMCI_HATA_KODLARI } from './wasm-istemci-cekirdek.ts';
 import type { Uyari } from './tipler/cekirdek/Uyari';
 
@@ -38,7 +38,7 @@ const ORNEK_UYARILAR = {
   HATALI_BASLIK: { kod: 'HATALI_BASLIK', sutun: 3, yeni_ad: 'Sütun C' },
   SAYI_OLMAYAN_DEGER: { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'Maaş', satirlar: [6] },
   EKSIK_NEDENIYLE_DISARIDA: { kod: 'EKSIK_NEDENIYLE_DISARIDA', sayi: 4 },
-  TABAKA_BIRLESTIRILDI: { kod: 'TABAKA_BIRLESTIRILDI', ozgun: ['Kars', 'Muş'], hedef: 'Diğer' },
+  TABAKA_BIRLESTIRILDI: { kod: 'TABAKA_BIRLESTIRILDI', ozgun: ['Kars', 'Muş'], hedef: 'Küçük tabakalar' },
   TABAKALAMA_KAPALI: { kod: 'TABAKALAMA_KAPALI' },
   OLCUT_YOK: { kod: 'OLCUT_YOK' },
   RANK_DUSUK: { kod: 'RANK_DUSUK', k_etkin_denge: 5, r_denge: 4 },
@@ -205,19 +205,64 @@ test('düzeltilen uyarı metinleri', () => {
     'Tabloda 2 birleştirilmiş hücre bölgesi var; her bölgedeki değer bölgenin bütün hücrelerine yazılmış sayıldı. Doğru olup olmadığını denetleyin.',
   );
   assert.equal(
-    uyariMetni({ kod: 'TABAKA_BIRLESTIRILDI', ozgun: ['Kars', 'Muş'], hedef: 'Diğer' }),
-    '“Kars” ve “Muş” seçeneklerinde az kişi olduğu için bunlar “Diğer” adıyla birlikte eşit dağıtıldı.',
-  );
-  assert.equal(
-    uyariMetni({ kod: 'TABAKA_BIRLESTIRILDI', ozgun: ['Kars', 'Muş', 'Van'], hedef: 'Diğer' }),
-    '“Kars”, “Muş” ve “Van” seçeneklerinde az kişi olduğu için bunlar “Diğer” adıyla birlikte eşit dağıtıldı.',
-  );
-  assert.equal(
-    uyariMetni({ kod: 'TABAKA_BIRLESTIRILDI', ozgun: ['Kars'], hedef: 'Diğer' }),
-    '“Kars” seçeneğinde az kişi olduğu için bu seçenek “Diğer” adıyla birlikte eşit dağıtıldı.',
-  );
-  assert.equal(
     uyariMetni({ kod: 'RANK_DUSUK', k_etkin_denge: 5, r_denge: 4 }),
     'Seçtiğiniz bilgilerden bazıları birbirinden türetilebiliyor (aynı şeyi ölçüyor); bunlar dengede tek bilgi gibi ele alındı.',
   );
+});
+
+// Çekirdeğin hedef etiketleri (crates/core/src/strata.rs): havuz kendi tabakası olursa
+// "Küçük tabakalar"; havuz en küçük normal tabakaya katılırsa "Küçük tabakalar + <etiket>" ve
+// `ozgun` sonunda o normal tabakanın etiketi; çökmede "Tüm katılımcılar". Çok sütunlu etiketler " × ".
+const BIRLESTIRME_ORNEKLERI: { ozgun: string[]; hedef: string; normal: string | null; beklenen: string }[] = [
+  {
+    ozgun: ['Bursa', 'Trabzon'],
+    hedef: 'Küçük tabakalar',
+    normal: null,
+    beklenen: '“Bursa” ve “Trabzon” seçeneklerinde az kişi olduğu için bu seçenekler birlikte eşit dağıtıldı.',
+  },
+  {
+    ozgun: ['Bursa'],
+    hedef: 'Küçük tabakalar',
+    normal: null,
+    beklenen: '“Bursa” seçeneğinde az kişi olduğu için bu seçenek ayrı olarak eşit dağıtıldı.',
+  },
+  {
+    ozgun: ['Trabzon', 'İzmir'],
+    hedef: 'Küçük tabakalar + İzmir',
+    normal: 'İzmir',
+    beklenen: '“Trabzon” seçeneğinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.',
+  },
+  {
+    ozgun: ['Bursa', 'Rize', 'Trabzon', 'İzmir'],
+    hedef: 'Küçük tabakalar + İzmir',
+    normal: 'İzmir',
+    beklenen: '“Bursa”, “Rize” ve “Trabzon” seçeneklerinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.',
+  },
+  {
+    ozgun: ['Bursa × Erkek', 'Bursa × Kadın', 'İzmir × Kadın'],
+    hedef: 'Küçük tabakalar + İzmir × Kadın',
+    normal: 'İzmir × Kadın',
+    beklenen:
+      '“Bursa × Erkek” ve “Bursa × Kadın” seçeneklerinde az kişi olduğu için “İzmir × Kadın” ile birlikte eşit dağıtıldı.',
+  },
+  {
+    ozgun: ['Bursa', 'Trabzon', 'İzmir'],
+    hedef: 'Tüm katılımcılar',
+    normal: 'İzmir',
+    beklenen: 'Seçeneklerde gruplara bölünecek kadar kişi olmadığı için bu bilgi birebir eşit dağıtılamadı.',
+  },
+];
+
+test('TABAKA_BIRLESTIRILDI: çekirdeğin her etiket biçiminde düz Türkçe, “tabaka” yok, normal seçenek “az kişi” sayılmaz', () => {
+  for (const o of BIRLESTIRME_ORNEKLERI) {
+    const m = uyariMetni({ kod: 'TABAKA_BIRLESTIRILDI', ozgun: o.ozgun, hedef: o.hedef });
+    assert.equal(m, o.beklenen);
+    assert.doesNotMatch(m, /tabaka/i, m);
+    if (o.normal !== null) {
+      const azKisi = m.split('az kişi')[0];
+      assert.ok(!azKisi.includes(`“${o.normal}”`), `normal seçenek az kişili sayılmamalı: ${m}`);
+    }
+  }
+  // Ekranın cümlesi aynı işlevden gelir (çökmede ekranda cümle yok: TABAKALAMA_KAPALI anlatır).
+  assert.equal(birlestirmeMetni({ ozgun: ['Bursa'], hedef: 'Tüm katılımcılar' }), null);
 });

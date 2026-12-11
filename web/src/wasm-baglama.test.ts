@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { initSync, Atayici } from './generated/wasm-pkg/equiset_wasm.js';
+import { initSync, Atayici, SayfaAnalizi, analyzeSheet, girdiOzeti } from './generated/wasm-pkg/equiset_wasm.js';
 import type { IlerlemeView } from './generated/wasm-pkg/equiset_wasm';
 
 const PAKET = new URL('./generated/wasm-pkg/equiset_wasm_bg.wasm', import.meta.url);
@@ -43,4 +43,19 @@ test('step(0) enIyiM null, sonra sonlu sayı (WASM sınırı)', () => {
   } finally {
     a.free();
   }
+});
+
+test('SayfaAnalizi: sema analyzeSheet ile aynı, kalanKisi null yok (WASM sınırı)', () => {
+  initSync({ module: readFileSync(PAKET) });
+  const bayt = new Uint8Array(readFileSync(KUCUK));
+  const s = new SayfaAnalizi(bayt, 'Katılımcılar', 1);
+  try {
+    assert.equal(s.sema(), analyzeSheet(bayt, 'Katılımcılar', 1));
+    const c = JSON.parse(YAPILANDIRMA);
+    const k = JSON.parse(s.kalanKisi(JSON.stringify({ columns: c.columns, missing: c.missing })));
+    assert.deepEqual(k, { kalan: 25, eksik_nedeniyle: 0 });
+  } finally {
+    s.free();
+  }
+  assert.match(girdiOzeti(bayt), /^[0-9a-f]{64}$/);
 });

@@ -33,7 +33,7 @@ pub use encode::{
     DUZEY_DIGER, DUZEY_EKSIK, EncodedColumn, EncodedMatrix, LevelTable, VariableEncoding,
     build_levels, encode, level_key, rare_suggestion,
 };
-pub use error::CoreError;
+pub use error::{CoreError, HATA_KODLARI};
 pub use io::sonuc::{
     BICIM_SURUMU, JSON_HUCRE_SINIRI, SAYFA_DENGE, SAYFA_PARAMETRELER, sayi_metni, sonuc_yaz,
 };
@@ -41,7 +41,7 @@ pub use io::{
     EXCEL_HUCRE_SINIRI, PREVIEW_ROWS, ParsedRow, ParsedSheet, SonucParametreleri, inspect,
     parametreler_oku, parse_sheet, sutun_harfi,
 };
-pub use kalan::{KalanKisi, kalan_kisi};
+pub use kalan::{KalanKisi, KalanKisiIstegi, kalan_kisi};
 pub use kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE, Grup, Kriter, KriterOzeti};
 pub use ozet::{SutunOzeti, VeriOzetleri, girdi_ozeti, veri_ozetleri};
 pub use rerand::{AZAMI_CEKIM, Allocation, AllocationResult, Allocator, Progress};

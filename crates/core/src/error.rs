@@ -1,5 +1,32 @@
 //! Çekirdeğin tipli hataları. Her varyantın kalıcı bir kodu vardır.
 
+/// `CoreError::kod()`'un bütün değerleri (sırası varyant sırasıyla). WASM'a özgü
+/// `GECERSIZ_DURUM` burada yoktur; TS `HataKodu` birleşimi bunun üzerine kurulur.
+pub const HATA_KODLARI: &[&str] = &[
+    "OKUNAMADI",
+    "BOS_DOSYA",
+    "YAZILAMADI",
+    "SAYFA_YOK",
+    "BASLIK_SATIRI_GECERSIZ",
+    "SUTUN_YAPILANDIRMASI_UYUMSUZ",
+    "BIRDEN_FAZLA_KIMLIK",
+    "GRUP_BUYUKLUGU_ASIMI",
+    "GRUP_COK_KUCUK",
+    "AZAMI_CEKIM_ASILDI",
+    "KABUL_YOK",
+    "GECERSIZ_YAPILANDIRMA",
+    "ONDALIK_AYIRICI_CELISKI",
+    "ONDALIK_AYIRICI_BELIRSIZ",
+    "DEGISKEN_SAYISI_COK_FAZLA",
+    "MATRIS_COK_BUYUK",
+    "HUCRE_COK_UZUN",
+    "BICIM_SURUMU_YENI",
+    "PARAMETRELER_OKUNAMADI",
+    "SABLON_SURUMU_YENI",
+    "SABLON_OKUNAMADI",
+    "IC_HATA",
+];
+
 /// Çekirdek hatası; Türkçe mesaj eşlemesi arayüzde yapılır.
 #[derive(Debug, thiserror::Error)]
 pub enum CoreError {
@@ -278,6 +305,12 @@ mod tests {
                 .iter()
                 .all(|k| k.chars().all(|c| c.is_ascii_uppercase() || c == '_'))
         );
+    }
+
+    #[test]
+    fn hata_kodlari_listesi_kod_ile_tutarli() {
+        let kodlar: Vec<&str> = ornek_hatalar().iter().map(|e| e.kod()).collect();
+        assert_eq!(kodlar, HATA_KODLARI);
     }
 
     #[test]

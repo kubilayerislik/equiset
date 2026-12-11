@@ -7,6 +7,15 @@ use crate::encode::matrix::{ham_sutunlar, kisileri_ayir, sutunlari_denetle};
 use crate::error::CoreError;
 use crate::io::ParsedSheet;
 
+/// `kalan_kisi` isteği (JS sınırı); bilinmeyen alan reddedilir.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(deny_unknown_fields)]
+pub struct KalanKisiIstegi {
+    pub columns: Vec<ColumnSpec>,
+    pub missing: MissingMethod,
+}
+
 /// Seçili sütunlarla atamaya girecek kişi sayısı.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

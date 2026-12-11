@@ -58,6 +58,64 @@ pub fn analyze_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<Strin
     ic::analiz_json(bytes, sheet, header_row).map_err(hata_degeri)
 }
 
+/// Bir sayfanın çözümlenmiş hali: dosya bir kez okunur; şema, kalan kişi sayısı ve şablon
+/// eşleştirmesi bellekteki sonuçtan hesaplanır. Bellek `free()` ile bırakılır.
+#[wasm_bindgen]
+pub struct SayfaAnalizi {
+    ic: ic::IcSayfaAnalizi,
+}
+
+#[wasm_bindgen]
+impl SayfaAnalizi {
+    #[wasm_bindgen(constructor)]
+    pub fn new(bytes: &[u8], sheet: &str, header_row: u32) -> Result<SayfaAnalizi, JsValue> {
+        Ok(SayfaAnalizi {
+            ic: ic::IcSayfaAnalizi::yeni(bytes, sheet, header_row).map_err(hata_degeri)?,
+        })
+    }
+
+    /// `SheetSchema`'nın JSON metni (`analyzeSheet` ile aynı).
+    pub fn sema(&self) -> Result<String, JsValue> {
+        self.ic.sema().map_err(hata_degeri)
+    }
+
+    /// `istek_json`: `KalanKisiIstegi`; sonuç `KalanKisi` JSON'u.
+    #[wasm_bindgen(js_name = kalanKisi)]
+    pub fn kalan_kisi(&self, istek_json: &str) -> Result<String, JsValue> {
+        self.ic.kalan_kisi(istek_json).map_err(hata_degeri)
+    }
+
+    /// `Sablon` JSON'unu bu sayfanın şemasıyla eşleştirir; `SablonEslesmesi` JSON'u.
+    #[wasm_bindgen(js_name = sablonEslestir)]
+    pub fn sablon_eslestir(&self, sablon_json: &str) -> Result<String, JsValue> {
+        self.ic.sablon_eslestir(sablon_json).map_err(hata_degeri)
+    }
+}
+
+/// Girdi dosyasının SHA-256'sı (64 küçük harf onaltılık).
+#[wasm_bindgen(js_name = girdiOzeti)]
+pub fn girdi_ozeti(bytes: &[u8]) -> String {
+    ic::girdi_ozeti_metni(bytes)
+}
+
+/// Şablon JSON dosyasından ya da sonuç xlsx'inden `Sablon` JSON'u.
+#[wasm_bindgen(js_name = sablonOku)]
+pub fn sablon_oku(bytes: &[u8]) -> Result<String, JsValue> {
+    ic::sablon_oku_json(bytes).map_err(hata_degeri)
+}
+
+/// `Sablon` JSON'unu indirilecek dosya metnine çevirir.
+#[wasm_bindgen(js_name = sablonYaz)]
+pub fn sablon_yaz(sablon_json: &str) -> Result<String, JsValue> {
+    ic::sablon_yaz_metni(sablon_json).map_err(hata_degeri)
+}
+
+/// `AllocationConfig` JSON'undan `Sablon` JSON'u.
+#[wasm_bindgen(js_name = sablonYapilandirmadan)]
+pub fn sablon_yapilandirmadan(config_json: &str) -> Result<String, JsValue> {
+    ic::sablon_yapilandirmadan_json(config_json).map_err(hata_degeri)
+}
+
 /// Adım adım atayıcı. `finish`ten sonra `step`/`kriter`/`finish` `GECERSIZ_DURUM` atar;
 /// bellek `free()` ile bırakılır.
 #[wasm_bindgen]

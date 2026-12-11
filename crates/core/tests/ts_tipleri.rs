@@ -3,13 +3,29 @@
 //! Üretilen dosyalar depodadır; CI yeniden üretip `git diff --exit-code` ile denetler.
 #![cfg(feature = "ts")]
 
-use equiset_core::{AllocationConfig, BalanceReport, KriterOzeti, SheetSchema, Uyari};
+use equiset_core::{
+    AllocationConfig, BalanceReport, HATA_KODLARI, KalanKisi, KalanKisiIstegi, KriterOzeti, Sablon,
+    SablonEslesmesi, SheetSchema, Uyari,
+};
 use std::path::PathBuf;
 use std::sync::Once;
 use ts_rs::{Config, TS};
 
 fn dizin() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../web/src/tipler/cekirdek")
+}
+
+/// `HataKodu` birleşimi: çekirdeğin kodları, sonra WASM'a özgü `GECERSIZ_DURUM`.
+fn hata_kodu_ts() -> String {
+    let kodlar: Vec<String> = HATA_KODLARI
+        .iter()
+        .chain(std::iter::once(&"GECERSIZ_DURUM"))
+        .map(|k| format!("\"{k}\""))
+        .collect();
+    format!(
+        "// Bu dosya `pnpm tipler` ile üretilir (crates/core/tests/ts_tipleri.rs); elle düzenlemeyin.\n\nexport type HataKodu = {};\n",
+        kodlar.join(" | ")
+    )
 }
 
 static URET: Once = Once::new();
@@ -28,6 +44,11 @@ fn uret() {
         BalanceReport::export_all(&cfg).unwrap();
         Uyari::export_all(&cfg).unwrap();
         KriterOzeti::export_all(&cfg).unwrap();
+        KalanKisi::export_all(&cfg).unwrap();
+        KalanKisiIstegi::export_all(&cfg).unwrap();
+        Sablon::export_all(&cfg).unwrap();
+        SablonEslesmesi::export_all(&cfg).unwrap();
+        std::fs::write(d.join("HataKodu.ts"), hata_kodu_ts()).unwrap();
     });
 }
 
@@ -60,6 +81,15 @@ fn tipler_uretilir() {
         "Uyari",
         "YinelenenDeger",
         "KriterOzeti",
+        "KalanKisi",
+        "KalanKisiIstegi",
+        "Sablon",
+        "SablonSutunu",
+        "SablonEslesmesi",
+        "EslesenSutun",
+        "EslesmeDurumu",
+        "BulunamayanDuzey",
+        "HataKodu",
     ] {
         assert!(!oku(&format!("{ad}.ts")).is_empty(), "{ad}");
     }
@@ -83,4 +113,13 @@ fn bigint_yok() {
         let t = std::fs::read_to_string(&yol).unwrap();
         assert!(!t.contains("bigint"), "{}: {t}", yol.display());
     }
+}
+
+#[test]
+fn hata_kodu_birligi() {
+    let t = oku("HataKodu.ts");
+    for k in HATA_KODLARI {
+        assert!(t.contains(&format!("\"{k}\"")), "{k}: {t}");
+    }
+    assert!(t.trim_end().ends_with("| \"GECERSIZ_DURUM\";"), "{t}");
 }

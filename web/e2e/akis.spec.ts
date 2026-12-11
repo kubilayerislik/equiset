@@ -18,7 +18,7 @@ const TURKCE_BASLIKLAR = [
 ];
 
 async function hazirAc(page: import('@playwright/test').Page) {
-  await page.goto(htmlYolu);
+  await page.goto(htmlYolu + '#deneme');
   await expect(page.getByTestId('wasm-durum')).toHaveText('WASM: hazır');
 }
 

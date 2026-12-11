@@ -131,6 +131,16 @@ test("merges: öneri ya da şablondaki birleştirmeler; Ayrı tut → boş", () 
   const c = yapilandirmaKur(d3, SIMDI);
   assert.deepEqual(c.columns[4].merges, [{ from: ["Ankara", "İstanbul"], to: "Büyük" }]);
   assert.deepEqual(c.columns[2].merges, []);
+  // Şablonda birleştirmesi olmayan sütunda "Diğer" yeniden açılırsa dosyanın önerisi kullanılır.
+  const semali = structuredClone(sema);
+  semali.columns[3].rare_merge = { from: ["Önlisans", "Yüksek lisans"], to: "Diğer" };
+  let d4 = indirge(d3, { tur: "dosyaOkundu", dosya: { ...d3.dosya!, sema: semali }, eslesme: e });
+  assert.equal(d4.bilgiler[3].digerBirlestir, false);
+  assert.deepEqual(yapilandirmaKur(d4, SIMDI).columns[3].merges, []);
+  d4 = indirge(d4, { tur: "digerDegistir", index: 3, birlestir: true });
+  assert.deepEqual(yapilandirmaKur(d4, SIMDI).columns[3].merges, [
+    { from: ["Önlisans", "Yüksek lisans"], to: "Diğer" },
+  ]);
   assert.equal(c.p_a, "0.001");
   assert.equal(c.missing, "exclude_rows");
   assert.deepEqual(c.group_labels, ["A", "B"]);

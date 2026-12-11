@@ -4,8 +4,8 @@
 import type { Adim } from "./durum.ts";
 
 export type GecmisKomutu =
-  | { tur: "push"; adim: Adim }
-  | { tur: "replace"; adim: Adim }
+  | { tur: "push"; adim: Adim; konum: number }
+  | { tur: "replace"; adim: Adim; konum: number }
   | { tur: "go"; delta: number };
 
 export class AdimGecmisi {
@@ -32,7 +32,7 @@ export class AdimGecmisi {
   git(n: Adim, degistir = false): void {
     if (degistir) {
       this.yigin = [...this.yigin.slice(0, this.konum), n, ...this.yigin.slice(this.konum + 1)];
-      this.uygula({ tur: "replace", adim: n });
+      this.uygula({ tur: "replace", adim: n, konum: this.konum });
       return;
     }
     if (n === this.adim) return;
@@ -47,7 +47,7 @@ export class AdimGecmisi {
     }
     this.yigin = [...this.yigin.slice(0, this.konum + 1), n];
     this.konum += 1;
-    this.uygula({ tur: "push", adim: n });
+    this.uygula({ tur: "push", adim: n, konum: this.konum });
   }
 
   /** Ekrandaki Geri: bir önceki kayda geri sarar. */
@@ -59,28 +59,16 @@ export class AdimGecmisi {
 
   /**
    * Tarayıcı adresi `#adim-n` oldu (geri/ileri ya da elle yazılan adres). Komut üretmez.
-   * Kendi `go` komutumuzun olayında konum zaten doğrudur.
+   * `konum`: kaydın `history.state`'teki yığın dizini (bağlayıcı her push/replace'te yazar);
+   * kendi `go` komutumuzun olayında konum zaten doğrudur. Dizin yoksa (elle yazılan adres)
+   * tarayıcı yeni kayıt eklemiştir: geçerli kaydın ardına eklenir, ilerideki kayıtlar atılır.
    */
-  hashDegisti(n: Adim): void {
-    if (this.adim === n) return;
-    if (this.yigin[this.konum - 1] === n) {
-      this.konum -= 1;
+  hashDegisti(n: Adim, konum: number | null = null): void {
+    if (konum !== null && Number.isInteger(konum) && konum >= 0 && konum <= this.yigin.length) {
+      this.yigin = [...this.yigin.slice(0, konum), n, ...this.yigin.slice(konum + 1)];
+      this.konum = konum;
       return;
     }
-    if (this.yigin[this.konum + 1] === n) {
-      this.konum += 1;
-      return;
-    }
-    let enYakin = -1;
-    this.yigin.forEach((a, i) => {
-      if (a === n && (enYakin < 0 || Math.abs(i - this.konum) < Math.abs(enYakin - this.konum)))
-        enYakin = i;
-    });
-    if (enYakin >= 0) {
-      this.konum = enYakin;
-      return;
-    }
-    // Elle yazılan adres: tarayıcı yeni kayıt ekledi.
     this.yigin = [...this.yigin.slice(0, this.konum + 1), n];
     this.konum += 1;
   }
@@ -94,25 +82,40 @@ export function hashAdim(hash: string): Adim | null {
 
 const adres = (n: Adim): string => `#adim-${n}`;
 
+/** Bağlayıcının `history.state`'e yazdığı kayıt. */
+export type GecmisKaydi = { equisetAdim: Adim; konum: number };
+
+/** `history.state`'ten yığın dizini; başka biçimde ya da yoksa `null`. */
+export function kayitKonumu(state: unknown): number | null {
+  if (typeof state !== "object" || state === null) return null;
+  const k = (state as Partial<GecmisKaydi>).konum;
+  return typeof k === "number" && Number.isInteger(k) && k >= 0 ? k : null;
+}
+
 /**
- * Tarayıcı bağlayıcısı: geçerli kaydı `#adim-1` yapar, komutları `history`'ye uygular ve
- * tarayıcının geri/ileri olaylarını `hashDegisti`'ye iletir. `bildir` adres bir adıma
- * değişince çağrılır (izin denetimi ve yönlendirme çağıranındır).
+ * Tarayıcı bağlayıcısı: geçerli kaydı `#adim-1` yapar, komutları `history`'ye uygular (her
+ * kayda yığın dizinini `history.state` olarak yazar) ve tarayıcının geri/ileri olaylarını
+ * `hashDegisti`'ye iletir. `bildir` adres bir adıma değişince çağrılır (izin denetimi ve
+ * yönlendirme çağıranındır).
  */
 export function tarayiciGecmisiKur(
   bildir: (n: Adim) => void,
   w: Window = window,
 ): { gecmis: AdimGecmisi; birak: () => void } {
+  const kayit = (adim: Adim, konum: number): GecmisKaydi => ({ equisetAdim: adim, konum });
   const gecmis = new AdimGecmisi((k) => {
-    if (k.tur === "push") w.history.pushState(null, "", adres(k.adim));
-    else if (k.tur === "replace") w.history.replaceState(null, "", adres(k.adim));
+    if (k.tur === "push") w.history.pushState(kayit(k.adim, k.konum), "", adres(k.adim));
+    else if (k.tur === "replace") w.history.replaceState(kayit(k.adim, k.konum), "", adres(k.adim));
     else w.history.go(k.delta);
   });
-  w.history.replaceState(null, "", adres(1));
+  w.history.replaceState(kayit(1, 0), "", adres(1));
   const dinle = () => {
     const n = hashAdim(w.location.hash);
     if (n === null) return;
-    gecmis.hashDegisti(n);
+    const konum = kayitKonumu(w.history.state);
+    gecmis.hashDegisti(n, konum);
+    // Elle yazılan adresin kaydı da dizin taşısın (sonraki geri/ileri kesin konumlansın).
+    if (konum === null) w.history.replaceState(kayit(n, gecmis.konum), "", adres(n));
     bildir(n);
   };
   w.addEventListener("popstate", dinle);

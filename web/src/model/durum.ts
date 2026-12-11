@@ -467,14 +467,19 @@ export function devamNedeni(d: Durum, adim: Adim): string | null {
     case 2:
       return bilgilerNedeni(d);
     case 3:
-      return gruplarNedeni(d);
+      // Adresle ya da tarayıcı ileriyle Gruplar'a gelinse de Bilgiler engelleri geçerli kalır.
+      return bilgilerNedeni(d) ?? gruplarNedeni(d);
     default:
       return null;
   }
 }
 
-/** Adresle gidilebilecek en ileri adım (Oluşturuluyor'a adresle gidilmez). */
+/**
+ * Adresle gidilebilecek en ileri adım (Oluşturuluyor'a adresle gidilmez): dosya yoksa 1,
+ * sonuç varsa 5, Bilgiler'de engel varsa 2 (şablon onayı, kimlik sorusu, ayırıcı), değilse 3.
+ */
 export function izinliEnIleri(d: Durum): Adim {
   if (!d.dosya) return 1;
-  return d.sonuc ? 5 : 3;
+  if (d.sonuc) return 5;
+  return bilgilerNedeni(d) !== null ? 2 : 3;
 }

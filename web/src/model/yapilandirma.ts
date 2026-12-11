@@ -17,7 +17,8 @@ function rol(d: Durum, b: BilgiAyari): Role {
 function birlestirmeler(d: Durum, b: BilgiAyari, r: Role): LevelMerge[] {
   if (!b.digerBirlestir || (r !== "categorical" && r !== "stratum")) return [];
   const sablondaki = d.sablon?.eslesme?.sutunlar.find((s) => s.index === b.index);
-  if (sablondaki) return sablondaki.birlestirmeler;
+  // Şablonda birleştirme yoksa (kullanıcı "Diğer"i yeniden açtıysa) dosyanın önerisine düşülür.
+  if (sablondaki && sablondaki.birlestirmeler.length > 0) return sablondaki.birlestirmeler;
   const oneri = d.dosya?.sema.columns.find((c) => c.index === b.index)?.rare_merge;
   return oneri ? [oneri] : [];
 }

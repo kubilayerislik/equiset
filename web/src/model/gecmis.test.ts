@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AdimGecmisi, hashAdim, type GecmisKomutu } from "./gecmis.ts";
+import { AdimGecmisi, hashAdim, kayitKonumu, type GecmisKomutu } from "./gecmis.ts";
 import type { Adim } from "./durum.ts";
 
 function kur(): { g: AdimGecmisi; komutlar: GecmisKomutu[] } {
@@ -18,10 +18,10 @@ test("1→2→3→4, 4 yerine 5 (replace); geri() go(-1) ile 3", () => {
   g.git(4);
   g.git(5, true);
   assert.deepEqual(komutlar, [
-    { tur: "push", adim: 2 },
-    { tur: "push", adim: 3 },
-    { tur: "push", adim: 4 },
-    { tur: "replace", adim: 5 },
+    { tur: "push", adim: 2, konum: 1 },
+    { tur: "push", adim: 3, konum: 2 },
+    { tur: "push", adim: 4, konum: 3 },
+    { tur: "replace", adim: 5, konum: 3 },
   ]);
   assert.deepEqual(g.yigin, [1, 2, 3, 5]);
   komutlar.length = 0;
@@ -49,7 +49,7 @@ test("2'de ileri git(3) yeni kayıt ekler, ileri kayıtları atar", () => {
   g.git(2); // go(-2)
   komutlar.length = 0;
   g.git(3);
-  assert.deepEqual(komutlar, [{ tur: "push", adim: 3 }]);
+  assert.deepEqual(komutlar, [{ tur: "push", adim: 3, konum: 2 }]);
   assert.deepEqual(g.yigin, [1, 2, 3]);
   assert.equal(g.konum, 2);
 });
@@ -74,29 +74,64 @@ test("aynı adıma git ve ilk kayıtta geri komut üretmez", () => {
   assert.equal(g.konum, 0);
 });
 
-test("tarayıcı geri/ileri: hashDegisti konumu günceller, komut üretmez", () => {
+test("tarayıcı geri/ileri: hashDegisti kayıttaki dizinle konumlanır, komut üretmez", () => {
   const { g, komutlar } = kur();
   g.git(2);
   g.git(3);
   komutlar.length = 0;
-  g.hashDegisti(2); // tarayıcı geri
+  g.hashDegisti(2, 1); // tarayıcı geri
   assert.equal(g.konum, 1);
-  g.hashDegisti(1); // tarayıcı geri
+  g.hashDegisti(1, 0); // tarayıcı geri
   assert.equal(g.konum, 0);
-  g.hashDegisti(2); // tarayıcı ileri
+  g.hashDegisti(2, 1); // tarayıcı ileri
   assert.equal(g.konum, 1);
-  g.hashDegisti(3); // tarayıcı ileri
+  g.hashDegisti(3, 2); // tarayıcı ileri
   assert.equal(g.konum, 2);
   assert.deepEqual(komutlar, []);
   // Ekrandaki Geri sonrası tarayıcının kendi go(-1) olayı: konum zaten doğru, değişmez.
   g.geri();
   assert.equal(g.konum, 1);
-  g.hashDegisti(2);
+  g.hashDegisti(2, 1);
   assert.equal(g.konum, 1);
   assert.deepEqual(g.yigin, [1, 2, 3]);
 });
 
-test("adres çubuğuna yazılan yeni adım geçmişe kayıt olarak eklenir", () => {
+test("aynı adım iki kayıtta ([1,2,3,3]): dizin hangisi olduğunu belirler", () => {
+  const { g } = kur();
+  g.git(2);
+  g.git(3);
+  g.git(4);
+  g.git(3, true); // Oluşturuluyor iptal → Gruplar yer değiştirerek
+  assert.deepEqual(g.yigin, [1, 2, 3, 3]);
+  g.hashDegisti(3, 2); // tarayıcı geri: önceki "3" kaydı
+  assert.equal(g.konum, 2);
+  g.hashDegisti(2, 1);
+  assert.equal(g.konum, 1);
+  g.hashDegisti(3, 2); // ileri
+  g.hashDegisti(3, 3); // ileri: ikinci "3"
+  assert.equal(g.konum, 3);
+  g.geri();
+  assert.equal(g.konum, 2);
+  assert.equal(g.adim, 3);
+});
+
+test("adres çubuğuna yazılan adım (dizinsiz) geçerli kaydın ardına eklenir", () => {
+  const { g, komutlar } = kur();
+  g.git(2);
+  g.git(3);
+  g.hashDegisti(2, 1); // tarayıcı geri, 3 ileride kalır
+  komutlar.length = 0;
+  g.hashDegisti(1); // elle yazılan "#adim-1": geride bir 1 olsa da yeni kayıttır
+  assert.deepEqual(g.yigin, [1, 2, 1]);
+  assert.equal(g.konum, 2);
+  assert.deepEqual(komutlar, []);
+  g.geri();
+  assert.equal(g.adim, 2);
+  g.hashDegisti(1, 2); // ileri: bağlayıcının sonradan damgaladığı dizin
+  assert.equal(g.konum, 2);
+});
+
+test("elle yazılan ileri adım sonrası yönlendirme yer değiştirir", () => {
   const { g, komutlar } = kur();
   g.git(2);
   komutlar.length = 0;
@@ -106,8 +141,14 @@ test("adres çubuğuna yazılan yeni adım geçmişe kayıt olarak eklenir", () 
   assert.deepEqual(komutlar, []);
   // Uygulama izin verilen en ileri adıma yönlendirir (yer değiştirerek).
   g.git(3, true);
-  assert.deepEqual(komutlar, [{ tur: "replace", adim: 3 }]);
+  assert.deepEqual(komutlar, [{ tur: "replace", adim: 3, konum: 2 }]);
   assert.deepEqual(g.yigin, [1, 2, 3]);
+});
+
+test("kayitKonumu", () => {
+  assert.equal(kayitKonumu({ equisetAdim: 3, konum: 2 }), 2);
+  for (const s of [null, undefined, 3, {}, { konum: -1 }, { konum: 1.5 }, { konum: "2" }])
+    assert.equal(kayitKonumu(s), null);
 });
 
 test("hashAdim", () => {

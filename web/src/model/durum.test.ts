@@ -468,3 +468,25 @@ test("indirge saf: girdi durumu değişmez", () => {
   bitti(d);
   assert.equal(JSON.stringify({ ...d, oturumOzetleri: [...d.oturumOzetleri] }), kopya);
 });
+
+// --- Bilgiler engelleri Gruplar'a taşınmaz ---
+
+test("izinliEnIleri: Bilgiler'de engel varsa 2 (onay, kimlik sorusu, ayırıcı); sonuç varsa 5", () => {
+  const onaysiz = sablonla(eslesme());
+  assert.equal(izinliEnIleri(onaysiz), 2);
+  const soru = onayli(sablonla(CAKISMALI));
+  assert.equal(izinliEnIleri(soru), 2);
+  assert.equal(izinliEnIleri(indirge(soru, { tur: "kimlikSec", index: 0 })), 3);
+  const ayirici = oku(ONDALIKLI);
+  assert.equal(izinliEnIleri(ayirici), 2);
+  assert.equal(izinliEnIleri(bitti(onaysiz)), 5);
+});
+
+test("devamNedeni(3): Bilgiler engeli önce gelir", () => {
+  const d = uygula(sablonla(eslesme()), kalan(25));
+  assert.equal(devamNedeni(d, 3), "Yeni 3 bilgiyi onaylayın.");
+  const s = uygula(onayli(sablonla(CAKISMALI)), kalan(25));
+  assert.equal(devamNedeni(s, 3), "Kişileri tanıtan sütunu seçin.");
+  // Kimlik değişince canlı sayım yenilenir.
+  assert.equal(devamNedeni(uygula(s, { tur: "kimlikSec", index: 3 }, kalan(25)), 3), null);
+});

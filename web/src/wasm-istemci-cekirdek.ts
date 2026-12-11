@@ -2,6 +2,12 @@
 // böylece sahte bir kanal ile Node'un yerleşik test koşucusunda sınanabilir.
 import type { InspectResult } from './generated/wasm-pkg/equiset_wasm';
 import type { Istek, Yanit } from './protocol';
+import type { AllocationConfig } from './tipler/cekirdek/AllocationConfig';
+import type { KalanKisi } from './tipler/cekirdek/KalanKisi';
+import type { KalanKisiIstegi } from './tipler/cekirdek/KalanKisiIstegi';
+import type { Sablon } from './tipler/cekirdek/Sablon';
+import type { SablonEslesmesi } from './tipler/cekirdek/SablonEslesmesi';
+import type { SheetSchema } from './tipler/cekirdek/SheetSchema';
 
 export type WasmIstemciHatasi = { kod: string; ayrinti: string };
 
@@ -39,6 +45,10 @@ type Bekleyen = {
   coz: (v: never) => void;
   reddet: (h: WasmIstemciHatasi) => void;
   ilerleme?: (p: AtamaIlerlemesi) => void;
+  /** Worker'da kurulum aşamasındaki iş (analizKur ya da `kurulumBitti` gelmemiş atama). */
+  kurulum?: boolean;
+  analizKur?: boolean;
+  kurulumBitti?: () => void;
 };
 
 export type AtamaIlerlemesi = { cekim: number; enIyiM: number | null; kabul: boolean };
@@ -47,6 +57,15 @@ export type AtamaIlerlemesi = { cekim: number; enIyiM: number | null; kabul: boo
  * Atama sonucu; üç metin alanı çekirdeğin `serde_json` çıktısıdır ve burada ayrıştırılmaz
  * (çağıran ayrıştırır).
  */
+export type AtamaGeriCagrilari = {
+  ilerleme: (p: AtamaIlerlemesi) => void;
+  /** Worker `new Atayici`yı bitirdi; ilk dilimden önce çağrılır (bundan sonra iptal mesajla yapılır). */
+  kurulumBitti?: () => void;
+};
+
+/** Hatırlanan son analiz girdisi (ANALIZ_YOK'ta yeniden kurmak için). */
+type AnalizGirdisi = { dosya: ArrayBuffer; sayfa: string; baslikSatiri: number };
+
 export type AtamaSonucu = {
   /** Sonuç çalışma kitabı. */
   xlsx: Uint8Array;
@@ -94,6 +113,17 @@ type Kuyrukta = {
   ilerleme?: (p: AtamaIlerlemesi) => void;
   /** Kimlik atandığında (kuyruktan çıkınca) çağrılır. */
   idAta?: (id: number) => void;
+  kurulum?: boolean;
+  analizKur?: boolean;
+  kurulumBitti?: () => void;
+};
+
+type IstekSecenekleri = {
+  /** Atama isteği: tek geçerli iş olarak izlenir. */
+  atama?: AtamaGeriCagrilari;
+  /** Worker'da kurulum aşaması vardır; iptal Worker'ı yeniden açar. */
+  kurulum?: boolean;
+  analizKur?: boolean;
 };
 
 export type IstemciDurumu = 'baslatiliyor' | 'hazir' | 'kapali';
@@ -103,7 +133,14 @@ export class WasmIstemcisi {
   readonly hazir: Promise<string>;
   private surumMetni = '';
   private durumDegeri: IstemciDurumu = 'baslatiliyor';
-  private readonly kanal: IsciKanali;
+  private kanal: IsciKanali;
+  private readonly acici: KanalAcici | null;
+  private readonly zamanAsimiMs: number;
+  private yenidenAciliyor = false;
+  /** Son başarılı analizKur girdisi (bayt kopyası); ANALIZ_YOK'ta yeniden kurulur. */
+  private sonAnaliz: AnalizGirdisi | null = null;
+  private kalanSayaci = 0;
+  private sonKalanNo = 0;
   private sonrakiId = 1;
   private readonly bekleyenler = new Map<number, Bekleyen>();
   private bekleyenKuyruk: Kuyrukta[] = [];
@@ -116,25 +153,38 @@ export class WasmIstemcisi {
   private atama: { id: number | null; kuyruk: Kuyrukta } | null = null;
   private sayac: ReturnType<typeof setTimeout> | undefined;
 
-  private constructor(kanal: IsciKanali, wasm: ArrayBuffer, zamanAsimiMs: number) {
+  private constructor(kanal: IsciKanali, wasm: ArrayBuffer, zamanAsimiMs: number, acici: KanalAcici | null) {
     this.kanal = kanal;
+    this.acici = acici;
+    this.zamanAsimiMs = zamanAsimiMs;
     this.hazir = new Promise((coz, reddet) => {
       this.hazirCoz = coz;
       this.hazirReddet = reddet;
     });
     // Kimse beklemese bile yakalanmamış ret olmasın.
     this.hazir.catch(() => {});
+    this.kanalBaslat(kanal, wasm);
+  }
+
+  /** Kanalı dinlemeye alır, başlatma sayacını kurar ve `baslat` gönderir (ilk açılış ve yeniden açılış). */
+  private kanalBaslat(kanal: IsciKanali, wasm: ArrayBuffer): void {
+    clearTimeout(this.sayac);
     this.sayac = setTimeout(
       () =>
         this.coktu({
           kod: ISTEMCI_HATA_KODLARI.BASLATMA_ZAMAN_ASIMI,
-          ayrinti: `Worker ${zamanAsimiMs} ms içinde hazır olmadı`,
+          ayrinti: `Worker ${this.zamanAsimiMs} ms içinde hazır olmadı`,
         }),
-      zamanAsimiMs,
+      this.zamanAsimiMs,
     );
+    // Eski (kapatılmış) kanaldan geç kalan iletiler yok sayılır.
     kanal.dinle({
-      ileti: (y) => this.yanitIsle(y),
-      hata: (ayrinti) => this.coktu({ kod: ISTEMCI_HATA_KODLARI.WORKER_HATASI, ayrinti }),
+      ileti: (y) => {
+        if (kanal === this.kanal) this.yanitIsle(y);
+      },
+      hata: (ayrinti) => {
+        if (kanal === this.kanal) this.coktu({ kod: ISTEMCI_HATA_KODLARI.WORKER_HATASI, ayrinti });
+      },
     });
     try {
       kanal.gonder({ tur: 'baslat', wasm }, [wasm]);
@@ -155,13 +205,13 @@ export class WasmIstemcisi {
     } catch (h) {
       return WasmIstemcisi.basarisiz({ kod: ISTEMCI_HATA_KODLARI.WORKER_ACILAMADI, ayrinti: hataMetni(h) });
     }
-    return new WasmIstemcisi(acilan.kanal, acilan.wasm, zamanAsimiMs);
+    return new WasmIstemcisi(acilan.kanal, acilan.wasm, zamanAsimiMs, ac);
   }
 
   /** Worker hiç açılamadıysa: baştan kapalı, başlatma hatalı istemci. */
   private static basarisiz(neden: WasmIstemciHatasi): WasmIstemcisi {
     const bos: IsciKanali = { gonder() {}, kapat() {}, dinle() {} };
-    const i = new WasmIstemcisi(bos, new ArrayBuffer(0), 0x7fffffff);
+    const i = new WasmIstemcisi(bos, new ArrayBuffer(0), 0x7fffffff, null);
     i.coktu(neden);
     return i;
   }
@@ -182,6 +232,11 @@ export class WasmIstemcisi {
 
   get durum(): IstemciDurumu {
     return this.durumDegeri;
+  }
+
+  /** Kurulum iptali Worker'ı yeniden açarken, `hazir` gelene kadar true. */
+  get yenidenBaslatiliyor(): boolean {
+    return this.yenidenAciliyor;
   }
 
   /** Çöktükten sonra true; yeni istekler hemen ISTEMCI_KAPALI ile reddedilir. */
@@ -215,14 +270,85 @@ export class WasmIstemcisi {
     ) as Promise<string>;
   }
 
+  /**
+   * Sayfayı Worker'da kurar (eskisi serbest bırakılır) ve sütun önerileriyle girdi özetini döndürür.
+   * Girdinin bir kopyası hatırlanır; kurulum sırasında `iptal()` Worker'ı yeniden açar.
+   */
+  async analizKur(
+    dosya: ArrayBuffer,
+    sayfa: string,
+    baslikSatiri: number,
+  ): Promise<{ sema: SheetSchema; girdiOzeti: string }> {
+    const kopya = dosya.slice(0);
+    const v = (await this.istekGonder((id) => ({ tur: 'analizKur', id, dosya, sayfa, baslikSatiri }), [dosya], {
+      kurulum: true,
+      analizKur: true,
+    })) as { sema: string; girdiOzeti: string };
+    this.sonAnaliz = { dosya: kopya, sayfa, baslikSatiri };
+    return { sema: JSON.parse(v.sema) as SheetSchema, girdiOzeti: v.girdiOzeti };
+  }
+
+  /**
+   * Seçili sütunlarla atamaya girecek kişi sayısı. "Son istek kazanır": her çağrıya artan bir
+   * `istekNo` verilir; çağıran sonucu `await` ettikten sonra `istekNo !== sonKalanIstekNo` ise
+   * (daha yeni bir istek verilmiştir) sonucu atar. Worker `ANALIZ_YOK` derse hatırlanan girdiyle
+   * bir kez `analizKur` yapılıp istek yeniden denenir.
+   */
+  kalanKisi(istek: KalanKisiIstegi): { istekNo: number; sonuc: Promise<KalanKisi> } {
+    const istekNo = ++this.kalanSayaci;
+    this.sonKalanNo = istekNo;
+    const gonder = () =>
+      this.istekGonder((id) => ({ tur: 'kalanKisi', id, istek: JSON.stringify(istek) }), []) as Promise<string>;
+    const sonuc = (async () => {
+      try {
+        return JSON.parse(await gonder()) as KalanKisi;
+      } catch (h) {
+        const g = this.sonAnaliz;
+        if ((h as WasmIstemciHatasi).kod !== 'ANALIZ_YOK' || !g) throw h;
+        await this.analizKur(g.dosya.slice(0), g.sayfa, g.baslikSatiri);
+        return JSON.parse(await gonder()) as KalanKisi;
+      }
+    })();
+    return { istekNo, sonuc };
+  }
+
+  /** En son verilen `kalanKisi` isteğinin numarası. */
+  get sonKalanIstekNo(): number {
+    return this.sonKalanNo;
+  }
+
+  async sablonEslestir(s: Sablon): Promise<SablonEslesmesi> {
+    const v = await this.istekGonder((id) => ({ tur: 'sablonEslestir', id, sablon: JSON.stringify(s) }), []);
+    return JSON.parse(v as string) as SablonEslesmesi;
+  }
+
+  async sablonOku(dosya: ArrayBuffer): Promise<Sablon> {
+    const v = await this.istekGonder((id) => ({ tur: 'sablonOku', id, dosya }), [dosya]);
+    return JSON.parse(v as string) as Sablon;
+  }
+
+  /** Şablonu indirilecek dosya metnine çevirir. */
+  async sablonYaz(s: Sablon): Promise<string> {
+    return (await this.istekGonder((id) => ({ tur: 'sablonYaz', id, sablon: JSON.stringify(s) }), [])) as string;
+  }
+
+  async sablonYapilandirmadan(c: AllocationConfig): Promise<Sablon> {
+    const v = await this.istekGonder(
+      (id) => ({ tur: 'sablonYapilandirmadan', id, yapilandirma: JSON.stringify(c) }),
+      [],
+    );
+    return JSON.parse(v as string) as Sablon;
+  }
+
   get atamaSuruyor(): boolean {
     return this.atama !== null;
   }
 
+  /** `ilerleme` bir işlev ya da `{ ilerleme, kurulumBitti }` olabilir. */
   atamaBaslat(
     dosya: ArrayBuffer,
     yapilandirma: string,
-    ilerleme: (p: AtamaIlerlemesi) => void,
+    geriCagrilar: ((p: AtamaIlerlemesi) => void) | AtamaGeriCagrilari,
   ): Promise<AtamaSonucu> {
     if (this.atama) {
       return Promise.reject({
@@ -230,24 +356,38 @@ export class WasmIstemcisi {
         ayrinti: 'Bir atama zaten çalışıyor',
       } satisfies WasmIstemciHatasi);
     }
-    const s = this.istekGonder(
-      (id) => ({ tur: 'atamaBaslat', id, dosya, yapilandirma }),
-      [dosya],
-      ilerleme,
-    ) as Promise<AtamaSonucu>;
-    return s;
+    const g = typeof geriCagrilar === 'function' ? { ilerleme: geriCagrilar } : geriCagrilar;
+    return this.istekGonder((id) => ({ tur: 'atamaBaslat', id, dosya, yapilandirma }), [dosya], {
+      atama: g,
+      kurulum: true,
+    }) as Promise<AtamaSonucu>;
   }
 
-  /** Çalışan atamayı iptal eder; iş yoksa hiçbir şey yapmaz. */
+  /**
+   * İptal. Kurulum aşamasında (kuyrukta ya da Worker'da bekleyen `analizKur`; `kurulumBitti`
+   * gelmemiş atama) Worker kapatılıp yeniden açılır (`yenidenBaslatiliyor`) ve bekleyen istekler
+   * IPTAL_EDILDI ile reddedilir; iptal edilen bir `analizKur`ın hatırlanan girdisi silinir
+   * (atama iptalinde önceki analiz girdisi korunur, `kalanKisi` onu yeniden kurar).
+   * Çekim aşamasında `iptal` mesajı gider. İş yoksa hiçbir şey yapmaz.
+   */
   iptal(): void {
-    const a = this.atama;
-    if (!a) return;
-    if (a.id === null) {
-      // Hazır öncesi kuyrukta: Worker'a hiç gitmedi, doğrudan reddet.
-      this.bekleyenKuyruk = this.bekleyenKuyruk.filter((k) => k !== a.kuyruk);
-      a.kuyruk.reddet({ kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ayrinti: 'Atama iptal edildi' });
+    const iptalHatasi = { kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ayrinti: 'İş iptal edildi' };
+    // Hazır öncesi ya da yeniden açılırken kuyrukta: Worker'a hiç gitmedi, doğrudan reddet.
+    const kuyrukta = this.bekleyenKuyruk.filter((k) => k.kurulum);
+    if (kuyrukta.length > 0) {
+      this.bekleyenKuyruk = this.bekleyenKuyruk.filter((k) => !k.kurulum);
+      if (kuyrukta.some((k) => k.analizKur)) this.sonAnaliz = null;
+      for (const k of kuyrukta) k.reddet(iptalHatasi);
       return;
     }
+    const kurulumdakiler = [...this.bekleyenler.values()].filter((b) => b.kurulum);
+    if (kurulumdakiler.length > 0) {
+      if (kurulumdakiler.some((b) => b.analizKur)) this.sonAnaliz = null;
+      this.yenidenAc(iptalHatasi);
+      return;
+    }
+    const a = this.atama;
+    if (!a || a.id === null) return;
     try {
       this.kanal.gonder({ tur: 'iptal', id: a.id }, []);
     } catch (h) {
@@ -255,11 +395,28 @@ export class WasmIstemcisi {
     }
   }
 
-  private istekGonder(
-    kur: (id: number) => Istek,
-    aktar: Transferable[],
-    ilerleme?: (p: AtamaIlerlemesi) => void,
-  ): Promise<unknown> {
+  /** Worker'ı kapatır, bekleyen her isteği reddeder ve gömülü WASM'ı yeniden çözen açıcıyla yeni kanal açar. */
+  private yenidenAc(neden: WasmIstemciHatasi): void {
+    const bekleyenler = [...this.bekleyenler.values()];
+    this.bekleyenler.clear();
+    this.kanal.kapat();
+    let acilan: { kanal: IsciKanali; wasm: ArrayBuffer };
+    try {
+      if (!this.acici) throw new Error('Worker açıcısı kayıtlı değil');
+      acilan = this.acici();
+    } catch (h) {
+      for (const b of bekleyenler) b.reddet(neden);
+      this.coktu({ kod: ISTEMCI_HATA_KODLARI.WORKER_ACILAMADI, ayrinti: hataMetni(h) });
+      return;
+    }
+    this.kanal = acilan.kanal;
+    this.durumDegeri = 'baslatiliyor';
+    this.yenidenAciliyor = true;
+    for (const b of bekleyenler) b.reddet(neden);
+    this.kanalBaslat(acilan.kanal, acilan.wasm);
+  }
+
+  private istekGonder(kur: (id: number) => Istek, aktar: Transferable[], sec: IstekSecenekleri = {}): Promise<unknown> {
     if (this.kapanmaNedeni) {
       if (this.baslatmaNedeni) return Promise.reject(this.baslatmaNedeni);
       const { kod, ayrinti } = this.kapanmaNedeni;
@@ -269,15 +426,16 @@ export class WasmIstemcisi {
       } satisfies WasmIstemciHatasi);
     }
     return new Promise((coz, reddet) => {
-      const k: Kuyrukta = { kur, aktar, coz, reddet };
-      if (ilerleme) {
+      const k: Kuyrukta = { kur, aktar, coz, reddet, kurulum: sec.kurulum, analizKur: sec.analizKur };
+      if (sec.atama) {
         // Atama: söz çözülür/reddedilirken `atama` durumu temizlenir.
         const kayit = { id: null as number | null, kuyruk: k };
         this.atama = kayit;
         const temizle = () => {
           if (this.atama === kayit) this.atama = null;
         };
-        k.ilerleme = ilerleme;
+        k.ilerleme = sec.atama.ilerleme;
+        k.kurulumBitti = sec.atama.kurulumBitti;
         k.idAta = (id) => (kayit.id = id);
         k.coz = (v) => {
           temizle();
@@ -296,10 +454,10 @@ export class WasmIstemcisi {
     });
   }
 
-  private dogrudanGonder({ kur, aktar, coz, reddet, ilerleme, idAta }: Kuyrukta): void {
+  private dogrudanGonder({ kur, aktar, coz, reddet, ilerleme, idAta, kurulum, analizKur, kurulumBitti }: Kuyrukta): void {
     const id = this.sonrakiId++;
     idAta?.(id);
-    this.bekleyenler.set(id, { coz, reddet, ilerleme });
+    this.bekleyenler.set(id, { coz, reddet, ilerleme, kurulum, analizKur, kurulumBitti });
     try {
       this.kanal.gonder(kur(id), aktar);
     } catch (h) {
@@ -316,6 +474,7 @@ export class WasmIstemcisi {
     if (this.kapanmaNedeni) return;
     clearTimeout(this.sayac);
     const baslatmadaydi = this.durumDegeri === 'baslatiliyor';
+    this.yenidenAciliyor = false;
     this.kapanmaNedeni = neden;
     this.durumDegeri = 'kapali';
     this.kanal.kapat();
@@ -343,6 +502,14 @@ export class WasmIstemcisi {
         const b = this.bekleyenler.get(y.id);
         this.bekleyenler.delete(y.id);
         b?.coz(y.veri as never);
+        return;
+      }
+      case 'kurulumBitti': {
+        const b = this.bekleyenler.get(y.id);
+        if (b) {
+          b.kurulum = false;
+          b.kurulumBitti?.();
+        }
         return;
       }
       case 'ilerleme':
@@ -381,6 +548,7 @@ export class WasmIstemcisi {
         if (this.durumDegeri !== 'baslatiliyor') return;
         clearTimeout(this.sayac);
         this.durumDegeri = 'hazir';
+        this.yenidenAciliyor = false;
         this.surumMetni = y.surum;
         this.hazirCoz(y.surum);
         const kuyruk = this.bekleyenKuyruk;

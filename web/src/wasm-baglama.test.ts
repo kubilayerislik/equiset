@@ -3,7 +3,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { initSync, Atayici, SayfaAnalizi, analyzeSheet, girdiOzeti } from './generated/wasm-pkg/equiset_wasm.js';
+import {
+  initSync,
+  Atayici,
+  SayfaAnalizi,
+  analyzeSheet,
+  girdiOzeti,
+  sablonOku,
+  sablonYaz,
+  sablonYapilandirmadan,
+} from './generated/wasm-pkg/equiset_wasm.js';
 import type { IlerlemeView } from './generated/wasm-pkg/equiset_wasm';
 
 const PAKET = new URL('./generated/wasm-pkg/equiset_wasm_bg.wasm', import.meta.url);
@@ -58,4 +67,20 @@ test('SayfaAnalizi: sema analyzeSheet ile aynı, kalanKisi null yok (WASM sını
     s.free();
   }
   assert.match(girdiOzeti(bayt), /^[0-9a-f]{64}$/);
+});
+
+test('sablonYapilandirmadan -> sablonYaz -> sablonOku gidiş-dönüşü; sablonEslestir (WASM sınırı)', () => {
+  initSync({ module: readFileSync(PAKET) });
+  const sablon = sablonYapilandirmadan(YAPILANDIRMA);
+  const metin = sablonYaz(sablon);
+  const okunan = sablonOku(new TextEncoder().encode(metin));
+  assert.deepEqual(JSON.parse(okunan), JSON.parse(sablon));
+  const s = new SayfaAnalizi(new Uint8Array(readFileSync(KUCUK)), 'Katılımcılar', 1);
+  try {
+    const e = JSON.parse(s.sablonEslestir(sablon));
+    assert.equal(e.sutunlar.length, 6);
+    assert.deepEqual(e.dosyada_olmayan, []);
+  } finally {
+    s.free();
+  }
 });

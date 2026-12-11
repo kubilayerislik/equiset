@@ -283,6 +283,7 @@ test('iptal_mesaji_ve_red', { timeout: 2000 }, async () => {
   const i = await WasmIstemcisi.baslat(ac(k));
   const s = i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
   const { id } = k.gonderilenler.at(-1) as { id: number };
+  k.ilet({ tur: 'kurulumBitti', id });
   i.iptal();
   assert.deepEqual(k.gonderilenler.at(-1), { tur: 'iptal', id });
   assert.equal(i.atamaSuruyor, true);
@@ -306,6 +307,7 @@ test('kabul_sonrasi_gelen_iptal', { timeout: 2000 }, async () => {
   const i = await WasmIstemcisi.baslat(ac(k));
   const s = i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
   const { id } = k.gonderilenler.at(-1) as { id: number };
+  k.ilet({ tur: 'kurulumBitti', id });
   i.iptal();
   const r = SONUC();
   k.ilet({ tur: 'atamaBitti', id, ...r });
@@ -378,4 +380,172 @@ test('isci_hata_yaniti_tipli_ve_olumcul', () => {
   assert.deepEqual(isciHataYaniti(3, tuzak), { tur: 'isciBozuldu', ayrinti: 'RuntimeError: unreachable' });
   assert.deepEqual(isciHataYaniti(3, 'x'), { tur: 'isciBozuldu', ayrinti: 'x' });
   assert.deepEqual(isciHataYaniti(3, { kod: 5 }), { tur: 'isciBozuldu', ayrinti: '[object Object]' });
+});
+
+// --- Faz 2b-2 Görev 2: analizKur, kalanKisi, şablon, kurulum iptali ---
+
+const SEMA = { headers: ['A'], n_rows: 3, columns: [], warnings: [] };
+const sonMesaj = (k: SahteKanal) => k.gonderilenler.at(-1) as unknown as { id: number; tur: string };
+const analizYanit = (k: SahteKanal, id: number) =>
+  k.ilet({ tur: 'sonuc', id, veri: { sema: JSON.stringify(SEMA), girdiOzeti: 'ozet' } });
+
+/** Birden çok kanal açan açıcı: her çağrı yeni bir SahteKanal üretir. */
+function cokKanalli(yenidenAcilanlarHazirOlmaz = false): {
+  acici: () => { kanal: IsciKanali; wasm: ArrayBuffer };
+  kanallar: SahteKanal[];
+} {
+  const kanallar: SahteKanal[] = [];
+  return {
+    kanallar,
+    acici: () => {
+      const k = new SahteKanal();
+      if (yenidenAcilanlarHazirOlmaz && kanallar.length > 0) k.kendiligindenHazir = false;
+      kanallar.push(k);
+      return { kanal: k, wasm: new ArrayBuffer(8) };
+    },
+  };
+}
+
+test('analizKur sema ve girdiOzeti döndürür; ikinci analizKur ilkini değiştirir', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s1 = i.analizKur(new ArrayBuffer(4), 'A', 1);
+  const m1 = sonMesaj(k) as unknown as { tur: string; sayfa: string; baslikSatiri: number; id: number };
+  assert.equal(m1.tur, 'analizKur');
+  assert.equal(m1.sayfa, 'A');
+  analizYanit(k, m1.id);
+  assert.deepEqual(await s1, { sema: SEMA, girdiOzeti: 'ozet' });
+  const s2 = i.analizKur(new ArrayBuffer(4), 'B', 2);
+  const m2 = sonMesaj(k) as unknown as { sayfa: string; baslikSatiri: number; id: number };
+  assert.equal(m2.sayfa, 'B');
+  assert.equal(m2.baslikSatiri, 2);
+  analizYanit(k, m2.id);
+  assert.equal((await s2).girdiOzeti, 'ozet');
+});
+
+test('kalanKisi ANALIZ_YOK alınca hatırlanan girdiyle analizKur yapıp yeniden dener (tek kez)', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const a = i.analizKur(new Uint8Array([1, 2, 3]).buffer, 'A', 5);
+  analizYanit(k, sonMesaj(k).id);
+  await a;
+  const { sonuc } = i.kalanKisi({ columns: [], missing: 'mean_indicator' });
+  k.ilet({ tur: 'hata', id: sonMesaj(k).id, kod: 'ANALIZ_YOK', ayrinti: 'yok' });
+  await new Promise((r) => setImmediate(r));
+  const kur = sonMesaj(k) as unknown as { tur: string; sayfa: string; baslikSatiri: number; dosya: ArrayBuffer; id: number };
+  assert.equal(kur.tur, 'analizKur');
+  assert.equal(kur.sayfa, 'A');
+  assert.equal(kur.baslikSatiri, 5);
+  assert.deepEqual([...new Uint8Array(kur.dosya)], [1, 2, 3]);
+  analizYanit(k, kur.id);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(sonMesaj(k).tur, 'kalanKisi');
+  k.ilet({ tur: 'sonuc', id: sonMesaj(k).id, veri: '{"kalan":7,"eksik_nedeniyle":1}' });
+  assert.deepEqual(await sonuc, { kalan: 7, eksik_nedeniyle: 1 });
+  // İkinci ANALIZ_YOK yeniden denenmez: hata iletilir.
+  const { sonuc: s2 } = i.kalanKisi({ columns: [], missing: 'mean_indicator' });
+  k.ilet({ tur: 'hata', id: sonMesaj(k).id, kod: 'ANALIZ_YOK', ayrinti: 'yok' });
+  await new Promise((r) => setImmediate(r));
+  analizYanit(k, sonMesaj(k).id);
+  await new Promise((r) => setImmediate(r));
+  k.ilet({ tur: 'hata', id: sonMesaj(k).id, kod: 'ANALIZ_YOK', ayrinti: 'yine' });
+  assert.equal((await reddedilir(s2)).kod, 'ANALIZ_YOK');
+});
+
+test('analizKur sürerken iptal: kanal kapatılır, yeni kanal açılır ve baslat gönderilir; istek IPTAL_EDILDI ile reddedilir', { timeout: 2000 }, async () => {
+  const { acici, kanallar } = cokKanalli();
+  const i = await WasmIstemcisi.baslat(acici);
+  const s = i.analizKur(new ArrayBuffer(4), 'A', 1);
+  assert.equal(i.yenidenBaslatiliyor, false);
+  i.iptal();
+  assert.equal(kanallar.length, 2);
+  assert.equal(kanallar[0].kapatildi, true);
+  assert.equal(kanallar[1].gonderilenler[0].tur, 'baslat');
+  assert.equal(i.yenidenBaslatiliyor, true);
+  assert.equal((await reddedilir(s)).kod, K.IPTAL_EDILDI);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(i.yenidenBaslatiliyor, false);
+  assert.equal(i.durum, 'hazir');
+  // Hatırlanan girdi silindi: kalanKisi ANALIZ_YOK'u olduğu gibi iletir.
+  const { sonuc } = i.kalanKisi({ columns: [], missing: 'mean_indicator' });
+  kanallar[1].ilet({ tur: 'hata', id: sonMesaj(kanallar[1]).id, kod: 'ANALIZ_YOK', ayrinti: 'yok' });
+  assert.equal((await reddedilir(sonuc)).kod, 'ANALIZ_YOK');
+  // Eski kanaldan geç gelen ileti yok sayılır.
+  kanallar[0].ilet({ tur: 'isciBozuldu', ayrinti: 'eski' });
+  assert.equal(i.kapali, false);
+});
+
+test('atamaBaslat kurulumBitti gelmeden iptal: Worker yeniden açılır; geldikten sonra iptal: iptal mesajı gönderilir, kanal kapanmaz', { timeout: 2000 }, async () => {
+  const { acici, kanallar } = cokKanalli();
+  const i = await WasmIstemcisi.baslat(acici);
+  const s = i.atamaBaslat(new ArrayBuffer(1), '{}', { ilerleme: () => {} });
+  i.iptal();
+  assert.equal(kanallar.length, 2);
+  assert.equal(kanallar[0].kapatildi, true);
+  assert.equal((await reddedilir(s)).kod, K.IPTAL_EDILDI);
+  assert.equal(i.atamaSuruyor, false);
+
+  await new Promise((r) => setImmediate(r));
+  const k = kanallar[1];
+  let bitti = 0;
+  const s2 = i.atamaBaslat(new ArrayBuffer(1), '{}', { ilerleme: () => {}, kurulumBitti: () => bitti++ });
+  const { id } = sonMesaj(k);
+  k.ilet({ tur: 'kurulumBitti', id });
+  assert.equal(bitti, 1);
+  i.iptal();
+  assert.deepEqual(k.gonderilenler.at(-1), { tur: 'iptal', id });
+  assert.equal(k.kapatildi, false);
+  assert.equal(kanallar.length, 2);
+  k.ilet({ tur: 'iptalEdildi', id });
+  assert.equal((await reddedilir(s2)).kod, K.IPTAL_EDILDI);
+});
+
+test('yeniden açılma sırasında gelen istek hazir sonrasına kuyruklanır', { timeout: 2000 }, async () => {
+  const { acici, kanallar } = cokKanalli(true);
+  const i = await WasmIstemcisi.baslat(acici);
+  const s = i.analizKur(new ArrayBuffer(4), 'A', 1);
+  i.iptal();
+  await reddedilir(s);
+  const bekleyen = i.analizKur(new ArrayBuffer(4), 'B', 1);
+  const yeni = kanallar[1];
+  assert.equal(i.yenidenBaslatiliyor, true);
+  assert.deepEqual(yeni.gonderilenler.map((m) => m.tur), ['baslat']);
+  yeni.ilet({ tur: 'hazir', surum: '0.1.0' });
+  assert.deepEqual(yeni.gonderilenler.map((m) => m.tur), ['baslat', 'analizKur']);
+  analizYanit(yeni, sonMesaj(yeni).id);
+  assert.equal((await bekleyen).girdiOzeti, 'ozet');
+});
+
+test('son istek kazanır: aynı anda iki kalanKisi, ilk yanıt geç gelse de çağıran yalnız sonuncuyu kullanır', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const a = i.kalanKisi({ columns: [], missing: 'mean_indicator' });
+  const idA = sonMesaj(k).id;
+  const b = i.kalanKisi({ columns: [], missing: 'exclude_rows' });
+  const idB = sonMesaj(k).id;
+  assert.ok(b.istekNo > a.istekNo);
+  assert.equal(i.sonKalanIstekNo, b.istekNo);
+  k.ilet({ tur: 'sonuc', id: idB, veri: '{"kalan":2,"eksik_nedeniyle":0}' });
+  k.ilet({ tur: 'sonuc', id: idA, veri: '{"kalan":9,"eksik_nedeniyle":0}' });
+  const kullanilan: number[] = [];
+  for (const c of [a, b]) {
+    const v = await c.sonuc;
+    if (c.istekNo === i.sonKalanIstekNo) kullanilan.push(v.kalan);
+  }
+  assert.deepEqual(kullanilan, [2]);
+});
+
+test('şablon istekleri JSON gidiş-dönüşü yapar', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const sablon = { sablon_surumu: 1, sutunlar: [], p_a: '0.01', eksik: 'mean_indicator', grup_etiketleri: ['A', 'B'] } as never;
+  const y = i.sablonYaz(sablon);
+  const m = sonMesaj(k) as unknown as { tur: string; sablon: string; id: number };
+  assert.equal(m.tur, 'sablonYaz');
+  assert.deepEqual(JSON.parse(m.sablon), sablon);
+  k.ilet({ tur: 'sonuc', id: m.id, veri: 'metin' });
+  assert.equal(await y, 'metin');
+  const o = i.sablonOku(new ArrayBuffer(2));
+  k.ilet({ tur: 'sonuc', id: sonMesaj(k).id, veri: JSON.stringify(sablon) });
+  assert.deepEqual(await o, sablon);
 });

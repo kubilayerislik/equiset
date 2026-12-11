@@ -3,7 +3,8 @@
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::math::ki_kare_dagilim;
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Allocator, ColumnSpec, MissingMethod, Role, parse_sheet,
+    AcceptanceProb, AllocationConfig, Allocator, Cell, ColumnSpec, MissingMethod, ParsedRow,
+    ParsedSheet, Role, kalan_kisi, parse_sheet,
 };
 use std::path::PathBuf;
 
@@ -195,4 +196,52 @@ fn kabul_orani_p01() {
 fn kabul_orani_p001() {
     oran(tabakasiz(AcceptanceProb::P001, TOHUM), 0.001, "tabakasiz");
     oran(tabakali(AcceptanceProb::P001, TOHUM), 0.001, "tabakali");
+}
+
+/// Canlı kişi sayısı ölçümü: 20.000 × 100 sayısal sütun, ~%1 eksik (sürüm derlemesinde çalıştırın).
+#[test]
+#[ignore]
+fn kalan_kisi_suresi() {
+    const N: usize = 20_000;
+    const K: usize = 100;
+    let sayfa = ParsedSheet {
+        headers: (0..K).map(|c| format!("S{c}")).collect(),
+        rows: (0..N)
+            .map(|r| ParsedRow {
+                excel_row: r as u32 + 2,
+                cells: (0..K)
+                    .map(|c| {
+                        if ((r * K + c) as u64 * 2_654_435_761 % 4_294_967_296).is_multiple_of(100)
+                        {
+                            Cell::Empty
+                        } else {
+                            Cell::Float(((r * 7 + c * 13) % 1000) as f64 / 10.0)
+                        }
+                    })
+                    .collect(),
+            })
+            .collect(),
+        warnings: vec![],
+    };
+    let sutunlar: Vec<ColumnSpec> = sayfa
+        .headers
+        .iter()
+        .enumerate()
+        .map(|(i, h)| ColumnSpec {
+            index: i as u32,
+            header: h.clone(),
+            role: Numeric,
+            merges: vec![],
+            ondalik_ayirici: Default::default(),
+        })
+        .collect();
+    let baslangic = std::time::Instant::now();
+    let k = kalan_kisi(&sayfa, &sutunlar, MissingMethod::ExcludeRows).unwrap();
+    let sure = baslangic.elapsed();
+    println!(
+        "kalan_kisi 20000x100: {sure:?} (kalan {}, eksik {})",
+        k.kalan, k.eksik_nedeniyle
+    );
+    assert!(k.eksik_nedeniyle > 0 && k.kalan > 0);
+    assert!(sure < std::time::Duration::from_millis(250), "{sure:?}");
 }

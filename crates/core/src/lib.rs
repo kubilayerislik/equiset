@@ -6,6 +6,7 @@ pub mod config;
 pub mod encode;
 pub mod error;
 pub mod io;
+pub mod kalan;
 pub mod kriter;
 pub mod linalg;
 pub mod math;
@@ -38,6 +39,7 @@ pub use io::sonuc::{
 pub use io::{
     EXCEL_HUCRE_SINIRI, PREVIEW_ROWS, ParsedRow, ParsedSheet, inspect, parse_sheet, sutun_harfi,
 };
+pub use kalan::{KalanKisi, kalan_kisi};
 pub use kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE, Grup, Kriter, KriterOzeti};
 pub use ozet::{SutunOzeti, VeriOzetleri, girdi_ozeti, veri_ozetleri};
 pub use rerand::{AZAMI_CEKIM, Allocation, AllocationResult, Allocator, Progress};

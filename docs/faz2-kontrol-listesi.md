@@ -4,10 +4,10 @@ Faz 2 planı yazıldığında bu listeyle karşılaştırılır; her madde bir g
 
 ## WASM ve Worker
 
-- WASM ana sayfaya bir kez base64 olarak gömülür; ana sayfa çözüp `ArrayBuffer`'ı devrederek Worker'a gönderir; Worker `initSync({ module })` ile başlar.
-- El sıkışma: Worker "ready" ya da "init-error" gönderir; ana sayfa "ready" gelene kadar komutları kuyrukta tutar; init-error kullanıcıya anlaşılır mesajla gösterilir.
-- Tek kopya devredilmez: ikinci bir Worker gerekirse base64 yeniden çözülür.
-- Allocator `new → step(n) → finish()`; ilerleme ve iptal mesajları adım aralarında.
+- WASM ana sayfaya bir kez base64 olarak gömülür; ana sayfa çözüp `ArrayBuffer`'ı devrederek Worker'a gönderir; Worker `initSync({ module })` ile başlar. (2a)
+- El sıkışma: Worker "ready" ya da "init-error" gönderir; ana sayfa "ready" gelene kadar komutları kuyrukta tutar; init-error kullanıcıya anlaşılır mesajla gösterilir. (2a)
+- Tek kopya devredilmez: ikinci bir Worker gerekirse base64 yeniden çözülür. (2a)
+- Allocator `new → step(n) → finish()`; ilerleme ve iptal mesajları adım aralarında. (2a; 500 ms iptal e2e testi dahil)
 
 ## Arayüz (React + TypeScript)
 
@@ -21,11 +21,11 @@ Faz 2 planı yazıldığında bu listeyle karşılaştırılır; her madde bir g
 ## Paketleme
 
 - Vite + vite-plugin-singlefile; tek HTML; hedef 5 MB altı; boyut ve Worker'ın hazır olma süresi her derlemede ölçülüp kaydedilir.
-- Faz 0'ın `export` işlevi kaldırılır.
+- Faz 0'ın `export` işlevi kaldırılır. (2a)
 
 ## Ertelenenlerden
 
-- Aşırı uzun hücrelerin okuma sırasında yakalanması.
+- Aşırı uzun hücrelerin okuma sırasında yakalanması. (2a)
 - Performans ölçümüne seyrek kategorikli yapılandırma.
 - `docs/faz1a-ertelenenler.md` içindeki diğer Faz 2 maddeleri.
 
@@ -33,7 +33,7 @@ Faz 2 planı yazıldığında bu listeyle karşılaştırılır; her madde bir g
 
 - Playwright uçtan uca testleri `file://` ile Chromium, Firefox, WebKit'te.
 - Elle denetim: Safari, Chrome ve Edge (mümkünse Windows'ta), Faz 0'daki kontrol listesi biçiminde.
-- Tarayıcıda üretilen sonuç dosyası, aynı girdi ve config ile yerel çekirdeğin ürettiği dosyayla bayt bayt aynı.
+- Tarayıcıda üretilen sonuç dosyası, aynı girdi ve config ile yerel çekirdeğin ürettiği dosyayla bayt bayt aynı. (2a'da yalnız aynı sayfada iki koşunun bayt eşitliği; yerel çekirdekle eşitlik 2c)
 
 ## Kararlar (proje sahibi, 11 Aralık 2026)
 

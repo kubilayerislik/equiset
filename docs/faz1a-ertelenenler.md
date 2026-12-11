@@ -36,21 +36,21 @@ Faz 1a'nın görev ve dal gözden geçirmelerinde bulunan, birleştirmeyi engell
 
 | Konu | Yer | Ne yapılmalı |
 | --- | --- | --- |
-| Zincirleme ve çakışan birleştirmeler | `encode/levels.rs` | A→B ve B→C gibi zincirler ya da aynı düzeyin iki birleştirmede geçmesi doğrulanmıyor. Arayüz bunları üretmez; elle düzenlenmiş JSON üretebilir. `GECERSIZ_YAPILANDIRMA` ile reddedilmeli. **Faz 2'ye kaldı** (yapılandırma henüz dosyadan yüklenmiyor). |
+| Zincirleme ve çakışan birleştirmeler | `encode/levels.rs` | A→B ve B→C gibi zincirler ya da aynı düzeyin iki birleştirmede geçmesi doğrulanmıyor. Arayüz bunları üretmez; elle düzenlenmiş JSON üretebilir. `GECERSIZ_YAPILANDIRMA` ile reddedilmeli. **2a'da yapıldı (04af388):** yapılandırma artık JSON olarak geldiği için `birlestirmeleri_dogrula` zincirleme ve çakışan birleştirmeleri reddeder. |
 
 ## Faz 2'de yapılacak (1c final incelemesi)
 
 | Konu | Yer | Not |
 | --- | --- | --- |
-| Ayrılmış grup etiketi | grup etiketi doğrulaması | "Atanmadı" ayrılmıştır; buna eşit bir grup etiketi reddedilmeli. **Faz 2'ye kaldı.** |
-| Hücre/başlık uzunluğu | girdi çözümleme | 32.767 UTF-16 birimini aşan girdi hücre ve başlıkları çözümleme sırasında denetlenmeli; böylece `sonuc_yaz` başarılı bir ayırmadan sonra hata veremez. **Faz 2'ye kaldı.** |
+| Ayrılmış grup etiketi | grup etiketi doğrulaması | "Atanmadı" ayrılmıştır; buna eşit bir grup etiketi reddedilmeli. **2a'da yapıldı (04af388):** `AllocationConfig::dogrula` `GECERSIZ_YAPILANDIRMA` verir; arayüz iletisi 2b'de. |
+| Hücre/başlık uzunluğu | girdi çözümleme | 32.767 UTF-16 birimini aşan girdi hücre ve başlıkları çözümleme sırasında denetlenmeli; böylece `sonuc_yaz` başarılı bir ayırmadan sonra hata veremez. **2a'da yapıldı (04af388):** çözümleme `HUCRE_COK_UZUN` ile durur. |
 | Seyrek kategorik ölçümü | `docs/faz1-performans.md`, bench | Seyrek kategorik içeren bir yapılandırma performans belgesine ve bench'e eklenmeli. **Faz 2'ye kaldı.** |
 
 ## Faz 2'de kaldırılacak
 
 | Konu | Yer | Ne yapılmalı |
 | --- | --- | --- |
-| Faz 0 `export` | `io/write.rs` | Yalnızca prototip; Faz 2'de kaldırılacak (proje sahibinin kararı, 10 Aralık 2026). Tek yazma yolu `sonuc_yaz` (1c'de eklendi, 881f3e1). Henüz kaldırılmadı. |
+| Faz 0 `export` | `io/write.rs` | Yalnızca prototip; Faz 2'de kaldırılacak (proje sahibinin kararı, 10 Aralık 2026). Tek yazma yolu `sonuc_yaz` (1c'de eklendi, 881f3e1). **2a'da kaldırıldı (44c90f0):** `export`, `ExportMeta`, `SHEET_PREVIEW`, `SHEET_PARAMS`, WASM `exportXlsx` ve protokoldeki `disaAktar` silindi. |
 
 ## Faz 2'de uyarılar arayüzde gösterilmeden önce
 

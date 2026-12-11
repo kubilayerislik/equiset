@@ -1,10 +1,19 @@
-type Ozellikler = {
+/** Erişilebilir ad zorunludur: ya ad metni (`etiket`) ya da görünür bir etiketin kimliği. */
+type Ad =
+  | {
+      /** Erişilebilir ad (görünür etiket yoksa). */
+      etiket: string;
+      etiketKimligi?: undefined;
+    }
+  | {
+      etiket?: undefined;
+      /** Görünür bir etiketin kimliği. */
+      etiketKimligi: string;
+    };
+
+type Ozellikler = Ad & {
   acik: boolean;
   onDegis: (acik: boolean) => void;
-  /** Erişilebilir ad (görünür etiket yoksa). */
-  etiket?: string;
-  /** Görünür bir etiketin kimliği. */
-  etiketKimligi?: string;
   disabled?: boolean;
 };
 

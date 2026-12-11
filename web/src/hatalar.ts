@@ -158,7 +158,7 @@ export function veListesi(ogeler: string[]): string {
 }
 
 /** Çekirdeğin birleşik tabaka etiketleri (crates/core/src/strata.rs `ETIKET_KUCUK`). */
-const KUCUKLER = 'Küçük tabakalar';
+const KUCUKLER = 'Az kişili seçenekler';
 const KUCUKLER_ARTI = KUCUKLER + ' + ';
 
 /**
@@ -170,8 +170,8 @@ const BIRLESTIRME_COKTU = 'Seçeneklerde gruplara bölünecek kadar kişi olmad�
 
 /**
  * `TABAKA_BIRLESTIRILDI` için düz cümle ("tabaka" kelimesi geçmez); Sonuç ekranı ve uyarı
- * listesi aynı cümleyi kullanır. Hedef "Küçük tabakalar": az kişili seçenekler kendi aralarında
- * birleşti. Hedef "Küçük tabakalar + X": az kişili seçenekler X'e katıldı; çekirdek X'i
+ * listesi aynı cümleyi kullanır. Hedef "Az kişili seçenekler": az kişili seçenekler kendi aralarında
+ * birleşti. Hedef "Az kişili seçenekler + X": az kişili seçenekler X'e katıldı; çekirdek X'i
  * `ozgun`'un sonuna da yazar, ama X'te az kişi olduğu söylenmez. Başka hedef (çökmede
  * "Tüm katılımcılar") → `null`.
  */
@@ -189,7 +189,10 @@ export function birlestirmeMetni(u: { ozgun: string[]; hedef: string }): string 
   const tek = kucukler.length === 1;
   const neden = `${veListesi(kucukler)} ${tek ? 'seçeneğinde' : 'seçeneklerinde'} az kişi olduğu için`;
   if (ortak !== null) return `${neden} ${tirnak(ortak)} ile birlikte eşit dağıtıldı.`;
-  return tek ? `${neden} bu seçenek ayrı olarak eşit dağıtıldı.` : `${neden} bu seçenekler birlikte eşit dağıtıldı.`;
+  const ad = tirnak(KUCUKLER);
+  return tek
+    ? `${neden} bu seçenek ${ad} adıyla ayrı olarak eşit dağıtıldı.`
+    : `${neden} bu seçenekler ${ad} adıyla birlikte eşit dağıtıldı.`;
 }
 
 function liste(ogeler: string[], sinir = 10): string {

@@ -45,7 +45,7 @@ const ORNEK_UYARILAR = {
   HATALI_BASLIK: { kod: 'HATALI_BASLIK', sutun: 3, yeni_ad: 'Sütun C' },
   SAYI_OLMAYAN_DEGER: { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'Maaş', satirlar: [6] },
   EKSIK_NEDENIYLE_DISARIDA: { kod: 'EKSIK_NEDENIYLE_DISARIDA', sayi: 4 },
-  TABAKA_BIRLESTIRILDI: { kod: 'TABAKA_BIRLESTIRILDI', ozgun: ['Kars', 'Muş'], hedef: 'Küçük tabakalar' },
+  TABAKA_BIRLESTIRILDI: { kod: 'TABAKA_BIRLESTIRILDI', ozgun: ['Kars', 'Muş'], hedef: 'Az kişili seçenekler' },
   TABAKALAMA_KAPALI: { kod: 'TABAKALAMA_KAPALI' },
   OLCUT_YOK: { kod: 'OLCUT_YOK' },
   RANK_DUSUK: { kod: 'RANK_DUSUK', k_etkin_denge: 5, r_denge: 4 },
@@ -221,36 +221,36 @@ test('düzeltilen uyarı metinleri', () => {
 });
 
 // Çekirdeğin hedef etiketleri (crates/core/src/strata.rs): havuz kendi tabakası olursa
-// "Küçük tabakalar"; havuz en küçük normal tabakaya katılırsa "Küçük tabakalar + <etiket>" ve
+// "Az kişili seçenekler"; havuz en küçük normal tabakaya katılırsa "Az kişili seçenekler + <etiket>" ve
 // `ozgun` sonunda o normal tabakanın etiketi; çökmede "Tüm katılımcılar". Çok sütunlu etiketler " × ".
 const BIRLESTIRME_ORNEKLERI: { ozgun: string[]; hedef: string; normal: string | null; beklenen: string }[] = [
   {
     ozgun: ['Bursa', 'Trabzon'],
-    hedef: 'Küçük tabakalar',
+    hedef: 'Az kişili seçenekler',
     normal: null,
-    beklenen: '“Bursa” ve “Trabzon” seçeneklerinde az kişi olduğu için bu seçenekler birlikte eşit dağıtıldı.',
+    beklenen: '“Bursa” ve “Trabzon” seçeneklerinde az kişi olduğu için bu seçenekler “Az kişili seçenekler” adıyla birlikte eşit dağıtıldı.',
   },
   {
     ozgun: ['Bursa'],
-    hedef: 'Küçük tabakalar',
+    hedef: 'Az kişili seçenekler',
     normal: null,
-    beklenen: '“Bursa” seçeneğinde az kişi olduğu için bu seçenek ayrı olarak eşit dağıtıldı.',
+    beklenen: '“Bursa” seçeneğinde az kişi olduğu için bu seçenek “Az kişili seçenekler” adıyla ayrı olarak eşit dağıtıldı.',
   },
   {
     ozgun: ['Trabzon', 'İzmir'],
-    hedef: 'Küçük tabakalar + İzmir',
+    hedef: 'Az kişili seçenekler + İzmir',
     normal: 'İzmir',
     beklenen: '“Trabzon” seçeneğinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.',
   },
   {
     ozgun: ['Bursa', 'Rize', 'Trabzon', 'İzmir'],
-    hedef: 'Küçük tabakalar + İzmir',
+    hedef: 'Az kişili seçenekler + İzmir',
     normal: 'İzmir',
     beklenen: '“Bursa”, “Rize” ve “Trabzon” seçeneklerinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.',
   },
   {
     ozgun: ['Bursa × Erkek', 'Bursa × Kadın', 'İzmir × Kadın'],
-    hedef: 'Küçük tabakalar + İzmir × Kadın',
+    hedef: 'Az kişili seçenekler + İzmir × Kadın',
     normal: 'İzmir × Kadın',
     beklenen:
       '“Bursa × Erkek” ve “Bursa × Kadın” seçeneklerinde az kişi olduğu için “İzmir × Kadın” ile birlikte eşit dağıtıldı.',

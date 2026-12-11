@@ -105,7 +105,7 @@ Sonuç değişkeninin denge değişkenleriyle açıklanan varyans oranı R² ise
 
 Bir ya da birkaç kategorik sütun tabaka olarak seçilebilir. Seçilen tabaka sütunlarının her birleşimi bir tabakadır (örneğin "Kadın × Ankara"). Her tabakada gruplar orantılı paylaştırılır. Equiset kontenjanları iki aşamada bulur; N toplam katılımcı, N_s tabaka s'deki katılımcı, m = n_T + n_C atanacak toplam kişi sayısıdır.
 
-1. **Küçük tabakaların birleştirilmesi.** N_s × min(n_T, n_C) / N < 1 olan tabakalar, yani küçük kola orantılı olarak bir kişi bile düşmeyecek tabakalar, tek bir "Küçük tabakalar" tabakasında birleşir. Bu tabaka da küçükse en küçük normal tabakayla birleşir. Sonunda tek tabaka kalırsa tabakalama devre dışı kalır ve uyarı verilir.
+1. **Küçük tabakaların birleştirilmesi.** N_s × min(n_T, n_C) / N < 1 olan tabakalar, yani küçük kola orantılı olarak bir kişi bile düşmeyecek tabakalar, tek bir "Az kişili seçenekler" tabakasında birleşir. Bu tabaka da küçükse en küçük normal tabakayla birleşir. Sonunda tek tabaka kalırsa tabakalama devre dışı kalır ve uyarı verilir.
 2. **Aşama 1, tabakaya düşen atanacak kişi sayısı.** m < N ise m_s, m × N_s / N oranından en büyük kalan yöntemiyle bulunur; m = N ise m_s = N_s.
 3. **Aşama 2, deney ve kontrol.** n_T,s, n_T × m_s / m oranından en büyük kalan yöntemiyle bulunur; n_C,s = m_s − n_T,s.
 4. Eşitlikler başlangıç sayısıyla rastgele bozulur. Bir tabakada kollardan biri 0 kalırsa o tabaka küçük sayılır ve 1. adıma dönülür.

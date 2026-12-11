@@ -179,7 +179,7 @@ test("TABAKALAMA_KAPALI → cokmus, birleştirme metni yok", () => {
   const c = yapilandirma([["İl", "stratum"]]);
   const r = rapor([oranli("İl", "Bursa", "Duzey", 0.3)]);
   const u: Uyari[] = [
-    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "Trabzon"], hedef: "Küçük tabakalar" },
+    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "Trabzon"], hedef: "Az kişili seçenekler" },
     { kod: "TABAKALAMA_KAPALI" },
   ];
   const d = bilgiDurumlari(r, c, u, ADLAR);
@@ -192,13 +192,13 @@ test("TABAKA_BIRLESTIRILDI → birleştirme metni", () => {
   const c = yapilandirma([["İl", "stratum"]]);
   const r = rapor([oranli("İl", "Bursa", "Duzey", 0)]);
   const u: Uyari[] = [
-    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "Trabzon", "Rize"], hedef: "Küçük tabakalar" },
+    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "Trabzon", "Rize"], hedef: "Az kişili seçenekler" },
   ];
   const d = bilgiDurumlari(r, c, u, ADLAR);
   assert.equal(d[0].tabaka, "etkin");
   assert.equal(
     d[0].birlestirme,
-    "“Bursa”, “Trabzon” ve “Rize” seçeneklerinde az kişi olduğu için bu seçenekler birlikte eşit dağıtıldı.",
+    "“Bursa”, “Trabzon” ve “Rize” seçeneklerinde az kişi olduğu için bu seçenekler “Az kişili seçenekler” adıyla birlikte eşit dağıtıldı.",
   );
 });
 
@@ -207,7 +207,7 @@ test("başka uyarılar birleştirme metnini etkilemez", () => {
   const r = rapor([oranli("İl", "Bursa", "Duzey", 0)]);
   const u: Uyari[] = [
     { kod: "SABIT_SUTUN", sutun: "Şube" },
-    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "İzmir"], hedef: "Küçük tabakalar + İzmir" },
+    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "İzmir"], hedef: "Az kişili seçenekler + İzmir" },
   ];
   assert.equal(
     bilgiDurumlari(r, c, u, ADLAR)[0].birlestirme,

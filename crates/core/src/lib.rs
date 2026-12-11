@@ -23,8 +23,8 @@ pub use balance::{
 };
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
 pub use config::{
-    AcceptanceProb, AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role,
-    VARSAYILAN_ETIKETLER,
+    AcceptanceProb, AllocationConfig, ColumnSpec, GRUP_ETIKETI_SINIRI, LevelMerge, MissingMethod,
+    OndalikAyirici, Role, VARSAYILAN_ETIKETLER,
 };
 pub use encode::{
     DUZEY_DIGER, DUZEY_EKSIK, EncodedColumn, EncodedMatrix, LevelTable, VariableEncoding,

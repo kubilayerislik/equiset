@@ -9,6 +9,8 @@ use crate::io::sonuc::GRUP_ATANMADI;
 
 /// Varsayılan grup etiketleri (deney, kontrol).
 pub const VARSAYILAN_ETIKETLER: (&str, &str) = ("Deney", "Kontrol");
+/// Bir grup etiketinin en çok UTF-16 birimi (Atama sayfasının her satırına yazılır).
+pub const GRUP_ETIKETI_SINIRI: usize = 255;
 
 /// Bir atama çalışmasının tüm yapılandırması.
 /// Bilinmeyen alan reddedilir; sonuç dosyasına bu yapının `serde_json` yazımı girer.
@@ -92,6 +94,17 @@ impl AllocationConfig {
         }
         if l_t == l_c {
             return gecersiz("Grup etiketleri aynı olamaz".to_string());
+        }
+        for (ad, etiket) in [
+            ("Deney", &self.group_labels.0),
+            ("Kontrol", &self.group_labels.1),
+        ] {
+            let birim = etiket.encode_utf16().count();
+            if birim > GRUP_ETIKETI_SINIRI {
+                return gecersiz(format!(
+                    "{ad} grubu etiketi çok uzun ({birim} karakter); en çok {GRUP_ETIKETI_SINIRI} karakter olabilir"
+                ));
+            }
         }
         if l_t == GRUP_ATANMADI || l_c == GRUP_ATANMADI {
             return gecersiz(format!(

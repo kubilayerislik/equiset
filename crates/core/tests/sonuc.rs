@@ -433,3 +433,79 @@ fn cok_uzun_uyari_kisaltilir_json_tam_kalir() {
     assert_eq!(u, r.uyarilar);
     assert!(j["atama_basliklari"].is_array() && j["degiskenler"].is_array());
 }
+
+#[test]
+fn cok_uzun_tabaka_etiketi_kisaltilir_json_tam_kalir() {
+    // İki tabaka sütunu, düzey adları 20.001 birim: birleşik etiket 40.005 birim olur.
+    let d = |on: char, son: char| format!("{}{son}", on.to_string().repeat(20_000));
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    for (c, h) in ["Kimlik", "Puan", "T1", "T2"].iter().enumerate() {
+        ws.write_string(0, c as u16, *h).unwrap();
+    }
+    for i in 0..40u32 {
+        let r = i + 1;
+        ws.write_number(r, 0, f64::from(r)).unwrap();
+        ws.write_number(r, 1, f64::from((i * 7) % 11)).unwrap();
+        ws.write_string(r, 2, d('x', if i % 2 == 0 { 'A' } else { 'B' }))
+            .unwrap();
+        ws.write_string(r, 3, d('y', if (i / 2) % 2 == 0 { 'C' } else { 'D' }))
+            .unwrap();
+    }
+    let bayt = wb.save_to_buffer().unwrap();
+    let c = yapilandirma(&bayt, "Sheet1", &[Id, Numeric, Stratum, Stratum], 4, 4, 5);
+    let r = calistir(&bayt, c);
+    assert!(r.plan.etkin);
+    assert!(
+        r.plan
+            .tabakalar
+            .iter()
+            .all(|t| t.etiket.encode_utf16().count() > 32_767)
+    );
+
+    let x = sonuc_yaz(&r).unwrap();
+    let ek = "(kısaltıldı; tam değer yapılandırma JSON'unda)";
+    // Atama: Tabaka sütunu (özgün 4 sütun + Satır no, Grup -> dizin 6).
+    let atama = satirlar(&x, SAYFA_ATAMA);
+    assert_eq!(metin(&atama[0][6]), "Tabaka");
+    let mut dolu = 0;
+    for s in &atama[1..] {
+        let t = metin(&s[6]);
+        if !t.is_empty() {
+            assert!(t.encode_utf16().count() <= 32_767);
+            assert!(t.ends_with(ek), "kısaltma soneki yok");
+            dolu += 1;
+        }
+    }
+    assert_eq!(dolu, 40);
+    // Parametreler: tabaka bloğu etiketleri kısaltılmış.
+    for s in satirlar(&x, SAYFA_PARAMETRELER) {
+        for h in &s {
+            if let Data::String(t) = h {
+                assert!(t.encode_utf16().count() <= 32_767);
+            }
+        }
+    }
+    // Yapılandırma JSON'u tam etiketleri taşır.
+    let parcalar: Vec<String> = bloklar(&x)
+        .last()
+        .unwrap()
+        .iter()
+        .map(|s| metin(&s[2]))
+        .collect();
+    let j: serde_json::Value = serde_json::from_str(&parcalar.concat()).unwrap();
+    let etiketler: Vec<String> = j["plan"]["tabakalar"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["etiket"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        etiketler,
+        r.plan
+            .tabakalar
+            .iter()
+            .map(|t| t.etiket.clone())
+            .collect::<Vec<_>>()
+    );
+}

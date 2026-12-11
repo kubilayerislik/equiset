@@ -3,7 +3,7 @@
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
 use equiset_core::{
     AcceptanceProb, AllocationConfig, Allocator, ColumnSpec, CoreError, EXCEL_HUCRE_SINIRI,
-    LevelMerge, MissingMethod, analyze_sheet, parse_sheet,
+    GRUP_ETIKETI_SINIRI, LevelMerge, MissingMethod, analyze_sheet, parse_sheet,
 };
 use rust_xlsxwriter::{Formula, Workbook};
 
@@ -85,6 +85,39 @@ fn ayni_iki_etiket_reddedilir() {
     let mut c = yapilandirma();
     c.group_labels = ("A".into(), "A".into());
     gecersiz_mi(&kurulum_hatasi(KUCUK, c));
+}
+
+#[test]
+fn bos_etiket_reddedilir() {
+    for etiketler in [("", "Kontrol"), ("Deney", "   ")] {
+        let mut c = yapilandirma();
+        c.group_labels = (etiketler.0.into(), etiketler.1.into());
+        gecersiz_mi(&kurulum_hatasi(KUCUK, c));
+    }
+}
+
+#[test]
+fn uzun_grup_etiketi_reddedilir() {
+    assert_eq!(GRUP_ETIKETI_SINIRI, 255);
+    // Sınırda: 255 birim (127 vekil çift + 1 BMP karakteri = 255 birim) geçerli.
+    let mut c = yapilandirma();
+    c.group_labels = ("a".repeat(255), format!("{}b", "😀".repeat(127)));
+    assert!(Allocator::new(KUCUK, c).is_ok());
+    // 256 birim: deney ya da kontrol etiketi.
+    for etiketler in [
+        ("a".repeat(256), "Kontrol".to_string()),
+        ("Deney".to_string(), "😀".repeat(128)),
+    ] {
+        let mut c = yapilandirma();
+        c.group_labels = etiketler;
+        let e = kurulum_hatasi(KUCUK, c);
+        gecersiz_mi(&e);
+        assert!(e.ayrinti().contains("255"), "{}", e.ayrinti());
+    }
+    // Dosya okunmadan önce denetlenir.
+    let mut c = yapilandirma();
+    c.group_labels = ("a".repeat(256), "Kontrol".into());
+    gecersiz_mi(&kurulum_hatasi(b"bozuk", c));
 }
 
 #[test]
@@ -239,6 +272,34 @@ fn uzun_hucre_atamayi_baslatmaz() {
     c.n_t = 1;
     c.n_c = 1;
     assert_eq!(kurulum_hatasi(&b, c).kod(), "HUCRE_COK_UZUN");
+}
+
+/// İki sütunun başlığı da aynı `baslik` (önbellekli formül sonucu); üç veri satırı.
+fn ayni_basliklar(baslik: &str) -> Vec<u8> {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.set_name("S").unwrap();
+    for c in 0..2 {
+        ws.write_formula(0, c, Formula::new("=\"x\"").set_result(baslik))
+            .unwrap();
+    }
+    for r in 1..4 {
+        ws.write_string(r, 0, format!("k{r}")).unwrap();
+        ws.write_string(r, 1, "x").unwrap();
+    }
+    wb.save_to_buffer().unwrap()
+}
+
+#[test]
+fn yinelenen_baslik_soneki_siniri_asarsa_durur() {
+    // Ham başlık sınırda (32.767); ikinci sütunun adı " (2)" ile 32.771 birime çıkar.
+    let b = ayni_basliklar(&"é".repeat(32_767));
+    uzun_mu(parse_sheet(&b, "S", 1), 1, 1, 32_771);
+    uzun_mu(analyze_sheet(&b, "S", 1), 1, 1, 32_771);
+    // Sonekle sınıra tam oturan başlık geçerlidir.
+    let b = ayni_basliklar(&"é".repeat(32_763));
+    let p = parse_sheet(&b, "S", 1).unwrap();
+    assert_eq!(p.headers[1].encode_utf16().count(), 32_767);
 }
 
 #[test]

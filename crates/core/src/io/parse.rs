@@ -236,6 +236,12 @@ pub fn parse_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<ParsedS
                 }
                 n += 1;
             };
+            // Sonek, sınırdaki bir başlığı Excel sınırının üstüne taşıyabilir.
+            uzunluk_denetle(
+                &Cell::String(yeni_ad.clone()),
+                header_row,
+                baslangic.1 + i as u32,
+            )?;
             uyarilar.push(Uyari::YinelenenBaslik {
                 baslik: ad,
                 yeni_ad: yeni_ad.clone(),

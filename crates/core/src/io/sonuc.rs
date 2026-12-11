@@ -172,8 +172,8 @@ pub(crate) fn atama_sayfasi_yaz(
         ws.write_string(r, sutun_u16(n + 1)?, grup)
             .map_err(yazilamadi)?;
         if let Some(t) = tab {
-            ws.write_string(r, sutun_u16(n + 2)?, t)
-                .map_err(yazilamadi)?;
+            // Tabaka etiketi düzey adlarının birleşimidir; Excel sınırını aşabilir.
+            ws.write_kisa(r, sutun_u16(n + 2)?, t).map_err(yazilamadi)?;
         }
         if let Some(x) = neden {
             ws.write_string(r, sutun_u16(n + 3)?, x)

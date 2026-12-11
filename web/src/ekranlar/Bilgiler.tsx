@@ -1,0 +1,447 @@
+// Bilgiler ekranı (tasarım §5.2, §6.3): kişileri tanıtan sütun, dengelenecek bilgilerin seçimi,
+// tür, tabaka, ondalık ayırıcı sorusu, "Diğer" birleştirmesi, şablon eşleştirmesi ve kimlik sorusu.
+import { useState, type KeyboardEvent } from 'react';
+import type { EkranOzellikleri } from '../App';
+import { hataGosterimi, uyariMetni, veListesi } from '../hatalar';
+import { devamNedeni, type BilgiAyari, type Durum, type Eylem } from '../model/durum';
+import { baslikSoruEki, ondalikSorusu, sayiOkunusu } from '../model/sayi-okunusu';
+import { digerBirlestirmeleri } from '../model/yapilandirma';
+import type { ColumnSchema } from '../tipler/cekirdek/ColumnSchema';
+import type { OndalikAyirici } from '../tipler/cekirdek/OndalikAyirici';
+import type { Uyari } from '../tipler/cekirdek/Uyari';
+import { Anahtar } from '../ui/Anahtar';
+import { AltCubuk } from '../ui/AltCubuk';
+import { HataKutusu } from '../ui/HataKutusu';
+
+type Gonder = (e: Eylem) => void;
+
+const BAG = 'cursor-pointer border-0 bg-transparent p-0 text-link hover:underline';
+const IKINCIL_DUGME = 'rounded-full bg-surface-2 px-3.5 py-1.5 text-sm font-medium text-ink';
+const BILGI_KUTUSU = 'rounded-[10px] bg-info-bg px-3 py-2 text-sm text-info';
+
+/** Seçenek düğmesi (ayırıcı ve kimlik soruları); seçili olan `aria-pressed`. */
+function secenekSinifi(secili: boolean): string {
+  return [
+    'rounded-xl border px-3.5 py-2 text-[15px]',
+    secili ? 'border-accent bg-info-bg font-semibold text-info' : 'border-line-strong bg-surface text-ink',
+  ].join(' ');
+}
+
+/** Sütuna bağlı uyarının sütun adı (yalnız `sutun` metni taşıyan uyarılar). */
+function uyariSutunu(u: Uyari): string | null {
+  return 'sutun' in u && typeof u.sutun === 'string' ? u.sutun : null;
+}
+
+function Rozet({ durum }: { durum: BilgiAyari['durum'] }) {
+  if (durum === 'normal') return null;
+  return (
+    <span data-testid="rozet" className="ml-1.5 inline-block rounded-full bg-info-bg px-2 py-0.5 align-[1px] text-xs font-normal text-info">
+      {durum === 'yeni' ? 'Yeni' : 'Gözden geçirin'}
+    </span>
+  );
+}
+
+type Secenek = { ayirici: OndalikAyirici; metin: string };
+
+/**
+ * Belirsiz ayırıcı sorusu ve iki seçenek. Metin ve düğmeler örneğin iki okunuşudur; okunuş
+ * üretilemezse (beklenmeyen örnek) genel soru ve "Nokta"/"Virgül" düğmeleri.
+ */
+function ayiriciSorusu(baslik: string, ornek: string | undefined): { metin: string; secenekler: Secenek[] } {
+  if (ornek !== undefined) {
+    try {
+      const metin = ondalikSorusu(baslik, ornek);
+      const noktali = ornek.includes('.');
+      const binlik = sayiOkunusu(ornek, noktali ? 'virgul' : 'nokta');
+      const ondalik = sayiOkunusu(ornek, noktali ? 'nokta' : 'virgul');
+      if (binlik && ondalik)
+        return {
+          metin,
+          secenekler: [
+            { ayirici: noktali ? 'virgul' : 'nokta', metin: binlik.okunus },
+            { ayirici: noktali ? 'nokta' : 'virgul', metin: ondalik.okunus },
+          ],
+        };
+    } catch {
+      // Aşağıdaki genel soruya düşülür.
+    }
+  }
+  return {
+    metin:
+      ornek !== undefined
+        ? `${baslik} sütununda ${ornek} yazıyor. Ondalık ayırıcı hangisi?`
+        : `${baslik} sütunundaki sayılarda ondalık ayırıcı hangisi?`,
+    secenekler: [
+      { ayirici: 'nokta', metin: 'Nokta' },
+      { ayirici: 'virgul', metin: 'Virgül' },
+    ],
+  };
+}
+
+function AyiriciSorusu({ b, ornek, gonder }: { b: BilgiAyari; ornek: string | undefined; gonder: Gonder }) {
+  const { metin, secenekler } = ayiriciSorusu(b.baslik, ornek);
+  return (
+    <div data-testid="ayirici-sorusu" className="rounded-[14px] bg-warning-bg px-4 py-3.5 text-[15px] text-warning">
+      <p className="m-0">{metin}</p>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        {secenekler.map((s) => (
+          <button
+            key={s.ayirici}
+            type="button"
+            aria-pressed={b.ayirici === s.ayirici}
+            className={secenekSinifi(b.ayirici === s.ayirici)}
+            onClick={() => gonder({ tur: 'ayiriciSec', index: b.index, ayirici: s.ayirici })}
+          >
+            {s.metin}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DigerOnerisi({ durum, b, gonder }: { durum: Durum; b: BilgiAyari; gonder: Gonder }) {
+  const birlestirmeler = digerBirlestirmeleri(durum, b.index);
+  if (birlestirmeler.length === 0) return null;
+  const cumleler = birlestirmeler.map((m) => {
+    const ozet = `Az görülen ${m.from.length} seçenek (${m.from.join(', ')})`;
+    return b.digerBirlestir ? `${ozet} “${m.to}” adıyla birlikte ele alınacak.` : `${ozet} ayrı tutulacak.`;
+  });
+  return (
+    <p data-testid="diger-onerisi" className="m-0 text-sm text-ink-2">
+      {cumleler.join(' ')}
+      {' · '}
+      <button
+        type="button"
+        className={`${BAG} text-sm`}
+        onClick={() => gonder({ tur: 'digerDegistir', index: b.index, birlestir: !b.digerBirlestir })}
+      >
+        {b.digerBirlestir ? 'Ayrı tut' : 'Birleştir'}
+      </button>
+    </p>
+  );
+}
+
+function BilgiSatiri({
+  durum,
+  b,
+  sutun,
+  uyarilar,
+  gonder,
+}: {
+  durum: Durum;
+  b: BilgiAyari;
+  sutun: ColumnSchema | undefined;
+  uyarilar: Uyari[];
+  gonder: Gonder;
+}) {
+  const kategorik = b.rol === 'categorical';
+  // Kimlik sorusundaki iki sütun soruyla onaylanır; o sürede ayrıca onay istenmez.
+  const soru = durum.kimlikSorusu;
+  const onayBekliyor = !b.onaylandi && !(soru && (b.index === soru.sablondakiIndex || b.index === soru.yeniIndex));
+  const sayisalAcik = b.acik && b.rol === 'numeric';
+  const ondalik = sutun?.ondalik;
+  const belirsiz = typeof ondalik === 'object' && 'Belirsiz' in ondalik ? ondalik.Belirsiz : null;
+  const celiski = typeof ondalik === 'object' && 'Celiski' in ondalik ? ondalik.Celiski : null;
+  const tur = kategorik ? `${sutun?.distinct ?? 0} seçenek` : 'Sayı';
+  const diger = digerBirlestirmeleri(durum, b.index).length > 0;
+  // "Diğer" önerisi varken aynı seçenekleri anan nadir düzey uyarısı yinelenmez.
+  const gosterilenUyarilar = uyarilar.filter((u) => !(diger && u.kod === 'NADIR_DUZEY'));
+
+  const altlar = [
+    sayisalAcik && belirsiz && <AyiriciSorusu key="ayirici" b={b} ornek={belirsiz.ornekler[0]} gonder={gonder} />,
+    sayisalAcik && celiski && (
+      <HataKutusu
+        key="celiski"
+        tur="hata"
+        {...hataGosterimi(
+          'ONDALIK_AYIRICI_CELISKI',
+          `sütun: ${b.baslik}; nokta örnekleri: ${celiski.nokta.join(', ')}; virgül örnekleri: ${celiski.virgul.join(', ')}`,
+        )}
+      />
+    ),
+    b.acik && kategorik && <DigerOnerisi key="diger" durum={durum} b={b} gonder={gonder} />,
+    ...gosterilenUyarilar.map((u, i) => (
+      <p key={`uyari-${i}`} data-testid="sutun-uyarisi" className={`m-0 ${BILGI_KUTUSU}`}>
+        {uyariMetni(u)}
+      </p>
+    )),
+  ].filter(Boolean);
+
+  return (
+    <div
+      data-testid="bilgi-satiri"
+      data-baslik={b.baslik}
+      className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 border-b border-line py-3.5"
+    >
+      <div className="min-w-0 flex-1">
+        <div className="font-medium break-words">
+          {b.baslik}
+          {onayBekliyor && <Rozet durum={b.durum} />}
+        </div>
+        <div className="text-sm text-ink-2">
+          {tur}
+          {' · '}
+          <button
+            type="button"
+            aria-label={`${b.baslik} türünü değiştir`}
+            className={`${BAG} text-sm`}
+            onClick={() => gonder({ tur: 'rolDegistir', index: b.index, rol: kategorik ? 'numeric' : 'categorical' })}
+          >
+            türü değiştir
+          </button>
+          {kategorik && b.acik && (
+            <>
+              <br />
+              <label className="mt-1 inline-flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  className="accent-accent"
+                  checked={b.tabaka}
+                  onChange={(e) => gonder({ tur: 'tabakaDegistir', index: b.index, tabaka: e.currentTarget.checked })}
+                />
+                Her seçeneği gruplara birebir eşit dağıt
+              </label>
+            </>
+          )}
+        </div>
+      </div>
+      {onayBekliyor && (
+        <button
+          type="button"
+          aria-label={`Onayla: ${b.baslik}`}
+          className={IKINCIL_DUGME}
+          onClick={() => gonder({ tur: 'yeniOnayla', index: b.index })}
+        >
+          Onayla
+        </button>
+      )}
+      <Anahtar
+        acik={b.acik}
+        etiket={`${b.baslik} dengelensin`}
+        onDegis={(acik) => gonder({ tur: acik ? 'bilgiAc' : 'bilgiKapa', index: b.index })}
+      />
+      {altlar.length > 0 && <div className="flex basis-full flex-col gap-2">{altlar}</div>}
+    </div>
+  );
+}
+
+/** Şablon eşleşmesinin özeti: yeni bilgi sayısı, dosyada olmayanlar, bulunamayan düzeyler. */
+function SablonBandi({ durum }: { durum: Durum }) {
+  const e = durum.sablon?.eslesme;
+  if (!e) return null;
+  const yeni = e.sutunlar.filter((s) => s.durum !== 'eslesen').length;
+  return (
+    <div data-testid="sablon-bandi" className="mb-3.5 rounded-[14px] bg-info-bg px-4 py-3 text-[15px] text-info">
+      Önceki ayarlar uygulandı.
+      {yeni > 0 && (
+        <>
+          {' '}
+          Bu dosyada <b>{yeni} yeni bilgi</b> var; gözden geçirip onaylayın.
+        </>
+      )}
+      {e.dosyada_olmayan.length > 0 && ` ${veListesi(e.dosyada_olmayan)} bu dosyada yok, atlandı.`}
+      {e.bulunamayan_duzeyler
+        .filter((d) => d.duzeyler.length > 0)
+        .map((d) => ` ${d.sutun}: ${veListesi(d.duzeyler)} bu dosyada yok.`)
+        .join('')}
+    </div>
+  );
+}
+
+/** Şablonla dosyanın farklı kimlik önerdiği durumda tek düz soru ve iki düğme. */
+function KimlikSorusu({ durum, gonder }: { durum: Durum; gonder: Gonder }) {
+  const s = durum.kimlikSorusu;
+  if (!s) return null;
+  return (
+    <div data-testid="kimlik-sorusu" className="mb-3.5 rounded-[14px] bg-warning-bg px-4 py-3.5 text-[15px] text-warning">
+      <p className="m-0">
+        Kişileri tanıtan sütun hangisi: “{s.sablondaki}” {baslikSoruEki(s.sablondaki)}, “{s.yeni}”{' '}
+        {baslikSoruEki(s.yeni)}?
+      </p>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        {[
+          { ad: s.sablondaki, index: s.sablondakiIndex },
+          { ad: s.yeni, index: s.yeniIndex },
+        ].map((c) => (
+          <button
+            key={c.index}
+            type="button"
+            className={secenekSinifi(false)}
+            onClick={() => gonder({ tur: 'kimlikSec', index: c.index })}
+          >
+            {c.ad}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const YOK = '';
+
+/** Üst satırın sol yanı: kişileri tanıtan sütun, değiştirme listesi ve (gerekirse) onayı. */
+function KimlikSatiri({ durum, gonder, uyarilar }: { durum: Durum; gonder: Gonder; uyarilar: Uyari[] }) {
+  const [secimAcik, setSecimAcik] = useState(false);
+  const kimlik = durum.bilgiler.find((b) => b.index === durum.kimlik) ?? null;
+
+  function secildi(deger: string) {
+    setSecimAcik(false);
+    gonder({ tur: 'kimlikSec', index: deger === YOK ? null : Number(deger) });
+  }
+
+  function tus(e: KeyboardEvent<HTMLSelectElement>) {
+    if (e.key === 'Escape') setSecimAcik(false);
+  }
+
+  let metin = null;
+  if (!durum.kimlikSorusu) {
+    metin = kimlik ? (
+      <>
+        Kişileri tanıtan sütun: <b className="font-semibold break-words text-ink">{kimlik.baslik}</b>
+        {!kimlik.onaylandi && <Rozet durum={kimlik.durum} />}
+        {' · '}
+        <button
+          type="button"
+          aria-label="Kişileri tanıtan sütunu değiştir"
+          className={`${BAG} text-sm`}
+          onClick={() => setSecimAcik((a) => !a)}
+        >
+          değiştir
+        </button>
+        {!kimlik.onaylandi && (
+          <>
+            {' '}
+            <button
+              type="button"
+              aria-label={`Onayla: ${kimlik.baslik}`}
+              className={`${IKINCIL_DUGME} ml-1`}
+              onClick={() => gonder({ tur: 'yeniOnayla', index: kimlik.index })}
+            >
+              Onayla
+            </button>
+          </>
+        )}
+      </>
+    ) : (
+      <>
+        Kişileri tanıtan bir sütun bulunamadı; kişiler Excel satır numarasıyla tanınacak.
+        {' · '}
+        <button
+          type="button"
+          aria-label="Kişileri tanıtan sütunu seç"
+          className={`${BAG} text-sm`}
+          onClick={() => setSecimAcik((a) => !a)}
+        >
+          seç
+        </button>
+      </>
+    );
+  }
+
+  return (
+    <div data-testid="kimlik-satiri" className="min-w-0 flex-1 text-sm text-ink-2">
+      {metin}
+      {secimAcik && !durum.kimlikSorusu && (
+        <div className="mt-1.5">
+          <select
+            data-testid="kimlik-secimi"
+            aria-label="Kişileri tanıtan sütun"
+            autoFocus
+            value={durum.kimlik === null ? YOK : String(durum.kimlik)}
+            onChange={(e) => secildi(e.currentTarget.value)}
+            onKeyDown={tus}
+            className="max-w-full rounded-lg border border-line-strong bg-surface px-2 py-1 text-ink"
+          >
+            <option value={YOK}>Yok (Excel satır numarası)</option>
+            {durum.bilgiler.map((b) => (
+              <option key={b.index} value={String(b.index)}>
+                {b.baslik}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {kimlik &&
+        uyarilar.map((u, i) => (
+          <p key={i} data-testid="sutun-uyarisi" className={`m-0 mt-1.5 ${BILGI_KUTUSU}`}>
+            {uyariMetni(u)}
+          </p>
+        ))}
+    </div>
+  );
+}
+
+export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
+  const sema = durum.dosya?.sema;
+  const liste = durum.bilgiler.filter((b) => b.index !== durum.kimlik);
+  const acikSayisi = liste.filter((b) => b.acik).length;
+  const hepsiAcik = liste.length > 0 && acikSayisi === liste.length;
+  const tumuMetni = hepsiAcik
+    ? 'Tümü açık'
+    : acikSayisi === 0
+      ? 'Tümü kapalı'
+      : `${acikSayisi} / ${liste.length} açık`;
+
+  // Uyarılar sütunlarına dağıtılır; sütunsuz (ya da listede olmayan sütunu anan) uyarılar üstte.
+  const sutunUyarilari = new Map<string, Uyari[]>();
+  const genel: Uyari[] = [];
+  const basliklar = new Set(durum.bilgiler.map((b) => b.baslik));
+  for (const u of sema?.warnings ?? []) {
+    const s = uyariSutunu(u);
+    if (s !== null && basliklar.has(s)) sutunUyarilari.set(s, [...(sutunUyarilari.get(s) ?? []), u]);
+    else genel.push(u);
+  }
+  const kimlikBasligi = durum.bilgiler.find((b) => b.index === durum.kimlik)?.baslik;
+
+  return (
+    <>
+      <h1 className="mb-2 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-bold tracking-[-0.02em]">
+        Hangi bilgiler dengelensin?
+      </h1>
+      <p className="mb-7 text-[17px] text-ink-2">Açık olan bilgiler iki grupta benzer olacak şekilde dağıtılır.</p>
+      <SablonBandi durum={durum} />
+      {genel.length > 0 && (
+        <div data-testid="genel-uyarilar" className="mb-3.5 rounded-[14px] bg-info-bg px-4 py-3 text-[15px] text-info">
+          {genel.map((u, i) => (
+            <p key={i} className="m-0">
+              {uyariMetni(u)}
+            </p>
+          ))}
+        </div>
+      )}
+      <div className="rounded-[18px] bg-surface px-[22px] py-5">
+        <KimlikSorusu durum={durum} gonder={gonder} />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2.5">
+          <KimlikSatiri
+            durum={durum}
+            gonder={gonder}
+            uyarilar={kimlikBasligi !== undefined ? (sutunUyarilari.get(kimlikBasligi) ?? []) : []}
+          />
+          <div className="flex items-center gap-2.5 text-[15px]">
+            <span data-testid="tumu-durumu">{tumuMetni}</span>
+            <Anahtar
+              acik={hepsiAcik}
+              etiket="Tüm bilgileri aç ya da kapat"
+              disabled={liste.length === 0}
+              onDegis={() => gonder({ tur: 'tumunuAcKapa' })}
+            />
+          </div>
+        </div>
+        <div data-testid="bilgi-listesi" className="grid grid-cols-1 items-start gap-x-8 min-[900px]:grid-cols-2">
+          {liste.map((b) => (
+            <BilgiSatiri
+              key={b.index}
+              durum={durum}
+              b={b}
+              sutun={sema?.columns.find((c) => c.index === b.index)}
+              uyarilar={sutunUyarilari.get(b.baslik) ?? []}
+              gonder={gonder}
+            />
+          ))}
+        </div>
+      </div>
+      <AltCubuk geri={geri} devamMetni="Devam" devamNedeni={devamNedeni(durum, 2)} onDevam={() => git(3)} />
+    </>
+  );
+}

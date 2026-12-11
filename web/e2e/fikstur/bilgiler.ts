@@ -1,0 +1,35 @@
+// Bilgiler ekranı testlerinin bellekte üretilen sentetik girdileri.
+import { xlsxDosyasi, type Hucre } from '../xlsx-uret.ts';
+
+const kimlik = (i: number) => `K${String(i + 1).padStart(3, '0')}`;
+const CINSIYET = ['Kadın', 'Erkek'];
+
+/** `Maaş`: "12.500" gibi belirsiz yazımlar; `Puan`: hem "3,5" hem "1.5" (çelişki). */
+export function belirsizDosya() {
+  const satirlar: Hucre[][] = [['Kimlik', 'Maaş', 'Puan', 'Cinsiyet']];
+  for (let i = 0; i < 20; i++) {
+    const maas = `${12 + i}.${String((500 + i * 37) % 1000).padStart(3, '0')}`;
+    const puan = i % 2 === 0 ? `${i},5` : `${i}.5`;
+    satirlar.push([kimlik(i), maas, puan, CINSIYET[i % 2]!]);
+  }
+  return xlsxDosyasi('belirsiz-ayirici.xlsx', satirlar);
+}
+
+/**
+ * v0.1.0 fikstürünün (kimlik `Kimlik`) şablonuyla kullanılan dosya: ilk sütun `Öğrenci No`
+ * kimlik önerilir. `kimlikKalsin` ise `Kimlik` sütunu da vardır (çakışma sorusu), değilse
+ * yalnız yeniden adlandırılmış kimlik vardır.
+ */
+export function kimlikDosyasi(kimlikKalsin: boolean) {
+  const baslik: Hucre[] = kimlikKalsin
+    ? ['Öğrenci No', 'Kimlik', 'Yaş', 'Cinsiyet']
+    : ['Öğrenci No', 'Yaş', 'Cinsiyet'];
+  const satirlar: Hucre[][] = [baslik];
+  for (let i = 0; i < 25; i++) {
+    const yas = 18 + ((i * 7) % 40);
+    satirlar.push(
+      kimlikKalsin ? [1001 + i, kimlik(i), yas, CINSIYET[i % 2]!] : [1001 + i, yas, CINSIYET[i % 2]!],
+    );
+  }
+  return xlsxDosyasi(kimlikKalsin ? 'kimlik-iki.xlsx' : 'kimlik-yeni-ad.xlsx', satirlar);
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
 import { DenemeEkrani } from './deneme/DenemeEkrani';
+import { Bilgiler } from './ekranlar/Bilgiler';
 import { Dosya } from './ekranlar/Dosya';
 import { hataGosterimi } from './hatalar';
 import { baslangicDurumu, devamNedeni, indirge, izinliEnIleri, type Adim, type Durum, type Eylem } from './model/durum';
@@ -65,7 +66,7 @@ const DEVAM_METINLERI: Record<Adim, string> = {
   5: 'Devam',
 };
 
-/** Yer tutucu ekran (Task 9–11 gerçek ekranlarla değiştirir). */
+/** Yer tutucu ekran (Task 10–11 gerçek ekranlarla değiştirir). */
 function YerTutucu({ adim, ozellikler }: { adim: Adim; ozellikler: EkranOzellikleri }) {
   const { durum, git, geri } = ozellikler;
   return (
@@ -162,7 +163,13 @@ function Uygulama() {
 
   return (
     <Kabuk adim={adim} ust={ust}>
-      {adim === 1 ? <Dosya {...ozellikler} /> : <YerTutucu adim={adim} ozellikler={ozellikler} />}
+      {adim === 1 ? (
+        <Dosya {...ozellikler} />
+      ) : adim === 2 ? (
+        <Bilgiler {...ozellikler} />
+      ) : (
+        <YerTutucu adim={adim} ozellikler={ozellikler} />
+      )}
     </Kabuk>
   );
 }

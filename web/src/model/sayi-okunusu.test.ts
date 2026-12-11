@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sayiOkunusu, ondalikSorusu, soruEki } from "./sayi-okunusu.ts";
+import { baslikSoruEki, sayiOkunusu, ondalikSorusu, soruEki } from "./sayi-okunusu.ts";
 
 test('12.500: binlik → "12 bin 500" ek "mü"; ondalık → "12,5" ek "mi"', () => {
   assert.deepEqual(sayiOkunusu("12.500", "virgul"), {
@@ -98,4 +98,22 @@ test("soruEki", () => {
   assert.equal(soruEki("İş"), "mi");
   assert.equal(soruEki(""), "mi");
   assert.equal(soruEki("123"), "mi");
+});
+
+test("baslikSoruEki: NFC, sondaki sayı okunuşuyla, ayraçlar atlanır", () => {
+  assert.equal(baslikSoruEki("Kimlik"), "mi");
+  assert.equal(baslikSoruEki("Öğrenci No"), "mu");
+  // Ayrışık (NFD) "Öğrenci Nö" gibi: ö birleşik yazılmazsa da ünlü uyumu bozulmaz.
+  assert.equal(baslikSoruEki("Ögrenci Kodu Nö".normalize("NFD")), "mü");
+  assert.equal(baslikSoruEki("Okul".normalize("NFD")), "mu");
+  // Sondaki sayı okunuşuna göre: 2 → iki (mi), 6 → altı (mı), 10 → on (mu), 3 → üç (mü).
+  assert.equal(baslikSoruEki("Kod 2"), "mi");
+  assert.equal(baslikSoruEki("Sınav 6"), "mı");
+  assert.equal(baslikSoruEki("Ölçüm 10"), "mu");
+  assert.equal(baslikSoruEki("Kimlik (3)"), "mü");
+  assert.equal(baslikSoruEki("No 007"), "mi");
+  assert.equal(baslikSoruEki("Puan [40]"), "mı");
+  assert.equal(baslikSoruEki("Yaş (yıl)"), "mı");
+  assert.equal(baslikSoruEki("1000"), "mi");
+  assert.equal(baslikSoruEki(""), "mi");
 });

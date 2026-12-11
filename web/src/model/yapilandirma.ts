@@ -14,13 +14,20 @@ function rol(d: Durum, b: BilgiAyari): Role {
   return b.rol;
 }
 
+/**
+ * "Diğer" birleştirilince uygulanacak birleştirmeler: şablondakiler, yoksa (kullanıcı "Diğer"i
+ * yeniden açtıysa) dosyanın önerisi. Öneri yoksa boş.
+ */
+export function digerBirlestirmeleri(d: Durum, index: number): LevelMerge[] {
+  const sablondaki = d.sablon?.eslesme?.sutunlar.find((s) => s.index === index);
+  if (sablondaki && sablondaki.birlestirmeler.length > 0) return sablondaki.birlestirmeler;
+  const oneri = d.dosya?.sema.columns.find((c) => c.index === index)?.rare_merge;
+  return oneri ? [oneri] : [];
+}
+
 function birlestirmeler(d: Durum, b: BilgiAyari, r: Role): LevelMerge[] {
   if (!b.digerBirlestir || (r !== "categorical" && r !== "stratum")) return [];
-  const sablondaki = d.sablon?.eslesme?.sutunlar.find((s) => s.index === b.index);
-  // Şablonda birleştirme yoksa (kullanıcı "Diğer"i yeniden açtıysa) dosyanın önerisine düşülür.
-  if (sablondaki && sablondaki.birlestirmeler.length > 0) return sablondaki.birlestirmeler;
-  const oneri = d.dosya?.sema.columns.find((c) => c.index === b.index)?.rare_merge;
-  return oneri ? [oneri] : [];
+  return digerBirlestirmeleri(d, b.index);
 }
 
 /** Sayfanın bütün sütunları, sayfa sırasıyla. */

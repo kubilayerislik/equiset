@@ -132,7 +132,7 @@ function satirListesi(satirlar: number[], sinir = 10): string {
 }
 
 /** "“a”, “b” ve “c”" */
-function veListesi(ogeler: string[]): string {
+export function veListesi(ogeler: string[]): string {
   const t = ogeler.map(tirnak);
   return t.length <= 1 ? (t[0] ?? '') : `${t.slice(0, -1).join(', ')} ve ${t[t.length - 1]}`;
 }

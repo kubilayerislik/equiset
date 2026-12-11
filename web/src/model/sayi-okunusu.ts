@@ -135,3 +135,18 @@ export function ondalikSorusu(sutun: string, ornek: string): string {
     throw new RangeError(`belirsiz sayı değil: ${ornek}`);
   return `${sutun} sütununda ${ornek} yazıyor. Bu ${binlik.okunus} ${binlik.ek}, yoksa ${ondalik.okunus} ${ondalik.ek}?`;
 }
+
+/**
+ * Bir başlıktan sonra gelecek soru eki (ör. “Kimlik” mi, “Öğrenci No” mu). Başlık NFC'ye
+ * çevrilir, sondaki ayraç ve noktalama atlanır; son parça bir sayıysa ek, sayının okunuşunun
+ * son sözcüğüne göre seçilir ("Sınav 6" → altı → "mı").
+ */
+export function baslikSoruEki(baslik: string): string {
+  const temiz = baslik.normalize("NFC").replace(/[^\p{L}\p{N}]+$/u, "");
+  const son = temiz.split(/[^\p{L}\p{N}]+/u).pop() ?? "";
+  if (/^\d+$/.test(son)) {
+    const okunus = sayiOkunusu(son.replace(/^0+(?=\d)/, ""), "virgul");
+    if (okunus) return okunus.ek;
+  }
+  return soruEki(son === "" ? temiz : son);
+}

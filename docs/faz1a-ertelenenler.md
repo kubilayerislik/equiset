@@ -59,6 +59,11 @@ Kaynak: `faz2a` dalının bütün dal gözden geçirmesi (11 Aralık 2026). 2a'd
 | `created_at_unix_ms` aralık denetimi | `crates/core/src/config.rs` (`dogrula`), `io/sonuc.rs` (`sonuc_yaz`) | Aralık dışı bir değer, ayırma bittikten sonra `ExcelDateTime::from_timestamp` içinde `YAZILAMADI` verir. Arayüz `Date.now()` kullandığı için bugün ekrandan tetiklenemez; yapılandırma dosyadan yüklenmeye başlamadan önce `dogrula`da `GECERSIZ_YAPILANDIRMA` ile reddedilmeli. |
 | `.d.ts` parametre adları snake_case | `crates/wasm/src/lib.rs` → `web/src/generated/wasm-pkg/equiset_wasm.d.ts` | wasm-bindgen Rust parametre adlarını (`header_row` gibi) olduğu gibi yazar; yalnızca görünüm, davranış değil. |
 
+### Proje sahibinin kararları (11 Aralık 2026)
+
+- **Kurulum aşamasındaki iptal:** analiz ya da atayıcı kurulumu sürerken iptal edilirse Worker sonlandırılır ve ana sayfadaki base64'ten yeniden başlatılır (çekirdek dilimlenmez). Ekranda "Dosya hazırlanıyor" durumu ve bu aşamada da çalışan bir iptal düğmesi olur. Kurulumu hızlandırmak gerekirse önce süre ölçülür.
+- **Tanımsız olabilen sayısal değerler:** Rust'ta `Option<f64>` olur (üretilen TS tipinde `number | null`); arayüz `null`'u "—" gösterir. Sonlu olmayan bir `f64`'ün JSON'a `null` olarak yazılmasını yakalayan bir test eklenir (sonuç JSON'larında hiçbir `f64` alanı sonlu olmayan değer taşımamalı).
+
 ## Faz 2'de kaldırılacak
 
 | Konu | Yer | Ne yapılmalı |

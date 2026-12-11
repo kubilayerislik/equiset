@@ -12,6 +12,10 @@ export const HATA_MESAJLARI: Record<string, string> = {
   ILETI_GONDERILEMEDI: 'Dosya hesap motoruna gönderilemedi',
   HUCRE_COK_UZUN:
     "Bir hücre Excel'in hücre sınırını (32.767 karakter) aşıyor. Hücreyi kısaltıp dosyayı yeniden seçin.",
+  GECERSIZ_YAPILANDIRMA: 'Atama ayarları geçersiz. Tohum ve diğer ayarları denetleyin.',
+  KABUL_YOK: 'Atama sonuçlandırılamadı: kabul edilen bir çekim yok.',
+  AZAMI_CEKIM_ASILDI: 'Azami çekim sayısına ulaşıldı; kabul edilen bir atama bulunamadı.',
+  IS_SURUYOR: 'Bir atama zaten çalışıyor.',
   GECERSIZ_DURUM: 'Atama durumu geçersiz; lütfen atamayı yeniden başlatın.',
 };
 

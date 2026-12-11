@@ -4,7 +4,6 @@ import type { InspectResult } from './generated/wasm-pkg/equiset_wasm';
 export type Istek =
   | { tur: 'baslat'; wasm: ArrayBuffer }
   | { tur: 'incele'; id: number; dosya: ArrayBuffer }
-  | { tur: 'disaAktar'; id: number; dosya: ArrayBuffer; dosyaAdi: string; olusturma: number }
   | { tur: 'analiz'; id: number; dosya: ArrayBuffer; sayfa: string; baslikSatiri: number }
   | { tur: 'atamaBaslat'; id: number; dosya: ArrayBuffer; yapilandirma: string }
   | { tur: 'iptal'; id: number };

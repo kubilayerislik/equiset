@@ -25,9 +25,10 @@ cargo test --workspace --locked
 
 adim 5/14 "istatistik testleri (yavaş, --release)"
 if [ "${EQUISET_CI_ISTATISTIK_AYRI:-}" = "1" ]; then
-  echo "EQUISET_CI_ISTATISTIK_AYRI=1: istatistik testleri ayrı CI işinde çalışır; bu adım atlandı."
+  echo "EQUISET_CI_ISTATISTIK_AYRI=1: istatistik ve T_IPTAL testleri ayrı CI işinde çalışır; bu adım atlandı."
 else
   cargo test -p equiset-core --release --test istatistik --locked -- --ignored
+  cargo test -p equiset-testdata-gen --release --test iptal --locked -- --ignored
 fi
 
 adim 6/14 "yerel = wasm32 (wasmtime)"

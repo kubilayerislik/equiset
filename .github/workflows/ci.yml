@@ -106,6 +106,10 @@ jobs:
       - name: İstatistik testleri (yavaş olanlar dahil)
         run: cargo test -p equiset-core --release --test istatistik --locked -- --ignored
 
+      # e2e iptal testinin tohumu (T_IPTAL) yerel çekirdekte ≥ 3.000 çekim gerektirmeli.
+      - name: İptal girdisi tohumu (T_IPTAL)
+        run: cargo test -p equiset-testdata-gen --release --test iptal --locked -- --ignored
+
   wasm-esitlik:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

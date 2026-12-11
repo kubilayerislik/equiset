@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect, htmlYolu } from './yardimci';
@@ -20,29 +22,99 @@ async function hazirAc(page: import('@playwright/test').Page) {
   await expect(page.getByTestId('wasm-durum')).toHaveText('WASM: hazır');
 }
 
-test('küçük dosya okunur, indirilir ve indirilen geri okunur', async ({ page }, info) => {
+test('küçük dosya okunur ve tablo gösterilir; atama için dosya gerekir', async ({ page }) => {
   await hazirAc(page);
-  await expect(page.getByTestId('indir-dugmesi')).toBeDisabled();
+  await expect(page.getByTestId('ornek-atama')).toBeDisabled();
+  await expect(page.getByTestId('p-a')).toHaveValue('0.01');
+  await expect(page.getByTestId('tohum')).toHaveValue('1');
   await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
   await expect(page.getByTestId('sayfa-baslik')).toHaveText([
     'Sayfa: Katılımcılar (26 satır × 6 sütun)',
   ]);
   await expect(page.getByTestId('tablo').locator('th')).toHaveText(KUCUK_BASLIKLAR);
   await expect(page.getByTestId('tablo-baslik')).toHaveText('Sayfa: Katılımcılar');
-  await expect(page.getByTestId('indir-notu')).toContainText('ilk sayfasından');
+  await expect(page.getByTestId('ornek-atama')).toBeEnabled();
+});
+
+test("küçük dosyada örnek atama sonuç xlsx'ini indirir", async ({ page }, info) => {
+  await hazirAc(page);
+  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
+  await expect(page.getByTestId('tablo')).toBeVisible();
   const [dl] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByTestId('indir-dugmesi').click(),
+    page.getByTestId('ornek-atama').click(),
   ]);
-  expect(dl.suggestedFilename()).toBe('equiset-onizleme-ornek-kucuk.xlsx');
-  const yol = info.outputPath('indirilen.xlsx');
+  expect(dl.suggestedFilename()).toBe('equiset-sonuc-ornek-kucuk.xlsx');
+  await expect(page.getByTestId('atama-durum')).toHaveText(/^Atama tamamlandı \(\d+ çekim\)$/);
+  await expect(page.getByTestId('ornek-atama')).toBeEnabled();
+  const yol = info.outputPath('sonuc.xlsx');
   await dl.saveAs(yol);
   await page.getByTestId('dosya-girdi').setInputFiles(yol);
   await expect(page.getByTestId('sayfa-baslik')).toHaveText([
-    /^Sayfa: Önizleme \(20 satır × 6 sütun\)$/,
+    /^Sayfa: Atama /,
+    /^Sayfa: Denge raporu /,
     /^Sayfa: Parametreler /,
   ]);
-  await expect(page.getByTestId('tablo').locator('th')).toHaveText(KUCUK_BASLIKLAR);
+});
+
+test('aynı girdi aynı tohum aynı bayt (aynı sayfada iki koşu)', async ({ page }, info) => {
+  await hazirAc(page);
+  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
+  await expect(page.getByTestId('tablo')).toBeVisible();
+  // Yapılandırmadaki created_at_unix_ms Date.now()'dan gelir; saat sabitlenince iki koşu aynıdır.
+  await page.clock.setFixedTime(1_700_000_000_000);
+  const ozetler: string[] = [];
+  for (const no of [1, 2]) {
+    const [dl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('ornek-atama').click(),
+    ]);
+    const yol = info.outputPath(`kosu-${no}.xlsx`);
+    await dl.saveAs(yol);
+    ozetler.push(createHash('sha256').update(readFileSync(yol)).digest('hex'));
+    await expect(page.getByTestId('atama-durum')).toHaveText(/^Atama tamamlandı/);
+  }
+  expect(ozetler[0]).toBe(ozetler[1]);
+});
+
+test('uzun atama birkaç yüz ms içinde iptal edilir', async ({ page }, info) => {
+  test.setTimeout(240_000);
+  const yol = process.env.EQUISET_IPTAL_YOL;
+  const tohum = process.env.EQUISET_IPTAL_TOHUM;
+  expect(yol && tohum, 'globalSetup iptal girdisini üretmeli').toBeTruthy();
+  await hazirAc(page);
+  await page.getByTestId('dosya-girdi').setInputFiles(yol!);
+  await expect(page.getByTestId('tablo')).toBeVisible({ timeout: 120_000 });
+  await page.getByTestId('p-a').selectOption('0.001');
+  await page.getByTestId('tohum').fill(tohum!);
+  await page.getByTestId('ornek-atama').click();
+  await expect(page.getByTestId('ornek-atama')).toBeDisabled();
+  await expect(page.getByTestId('ilerleme')).toHaveText(/^Çekim: [1-9]\d*$/, { timeout: 120_000 });
+  await expect(page.getByTestId('ornek-atama')).toBeDisabled();
+  const iptal = page.getByTestId('iptal');
+  await expect(iptal).toBeEnabled();
+  await iptal.click();
+  const t0 = Date.now();
+  await expect(page.getByTestId('atama-durum')).toHaveText('Atama iptal edildi', { timeout: 500 });
+  const gecikme = Date.now() - t0;
+  info.annotations.push({ type: 'iptal-gecikmesi-ms', description: String(gecikme) });
+  expect(gecikme).toBeLessThanOrEqual(500);
+  await expect(page.getByTestId('ilerleme')).toBeHidden();
+  await expect(page.getByTestId('ornek-atama')).toBeEnabled();
+
+  // İptalden sonra yeni bir atama baştan çalışır ve biter.
+  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
+  await expect(page.getByTestId('sayfa-baslik')).toHaveText([
+    'Sayfa: Katılımcılar (26 satır × 6 sütun)',
+  ]);
+  await page.getByTestId('p-a').selectOption('0.01');
+  await page.getByTestId('tohum').fill('1');
+  const [dl] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('ornek-atama').click(),
+  ]);
+  expect(dl.suggestedFilename()).toBe('equiset-sonuc-ornek-kucuk.xlsx');
+  await expect(page.getByTestId('atama-durum')).toHaveText(/^Atama tamamlandı \(\d+ çekim\)$/);
 });
 
 test('Excel olmayan dosya OKUNAMADI, ardından geçerli dosya çalışır', async ({ page }) => {
@@ -56,7 +128,7 @@ test('Excel olmayan dosya OKUNAMADI, ardından geçerli dosya çalışır', asyn
   await expect(page.getByTestId('hata-alani')).toContainText('Dosya okunamadı');
   // Ayrıntı Rust'ın "dosya okunamadı: " önekini yinelememeli.
   await expect(page.getByTestId('hata-alani')).not.toContainText('dosya okunamadı:');
-  await expect(page.getByTestId('indir-dugmesi')).toBeDisabled();
+  await expect(page.getByTestId('ornek-atama')).toBeDisabled();
   await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
   await expect(page.getByTestId('hata-alani')).toBeHidden();
   await expect(page.getByTestId('tablo')).toBeVisible();
@@ -72,7 +144,7 @@ test('sıfır baytlık dosya BOS_DOSYA', async ({ page }) => {
   await expect(page.getByTestId('hata-alani')).toContainText('BOS_DOSYA');
 });
 
-test('ilk sayfası boş dosya iki sayfayı gösterir ve dışa aktarılır', async ({ page }) => {
+test('ilk sayfası boş dosya iki sayfayı gösterir ve tabloyu ilk veri sayfasından kurar', async ({ page }) => {
   await hazirAc(page);
   await page.getByTestId('dosya-girdi').setInputFiles(testdata('cok-sayfali.xlsx'));
   await expect(page.getByTestId('sayfa-baslik')).toHaveText([
@@ -81,16 +153,11 @@ test('ilk sayfası boş dosya iki sayfayı gösterir ve dışa aktarılır', asy
   ]);
   // Tablo önizlemesi olan ilk sayfayı gösterir ve adını açıkça yazar.
   await expect(page.getByTestId('tablo-baslik')).toHaveText('Sayfa: Veri');
-  const [dl] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByTestId('indir-dugmesi').click(),
-  ]);
-  expect(dl.suggestedFilename()).toBe('equiset-onizleme-cok-sayfali.xlsx');
+  await expect(page.getByTestId('ornek-atama')).toBeEnabled();
 });
 
 test('Türkçe ve boşluklu dosya adı indirme adında korunur', async ({ page }, info) => {
   await hazirAc(page);
-  const { readFileSync } = await import('node:fs');
   await page.getByTestId('dosya-girdi').setInputFiles({
     name: 'Öğrenci listesi ş.xlsx',
     mimeType: 'application/octet-stream',
@@ -99,9 +166,9 @@ test('Türkçe ve boşluklu dosya adı indirme adında korunur', async ({ page }
   await expect(page.getByTestId('tablo')).toBeVisible();
   const [dl] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByTestId('indir-dugmesi').click(),
+    page.getByTestId('ornek-atama').click(),
   ]);
-  const beklenen = 'equiset-onizleme-Öğrenci listesi ş.xlsx';
+  const beklenen = 'equiset-sonuc-Öğrenci listesi ş.xlsx';
   const alinan = dl.suggestedFilename();
   if (info.project.name === 'webkit') {
     // WebKit: macOS adı NFD yapar, WebKitGTK/Linux boşlukları '_' yapar; iki yanı da

@@ -25,3 +25,10 @@ test('GECERSIZ_DURUM Türkçe metin', () => {
     'Atama durumu geçersiz; lütfen atamayı yeniden başlatın. (GECERSIZ_DURUM)',
   );
 });
+
+test('atama hataları Türkçe metin taşır', () => {
+  assert.equal(
+    hataMetni('GECERSIZ_YAPILANDIRMA', 'x'),
+    'Atama ayarları geçersiz. Tohum ve diğer ayarları denetleyin. (GECERSIZ_YAPILANDIRMA): x',
+  );
+});

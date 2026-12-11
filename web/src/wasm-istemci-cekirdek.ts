@@ -195,13 +195,6 @@ export class WasmIstemcisi {
     return this.istekGonder((id) => ({ tur: 'incele', id, dosya }), [dosya]) as Promise<InspectResult>;
   }
 
-  disaAktar(dosya: ArrayBuffer, dosyaAdi: string, olusturma: number): Promise<Uint8Array> {
-    return this.istekGonder(
-      (id) => ({ tur: 'disaAktar', id, dosya, dosyaAdi, olusturma }),
-      [dosya],
-    ) as Promise<Uint8Array>;
-  }
-
   analiz(dosya: ArrayBuffer, sayfa: string, baslikSatiri: number): Promise<string> {
     return this.istekGonder(
       (id) => ({ tur: 'analiz', id, dosya, sayfa, baslikSatiri }),

@@ -89,22 +89,6 @@ impl Atayici {
     }
 }
 
-/// Girdiyi yeniden okur ve iki sayfalı önizleme xlsx'ini döner.
-/// (`export` JS'te ayrılmış söz olduğu için Rust adı `export_xlsx`.)
-#[wasm_bindgen(js_name = exportXlsx)]
-pub fn export_xlsx(
-    bytes: &[u8],
-    file_name: String,
-    created_at_ms: f64,
-) -> Result<Vec<u8>, JsValue> {
-    let info = equiset_core::inspect(bytes).map_err(hata)?;
-    let meta = equiset_core::ExportMeta {
-        input_name: file_name,
-        created_at_unix_ms: created_at_ms as i64,
-    };
-    equiset_core::export(&info, &meta).map_err(hata)
-}
-
 /// Araç sürümü (core paket sürümü).
 #[wasm_bindgen]
 pub fn version() -> String {

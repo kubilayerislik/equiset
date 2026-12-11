@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/genel-kurulum.ts',
   workers: 1,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

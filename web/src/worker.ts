@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 // WASM Worker'ı: baytları ana sayfadan alır (transfer), initSync ile başlar.
-import { initSync, inspect, exportXlsx, analyzeSheet, Atayici, version } from './generated/wasm-pkg/equiset_wasm';
+import { initSync, inspect, analyzeSheet, Atayici, version } from './generated/wasm-pkg/equiset_wasm';
 import type { Istek, Yanit } from './protocol';
 import { atamaDongusu, mesajKanaliErtele } from './atama-dongusu';
 import { hataMetni } from './wasm-istemci-cekirdek';
@@ -67,14 +67,6 @@ kapsam.addEventListener('message', (olay: MessageEvent<Istek>) => {
     case 'incele':
       try {
         gonder({ tur: 'sonuc', id: m.id, veri: inspect(new Uint8Array(m.dosya)) });
-      } catch (h) {
-        gonder(hataYaniti(m.id, h));
-      }
-      return;
-    case 'disaAktar':
-      try {
-        const veri = exportXlsx(new Uint8Array(m.dosya), m.dosyaAdi, m.olusturma);
-        gonder({ tur: 'sonuc', id: m.id, veri }, [veri.buffer]);
       } catch (h) {
         gonder(hataYaniti(m.id, h));
       }

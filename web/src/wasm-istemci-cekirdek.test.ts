@@ -55,7 +55,7 @@ test('el sıkışmadan sonra Worker çökerse bekleyen tüm istekler reddedilir'
   const i = await WasmIstemcisi.baslat(ac(k));
   assert.equal(i.surum, '0.1.0');
   const s1 = i.incele(new ArrayBuffer(1));
-  const s2 = i.disaAktar(new ArrayBuffer(1), 'a.xlsx', 0);
+  const s2 = i.analiz(new ArrayBuffer(1), 'S', 1);
   k.cok('çöktü');
   assert.deepEqual(await reddedilir(s1), { kod: K.WORKER_HATASI, ayrinti: 'çöktü' });
   assert.deepEqual(await reddedilir(s2), { kod: K.WORKER_HATASI, ayrinti: 'çöktü' });
@@ -163,7 +163,7 @@ test('baslatma_hatasi_kuyrugu_reddeder', { timeout: 2000 }, async () => {
   k.kendiligindenHazir = false;
   const i = WasmIstemcisi.olustur(ac(k));
   const s1 = i.incele(new ArrayBuffer(1));
-  const s2 = i.disaAktar(new ArrayBuffer(1), 'a.xlsx', 0);
+  const s2 = i.analiz(new ArrayBuffer(1), 'S', 1);
   k.ilet({ tur: 'baslatmaHatasi', kod: 'WASM_BASLATILAMADI', ayrinti: 'x' });
   const beklenen = { kod: 'WASM_BASLATILAMADI', ayrinti: 'x' };
   assert.deepEqual(await reddedilir(i.hazir), beklenen);

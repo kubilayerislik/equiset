@@ -472,7 +472,7 @@ fn parametreler_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(),
     for o in &result.veri_ozetleri.sutunlar {
         satir(ws, &format!("veri_ozeti_{}", o.index), &o.baslik, &o.sha256)?;
     }
-    satir(ws, "tohum", "Tohum", &tohum_metni(c.seed))?;
+    satir(ws, "tohum", "Başlangıç sayısı",&tohum_metni(c.seed))?;
     satir(ws, "p_a", P_A_AYAR, &c.p_a.value().to_string())?;
     satir(ws, "a", "Eşik (a)", &a_metni(result, "-"))?;
     satir(

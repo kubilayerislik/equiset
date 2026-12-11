@@ -271,7 +271,7 @@ export function App() {
           </select>
         </label>{' '}
         <label>
-          Tohum{' '}
+          Başlangıç sayısı{' '}
           <input
             data-testid="tohum"
             type="text"

@@ -116,6 +116,18 @@ fn deger(bayt: &[u8], anahtar: &str) -> String {
 }
 
 #[test]
+fn tohum_satiri_baslangic_sayisi() {
+    let bayt = sonuc_yaz(&kucuk(12345)).unwrap();
+    let satir = bloklar(&bayt)
+        .into_iter()
+        .flatten()
+        .find(|s| matches!(&s[0], Data::String(a) if a == "tohum"))
+        .expect("tohum satırı");
+    assert_eq!(metin(&satir[1]), "Başlangıç sayısı");
+    assert_eq!(metin(&satir[2]), tohum_metni(12345));
+}
+
+#[test]
 fn uc_sayfa_sirasiyla() {
     let bayt = sonuc_yaz(&kucuk(7)).unwrap();
     let wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(bayt)).unwrap();

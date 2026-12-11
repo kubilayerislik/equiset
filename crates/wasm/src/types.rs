@@ -43,6 +43,7 @@ pub struct IlerlemeView {
     #[tsify(type = "number")]
     pub cekim: u64,
     /// Şimdiye dek görülen en küçük M; çekim yapılmadıysa `null`.
+    #[tsify(type = "number | null")]
     pub en_iyi_m: Option<f64>,
     pub kabul: bool,
 }

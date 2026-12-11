@@ -42,7 +42,9 @@ pub fn inspect(bytes: &[u8]) -> Result<Ts<InspectResult>, JsValue> {
 
 /// Sınır değerini JS'e çevirir; serileştirme hatası da `{ kod, ayrinti }` olarak atılır.
 fn ts<T: serde::Serialize + tsify::Tsify>(t: &T) -> Result<Ts<T>, JsValue> {
-    Ts::from_rust(t).map_err(|e| {
+    // `Option::None` JS'te `undefined` değil `null` olmalı (TS tipi `T | null`).
+    let ser = serde_wasm_bindgen::Serializer::new().serialize_missing_as_null(true);
+    t.serialize(&ser).map(Ts::new_unchecked).map_err(|e| {
         hata_degeri(WasmHata {
             kod: "IC_HATA".into(),
             ayrinti: e.to_string(),

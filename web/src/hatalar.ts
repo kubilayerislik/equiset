@@ -1,35 +1,168 @@
-export const HATA_MESAJLARI: Record<string, string> = {
-  OKUNAMADI: 'Dosya okunamadı',
-  BOS_DOSYA: 'Dosya boş',
-  YAZILAMADI: 'Excel dosyası yazılamadı',
-  BILINMEYEN: 'Beklenmeyen bir hata oluştu',
+// Bütün hata ve uyarı metinleri (tasarım §8, yerleşim B). Arayüzde sabit metinle hata yazılmaz.
+// Metinler sorunu ve kullanıcının yapacağı şeyi söyler; istatistik terimi içermez.
+import type { HataKodu } from './tipler/cekirdek/HataKodu';
+import type { Uyari } from './tipler/cekirdek/Uyari';
+import type { ISTEMCI_HATA_KODLARI } from './wasm-istemci-cekirdek';
+
+/** Çekirdekte olmayan, yalnız web tarafının ürettiği kodlar. */
+export type WebKodu = keyof typeof ISTEMCI_HATA_KODLARI | 'ANALIZ_YOK' | 'WASM_BASLATILAMADI' | 'BILINMEYEN';
+
+const HUCRE_SINIRI = "Excel'in hücre sınırını (32.767 karakter) aşıyor. Hücreyi kısaltıp dosyayı yeniden seçin.";
+const DENGE_BULUNAMADI = 'Yeterince dengeli gruplar bulunamadı.';
+
+export const HATA_METINLERI: Record<HataKodu | WebKodu, string> = {
+  // Çekirdek kodları
+  OKUNAMADI: 'Dosya okunamadı. Dosyanın açılabilen bir Excel dosyası olduğunu denetleyip yeniden seçin.',
+  BOS_DOSYA: 'Dosya boş. İçinde veri olan bir dosya seçin.',
+  YAZILAMADI: 'Sonuç dosyası oluşturulamadı. Yeniden deneyin; sorun sürerse sayfayı yenileyin.',
+  SAYFA_YOK: 'Seçilen sayfa dosyada bulunamadı. Dosyayı yeniden seçip sayfayı listeden seçin.',
+  BASLIK_SATIRI_GECERSIZ:
+    'Başlık satırı olarak seçilen satır sayfadaki verinin dışında kalıyor. Başlıkların bulunduğu satırı seçin.',
+  SUTUN_YAPILANDIRMASI_UYUMSUZ:
+    'Dosyadaki sütunlar ayarlarla uyuşmuyor; dosya ayarlar yapıldıktan sonra değişmiş olabilir. Dosyayı yeniden seçip ayarları denetleyin.',
+  BIRDEN_FAZLA_KIMLIK: 'Birden fazla sütun kimlik olarak seçilmiş. Yalnızca bir sütunu kimlik olarak bırakın.',
+  GRUP_BUYUKLUGU_ASIMI: 'İki grubun toplamı gruplara alınabilecek kişi sayısını aşıyor. Grup büyüklüklerini azaltın.',
+  GRUP_COK_KUCUK: 'Her grupta en az 2 kişi olmalı. Grup büyüklüklerini artırın.',
+  AZAMI_CEKIM_ASILDI: `${DENGE_BULUNAMADI} Denge hassasiyetini “Normal” yapın ya da dengelenecek bilgi sayısını azaltın.`,
+  KABUL_YOK: `${DENGE_BULUNAMADI} Denge hassasiyetini “Normal” yapıp yeniden deneyin.`,
+  GECERSIZ_YAPILANDIRMA: 'Ayarlardan biri geçersiz. Başlangıç sayısını ve diğer ayarları denetleyin.',
+  ONDALIK_AYIRICI_CELISKI:
+    'Bir sütunda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor. Sayıları tek biçimde yazıp dosyayı yeniden seçin.',
+  ONDALIK_AYIRICI_BELIRSIZ:
+    'Bir sütundaki sayılarda ondalık ayırıcının nokta mı virgül mü olduğu anlaşılamadı. Sütunun ayarından birini seçin.',
+  DEGISKEN_SAYISI_COK_FAZLA:
+    'Dengelenecek bilgi sayısı çok fazla. Bazı bilgileri kapatın ya da çok seçenekli sütunlarda az kişili seçenekleri birleştirin.',
+  MATRIS_COK_BUYUK: 'Veri bu araç için çok büyük. Kişi sayısını ya da dengelenecek bilgi sayısını azaltın.',
+  HUCRE_COK_UZUN: `Bir hücre ${HUCRE_SINIRI}`,
+  BICIM_SURUMU_YENI:
+    "Bu sonuç dosyası Equiset'in daha yeni bir sürümüyle oluşturulmuş. Equiset'in güncel sürümünü kullanın.",
+  PARAMETRELER_OKUNAMADI: 'Bu Excel dosyasında Equiset ayarları bulunamadı.',
+  SABLON_SURUMU_YENI:
+    "Bu ayar dosyası Equiset'in daha yeni bir sürümüyle oluşturulmuş. Equiset'in güncel sürümünü kullanın.",
+  SABLON_OKUNAMADI: 'Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.',
+  IC_HATA: 'Beklenmeyen bir iç hata oluştu. Sayfayı yenileyip yeniden deneyin; sorun sürerse alttaki kodla bildirin.',
+  GECERSIZ_DURUM: 'Gruplar oluşturulurken bir sorun çıktı. Gruplar oluşturmayı yeniden başlatın.',
+  // Web kodları
+  WORKER_ACILAMADI: 'Hesap motoru başlatılamadı. Sayfayı yenileyin; sorun sürerse tarayıcınızı güncelleyin.',
+  WORKER_HATASI: 'Hesap motoru beklenmedik biçimde durdu. Sayfayı yenileyip yeniden deneyin.',
+  BASLATMA_ZAMAN_ASIMI: 'Hesap motoru zamanında başlamadı. Sayfayı yenileyin.',
+  ISTEMCI_KAPALI: 'Hesap motoru kapalı. Sayfayı yenileyin.',
+  ILETI_GONDERILEMEDI: 'Dosya hesap motoruna gönderilemedi. Dosyayı yeniden seçin.',
+  IS_SURUYOR: 'Gruplar zaten oluşturuluyor. Bitmesini bekleyin ya da iptal edin.',
+  IPTAL_EDILDI: 'İşlem iptal edildi. İsterseniz yeniden başlatabilirsiniz.',
+  ANALIZ_YOK: 'Dosyanın bilgileri hesap motorunda bulunamadı. Dosyayı yeniden seçin.',
   WASM_BASLATILAMADI:
     'Hesaplama modülü bu tarayıcıda başlatılamadı. Tarayıcınızı güncelleyip sayfayı yeniden açın.',
-  WORKER_ACILAMADI: 'Hesap motoru başlatılamadı',
-  WORKER_HATASI: 'Hesap motoru beklenmedik biçimde durdu',
-  BASLATMA_ZAMAN_ASIMI: 'Hesap motoru zamanında başlamadı',
-  ISTEMCI_KAPALI: 'Hesap motoru kapalı; sayfayı yenileyin',
-  ILETI_GONDERILEMEDI: 'Dosya hesap motoruna gönderilemedi',
-  HUCRE_COK_UZUN:
-    "Bir hücre Excel'in hücre sınırını (32.767 karakter) aşıyor. Hücreyi kısaltıp dosyayı yeniden seçin.",
-  GECERSIZ_YAPILANDIRMA: 'Atama ayarları geçersiz. Başlangıç sayısını ve diğer ayarları denetleyin.',
-  KABUL_YOK: 'Atama sonuçlandırılamadı: kabul edilen bir çekim yok.',
-  AZAMI_CEKIM_ASILDI: 'Azami çekim sayısına ulaşıldı; kabul edilen bir atama bulunamadı.',
-  IS_SURUYOR: 'Bir atama zaten çalışıyor.',
-  GECERSIZ_DURUM: 'Atama durumu geçersiz; lütfen atamayı yeniden başlatın.',
+  BILINMEYEN: 'Beklenmeyen bir hata oluştu. Sayfayı yenileyip yeniden deneyin.',
 };
 
-/** Ayrıntıdaki satıra göre biçimlenen iletiler (çekirdek ayrıntısı: "satır: N, ..."). */
-function satirliMesaj(kod: string, ayrinti: string): string | undefined {
-  if (kod !== 'HUCRE_COK_UZUN') return undefined;
-  const m = /satır: (\d+)/.exec(ayrinti);
-  return m
-    ? `${m[1]}. satırdaki bir hücre Excel'in hücre sınırını (32.767 karakter) aşıyor. Hücreyi kısaltıp dosyayı yeniden seçin.`
-    : undefined;
+const sayi = (n: number | string) => Number(n).toLocaleString('tr-TR');
+
+/** Ayrıntıdaki sayılarla ya da adlarla biçimlenen iletiler (çekirdek `ayrinti()` biçimleri). */
+function ozelMetin(kod: string, ayrinti: string): string | undefined {
+  switch (kod) {
+    case 'HUCRE_COK_UZUN': {
+      // "satır: N, sütun: C, uzunluk: L"
+      const m = /satır: (\d+)(?:, sütun: ([A-Z]+))?/.exec(ayrinti);
+      if (!m) return undefined;
+      return m[2]
+        ? `${m[1]}. satırın ${m[2]} sütunundaki hücre ${HUCRE_SINIRI}`
+        : `${m[1]}. satırdaki bir hücre ${HUCRE_SINIRI}`;
+    }
+    case 'ONDALIK_AYIRICI_CELISKI': {
+      // "sütun: <ad>; nokta örnekleri: ...; virgül örnekleri: ..." (ad ";" içerebilir: açgözlü eşleşme)
+      const m = /^sütun: (.*); nokta örnekleri: /.exec(ayrinti);
+      if (!m) return undefined;
+      return `“${m[1]}” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor. Sayıları tek biçimde yazıp dosyayı yeniden seçin.`;
+    }
+    case 'GRUP_COK_KUCUK': {
+      const m = /n_t: (\d+), n_c: (\d+)/.exec(ayrinti);
+      if (!m) return undefined;
+      return `Gruplar ${sayi(m[1]!)} ve ${sayi(m[2]!)} kişi olarak ayarlanmış; her grupta en az 2 kişi olmalı. Grup büyüklüklerini artırın.`;
+    }
+    case 'GRUP_BUYUKLUGU_ASIMI': {
+      const m = /n_t: (\d+), n_c: (\d+), n: (\d+)/.exec(ayrinti);
+      if (!m) return undefined;
+      const toplam = Number(m[1]) + Number(m[2]);
+      return `Gruplar ${sayi(m[1]!)} ve ${sayi(m[2]!)} kişi olarak ayarlanmış; toplam ${sayi(toplam)} kişi, gruplara alınabilecek ${sayi(m[3]!)} kişiyi aşıyor. Grup büyüklüklerini azaltın.`;
+    }
+    default:
+      return undefined;
+  }
 }
 
-export function hataMetni(kod: string, ayrinti: string): string {
-  const mesaj = satirliMesaj(kod, ayrinti) ?? HATA_MESAJLARI[kod] ?? HATA_MESAJLARI.BILINMEYEN;
-  // `ayrinti` yalnız alttaki ayrıntıdır (Rust tarafı önek eklemez); boşsa iki nokta yazılmaz.
-  return ayrinti ? `${mesaj} (${kod}): ${ayrinti}` : `${mesaj} (${kod})`;
+export type HataGosterimi = { metin: string; kod: string; teknik: string | null };
+
+/**
+ * Yerleşim B için hata gösterimi: Türkçe cümle, gri kod ve (varsa) gri "Ayrıntı" olarak
+ * gösterilecek ham teknik ayrıntı (ör. `SABLON_OKUNAMADI`'nın İngilizce serde iletisi).
+ */
+export function hataGosterimi(kod: string, ayrinti: string): HataGosterimi {
+  const metinler: Record<string, string> = HATA_METINLERI;
+  const metin = ozelMetin(kod, ayrinti) ?? metinler[kod] ?? HATA_METINLERI.BILINMEYEN;
+  return { metin, kod, teknik: ayrinti ? ayrinti : null };
+}
+
+const tirnak = (s: string) => `“${s}”`;
+
+/** En çok `sinir` öğe; kalanlar "ve N satır daha" ile özetlenir. */
+function satirListesi(satirlar: number[], sinir = 10): string {
+  const ilk = satirlar.slice(0, sinir).join(', ');
+  const kalan = satirlar.length - sinir;
+  return kalan > 0 ? `${ilk} ve ${sayi(kalan)} satır daha` : ilk;
+}
+
+function liste(ogeler: string[], sinir = 10): string {
+  const ilk = ogeler.slice(0, sinir).map(tirnak).join(', ');
+  const kalan = ogeler.length - sinir;
+  return kalan > 0 ? `${ilk} ve ${sayi(kalan)} tane daha` : ilk;
+}
+
+type UyariBicimi<K extends Uyari['kod']> = (u: Extract<Uyari, { kod: K }>, adlar?: [string, string]) => string;
+
+export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
+  YINELENEN_KIMLIK: (u) => {
+    const ornekler = u.degerler
+      .slice(0, 5)
+      .map((d) => `${tirnak(d.deger)} (satır ${satirListesi(d.satirlar)})`)
+      .join(', ');
+    const kalan = u.degerler.length > 5 ? ` ve ${sayi(u.degerler.length - 5)} değer daha` : '';
+    return `${tirnak(u.sutun)} sütununda aynı kimlik birden çok kez geçiyor: ${ornekler}${kalan}. Kimlikleri düzeltip dosyayı yeniden seçin.`;
+  },
+  SABIT_SUTUN: (u) => `${tirnak(u.sutun)} sütununda herkeste aynı değer var; bu sütun dengelemeye bir şey katmaz.`,
+  BOS_SUTUN: (u) => `${tirnak(u.sutun)} sütununda hiç değer yok.`,
+  COK_DUZEYLI: (u) =>
+    `${tirnak(u.sutun)} sütununda ${sayi(u.duzey_sayisi)} farklı seçenek var. Az kişili seçenekleri birleştirmeyi ya da bu sütunu kullanmamayı düşünün.`,
+  NADIR_DUZEY: (u) =>
+    `${tirnak(u.sutun)} sütununda çok az kişide görülen seçenekler var: ${liste(u.duzeyler)}. Bunları birleştirmeyi düşünün.`,
+  BIRLESIK_HUCRE: (u) =>
+    `Tabloda ${sayi(u.bolge_sayisi)} birleştirilmiş hücre bölgesi var; her bölgede yalnızca sol üst hücredeki değer okundu, diğerleri boş sayıldı.`,
+  HATALI_HUCRE: (u) =>
+    `${tirnak(u.sutun)} sütununda Excel hata değeri içeren hücreler eksik sayıldı (satır ${satirListesi(u.satirlar)}).`,
+  BOS_SATIR: (u) => `${sayi(u.sayi)} boş satır atlandı.`,
+  YINELENEN_BASLIK: (u) =>
+    `${tirnak(u.baslik)} başlığı birden çok sütunda geçiyor; bu sütuna ${tirnak(u.yeni_ad)} adı verildi.`,
+  HATALI_BASLIK: (u) => `${u.sutun}. sütunun başlığı okunamadı; ${tirnak(u.yeni_ad)} adı verildi.`,
+  SAYI_OLMAYAN_DEGER: (u) =>
+    `${tirnak(u.sutun)} sütununda sayı olmayan değerler eksik sayıldı (satır ${satirListesi(u.satirlar)}).`,
+  EKSIK_NEDENIYLE_DISARIDA: (u, adlar) =>
+    adlar
+      ? `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için ${tirnak(adlar[0])} ya da ${tirnak(adlar[1])} grubuna alınmadı.`
+      : `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için gruplara alınmadı.`,
+  TABAKA_BIRLESTIRILDI: (u) =>
+    `${liste(u.ozgun)} az kişi içerdiği için ${tirnak(u.hedef)} ile birlikte dağıtıldı.`,
+  TABAKALAMA_KAPALI: () =>
+    '“Her seçeneği gruplara birebir eşit dağıt” uygulanamadı: seçenekler birleştirildikten sonra tek bir küme kaldı. Gruplar bu ayar olmadan oluşturuldu.',
+  OLCUT_YOK: () => 'Dengelenecek kullanılabilir bir bilgi kalmadı; gruplar yalnızca rastgele oluşturuldu.',
+  RANK_DUSUK: () =>
+    'Dengelenen bilgilerin bazıları birbirinden çıkarılabiliyor (ör. aynı bilgi iki sütunda); bu bilgiler tek bilgi gibi dengelendi.',
+  SONLU_OLMAYAN_ISTATISTIK: (u) => `${tirnak(u.degisken)} için bir istatistik hesaplanamadı ve “—” gösterildi.`,
+  KULLANILMAYAN_SUTUN_UYARILARI: (u) =>
+    `Kullanılmayan ${sayi(u.sutun_sayisi)} sütunda ${sayi(u.uyari_sayisi)} okuma uyarısı var.`,
+};
+
+/** Uyarının düz Türkçe metni; `adlar` iki grubun adıdır (yalnız grup anan uyarılar kullanır). */
+export function uyariMetni(u: Uyari, adlar?: [string, string]): string {
+  const bicim = UYARI_METINLERI[u.kod] as (u: Uyari, adlar?: [string, string]) => string;
+  return bicim(u, adlar);
 }

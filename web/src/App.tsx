@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
 import { DenemeEkrani } from './deneme/DenemeEkrani';
-import { HATA_MESAJLARI } from './hatalar';
+import { hataGosterimi } from './hatalar';
 import { baslangicDurumu, devamNedeni, indirge, izinliEnIleri, type Adim, type Durum, type Eylem } from './model/durum';
 import { tarayiciGecmisiKur, type AdimGecmisi } from './model/gecmis';
 import { yeniTohum } from './model/tohum';
@@ -144,11 +144,7 @@ function Uygulama() {
 
   const ust = wasmHatasi && (
     <div className="mb-4">
-      <HataKutusu
-        tur="hata"
-        kod={wasmHatasi.kod}
-        metin={HATA_MESAJLARI[wasmHatasi.kod] ?? HATA_MESAJLARI.BILINMEYEN}
-      />
+      <HataKutusu tur="hata" {...hataGosterimi(wasmHatasi.kod, wasmHatasi.ayrinti)} />
     </div>
   );
 

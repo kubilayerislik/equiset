@@ -1,34 +1,151 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hataMetni } from './hatalar.ts';
+import { readFileSync } from 'node:fs';
+import { HATA_METINLERI, UYARI_METINLERI, hataGosterimi, uyariMetni } from './hatalar.ts';
+import { ISTEMCI_HATA_KODLARI } from './wasm-istemci-cekirdek.ts';
+import type { Uyari } from './tipler/cekirdek/Uyari';
 
-test('ayrıntı başlığı yinelemez; boş ayrıntıda iki nokta yazılmaz', () => {
-  assert.equal(hataMetni('OKUNAMADI', 'zip hatası'), 'Dosya okunamadı (OKUNAMADI): zip hatası');
-  assert.equal(hataMetni('BOS_DOSYA', ''), 'Dosya boş (BOS_DOSYA)');
-  assert.equal(hataMetni('YOK_BOYLE', 'x'), 'Beklenmeyen bir hata oluştu (YOK_BOYLE): x');
+/** Üretilen TS dosyasındaki dize değişmezleri (kod listesi). */
+function uretilenKodlar(dosya: string, desen: RegExp): string[] {
+  const metin = readFileSync(new URL(`./tipler/cekirdek/${dosya}`, import.meta.url), 'utf8');
+  return [...metin.matchAll(desen)].map((m) => m[1]!);
+}
+
+const YASAK = ['SMD', 'p-değeri', 'M ', 'tohum', 'Tohum'];
+
+function yasakYok(metin: string, nerede: string) {
+  for (const y of YASAK) assert.ok(!metin.includes(y), `${nerede}: “${y}” geçmemeli: ${metin}`);
+}
+
+/** Her uyarı varyantına bir örnek; yeni varyant eklenince derleme kırılır. */
+const ORNEK_UYARILAR = {
+  YINELENEN_KIMLIK: {
+    kod: 'YINELENEN_KIMLIK',
+    sutun: 'No',
+    degerler: [
+      { deger: '012', satirlar: [2, 5] },
+      { deger: '7', satirlar: [3, 9] },
+    ],
+  },
+  SABIT_SUTUN: { kod: 'SABIT_SUTUN', sutun: 'Okul' },
+  BOS_SUTUN: { kod: 'BOS_SUTUN', sutun: 'Not' },
+  COK_DUZEYLI: { kod: 'COK_DUZEYLI', sutun: 'Şehir', duzey_sayisi: 40 },
+  NADIR_DUZEY: { kod: 'NADIR_DUZEY', sutun: 'Şehir', duzeyler: ['Kars', 'Muş'] },
+  BIRLESIK_HUCRE: { kod: 'BIRLESIK_HUCRE', bolge_sayisi: 2 },
+  HATALI_HUCRE: { kod: 'HATALI_HUCRE', sutun: 'Yaş', satirlar: [4, 8] },
+  BOS_SATIR: { kod: 'BOS_SATIR', sayi: 3 },
+  YINELENEN_BASLIK: { kod: 'YINELENEN_BASLIK', baslik: 'Yaş', yeni_ad: 'Yaş (2)' },
+  HATALI_BASLIK: { kod: 'HATALI_BASLIK', sutun: 3, yeni_ad: 'Sütun C' },
+  SAYI_OLMAYAN_DEGER: { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'Maaş', satirlar: [6] },
+  EKSIK_NEDENIYLE_DISARIDA: { kod: 'EKSIK_NEDENIYLE_DISARIDA', sayi: 4 },
+  TABAKA_BIRLESTIRILDI: { kod: 'TABAKA_BIRLESTIRILDI', ozgun: ['Kars', 'Muş'], hedef: 'Diğer' },
+  TABAKALAMA_KAPALI: { kod: 'TABAKALAMA_KAPALI' },
+  OLCUT_YOK: { kod: 'OLCUT_YOK' },
+  RANK_DUSUK: { kod: 'RANK_DUSUK', k_etkin_denge: 5, r_denge: 4 },
+  SONLU_OLMAYAN_ISTATISTIK: { kod: 'SONLU_OLMAYAN_ISTATISTIK', degisken: 'Yaş', alan: 'smd' },
+  KULLANILMAYAN_SUTUN_UYARILARI: { kod: 'KULLANILMAYAN_SUTUN_UYARILARI', uyari_sayisi: 7, sutun_sayisi: 2 },
+} satisfies { [K in Uyari['kod']]: Extract<Uyari, { kod: K }> };
+
+test('HataKodu.ts\'teki ve ISTEMCI_HATA_KODLARI\'ndaki her kodun boş olmayan metni var', () => {
+  const cekirdek = uretilenKodlar('HataKodu.ts', /"([A-Z_]+)"/g);
+  assert.ok(cekirdek.length >= 23, 'kod listesi okunamadı');
+  const web = [...Object.values(ISTEMCI_HATA_KODLARI), 'ANALIZ_YOK', 'WASM_BASLATILAMADI', 'BILINMEYEN'];
+  const metinler: Record<string, string> = HATA_METINLERI;
+  for (const kod of [...cekirdek, ...web]) {
+    assert.ok(metinler[kod]?.trim(), `${kod} metni yok`);
+    yasakYok(metinler[kod]!, kod);
+    // Bilinen her kod kendi metnini gösterir (BILINMEYEN'e düşmez).
+    if (kod !== 'BILINMEYEN') assert.notEqual(hataGosterimi(kod, '').metin, HATA_METINLERI.BILINMEYEN, kod);
+  }
+  // Fazladan (artık var olmayan) kod yok.
+  assert.deepEqual(Object.keys(metinler).sort(), [...new Set([...cekirdek, ...web])].sort());
 });
 
-test('HUCRE_COK_UZUN satırı ayrıntıdan alır; satır yoksa satırsız biçim', () => {
+test('Uyari.ts\'teki her kod için uyarı metni var', () => {
+  const kodlar = uretilenKodlar('Uyari.ts', /"kod": "([A-Z_]+)"/g);
+  assert.ok(kodlar.length >= 18, 'uyarı listesi okunamadı');
+  assert.deepEqual(Object.keys(ORNEK_UYARILAR).sort(), [...kodlar].sort());
+  assert.deepEqual(Object.keys(UYARI_METINLERI).sort(), [...kodlar].sort());
+  for (const u of Object.values(ORNEK_UYARILAR) as Uyari[]) {
+    for (const metin of [uyariMetni(u), uyariMetni(u, ['Deney', 'Kontrol'])]) {
+      assert.ok(metin.trim(), `${u.kod} metni boş`);
+      assert.ok(!metin.includes('undefined'), `${u.kod}: ${metin}`);
+      assert.ok(!metin.includes('[object'), `${u.kod}: ${metin}`);
+      yasakYok(metin, u.kod);
+    }
+  }
+});
+
+test('yeni hata kodlarının metinleri birebir', () => {
   assert.equal(
-    hataMetni('HUCRE_COK_UZUN', 'satır: 12, sütun: C, uzunluk: 40000'),
-    "12. satırdaki bir hücre Excel'in hücre sınırını (32.767 karakter) aşıyor. Hücreyi kısaltıp dosyayı yeniden seçin. (HUCRE_COK_UZUN): satır: 12, sütun: C, uzunluk: 40000",
+    HATA_METINLERI.SABLON_SURUMU_YENI,
+    "Bu ayar dosyası Equiset'in daha yeni bir sürümüyle oluşturulmuş. Equiset'in güncel sürümünü kullanın.",
   );
+  assert.equal(HATA_METINLERI.SABLON_OKUNAMADI, 'Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.');
+  assert.equal(HATA_METINLERI.PARAMETRELER_OKUNAMADI, 'Bu Excel dosyasında Equiset ayarları bulunamadı.');
   assert.equal(
-    hataMetni('HUCRE_COK_UZUN', ''),
-    "Bir hücre Excel'in hücre sınırını (32.767 karakter) aşıyor. Hücreyi kısaltıp dosyayı yeniden seçin. (HUCRE_COK_UZUN)",
+    HATA_METINLERI.BICIM_SURUMU_YENI,
+    "Bu sonuç dosyası Equiset'in daha yeni bir sürümüyle oluşturulmuş. Equiset'in güncel sürümünü kullanın.",
   );
 });
 
-test('GECERSIZ_DURUM Türkçe metin', () => {
-  assert.equal(
-    hataMetni('GECERSIZ_DURUM', ''),
-    'Atama durumu geçersiz; lütfen atamayı yeniden başlatın. (GECERSIZ_DURUM)',
-  );
+test('SABLON_OKUNAMADI teknik ayrıntıyı ayrı döndürür', () => {
+  const ayrinti = 'missing field `sablon_surumu` at line 1 column 2';
+  assert.deepEqual(hataGosterimi('SABLON_OKUNAMADI', ayrinti), {
+    metin: 'Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.',
+    kod: 'SABLON_OKUNAMADI',
+    teknik: ayrinti,
+  });
 });
 
-test('atama hataları Türkçe metin taşır', () => {
+test('boş ayrıntıda teknik null; bilinmeyen kod BILINMEYEN metnini alır ama kendi kodunu korur', () => {
+  assert.equal(hataGosterimi('BOS_DOSYA', '').teknik, null);
+  const g = hataGosterimi('YOK_BOYLE', 'x');
+  assert.equal(g.metin, HATA_METINLERI.BILINMEYEN);
+  assert.equal(g.kod, 'YOK_BOYLE');
+  assert.equal(g.teknik, 'x');
+});
+
+test('HUCRE_COK_UZUN satır numarasını ayrıntıdan alır; yoksa genel metin', () => {
+  const g = hataGosterimi('HUCRE_COK_UZUN', 'satır: 12, sütun: C, uzunluk: 40000');
+  assert.match(g.metin, /^12\. satırın C sütunundaki hücre /);
+  assert.match(hataGosterimi('HUCRE_COK_UZUN', 'satır: 7').metin, /^7\. satırdaki bir hücre /);
+  assert.equal(g.teknik, 'satır: 12, sütun: C, uzunluk: 40000');
+  assert.equal(hataGosterimi('HUCRE_COK_UZUN', '').metin, HATA_METINLERI.HUCRE_COK_UZUN);
+});
+
+test('ONDALIK_AYIRICI_CELISKI sütun adını gösterir (adda “;” olsa da)', () => {
+  const g = hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'sütun: Maaş; Ek; nokta örnekleri: 12.5; virgül örnekleri: 3,5');
+  assert.match(g.metin, /^“Maaş; Ek” sütununda /);
+  assert.equal(hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'bozuk').metin, HATA_METINLERI.ONDALIK_AYIRICI_CELISKI);
+});
+
+test('GRUP_COK_KUCUK ve GRUP_BUYUKLUGU_ASIMI sayıları gösterir', () => {
+  const k = hataGosterimi('GRUP_COK_KUCUK', 'n_t: 1, n_c: 5').metin;
+  assert.ok(k.includes('1') && k.includes('5') && k.includes('en az 2'), k);
+  const a = hataGosterimi('GRUP_BUYUKLUGU_ASIMI', 'n_t: 30, n_c: 25, n: 50').metin;
+  assert.ok(a.includes('30') && a.includes('25') && a.includes('55') && a.includes('50'), a);
+  for (const m of [k, a]) yasakYok(m, 'grup');
+  assert.equal(hataGosterimi('GRUP_COK_KUCUK', '').metin, HATA_METINLERI.GRUP_COK_KUCUK);
+});
+
+test('uyarı örnek metinleri', () => {
+  assert.equal(uyariMetni(ORNEK_UYARILAR.HATALI_BASLIK), '3. sütunun başlığı okunamadı; “Sütun C” adı verildi.');
   assert.equal(
-    hataMetni('GECERSIZ_YAPILANDIRMA', 'x'),
-    'Atama ayarları geçersiz. Başlangıç sayısını ve diğer ayarları denetleyin. (GECERSIZ_YAPILANDIRMA): x',
+    uyariMetni(ORNEK_UYARILAR.KULLANILMAYAN_SUTUN_UYARILARI),
+    'Kullanılmayan 2 sütunda 7 okuma uyarısı var.',
   );
+  assert.equal(
+    uyariMetni(ORNEK_UYARILAR.SONLU_OLMAYAN_ISTATISTIK),
+    '“Yaş” için bir istatistik hesaplanamadı ve “—” gösterildi.',
+  );
+  assert.ok(uyariMetni(ORNEK_UYARILAR.EKSIK_NEDENIYLE_DISARIDA, ['Deney', 'Kontrol']).includes('“Deney”'));
+});
+
+test('uzun satır listeleri kısaltılır', () => {
+  const satirlar = Array.from({ length: 30 }, (_, i) => i + 2);
+  const m = uyariMetni({ kod: 'HATALI_HUCRE', sutun: 'Yaş', satirlar });
+  assert.ok(m.includes('2, 3, 4'), m);
+  assert.ok(!m.includes('31'), m);
+  assert.ok(m.includes('20 satır daha'), m);
 });

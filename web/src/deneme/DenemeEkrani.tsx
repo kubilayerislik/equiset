@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CellView, InspectResult } from '../generated/wasm-pkg/equiset_wasm';
-import { hataMetni } from '../hatalar';
+import { hataGosterimi } from '../hatalar';
 import { indir, indirmeAdi } from '../indir';
 import { WasmIstemcisi, ISTEMCI_HATA_KODLARI, type WasmIstemciHatasi } from '../wasm-client';
 import { ornekYapilandirma } from '../ornek-yapilandirma';
@@ -21,6 +21,12 @@ function istemciOlustur() {
   return { istemci, sure: istemci.hazir.then(() => Math.round(performance.now() - t0)) };
 }
 let deneySozu: Promise<ModulDeneyiSonucu> | null = null;
+
+/** 2a ekranının tek satırlık hata alanı: metin, kod ve (varsa) teknik ayrıntı. */
+function hataMetni(kod: string, ayrinti: string): string {
+  const g = hataGosterimi(kod, ayrinti);
+  return g.teknik ? `${g.metin} (${g.kod}): ${g.teknik}` : `${g.metin} (${g.kod})`;
+}
 
 function hataNesnesi(h: unknown): WasmIstemciHatasi {
   if (h && typeof h === 'object' && 'kod' in h) {

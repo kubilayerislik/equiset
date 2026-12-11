@@ -34,3 +34,10 @@ Faz 2 planı yazıldığında bu listeyle karşılaştırılır; her madde bir g
 - Playwright uçtan uca testleri `file://` ile Chromium, Firefox, WebKit'te.
 - Elle denetim: Safari, Chrome ve Edge (mümkünse Windows'ta), Faz 0'daki kontrol listesi biçiminde.
 - Tarayıcıda üretilen sonuç dosyası, aynı girdi ve config ile yerel çekirdeğin ürettiği dosyayla bayt bayt aynı.
+
+## Kararlar (proje sahibi, 11 Aralık 2026)
+
+- Faz 2 üç alt plana bölünür: 2a WASM, Worker ve bağlamalar (riskli kısım önce); 2b arayüzün beş adımı; 2c paketleme ölçümleri, uçtan uca testler ve kapı. 2b ve 2c'den önce kısa bir Faz 2 tasarım konuşması yapılır.
+- 2a'nın ilk görevlerinden biri WASM–Worker el sıkışmasının gerçek derlemeyle kurulmasıdır; o görev bitince Safari'de `file://` ile elle denetim yapılır (kapıyı beklemeden). Denetim adımları o zaman hazırlanır.
+- **Komut kuyruğu (plan kararı):** kuyruk yalnızca "ready" öncesi komutlar içindir. Bir iş çalışırken yeni atama komutu kuyruğa alınmaz; arayüz düğmeyi devre dışı bırakır. İptal ayrı bir mesajdır ve adım aralarında işlenir.
+- **2c bayt eşitliği testi:** oluşturulma zamanı Playwright'ın `page.clock` API'siyle sabitlenir; üretim koduna test kancası eklenmez.

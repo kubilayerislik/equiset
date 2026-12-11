@@ -75,7 +75,8 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
   }, [durum.okunuyor]);
 
   // Okunmuş dosya ile henüz eşleştirilmemiş şablon (dosyadan sonra yüklendi ya da okuma sırasında
-  // geldi): bir kez eşleştirilir. Her şablon/dosya çifti için yalnız bir deneme yapılır.
+  // geldi): bir kez eşleştirilir; o sürede Devam pasiftir ("Ayarlar eşleştiriliyor…"). Eşleşme
+  // hatasında şablon kaldırılır. Her şablon/dosya çifti için yalnız bir deneme yapılır.
   const denenenEslesme = useRef<{ sablon: object; dosya: object } | null>(null);
   useEffect(() => {
     const s = durum.sablon;
@@ -92,7 +93,10 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
         gonder({ tur: 'sablonYuklendi', ad: s.ad, metin: s.metin, eslesme });
       },
       (h: unknown) => {
-        if (no === okumaNo) setSablonHatasi(hataNesnesi(h));
+        const g = durumRef.current;
+        if (no !== okumaNo || g.dosya !== d || g.sablon?.metin !== s.metin) return;
+        setSablonHatasi(hataNesnesi(h));
+        gonder({ tur: 'sablonKaldir' });
       },
     );
   }, [durum.sablon, durum.dosya, durum.okunuyor, gonder, istemci]);
@@ -124,7 +128,10 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
       try {
         eslesme = await istemci.sablonEslestir(JSON.parse(s.metin) as Sablon);
       } catch (h) {
-        if (no === okumaNo) setSablonHatasi(hataNesnesi(h));
+        if (no !== okumaNo) return;
+        // Eşleştirilemeyen şablon uygulanmaz: hata gösterilir ve şablon bırakılır.
+        setSablonHatasi(hataNesnesi(h));
+        gonder({ tur: 'sablonKaldir' });
       }
       if (no !== okumaNo) return;
     }
@@ -213,7 +220,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
     if (f) void sablonSecildi(f);
   }
 
-  function birakildi(e: DragEvent<HTMLButtonElement>) {
+  function birakildi(e: DragEvent<HTMLElement>) {
     e.preventDefault();
     setSurukleniyor(false);
     const f = e.dataTransfer.files[0];
@@ -263,7 +270,12 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
     );
   } else if (kaynak) {
     alan = (
-      <div data-testid="dosya-karti" className="flex flex-wrap items-start gap-4 rounded-[18px] bg-surface px-[22px] py-5">
+      <div
+        data-testid="dosya-karti"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={birakildi}
+        className="flex flex-wrap items-start gap-4 rounded-[18px] bg-surface px-[22px] py-5"
+      >
         <div aria-hidden="true" className="text-[34px] leading-none">
           📄
         </div>
@@ -359,7 +371,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
     <>
       {iptalBildirimi && (
         <div data-testid="bildirim" className="mb-4">
-          <HataKutusu tur="bilgi" {...hataGosterimi(ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, '')} />
+          <HataKutusu tur="bilgi" {...hataGosterimi('OKUMA_IPTAL_EDILDI', '')} />
         </div>
       )}
       <h1 className="mb-2 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-bold tracking-[-0.02em]">

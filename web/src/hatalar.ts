@@ -5,7 +5,12 @@ import type { Uyari } from './tipler/cekirdek/Uyari';
 import type { ISTEMCI_HATA_KODLARI } from './wasm-istemci-cekirdek';
 
 /** Çekirdekte olmayan, yalnız web tarafının ürettiği kodlar. */
-export type WebKodu = keyof typeof ISTEMCI_HATA_KODLARI | 'ANALIZ_YOK' | 'WASM_BASLATILAMADI' | 'BILINMEYEN';
+export type WebKodu =
+  | keyof typeof ISTEMCI_HATA_KODLARI
+  | 'ANALIZ_YOK'
+  | 'WASM_BASLATILAMADI'
+  | 'BILINMEYEN'
+  | 'OKUMA_IPTAL_EDILDI';
 
 const HUCRE_SINIRI = "Excel'in hücre sınırını (32.767 karakter) aşıyor. Hücreyi kısaltıp dosyayı yeniden seçin.";
 const DENGE_BULUNAMADI = 'Yeterince dengeli gruplar bulunamadı.';
@@ -50,6 +55,8 @@ export const HATA_METINLERI: Record<HataKodu | WebKodu, string> = {
   ILETI_GONDERILEMEDI: 'Dosya hesap motoruna gönderilemedi. Dosyayı yeniden seçin.',
   IS_SURUYOR: 'Gruplar zaten oluşturuluyor. Bitmesini bekleyin ya da iptal edin.',
   IPTAL_EDILDI: 'İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz.',
+  /** Dosya ekranında okuma iptali (atama iptali `IPTAL_EDILDI`, tasarım §5.4). */
+  OKUMA_IPTAL_EDILDI: 'İptal edildi.',
   ANALIZ_YOK: 'Dosyanın bilgileri hesap motorunda bulunamadı. Dosyayı yeniden seçin.',
   WASM_BASLATILAMADI:
     'Hesaplama modülü bu tarayıcıda başlatılamadı. Tarayıcınızı güncelleyip sayfayı yeniden açın.',

@@ -49,7 +49,13 @@ const ORNEK_UYARILAR = {
 test('HataKodu.ts\'teki ve ISTEMCI_HATA_KODLARI\'ndaki her kodun boş olmayan metni var', () => {
   const cekirdek = uretilenKodlar('HataKodu.ts', /"([A-Z_]+)"/g);
   assert.ok(cekirdek.length >= 23, 'kod listesi okunamadı');
-  const web = [...Object.values(ISTEMCI_HATA_KODLARI), 'ANALIZ_YOK', 'WASM_BASLATILAMADI', 'BILINMEYEN'];
+  const web = [
+    ...Object.values(ISTEMCI_HATA_KODLARI),
+    'ANALIZ_YOK',
+    'WASM_BASLATILAMADI',
+    'BILINMEYEN',
+    'OKUMA_IPTAL_EDILDI',
+  ];
   const metinler: Record<string, string> = HATA_METINLERI;
   for (const kod of [...cekirdek, ...web]) {
     assert.ok(metinler[kod]?.trim(), `${kod} metni yok`);
@@ -59,6 +65,14 @@ test('HataKodu.ts\'teki ve ISTEMCI_HATA_KODLARI\'ndaki her kodun boş olmayan me
   }
   // Fazladan (artık var olmayan) kod yok.
   assert.deepEqual(Object.keys(metinler).sort(), [...new Set([...cekirdek, ...web])].sort());
+});
+
+test('okuma iptali ve atama iptali ayrı metinler', () => {
+  assert.equal(hataGosterimi('OKUMA_IPTAL_EDILDI', '').metin, 'İptal edildi.');
+  assert.equal(
+    hataGosterimi('IPTAL_EDILDI', '').metin,
+    'İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz.',
+  );
 });
 
 test('Uyari.ts\'teki her kod için uyarı metni var', () => {

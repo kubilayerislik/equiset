@@ -458,12 +458,18 @@ function gruplarNedeni(d: Durum): string | null {
   return null;
 }
 
+/** Şablon yüklü, dosya okunmuş ama eşleşme henüz gelmedi (eşleşme hatasında şablon kaldırılır). */
+function sablonEslesiyor(d: Durum): boolean {
+  return d.dosya !== null && d.sablon !== null && d.sablon.eslesme === null;
+}
+
 /** Devam düğmesini engelleyen ilk neden (tasarım §5.0–5.3 öncelik sırası); yoksa `null`. */
 export function devamNedeni(d: Durum, adim: Adim): string | null {
   switch (adim) {
     case 1:
       if (d.okunuyor) return "Dosya okunuyor…";
-      return d.dosya ? null : "Önce bir dosya seçin.";
+      if (!d.dosya) return "Önce bir dosya seçin.";
+      return sablonEslesiyor(d) ? "Ayarlar eşleştiriliyor…" : null;
     case 2:
       return bilgilerNedeni(d);
     case 3:
@@ -476,10 +482,10 @@ export function devamNedeni(d: Durum, adim: Adim): string | null {
 
 /**
  * Adresle gidilebilecek en ileri adım (Oluşturuluyor'a adresle gidilmez): dosya yoksa 1,
- * sonuç varsa 5, Bilgiler'de engel varsa 2 (şablon onayı, kimlik sorusu, ayırıcı), değilse 3.
+ * (şablon eşleştirilirken de 1), sonuç varsa 5, Bilgiler'de engel varsa 2 (şablon onayı, kimlik sorusu, ayırıcı), değilse 3.
  */
 export function izinliEnIleri(d: Durum): Adim {
-  if (!d.dosya) return 1;
+  if (!d.dosya || sablonEslesiyor(d)) return 1;
   if (d.sonuc) return 5;
   return bilgilerNedeni(d) !== null ? 2 : 3;
 }

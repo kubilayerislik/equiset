@@ -163,12 +163,105 @@ test('büyük dosyada okuma İptal ile 1 sn içinde bırakılır; ardından kü�
   info.annotations.push({ type: 'okuma-iptal-gecikmesi-ms', description: String(gecikme) });
   expect(gecikme).toBeLessThanOrEqual(1000);
   await expect(page.getByTestId('okuma-karti')).toHaveCount(0);
-  await expect(page.getByTestId('bildirim')).toContainText('İptal edildi.');
-  await expect(page.getByTestId('bildirim').locator('code')).toHaveText('IPTAL_EDILDI');
+  await expect(page.getByTestId('bildirim').locator('p').first()).toHaveText('İptal edildi.');
+  await expect(page.getByTestId('bildirim').locator('code')).toHaveText('OKUMA_IPTAL_EDILDI');
   await expect(page.getByTestId('devam')).toBeDisabled();
 
   await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
   await expect(page.getByTestId('dosya-karti')).toContainText('25 kişi', { timeout: 15_000 });
   await expect(page.getByTestId('bildirim')).toHaveCount(0);
   await expect(page.getByTestId('devam')).toBeEnabled();
+});
+
+/**
+ * Worker'a giden `sablonEslestir` iletilerini denetler: `tut` iken bekletir (`__eslestirmeyiBirak`
+ * ile gönderilir), `boz` iken şablon metnini bozar (çekirdek eşleştirmeyi reddeder).
+ */
+async function eslestirmeDenetimi(page: import('@playwright/test').Page) {
+  await page.addInitScript(() => {
+    type W = Window & { __eslestirme?: 'tut' | 'boz'; __eslestirmeyiBirak?: () => void };
+    const w = window as W;
+    const asil = Worker.prototype.postMessage;
+    const bekleyen: [Worker, unknown][] = [];
+    w.__eslestirmeyiBirak = () => {
+      w.__eslestirme = undefined;
+      for (const [isci, m] of bekleyen.splice(0)) asil.call(isci, m);
+    };
+    Worker.prototype.postMessage = function (this: Worker, m: unknown, ...geri: unknown[]) {
+      const ileti = m as { tur?: string; sablon?: string };
+      if (ileti?.tur === 'sablonEslestir' && w.__eslestirme === 'tut') {
+        bekleyen.push([this, m]);
+        return;
+      }
+      if (ileti?.tur === 'sablonEslestir' && w.__eslestirme === 'boz') {
+        return asil.call(this, { ...ileti, sablon: '{"bozuk":' });
+      }
+      return (asil as (...a: unknown[]) => void).call(this, m, ...geri);
+    } as typeof Worker.prototype.postMessage;
+  });
+}
+
+test('dosyadan sonra yüklenen şablon eşleşene kadar Devam pasif', async ({ page }) => {
+  await eslestirmeDenetimi(page);
+  await ac(page);
+  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
+  await expect(page.getByTestId('devam')).toBeEnabled();
+  await page.evaluate(() => ((window as Window & { __eslestirme?: string }).__eslestirme = 'tut'));
+  await page.getByTestId('sablon-girdi').setInputFiles(SURUM_SONUCU);
+  await expect(page.getByTestId('sablon-durumu')).toBeVisible();
+  await expect(page.getByTestId('devam-nedeni')).toHaveText('Ayarlar eşleştiriliyor…');
+  await expect(page.getByTestId('devam')).toBeDisabled();
+  await page.evaluate(() => (window as Window & { __eslestirmeyiBirak?: () => void }).__eslestirmeyiBirak!());
+  await expect(page.getByTestId('devam')).toBeEnabled();
+  await expect(page.getByTestId('sablon-durumu')).toBeVisible();
+});
+
+test('eşleştirme başarısızsa hata gösterilir ve şablon bırakılır', async ({ page }) => {
+  await eslestirmeDenetimi(page);
+  await ac(page);
+  await page.evaluate(() => ((window as Window & { __eslestirme?: string }).__eslestirme = 'boz'));
+  // Şablon önce, dosya sonra (okuma sırasında eşleştirme).
+  await page.getByTestId('sablon-girdi').setInputFiles(SURUM_SONUCU);
+  await expect(page.getByTestId('sablon-durumu')).toBeVisible();
+  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
+  await expect(page.getByTestId('dosya-karti')).toContainText('25 kişi');
+  await expect(page.getByTestId('sablon-hatasi').locator('code')).not.toBeEmpty();
+  await expect(page.getByTestId('sablon-durumu')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Önceki bir çalışmanın ayarlarını kullan' })).toBeVisible();
+  await expect(page.getByTestId('devam')).toBeEnabled();
+
+  // Dosyadan sonra yüklenen şablonda da aynı.
+  await page.getByTestId('sablon-girdi').setInputFiles(SURUM_SONUCU);
+  await expect(page.getByTestId('sablon-hatasi').locator('code')).not.toBeEmpty();
+  await expect(page.getByTestId('sablon-durumu')).toHaveCount(0);
+  await expect(page.getByTestId('devam')).toBeEnabled();
+});
+
+test('alan dışına bırakılan dosyayı tarayıcı açmaz; kartın üstüne bırakılan dosya okunur', async ({ page }) => {
+  await ac(page);
+  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
+  await expect(page.getByTestId('dosya-karti')).toContainText('25 kişi');
+  const adres = page.url();
+  // Varsayılan davranış (dosyayı açıp sayfadan ayrılmak) engellenmeli: dispatchEvent false döner.
+  const engellendi = await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(['x'], 'baska.xlsx'));
+    const olay = (tur: string) => new DragEvent(tur, { bubbles: true, cancelable: true, dataTransfer: dt });
+    return {
+      dragover: !document.body.dispatchEvent(olay('dragover')),
+      drop: !document.body.dispatchEvent(olay('drop')),
+    };
+  });
+  expect(engellendi).toEqual({ dragover: true, drop: true });
+  expect(page.url()).toBe(adres);
+  await expect(page.getByTestId('dosya-karti')).toContainText('ornek-kucuk.xlsx');
+
+  const veri = await page.evaluateHandle(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(['merhaba'], 'notlar.txt', { type: 'text/plain' }));
+    return dt;
+  });
+  await page.getByTestId('dosya-karti').dispatchEvent('drop', { dataTransfer: veri });
+  await expect(page.getByTestId('dosya-hatasi').locator('code')).toHaveText('OKUNAMADI');
+  expect(page.url()).toBe(adres);
 });

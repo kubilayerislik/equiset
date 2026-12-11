@@ -107,6 +107,17 @@ function Uygulama() {
     };
   }, []);
 
+  // Bırakma alanı dışına bırakılan dosyayı tarayıcı açmasın (file:// sayfası terk edilir, durum kaybolur).
+  useEffect(() => {
+    const engelle = (e: DragEvent) => e.preventDefault();
+    window.addEventListener('dragover', engelle);
+    window.addEventListener('drop', engelle);
+    return () => {
+      window.removeEventListener('dragover', engelle);
+      window.removeEventListener('drop', engelle);
+    };
+  }, []);
+
   useEffect(() => {
     const { gecmis: g, birak } = tarayiciGecmisiKur((n) => {
       const d = durumRef.current;

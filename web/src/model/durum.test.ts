@@ -235,6 +235,25 @@ test("Adım 1: okunuyor", () => {
   assert.equal(devamNedeni(oku(), 1), null);
 });
 
+test("Adım 1: şablon eşleştirilirken Devam pasif; eşleşince ya da şablon kaldırılınca etkin", () => {
+  let d = indirge(baslangicDurumu("1"), { tur: "sablonYuklendi", ad: "s.json", metin: "{}", eslesme: null });
+  assert.equal(devamNedeni(d, 1), "Önce bir dosya seçin.");
+  // Dosya eşleşmesiz okundu (şablon sonradan eşleştirilecek).
+  d = oku(TEMEL, "a".repeat(64), d);
+  assert.equal(d.sablon?.eslesme, null);
+  assert.equal(devamNedeni(d, 1), "Ayarlar eşleştiriliyor…");
+  assert.equal(izinliEnIleri(d), 1);
+  // Eşleşme hatası: şablon kaldırılır, Devam etkinleşir.
+  const kaldirildi = indirge(d, { tur: "sablonKaldir" });
+  assert.equal(kaldirildi.sablon, null);
+  assert.equal(devamNedeni(kaldirildi, 1), null);
+  assert.equal(izinliEnIleri(kaldirildi), 3);
+  // Eşleşme geldi.
+  const e = eslesme();
+  const eslesti = indirge(d, { tur: "sablonYuklendi", ad: "s.json", metin: "{}", eslesme: e });
+  assert.equal(devamNedeni(eslesti, 1), null);
+});
+
 // --- devamNedeni: Adım 2 ---
 
 test("Adım 2: ayırıcı seçimi bekleyen açık sütun; seçim sonrası sıradaki neden", () => {

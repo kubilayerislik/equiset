@@ -8,8 +8,8 @@ use equiset_core::io::sonuc::{
     sonuc_yaz,
 };
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, AllocationResult, Allocator, ColumnSpec, OndalikAyirici,
-    Role, parse_sheet, tohum_coz, tohum_metni,
+    AcceptanceProb, AllocationConfig, AllocationResult, Allocator, Cell, ColumnSpec,
+    OndalikAyirici, Role, Uyari, parametreler_oku, parse_sheet, tohum_coz, tohum_metni,
 };
 use rust_xlsxwriter::Workbook;
 use std::io::Cursor;
@@ -522,12 +522,24 @@ fn cok_uzun_tabaka_etiketi_kisaltilir_json_tam_kalir() {
     );
 }
 
-/// Kullanılmayan sütunda sonlu olmayan girdi hücresi (`<v>1E+309</v>`): ayrıştırıcı bunu Missing
-/// sayar ve sonuç dosyasına yazılmaz; bu yüzden `sonuc_yaz` başarısız olmamalıdır
-/// (yalnızca yazılan kısımlar denetlenir). Girdi sentetiktir: Kimlik, Yaş, Not (3. satırda 1E+309).
+/// Kullanılmayan sütunda sonlu olmayan girdi hücresi (`<v>1E+309</v>`; Excel sayı olarak
+/// saklayamaz): ayrıştırma `HATALI_HUCRE` uyarısı verir, hücre metne çevrilir (özgün metin
+/// calamine'den alınamadığından kanonik biçim `inf`), tüm atama tamamlanır, sonuç dosyası yazılır
+/// ve geri okunur; Atama sayfasında hücre metindir. Girdi sentetiktir: Kimlik, Yaş, Not.
 #[test]
-fn sonlu_olmayan_kullanilmayan_hucre_sonucu_bozmaz() {
-    let bayt = oku("sonlu-olmayan-hucre.xlsx");
+fn sonlu_olmayan_kullanilmayan_hucre_metin_olarak_yazilir() {
+    let bayt = oku("ozel/sonlu-olmayan-hucre.xlsx");
+    let p = parse_sheet(&bayt, "S", 1).unwrap();
+    assert!(
+        p.warnings.contains(&Uyari::HataliHucre {
+            sutun: "Not".into(),
+            satirlar: vec![4]
+        }),
+        "{:?}",
+        p.warnings
+    );
+    assert_eq!(p.rows[2].cells[2], Cell::String("inf".into()));
+
     let c = yapilandirma(&bayt, "S", &[Id, Numeric, Unused], 5, 5, 1);
     let mut a = Allocator::new(&bayt, c).unwrap();
     loop {
@@ -536,8 +548,13 @@ fn sonlu_olmayan_kullanilmayan_hucre_sonucu_bozmaz() {
         }
     }
     let r = a.finish().unwrap();
-    assert!(
-        sonuc_yaz(&r).is_ok(),
-        "kullanılmayan sütundaki sonlu olmayan hücre sonucu bozmamalı"
-    );
+    assert!(r.sayfa.warnings.contains(&Uyari::HataliHucre {
+        sutun: "Not".into(),
+        satirlar: vec![4]
+    }));
+    let sonuc = sonuc_yaz(&r).expect("sonuç yazılmalı");
+    parametreler_oku(&sonuc).expect("Parametreler okunmalı");
+    let atama = parse_sheet(&sonuc, SAYFA_ATAMA, 1).expect("Atama sayfası okunmalı");
+    let j = atama.headers.iter().position(|h| h == "Not").unwrap();
+    assert_eq!(atama.rows[2].cells[j], Cell::String("inf".into()));
 }

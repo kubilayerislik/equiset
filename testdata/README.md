@@ -20,4 +20,4 @@ Veriler sentetiktir; adlar "Katılımcı 001" biçimindedir, gerçek katılımc�
 | `eksik-veri.xlsx` | 40 veri satırı; belirlenimci eksik değerler (`Yaş` 4, `Gelir` 5, `Cinsiyet` 3; en az birinde eksik olan 11 satır), tarih (`Kayıt tarihi`, gg.aa.yyyy) ve mantıksal (`Gönüllü`) sütunları; `Bölge` ilk iki satırda `Merkez` ve `Ada`. |
 | `tabakali-600.xlsx` | 600 veri satırı; `İl` belirlenimci dağılımlı (Ankara 240, İstanbul 210, İzmir 120, Bursa 24, Trabzon 6); tabakalı denge ve kontenjan testleri için. |
 
-Not: `sonlu-olmayan-hucre.xlsx` üretecle değil, elle yamalanarak üretilmiştir (sayfa `S`, Kimlik/Yaş/Not; 20 satır; `Not` sütununun 3. veri satırı XML'de `<v>1E+309</v>`, yani sonlu olmayan sayı). Kullanılmayan sütundaki bu hücre sonuç yazımını bozmamalıdır (`tests/sonuc.rs`).
+Not: `ozel/sonlu-olmayan-hucre.xlsx` üretecle değil, elle yamalanarak üretilmiştir (sayfa `S`, Kimlik/Yaş/Not; 20 satır; `Not` sütununun 3. veri satırı XML'de `<v>1E+309</v>`, yani sonlu olmayan sayı). Kullanılmayan sütundaki bu hücre sonuç yazımını bozmamalıdır (`tests/sonuc.rs`).

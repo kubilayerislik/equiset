@@ -284,7 +284,7 @@ Bu adlar girdi dosyanızdaki bir başlıkla çakışırsa eklenen sütunun adın
 - **Eksik veri:** Eksik veri yöntemi "eksik satırlar dışarıda" iken, kullanılan bir sütunda değeri eksik olan kişi. Bu kişi hiçbir gruba girmez; Grup sütununda "Atanmadı" yazar.
 - **Rastgele seçilmedi:** Uygun olduğu halde grup büyüklükleri toplamı uygun kişi sayısından küçük olduğu için (n_T + n_C < uygun kişi sayısı) rastgele dışarıda kalan kişi.
 
-**Hücreler olduğu gibi geri yazılır.** Metin metin kalır ("012" ya da "3,5" gibi değerler sayıya çevrilmez), sayı sayı, mantıksal değer mantıksal, tarih tarih olarak yazılır. Yazılan değer ile okunan değer aynıdır; bu sayede sonuç dosyasındaki Atama sayfası aynı sütun ayarlarıyla yeniden okunduğunda özgün girdiyle aynı kodlamayı verir. Birleştirilmiş hücrelerde kopyalanmış değer, formüllü hücrelerde son hesaplanan değer yazılır; hata hücreleri boş yazılır (ikisi de eksik sayılır). Metin "=" ile başlıyorsa metin olarak kalır, formüle dönüşmez.
+**Hücreler olduğu gibi geri yazılır.** Metin metin kalır ("012" ya da "3,5" gibi değerler sayıya çevrilmez), sayı sayı, mantıksal değer mantıksal, tarih tarih olarak yazılır. Yazılan değer ile okunan değer aynıdır; bu sayede sonuç dosyasındaki Atama sayfası aynı sütun ayarlarıyla yeniden okunduğunda özgün girdiyle aynı kodlamayı verir. Birleştirilmiş hücrelerde kopyalanmış değer, formüllü hücrelerde son hesaplanan değer yazılır; hata hücreleri boş yazılır (ikisi de eksik sayılır). Excel'in sayı olarak saklayamadığı değerler (ör. 1E+400) "Hatalı hücre" uyarısı verir ve metin olarak yazılır; özgün metin okuyucudan alınamadığı için metin `inf`, `-inf` ya da `NaN` biçimindedir. Metin "=" ile başlıyorsa metin olarak kalır, formüle dönüşmez.
 
 ### 6.2 Denge raporu sayfası
 

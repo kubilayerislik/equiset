@@ -56,10 +56,13 @@ fn hucre(d: &Data) -> Cell {
     }
 }
 
-/// Hata hücresini boşa çevirir; ikinci değer "dönüştürüldü mü".
+/// Hata hücresini boşa çevirir; sonlu olmayan sayıyı (Excel'in sayı olarak saklayamadığı,
+/// ör. `1E+400`) metne çevirir; ikinci değer "dönüştürüldü mü" (`HATALI_HUCRE`).
+/// calamine özgün metni vermez; metin kanonik biçimdir (`inf`, `-inf`, `NaN`).
 pub fn hucre_temizle(c: Cell) -> (Cell, bool) {
     match c {
         Cell::Error(_) => (Cell::Empty, true),
+        Cell::Float(f) if !f.is_finite() => (Cell::String(f.to_string()), true),
         diger => (diger, false),
     }
 }

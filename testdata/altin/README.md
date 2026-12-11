@@ -1,5 +1,7 @@
 # Altın dosyalar
 
+> Bu dizindeki `.json` ve `cokme-girdi.xlsx` dosyaları testlerle otomatik üretilir (bkz. aşağıdaki yenileme kuralı); elle düzenlemeyin. JSON yorum satırı taşıyamadığı için bu not burada durur.
+
 - `1b-tekrar.json`: atama tekrar üretimi (grup dizisi, M ve a bitleri). `tekrar_uretim` testi.
 - `1c-<senaryo>.json`: sonuç çalışma kitabı. `altin` testi. Senaryolar: `ornek_kucuk`,
   `eksik_veri_ortalama`, `eksik_veri_disarida`, `tabakali_600`, `cokme`.

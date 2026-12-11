@@ -178,7 +178,9 @@ pub fn yaz(t: &Tanim, sira: u64, yol: &Path) -> Sonuc {
 }
 
 pub fn readme(tanimlar: &[Tanim]) -> String {
-    let mut s = String::from("# Sentetik test verisi\n\n");
+    let mut s = String::from(
+        "<!-- Otomatik üretilir (`cargo run -p equiset-testdata-gen`); elle düzenlemeyin. -->\n\n# Sentetik test verisi\n\n",
+    );
     s.push_str(
         "Bu dosyalar `cargo run -p equiset-testdata-gen` ile üretilir; elle düzenlemeyin.\n\n",
     );

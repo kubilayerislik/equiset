@@ -185,3 +185,73 @@ fn yeni_bicim_surumu() {
     let b = wb.save_to_buffer().unwrap();
     assert_eq!(kod(sablon_oku(&b)), "SABLON_SURUMU_YENI");
 }
+
+/// Gerçek bir sonuç kitabının Parametreler JSON'unu değiştirip yalnızca
+/// Parametreler sayfası olan sentetik bir kitaba yeniden yazar.
+fn parametreleri_degistir(f: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
+    use calamine::{Reader, Xlsx, open_workbook_from_rs};
+    let b = testdata("ornek-kucuk.xlsx");
+    let (r, _) = atayici(&b, kucuk_config());
+    let bayt = sonuc_yaz(&r).unwrap();
+    let mut kaynak: Xlsx<_> = open_workbook_from_rs(std::io::Cursor::new(bayt)).unwrap();
+    let a = kaynak.worksheet_range(SAYFA_PARAMETRELER).unwrap();
+    let mut parcalar: Vec<(u32, String)> = a
+        .rows()
+        .filter_map(|s| {
+            let no = s[0]
+                .to_string()
+                .strip_prefix("yapilandirma_json_")?
+                .parse()
+                .ok()?;
+            Some((no, s[2].to_string()))
+        })
+        .collect();
+    parcalar.sort();
+    let tam: String = parcalar.into_iter().map(|(_, m)| m).collect();
+    let mut deger: serde_json::Value = serde_json::from_str(&tam).unwrap();
+    f(&mut deger);
+    let yeni = serde_json::to_string(&deger).unwrap();
+    let karakterler: Vec<char> = yeni.chars().collect();
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.set_name(SAYFA_PARAMETRELER).unwrap();
+    ws.write_string(0, 0, "Anahtar").unwrap();
+    for (i, parca) in karakterler.chunks(30_000).enumerate() {
+        let satir = i as u32 + 1;
+        ws.write_string(satir, 0, format!("yapilandirma_json_{satir}"))
+            .unwrap();
+        ws.write_string(satir, 2, parca.iter().collect::<String>())
+            .unwrap();
+    }
+    wb.save_to_buffer().unwrap()
+}
+
+#[test]
+fn sonuc_xlsx_atanmadi_etiketi_reddedilir() {
+    let b = parametreleri_degistir(|d| {
+        d["config"]["group_labels"][0] = "Atanmadı".into();
+    });
+    assert_eq!(kod(sablon_oku(&b)), "SABLON_OKUNAMADI");
+}
+
+#[test]
+fn sonuc_xlsx_yinelenen_baslik_reddedilir() {
+    let b = parametreleri_degistir(|d| {
+        let ilk = d["config"]["columns"][0]["header"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        d["config"]["columns"][1]["header"] = format!("  {ilk} ").into();
+    });
+    assert_eq!(kod(sablon_oku(&b)), "SABLON_OKUNAMADI");
+}
+
+#[test]
+fn sonuc_xlsx_degistirilmeden_okunur() {
+    // Yardımcının kendisi geçerli bir kitap üretir (negatif testler anlamlı).
+    let b = parametreleri_degistir(|_| {});
+    assert_eq!(
+        sablon_oku(&b).unwrap(),
+        Sablon::yapilandirmadan(&kucuk_config())
+    );
+}

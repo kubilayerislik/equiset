@@ -23,7 +23,11 @@ fn eslestir(e: CoreError) -> CoreError {
 pub fn sablon_oku(bytes: &[u8]) -> Result<Sablon, CoreError> {
     if bytes.starts_with(b"PK\x03\x04") {
         return match parametreler_oku(bytes) {
-            Ok(p) => Ok(Sablon::yapilandirmadan(&p.config)),
+            Ok(p) => {
+                let sablon = Sablon::yapilandirmadan(&p.config);
+                dogrula(&sablon)?;
+                Ok(sablon)
+            }
             Err(CoreError::BicimSurumuYeni { surum, desteklenen }) => {
                 Err(CoreError::SablonSurumuYeni { surum, desteklenen })
             }

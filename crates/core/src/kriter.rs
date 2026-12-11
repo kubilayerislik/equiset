@@ -26,6 +26,7 @@ pub enum Grup {
 
 /// Ölçüt hazırlığının özeti.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct KriterOzeti {
     /// `EncodedMatrix::k`.
     pub k: u32,

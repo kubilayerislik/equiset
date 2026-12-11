@@ -102,4 +102,25 @@ else
   echo "tamam: test-helpers WASM derlemesinde kapalı"
 fi
 
+# 5) ts özelliği (ts-rs) WASM derlemesinde kapalı olmalı; ts-rs WASM ağacında hiç olmamalı.
+if grep -Eq '"ts"|ts-rs' <<<"$feat"; then
+  echo "HATA: ts özelliği WASM derlemesinde açık:" >&2
+  echo "$feat" >&2
+  fail=1
+else
+  echo "tamam: ts WASM derlemesinde kapalı"
+fi
+tsrs="$(cargo tree -p equiset-wasm --target "$WASM_TARGET" -e normal,build --prefix none 2>&1)" || {
+  echo "HATA: cargo tree (equiset-wasm) çalışmadı:" >&2
+  echo "$tsrs" >&2
+  exit 1
+}
+if grep -Eq '^ts-rs(-macros)? v' <<<"$tsrs"; then
+  echo "HATA: ts-rs WASM bağımlılık ağacında:" >&2
+  grep -E '^ts-rs' <<<"$tsrs" >&2
+  fail=1
+else
+  echo "tamam: ts-rs WASM bağımlılık ağacında yok"
+fi
+
 exit "$fail"

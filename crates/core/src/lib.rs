@@ -35,8 +35,8 @@ pub use io::sonuc::{
     BICIM_SURUMU, JSON_HUCRE_SINIRI, SAYFA_DENGE, SAYFA_PARAMETRELER, sayi_metni, sonuc_yaz,
 };
 pub use io::{
-    ExportMeta, PREVIEW_ROWS, ParsedRow, ParsedSheet, SHEET_PARAMS, SHEET_PREVIEW, export, inspect,
-    parse_sheet, sutun_harfi,
+    EXCEL_HUCRE_SINIRI, ExportMeta, PREVIEW_ROWS, ParsedRow, ParsedSheet, SHEET_PARAMS,
+    SHEET_PREVIEW, export, inspect, parse_sheet, sutun_harfi,
 };
 pub use kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE, Grup, Kriter, KriterOzeti};
 pub use ozet::{SutunOzeti, VeriOzetleri, girdi_ozeti, veri_ozetleri};

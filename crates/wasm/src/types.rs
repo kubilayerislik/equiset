@@ -35,6 +35,47 @@ pub struct InspectResult {
     pub sheets: Vec<SheetView>,
 }
 
+/// `Atayici.step` sonucu.
+#[derive(Debug, Clone, PartialEq, Tsify, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IlerlemeView {
+    /// Şimdiye dek yapılan çekim sayısı (≤ 1.000.000).
+    #[tsify(type = "number")]
+    pub cekim: u64,
+    /// Şimdiye dek görülen en küçük M.
+    pub en_iyi_m: f64,
+    pub kabul: bool,
+}
+
+/// `Atayici.finish` sonucu. Metin alanları çekirdek tiplerinin `serde_json` yazımıdır:
+/// `rapor` → `BalanceReport`, `uyarilar` → `Uyari[]`, `kriter` → `KriterOzeti`
+/// (TS tipleri `web/src/tipler/cekirdek/`).
+#[derive(Debug, Clone, PartialEq, Tsify, Serialize)]
+pub struct SonucView {
+    /// Sonuç çalışma kitabı; JS'te `Uint8Array`.
+    #[serde(serialize_with = "bayt_yaz")]
+    #[tsify(type = "Uint8Array")]
+    pub xlsx: Vec<u8>,
+    pub rapor: String,
+    pub uyarilar: String,
+    pub kriter: String,
+}
+
+/// Baytları `serialize_bytes` ile yazar (serde-wasm-bindgen'de `Uint8Array`).
+fn bayt_yaz<S: serde::Serializer>(b: &[u8], s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_bytes(b)
+}
+
+impl From<equiset_core::Progress> for IlerlemeView {
+    fn from(p: equiset_core::Progress) -> Self {
+        IlerlemeView {
+            cekim: p.draws,
+            en_iyi_m: p.best_m,
+            kabul: p.accepted,
+        }
+    }
+}
+
 /// JS'e atılan hata nesnesi.
 #[derive(Debug, Clone, PartialEq, Tsify, Serialize, Deserialize)]
 pub struct WasmHata {
@@ -79,6 +120,22 @@ impl From<equiset_core::WorkbookInfo> for InspectResult {
         InspectResult {
             sheets: w.sheets.into_iter().map(SheetView::from).collect(),
         }
+    }
+}
+
+impl WasmHata {
+    /// Yeni hata nesnesi.
+    pub fn yeni(kod: &str, ayrinti: impl Into<String>) -> Self {
+        WasmHata {
+            kod: kod.into(),
+            ayrinti: ayrinti.into(),
+        }
+    }
+}
+
+impl From<equiset_core::CoreError> for WasmHata {
+    fn from(e: equiset_core::CoreError) -> Self {
+        WasmHata::from(&e)
     }
 }
 

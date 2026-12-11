@@ -84,7 +84,10 @@ pub struct Allocator {
 
 impl Allocator {
     /// Dosyayı okur, kodlar, tabakaları ve ölçütü kurar.
+    /// Yapılandırma denetimleri dosya okunmadan önce, hücre uzunluğu denetimi ayrıştırmada
+    /// (kodlamadan önce) yapılır.
     pub fn new(bytes: &[u8], config: AllocationConfig) -> Result<Allocator, CoreError> {
+        config.dogrula()?;
         let sayfa = parse_sheet(bytes, &config.sheet, config.header_row)?;
         let (mut kodlama, mut uyarilar) = encode(&sayfa, &config)?;
         let girdi_sha256 = girdi_ozeti(bytes);

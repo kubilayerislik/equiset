@@ -58,6 +58,14 @@ pub enum CoreError {
     /// Kodlanmış matrisin hücre sayısı (N·K) azami sınırı aşıyor.
     #[error("veri matrisi çok büyük: {n} × {k}")]
     MatrisCokBuyuk { n: u32, k: u32 },
+    /// Girdi hücresi Excel'in hücre sınırını (32.767 UTF-16 birimi) aşıyor.
+    /// `satir`: Excel satırı (1 tabanlı); `sutun`: 0 tabanlı Excel sütunu; `uzunluk`: UTF-16 birimi.
+    #[error("hücre çok uzun: satır {satir}, sütun {sutun}, uzunluk {uzunluk}")]
+    HucreCokUzun {
+        satir: u32,
+        sutun: u32,
+        uzunluk: u32,
+    },
     /// Beklenmeyen iç hata.
     #[error("iç hata: {0}")]
     IcHata(String),
@@ -83,6 +91,7 @@ impl CoreError {
             CoreError::OndalikAyiriciBelirsiz { .. } => "ONDALIK_AYIRICI_BELIRSIZ",
             CoreError::DegiskenSayisiCokFazla { .. } => "DEGISKEN_SAYISI_COK_FAZLA",
             CoreError::MatrisCokBuyuk { .. } => "MATRIS_COK_BUYUK",
+            CoreError::HucreCokUzun { .. } => "HUCRE_COK_UZUN",
             CoreError::IcHata(_) => "IC_HATA",
         }
     }
@@ -131,6 +140,14 @@ impl CoreError {
             CoreError::MatrisCokBuyuk { n, k } => {
                 format!("katılımcı: {n}, değişken: {k}; hücre sayısı en çok 10.000.000 olabilir")
             }
+            CoreError::HucreCokUzun {
+                satir,
+                sutun,
+                uzunluk,
+            } => format!(
+                "satır: {satir}, sütun: {}, uzunluk: {uzunluk}",
+                crate::io::sutun_harfi(*sutun)
+            ),
         }
     }
 }
@@ -179,6 +196,11 @@ mod tests {
             },
             CoreError::DegiskenSayisiCokFazla { k: 201, sinir: 200 },
             CoreError::MatrisCokBuyuk { n: 50_001, k: 200 },
+            CoreError::HucreCokUzun {
+                satir: 3,
+                sutun: 1,
+                uzunluk: 32_768,
+            },
             CoreError::IcHata(s()),
         ];
         // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
@@ -200,10 +222,11 @@ mod tests {
                 | CoreError::OndalikAyiriciBelirsiz { .. }
                 | CoreError::DegiskenSayisiCokFazla { .. }
                 | CoreError::MatrisCokBuyuk { .. }
+                | CoreError::HucreCokUzun { .. }
                 | CoreError::IcHata(_) => {}
             }
         }
-        assert_eq!(ornekler.len(), 17);
+        assert_eq!(ornekler.len(), 18);
         ornekler
     }
 
@@ -240,6 +263,7 @@ mod tests {
             "ONDALIK_AYIRICI_BELIRSIZ",
             "DEGISKEN_SAYISI_COK_FAZLA",
             "MATRIS_COK_BUYUK",
+            "HUCRE_COK_UZUN",
             "IC_HATA",
         ];
         let gercek: Vec<&str> = ornek_hatalar().iter().map(|e| e.kod()).collect();
@@ -271,6 +295,15 @@ mod tests {
             }
             .ayrinti(),
             "sütun: Maaş; nokta örnekleri: 12.5; virgül örnekleri: 3,5"
+        );
+        assert_eq!(
+            CoreError::HucreCokUzun {
+                satir: 3,
+                sutun: 1,
+                uzunluk: 32_768
+            }
+            .ayrinti(),
+            "satır: 3, sütun: B, uzunluk: 32768"
         );
         assert_eq!(CoreError::BosDosya.ayrinti(), "");
         assert_eq!(CoreError::Okunamadi("ham".into()).ayrinti(), "ham");

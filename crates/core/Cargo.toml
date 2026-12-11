@@ -12,10 +12,14 @@ thiserror.workspace = true
 libm.workspace = true
 sha2.workspace = true
 serde_json.workspace = true
+# Yalnızca `ts` özelliğiyle: sınır JSON tiplerinden TypeScript üretimi (`pnpm tipler`).
+ts-rs = { version = "=12.0.1", optional = true }
 
 [features]
 # Yalnızca testler için yardımcılar; normal ve WASM derlemelerinde kapalıdır.
 test-helpers = []
+# TypeScript tip üretimi; normal ve WASM derlemelerinde kapalıdır.
+ts = ["dep:ts-rs"]
 
 [dev-dependencies]
 equiset-core = { path = ".", features = ["test-helpers"] }

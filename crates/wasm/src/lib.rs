@@ -4,9 +4,11 @@
 //! `from_wasm_abi` hata yolunda bellek sızdırdığı için kullanımdan kalktı);
 //! üretilen TypeScript tipleri aynıdır.
 
+#[doc(hidden)]
+pub mod ic;
 mod types;
 
-pub use types::{CellView, InspectResult, SheetView, WasmHata};
+pub use types::{CellView, IlerlemeView, InspectResult, SheetView, SonucView, WasmHata};
 
 use tsify::Ts;
 use wasm_bindgen::prelude::*;
@@ -36,6 +38,55 @@ pub fn inspect(bytes: &[u8]) -> Result<Ts<InspectResult>, JsValue> {
             ayrinti: e.to_string(),
         })
     })
+}
+
+/// Sınır değerini JS'e çevirir; serileştirme hatası da `{ kod, ayrinti }` olarak atılır.
+fn ts<T: serde::Serialize + tsify::Tsify>(t: &T) -> Result<Ts<T>, JsValue> {
+    Ts::from_rust(t).map_err(|e| {
+        hata_degeri(WasmHata {
+            kod: "IC_HATA".into(),
+            ayrinti: e.to_string(),
+        })
+    })
+}
+
+/// Sayfanın sütun türü önerileri: `SheetSchema`'nın JSON metni.
+#[wasm_bindgen(js_name = analyzeSheet)]
+pub fn analyze_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<String, JsValue> {
+    ic::analiz_json(bytes, sheet, header_row).map_err(hata_degeri)
+}
+
+/// Adım adım atayıcı. `finish`ten sonra `step`/`kriter`/`finish` `GECERSIZ_DURUM` atar;
+/// bellek `free()` ile bırakılır.
+#[wasm_bindgen]
+pub struct Atayici {
+    ic: ic::IcAtayici,
+}
+
+#[wasm_bindgen]
+impl Atayici {
+    /// `config_json`: `AllocationConfig`'in JSON metni (tohum ondalık metin).
+    #[wasm_bindgen(constructor)]
+    pub fn new(bytes: &[u8], config_json: &str) -> Result<Atayici, JsValue> {
+        Ok(Atayici {
+            ic: ic::atayici_yeni(bytes, config_json).map_err(hata_degeri)?,
+        })
+    }
+
+    /// En çok `max_draws` çekim yapar.
+    pub fn step(&mut self, max_draws: u32) -> Result<Ts<IlerlemeView>, JsValue> {
+        ts(&self.ic.step(max_draws).map_err(hata_degeri)?)
+    }
+
+    /// `KriterOzeti`'nin JSON metni.
+    pub fn kriter(&mut self) -> Result<String, JsValue> {
+        self.ic.kriter().map_err(hata_degeri)
+    }
+
+    /// Sonuç xlsx'i ve JSON metinleri.
+    pub fn finish(&mut self) -> Result<Ts<SonucView>, JsValue> {
+        ts(&self.ic.finish().map_err(hata_degeri)?)
+    }
 }
 
 /// Girdiyi yeniden okur ve iki sayfalı önizleme xlsx'ini döner.

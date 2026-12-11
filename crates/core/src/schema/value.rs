@@ -16,6 +16,7 @@ pub enum Value {
 
 /// Ondalık ayırıcı (diğeri binlik ayırıcıdır).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum Ayirici {
     Nokta,
     Virgul,
@@ -31,6 +32,7 @@ pub enum SayiBicimi {
 
 /// Bir sütunun ondalık ayırıcı çıkarımı.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum OndalikCikarim {
     Gereksiz,
     Kesin(Ayirici),

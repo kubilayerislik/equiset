@@ -13,6 +13,7 @@ use crate::uyari::{Uyari, YinelenenDeger};
 
 /// Bir sayfanın sütun türü önerileri.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SheetSchema {
     pub headers: Vec<String>,
     pub n_rows: u32,
@@ -22,6 +23,7 @@ pub struct SheetSchema {
 
 /// Tek sütunun önerisi ve özeti.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ColumnSchema {
     pub index: u32,
     pub header: String,

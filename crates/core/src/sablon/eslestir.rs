@@ -96,6 +96,18 @@ pub fn sablon_eslestir(s: &Sablon, sema: &SheetSchema) -> SablonEslesmesi {
             }),
         }
     }
+    // Şablonun kimlik sütunu eşleştiyse, yeni sütunların kimlik önerisi uygulanmaz: tek kimlik.
+    if sutunlar
+        .iter()
+        .any(|c| c.durum != EslesmeDurumu::Yeni && c.rol == Role::Id)
+    {
+        for c in sutunlar
+            .iter_mut()
+            .filter(|c| c.durum == EslesmeDurumu::Yeni && c.rol == Role::Id)
+        {
+            c.rol = Role::Unused;
+        }
+    }
     // Kararlı sıralama: aynı şablon sütunu birden çok dosya sütununa denk gelirse dosya sırası korunur.
     bulunamayan.sort_by_key(|(k, _)| *k);
 

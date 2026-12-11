@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::{SABLON_SURUMU, Sablon};
-use crate::CoreError;
+use crate::{CoreError, Role};
 use crate::config::{birlestirmeleri_dogrula, etiketleri_dogrula};
 use crate::io::parametreler::parametreler_oku;
 
@@ -61,6 +61,18 @@ fn dogrula(s: &Sablon) -> Result<(), CoreError> {
             return Err(okunamadi(format!("başlık yinelenmiş: {baslik}")));
         }
         birlestirmeleri_dogrula(&c.baslik, &c.birlestirmeler).map_err(eslestir)?;
+    }
+    let kimlikler: Vec<&str> = s
+        .sutunlar
+        .iter()
+        .filter(|c| c.rol == Role::Id)
+        .map(|c| c.baslik.as_str())
+        .collect();
+    if kimlikler.len() > 1 {
+        return Err(okunamadi(format!(
+            "Şablonda birden fazla kimlik sütunu var: {}",
+            kimlikler.join(", ")
+        )));
     }
     etiketleri_dogrula(&s.grup_etiketleri).map_err(eslestir)
 }

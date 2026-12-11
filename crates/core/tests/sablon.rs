@@ -98,6 +98,17 @@ fn yinelenen_baslik_reddedilir() {
 }
 
 #[test]
+fn birden_fazla_kimlik_reddedilir() {
+    let mut s = ornek();
+    s.sutunlar[0].rol = Id;
+    s.sutunlar[1].rol = Id;
+    let t = sablon_yaz(&s).unwrap();
+    let e = sablon_oku(t.as_bytes()).unwrap_err();
+    assert_eq!(e.kod(), "SABLON_OKUNAMADI");
+    assert!(e.ayrinti().contains("Yaş, Cinsiyet"), "{}", e.ayrinti());
+}
+
+#[test]
 fn gecersiz_birlestirme_reddedilir() {
     let mut s = ornek();
     s.sutunlar[1].birlestirmeler = vec![

@@ -43,8 +43,21 @@ Faz 1a'nın görev ve dal gözden geçirmelerinde bulunan, birleştirmeyi engell
 | Konu | Yer | Not |
 | --- | --- | --- |
 | Ayrılmış grup etiketi | grup etiketi doğrulaması | "Atanmadı" ayrılmıştır; buna eşit bir grup etiketi reddedilmeli. **2a'da yapıldı (04af388):** `AllocationConfig::dogrula` `GECERSIZ_YAPILANDIRMA` verir; arayüz iletisi 2b'de. |
-| Hücre/başlık uzunluğu | girdi çözümleme | 32.767 UTF-16 birimini aşan girdi hücre ve başlıkları çözümleme sırasında denetlenmeli; böylece `sonuc_yaz` başarılı bir ayırmadan sonra hata veremez. **2a'da yapıldı (04af388):** çözümleme `HUCRE_COK_UZUN` ile durur. |
+| Hücre/başlık uzunluğu | girdi çözümleme, yapılandırma, sonuç yazımı | 32.767 UTF-16 birimini aşan girdi hücre ve başlıkları çözümleme sırasında denetlenmeli; böylece `sonuc_yaz` başarılı bir ayırmadan sonra hata veremez. **2a'da yapıldı (04af388, 124826d):** ham girdi hücreleri ve başlıklar çözümlemede `HUCRE_COK_UZUN` ile durur (04af388). Kalan açıklar 2a final incelemesinde kapatıldı (124826d): yinelenen başlığa eklenen `" (2)"` soneki başlığı sınırın üstüne taşırsa yine `HUCRE_COK_UZUN` (başlık satırı); grup etiketleri en çok 255 UTF-16 birimi (`GRUP_ETIKETI_SINIRI`, aşan etiket `GECERSIZ_YAPILANDIRMA`); düzey adlarının birleşimi olan tabaka etiketi Atama sayfasına 30.000 birime kısaltılarak yazılır (Parametreler ve Denge raporu gösterim hücreleri zaten kısaltılıyordu; yapılandırma JSON'u tam değeri taşır). **Açık kalan:** `created_at_unix_ms` aralık denetimi (aşağıda, 2b'ye devredilenler). |
 | Seyrek kategorik ölçümü | `docs/faz1-performans.md`, bench | Seyrek kategorik içeren bir yapılandırma performans belgesine ve bench'e eklenmeli. **Faz 2'ye kaldı.** |
+
+## 2b'ye devredilenler (2a final incelemesi)
+
+Kaynak: `faz2a` dalının bütün dal gözden geçirmesi (11 Aralık 2026). 2a'da bilerek bırakılan, 2b'nin ele alması gereken maddeler.
+
+| Konu | Yer | Not |
+| --- | --- | --- |
+| Analiz ve atayıcı kurulumu iptal edilemez | `web/src/worker.ts` (`analiz`, `new Atayici`), `web/src/App.tsx` | 20.000 × 100 girdide `analyzeSheet` ve `Atayici` kurulumu ~3–6 sn sürer ve tek parça çalışır; iptal yalnızca çekim dilimleri arasında işlenir. 2b ya kurulumu dilimlemeli ya da kurulum sırasında iptali (ör. Worker'ı sonlandırıp yeniden açarak) sağlamalı. |
+| NaN/∞ JSON'da `null`, TS tipi `number` | `crates/core` (`BalanceReport`, `KriterOzeti` vb. `f64` alanları), `web/src/tipler/cekirdek/` | `serde_json` sonlu olmayan `f64`'ü `null` yazar; ts-rs ile üretilen tipler bu alanları `number` gösterir. 2b `rapor`u ayrıştırmadan önce çözülmeli: ilgili alanlarda `#[ts(type = "number \| null")]` ya da sonlu olmayan değeri açıkça kodlayan bir serileştirici. |
+| Arayüzde sabit hata metni | `web/src/App.tsx` (`ornekAtama`: "Dosyada veri içeren bir sayfa bulunamadı.") | İleti `hatalar.ts`'ten gelmiyor. Geçici ekran 2b'de değişirken tüm iletiler `hatalar.ts`'e taşınmalı. |
+| Playwright koşuları cargo gerektirir | `web/e2e/genel-kurulum.ts` | `globalSetup` iptal girdisini her koşuda `cargo run -p equiset-testdata-gen -- --iptal-girdisi` ile üretir; Rust araç zinciri olmadan e2e çalışmaz. Üretilen dosyanın anahtara (testdata-gen sürümü) göre önbelleğe alınması düşünülmeli. |
+| `created_at_unix_ms` aralık denetimi | `crates/core/src/config.rs` (`dogrula`), `io/sonuc.rs` (`sonuc_yaz`) | Aralık dışı bir değer, ayırma bittikten sonra `ExcelDateTime::from_timestamp` içinde `YAZILAMADI` verir. Arayüz `Date.now()` kullandığı için bugün ekrandan tetiklenemez; yapılandırma dosyadan yüklenmeye başlamadan önce `dogrula`da `GECERSIZ_YAPILANDIRMA` ile reddedilmeli. |
+| `.d.ts` parametre adları snake_case | `crates/wasm/src/lib.rs` → `web/src/generated/wasm-pkg/equiset_wasm.d.ts` | wasm-bindgen Rust parametre adlarını (`header_row` gibi) olduğu gibi yazar; yalnızca görünüm, davranış değil. |
 
 ## Faz 2'de kaldırılacak
 

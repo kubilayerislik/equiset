@@ -334,7 +334,9 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
                   ref={sayfaDugmesi}
                   type="button"
                   aria-label="Sayfa değiştir"
-                  className={BAG} onClick={() => setSayfaAcik((a) => !a)}>
+                  className={BAG}
+                  onClick={() => setSayfaAcik((a) => !a)}
+                >
                   değiştir
                 </button>
               </>
@@ -366,7 +368,9 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
               ref={satirDugmesi}
               type="button"
               aria-label="Başlık satırı değiştir"
-              className={BAG} onClick={() => setSatirAcik((a) => !a)}>
+              className={BAG}
+              onClick={() => setSatirAcik((a) => !a)}
+            >
               değiştir
             </button>
           </div>

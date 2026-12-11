@@ -1,6 +1,7 @@
 //! Ayar şablonu: bir atama çalışmasının yeniden kullanılabilir ayarları
 //! (sütun rolleri, birleştirmeler, grup etiketleri…); veri, tohum ve zaman içermez.
 
+mod eslestir;
 mod oku;
 
 use serde::{Deserialize, Serialize};
@@ -9,6 +10,9 @@ use crate::{
     AcceptanceProb, AllocationConfig, CoreError, LevelMerge, MissingMethod, OndalikAyirici, Role,
 };
 
+pub use eslestir::{
+    BulunamayanDuzey, EslesenSutun, EslesmeDurumu, SablonEslesmesi, sablon_eslestir,
+};
 pub use oku::sablon_oku;
 
 /// Şablon biçim sürümü.

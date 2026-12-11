@@ -45,7 +45,10 @@ pub use kalan::{KalanKisi, kalan_kisi};
 pub use kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE, Grup, Kriter, KriterOzeti};
 pub use ozet::{SutunOzeti, VeriOzetleri, girdi_ozeti, veri_ozetleri};
 pub use rerand::{AZAMI_CEKIM, Allocation, AllocationResult, Allocator, Progress};
-pub use sablon::{SABLON_SURUMU, Sablon, SablonSutunu, sablon_oku, sablon_yaz};
+pub use sablon::{
+    BulunamayanDuzey, EslesenSutun, EslesmeDurumu, SABLON_SURUMU, Sablon, SablonEslesmesi,
+    SablonSutunu, sablon_eslestir, sablon_oku, sablon_yaz,
+};
 pub use schema::{
     Ayirici, ColumnSchema, OndalikCikarim, SayiBicimi, SheetSchema, Value, analyze_sheet,
     interpret, interpret_with, iso_to_serial, ondalik_cikar, sayi_bicimi, sayi_metni_coz, suggest,

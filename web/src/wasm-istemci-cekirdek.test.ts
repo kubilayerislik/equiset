@@ -5,9 +5,11 @@ import assert from 'node:assert/strict';
 import {
   WasmIstemcisi,
   ISTEMCI_HATA_KODLARI as K,
+  isciHataYaniti,
   type IsciKanali,
   type WasmIstemciHatasi,
 } from './wasm-istemci-cekirdek.ts';
+import { base64Coz } from './wasm-baytlari.ts';
 import type { Istek, Yanit } from './protocol';
 
 class SahteKanal implements IsciKanali {
@@ -54,7 +56,7 @@ test('el sıkışmadan sonra Worker çökerse bekleyen tüm istekler reddedilir'
   const i = await WasmIstemcisi.baslat(ac(k));
   assert.equal(i.surum, '0.1.0');
   const s1 = i.incele(new ArrayBuffer(1));
-  const s2 = i.disaAktar(new ArrayBuffer(1), 'a.xlsx', 0);
+  const s2 = i.analiz(new ArrayBuffer(1), 'S', 1);
   k.cok('çöktü');
   assert.deepEqual(await reddedilir(s1), { kod: K.WORKER_HATASI, ayrinti: 'çöktü' });
   assert.deepEqual(await reddedilir(s2), { kod: K.WORKER_HATASI, ayrinti: 'çöktü' });
@@ -134,4 +136,246 @@ test('çökmede onKapandi bir kez çağrılır; kapalıyken eklenen dinleyici he
   const sonra: WasmIstemciHatasi[] = [];
   i.onKapandi((n) => sonra.push(n));
   assert.deepEqual(sonra, [{ kod: K.WORKER_HATASI, ayrinti: 'çöktü' }]);
+});
+
+test('hazir_oncesi_istek_kuyruga_girer', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  k.kendiligindenHazir = false;
+  const i = WasmIstemcisi.olustur(ac(k));
+  assert.equal(i.durum, 'baslatiliyor');
+  const s1 = i.incele(new ArrayBuffer(1));
+  const s2 = i.incele(new ArrayBuffer(1));
+  assert.deepEqual(k.gonderilenler.map((m) => m.tur), ['baslat']);
+  k.ilet({ tur: 'hazir', surum: '0.1.0' });
+  assert.equal(await i.hazir, '0.1.0');
+  assert.equal(i.durum, 'hazir');
+  assert.deepEqual(k.gonderilenler.map((m) => m.tur), ['baslat', 'incele', 'incele']);
+  assert.deepEqual(
+    k.gonderilenler.slice(1).map((m) => (m as { id: number }).id),
+    [1, 2],
+  );
+  k.ilet({ tur: 'sonuc', id: 1, veri: { sheets: [] } });
+  k.ilet({ tur: 'sonuc', id: 2, veri: { sheets: [] } });
+  await Promise.all([s1, s2]);
+});
+
+test('baslatma_hatasi_kuyrugu_reddeder', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  k.kendiligindenHazir = false;
+  const i = WasmIstemcisi.olustur(ac(k));
+  const s1 = i.incele(new ArrayBuffer(1));
+  const s2 = i.analiz(new ArrayBuffer(1), 'S', 1);
+  k.ilet({ tur: 'baslatmaHatasi', kod: 'WASM_BASLATILAMADI', ayrinti: 'x' });
+  const beklenen = { kod: 'WASM_BASLATILAMADI', ayrinti: 'x' };
+  assert.deepEqual(await reddedilir(i.hazir), beklenen);
+  assert.deepEqual(await reddedilir(s1), beklenen);
+  assert.deepEqual(await reddedilir(s2), beklenen);
+  assert.equal(k.kapatildi, true);
+  assert.equal(i.durum, 'kapali');
+  // Başlatma başarısızken sonradan gelen istek de başlatma hatasıyla reddedilir.
+  assert.deepEqual(await reddedilir(i.incele(new ArrayBuffer(1))), beklenen);
+});
+
+test('zaman_asimi_kuyrugu_reddeder', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  k.kendiligindenHazir = false;
+  const i = WasmIstemcisi.olustur(ac(k), 10);
+  const s = i.incele(new ArrayBuffer(1));
+  assert.equal((await reddedilir(s)).kod, K.BASLATMA_ZAMAN_ASIMI);
+  assert.equal((await reddedilir(i.hazir)).kod, K.BASLATMA_ZAMAN_ASIMI);
+  assert.equal(i.durum, 'kapali');
+});
+
+test('hazir_sonrasi_dogrudan_gonderilir', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = WasmIstemcisi.olustur(ac(k));
+  await i.hazir;
+  void i.incele(new ArrayBuffer(1));
+  assert.deepEqual(k.gonderilenler.map((m) => m.tur), ['baslat', 'incele']);
+});
+
+test('ikinci_acilis_yeni_tampon', () => {
+  const b64 = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]).toString('base64');
+  const a = base64Coz(b64);
+  const b = base64Coz(b64);
+  assert.deepEqual([...a], [0, 97, 115, 109, 1, 0, 0, 0]);
+  assert.notEqual(a.buffer, b.buffer);
+  structuredClone(a.buffer, { transfer: [a.buffer] });
+  assert.equal(a.buffer.byteLength, 0);
+  assert.equal(b.buffer.byteLength, 8);
+  assert.deepEqual([...b], [0, 97, 115, 109, 1, 0, 0, 0]);
+});
+
+test('kuyruk_bosaltmada_gonderim_hatasi_digerlerini_etkilemez', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  k.kendiligindenHazir = false;
+  const i = WasmIstemcisi.olustur(ac(k));
+  const s1 = i.incele(new ArrayBuffer(1));
+  const s2 = i.incele(new ArrayBuffer(1));
+  const s3 = i.incele(new ArrayBuffer(1));
+  // Yalnızca ikinci kuyruk gönderimi başarısız olsun.
+  let n = 0;
+  const asil = k.gonder.bind(k);
+  k.gonder = (m) => {
+    if (m.tur === 'incele' && ++n === 2) throw new Error('ayrılmış tampon');
+    asil(m);
+  };
+  k.ilet({ tur: 'hazir', surum: '0.1.0' });
+  const h = await reddedilir(s2);
+  assert.equal(h.kod, K.ILETI_GONDERILEMEDI);
+  assert.match(h.ayrinti, /ayrılmış tampon/);
+  assert.deepEqual(k.gonderilenler.map((m) => m.tur), ['baslat', 'incele', 'incele']);
+  const ids = k.gonderilenler.slice(1).map((m) => (m as { id: number }).id);
+  k.ilet({ tur: 'sonuc', id: ids[0], veri: { sheets: [] } });
+  k.ilet({ tur: 'sonuc', id: ids[1], veri: { sheets: [] } });
+  await Promise.all([s1, s3]);
+  assert.equal(i.durum, 'hazir');
+  const s4 = i.incele(new ArrayBuffer(1));
+  const id4 = (k.gonderilenler.at(-1) as { id: number }).id;
+  k.ilet({ tur: 'sonuc', id: id4, veri: { sheets: [] } });
+  await s4;
+});
+
+// --- Görev 3: atama, ilerleme, iptal ---
+
+const SONUC = () => ({ xlsx: new Uint8Array([1, 2]), rapor: 'r', uyarilar: 'u', kriter: 'k' });
+const atamaMesajlari = (k: SahteKanal) => k.gonderilenler.filter((m) => m.tur === 'atamaBaslat');
+
+test('ilerleme_cagrilir_ve_sonuc_cozulur', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const gelen: unknown[] = [];
+  const s = i.atamaBaslat(new ArrayBuffer(1), '{}', (p) => gelen.push(p));
+  assert.equal(i.atamaSuruyor, true);
+  const { id } = k.gonderilenler.at(-1) as { id: number };
+  k.ilet({ tur: 'ilerleme', id, cekim: 1, enIyiM: 5, kabul: false });
+  k.ilet({ tur: 'ilerleme', id, cekim: 4, enIyiM: 2, kabul: true });
+  assert.equal(gelen.length, 2);
+  assert.deepEqual(gelen[1], { cekim: 4, enIyiM: 2, kabul: true });
+  const r = SONUC();
+  k.ilet({ tur: 'atamaBitti', id, ...r });
+  assert.deepEqual(await s, r);
+  assert.equal(i.atamaSuruyor, false);
+});
+
+test('ikinci_atama_is_suruyor', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  void i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  const h = await reddedilir(i.atamaBaslat(new ArrayBuffer(1), '{}', () => {}));
+  assert.equal(h.kod, K.IS_SURUYOR);
+  assert.equal(atamaMesajlari(k).length, 1);
+});
+
+test('hazir_oncesi_ikinci_atama_is_suruyor', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  k.kendiligindenHazir = false;
+  const i = WasmIstemcisi.olustur(ac(k));
+  void i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  const h = await reddedilir(i.atamaBaslat(new ArrayBuffer(1), '{}', () => {}));
+  assert.equal(h.kod, K.IS_SURUYOR);
+  k.ilet({ tur: 'hazir', surum: '0.1.0' });
+  assert.equal(atamaMesajlari(k).length, 1);
+});
+
+test('iptal_mesaji_ve_red', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s = i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  const { id } = k.gonderilenler.at(-1) as { id: number };
+  i.iptal();
+  assert.deepEqual(k.gonderilenler.at(-1), { tur: 'iptal', id });
+  assert.equal(i.atamaSuruyor, true);
+  k.ilet({ tur: 'iptalEdildi', id });
+  assert.equal((await reddedilir(s)).kod, K.IPTAL_EDILDI);
+  assert.equal(i.atamaSuruyor, false);
+  void i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  assert.equal(atamaMesajlari(k).length, 2);
+});
+
+test('is_yokken_iptal_sessiz', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const once = k.gonderilenler.length;
+  i.iptal();
+  assert.equal(k.gonderilenler.length, once);
+});
+
+test('kabul_sonrasi_gelen_iptal', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s = i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  const { id } = k.gonderilenler.at(-1) as { id: number };
+  i.iptal();
+  const r = SONUC();
+  k.ilet({ tur: 'atamaBitti', id, ...r });
+  k.ilet({ tur: 'iptalEdildi', id });
+  assert.deepEqual(await s, r);
+  assert.equal(i.atamaSuruyor, false);
+});
+
+test('worker_coker_atama_reddedilir', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s = i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  k.cok('x');
+  assert.equal((await reddedilir(s)).kod, K.WORKER_HATASI);
+  assert.equal(i.atamaSuruyor, false);
+});
+
+test('atama_hata_yaniti_atamayi_temizler', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s = i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  const { id } = k.gonderilenler.at(-1) as { id: number };
+  k.ilet({ tur: 'hata', id, kod: 'AZAMI_CEKIM_ASILDI', ayrinti: 'a' });
+  assert.equal((await reddedilir(s)).kod, 'AZAMI_CEKIM_ASILDI');
+  assert.equal(i.atamaSuruyor, false);
+});
+
+test('analiz_metin_doner', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s = i.analiz(new ArrayBuffer(1), 'S', 1);
+  const m = k.gonderilenler.at(-1) as { id: number; tur: string; sayfa: string; baslikSatiri: number };
+  assert.equal(m.tur, 'analiz');
+  assert.equal(m.sayfa, 'S');
+  k.ilet({ tur: 'sonuc', id: m.id, veri: '{"a":1}' });
+  assert.equal(await s, '{"a":1}');
+});
+
+test('isci_bozuldu_istemciyi_kapatir', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const kapanma: WasmIstemciHatasi[] = [];
+  i.onKapandi((n) => kapanma.push(n));
+  const s = i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  const diger = i.incele(new ArrayBuffer(1));
+  k.ilet({ tur: 'isciBozuldu', ayrinti: 'RuntimeError: unreachable' });
+  const beklenen = { kod: K.WORKER_HATASI, ayrinti: 'RuntimeError: unreachable' };
+  assert.deepEqual(await reddedilir(s), beklenen);
+  assert.deepEqual(await reddedilir(diger), beklenen);
+  assert.deepEqual(kapanma, [beklenen]);
+  assert.equal(k.kapatildi, true);
+  assert.equal(i.kapali, true);
+  assert.equal(i.atamaSuruyor, false);
+  const once = k.gonderilenler.length;
+  assert.equal((await reddedilir(i.atamaBaslat(new ArrayBuffer(1), '{}', () => {}))).kod, K.ISTEMCI_KAPALI);
+  assert.equal(k.gonderilenler.length, once);
+});
+
+test('isci_hata_yaniti_tipli_ve_olumcul', () => {
+  // Çekirdeğin tipli hatası: olağan hata yanıtı.
+  assert.deepEqual(isciHataYaniti(3, { kod: 'KABUL_YOK', ayrinti: 'a' }), {
+    tur: 'hata',
+    id: 3,
+    kod: 'KABUL_YOK',
+    ayrinti: 'a',
+  });
+  // WASM tuzağı ve diğer biçimsiz istisnalar: Worker bozuk sayılır.
+  const tuzak = new Error('unreachable');
+  tuzak.name = 'RuntimeError';
+  assert.deepEqual(isciHataYaniti(3, tuzak), { tur: 'isciBozuldu', ayrinti: 'RuntimeError: unreachable' });
+  assert.deepEqual(isciHataYaniti(3, 'x'), { tur: 'isciBozuldu', ayrinti: 'x' });
+  assert.deepEqual(isciHataYaniti(3, { kod: 5 }), { tur: 'isciBozuldu', ayrinti: '[object Object]' });
 });

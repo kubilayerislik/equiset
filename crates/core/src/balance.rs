@@ -18,6 +18,7 @@ pub const SMD_ESIGI: f64 = 0.1;
 
 /// Denge raporu.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BalanceReport {
     pub genel: GenelSatir,
     pub satirlar: Vec<RaporSatiri>,
@@ -44,12 +45,14 @@ impl BalanceReport {
 
 /// Genel satır.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct GenelSatir {
     pub m: f64,
     pub a: Option<f64>,
     pub r: u32,
     pub k: u32,
     pub p_a: f64,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub cekim: u64,
     pub n_t: u32,
     pub n_c: u32,
@@ -57,6 +60,7 @@ pub struct GenelSatir {
 
 /// Satır türü.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum SatirTuru {
     Sayisal,
     Gosterge,
@@ -65,6 +69,7 @@ pub enum SatirTuru {
 
 /// Bir grubun özeti.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum Ozet {
     Sayisal {
         n: u32,
@@ -80,6 +85,7 @@ pub enum Ozet {
 
 /// Test türü.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum TestTuru {
     WelchT,
     KiKare,
@@ -89,6 +95,7 @@ pub enum TestTuru {
 
 /// Bir testin sonucu; tanımsız değerler `None`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TestSonucu {
     pub tur: TestTuru,
     pub istatistik: Option<f64>,
@@ -99,6 +106,7 @@ pub struct TestSonucu {
 
 /// Rapor satırı.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RaporSatiri {
     /// Başlık; gösterge için "Eksik: <başlık>".
     pub degisken: String,

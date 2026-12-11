@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// Yinelenen bir kimlik değeri ve geçtiği satırlar.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct YinelenenDeger {
     pub deger: String,
     pub satirlar: Vec<u32>,
@@ -11,6 +12,7 @@ pub struct YinelenenDeger {
 
 /// Engellemeyen uyarı; `kod` serde etiketidir.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kod", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Uyari {
     YinelenenKimlik {

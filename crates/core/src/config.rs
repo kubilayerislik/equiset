@@ -1,12 +1,22 @@
 //! Paylaşılan yapılandırma tipleri.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use serde::{Deserialize, Serialize};
+
+use crate::error::CoreError;
+use crate::io::sonuc::GRUP_ATANMADI;
 
 /// Varsayılan grup etiketleri (deney, kontrol).
 pub const VARSAYILAN_ETIKETLER: (&str, &str) = ("Deney", "Kontrol");
+/// Bir grup etiketinin en çok UTF-16 birimi (Atama sayfasının her satırına yazılır).
+pub const GRUP_ETIKETI_SINIRI: usize = 255;
 
 /// Bir atama çalışmasının tüm yapılandırması.
+/// Bilinmeyen alan reddedilir; sonuç dosyasına bu yapının `serde_json` yazımı girer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(deny_unknown_fields)]
 pub struct AllocationConfig {
     pub input_name: String,
     pub sheet: String,
@@ -19,13 +29,18 @@ pub struct AllocationConfig {
     pub missing: MissingMethod,
     /// Tohum; JSON'da ondalık metin (bkz. `tohum`).
     #[serde(with = "crate::tohum::seed_serde")]
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
     pub seed: u64,
+    /// JSON'da sayı (güvenli tamsayı aralığında).
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub created_at_unix_ms: i64,
 }
 
 /// Bir sütunun rolü ve düzey birleştirmeleri.
 /// `index`: `ParsedSheet::headers` içindeki 0 tabanlı sıra (Excel sütunu değil).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(deny_unknown_fields)]
 pub struct ColumnSpec {
     pub index: u32,
     pub header: String,
@@ -38,6 +53,7 @@ pub struct ColumnSpec {
 
 /// Sütun başına ondalık ayırıcı seçimi.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum OndalikAyirici {
     /// Sütundaki metinlerden çıkarılır.
@@ -49,6 +65,7 @@ pub enum OndalikAyirici {
 
 /// Sütun rolü.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     Id,
@@ -60,13 +77,83 @@ pub enum Role {
 
 /// Birden çok düzeyin tek düzeye birleştirilmesi.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(deny_unknown_fields)]
 pub struct LevelMerge {
     pub from: Vec<String>,
     pub to: String,
 }
 
+impl AllocationConfig {
+    /// Dosyaya bakmadan yapılabilen denetimler: grup etiketleri ve sütun birleştirmeleri.
+    pub fn dogrula(&self) -> Result<(), CoreError> {
+        let gecersiz = |m: String| Err(CoreError::GecersizYapilandirma(m));
+        let (l_t, l_c) = (self.group_labels.0.trim(), self.group_labels.1.trim());
+        if l_t.is_empty() || l_c.is_empty() {
+            return gecersiz("Grup etiketi boş olamaz".to_string());
+        }
+        if l_t == l_c {
+            return gecersiz("Grup etiketleri aynı olamaz".to_string());
+        }
+        for (ad, etiket) in [
+            ("Deney", &self.group_labels.0),
+            ("Kontrol", &self.group_labels.1),
+        ] {
+            let birim = etiket.encode_utf16().count();
+            if birim > GRUP_ETIKETI_SINIRI {
+                return gecersiz(format!(
+                    "{ad} grubu etiketi çok uzun ({birim} karakter); en çok {GRUP_ETIKETI_SINIRI} karakter olabilir"
+                ));
+            }
+        }
+        if l_t == GRUP_ATANMADI || l_c == GRUP_ATANMADI {
+            return gecersiz(format!(
+                "Grup etiketi \"{GRUP_ATANMADI}\" olamaz (atanmayan katılımcılar için ayrılmıştır)"
+            ));
+        }
+        for c in &self.columns {
+            birlestirmeleri_dogrula(&c.header, &c.merges)?;
+        }
+        Ok(())
+    }
+}
+
+/// Bir sütunun birleştirmeleri: bir düzey en çok bir hedefe gider (çakışma yok) ve bir
+/// birleştirmenin hedefi başka bir birleştirmenin kaynağı olamaz (zincirleme yok).
+/// Hedefin kendi kaynakları arasında olması (`{K, Kadın} → K`) geçerlidir.
+pub fn birlestirmeleri_dogrula(sutun: &str, merges: &[LevelMerge]) -> Result<(), CoreError> {
+    let mut hedefler: BTreeMap<&str, &str> = BTreeMap::new();
+    for m in merges {
+        for f in &m.from {
+            if let Some(onceki) = hedefler.insert(f.as_str(), m.to.as_str())
+                && onceki != m.to
+            {
+                return Err(CoreError::GecersizYapilandirma(format!(
+                    "{sutun}: \"{f}\" düzeyi birden fazla birleştirmede ({onceki}, {})",
+                    m.to
+                )));
+            }
+        }
+    }
+    let kaynaklar: BTreeSet<&str> = hedefler
+        .iter()
+        .filter(|(f, t)| f != t)
+        .map(|(f, _)| *f)
+        .collect();
+    for m in merges {
+        if kaynaklar.contains(m.to.as_str()) {
+            return Err(CoreError::GecersizYapilandirma(format!(
+                "{sutun}: zincirleme birleştirme; \"{}\" hem hedef hem kaynak",
+                m.to
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// Kabul olasılığı eşiği.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum AcceptanceProb {
     #[serde(rename = "0.05")]
     P05,
@@ -89,6 +176,7 @@ impl AcceptanceProb {
 
 /// Eksik değer yöntemi.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum MissingMethod {
     #[default]

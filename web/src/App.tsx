@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { CellView, InspectResult } from './generated/wasm-pkg/equiset_wasm';
 import { hataMetni } from './hatalar';
 import { indir, indirmeAdi } from './indir';
-import { WasmIstemcisi, type WasmIstemciHatasi } from './wasm-client';
+import { WasmIstemcisi, ISTEMCI_HATA_KODLARI, type WasmIstemciHatasi } from './wasm-client';
+import { ornekYapilandirma } from './ornek-yapilandirma';
+import type { AcceptanceProb } from './tipler/cekirdek/AcceptanceProb';
 import { modulAktarimiDene, type ModulDeneyiSonucu } from './modul-deneyi';
 
 type WasmDurumu =
@@ -11,7 +13,13 @@ type WasmDurumu =
   | { tur: 'hata'; kod: string; ayrinti: string };
 
 // StrictMode etkileri iki kez çalıştırdığı için başlatma bir kez yapılır.
-let istemciSozu: Promise<WasmIstemcisi> | null = null;
+let istemciKaydi: { istemci: WasmIstemcisi; sure: Promise<number> } | null = null;
+
+function istemciOlustur() {
+  const t0 = performance.now();
+  const istemci = WasmIstemcisi.olustur();
+  return { istemci, sure: istemci.hazir.then(() => Math.round(performance.now() - t0)) };
+}
 let deneySozu: Promise<ModulDeneyiSonucu> | null = null;
 
 function hataNesnesi(h: unknown): WasmIstemciHatasi {
@@ -56,6 +64,12 @@ function hucreMetni(h: CellView): string {
   return h.tur === 'Empty' ? '' : String(h.deger);
 }
 
+const P_A_SECENEKLERI: { deger: AcceptanceProb; etiket: string }[] = [
+  { deger: '0.05', etiket: '0,05' },
+  { deger: '0.01', etiket: '0,01' },
+  { deger: '0.001', etiket: '0,001' },
+];
+
 type Dosya = { ad: string; tampon: ArrayBuffer; sonuc: InspectResult };
 
 export function App() {
@@ -63,16 +77,25 @@ export function App() {
   const [dosya, setDosya] = useState<Dosya | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const [mesgul, setMesgul] = useState(false);
+  const [calisiyor, setCalisiyor] = useState(false);
+  const [cekim, setCekim] = useState<number | null>(null);
+  const [atamaDurumu, setAtamaDurumu] = useState<string | null>(null);
+  const [pA, setPA] = useState<AcceptanceProb>('0.01');
+  const [tohum, setTohum] = useState('1');
+  const iptalIstendi = useRef(false);
   const sira = useRef(0);
+  const [hazirSuresi, setHazirSuresi] = useState<number | null>(null);
   const [deney, setDeney] = useState<ModulDeneyiSonucu | null>(null);
 
   useEffect(() => {
     let etkin = true;
-    istemciSozu ??= WasmIstemcisi.baslat();
+    istemciKaydi ??= istemciOlustur();
+    const { istemci, sure } = istemciKaydi;
     let kaldir = () => {};
-    istemciSozu.then(
-      (istemci) => {
+    sure.then(
+      (ms) => {
         if (!etkin) return;
+        setHazirSuresi(ms);
         setWasm({ tur: 'hazir', istemci });
         // El sıkışmadan sonra Worker çökerse durum "hazır" kalmamalı.
         kaldir = istemci.onKapandi(({ kod, ayrinti }) => {
@@ -127,16 +150,43 @@ export function App() {
     }
   }
 
-  async function indirTikla() {
-    if (!dosya || wasm.tur !== 'hazir') return;
+  async function ornekAtama() {
+    if (!dosya || wasm.tur !== 'hazir' || calisiyor) return;
+    const { istemci } = wasm;
+    const tabloSayfa = dosya.sonuc.sheets.find((x) => x.preview.length > 0);
+    if (!tabloSayfa) {
+      setHata('Dosyada veri içeren bir sayfa bulunamadı.');
+      return;
+    }
+    iptalIstendi.current = false;
     setHata(null);
+    setAtamaDurumu(null);
+    setCekim(null);
+    setCalisiyor(true);
+    let sonCekim = 0;
     try {
-      const baytlar = await wasm.istemci.disaAktar(dosya.tampon.slice(0), dosya.ad, Date.now());
-      indir(baytlar, indirmeAdi(dosya.ad));
+      const girdi = { ad: dosya.ad, sayfa: tabloSayfa.name, baslikSatiri: 1 };
+      const analizJson = await istemci.analiz(dosya.tampon.slice(0), girdi.sayfa, girdi.baslikSatiri);
+      if (iptalIstendi.current) throw { kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ayrinti: '' };
+      const yapilandirma = ornekYapilandirma(analizJson, girdi, Date.now(), { p_a: pA, seed: tohum });
+      const sonuc = await istemci.atamaBaslat(dosya.tampon.slice(0), yapilandirma, (p) => {
+        sonCekim = p.cekim;
+        setCekim(p.cekim);
+      });
+      indir(sonuc.xlsx, indirmeAdi(dosya.ad));
+      setAtamaDurumu(`Atama tamamlandı (${sonCekim} çekim)`);
     } catch (h) {
       const { kod, ayrinti } = hataNesnesi(h);
-      setHata(hataMetni(kod, ayrinti));
+      if (kod === ISTEMCI_HATA_KODLARI.IPTAL_EDILDI) setAtamaDurumu('Atama iptal edildi');
+      else setHata(hataMetni(kod, ayrinti));
+    } finally {
+      setCalisiyor(false);
     }
+  }
+
+  function iptalTikla() {
+    iptalIstendi.current = true;
+    if (wasm.tur === 'hazir') wasm.istemci.iptal();
   }
 
   const tabloSayfasi = dosya?.sonuc.sheets.find((s) => s.preview.length > 0);
@@ -152,6 +202,12 @@ export function App() {
           {wasmMetni(wasm)}
         </span>
         {'   '}
+        {hazirSuresi !== null && (
+          <>
+            <span data-testid="hazir-suresi">Hazır olma süresi: {hazirSuresi} ms</span>
+            {'   '}
+          </>
+        )}
         <span data-testid="modul-deneyi">{deneyMetni(deney)}</span>
       </p>
       <p>
@@ -159,7 +215,7 @@ export function App() {
           type="file"
           data-testid="dosya-girdi"
           accept=".xlsx,.xls,.xlsb,.ods"
-          disabled={wasm.tur !== 'hazir'}
+          disabled={wasm.tur !== 'hazir' || calisiyor}
           onChange={dosyaSecildi}
         />
         {dosya && <span> {dosya.ad}</span>}
@@ -199,15 +255,56 @@ export function App() {
         </table>
       )}
       <p>
+        <label>
+          Kabul olasılığı (p_a){' '}
+          <select
+            data-testid="p-a"
+            value={pA}
+            disabled={calisiyor}
+            onChange={(e) => setPA(e.currentTarget.value as AcceptanceProb)}
+          >
+            {P_A_SECENEKLERI.map((o) => (
+              <option key={o.deger} value={o.deger}>
+                {o.etiket}
+              </option>
+            ))}
+          </select>
+        </label>{' '}
+        <label>
+          Tohum{' '}
+          <input
+            data-testid="tohum"
+            type="text"
+            inputMode="numeric"
+            value={tohum}
+            disabled={calisiyor}
+            onChange={(e) => setTohum(e.currentTarget.value)}
+          />
+        </label>{' '}
         <button
-          data-testid="indir-dugmesi"
-          disabled={!dosya || mesgul}
-          onClick={indirTikla}
+          data-testid="ornek-atama"
+          disabled={!dosya || mesgul || calisiyor}
+          onClick={ornekAtama}
         >
-          Yeni Excel'i indir
+          Örnek atama
         </button>{' '}
-        <small data-testid="indir-notu">
-          İndirilen dosyanın Önizleme sayfası, dosyanın ilk sayfasından oluşturulur.
+        {calisiyor && (
+          <>
+            <span data-testid="ilerleme">Çekim: {cekim ?? 0}</span>{' '}
+            <button data-testid="iptal" onClick={iptalTikla}>
+              İptal
+            </button>
+          </>
+        )}
+      </p>
+      <p>
+        <span data-testid="atama-durum" role="status">
+          {atamaDurumu}
+        </span>
+        <br />
+        <small>
+          Geçici örnek ekran: seçili dosyanın ilk veri sayfası, önerilen sütun rolleriyle ve iki eşit
+          grupla atanır; sonuç Excel olarak indirilir.
         </small>
       </p>
     </main>

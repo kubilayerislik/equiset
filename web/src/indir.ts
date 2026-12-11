@@ -1,7 +1,7 @@
 export function indirmeAdi(girdiAdi: string): string {
   const nokta = girdiAdi.lastIndexOf('.');
   const ad = nokta > 0 ? girdiAdi.slice(0, nokta) : girdiAdi;
-  return `equiset-onizleme-${ad}.xlsx`;
+  return `equiset-sonuc-${ad}.xlsx`;
 }
 
 export function indir(baytlar: Uint8Array, ad: string): void {

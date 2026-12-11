@@ -63,7 +63,9 @@ jobs:
       - name: Playwright tarayıcıları
         run: pnpm --filter @equiset/web exec playwright install --with-deps chromium firefox webkit
 
-      # Yerel betikle aynı adımlar (e2e: üç proje, tek koşucuda sırayla).
+      # Yerel betikle aynı adımlar (e2e: üç proje, tek koşucuda sırayla). Betik, üretilen TS
+      # tiplerini (`pnpm tipler`) yeniden üretir ve `git diff --exit-code -- web/src/tipler/cekirdek`
+      # ile güncelliğini denetler; ayrıca `--features ts` ile clippy çalıştırır.
       - name: CI adımları
         env:
           # Yavaş istatistik testleri ayrı `istatistik` işinde çalışır.
@@ -103,6 +105,10 @@ jobs:
 
       - name: İstatistik testleri (yavaş olanlar dahil)
         run: cargo test -p equiset-core --release --test istatistik --locked -- --ignored
+
+      # e2e iptal testinin tohumu (T_IPTAL) yerel çekirdekte ≥ 3.000 çekim gerektirmeli.
+      - name: İptal girdisi tohumu (T_IPTAL)
+        run: cargo test -p equiset-testdata-gen --release --test iptal --locked -- --ignored
 
   wasm-esitlik:
     runs-on: ubuntu-24.04

@@ -1,6 +1,6 @@
 //! `testdata/*.xlsx` dosyalarıyla okuma testleri (sentetik veri).
 
-use equiset_core::{Cell, ExportMeta, WorkbookInfo, export, inspect};
+use equiset_core::{Cell, inspect};
 use std::path::PathBuf;
 
 fn testdata_dizini() -> PathBuf {
@@ -136,76 +136,6 @@ fn yarim_xlsx_okunamadi_panik_yok() {
     let b = oku("ornek-kucuk.xlsx");
     let hata = inspect(&b[..b.len() / 2]).unwrap_err();
     assert_eq!(hata.kod(), "OKUNAMADI");
-}
-
-fn meta() -> ExportMeta {
-    ExportMeta {
-        input_name: "ornek-kucuk.xlsx".into(),
-        created_at_unix_ms: 1_767_225_600_000,
-    }
-}
-
-/// `Int(n)` rust_xlsxwriter ile sayı olarak yazılır ve calamine'den `Float`
-/// dönebilir; bu yüzden `Int(n)` ile `Float(n as f64)` eşdeğer sayılır.
-fn esdeger(a: &Cell, b: &Cell) -> bool {
-    match (a, b) {
-        (Cell::Int(i), Cell::Float(f)) | (Cell::Float(f), Cell::Int(i)) => *i as f64 == *f,
-        _ => a == b,
-    }
-}
-
-fn onizleme_esdeger(a: &[Vec<Cell>], b: &[Vec<Cell>]) -> bool {
-    a.len() == b.len()
-        && a.iter()
-            .zip(b)
-            .all(|(x, y)| x.len() == y.len() && x.iter().zip(y).all(|(p, q)| esdeger(p, q)))
-}
-
-#[test]
-fn gidis_donus() {
-    let w = inspect(&oku("ornek-kucuk.xlsx")).unwrap();
-    let out = inspect(&export(&w, &meta()).unwrap()).unwrap();
-    assert_eq!(
-        out.sheets
-            .iter()
-            .map(|s| s.name.as_str())
-            .collect::<Vec<_>>(),
-        ["Önizleme", "Parametreler"]
-    );
-    assert!(onizleme_esdeger(
-        &out.sheets[0].preview,
-        &w.sheets[0].preview
-    ));
-    assert_eq!(out.sheets[1].preview[1][1], Cell::String("0.1.0".into()));
-    assert_eq!(
-        out.sheets[1].preview[2][1],
-        Cell::String("ornek-kucuk.xlsx".into())
-    );
-}
-
-#[test]
-fn ayni_girdi_ayni_bayt() {
-    let w = inspect(&oku("ornek-kucuk.xlsx")).unwrap();
-    assert_eq!(export(&w, &meta()).unwrap(), export(&w, &meta()).unwrap());
-}
-
-#[test]
-fn ilk_sayfa_bos_disa_aktarilir() {
-    let w = inspect(&oku("cok-sayfali.xlsx")).unwrap();
-    let out = inspect(&export(&w, &meta()).unwrap()).unwrap();
-    assert!(out.sheets[0].preview.is_empty());
-    assert_eq!(out.sheets[1].preview[3][1], Cell::Float(2.0));
-}
-
-#[test]
-fn aralik_disi_tarih_hata() {
-    let w = WorkbookInfo { sheets: vec![] };
-    let m = ExportMeta {
-        input_name: "x".into(),
-        created_at_unix_ms: i64::MIN,
-    };
-    let e = export(&w, &m).unwrap_err();
-    assert_eq!(e.kod(), "YAZILAMADI");
 }
 
 #[test]

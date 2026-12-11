@@ -1,6 +1,7 @@
 // Ana sayfa tarafı: gömülü WASM'ı çözer ve gerçek Blob Worker'ı çekirdeğe bağlar.
 import Isci from './worker?worker&inline';
 import { WASM_BASE64 } from './generated/wasm-base64';
+import { base64Coz } from './wasm-baytlari';
 import { varsayilanKanalAciciniAyarla, type IsciKanali } from './wasm-istemci-cekirdek';
 
 export {
@@ -17,10 +18,7 @@ declare global {
 
 /** Gömülü base64'ü her çağrıda yeni bir Uint8Array'e çözer. */
 export function wasmBaytlari(): Uint8Array<ArrayBuffer> {
-  const ikili = atob(WASM_BASE64);
-  const b = new Uint8Array(ikili.length);
-  for (let i = 0; i < ikili.length; i++) b[i] = ikili.charCodeAt(i);
-  return b;
+  return base64Coz(WASM_BASE64);
 }
 
 function workerKanali(w: Worker): IsciKanali {

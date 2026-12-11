@@ -44,6 +44,7 @@ pub fn build_levels(
     merges: &[LevelMerge],
     missing_as_level: bool,
 ) -> Result<LevelTable, CoreError> {
+    crate::config::birlestirmeleri_dogrula("birleştirme", merges)?;
     let mut map: HashMap<&str, &str> = HashMap::new();
     for m in merges {
         for f in &m.from {

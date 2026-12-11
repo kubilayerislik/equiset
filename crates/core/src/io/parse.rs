@@ -23,6 +23,9 @@ pub struct ParsedSheet {
     pub warnings: Vec<Uyari>,
 }
 
+/// Excel'in bir hücredeki azami metin uzunluğu (UTF-16 birimi).
+pub const EXCEL_HUCRE_SINIRI: usize = 32_767;
+
 /// 0 tabanlı sütun indeksinin Excel harfi: 0 → "A", 25 → "Z", 26 → "AA".
 pub fn sutun_harfi(sutun0: u32) -> String {
     let mut n = u64::from(sutun0) + 1;
@@ -80,6 +83,28 @@ fn baslik_metni(c: &Cell) -> String {
         Cell::DateTime(f) => f.to_string(),
         Cell::DateTimeIso(s) | Cell::DurationIso(s) => s.trim().to_string(),
     }
+}
+
+/// Metin hücresinin UTF-16 uzunluğu Excel sınırını aşıyorsa hata.
+/// `satir`: Excel satırı (1 tabanlı); `sutun`: 0 tabanlı Excel sütunu.
+fn uzunluk_denetle(c: &Cell, satir: u32, sutun: u32) -> Result<(), CoreError> {
+    let metin = match c {
+        Cell::String(s) | Cell::DateTimeIso(s) | Cell::DurationIso(s) => s,
+        _ => return Ok(()),
+    };
+    // Hızlı yol: UTF-8 bayt sayısı UTF-16 birim sayısından küçük olamaz.
+    if metin.len() <= EXCEL_HUCRE_SINIRI {
+        return Ok(());
+    }
+    let uzunluk = metin.encode_utf16().count();
+    if uzunluk > EXCEL_HUCRE_SINIRI {
+        return Err(CoreError::HucreCokUzun {
+            satir,
+            sutun,
+            uzunluk: u32::try_from(uzunluk).unwrap_or(u32::MAX),
+        });
+    }
+    Ok(())
 }
 
 fn birlesik_bolgeler<RS: std::io::Read + std::io::Seek>(
@@ -183,8 +208,17 @@ pub fn parse_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<ParsedS
         });
     }
 
-    // Başlıklar.
     let baslik_idx = (header_row - ilk_satir) as usize;
+
+    // Excel hücre sınırı: başlık ve veri satırları (sonuç dosyasına yazılacak hücreler),
+    // satır sırasıyla ilk aşan hücrede durur; atama başlamadan önce.
+    for (i, satir) in izgara.iter().enumerate().skip(baslik_idx) {
+        for (j, c) in satir.iter().enumerate() {
+            uzunluk_denetle(c, ilk_satir + i as u32, baslangic.1 + j as u32)?;
+        }
+    }
+
+    // Başlıklar.
     let mut basliklar: Vec<String> = Vec::with_capacity(sutun_sayisi);
     let mut kullanilan: BTreeSet<String> = BTreeSet::new();
     for (i, c) in izgara[baslik_idx].iter().enumerate() {
@@ -202,6 +236,12 @@ pub fn parse_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<ParsedS
                 }
                 n += 1;
             };
+            // Sonek, sınırdaki bir başlığı Excel sınırının üstüne taşıyabilir.
+            uzunluk_denetle(
+                &Cell::String(yeni_ad.clone()),
+                header_row,
+                baslangic.1 + i as u32,
+            )?;
             uyarilar.push(Uyari::YinelenenBaslik {
                 baslik: ad,
                 yeni_ad: yeni_ad.clone(),

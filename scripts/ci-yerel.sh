@@ -11,23 +11,27 @@ adim() {
   echo "==> [$1] $2"
 }
 
-adim 1/12 "cargo fmt --check"
+adim 1/14 "cargo fmt --check"
 cargo fmt --check
 
-adim 2/12 "cargo clippy"
+adim 2/14 "cargo clippy"
 cargo clippy --workspace --all-targets -- -D warnings
 
-adim 3/12 "cargo test"
+adim 3/14 "cargo clippy (ts özelliği)"
+cargo clippy -p equiset-core --all-targets --features ts -- -D warnings
+
+adim 4/14 "cargo test"
 cargo test --workspace --locked
 
-adim 4/12 "istatistik testleri (yavaş, --release)"
+adim 5/14 "istatistik testleri (yavaş, --release)"
 if [ "${EQUISET_CI_ISTATISTIK_AYRI:-}" = "1" ]; then
-  echo "EQUISET_CI_ISTATISTIK_AYRI=1: istatistik testleri ayrı CI işinde çalışır; bu adım atlandı."
+  echo "EQUISET_CI_ISTATISTIK_AYRI=1: istatistik ve T_IPTAL testleri ayrı CI işinde çalışır; bu adım atlandı."
 else
   cargo test -p equiset-core --release --test istatistik --locked -- --ignored
+  cargo test -p equiset-testdata-gen --release --test iptal --locked -- --ignored
 fi
 
-adim 5/12 "yerel = wasm32 (wasmtime)"
+adim 6/14 "yerel = wasm32 (wasmtime)"
 if command -v wasmtime >/dev/null 2>&1; then
   rustup target add wasm32-wasip1
   CARGO_TARGET_WASM32_WASIP1_RUNNER=wasmtime \
@@ -36,10 +40,10 @@ else
   echo "wasmtime bulunamadı; wasm adımı atlandı (CI'da wasm-esitlik işi çalışır)."
 fi
 
-adim 6/12 "çekirdek bağımlılık denetimi"
+adim 7/14 "çekirdek bağımlılık denetimi"
 bash scripts/check-core-deps.sh
 
-adim 7/12 "test verisi yeniden üretimi"
+adim 8/14 "test verisi yeniden üretimi"
 cargo run -p equiset-testdata-gen --locked
 test -z "$(git status --porcelain testdata/)" || {
   echo "HATA: testdata/ yeniden üretimde değişti" >&2
@@ -47,19 +51,29 @@ test -z "$(git status --porcelain testdata/)" || {
   exit 1
 }
 
-adim 8/12 "pnpm install"
+adim 9/14 "üretilen TS tipleri güncel mi"
+pnpm tipler
+# Değişen/silinen dosyalar `git diff`, yeni (izlenmeyen) dosyalar `git status` ile yakalanır.
+if ! git diff --exit-code -- web/src/tipler/cekirdek \
+  || [ -n "$(git status --porcelain --untracked-files=all -- web/src/tipler/cekirdek)" ]; then
+  echo "HATA: web/src/tipler/cekirdek üretimle uyuşmuyor; 'pnpm tipler' çalıştırıp commit edin" >&2
+  git status --porcelain --untracked-files=all -- web/src/tipler/cekirdek >&2
+  exit 1
+fi
+
+adim 10/14 "pnpm install"
 pnpm install --frozen-lockfile
 
-adim 9/12 "birim testleri"
+adim 11/14 "birim testleri"
 pnpm test:unit
 
-adim 10/12 "pnpm build"
+adim 12/14 "pnpm build"
 pnpm build
 
-adim 11/12 "tip denetimi"
+adim 13/14 "tip denetimi"
 pnpm --filter @equiset/web exec tsc --noEmit
 
-adim 12/12 "e2e ($E2E_PROJECTS)"
+adim 14/14 "e2e ($E2E_PROJECTS)"
 proje_bayraklari=()
 for p in $E2E_PROJECTS; do
   proje_bayraklari+=("--project=$p")

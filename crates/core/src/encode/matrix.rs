@@ -153,18 +153,8 @@ pub fn encode(
     if ids.len() > 1 {
         return Err(CoreError::BirdenFazlaKimlik { sutunlar: ids });
     }
-    // 3. Etiketler.
-    let (l_t, l_c) = &config.group_labels;
-    if l_t.trim().is_empty() || l_c.trim().is_empty() {
-        return Err(CoreError::GecersizYapilandirma(
-            "Grup etiketi boş olamaz".to_string(),
-        ));
-    }
-    if l_t == l_c {
-        return Err(CoreError::GecersizYapilandirma(
-            "Grup etiketleri aynı olamaz".to_string(),
-        ));
-    }
+    // 3. Etiketler ve birleştirmeler (dosyadan bağımsız denetimler).
+    config.dogrula()?;
 
     let mut warnings: Vec<Uyari> = Vec::new();
     let n_rows = sheet.rows.len();

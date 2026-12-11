@@ -1,0 +1,84 @@
+//! Bağlamaların JS'ten bağımsız iç işlevleri; `#[wasm_bindgen]` sarmalayıcıları yalnızca
+//! dönüştürür. Yerelde (`cargo test -p equiset-wasm`) sınanabilsin diye `pub`tur.
+
+use equiset_core::{AllocationConfig, Allocator, CoreError, sonuc_yaz};
+use serde::Serialize;
+
+use crate::types::{IlerlemeView, SonucView, WasmHata};
+
+/// Atayıcı `finish` sonrası (ya da başka bir nedenle) kullanılamaz durumda.
+pub const GECERSIZ_DURUM: &str = "GECERSIZ_DURUM";
+
+fn json<T: Serialize + ?Sized>(t: &T) -> Result<String, WasmHata> {
+    serde_json::to_string(t).map_err(|e| WasmHata::from(CoreError::IcHata(e.to_string())))
+}
+
+fn gecersiz_durum() -> WasmHata {
+    WasmHata::yeni(
+        GECERSIZ_DURUM,
+        "atama tamamlandı; yeni atama için yeni bir Atayici oluşturun",
+    )
+}
+
+/// Şema analizi: `SheetSchema`'nın `serde_json` metni.
+pub fn analiz_json(bytes: &[u8], sheet: &str, header_row: u32) -> Result<String, WasmHata> {
+    json(&equiset_core::analyze_sheet(bytes, sheet, header_row)?)
+}
+
+/// Yapılandırma JSON metnini çekirdeğin serde biçimiyle çözer. Çözümleme hatası (bozuk
+/// JSON, sayı tohum, bilinmeyen alan/enum) `GECERSIZ_YAPILANDIRMA` olur.
+pub fn yapilandirma_coz(config_json: &str) -> Result<AllocationConfig, WasmHata> {
+    serde_json::from_str(config_json)
+        .map_err(|e| WasmHata::from(CoreError::GecersizYapilandirma(e.to_string())))
+}
+
+/// Adım adım atayıcı. Sonuç dosyasına tarayıcının metni değil, çözülmüş yapılandırmanın
+/// çekirdekteki `serde_json` yazımı girer (kanonik yapılandırma).
+pub struct IcAtayici {
+    a: Option<Allocator>,
+    kabul: bool,
+}
+
+/// Dosya baytları ve yapılandırma JSON'undan atayıcı kurar.
+pub fn atayici_yeni(bytes: &[u8], config_json: &str) -> Result<IcAtayici, WasmHata> {
+    let c = yapilandirma_coz(config_json)?;
+    Ok(IcAtayici {
+        a: Some(Allocator::new(bytes, c)?),
+        kabul: false,
+    })
+}
+
+impl IcAtayici {
+    fn atayici(&mut self) -> Result<&mut Allocator, WasmHata> {
+        self.a.as_mut().ok_or_else(gecersiz_durum)
+    }
+
+    /// En çok `max_draws` çekim.
+    pub fn step(&mut self, max_draws: u32) -> Result<IlerlemeView, WasmHata> {
+        let p = self.atayici()?.step(max_draws)?;
+        self.kabul = p.accepted;
+        Ok(p.into())
+    }
+
+    /// `KriterOzeti`'nin `serde_json` metni.
+    pub fn kriter(&mut self) -> Result<String, WasmHata> {
+        json(self.atayici()?.kriter())
+    }
+
+    /// Sonuç. Kabul yoksa `KABUL_YOK` döner ve atayıcı kullanılabilir kalır; başarılı
+    /// `finish`ten sonra her çağrı `GECERSIZ_DURUM` verir.
+    pub fn finish(&mut self) -> Result<SonucView, WasmHata> {
+        self.atayici()?;
+        if !self.kabul {
+            return Err(CoreError::KabulYok.into());
+        }
+        let a = self.a.take().ok_or_else(gecersiz_durum)?;
+        let r = a.finish()?;
+        Ok(SonucView {
+            xlsx: sonuc_yaz(&r)?,
+            rapor: json(&r.rapor)?,
+            uyarilar: json(&r.uyarilar)?,
+            kriter: json(&r.kriter)?,
+        })
+    }
+}

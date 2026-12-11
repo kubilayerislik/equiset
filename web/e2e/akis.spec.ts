@@ -97,12 +97,37 @@ test('uzun atama birkaç yüz ms içinde iptal edilir; yeniden koşu aynı sonuc
   await expect(page.getByTestId('ornek-atama')).toBeDisabled();
   const iptal = page.getByTestId('iptal');
   await expect(iptal).toBeEnabled();
-  // Gecikme tıklamadan önce başlar: kullanıcının yaşadığı süre.
-  const t0 = Date.now();
+  // Gecikme sayfanın içinde ölçülür: tıklama olayından durum metninin değiştiği ana kadar
+  // (kullanıcının yaşadığı süre). Dışarıdan `expect` yoklamasıyla ölçülmez: Firefox'ta
+  // Playwright'ın sayfaya yaptığı her yoklama ana iş parçacığını ~260 ms kilitler ve
+  // ölçümü bozar (faz2a tanı koşuları: yoklamasız 12–25 ms, yoklamayla 270–590 ms).
+  await page.evaluate(() => {
+    const w = window as unknown as { __iptalOlcum: { tik?: number; durum?: number } };
+    w.__iptalOlcum = {};
+    document.addEventListener(
+      'click',
+      (e) => {
+        if ((e.target as HTMLElement).closest('[data-testid="iptal"]')) w.__iptalOlcum.tik ??= performance.now();
+      },
+      { capture: true },
+    );
+    const hedef = document.querySelector('[data-testid="atama-durum"]')!;
+    new MutationObserver(() => {
+      if (hedef.textContent === 'Atama iptal edildi') w.__iptalOlcum.durum ??= performance.now();
+    }).observe(hedef, { childList: true, characterData: true, subtree: true });
+  });
   await iptal.click();
-  await expect(page.getByTestId('atama-durum')).toHaveText('Atama iptal edildi', { timeout: 500 });
-  const gecikme = Date.now() - t0;
-  info.annotations.push({ type: 'iptal-gecikmesi-ms', description: String(gecikme) });
+  // Ölçüm penceresinde sayfaya dokunma (yoklama yok); sınır 500 ms, bekleme ondan uzun.
+  await new Promise((coz) => setTimeout(coz, 1_000));
+  await expect(page.getByTestId('atama-durum')).toHaveText('Atama iptal edildi', { timeout: 10_000 });
+  const olcum = await page.evaluate(
+    () => (window as unknown as { __iptalOlcum: { tik?: number; durum?: number } }).__iptalOlcum,
+  );
+  expect(olcum.tik, 'iptal tıklaması sayfada görülmeli').toBeDefined();
+  expect(olcum.durum, 'durum metni değişmeli').toBeDefined();
+  const gecikme = olcum.durum! - olcum.tik!;
+  info.annotations.push({ type: 'iptal-gecikmesi-ms', description: gecikme.toFixed(1) });
+  console.log(`[${info.project.name}] iptal gecikmesi (sayfa içi): ${gecikme.toFixed(1)} ms`);
   expect(gecikme).toBeLessThanOrEqual(500);
   await expect(page.getByTestId('ilerleme')).toBeHidden();
   await expect(page.getByTestId('ornek-atama')).toBeEnabled();

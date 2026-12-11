@@ -1,6 +1,6 @@
 // Bilgiler ekranı (tasarım §5.2, §6.3): kişileri tanıtan sütun, dengelenecek bilgilerin seçimi,
 // tür, tabaka, ondalık ayırıcı sorusu, "Diğer" birleştirmesi, şablon eşleştirmesi ve kimlik sorusu.
-import { useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import type { EkranOzellikleri } from '../App';
 import { hataGosterimi, uyariMetni, veListesi } from '../hatalar';
 import { devamNedeni, type BilgiAyari, type Durum, type Eylem } from '../model/durum';
@@ -128,12 +128,15 @@ function BilgiSatiri({
   sutun,
   uyarilar,
   gonder,
+  onOnayla,
 }: {
   durum: Durum;
   b: BilgiAyari;
   sutun: ColumnSchema | undefined;
   uyarilar: Uyari[];
   gonder: Gonder;
+  /** Onay düğmesi kalkınca odak satırın anahtarına taşınır. */
+  onOnayla: (index: number) => void;
 }) {
   const kategorik = b.rol === 'categorical';
   // Kimlik sorusundaki iki sütun soruyla onaylanır; o sürede ayrıca onay istenmez.
@@ -172,6 +175,7 @@ function BilgiSatiri({
     <div
       data-testid="bilgi-satiri"
       data-baslik={b.baslik}
+      data-index={b.index}
       className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 border-b border-line py-3.5"
     >
       <div className="min-w-0 flex-1">
@@ -211,7 +215,7 @@ function BilgiSatiri({
           type="button"
           aria-label={`Onayla: ${b.baslik}`}
           className={IKINCIL_DUGME}
-          onClick={() => gonder({ tur: 'yeniOnayla', index: b.index })}
+          onClick={() => onOnayla(b.index)}
         >
           Onayla
         </button>
@@ -230,14 +234,30 @@ function BilgiSatiri({
 function SablonBandi({ durum }: { durum: Durum }) {
   const e = durum.sablon?.eslesme;
   if (!e) return null;
-  const yeni = e.sutunlar.filter((s) => s.durum !== 'eslesen').length;
+  // Çakışma sorusunun yeni kimlik sütunu soruyla onaylanır; sayıma girmez.
+  const k = e.kimlik_cakismasi;
+  const soruda = (baslik: string) => k !== null && k.geri_cekildi && baslik === k.yeni;
+  const yeni = e.sutunlar.filter((s) => s.durum === 'yeni').length;
+  const gozden = e.sutunlar.filter((s) => s.durum === 'gozden_gecir' && !soruda(s.baslik)).length;
   return (
     <div data-testid="sablon-bandi" className="mb-3.5 rounded-[14px] bg-info-bg px-4 py-3 text-[15px] text-info">
       Önceki ayarlar uygulandı.
-      {yeni > 0 && (
+      {yeni > 0 && gozden === 0 && (
         <>
           {' '}
           Bu dosyada <b>{yeni} yeni bilgi</b> var; gözden geçirip onaylayın.
+        </>
+      )}
+      {yeni === 0 && gozden > 0 && (
+        <>
+          {' '}
+          <b>{gozden} bilgiyi</b> gözden geçirip onaylayın.
+        </>
+      )}
+      {yeni > 0 && gozden > 0 && (
+        <>
+          {' '}
+          Bu dosyada <b>{yeni} yeni bilgi</b> var ve <b>{gozden} bilgi</b> gözden geçirilmeli; onaylayın.
         </>
       )}
       {e.dosyada_olmayan.length > 0 && ` ${veListesi(e.dosyada_olmayan)} bu dosyada yok, atlandı.`}
@@ -250,7 +270,7 @@ function SablonBandi({ durum }: { durum: Durum }) {
 }
 
 /** Şablonla dosyanın farklı kimlik önerdiği durumda tek düz soru ve iki düğme. */
-function KimlikSorusu({ durum, gonder }: { durum: Durum; gonder: Gonder }) {
+function KimlikSorusu({ durum, onSec }: { durum: Durum; onSec: (index: number) => void }) {
   const s = durum.kimlikSorusu;
   if (!s) return null;
   return (
@@ -268,7 +288,7 @@ function KimlikSorusu({ durum, gonder }: { durum: Durum; gonder: Gonder }) {
             key={c.index}
             type="button"
             className={secenekSinifi(false)}
-            onClick={() => gonder({ tur: 'kimlikSec', index: c.index })}
+            onClick={() => onSec(c.index)}
           >
             {c.ad}
           </button>
@@ -281,17 +301,39 @@ function KimlikSorusu({ durum, gonder }: { durum: Durum; gonder: Gonder }) {
 const YOK = '';
 
 /** Üst satırın sol yanı: kişileri tanıtan sütun, değiştirme listesi ve (gerekirse) onayı. */
-function KimlikSatiri({ durum, gonder, uyarilar }: { durum: Durum; gonder: Gonder; uyarilar: Uyari[] }) {
+function KimlikSatiri({
+  durum,
+  gonder,
+  uyarilar,
+  degistirRef,
+  onOnayla,
+}: {
+  durum: Durum;
+  gonder: Gonder;
+  uyarilar: Uyari[];
+  /** "değiştir" ya da "seç" düğmesi: kalkan denetimlerden sonra odağın döndüğü yer. */
+  degistirRef: RefObject<HTMLButtonElement | null>;
+  onOnayla: (index: number) => void;
+}) {
   const [secimAcik, setSecimAcik] = useState(false);
   const kimlik = durum.bilgiler.find((b) => b.index === durum.kimlik) ?? null;
 
+  // Seçim her değişiklikte uygulanır, liste açık kalır (klavyeyle oklarla gezilebilsin);
+  // odaktan çıkınca ya da Escape ile kapanır.
   function secildi(deger: string) {
-    setSecimAcik(false);
     gonder({ tur: 'kimlikSec', index: deger === YOK ? null : Number(deger) });
   }
 
+  // Liste açıkken "değiştir"e basmak odağı listeden almasın (kapanıp yeniden açılmasın).
+  function tutAcik(e: MouseEvent) {
+    if (secimAcik) e.preventDefault();
+  }
+
   function tus(e: KeyboardEvent<HTMLSelectElement>) {
-    if (e.key === 'Escape') setSecimAcik(false);
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    setSecimAcik(false);
+    degistirRef.current?.focus();
   }
 
   let metin = null;
@@ -303,9 +345,11 @@ function KimlikSatiri({ durum, gonder, uyarilar }: { durum: Durum; gonder: Gonde
         {' · '}
         <button
           type="button"
+          ref={degistirRef}
           aria-label="Kişileri tanıtan sütunu değiştir"
           className={`${BAG} text-sm`}
-          onClick={() => setSecimAcik((a) => !a)}
+          onMouseDown={tutAcik}
+          onClick={() => setSecimAcik(true)}
         >
           değiştir
         </button>
@@ -316,7 +360,7 @@ function KimlikSatiri({ durum, gonder, uyarilar }: { durum: Durum; gonder: Gonde
               type="button"
               aria-label={`Onayla: ${kimlik.baslik}`}
               className={`${IKINCIL_DUGME} ml-1`}
-              onClick={() => gonder({ tur: 'yeniOnayla', index: kimlik.index })}
+              onClick={() => onOnayla(kimlik.index)}
             >
               Onayla
             </button>
@@ -329,9 +373,11 @@ function KimlikSatiri({ durum, gonder, uyarilar }: { durum: Durum; gonder: Gonde
         {' · '}
         <button
           type="button"
+          ref={degistirRef}
           aria-label="Kişileri tanıtan sütunu seç"
           className={`${BAG} text-sm`}
-          onClick={() => setSecimAcik((a) => !a)}
+          onMouseDown={tutAcik}
+          onClick={() => setSecimAcik(true)}
         >
           seç
         </button>
@@ -351,6 +397,7 @@ function KimlikSatiri({ durum, gonder, uyarilar }: { durum: Durum; gonder: Gonde
             value={durum.kimlik === null ? YOK : String(durum.kimlik)}
             onChange={(e) => secildi(e.currentTarget.value)}
             onKeyDown={tus}
+            onBlur={() => setSecimAcik(false)}
             className="max-w-full rounded-lg border border-line-strong bg-surface px-2 py-1 text-ink"
           >
             <option value={YOK}>Yok (Excel satır numarası)</option>
@@ -394,6 +441,33 @@ export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
   }
   const kimlikBasligi = durum.bilgiler.find((b) => b.index === durum.kimlik)?.baslik;
 
+  // Etkinleştirilen denetim kalkınca (Onayla, kimlik sorusu) odak yakındaki kalıcı denetime taşınır.
+  const listeRef = useRef<HTMLDivElement>(null);
+  const degistirRef = useRef<HTMLButtonElement>(null);
+  const [odak, setOdak] = useState<{ tur: 'degistir' } | { tur: 'anahtar'; index: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!odak) return;
+    setOdak(null);
+    if (odak.tur === 'degistir') degistirRef.current?.focus();
+    else
+      listeRef.current
+        ?.querySelector<HTMLElement>(`[data-index="${odak.index}"] [role="switch"]`)
+        ?.focus();
+  }, [odak]);
+
+  function satirOnayla(index: number) {
+    gonder({ tur: 'yeniOnayla', index });
+    setOdak({ tur: 'anahtar', index });
+  }
+  function kimlikOnayla(index: number) {
+    gonder({ tur: 'yeniOnayla', index });
+    setOdak({ tur: 'degistir' });
+  }
+  function soruYanitla(index: number) {
+    gonder({ tur: 'kimlikSec', index });
+    setOdak({ tur: 'degistir' });
+  }
+
   return (
     <>
       <h1 className="mb-2 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-bold tracking-[-0.02em]">
@@ -411,12 +485,14 @@ export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
         </div>
       )}
       <div className="rounded-[18px] bg-surface px-[22px] py-5">
-        <KimlikSorusu durum={durum} gonder={gonder} />
+        <KimlikSorusu durum={durum} onSec={soruYanitla} />
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2.5">
           <KimlikSatiri
             durum={durum}
             gonder={gonder}
             uyarilar={kimlikBasligi !== undefined ? (sutunUyarilari.get(kimlikBasligi) ?? []) : []}
+            degistirRef={degistirRef}
+            onOnayla={kimlikOnayla}
           />
           <div className="flex items-center gap-2.5 text-[15px]">
             <span data-testid="tumu-durumu">{tumuMetni}</span>
@@ -428,7 +504,7 @@ export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
             />
           </div>
         </div>
-        <div data-testid="bilgi-listesi" className="grid grid-cols-1 items-start gap-x-8 min-[900px]:grid-cols-2">
+        <div ref={listeRef} data-testid="bilgi-listesi" className="grid grid-cols-1 items-start gap-x-8 min-[900px]:grid-cols-2">
           {liste.map((b) => (
             <BilgiSatiri
               key={b.index}
@@ -437,6 +513,7 @@ export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
               sutun={sema?.columns.find((c) => c.index === b.index)}
               uyarilar={sutunUyarilari.get(b.baslik) ?? []}
               gonder={gonder}
+              onOnayla={satirOnayla}
             />
           ))}
         </div>

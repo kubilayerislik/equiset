@@ -1,0 +1,137 @@
+const ONLUK_SOZCUK: Record<string, string> = {
+  "1": "bir",
+  "2": "iki",
+  "3": "üç",
+  "4": "dört",
+  "5": "beş",
+  "6": "altı",
+  "7": "yedi",
+  "8": "sekiz",
+  "9": "dokuz",
+};
+const ONLAR_SOZCUK = [
+  "",
+  "on",
+  "yirmi",
+  "otuz",
+  "kırk",
+  "elli",
+  "altmış",
+  "yetmiş",
+  "seksen",
+  "doksan",
+];
+const OLCEKLER = ["", "bin", "milyon", "milyar"];
+
+/** Soru eki: son sözcüğün son ünlüsüne göre ünlü uyumu; ünlü yoksa "mi". */
+export function soruEki(metin: string): string {
+  const sozcukler = metin.trim().split(/\s+/);
+  const son = sozcukler[sozcukler.length - 1].toLocaleLowerCase("tr");
+  const unluler = son.match(/[aıoueiöü]/g);
+  if (!unluler) return "mi";
+  switch (unluler[unluler.length - 1]) {
+    case "a":
+    case "ı":
+      return "mı";
+    case "o":
+    case "u":
+      return "mu";
+    case "ö":
+    case "ü":
+      return "mü";
+    default:
+      return "mi";
+  }
+}
+
+/** Üçlü grubun (0–999) son söylenen sözcüğü; grup sıfır olmamalı. */
+function grupSonSozcuk(g: number): string {
+  if (g % 10 !== 0) return ONLUK_SOZCUK[String(g % 10)];
+  if (g % 100 !== 0) return ONLAR_SOZCUK[(g % 100) / 10];
+  return "yüz";
+}
+
+/**
+ * `ayirici` ondalık ayırıcıdır; öbür karakter binlik ayırıcı sayılır (yalnızca 3 haneli
+ * gruplarda geçerli). Geçerli sayı değilse null.
+ */
+export function sayiOkunusu(
+  metin: string,
+  ayirici: "nokta" | "virgul",
+): { okunus: string; ek: string } | null {
+  const ond = ayirici === "nokta" ? "." : ",";
+  const bin = ayirici === "nokta" ? "," : ".";
+  const ondIdx = metin.indexOf(ond);
+  const tam = ondIdx < 0 ? metin : metin.slice(0, ondIdx);
+  const kesir = ondIdx < 0 ? "" : metin.slice(ondIdx + 1);
+  if (ondIdx >= 0 && !/^\d+$/.test(kesir)) return null;
+  let rakamlar: string;
+  if (tam.includes(bin)) {
+    const parcalar = tam.split(bin);
+    if (
+      !/^[1-9]\d{0,2}$/.test(parcalar[0]) ||
+      !parcalar.slice(1).every((p) => /^\d{3}$/.test(p))
+    )
+      return null;
+    rakamlar = parcalar.join("");
+  } else {
+    if (!/^(0|[1-9]\d*)$/.test(tam)) return null;
+    rakamlar = tam;
+  }
+
+  const kesirKirpik = kesir.replace(/0+$/, "");
+  const kesirYazi = kesirKirpik === "" ? "" : `,${kesirKirpik}`;
+
+  let tamYazi: string;
+  let tamSonSozcuk: string;
+  if (rakamlar.length > 12) {
+    tamYazi = rakamlar.replace(/\B(?=(\d{3})+$)/g, ".");
+    // Son sıfır olmayan grup birler ise onun sözcüğü; değilse ölçek (trilyon ve üstü: "o" ünlüsü).
+    const son3 = Number(rakamlar.slice(-3));
+    tamSonSozcuk = son3 !== 0 ? grupSonSozcuk(son3) : sondakiOlcek(rakamlar);
+  } else {
+    const gruplar: number[] = [];
+    for (let i = rakamlar.length; i > 0; i -= 3)
+      gruplar.unshift(Number(rakamlar.slice(Math.max(0, i - 3), i)));
+    const sayisalSira = gruplar.length;
+    const parcalar: string[] = [];
+    let sonSozcuk = "sıfır";
+    gruplar.forEach((g, i) => {
+      if (g === 0) return;
+      const olcek = OLCEKLER[sayisalSira - 1 - i];
+      parcalar.push(
+        olcek === "bin" && g === 1
+          ? "bin"
+          : olcek
+            ? `${g} ${olcek}`
+            : String(g),
+      );
+      sonSozcuk = olcek && !(i === sayisalSira - 1) ? olcek : grupSonSozcuk(g);
+    });
+    tamYazi = parcalar.length ? parcalar.join(" ") : "0";
+    tamSonSozcuk = sonSozcuk;
+  }
+
+  const sonSozcuk =
+    kesirKirpik !== ""
+      ? ONLUK_SOZCUK[kesirKirpik[kesirKirpik.length - 1]]
+      : tamSonSozcuk;
+  return { okunus: tamYazi + kesirYazi, ek: soruEki(sonSozcuk) };
+}
+
+function sondakiOlcek(rakamlar: string): string {
+  // Son üç hane sıfır; son sıfır olmayan grubun ölçeği (trilyon ve üstünün hepsi "o" ünlüsü).
+  const grup = Math.floor(
+    (rakamlar.length - rakamlar.replace(/0+$/, "").length) / 3,
+  );
+  return grup >= OLCEKLER.length ? "trilyon" : OLCEKLER[grup];
+}
+
+export function ondalikSorusu(sutun: string, ornek: string): string {
+  const noktali = ornek.includes(".");
+  const binlik = sayiOkunusu(ornek, noktali ? "virgul" : "nokta");
+  const ondalik = sayiOkunusu(ornek, noktali ? "nokta" : "virgul");
+  if (!binlik || !ondalik)
+    throw new RangeError(`belirsiz sayı değil: ${ornek}`);
+  return `${sutun} sütununda ${ornek} yazıyor. Bu ${binlik.okunus} ${binlik.ek}, yoksa ${ondalik.okunus} ${ondalik.ek}?`;
+}

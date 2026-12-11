@@ -9,7 +9,7 @@ export type WasmIstemciHatasi = { kod: string; ayrinti: string };
 export const ISTEMCI_HATA_KODLARI = {
   /** Worker oluşturulamadı (yapıcı istisna attı). */
   WORKER_ACILAMADI: 'WORKER_ACILAMADI',
-  /** Worker'da `error` ya da `messageerror` olayı (başlatmada ya da sonra). */
+  /** Worker'da `error` ya da `messageerror` olayı ya da WASM tuzağı (`isciBozuldu`). */
   WORKER_HATASI: 'WORKER_HATASI',
   /** Worker süresi içinde `hazir` göndermedi. */
   BASLATMA_ZAMAN_ASIMI: 'BASLATMA_ZAMAN_ASIMI',
@@ -67,6 +67,19 @@ export function varsayilanKanalAciciniAyarla(ac: KanalAcici): void {
 
 export function hataMetni(h: unknown): string {
   return h instanceof Error ? `${h.name}: ${h.message}` : String(h);
+}
+
+/**
+ * Worker'da yakalanan istisnanın yanıtı. Çekirdeğin tipli hatası (`{ kod: string, ayrinti }`)
+ * olağan `hata` yanıtıdır. Başka her istisna (ör. WASM tuzağında `RuntimeError`) WASM
+ * örneğinin bozulmuş olabileceği anlamına gelir: `isciBozuldu` döner ve Worker kapanır.
+ */
+export function isciHataYaniti(id: number | null, h: unknown): Yanit {
+  if (h && typeof h === 'object' && 'kod' in h && typeof (h as { kod: unknown }).kod === 'string') {
+    const { kod, ayrinti } = h as { kod: string; ayrinti?: unknown };
+    return { tur: 'hata', id, kod, ayrinti: String(ayrinti ?? '') };
+  }
+  return { tur: 'isciBozuldu', ayrinti: hataMetni(h) };
 }
 
 function cspIhlaliKaydet(yonerge: string, engellenen: string): void {
@@ -358,6 +371,9 @@ export class WasmIstemcisi {
         b?.reddet({ kod: y.kod, ayrinti: y.ayrinti });
         return;
       }
+      case 'isciBozuldu':
+        this.coktu({ kod: ISTEMCI_HATA_KODLARI.WORKER_HATASI, ayrinti: y.ayrinti });
+        return;
       case 'baslatmaHatasi':
         if (this.durumDegeri === 'baslatiliyor') this.coktu({ kod: y.kod, ayrinti: y.ayrinti });
         return;

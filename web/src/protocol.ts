@@ -16,4 +16,6 @@ export type Yanit =
   | { tur: 'atamaBitti'; id: number; xlsx: Uint8Array; rapor: string; uyarilar: string; kriter: string }
   | { tur: 'iptalEdildi'; id: number }
   | { tur: 'hata'; id: number | null; kod: string; ayrinti: string }
+  /** WASM tuzağı ya da biçimsiz istisna: Worker kendini kapatır; istemci WORKER_HATASI ile çöker. */
+  | { tur: 'isciBozuldu'; ayrinti: string }
   | { tur: 'cspIhlali'; yonerge: string; engellenen: string };

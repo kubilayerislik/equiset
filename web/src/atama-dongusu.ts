@@ -49,8 +49,11 @@ export async function atamaDongusu(
   }
 }
 
+/** `ertele` ile `kapat`; `kapat` kanalın iki ucunu kapatır (her atama döngüsünden sonra). */
+export type Erteleyici = { ertele: (f: () => void) => void; kapat: () => void };
+
 /** Tek bir MessageChannel'ı yeniden kullanan erteleyici (setTimeout'un 4 ms kıstırması yok). */
-export function mesajKanaliErtele(): (f: () => void) => void {
+export function mesajKanaliErtele(): Erteleyici {
   const kanal = new MessageChannel();
   let bekleyen: (() => void) | null = null;
   kanal.port1.onmessage = () => {
@@ -58,8 +61,16 @@ export function mesajKanaliErtele(): (f: () => void) => void {
     bekleyen = null;
     f?.();
   };
-  return (f) => {
-    bekleyen = f;
-    kanal.port2.postMessage(0);
+  return {
+    ertele: (f) => {
+      bekleyen = f;
+      kanal.port2.postMessage(0);
+    },
+    kapat: () => {
+      bekleyen = null;
+      kanal.port1.onmessage = null;
+      kanal.port1.close();
+      kanal.port2.close();
+    },
   };
 }

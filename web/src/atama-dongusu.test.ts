@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { atamaDongusu, sonrakiDilim, type AtayiciBenzeri } from './atama-dongusu.ts';
+import { atamaDongusu, mesajKanaliErtele, sonrakiDilim, type AtayiciBenzeri } from './atama-dongusu.ts';
 import type { IlerlemeView, SonucView } from './generated/wasm-pkg/equiset_wasm';
 
 const SONUC = { xlsx: new Uint8Array([1]), rapor: 'r', uyarilar: 'u', kriter: 'k' } as SonucView;
@@ -84,4 +84,21 @@ test('dilim_hedefe_oturur', async () => {
   await atamaDongusu(a, () => {}, () => false, queueMicrotask, () => t);
   assert.equal(sureler.length, 20);
   for (const s of sureler.slice(-5)) assert.ok(s >= 50 && s <= 100, `süre ${s}`);
+});
+
+test('mesaj_kanali_ertele_ve_kapat', async () => {
+  const e = mesajKanaliErtele();
+  let n = 0;
+  await new Promise<void>((coz) =>
+    e.ertele(() => {
+      n++;
+      coz();
+    }),
+  );
+  assert.equal(n, 1);
+  e.kapat();
+  // Kapalı kanalda erteleme çağrılmaz; açık bir port Node'u da canlı tutardı.
+  e.ertele(() => n++);
+  await new Promise((coz) => setTimeout(coz, 30));
+  assert.equal(n, 1);
 });

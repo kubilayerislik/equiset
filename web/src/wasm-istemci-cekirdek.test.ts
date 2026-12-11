@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   WasmIstemcisi,
   ISTEMCI_HATA_KODLARI as K,
+  isciHataYaniti,
   type IsciKanali,
   type WasmIstemciHatasi,
 } from './wasm-istemci-cekirdek.ts';
@@ -341,4 +342,40 @@ test('analiz_metin_doner', { timeout: 2000 }, async () => {
   assert.equal(m.sayfa, 'S');
   k.ilet({ tur: 'sonuc', id: m.id, veri: '{"a":1}' });
   assert.equal(await s, '{"a":1}');
+});
+
+test('isci_bozuldu_istemciyi_kapatir', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const kapanma: WasmIstemciHatasi[] = [];
+  i.onKapandi((n) => kapanma.push(n));
+  const s = i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  const diger = i.incele(new ArrayBuffer(1));
+  k.ilet({ tur: 'isciBozuldu', ayrinti: 'RuntimeError: unreachable' });
+  const beklenen = { kod: K.WORKER_HATASI, ayrinti: 'RuntimeError: unreachable' };
+  assert.deepEqual(await reddedilir(s), beklenen);
+  assert.deepEqual(await reddedilir(diger), beklenen);
+  assert.deepEqual(kapanma, [beklenen]);
+  assert.equal(k.kapatildi, true);
+  assert.equal(i.kapali, true);
+  assert.equal(i.atamaSuruyor, false);
+  const once = k.gonderilenler.length;
+  assert.equal((await reddedilir(i.atamaBaslat(new ArrayBuffer(1), '{}', () => {}))).kod, K.ISTEMCI_KAPALI);
+  assert.equal(k.gonderilenler.length, once);
+});
+
+test('isci_hata_yaniti_tipli_ve_olumcul', () => {
+  // Çekirdeğin tipli hatası: olağan hata yanıtı.
+  assert.deepEqual(isciHataYaniti(3, { kod: 'KABUL_YOK', ayrinti: 'a' }), {
+    tur: 'hata',
+    id: 3,
+    kod: 'KABUL_YOK',
+    ayrinti: 'a',
+  });
+  // WASM tuzağı ve diğer biçimsiz istisnalar: Worker bozuk sayılır.
+  const tuzak = new Error('unreachable');
+  tuzak.name = 'RuntimeError';
+  assert.deepEqual(isciHataYaniti(3, tuzak), { tur: 'isciBozuldu', ayrinti: 'RuntimeError: unreachable' });
+  assert.deepEqual(isciHataYaniti(3, 'x'), { tur: 'isciBozuldu', ayrinti: 'x' });
+  assert.deepEqual(isciHataYaniti(3, { kod: 5 }), { tur: 'isciBozuldu', ayrinti: '[object Object]' });
 });

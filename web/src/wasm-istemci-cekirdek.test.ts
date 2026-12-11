@@ -8,6 +8,7 @@ import {
   type IsciKanali,
   type WasmIstemciHatasi,
 } from './wasm-istemci-cekirdek.ts';
+import { base64Coz } from './wasm-baytlari.ts';
 import type { Istek, Yanit } from './protocol';
 
 class SahteKanal implements IsciKanali {
@@ -193,12 +194,43 @@ test('hazir_sonrasi_dogrudan_gonderilir', { timeout: 2000 }, async () => {
 });
 
 test('ikinci_acilis_yeni_tampon', () => {
-  const taban = new Uint8Array([0, 97, 115, 109]);
-  const acici = () => ({ kanal: new SahteKanal(), wasm: taban.slice().buffer });
-  const a = acici();
-  const b = acici();
-  assert.notEqual(a.wasm, b.wasm);
-  structuredClone(a.wasm, { transfer: [a.wasm] });
-  assert.equal(a.wasm.byteLength, 0);
-  assert.notEqual(b.wasm.byteLength, 0);
+  const b64 = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]).toString('base64');
+  const a = base64Coz(b64);
+  const b = base64Coz(b64);
+  assert.deepEqual([...a], [0, 97, 115, 109, 1, 0, 0, 0]);
+  assert.notEqual(a.buffer, b.buffer);
+  structuredClone(a.buffer, { transfer: [a.buffer] });
+  assert.equal(a.buffer.byteLength, 0);
+  assert.equal(b.buffer.byteLength, 8);
+  assert.deepEqual([...b], [0, 97, 115, 109, 1, 0, 0, 0]);
+});
+
+test('kuyruk_bosaltmada_gonderim_hatasi_digerlerini_etkilemez', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  k.kendiligindenHazir = false;
+  const i = WasmIstemcisi.olustur(ac(k));
+  const s1 = i.incele(new ArrayBuffer(1));
+  const s2 = i.incele(new ArrayBuffer(1));
+  const s3 = i.incele(new ArrayBuffer(1));
+  // Yalnızca ikinci kuyruk gönderimi başarısız olsun.
+  let n = 0;
+  const asil = k.gonder.bind(k);
+  k.gonder = (m) => {
+    if (m.tur === 'incele' && ++n === 2) throw new Error('ayrılmış tampon');
+    asil(m);
+  };
+  k.ilet({ tur: 'hazir', surum: '0.1.0' });
+  const h = await reddedilir(s2);
+  assert.equal(h.kod, K.ILETI_GONDERILEMEDI);
+  assert.match(h.ayrinti, /ayrılmış tampon/);
+  assert.deepEqual(k.gonderilenler.map((m) => m.tur), ['baslat', 'incele', 'incele']);
+  const ids = k.gonderilenler.slice(1).map((m) => (m as { id: number }).id);
+  k.ilet({ tur: 'sonuc', id: ids[0], veri: { sheets: [] } });
+  k.ilet({ tur: 'sonuc', id: ids[1], veri: { sheets: [] } });
+  await Promise.all([s1, s3]);
+  assert.equal(i.durum, 'hazir');
+  const s4 = i.incele(new ArrayBuffer(1));
+  const id4 = (k.gonderilenler.at(-1) as { id: number }).id;
+  k.ilet({ tur: 'sonuc', id: id4, veri: { sheets: [] } });
+  await s4;
 });

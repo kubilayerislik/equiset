@@ -338,14 +338,14 @@ Faz 1'de doldurulacak: her sürümle yayımlanan `equiset-v<sürüm>.html.sha256
 
 **Analiz modu** — Faz 1'de doldurulacak.
 
-**Metin olarak yazılmış tarihler.** Excel'de gerçek tarih olarak saklanan hücreler doğrudan tarih sayılır. Bazı dosyalarda tarih, ISO 8601 biçiminde yazılmış bir tarih hücresi olarak gelir; çekirdek yalnızca şu iki biçimi tarih olarak kabul eder (baştaki ve sondaki boşluklar önemsenmez):
+**ISO 8601 tarih metinleri.** Excel'de gerçek tarih olarak saklanan hücreler doğrudan tarih sayılır. Bazı dosyalarda tarih hücresi ISO 8601 metni olarak okunur; çekirdek bu metinlerden yalnızca şu iki biçimi tarih olarak kabul eder:
 
 - `YYYY-AA-GG`, örneğin `2025-01-01` ve `2024-02-29`.
 - `YYYY-AA-GGTSS:DD:SS` ve isteğe bağlı kesirli saniyeyle `YYYY-AA-GGTSS:DD:SS.fff`, örneğin `2025-01-01T12:00:00` ve `2025-01-01T12:00:00.5`. Tarih ile saat arasında `T` harfi bulunur.
 
-Yıl dört, ay, gün, saat, dakika ve saniye ikişer basamaktır; ayırıcılar `-`, `:` ve `T` olmalıdır. Takvimde var olmayan günler (`2025-02-30`, artık yıl olmayan bir yılın `29 Şubat` günü), `2025-13-01` gibi geçersiz aylar ve `25:00:00` gibi geçersiz saatler kabul edilmez. Excel'in var olmayan `1900-02-29` günü de kabul edilmez; 1900 yılı artık yıl sayılmaz.
+Yıl dört; ay, gün, saat, dakika ve saniye ikişer basamaktır; ayırıcılar `-`, `:` ve `T` olmalıdır. Metnin başında ya da sonunda boşluk bulunursa metin tarih sayılmaz. Takvimde var olmayan günler (`2025-02-30`, artık yıl olmayan bir yılın 29 Şubat günü), `2025-13-01` gibi geçersiz aylar ve `25:00:00` gibi geçersiz saatler kabul edilmez. Excel'in var olmayan `1900-02-29` günü de kabul edilmez; 1900 yılı artık yıl sayılmaz.
 
-Bu kurallara uymayan her ISO tarih metni (`2025-01-01T12:00` gibi saniyesiz saat, `2025-1-1` gibi tek basamaklı ay ve gün, `01.01.2025` ya da `2025/01/01` gibi başka biçimler, saat dilimi eki içeren metinler) tarih sayılmaz; sütun değeri olarak **metin** olarak ele alınır.
+Bu kurallara uymayan her ISO tarih metni (`2025-01-01T12:00` gibi saniyesiz saat, `2025-1-1` gibi tek basamaklı ay ve gün, başında ya da sonunda boşluk olan metinler, `2025-01-01T12:00:00Z` gibi saat dilimi eki içeren metinler) tarih sayılmaz; kırpılmış **metin** olarak ele alınır. Bu okuma yalnızca ISO 8601 tarih metni olarak okunan hücreler için geçerlidir; düz metin hücrelerdeki `01.01.2025` ya da `2025/01/01` gibi yazımlar da zaten tarih değil, metin sayılır.
 
 **Açılış sorunları ve geçici çözümler** — Faz 1'de doldurulacak (Faz 0 elle denetim bulgularına göre, örneğin ağ paylaşımından ya da e-posta ekinden açılan dosyalar için).
 

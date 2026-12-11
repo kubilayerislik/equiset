@@ -6,7 +6,7 @@
 use rand_chacha::ChaCha20Rng;
 use serde::{Deserialize, Serialize};
 
-use crate::balance::{BalanceReport, denge_raporu};
+use crate::balance::{BalanceReport, betimleyicileri_temizle, denge_raporu};
 use crate::config::{AllocationConfig, Role};
 use crate::encode::{EncodedColumn, EncodedMatrix, encode};
 use crate::error::CoreError;
@@ -14,6 +14,7 @@ use crate::io::{ParsedSheet, parse_sheet};
 use crate::kriter::{Grup, Kriter, KriterOzeti};
 use crate::ozet::{VeriOzetleri, girdi_ozeti, veri_ozetleri};
 use crate::rng::{Akis, aralikli, uretec};
+use crate::sonlu::sonlu_denetle;
 use crate::strata::{StrataPlan, tabakalari_kur};
 use crate::uyari::Uyari;
 
@@ -25,8 +26,8 @@ pub const AZAMI_CEKIM: u64 = 1_000_000;
 pub struct Progress {
     /// Şimdiye dek yapılan çekim sayısı.
     pub draws: u64,
-    /// Şimdiye dek görülen en küçük M (r = 0'da 0.0).
-    pub best_m: f64,
+    /// Şimdiye dek görülen en küçük M; çekim yapılmadıysa `None`.
+    pub best_m: Option<f64>,
     pub accepted: bool,
 }
 
@@ -180,7 +181,7 @@ impl Allocator {
         }
         Ok(Progress {
             draws: self.cekim,
-            best_m: if self.cekim == 0 { 0.0 } else { self.en_iyi_m },
+            best_m: (self.cekim > 0).then_some(self.en_iyi_m),
             accepted: self.atama.is_some(),
         })
     }
@@ -203,6 +204,12 @@ impl Allocator {
             rapor: BalanceReport::bos(),
         };
         sonuc.rapor = denge_raporu(&sonuc)?;
+        betimleyicileri_temizle(&mut sonuc.rapor, &mut sonuc.uyarilar)?;
+        // Kritik değerler (M, a, ölçüt özeti, atama, genel satır) sonlu olmak zorundadır.
+        sonlu_denetle(&sonuc.kriter).map_err(|e| CoreError::IcHata(format!("kriter: {e}")))?;
+        sonlu_denetle(&sonuc.atama).map_err(|e| CoreError::IcHata(format!("atama: {e}")))?;
+        sonlu_denetle(&sonuc.rapor.genel)
+            .map_err(|e| CoreError::IcHata(format!("rapor.genel: {e}")))?;
         Ok(sonuc)
     }
 

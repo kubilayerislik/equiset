@@ -68,6 +68,12 @@ pub enum Uyari {
         k_etkin_denge: u32,
         r_denge: u32,
     },
+    /// Betimleyici bir istatistik beklenmedik biçimde NaN/±∞ çıktı ve "—" (`None`) yapıldı.
+    /// `alan`: `smd`, `p`, `istatistik`, `df`, `ortalama`, `ss`, `oran`.
+    SonluOlmayanIstatistik {
+        degisken: String,
+        alan: String,
+    },
 }
 
 impl Uyari {
@@ -89,6 +95,7 @@ impl Uyari {
             Uyari::TabakalamaKapali => "TABAKALAMA_KAPALI",
             Uyari::OlcutYok => "OLCUT_YOK",
             Uyari::RankDusuk { .. } => "RANK_DUSUK",
+            Uyari::SonluOlmayanIstatistik { .. } => "SONLU_OLMAYAN_ISTATISTIK",
         }
     }
 }
@@ -142,6 +149,10 @@ mod tests {
                 k_etkin_denge: 3,
                 r_denge: 2,
             },
+            Uyari::SonluOlmayanIstatistik {
+                degisken: s(),
+                alan: s(),
+            },
         ];
         // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
         for u in &ornekler {
@@ -160,10 +171,11 @@ mod tests {
                 | Uyari::TabakaBirlestirildi { .. }
                 | Uyari::TabakalamaKapali
                 | Uyari::OlcutYok
-                | Uyari::RankDusuk { .. } => {}
+                | Uyari::RankDusuk { .. }
+                | Uyari::SonluOlmayanIstatistik { .. } => {}
             }
         }
-        assert_eq!(ornekler.len(), 15);
+        assert_eq!(ornekler.len(), 16);
         ornekler
     }
 
@@ -185,6 +197,7 @@ mod tests {
             "TABAKALAMA_KAPALI",
             "OLCUT_YOK",
             "RANK_DUSUK",
+            "SONLU_OLMAYAN_ISTATISTIK",
         ];
         let gercek: Vec<&str> = ornek_uyarilar().iter().map(|u| u.kod()).collect();
         assert_eq!(gercek, beklenen);

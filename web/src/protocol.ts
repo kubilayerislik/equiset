@@ -12,7 +12,7 @@ export type Yanit =
   | { tur: 'hazir'; surum: string }
   | { tur: 'baslatmaHatasi'; kod: string; ayrinti: string }
   | { tur: 'sonuc'; id: number; veri: InspectResult | Uint8Array | string }
-  | { tur: 'ilerleme'; id: number; cekim: number; enIyiM: number; kabul: boolean }
+  | { tur: 'ilerleme'; id: number; cekim: number; enIyiM: number | null; kabul: boolean }
   | { tur: 'atamaBitti'; id: number; xlsx: Uint8Array; rapor: string; uyarilar: string; kriter: string }
   | { tur: 'iptalEdildi'; id: number }
   | { tur: 'hata'; id: number | null; kod: string; ayrinti: string }

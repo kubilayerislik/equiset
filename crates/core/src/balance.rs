@@ -10,6 +10,7 @@ use crate::math::{hipergeometrik_olasilik, ki_kare_ust, t_iki_yonlu_p};
 use crate::rerand::AllocationResult;
 use crate::rng::{Akis, aralikli, uretec};
 use crate::schema::{Value, interpret_with};
+use crate::uyari::Uyari;
 
 /// Permütasyon testindeki karıştırma sayısı (B).
 pub const PERMUTASYON_SAYISI: u32 = 10_000;
@@ -539,4 +540,148 @@ pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreErro
         },
         satirlar,
     })
+}
+
+/// Rapordaki betimleyici istatistikleri (SMD, t, df, p, ortalama, SS, oran) sonluluk açısından
+/// temizler. Hata ayıklama derlemesinde (`debug_assertions`) beklenmedik NaN/±∞ `IC_HATA` verir;
+/// sürüm derlemesinde değer `None` ("—") olur ve `SONLU_OLMAYAN_ISTATISTIK` uyarısı eklenir.
+pub(crate) fn betimleyicileri_temizle(
+    rapor: &mut BalanceReport,
+    uyarilar: &mut Vec<Uyari>,
+) -> Result<(), CoreError> {
+    temizle_ic(rapor, uyarilar, cfg!(debug_assertions))
+}
+
+/// `kati`: sonlu olmayan değerde hata ver; değilse `None` yap ve uyar.
+fn temizle_ic(
+    rapor: &mut BalanceReport,
+    uyarilar: &mut Vec<Uyari>,
+    kati: bool,
+) -> Result<(), CoreError> {
+    for (i, satir) in rapor.satirlar.iter_mut().enumerate() {
+        let degisken = satir.degisken.clone();
+        let mut kontrol = |alan: &str, yol: &str, x: &mut Option<f64>| -> Result<(), CoreError> {
+            if x.is_some_and(|v| !v.is_finite()) {
+                if kati {
+                    return Err(CoreError::IcHata(format!(
+                        "denge: sonlu olmayan değer: satirlar[{i}].{yol}"
+                    )));
+                }
+                *x = None;
+                uyarilar.push(Uyari::SonluOlmayanIstatistik {
+                    degisken: degisken.clone(),
+                    alan: alan.to_string(),
+                });
+            }
+            Ok(())
+        };
+        kontrol("smd", "smd", &mut satir.smd)?;
+        for (yol, ozet) in [("deney", &mut satir.deney), ("kontrol", &mut satir.kontrol)] {
+            match ozet {
+                Ozet::Sayisal { ortalama, ss, .. } => {
+                    kontrol("ortalama", &format!("{yol}.ortalama"), ortalama)?;
+                    kontrol("ss", &format!("{yol}.ss"), ss)?;
+                }
+                Ozet::Oran { oran, .. } => kontrol("oran", &format!("{yol}.oran"), oran)?,
+            }
+        }
+        if let Some(t) = satir.test.as_mut() {
+            kontrol("istatistik", "test.istatistik", &mut t.istatistik)?;
+            kontrol("df", "test.df", &mut t.df)?;
+            kontrol("p", "test.p", &mut t.p)?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn satir(smd: Option<f64>, p: Option<f64>) -> RaporSatiri {
+        RaporSatiri {
+            degisken: "Yaş".into(),
+            duzey: None,
+            tur: SatirTuru::Sayisal,
+            deney: Ozet::Sayisal {
+                n: 5,
+                ortalama: Some(1.0),
+                ss: Some(2.0),
+            },
+            kontrol: Ozet::Sayisal {
+                n: 5,
+                ortalama: Some(1.5),
+                ss: Some(2.5),
+            },
+            smd,
+            smd_isareti: false,
+            test: Some(TestSonucu {
+                tur: TestTuru::WelchT,
+                istatistik: Some(0.5),
+                df: Some(8.0),
+                p,
+                permutasyon: None,
+            }),
+            eksik_t: 0,
+            eksik_c: 0,
+        }
+    }
+
+    fn rapor(s: RaporSatiri) -> BalanceReport {
+        let mut r = BalanceReport::bos();
+        r.satirlar.push(s);
+        r
+    }
+
+    #[test]
+    fn kati_modda_ic_hata() {
+        let mut r = rapor(satir(Some(f64::NAN), Some(0.5)));
+        let mut u = Vec::new();
+        let e = temizle_ic(&mut r, &mut u, true).unwrap_err();
+        assert_eq!(e.kod(), "IC_HATA");
+        assert!(u.is_empty());
+    }
+
+    #[test]
+    fn gevsek_modda_none_uyari() {
+        let mut r = rapor(satir(Some(f64::NAN), Some(f64::INFINITY)));
+        let mut u = Vec::new();
+        temizle_ic(&mut r, &mut u, false).unwrap();
+        let s = &r.satirlar[0];
+        assert_eq!(s.smd, None);
+        assert_eq!(s.test.as_ref().unwrap().p, None);
+        assert_eq!(s.test.as_ref().unwrap().istatistik, Some(0.5));
+        assert_eq!(s.test.as_ref().unwrap().df, Some(8.0));
+        assert_eq!(
+            s.deney,
+            Ozet::Sayisal {
+                n: 5,
+                ortalama: Some(1.0),
+                ss: Some(2.0)
+            }
+        );
+        assert_eq!(
+            u,
+            vec![
+                Uyari::SonluOlmayanIstatistik {
+                    degisken: "Yaş".into(),
+                    alan: "smd".into()
+                },
+                Uyari::SonluOlmayanIstatistik {
+                    degisken: "Yaş".into(),
+                    alan: "p".into()
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn sonlu_degerler_degismez() {
+        let mut r = rapor(satir(Some(0.2), Some(0.5)));
+        let ilk = r.clone();
+        let mut u = Vec::new();
+        temizle_ic(&mut r, &mut u, true).unwrap();
+        assert_eq!(r, ilk);
+        assert!(u.is_empty());
+    }
 }

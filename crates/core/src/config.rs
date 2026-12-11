@@ -36,6 +36,10 @@ pub struct AllocationConfig {
     pub created_at_unix_ms: i64,
 }
 
+/// `created_at_unix_ms` için geçerli aralık (ms): 1900–9999; rust_xlsxwriter
+/// `ExcelDateTime::from_timestamp` saniye aralığı `[-2_209_075_200, 253_402_300_800)` ile aynı.
+pub const CREATED_AT_ARALIGI: std::ops::Range<i64> = -2_209_075_200_000..253_402_300_800_000;
+
 /// Bir sütunun rolü ve düzey birleştirmeleri.
 /// `index`: `ParsedSheet::headers` içindeki 0 tabanlı sıra (Excel sütunu değil).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -110,6 +114,9 @@ impl AllocationConfig {
             return gecersiz(format!(
                 "Grup etiketi \"{GRUP_ATANMADI}\" olamaz (atanmayan katılımcılar için ayrılmıştır)"
             ));
+        }
+        if !CREATED_AT_ARALIGI.contains(&self.created_at_unix_ms) {
+            return gecersiz("Oluşturulma zamanı geçerli aralıkta değil (1900–9999)".to_string());
         }
         for c in &self.columns {
             birlestirmeleri_dogrula(&c.header, &c.merges)?;
@@ -238,6 +245,43 @@ mod tests {
         assert_eq!(serde_json::from_str::<AllocationConfig>(&j).unwrap(), c);
         assert!(j.contains("\"seed\":\"18446744073709551615\""));
         assert!(j.contains("\"mean_indicator\"") && j.contains("\"categorical\""));
+    }
+
+    fn ornek_yapilandirma(created_at: i64) -> AllocationConfig {
+        AllocationConfig {
+            input_name: "ornek.xlsx".into(),
+            sheet: "Veri".into(),
+            header_row: 1,
+            columns: vec![],
+            n_t: 10,
+            n_c: 12,
+            group_labels: ("Deney".into(), "Kontrol".into()),
+            p_a: AcceptanceProb::P05,
+            missing: MissingMethod::MeanIndicator,
+            seed: 1,
+            created_at_unix_ms: created_at,
+        }
+    }
+
+    #[test]
+    fn created_at_alt_sinir_gecerli() {
+        assert!(ornek_yapilandirma(-2_209_075_200_000).dogrula().is_ok());
+    }
+
+    #[test]
+    fn created_at_ust_sinir_disarida() {
+        let e = ornek_yapilandirma(253_402_300_800_000)
+            .dogrula()
+            .unwrap_err();
+        assert_eq!(e.kod(), "GECERSIZ_YAPILANDIRMA");
+    }
+
+    #[test]
+    fn created_at_cok_kucuk() {
+        let e = ornek_yapilandirma(-2_209_075_200_001)
+            .dogrula()
+            .unwrap_err();
+        assert_eq!(e.kod(), "GECERSIZ_YAPILANDIRMA");
     }
 
     #[test]

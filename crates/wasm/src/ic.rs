@@ -1,7 +1,7 @@
 //! Bağlamaların JS'ten bağımsız iç işlevleri; `#[wasm_bindgen]` sarmalayıcıları yalnızca
 //! dönüştürür. Yerelde (`cargo test -p equiset-wasm`) sınanabilsin diye `pub`tur.
 
-use equiset_core::{AllocationConfig, Allocator, CoreError, sonuc_yaz};
+use equiset_core::{AllocationConfig, Allocator, CoreError, sonlu_denetle, sonuc_yaz};
 use serde::Serialize;
 
 use crate::types::{IlerlemeView, SonucView, WasmHata};
@@ -10,6 +10,8 @@ use crate::types::{IlerlemeView, SonucView, WasmHata};
 pub const GECERSIZ_DURUM: &str = "GECERSIZ_DURUM";
 
 fn json<T: Serialize + ?Sized>(t: &T) -> Result<String, WasmHata> {
+    // Son savunma hattı: serde_json NaN/∞'yi sessizce `null` yazar.
+    sonlu_denetle(t).map_err(|e| WasmHata::from(CoreError::IcHata(e)))?;
     serde_json::to_string(t).map_err(|e| WasmHata::from(CoreError::IcHata(e.to_string())))
 }
 

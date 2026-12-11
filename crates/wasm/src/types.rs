@@ -42,8 +42,8 @@ pub struct IlerlemeView {
     /// Şimdiye dek yapılan çekim sayısı (≤ 1.000.000).
     #[tsify(type = "number")]
     pub cekim: u64,
-    /// Şimdiye dek görülen en küçük M.
-    pub en_iyi_m: f64,
+    /// Şimdiye dek görülen en küçük M; çekim yapılmadıysa `null`.
+    pub en_iyi_m: Option<f64>,
     pub kabul: bool,
 }
 

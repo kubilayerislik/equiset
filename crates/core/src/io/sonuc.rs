@@ -688,6 +688,8 @@ fn parametreler_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(),
 /// Sonuç çalışma kitabını üretir: `Atama`, `Denge raporu`, `Parametreler`.
 /// Aynı sonuç aynı baytları verir; oluşturulma zamanı `created_at_unix_ms`'ten gelir.
 pub fn sonuc_yaz(result: &AllocationResult) -> Result<Vec<u8>, CoreError> {
+    // Yazılan dosya kritiktir: serde_json NaN/∞'yi sessizce `null` yazardı.
+    crate::sonlu::sonlu_denetle(result).map_err(|e| CoreError::IcHata(format!("sonuç: {e}")))?;
     let tarih = ExcelDateTime::from_timestamp(result.config.created_at_unix_ms.div_euclid(1000))
         .map_err(yazilamadi)?;
     let mut wb = Workbook::new();

@@ -13,6 +13,7 @@ pub mod ozet;
 pub mod rerand;
 mod rng;
 pub mod schema;
+pub mod sonlu;
 pub mod strata;
 pub mod tohum;
 pub mod uyari;
@@ -23,8 +24,8 @@ pub use balance::{
 };
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
 pub use config::{
-    AcceptanceProb, AllocationConfig, ColumnSpec, GRUP_ETIKETI_SINIRI, LevelMerge, MissingMethod,
-    OndalikAyirici, Role, VARSAYILAN_ETIKETLER,
+    AcceptanceProb, AllocationConfig, CREATED_AT_ARALIGI, ColumnSpec, GRUP_ETIKETI_SINIRI,
+    LevelMerge, MissingMethod, OndalikAyirici, Role, VARSAYILAN_ETIKETLER,
 };
 pub use encode::{
     DUZEY_DIGER, DUZEY_EKSIK, EncodedColumn, EncodedMatrix, LevelTable, VariableEncoding,
@@ -44,6 +45,7 @@ pub use schema::{
     Ayirici, ColumnSchema, OndalikCikarim, SayiBicimi, SheetSchema, Value, analyze_sheet,
     interpret, interpret_with, iso_to_serial, ondalik_cikar, sayi_bicimi, sayi_metni_coz, suggest,
 };
+pub use sonlu::sonlu_denetle;
 pub use strata::{Birlesme, StrataPlan, Tabaka, tabakalari_kur};
 pub use tohum::{tohum_coz, tohum_metni};
 pub use uyari::{Uyari, YinelenenDeger};

@@ -54,7 +54,7 @@
 
 ---
 
-### Görev 1: Sonlu değer kuralı, `best_m` ve yapılandırma aralığı
+### Task 1: Sonlu değer kuralı, `best_m` ve yapılandırma aralığı
 
 **Files:**
 - Create: `crates/core/src/sonlu.rs`
@@ -103,7 +103,7 @@
 
 ---
 
-### Görev 2: Ortak ham sütun yardımcısı ve canlı kişi sayısı
+### Task 2: Ortak ham sütun yardımcısı ve canlı kişi sayısı
 
 **Files:**
 - Modify: `crates/core/src/encode/matrix.rs:125-235`
@@ -142,7 +142,7 @@ Ayrıca mevcut `encode` ve altın testleri değişmeden geçmeli (yeniden düzen
 
 ---
 
-### Görev 3: Ortak Parametreler okuyucusu ve ayar şablonu
+### Task 3: Ortak Parametreler okuyucusu ve ayar şablonu
 
 **Files:**
 - Create: `crates/core/src/io/parametreler.rs` (ortak Parametreler okuyucusu), `crates/core/src/sablon/mod.rs`, `crates/core/src/sablon/oku.rs`
@@ -242,7 +242,7 @@ pub fn sablon_yaz(s: &Sablon) -> Result<String, CoreError>
 
 ---
 
-### Görev 4: Şablon eşleştirmesi
+### Task 4: Şablon eşleştirmesi
 
 **Files:**
 - Create: `crates/core/src/sablon/eslestir.rs`
@@ -297,7 +297,7 @@ Testler `SheetSchema`'yı `analyze_sheet` ile `testdata/` dosyalarından ya da b
 
 ---
 
-### Görev 5: Kullanıcıya ulaşacak uyarıların düzeltilmesi (spec §9.4)
+### Task 5: Kullanıcıya ulaşacak uyarıların düzeltilmesi (spec §9.4)
 
 **Files:**
 - Modify: `crates/core/src/io/parse.rs`, `crates/core/src/uyari.rs`, `crates/core/src/encode/matrix.rs:130-145`, `crates/core/src/schema/suggest.rs`
@@ -323,7 +323,7 @@ Değişiklikler (her biri kendi testiyle):
 
 ---
 
-### Görev 6: "Başlangıç sayısı" terimi ve kılavuz
+### Task 6: "Başlangıç sayısı" terimi ve kılavuz
 
 **Files:**
 - Modify: `crates/core/src/io/sonuc.rs:475`, `docs/kilavuz.md`, `testdata/altin/*`
@@ -343,7 +343,7 @@ Değişiklikler (her biri kendi testiyle):
 
 ---
 
-### Görev 7: WASM bağlamaları ve üretilen tipler
+### Task 7: WASM bağlamaları ve üretilen tipler
 
 **Files:**
 - Modify: `crates/wasm/src/lib.rs`, `crates/wasm/src/ic.rs`, `crates/wasm/src/types.rs`

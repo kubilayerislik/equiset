@@ -56,7 +56,7 @@ test('el sıkışmadan sonra Worker çökerse bekleyen tüm istekler reddedilir'
   const i = await WasmIstemcisi.baslat(ac(k));
   assert.equal(i.surum, '0.1.0');
   const s1 = i.incele(new ArrayBuffer(1));
-  const s2 = i.analiz(new ArrayBuffer(1), 'S', 1);
+  const s2 = i.analizKur(new ArrayBuffer(1), 'S', 1);
   k.cok('çöktü');
   assert.deepEqual(await reddedilir(s1), { kod: K.WORKER_HATASI, ayrinti: 'çöktü' });
   assert.deepEqual(await reddedilir(s2), { kod: K.WORKER_HATASI, ayrinti: 'çöktü' });
@@ -164,7 +164,7 @@ test('baslatma_hatasi_kuyrugu_reddeder', { timeout: 2000 }, async () => {
   k.kendiligindenHazir = false;
   const i = WasmIstemcisi.olustur(ac(k));
   const s1 = i.incele(new ArrayBuffer(1));
-  const s2 = i.analiz(new ArrayBuffer(1), 'S', 1);
+  const s2 = i.analizKur(new ArrayBuffer(1), 'S', 1);
   k.ilet({ tur: 'baslatmaHatasi', kod: 'WASM_BASLATILAMADI', ayrinti: 'x' });
   const beklenen = { kod: 'WASM_BASLATILAMADI', ayrinti: 'x' };
   assert.deepEqual(await reddedilir(i.hazir), beklenen);
@@ -333,17 +333,6 @@ test('atama_hata_yaniti_atamayi_temizler', { timeout: 2000 }, async () => {
   k.ilet({ tur: 'hata', id, kod: 'AZAMI_CEKIM_ASILDI', ayrinti: 'a' });
   assert.equal((await reddedilir(s)).kod, 'AZAMI_CEKIM_ASILDI');
   assert.equal(i.atamaSuruyor, false);
-});
-
-test('analiz_metin_doner', { timeout: 2000 }, async () => {
-  const k = new SahteKanal();
-  const i = await WasmIstemcisi.baslat(ac(k));
-  const s = i.analiz(new ArrayBuffer(1), 'S', 1);
-  const m = k.gonderilenler.at(-1) as { id: number; tur: string; sayfa: string; baslikSatiri: number };
-  assert.equal(m.tur, 'analiz');
-  assert.equal(m.sayfa, 'S');
-  k.ilet({ tur: 'sonuc', id: m.id, veri: '{"a":1}' });
-  assert.equal(await s, '{"a":1}');
 });
 
 test('isci_bozuldu_istemciyi_kapatir', { timeout: 2000 }, async () => {

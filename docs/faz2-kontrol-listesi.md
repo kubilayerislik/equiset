@@ -21,6 +21,7 @@ Faz 2 planı yazıldığında bu listeyle karşılaştırılır; her madde bir g
 ## Paketleme
 
 - Vite + vite-plugin-singlefile; tek HTML; hedef 5 MB altı; boyut ve Worker'ın hazır olma süresi her derlemede ölçülüp kaydedilir.
+  - Not (2b-2): Worker'ın hazır olma süresini gösteren 2a ölçümü 2a deneme ekranıyla birlikte kaldırıldı (`#deneme`, "Hazır olma süresi"); ölçümü 2c yeniden ekler. Boyut ölçümü `scripts/check-dist.mjs`'te sürüyor.
 - Faz 0'ın `export` işlevi kaldırılır. (2a)
 - 2a deneme ekranı (`#deneme`) ve ona bağlı dosyalar kaldırılır; güvenceleri (iptal gecikmesi ≤ 500 ms, iptalden sonra aynı sonuç, bayt eşitliği, dosya hataları, Türkçe dosya adı, ağ yasağı) beş ekranlı arayüzün e2e testlerine taşınır. (2b-2: testler f34b381, silme bu kontrol listesi güncellemesiyle aynı commit)
 

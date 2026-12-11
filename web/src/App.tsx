@@ -115,10 +115,10 @@ export function App() {
         setAdim(n);
         return;
       }
-      // Henüz açılmamış adım: izin verilen en ileri adıma, geçmişte yer değiştirerek.
-      const hedef = izinliEnIleri(d);
-      g.git(hedef, true);
-      setAdim(hedef);
+      // Henüz açılmamış adım: izin verilen en ileri adıma (önceki kayıt o adımsa geri sararak,
+      // değilse geçmişte yer değiştirerek; yinelenen kayıt kalmaz).
+      g.yonlendir(izinliEnIleri(d));
+      setAdim(g.adim);
     });
     gecmis.current = g;
     setAdim(g.adim);

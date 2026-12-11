@@ -3,7 +3,6 @@
 import {
   initSync,
   inspect,
-  analyzeSheet,
   Atayici,
   SayfaAnalizi,
   girdiOzeti,
@@ -96,13 +95,6 @@ kapsam.addEventListener('message', (olay: MessageEvent<Istek>) => {
     case 'incele':
       try {
         gonder({ tur: 'sonuc', id: m.id, veri: inspect(new Uint8Array(m.dosya)) });
-      } catch (h) {
-        hataGonder(m.id, h);
-      }
-      return;
-    case 'analiz':
-      try {
-        gonder({ tur: 'sonuc', id: m.id, veri: analyzeSheet(new Uint8Array(m.dosya), m.sayfa, m.baslikSatiri) });
       } catch (h) {
         hataGonder(m.id, h);
       }

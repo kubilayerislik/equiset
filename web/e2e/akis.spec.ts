@@ -54,7 +54,7 @@ async function excelIndir(page: Page, info: TestInfo, ad: string, sure = 30_000)
   const d = await indirme;
   const yol = info.outputPath(ad);
   await d.saveAs(yol);
-  return { ad: d.suggestedFilename(), ozet: sha256(yol) };
+  return { ad: d.suggestedFilename(), ozet: sha256(yol), yol };
 }
 
 /** Gelişmiş'te "Çok sıkı" hassasiyet ve verilen başlangıç sayısı. */
@@ -71,15 +71,19 @@ async function gelismisAyarla(page: Page, tohum: string) {
  * parçacığını ~260 ms kilitler ve ölçümü bozar (faz2a tanı koşuları: yoklamasız 12–25 ms,
  * yoklamayla 270–590 ms). Ölçüm penceresinde sayfaya dokunulmaz; bekleme sınırdan uzundur.
  */
-async function iptalEtVeOlc(page: Page, info: TestInfo, tur: string, sinirMs: number) {
+async function iptalEtVeOlc(page: Page, info: TestInfo, tur: string, sinirMs: number, beklenenAsama: string) {
   await page.evaluate((bildirim) => {
-    const w = window as unknown as { __iptalOlcum: { tik?: number; durum?: number } };
+    const w = window as unknown as { __iptalOlcum: { tik?: number; durum?: number; asama?: string } };
     w.__iptalOlcum = {};
     document.addEventListener(
       'click',
       (e) => {
         const d = (e.target as HTMLElement).closest('button');
-        if (d?.textContent === 'İptal' && d.closest('[data-adim="4"]')) w.__iptalOlcum.tik ??= performance.now();
+        if (d?.textContent === 'İptal' && d.closest('[data-adim="4"]') && w.__iptalOlcum.tik === undefined) {
+          w.__iptalOlcum.tik = performance.now();
+          // Tıklama anındaki aşama (kurulum mu çekim mi) burada okunur.
+          w.__iptalOlcum.asama = document.querySelector('[data-testid="asama"]')?.textContent ?? '';
+        }
       },
       { capture: true },
     );
@@ -95,9 +99,10 @@ async function iptalEtVeOlc(page: Page, info: TestInfo, tur: string, sinirMs: nu
   await expect(page.getByTestId('ust-hatalar')).toContainText(IPTAL_BILDIRIMI, { timeout: 10_000 });
   await expect(page.getByTestId('ust-hatalar')).toContainText('IPTAL_EDILDI');
   const olcum = await page.evaluate(
-    () => (window as unknown as { __iptalOlcum: { tik?: number; durum?: number } }).__iptalOlcum,
+    () => (window as unknown as { __iptalOlcum: { tik?: number; durum?: number; asama?: string } }).__iptalOlcum,
   );
   expect(olcum.tik, 'iptal tıklaması sayfada görülmeli').toBeDefined();
+  expect(olcum.asama, 'tıklama anındaki aşama').toBe(beklenenAsama);
   expect(olcum.durum, 'iptal bildirimi görünmeli').toBeDefined();
   const gecikme = olcum.durum! - olcum.tik!;
   info.annotations.push({ type: `${tur}-iptal-gecikmesi-ms`, description: gecikme.toFixed(1) });
@@ -126,7 +131,7 @@ test('çekim aşamasında iptal ≤ 500 ms (sayfa içi); aynı ayarlarla yeniden
   await page.locator('summary', { hasText: 'Ayrıntılar' }).click();
   await expect(page.getByTestId('ayrintilar')).toHaveText(/^[1-9][\d.]* deneme yapıldı/, { timeout: 60_000 });
 
-  await iptalEtVeOlc(page, info, 'çekim', 500);
+  await iptalEtVeOlc(page, info, 'çekim', 500, 'Dengeli gruplar oluşturuluyor…');
 
   // İptalden sonra aynı ayarlar korunur ve atama baştan çalışır; yerel çekirdekle aynı çekimde
   // (IPTAL_CEKIM) kabul edilir: iptal, Worker/WASM durumunda iz bırakmaz.
@@ -164,7 +169,7 @@ test('kurulum aşamasında iptal ≤ 1 sn içinde Gruplar\'a döner; ardından k
   await expect(page).toHaveURL(/#adim-4$/);
   await expect(page.getByTestId('asama')).toHaveText('Dosya hazırlanıyor…');
 
-  await iptalEtVeOlc(page, info, 'kurulum', 1_000);
+  await iptalEtVeOlc(page, info, 'kurulum', 1_000, 'Dosya hazırlanıyor…');
 
   // Kurulumda iptal Worker'ı yeniden açar: yeni Worker'da küçük dosya okunur ve atanır.
   await page.getByRole('button', { name: 'Geri' }).click();
@@ -193,6 +198,17 @@ test('aynı girdi ve aynı başlangıç sayısı: aynı sayfada iki koşu bayt b
   const ikinci = await excelIndir(page, info, 'kosu-2.xlsx');
   expect(ikinci.ad).toBe(ilk.ad);
   expect(ikinci.ozet).toBe(ilk.ozet);
+
+  // İndirilen sonuç dosyası uygulamada yeniden okunur: üç veri sayfası.
+  await page.getByRole('button', { name: 'Yeni dosyayla başla' }).click();
+  await expect(page).toHaveURL(/#adim-1$/);
+  await page.getByTestId('dosya-girdi').setInputFiles(ilk.yol);
+  const kart = page.getByTestId('dosya-karti');
+  await expect(kart).toContainText('Sayfa: Atama');
+  await expect(page.getByTestId('dosya-hatasi')).toHaveCount(0);
+  await kart.getByRole('button', { name: 'Sayfa değiştir' }).click();
+  await expect(kart.getByTestId('sayfa-secimi').locator('option')).toHaveText(['Atama', 'Denge raporu', 'Parametreler']);
+  await expect(page.getByTestId('devam')).toBeEnabled();
 });
 
 test('dosya hataları: OKUNAMADI ve BOS_DOSYA sonrasında geçerli dosya okunur; ilk sayfası boş dosyada veri sayfası seçilir', async ({ page }) => {
@@ -264,6 +280,29 @@ test('geçmiş: 1→2→3→5; "Ayarlara dön" sonra ekrandaki Geri → 2; taray
   await expect(page).toHaveURL(/#adim-2$/);
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-3$/);
+
+  // Sonuç yokken Gruplar'da adrese #adim-5 yazılır → Gruplar'da kalınır, geçmişte yinelenen
+  // Gruplar kaydı kalmaz: tarayıcı geri de ekrandaki Geri de Bilgiler'e gider.
+  const adreseYaz = (h: string) =>
+    page.evaluate((x) => {
+      location.hash = x;
+    }, h);
+  await adreseYaz('#adim-5');
+  await expect(page).toHaveURL(/#adim-3$/);
+  await expect(page.getByTestId('adim-gostergesi')).toContainText('Adım 3 / 5');
+  await page.goBack();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await expect(page.getByTestId('adim-gostergesi')).toContainText('Adım 2 / 5');
+  await page.goForward();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await adreseYaz('#adim-5');
+  await expect(page).toHaveURL(/#adim-3$/);
+  await page.getByRole('button', { name: 'Geri' }).click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await expect(page.getByTestId('adim-gostergesi')).toContainText('Adım 2 / 5');
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+
   await olustur(page);
   await page.getByRole('button', { name: 'Ayarlara dön' }).click();
   await expect(page).toHaveURL(/#adim-3$/);
@@ -294,15 +333,6 @@ test('geçmiş: 1→2→3→5; "Ayarlara dön" sonra ekrandaki Geri → 2; taray
   });
   await expect(page).toHaveURL(/#adim-5$/);
   await expect(page.getByTestId('adim-gostergesi')).toContainText('Adım 5 / 5');
-
-  // Sonuç yokken adresle #adim-5 → Gruplar (izin verilen en ileri adım).
-  await page.goto('about:blank');
-  await gruplaraGec(page, ORNEK_KUCUK);
-  await page.evaluate(() => {
-    location.hash = '#adim-5';
-  });
-  await expect(page).toHaveURL(/#adim-3$/);
-  await expect(page.getByTestId('adim-gostergesi')).toContainText('Adım 3 / 5');
 });
 
 test.describe('hareketi azalt', () => {

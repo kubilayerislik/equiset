@@ -292,13 +292,6 @@ export class WasmIstemcisi {
     }) as Promise<InspectResult>;
   }
 
-  analiz(dosya: ArrayBuffer, sayfa: string, baslikSatiri: number): Promise<string> {
-    return this.istekGonder(
-      (id) => ({ tur: 'analiz', id, dosya, sayfa, baslikSatiri }),
-      [dosya],
-    ) as Promise<string>;
-  }
-
   /**
    * Sayfayı Worker'da kurar (eskisi serbest bırakılır) ve sütun önerileriyle girdi özetini döndürür.
    * `dosya` Worker'a AKTARILIR (çağıranın tamponu boşalır/ayrılır); aynı baytları yeniden kullanacak

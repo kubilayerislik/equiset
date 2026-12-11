@@ -157,3 +157,37 @@ test("hashAdim", () => {
   for (const h of ["", "#", "#adim-0", "#adim-6", "#adim-12", "#deneme", "#adim-2x"])
     assert.equal(hashAdim(h), null, h);
 });
+
+test("yonlendir: elle yazılan adres, önceki kayıt hedefse geri sarar (yinelenen kayıt kalmaz)", () => {
+  const { g, komutlar } = kur();
+  g.git(2);
+  g.git(3);
+  g.hashDegisti(5); // Gruplar'dayken elle yazılan "#adim-5"
+  assert.deepEqual(g.yigin, [1, 2, 3, 5]);
+  komutlar.length = 0;
+  g.yonlendir(3);
+  assert.deepEqual(komutlar, [{ tur: "go", delta: -1 }]);
+  assert.equal(g.konum, 2);
+  assert.equal(g.adim, 3);
+  // Ekrandaki Geri ve tarayıcı geri Bilgiler'e gider.
+  g.geri();
+  assert.equal(g.adim, 2);
+});
+
+test("yonlendir: önceki kayıt hedef değilse geçerli kaydın yerine yazar", () => {
+  const { g, komutlar } = kur();
+  g.git(2);
+  g.hashDegisti(5);
+  komutlar.length = 0;
+  g.yonlendir(3);
+  assert.deepEqual(komutlar, [{ tur: "replace", adim: 3, konum: 2 }]);
+  assert.deepEqual(g.yigin, [1, 2, 3]);
+  assert.equal(g.konum, 2);
+});
+
+test("yonlendir: ilk kayıtta yer değiştirir", () => {
+  const { g, komutlar } = kur();
+  g.yonlendir(1);
+  assert.deepEqual(komutlar, [{ tur: "replace", adim: 1, konum: 0 }]);
+  assert.deepEqual(g.yigin, [1]);
+});

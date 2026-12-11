@@ -50,6 +50,21 @@ export class AdimGecmisi {
     this.uygula({ tur: "push", adim: n, konum: this.konum });
   }
 
+  /**
+   * Geçerli kayıt açılamayan bir adımı gösteriyor (elle yazılan adres ya da tarayıcı
+   * ileri): izin verilen `hedef`e yönlendirir. Önceki kayıt zaten `hedef` ise oraya geri
+   * sarar (`go(-1)`; geçmişte yinelenen kayıt kalmaz, açılamayan kayıt ileride kalır);
+   * değilse geçerli kaydın yerine `hedef` yazılır.
+   */
+  yonlendir(hedef: Adim): void {
+    if (this.konum > 0 && this.yigin[this.konum - 1] === hedef) {
+      this.konum -= 1;
+      this.uygula({ tur: "go", delta: -1 });
+      return;
+    }
+    this.git(hedef, true);
+  }
+
   /** Ekrandaki Geri: bir önceki kayda geri sarar. */
   geri(): void {
     if (this.konum === 0) return;

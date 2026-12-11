@@ -62,6 +62,8 @@ export type Calisma =
   | { tur: "kurulum" }
   | { tur: "cekim"; cekim: number; enIyiM: number | null }
   | { tur: "bitti" }
+  /** Kullanıcı iptal etti; Gruplar'da bildirim gösterilir. */
+  | { tur: "iptal" }
   | { tur: "hata"; kod: string; ayrinti: string };
 
 export type SonucBilgisi = {
@@ -379,7 +381,7 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
       };
     }
     case "calismaIptal":
-      return { ...d, calisma: { tur: "yok" } };
+      return { ...d, calisma: { tur: "iptal" } };
     case "calismaHata":
       return { ...d, calisma: { tur: "hata", kod: e.kod, ayrinti: e.ayrinti } };
     case "indirildi":

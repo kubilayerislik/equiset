@@ -8,6 +8,7 @@ import type { Role } from "../tipler/cekirdek/Role.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import {
   bilgiDurumlari,
+  birlestirmeMetni,
   hukum,
   loveSatirlari,
   sayiBicim,
@@ -191,11 +192,63 @@ test("TABAKA_BIRLESTIRILDI → birleştirme metni", () => {
   const c = yapilandirma([["İl", "stratum"]]);
   const r = rapor([oranli("İl", "Bursa", "Duzey", 0)]);
   const u: Uyari[] = [
-    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "Trabzon", "Rize"], hedef: "x" },
+    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "Trabzon", "Rize"], hedef: "Küçük tabakalar" },
   ];
   const d = bilgiDurumlari(r, c, u, ADLAR);
   assert.equal(d[0].tabaka, "etkin");
-  assert.equal(d[0].birlestirme, "Bursa, Trabzon ve Rize birlikte eşit dağıtıldı.");
+  assert.equal(
+    d[0].birlestirme,
+    "“Bursa”, “Trabzon” ve “Rize” seçeneklerinde az kişi olduğu için bu seçenekler birlikte eşit dağıtıldı.",
+  );
+});
+
+// Çekirdeğin etiket biçimleri (crates/core/src/strata.rs): havuz kendi tabakası olursa hedef
+// "Küçük tabakalar"; havuz en küçük normal tabakaya katılırsa hedef "Küçük tabakalar + <etiket>"
+// ve `ozgun` sonunda o normal tabakanın etiketini taşır. Çok sütunlu etiketler " × " ile birleşir.
+test("birlestirmeMetni: çekirdeğin hedef etiketleri, “tabaka” kelimesi yok", () => {
+  assert.equal(
+    birlestirmeMetni({ ozgun: ["Bursa", "Trabzon"], hedef: "Küçük tabakalar" }),
+    "“Bursa” ve “Trabzon” seçeneklerinde az kişi olduğu için bu seçenekler birlikte eşit dağıtıldı.",
+  );
+  assert.equal(
+    birlestirmeMetni({ ozgun: ["Trabzon", "İzmir"], hedef: "Küçük tabakalar + İzmir" }),
+    "“Trabzon” seçeneğinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.",
+  );
+  assert.equal(
+    birlestirmeMetni({ ozgun: ["Bursa", "Rize", "Trabzon", "İzmir"], hedef: "Küçük tabakalar + İzmir" }),
+    "“Bursa”, “Rize” ve “Trabzon” seçeneklerinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.",
+  );
+  assert.equal(
+    birlestirmeMetni({
+      ozgun: ["Bursa × Erkek", "Bursa × Kadın", "İzmir × Kadın"],
+      hedef: "Küçük tabakalar + İzmir × Kadın",
+    }),
+    "“Bursa × Erkek” ve “Bursa × Kadın” seçeneklerinde az kişi olduğu için “İzmir × Kadın” ile birlikte eşit dağıtıldı.",
+  );
+  assert.equal(
+    birlestirmeMetni({ ozgun: ["Bursa"], hedef: "Küçük tabakalar" }),
+    "“Bursa” seçeneğinde az kişi olduğu için bu seçenek ayrı olarak eşit dağıtıldı.",
+  );
+  // Çökmede hedef "Tüm katılımcılar": birleştirme cümlesi yok (TABAKALAMA_KAPALI anlatır).
+  assert.equal(birlestirmeMetni({ ozgun: ["Bursa", "Trabzon"], hedef: "Tüm katılımcılar" }), null);
+  for (const m of [
+    birlestirmeMetni({ ozgun: ["A", "B"], hedef: "Küçük tabakalar" }),
+    birlestirmeMetni({ ozgun: ["A", "X"], hedef: "Küçük tabakalar + X" }),
+  ])
+    assert.doesNotMatch(m ?? "", /tabaka/i);
+});
+
+test("başka uyarılar birleştirme metnini etkilemez", () => {
+  const c = yapilandirma([["İl", "stratum"]]);
+  const r = rapor([oranli("İl", "Bursa", "Duzey", 0)]);
+  const u: Uyari[] = [
+    { kod: "SABIT_SUTUN", sutun: "Şube" },
+    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "İzmir"], hedef: "Küçük tabakalar + İzmir" },
+  ];
+  assert.equal(
+    bilgiDurumlari(r, c, u, ADLAR)[0].birlestirme,
+    "“Bursa” seçeneğinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.",
+  );
 });
 
 test("OLCUT_YOK ya da r = 0 → nötr başlık, iki alt cümle", () => {
@@ -264,13 +317,13 @@ test("Love: katlama, 2 düzey, gösterge, sıralama, tabaka sonda", () => {
   ]);
   const g = loveSatirlari(r, c);
   assert.deepEqual(
-    g.map((x) => [x.degisken, x.tabaka, x.katli, x.maxSmd]),
+    g.map((x) => [x.degisken, x.tabaka, x.katli, x.maxSmd, x.duzeySayisi]),
     [
-      ["Bölüm", false, false, -0.13],
-      ["Cinsiyet", false, false, 0.08],
-      ["Meslek", false, true, 0.05],
-      ["Yaş", false, false, 0.02],
-      ["İl", true, false, 0.9],
+      ["Bölüm", false, false, -0.13, 9],
+      ["Cinsiyet", false, false, 0.08, 2],
+      ["Meslek", false, true, 0.05, 9],
+      ["Yaş", false, false, 0.02, 0],
+      ["İl", true, false, 0.9, 3],
     ],
   );
   assert.deepEqual(g[1].satirlar, [{ etiket: "Cinsiyet · Erkek", smd: 0.08, isaret: false }]);

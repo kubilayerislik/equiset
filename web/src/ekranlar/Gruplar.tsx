@@ -189,9 +189,11 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
     else if (bos === 0) kalanCumlesi = 'Herkes bir gruba alınacak.';
   }
 
+  // İptal edilen iş Worker'da durana kadar (çekimde bir dilim sınırı) yeni atama başlatılmaz.
+  const durduruluyor = durum.calisma.tur === 'kurulum' || durum.calisma.tur === 'cekim';
   const neden = kalanHatasi
     ? 'Kişi sayısı hesaplanamadı.'
-    : (devamNedeni(durum, 3) ?? (yenidenBaslatiliyor ? 'Hazırlanıyor…' : null));
+    : (devamNedeni(durum, 3) ?? (yenidenBaslatiliyor || durduruluyor ? 'Hazırlanıyor…' : null));
 
   async function kopyala() {
     const metin = durum.gelismis.tohum;
@@ -226,11 +228,13 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
   const sayiHataKimligi = hatalar.sayi ? `${kimlik}-sayi` : undefined;
   const tohumHataKimligi = hatalar.tohum ? `${kimlik}-tohum` : undefined;
   const calismaHatasi = durum.calisma.tur === 'hata' ? durum.calisma : null;
+  const iptalEdildi = durum.calisma.tur === 'iptal';
 
   return (
     <>
-      {(kalanHatasi || calismaHatasi) && (
+      {(kalanHatasi || calismaHatasi || iptalEdildi) && (
         <div data-testid="ust-hatalar" className="mb-4 flex flex-col gap-2.5">
+          {iptalEdildi && <HataKutusu tur="bilgi" {...hataGosterimi(ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, '')} />}
           {calismaHatasi && <HataKutusu tur="hata" {...hataGosterimi(calismaHatasi.kod, calismaHatasi.ayrinti)} />}
           {kalanHatasi && <HataKutusu tur="hata" {...hataGosterimi(kalanHatasi.kod, kalanHatasi.ayrinti)} />}
         </div>

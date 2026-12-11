@@ -204,7 +204,7 @@ test("çalışma geçişleri ve indirildi", () => {
   d = uygula(d, { tur: "calismaKurulumBitti" }, { tur: "calismaIlerleme", cekim: 3, enIyiM: 1.5 });
   assert.deepEqual(d.calisma, { tur: "cekim", cekim: 3, enIyiM: 1.5 });
   d = indirge(d, { tur: "calismaIptal" });
-  assert.deepEqual(d.calisma, { tur: "yok" });
+  assert.deepEqual(d.calisma, { tur: "iptal" });
   d = uygula(d, { tur: "calismaBasladi" }, { tur: "calismaHata", kod: "KABUL_YOK", ayrinti: "" });
   assert.deepEqual(d.calisma, { tur: "hata", kod: "KABUL_YOK", ayrinti: "" });
   d = bitti(d);

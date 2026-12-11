@@ -195,7 +195,7 @@ test('"Yeni sayı" atamadan önce uyarı vermez; bir atamadan sonra Gruplar\'a d
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-5$/, { timeout: 30_000 });
   // "Ayarlara dön" geçmişte geri sarar (Oluşturuluyor geçmişte yer değiştirdi).
-  await page.goBack();
+  await page.getByRole('button', { name: 'Ayarlara dön' }).click();
   await expect(page).toHaveURL(/#adim-3$/);
   await expect(page.getByTestId('tekrar-uyarisi')).toHaveCount(0);
   await gelismisAc(page);

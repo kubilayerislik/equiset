@@ -30,6 +30,8 @@ export type LoveGrup = {
   degisken: string;
   tabaka: boolean;
   katli: boolean;
+  /** Raporda bu bilginin düzey satırı sayısı (sayısalda 0); 2'den çoksa grafikte başlık satırı olur. */
+  duzeySayisi: number;
   /** En büyük |SMD|'li satırın (işaretli) SMD'si; hiçbiri tanımlı değilse `null`. */
   maxSmd: number | null;
   satirlar: LoveSatiri[];
@@ -102,9 +104,42 @@ function aciklama(s: RaporSatiri, adlar: [string, string]): string {
   return `${ilk} ${ONERI}`;
 }
 
+const tirnak = (s: string) => `“${s}”`;
+
+/** "“A”, “B” ve “C”" */
 function liste(ogeler: string[]): string {
-  if (ogeler.length <= 1) return ogeler.join("");
-  return ogeler.slice(0, -1).join(", ") + " ve " + ogeler[ogeler.length - 1];
+  const t = ogeler.map(tirnak);
+  if (t.length <= 1) return t.join("");
+  return t.slice(0, -1).join(", ") + " ve " + t[t.length - 1];
+}
+
+/** Çekirdeğin birleşik tabaka etiketleri (crates/core/src/strata.rs `ETIKET_KUCUK`). */
+const KUCUKLER = "Küçük tabakalar";
+const KUCUKLER_ARTI = KUCUKLER + " + ";
+
+/**
+ * `TABAKA_BIRLESTIRILDI` uyarısının Sonuç ekranındaki düz cümlesi ("tabaka" kelimesi geçmez).
+ * Hedef "Küçük tabakalar": az kişili seçenekler kendi aralarında birleşti. Hedef
+ * "Küçük tabakalar + X": az kişili seçenekler X'e katıldı; çekirdek X'i `ozgun`'un sonuna da
+ * yazar, ama X'te az kişi olduğu söylenmez. Başka hedef (çökmede "Tüm katılımcılar") → `null`.
+ */
+export function birlestirmeMetni(u: { ozgun: string[]; hedef: string }): string | null {
+  let kucukler = u.ozgun;
+  let ortak: string | null = null;
+  if (u.hedef.startsWith(KUCUKLER_ARTI)) {
+    ortak = u.hedef.slice(KUCUKLER_ARTI.length);
+    const i = kucukler.lastIndexOf(ortak);
+    if (i >= 0) kucukler = [...kucukler.slice(0, i), ...kucukler.slice(i + 1)];
+  } else if (u.hedef !== KUCUKLER) {
+    return null;
+  }
+  if (kucukler.length === 0) return null;
+  const tek = kucukler.length === 1;
+  const neden = `${liste(kucukler)} ${tek ? "seçeneğinde" : "seçeneklerinde"} az kişi olduğu için`;
+  if (ortak !== null) return `${neden} ${tirnak(ortak)} ile birlikte eşit dağıtıldı.`;
+  return tek
+    ? `${neden} bu seçenek ayrı olarak eşit dağıtıldı.`
+    : `${neden} bu seçenekler birlikte eşit dağıtıldı.`;
 }
 
 export function bilgiDurumlari(
@@ -115,7 +150,8 @@ export function bilgiDurumlari(
 ): BilgiDurumu[] {
   const cokmus = uyarilar.some((u) => u.kod === "TABAKALAMA_KAPALI");
   const birlesme = uyarilar
-    .flatMap((u) => (u.kod === "TABAKA_BIRLESTIRILDI" ? [`${liste(u.ozgun)} birlikte eşit dağıtıldı.`] : []))
+    .flatMap((u) => (u.kod === "TABAKA_BIRLESTIRILDI" ? [birlestirmeMetni(u) ?? ""] : []))
+    .filter((m) => m !== "")
     .join(" ");
   const ogeler = dengelenenler(config).map((c) => {
     const { kendi, gosterge } = satirlari(rapor, c.header);
@@ -177,6 +213,7 @@ export function loveSatirlari(rapor: BalanceReport, config: AllocationConfig): L
       degisken: ad,
       tabaka: c.role === "stratum",
       katli: duzeyler.length > KATLAMA_DUZEY && !tum.some((s) => isaretli(s.smd)),
+      duzeySayisi: duzeyler.length,
       maxSmd: enBuyuk(tum)?.smd ?? null,
       satirlar,
     };

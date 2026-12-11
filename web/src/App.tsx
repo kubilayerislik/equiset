@@ -3,8 +3,10 @@ import { DenemeEkrani } from './deneme/DenemeEkrani';
 import { Bilgiler } from './ekranlar/Bilgiler';
 import { Dosya } from './ekranlar/Dosya';
 import { Gruplar } from './ekranlar/Gruplar';
+import { Olusturuluyor } from './ekranlar/Olusturuluyor';
+import { Sonuc } from './ekranlar/Sonuc';
 import { hataGosterimi } from './hatalar';
-import { baslangicDurumu, devamNedeni, indirge, izinliEnIleri, type Adim, type Durum, type Eylem } from './model/durum';
+import { baslangicDurumu, indirge, izinliEnIleri, type Adim, type Durum, type Eylem } from './model/durum';
 import { tarayiciGecmisiKur, type AdimGecmisi } from './model/gecmis';
 import { yeniTohum } from './model/tohum';
 import { yapilandirmaKur } from './model/yapilandirma';
@@ -12,7 +14,6 @@ import type { BalanceReport } from './tipler/cekirdek/BalanceReport';
 import type { KriterOzeti } from './tipler/cekirdek/KriterOzeti';
 import type { Uyari } from './tipler/cekirdek/Uyari';
 import { ISTEMCI_HATA_KODLARI, WasmIstemcisi, type WasmIstemciHatasi } from './wasm-client';
-import { AltCubuk } from './ui/AltCubuk';
 import { HataKutusu } from './ui/HataKutusu';
 import { Kabuk } from './ui/Kabuk';
 
@@ -39,9 +40,13 @@ function hataNesnesi(h: unknown): WasmIstemciHatasi {
   return { kod: 'BILINMEYEN', ayrinti: String(h) };
 }
 
+function calisiyor(d: Durum): boolean {
+  return d.calisma.tur === 'kurulum' || d.calisma.tur === 'cekim';
+}
+
 /** Adresle gidilen adım açılabilir mi: Oluşturuluyor yalnız iş sürerken, diğerleri izin verilen en ileriye kadar. */
 function adimAcik(d: Durum, n: Adim): boolean {
-  if (n === 4) return d.calisma.tur === 'kurulum' || d.calisma.tur === 'cekim';
+  if (n === 4) return calisiyor(d);
   return n <= izinliEnIleri(d);
 }
 
@@ -58,42 +63,13 @@ export type EkranOzellikleri = {
    * yerini alır; hata ya da iptalde (Oluşturuluyor hâlâ açıksa) Gruplar'a geri sarılır.
    */
   atamaBaslat: () => void;
+  /**
+   * Süren atamayı iptal eder (kurulumda Worker yeniden açılır, çekimde iptal mesajı gider).
+   * İptal sonucu gelince Gruplar'a dönülür ve orada bildirim gösterilir; iptalden sonra gelen
+   * bir sonuç da iptal sayılır.
+   */
+  atamaIptal: () => void;
 };
-
-const BASLIKLAR: Record<Adim, string> = {
-  1: 'Katılımcı listenizi seçin',
-  2: 'Hangi bilgiler dengelensin?',
-  3: 'Gruplar',
-  4: 'Gruplar oluşturuluyor',
-  5: 'Sonuç',
-};
-
-const DEVAM_METINLERI: Record<Adim, string> = {
-  1: 'Devam',
-  2: 'Devam',
-  3: 'Grupları oluştur',
-  4: 'Devam',
-  5: 'Devam',
-};
-
-/** Yer tutucu ekran (Task 10–11 gerçek ekranlarla değiştirir). */
-function YerTutucu({ adim, ozellikler }: { adim: Adim; ozellikler: EkranOzellikleri }) {
-  const { durum, git, geri } = ozellikler;
-  return (
-    <>
-      <h1 className="mb-2 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-bold tracking-[-0.02em]">{BASLIKLAR[adim]}</h1>
-      <p className="mb-7 text-[17px] text-ink-2">Bu ekran hazırlanıyor.</p>
-      {adim < 4 && (
-        <AltCubuk
-          geri={adim > 1 ? geri : undefined}
-          devamMetni={DEVAM_METINLERI[adim]}
-          devamNedeni={devamNedeni(durum, adim)}
-          onDevam={() => git((adim + 1) as Adim)}
-        />
-      )}
-    </>
-  );
-}
 
 function Uygulama() {
   const [durum, gonder] = useReducer(indirge, undefined, () => baslangicDurumu(yeniTohum()));
@@ -104,6 +80,14 @@ function Uygulama() {
   durumRef.current = durum;
   const adimRef = useRef(adim);
   adimRef.current = adim;
+  /** Kullanıcı süren atamayı iptal etti (İptal düğmesi ya da Oluşturuluyor'dan tarayıcı geri). */
+  const iptalIstendi = useRef(false);
+
+  const atamaIptal = useCallback(() => {
+    if (!calisiyor(durumRef.current)) return;
+    iptalIstendi.current = true;
+    istemci().iptal();
+  }, []);
 
   useEffect(() => {
     const i = istemci();
@@ -134,6 +118,8 @@ function Uygulama() {
   useEffect(() => {
     const { gecmis: g, birak } = tarayiciGecmisiKur((n) => {
       const d = durumRef.current;
+      // Oluşturuluyor'dan tarayıcıyla ayrılmak İptal ile aynıdır (iptal sonucu Gruplar'da bildirilir).
+      if (adimRef.current === 4 && n !== 4) atamaIptal();
       if (adimAcik(d, n)) {
         setAdim(n);
         return;
@@ -149,7 +135,7 @@ function Uygulama() {
       birak();
       if (gecmis.current === g) gecmis.current = null;
     };
-  }, []);
+  }, [atamaIptal]);
 
   const git = useCallback((n: Adim, degistir = false) => {
     const g = gecmis.current;
@@ -167,7 +153,7 @@ function Uygulama() {
 
   const atamaBaslat = useCallback(() => {
     const d = durumRef.current;
-    if (!d.dosya || d.calisma.tur === 'kurulum' || d.calisma.tur === 'cekim') return;
+    if (!d.dosya || calisiyor(d)) return;
     const yapilandirma = yapilandirmaKur(d, Date.now());
     /** İptal ya da hata: durum işlenir, Oluşturuluyor hâlâ açıksa Gruplar'a geri sarılır. */
     const bitmedi = (e: WasmIstemciHatasi) => {
@@ -178,6 +164,7 @@ function Uygulama() {
       );
       if (adimRef.current === 4) geri();
     };
+    iptalIstendi.current = false;
     gonder({ tur: 'calismaBasladi' });
     git(4);
     istemci()
@@ -187,6 +174,11 @@ function Uygulama() {
       })
       .then(
         (s) => {
+          // İptal istendikten sonra gelen sonuç (iptal mesajı kabulden sonra işlendi) atılır.
+          if (iptalIstendi.current) {
+            bitmedi({ kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ayrinti: 'İş iptal edildi' });
+            return;
+          }
           // Worker yanıtı çözülemezse iş hata olarak biter (Oluşturuluyor'da takılı kalınmasın).
           let cozulmus;
           try {
@@ -206,7 +198,20 @@ function Uygulama() {
       );
   }, [git, geri]);
 
-  const ozellikler: EkranOzellikleri = { durum, gonder, istemci: istemci(), git, geri, atamaBaslat };
+  // Ayrılma uyarısı: sonuç var ve Excel indirilmediyse (tarayıcının kendi diyaloğu; uygulama içi
+  // adım gezinmesi `beforeunload` tetiklemez).
+  const ayrilmaUyarisi = durum.sonuc !== null && !durum.sonuc.indirildi;
+  useEffect(() => {
+    if (!ayrilmaUyarisi) return;
+    const uyar = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', uyar);
+    return () => window.removeEventListener('beforeunload', uyar);
+  }, [ayrilmaUyarisi]);
+
+  const ozellikler: EkranOzellikleri = { durum, gonder, istemci: istemci(), git, geri, atamaBaslat, atamaIptal };
 
   const ust = wasmHatasi && (
     <div className="mb-4">
@@ -222,8 +227,10 @@ function Uygulama() {
         <Bilgiler {...ozellikler} />
       ) : adim === 3 ? (
         <Gruplar {...ozellikler} />
+      ) : adim === 4 ? (
+        <Olusturuluyor {...ozellikler} />
       ) : (
-        <YerTutucu adim={adim} ozellikler={ozellikler} />
+        <Sonuc {...ozellikler} />
       )}
     </Kabuk>
   );

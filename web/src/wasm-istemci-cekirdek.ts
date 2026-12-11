@@ -126,6 +126,8 @@ type IstekSecenekleri = {
   analizKur?: boolean;
 };
 
+export type DurumBilgisi = { durum: IstemciDurumu; yenidenBaslatiliyor: boolean };
+
 export type IstemciDurumu = 'baslatiliyor' | 'hazir' | 'kapali';
 
 export class WasmIstemcisi {
@@ -139,6 +141,11 @@ export class WasmIstemcisi {
   private yenidenAciliyor = false;
   /** Son başarılı analizKur girdisi (bayt kopyası); ANALIZ_YOK'ta yeniden kurulur. */
   private sonAnaliz: AnalizGirdisi | null = null;
+  /** Her kullanıcı `analizKur` çağrısında artar; ANALIZ_YOK yeniden denemesi eski dosyayı kurmasın diye. */
+  private analizNesli = 0;
+  private surenKullaniciAnalizi: Promise<void> | null = null;
+  private ortukKurulum: { nesil: number; p: Promise<void> } | null = null;
+  private durumDinleyicileri: ((d: DurumBilgisi) => void)[] = [];
   private kalanSayaci = 0;
   private sonKalanNo = 0;
   private sonrakiId = 1;
@@ -234,6 +241,22 @@ export class WasmIstemcisi {
     return this.durumDegeri;
   }
 
+  /**
+   * `durum`/`yenidenBaslatiliyor` her değiştiğinde çağrılır (ilk hazır, yeniden açılış başlangıcı,
+   * yeniden açılış sonrası hazır, çökme). Dinleyiciyi kaldıran bir işlev döner.
+   */
+  onDurumDegisti(dinleyici: (d: DurumBilgisi) => void): () => void {
+    this.durumDinleyicileri.push(dinleyici);
+    return () => {
+      this.durumDinleyicileri = this.durumDinleyicileri.filter((d) => d !== dinleyici);
+    };
+  }
+
+  private durumBildir(): void {
+    const d = { durum: this.durumDegeri, yenidenBaslatiliyor: this.yenidenAciliyor };
+    for (const l of [...this.durumDinleyicileri]) l(d);
+  }
+
   /** Kurulum iptali Worker'ı yeniden açarken, `hazir` gelene kadar true. */
   get yenidenBaslatiliyor(): boolean {
     return this.yenidenAciliyor;
@@ -272,43 +295,102 @@ export class WasmIstemcisi {
 
   /**
    * Sayfayı Worker'da kurar (eskisi serbest bırakılır) ve sütun önerileriyle girdi özetini döndürür.
-   * Girdinin bir kopyası hatırlanır; kurulum sırasında `iptal()` Worker'ı yeniden açar.
+   * `dosya` Worker'a AKTARILIR (çağıranın tamponu boşalır/ayrılır); aynı baytları yeniden kullanacak
+   * çağıran önce `slice(0)` almalıdır. Girdinin bir kopyası hatırlanır; kurulum sırasında `iptal()`
+   * Worker'ı yeniden açar. Başarısız kurulumda (Worker'da çözümleme hatası) hatırlanan girdi silinir.
    */
-  async analizKur(
+  analizKur(
     dosya: ArrayBuffer,
     sayfa: string,
     baslikSatiri: number,
   ): Promise<{ sema: SheetSchema; girdiOzeti: string }> {
+    const nesil = ++this.analizNesli;
+    const s = this.analizKurIc(dosya, sayfa, baslikSatiri, false, nesil);
+    // Sürmekte olan kullanıcı analizi: ANALIZ_YOK yeniden denemesi bunu bekler.
+    const iz = s.then(
+      () => {},
+      () => {},
+    );
+    this.surenKullaniciAnalizi = iz;
+    void iz.then(() => {
+      if (this.surenKullaniciAnalizi === iz) this.surenKullaniciAnalizi = null;
+    });
+    return s;
+  }
+
+  /** `ortuk`: ANALIZ_YOK yeniden denemesinin kendi kurulumu; iptal defterinde kullanıcı analizi sayılmaz. */
+  private async analizKurIc(
+    dosya: ArrayBuffer,
+    sayfa: string,
+    baslikSatiri: number,
+    ortuk: boolean,
+    nesil: number,
+  ): Promise<{ sema: SheetSchema; girdiOzeti: string }> {
     const kopya = dosya.slice(0);
-    const v = (await this.istekGonder((id) => ({ tur: 'analizKur', id, dosya, sayfa, baslikSatiri }), [dosya], {
-      kurulum: true,
-      analizKur: true,
-    })) as { sema: string; girdiOzeti: string };
-    this.sonAnaliz = { dosya: kopya, sayfa, baslikSatiri };
+    let v: { sema: string; girdiOzeti: string };
+    try {
+      v = (await this.istekGonder((id) => ({ tur: 'analizKur', id, dosya, sayfa, baslikSatiri }), [dosya], {
+        kurulum: true,
+        analizKur: !ortuk,
+      })) as { sema: string; girdiOzeti: string };
+    } catch (h) {
+      // Worker'da kurulum başarısız ya da iptal: Worker'da analiz yok, eski girdiyi sessizce yeniden kurma.
+      if (nesil === this.analizNesli && (h as WasmIstemciHatasi).kod !== ISTEMCI_HATA_KODLARI.IPTAL_EDILDI) {
+        this.sonAnaliz = null;
+      }
+      throw h;
+    }
+    if (nesil === this.analizNesli) this.sonAnaliz = { dosya: kopya, sayfa, baslikSatiri };
     return { sema: JSON.parse(v.sema) as SheetSchema, girdiOzeti: v.girdiOzeti };
+  }
+
+  /**
+   * Worker'da analiz gerektiren istek. `ANALIZ_YOK` gelirse: çağrı anındaki analiz nesli
+   * değişmediyse çağrı anında hatırlanan girdiyle bir kez örtük `analizKur` yapılıp yeniden denenir;
+   * değiştiyse (araya kullanıcı `analizKur`ı girdi) sürmekteki kullanıcı analizi beklenip bir kez
+   * yeniden denenir, sürmüyorsa `ANALIZ_YOK` iletilir (eski dosya asla yeniden kurulmaz).
+   */
+  private async analizliIstek(gonder: () => Promise<string>): Promise<string> {
+    const nesil = this.analizNesli;
+    const girdi = this.sonAnaliz;
+    try {
+      return await gonder();
+    } catch (h) {
+      if ((h as WasmIstemciHatasi).kod !== 'ANALIZ_YOK') throw h;
+      if (this.analizNesli !== nesil) {
+        const suren = this.surenKullaniciAnalizi;
+        if (!suren) throw h;
+        await suren;
+        if (!this.sonAnaliz) throw h;
+        return gonder();
+      }
+      if (!girdi || this.sonAnaliz !== girdi) throw h;
+      if (!this.ortukKurulum || this.ortukKurulum.nesil !== nesil) {
+        const p = this.analizKurIc(girdi.dosya.slice(0), girdi.sayfa, girdi.baslikSatiri, true, nesil);
+        const kayit = { nesil, p: p.then(() => {}) };
+        this.ortukKurulum = kayit;
+        const temizle = () => {
+          if (this.ortukKurulum === kayit) this.ortukKurulum = null;
+        };
+        kayit.p.then(temizle, temizle);
+      }
+      await this.ortukKurulum.p;
+      if (this.analizNesli !== nesil) throw h;
+      return gonder();
+    }
   }
 
   /**
    * Seçili sütunlarla atamaya girecek kişi sayısı. "Son istek kazanır": her çağrıya artan bir
    * `istekNo` verilir; çağıran sonucu `await` ettikten sonra `istekNo !== sonKalanIstekNo` ise
-   * (daha yeni bir istek verilmiştir) sonucu atar. Worker `ANALIZ_YOK` derse hatırlanan girdiyle
-   * bir kez `analizKur` yapılıp istek yeniden denenir.
+   * (daha yeni bir istek verilmiştir) sonucu atar. `ANALIZ_YOK` davranışı için `analizliIstek`.
    */
   kalanKisi(istek: KalanKisiIstegi): { istekNo: number; sonuc: Promise<KalanKisi> } {
     const istekNo = ++this.kalanSayaci;
     this.sonKalanNo = istekNo;
-    const gonder = () =>
-      this.istekGonder((id) => ({ tur: 'kalanKisi', id, istek: JSON.stringify(istek) }), []) as Promise<string>;
-    const sonuc = (async () => {
-      try {
-        return JSON.parse(await gonder()) as KalanKisi;
-      } catch (h) {
-        const g = this.sonAnaliz;
-        if ((h as WasmIstemciHatasi).kod !== 'ANALIZ_YOK' || !g) throw h;
-        await this.analizKur(g.dosya.slice(0), g.sayfa, g.baslikSatiri);
-        return JSON.parse(await gonder()) as KalanKisi;
-      }
-    })();
+    const sonuc = this.analizliIstek(
+      () => this.istekGonder((id) => ({ tur: 'kalanKisi', id, istek: JSON.stringify(istek) }), []) as Promise<string>,
+    ).then((m) => JSON.parse(m) as KalanKisi);
     return { istekNo, sonuc };
   }
 
@@ -318,8 +400,10 @@ export class WasmIstemcisi {
   }
 
   async sablonEslestir(s: Sablon): Promise<SablonEslesmesi> {
-    const v = await this.istekGonder((id) => ({ tur: 'sablonEslestir', id, sablon: JSON.stringify(s) }), []);
-    return JSON.parse(v as string) as SablonEslesmesi;
+    const v = await this.analizliIstek(
+      () => this.istekGonder((id) => ({ tur: 'sablonEslestir', id, sablon: JSON.stringify(s) }), []) as Promise<string>,
+    );
+    return JSON.parse(v) as SablonEslesmesi;
   }
 
   async sablonOku(dosya: ArrayBuffer): Promise<Sablon> {
@@ -412,6 +496,7 @@ export class WasmIstemcisi {
     this.kanal = acilan.kanal;
     this.durumDegeri = 'baslatiliyor';
     this.yenidenAciliyor = true;
+    this.durumBildir();
     for (const b of bekleyenler) b.reddet(neden);
     this.kanalBaslat(acilan.kanal, acilan.wasm);
   }
@@ -477,6 +562,7 @@ export class WasmIstemcisi {
     this.yenidenAciliyor = false;
     this.kapanmaNedeni = neden;
     this.durumDegeri = 'kapali';
+    this.durumBildir();
     this.kanal.kapat();
     if (baslatmadaydi) {
       this.baslatmaNedeni = neden;
@@ -550,6 +636,7 @@ export class WasmIstemcisi {
         this.durumDegeri = 'hazir';
         this.yenidenAciliyor = false;
         this.surumMetni = y.surum;
+        this.durumBildir();
         this.hazirCoz(y.surum);
         const kuyruk = this.bekleyenKuyruk;
         this.bekleyenKuyruk = [];

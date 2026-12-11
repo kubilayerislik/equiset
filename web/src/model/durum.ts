@@ -442,18 +442,38 @@ function bilgilerNedeni(d: Durum): string | null {
 const ATANMADI = "Atanmadı";
 const GRUP_ADI_SINIRI = 255;
 
-function gruplarNedeni(d: Durum): string | null {
+/** Gruplar ekranında alanların altında gösterilen doğrulama metinleri (yoksa `null`). */
+export type GrupHatalari = { ad: string | null; sayi: string | null; tohum: string | null };
+
+function adHatasi(d: Durum): string | null {
   const [a, b] = d.gruplar.adlar;
   if (a.trim() === "" || b.trim() === "") return "Grup adı boş olamaz.";
   if (a.trim() === ATANMADI || b.trim() === ATANMADI) return "Grup adı “Atanmadı” olamaz.";
   if (a.trim() === b.trim()) return "İki grubun adı aynı olamaz.";
   if (a.length > GRUP_ADI_SINIRI || b.length > GRUP_ADI_SINIRI)
     return `Grup adı en çok ${GRUP_ADI_SINIRI} karakter olabilir.`;
+  return null;
+}
+
+function sayiHatasi(d: Durum): string | null {
   const { n_t, n_c } = d.gruplar;
   if (!Number.isInteger(n_t) || !Number.isInteger(n_c) || n_t < 2 || n_c < 2)
     return "Her grupta en az 2 kişi olmalı.";
   if (d.kalan && n_t + n_c > d.kalan.kalan) return `Toplam ${d.kalan.kalan} kişiyi geçemez.`;
-  if (!tohumDenetle(d.gelismis.tohum)) return "Başlangıç sayısı geçersiz.";
+  return null;
+}
+
+export function grupHatalari(d: Durum): GrupHatalari {
+  return {
+    ad: adHatasi(d),
+    sayi: sayiHatasi(d),
+    tohum: tohumDenetle(d.gelismis.tohum) ? null : "Başlangıç sayısı geçersiz.",
+  };
+}
+
+function gruplarNedeni(d: Durum): string | null {
+  const h = grupHatalari(d);
+  if (h.ad ?? h.sayi ?? h.tohum) return h.ad ?? h.sayi ?? h.tohum;
   if (!d.kalan) return "Kişi sayısı hesaplanıyor…";
   return null;
 }

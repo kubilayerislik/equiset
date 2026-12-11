@@ -2,11 +2,16 @@ import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } f
 import { DenemeEkrani } from './deneme/DenemeEkrani';
 import { Bilgiler } from './ekranlar/Bilgiler';
 import { Dosya } from './ekranlar/Dosya';
+import { Gruplar } from './ekranlar/Gruplar';
 import { hataGosterimi } from './hatalar';
 import { baslangicDurumu, devamNedeni, indirge, izinliEnIleri, type Adim, type Durum, type Eylem } from './model/durum';
 import { tarayiciGecmisiKur, type AdimGecmisi } from './model/gecmis';
 import { yeniTohum } from './model/tohum';
-import { WasmIstemcisi, type WasmIstemciHatasi } from './wasm-client';
+import { yapilandirmaKur } from './model/yapilandirma';
+import type { BalanceReport } from './tipler/cekirdek/BalanceReport';
+import type { KriterOzeti } from './tipler/cekirdek/KriterOzeti';
+import type { Uyari } from './tipler/cekirdek/Uyari';
+import { ISTEMCI_HATA_KODLARI, WasmIstemcisi, type WasmIstemciHatasi } from './wasm-client';
 import { AltCubuk } from './ui/AltCubuk';
 import { HataKutusu } from './ui/HataKutusu';
 import { Kabuk } from './ui/Kabuk';
@@ -48,6 +53,11 @@ export type EkranOzellikleri = {
   /** İleri gitmek kayıt ekler; geride kalmış adıma gitmek geçmişte geri sarar. `degistir`: yer değiştir. */
   git: (n: Adim, degistir?: boolean) => void;
   geri: () => void;
+  /**
+   * Geçerli ayarlarla atamayı başlatır ve Oluşturuluyor'a geçer. Bitince Sonuç Oluşturuluyor'un
+   * yerini alır; hata ya da iptalde (Oluşturuluyor hâlâ açıksa) Gruplar'a geri sarılır.
+   */
+  atamaBaslat: () => void;
 };
 
 const BASLIKLAR: Record<Adim, string> = {
@@ -92,6 +102,8 @@ function Uygulama() {
   const gecmis = useRef<AdimGecmisi | null>(null);
   const durumRef = useRef(durum);
   durumRef.current = durum;
+  const adimRef = useRef(adim);
+  adimRef.current = adim;
 
   useEffect(() => {
     const i = istemci();
@@ -153,7 +165,42 @@ function Uygulama() {
     setAdim(g.adim);
   }, []);
 
-  const ozellikler: EkranOzellikleri = { durum, gonder, istemci: istemci(), git, geri };
+  const atamaBaslat = useCallback(() => {
+    const d = durumRef.current;
+    if (!d.dosya || d.calisma.tur === 'kurulum' || d.calisma.tur === 'cekim') return;
+    const yapilandirma = yapilandirmaKur(d, Date.now());
+    gonder({ tur: 'calismaBasladi' });
+    git(4);
+    istemci()
+      .atamaBaslat(d.dosya.baytlar.slice(0), JSON.stringify(yapilandirma), {
+        ilerleme: (p) => gonder({ tur: 'calismaIlerleme', cekim: p.cekim, enIyiM: p.enIyiM }),
+        kurulumBitti: () => gonder({ tur: 'calismaKurulumBitti' }),
+      })
+      .then(
+        (s) => {
+          gonder({
+            tur: 'calismaBitti',
+            rapor: JSON.parse(s.rapor) as BalanceReport,
+            uyarilar: JSON.parse(s.uyarilar) as Uyari[],
+            kriter: JSON.parse(s.kriter) as KriterOzeti,
+            xlsx: s.xlsx,
+            yapilandirma,
+          });
+          if (adimRef.current === 4) git(5, true);
+        },
+        (h: unknown) => {
+          const e = hataNesnesi(h);
+          gonder(
+            e.kod === ISTEMCI_HATA_KODLARI.IPTAL_EDILDI
+              ? { tur: 'calismaIptal' }
+              : { tur: 'calismaHata', kod: e.kod, ayrinti: e.ayrinti },
+          );
+          if (adimRef.current === 4) geri();
+        },
+      );
+  }, [git, geri]);
+
+  const ozellikler: EkranOzellikleri = { durum, gonder, istemci: istemci(), git, geri, atamaBaslat };
 
   const ust = wasmHatasi && (
     <div className="mb-4">
@@ -167,6 +214,8 @@ function Uygulama() {
         <Dosya {...ozellikler} />
       ) : adim === 2 ? (
         <Bilgiler {...ozellikler} />
+      ) : adim === 3 ? (
+        <Gruplar {...ozellikler} />
       ) : (
         <YerTutucu adim={adim} ozellikler={ozellikler} />
       )}

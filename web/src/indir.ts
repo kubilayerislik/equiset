@@ -4,10 +4,11 @@ export function indirmeAdi(girdiAdi: string): string {
   return `equiset-sonuc-${ad}.xlsx`;
 }
 
-export function indir(baytlar: Uint8Array, ad: string): void {
-  const blob = new Blob([baytlar as BlobPart], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  });
+const XLSX_TURU = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** `tur`: indirilen dosyanın medya türü (varsayılan xlsx; şablon için `application/json`). */
+export function indir(baytlar: Uint8Array, ad: string, tur: string = XLSX_TURU): void {
+  const blob = new Blob([baytlar as BlobPart], { type: tur });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

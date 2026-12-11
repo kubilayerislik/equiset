@@ -4,6 +4,7 @@ import {
   TEKRAR_UYARISI,
   baslangicDurumu,
   devamNedeni,
+  grupHatalari,
   indirge,
   izinliEnIleri,
   tekrarUyarisiMetni,
@@ -462,6 +463,23 @@ test("Adım 3: toplam N'yi geçemez", () => {
 test("Adım 3: başlangıç sayısı geçersiz", () => {
   const d = indirge(hazir(), { tur: "tohumYaz", tohum: "01" });
   assert.equal(devamNedeni(d, 3), "Başlangıç sayısı geçersiz.");
+});
+
+test("grupHatalari: her alanın hatası ayrı; birden çok alan aynı anda hatalı olabilir", () => {
+  assert.deepEqual(grupHatalari(hazir()), { ad: null, sayi: null, tohum: null });
+  const d = uygula(
+    hazir(),
+    { tur: "grupAdi", grup: 0, ad: "Atanmadı" },
+    { tur: "grupSayisi", grup: 0, sayi: 30 },
+    { tur: "tohumYaz", tohum: "abc" },
+  );
+  assert.deepEqual(grupHatalari(d), {
+    ad: "Grup adı “Atanmadı” olamaz.",
+    sayi: "Toplam 25 kişiyi geçemez.",
+    tohum: "Başlangıç sayısı geçersiz.",
+  });
+  assert.equal(devamNedeni(d, 3), "Grup adı “Atanmadı” olamaz.");
+  assert.equal(grupHatalari(indirge(hazir(), { tur: "grupSayisi", grup: 1, sayi: Number.NaN })).sayi, "Her grupta en az 2 kişi olmalı.");
 });
 
 test("Adım 3: kalan henüz yok", () => {

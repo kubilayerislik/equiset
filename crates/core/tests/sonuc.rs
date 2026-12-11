@@ -521,3 +521,23 @@ fn cok_uzun_tabaka_etiketi_kisaltilir_json_tam_kalir() {
             .collect::<Vec<_>>()
     );
 }
+
+/// Kullanılmayan sütunda sonlu olmayan girdi hücresi (`<v>1E+309</v>`): ayrıştırıcı bunu Missing
+/// sayar ve sonuç dosyasına yazılmaz; bu yüzden `sonuc_yaz` başarısız olmamalıdır
+/// (yalnızca yazılan kısımlar denetlenir). Girdi sentetiktir: Kimlik, Yaş, Not (3. satırda 1E+309).
+#[test]
+fn sonlu_olmayan_kullanilmayan_hucre_sonucu_bozmaz() {
+    let bayt = oku("sonlu-olmayan-hucre.xlsx");
+    let c = yapilandirma(&bayt, "S", &[Id, Numeric, Unused], 5, 5, 1);
+    let mut a = Allocator::new(&bayt, c).unwrap();
+    loop {
+        if a.step(1000).unwrap().accepted {
+            break;
+        }
+    }
+    let r = a.finish().unwrap();
+    assert!(
+        sonuc_yaz(&r).is_ok(),
+        "kullanılmayan sütundaki sonlu olmayan hücre sonucu bozmamalı"
+    );
+}

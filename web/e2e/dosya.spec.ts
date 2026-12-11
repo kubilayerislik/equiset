@@ -52,7 +52,7 @@ test('bırakma alanı tıklama ve klavyeyle dosya seçme penceresini açar; sür
   await expect(page.getByTestId('dosya-hatasi')).toContainText('OKUNAMADI');
 });
 
-test('Excel olmayan dosya: OKUNAMADI metni ve gri kod', async ({ page }) => {
+test('Excel olmayan dosya: OKUNAMADI metni ve kutunun renginde kod', async ({ page }) => {
   await ac(page);
   await page.getByTestId('dosya-girdi').setInputFiles({
     name: 'notlar.txt',
@@ -62,6 +62,15 @@ test('Excel olmayan dosya: OKUNAMADI metni ve gri kod', async ({ page }) => {
   const hata = page.getByTestId('dosya-hatasi');
   await expect(hata).toContainText('Dosya okunamadı.');
   await expect(hata.locator('code')).toHaveText('OKUNAMADI');
+  // (a) kod, kutudaki metinle aynı hesaplanmış renkte.
+  const renkler = await hata.getByTestId('hata-kutusu').evaluate((kutu) => ({
+    metin: getComputedStyle(kutu.querySelector('p')!).color,
+    kod: getComputedStyle(kutu.querySelector('code')!).color,
+    kutu: getComputedStyle(kutu).color,
+  }));
+  expect(renkler.kod).toBe(renkler.metin);
+  expect(renkler.kod).toBe(renkler.kutu);
+  await expect(hata.locator('code')).toHaveCSS('font-family', /mono|Menlo|Consolas|Courier/i);
   await expect(page.getByTestId('birakma-alani')).toBeVisible();
   await expect(page.getByTestId('devam')).toBeDisabled();
 });
@@ -131,7 +140,7 @@ test('önceki sonuç dosyası şablon olarak yüklenir; dosya okununca eşleşti
   await expect(page.getByTestId('sablon-hatasi')).toHaveCount(0);
 });
 
-test('bozuk JSON şablon: SABLON_OKUNAMADI ve Ayrıntı satırı bağlantının altında', async ({ page }) => {
+test('bozuk JSON şablon: SABLON_OKUNAMADI ve katlı Ayrıntı en altta', async ({ page }) => {
   await ac(page);
   await page.getByTestId('sablon-girdi').setInputFiles({
     name: 'bozuk.json',
@@ -141,7 +150,15 @@ test('bozuk JSON şablon: SABLON_OKUNAMADI ve Ayrıntı satırı bağlantının 
   const hata = page.getByTestId('sablon-hatasi');
   await expect(hata).toContainText('Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.');
   await expect(hata.locator('code')).toHaveText('SABLON_OKUNAMADI');
-  await expect(hata.getByTestId('hata-teknik')).toContainText('Ayrıntı:');
+  // (b) DOM sırası: metin, kod, katlı Ayrıntı.
+  const sira = await hata.getByTestId('hata-kutusu').evaluate((kutu) => Array.from(kutu.children).map((c) => c.tagName));
+  expect(sira).toEqual(['P', 'CODE', 'DETAILS']);
+  const ayrinti = hata.getByTestId('hata-ayrinti');
+  await expect(ayrinti).not.toHaveAttribute('open', '');
+  await ayrinti.locator('summary').click();
+  await expect(ayrinti).toHaveAttribute('open', '');
+  await expect(hata.getByTestId('hata-teknik')).toBeVisible();
+  await expect(hata.getByTestId('hata-teknik')).not.toHaveText('');
   await expect(page.getByTestId('sablon-durumu')).toHaveCount(0);
 });
 

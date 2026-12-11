@@ -331,10 +331,12 @@ Faz 1'de doldurulacak: her sürümle yayımlanan `equiset-v<sürüm>.html.sha256
 *Faz 1'de doldurulacak.* Sihirbaz adımlarının başlıkları:
 
 1. **Dosya** — Faz 1'de doldurulacak.
-2. **Sütunlar** — Faz 1'de doldurulacak.
-3. **Ayarlar** — Faz 1'de doldurulacak.
-4. **Çalıştır** — Faz 1'de doldurulacak.
+2. **Bilgiler** ("Hangi bilgiler dengelensin?") — Faz 1'de doldurulacak.
+3. **Gruplar** (grup adları ve kişi sayıları; Gelişmiş: denge hassasiyeti, bilgisi eksik kişiler, başlangıç sayısı) — Faz 1'de doldurulacak.
+4. **Oluşturuluyor** — Faz 1'de doldurulacak.
 5. **Sonuç** — Faz 1'de doldurulacak.
+
+Arayüzdeki adlar: p_a "Denge hassasiyeti" olarak seçilir (Normal = 0,05, Sıkı = 0,01, Çok sıkı = 0,001; Sıkı ön seçili); eksik veri yöntemi "Gruplara al" (eksiklik göstergesi, varsayılan) ya da "Gruplara alma" (eksik satırlar dışarıda kalır); tohum "Başlangıç sayısı"; tabakalama "Her seçeneği gruplara birebir eşit dağıt".
 
 **Analiz modu** — Faz 1'de doldurulacak.
 

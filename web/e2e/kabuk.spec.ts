@@ -9,8 +9,6 @@ test('kabuk açılır: başlık, adım göstergesi ve adres', async ({ page }) =
   await expect(page.getByTestId('adim-gostergesi')).toContainText('Adım 1 / 5');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/#adim-1$/);
-  // Yeni kabuk 2a deneme ekranını göstermez.
-  await expect(page.getByTestId('wasm-durum')).toHaveCount(0);
 });
 
 test('WASM gömülü baytlardan Worker içinde başlar: blob Worker açılır, dosya okunur, ağ isteği yok', async ({ page }) => {
@@ -108,9 +106,9 @@ test('açılmamış adıma adresle gidilirse izin verilen en ileri adıma yönle
   await expect(page.getByTestId('devam-nedeni')).toHaveText('Önce bir dosya seçin.');
 });
 
-test('#deneme adresi 2a ekranını açar ve adım geçmişine karışmaz', async ({ page }) => {
+test('kaldırılan #deneme adresi Dosya ekranını açar', async ({ page }) => {
   await page.goto(htmlYolu + '#deneme');
-  await expect(page.getByTestId('wasm-durum')).toHaveText('WASM: hazır');
-  await expect(page).toHaveURL(/#deneme$/);
-  await expect(page.getByTestId('adim-gostergesi')).toHaveCount(0);
+  await expect(page).toHaveURL(/#adim-1$/);
+  await expect(page.getByTestId('adim-gostergesi')).toContainText('Adım 1 / 5');
+  await expect(page.getByTestId('birakma-alani')).toBeVisible();
 });

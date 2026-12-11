@@ -1,4 +1,4 @@
-// Beş ekranlı arayüzde uçtan uca akışlar: 2a deneme ekranının güvenceleri (iptal gecikmesi,
+// Beş ekranlı arayüzde uçtan uca akışlar: kaldırılan 2a deneme ekranının güvenceleri (iptal gecikmesi,
 // iptalden sonra aynı sonuç, bayt eşitliği, dosya hataları, Türkçe dosya adı) ve yeni akışlar
 // (geçmiş, hareketi azalt, yalnız klavyeyle tam akış). Ağ yasağı ve CSP denetimi fikstürde.
 import { createHash } from 'node:crypto';

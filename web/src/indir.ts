@@ -1,9 +1,3 @@
-export function indirmeAdi(girdiAdi: string): string {
-  const nokta = girdiAdi.lastIndexOf('.');
-  const ad = nokta > 0 ? girdiAdi.slice(0, nokta) : girdiAdi;
-  return `equiset-sonuc-${ad}.xlsx`;
-}
-
 const XLSX_TURU = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /** `tur`: indirilen dosyanın medya türü (varsayılan xlsx; şablon için `application/json`). */

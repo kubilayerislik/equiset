@@ -103,23 +103,23 @@ Kaynak: `faz2a` dalının bütün dal gözden geçirmesi (11 Aralık 2026). 2a'd
 
 Kaynak: 2b-1 görev gözden geçirmeleri ve bütün dal incelemesi (PR #5).
 
-### Proje sahibinin kararı (Karar 3 değişikliği, 2b-2'de yapılır)
+### Proje sahibinin kararı (Karar 3 değişikliği, 2b-2'de yapıldı: bb45fec)
 
 - **Okuma uyarıları sonuç dosyasında:** kullanılan sütunlara (rolü "kullanılmayacak" olmayan) ait okuma uyarıları sonuç dosyasının Uyarılar listesine **tam olarak** girer; kullanılmayan sütunlarınki tek satırlık bir sayı özetiyle geçer. Altın dosyalar bilinçli olarak yenilenir. Gerekçe: sonuç dosyası atamanın denetim kaydıdır; bir hücrenin eksik sayılması atamayı etkiler ve izi dosyada kalmalıdır.
 
 ### 2b-2 arayüzünün karşılaması gerekenler
 
-| Konu | Not |
-| --- | --- |
-| Yeni kodların Türkçe metinleri | Hata: `SABLON_SURUMU_YENI`, `SABLON_OKUNAMADI`, `PARAMETRELER_OKUNAMADI`, `BICIM_SURUMU_YENI`. Uyarı: `HATALI_BASLIK`, `SONLU_OLMAYAN_ISTATISTIK`. |
-| `SABLON_OKUNAMADI` ayrıntısı | serde/UTF-8 iletisi İngilizce ve teknik; ekranda Türkçe başlık + gri teknik ayrıntı olarak gösterilir. |
-| Kapsamlı kod eşlemesi | `HataKodu` yalnızca çekirdek kodları + `GECERSIZ_DURUM`; web'e özgü kodlar (`ILETI_GONDERILEMEDI`, `IS_SURUYOR` …) için `HataKodu \| WebKodu` birleşimi. |
-| `HATALI_BASLIK.sutun` | 1 tabanlı sütun **numarası**; diğer uyarılarda `sutun` başlık metnidir. |
-| `kalanKisi` hataları | `BIRDEN_FAZLA_KIMLIK`, `ONDALIK_AYIRICI_BELIRSIZ` vb. arayüz durumudur (Devam pasif + neden), çökme değil. |
-| Hüküm | "Küçük fark" hükmü `smd` üzerinden verilir (`smd_isareti` değil; `null` SMD hükme katılmaz). |
-| `en_iyi_m` gösterimi | Sonlu olmayan/`null` değer "—" (savunmacı biçimlendirme). |
-| Kimlik çakışması | `SablonEslesmesi.kimlik_cakismasi` Bilgiler ekranında gösterilir (geri çekildi / öneri kaldı). |
-| Dosya adı temizleme | Tasarım §6.4 (TS tarafı). |
+| Konu | Not | Durum |
+| --- | --- | --- |
+| Yeni kodların Türkçe metinleri | Hata: `SABLON_SURUMU_YENI`, `SABLON_OKUNAMADI`, `PARAMETRELER_OKUNAMADI`, `BICIM_SURUMU_YENI`. Uyarı: `HATALI_BASLIK`, `SONLU_OLMAYAN_ISTATISTIK`. | 2b-2'de yapıldı (a585048) |
+| `SABLON_OKUNAMADI` ayrıntısı | serde/UTF-8 iletisi İngilizce ve teknik; ekranda Türkçe başlık + gri teknik ayrıntı olarak gösterilir. | 2b-2'de yapıldı (a585048, 53671c4) |
+| Kapsamlı kod eşlemesi | `HataKodu` yalnızca çekirdek kodları + `GECERSIZ_DURUM`; web'e özgü kodlar (`ILETI_GONDERILEMEDI`, `IS_SURUYOR` …) için `HataKodu \| WebKodu` birleşimi. | 2b-2'de yapıldı (a585048) |
+| `HATALI_BASLIK.sutun` | 1 tabanlı sütun **numarası**; diğer uyarılarda `sutun` başlık metnidir. | 2b-2'de yapıldı (a585048, 144d447) |
+| `kalanKisi` hataları | `BIRDEN_FAZLA_KIMLIK`, `ONDALIK_AYIRICI_BELIRSIZ` vb. arayüz durumudur (Devam pasif + neden), çökme değil. | 2b-2'de yapıldı (f261b8c, c1337b2, 3a788f7) |
+| Hüküm | "Küçük fark" hükmü `smd` üzerinden verilir (`smd_isareti` değil; `null` SMD hükme katılmaz). | 2b-2'de yapıldı (7cce22f) |
+| `en_iyi_m` gösterimi | Sonlu olmayan/`null` değer "—" (savunmacı biçimlendirme). | 2b-2'de yapıldı (7cce22f, d4326da) |
+| Kimlik çakışması | `SablonEslesmesi.kimlik_cakismasi` Bilgiler ekranında gösterilir (geri çekildi / öneri kaldı). | 2b-2'de yapıldı (559a55a) |
+| Dosya adı temizleme | Tasarım §6.4 (TS tarafı). | 2b-2'de yapıldı (437c2eb) |
 
 ### Ertelenen küçük bulgular (çekirdek/test bakımı)
 

@@ -4,6 +4,8 @@ import { adTemizle, sonucDosyaAdi, sablonDosyaAdi } from "./dosya-adi.ts";
 
 test("adTemizle uzantıyı atar, Türkçe korur", () => {
   assert.equal(adTemizle("Öğrenci Listesi 2026.xlsx"), "Öğrenci Listesi 2026");
+  // e2e (WebKit) indirme adını normalleştirerek karşılaştırır; uygulamanın ürettiği ad burada birebir.
+  assert.equal(adTemizle("Öğrenci listesi ş.xlsx"), "Öğrenci listesi ş");
 });
 
 test("adTemizle yasak karakter, boş ad, ayrılmış ad, baştaki nokta", () => {

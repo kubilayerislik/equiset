@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
-import { DenemeEkrani } from './deneme/DenemeEkrani';
 import { Bilgiler } from './ekranlar/Bilgiler';
 import { Dosya } from './ekranlar/Dosya';
 import { Gruplar } from './ekranlar/Gruplar';
@@ -16,14 +15,6 @@ import type { Uyari } from './tipler/cekirdek/Uyari';
 import { ISTEMCI_HATA_KODLARI, WasmIstemcisi, type WasmIstemciHatasi } from './wasm-client';
 import { HataKutusu } from './ui/HataKutusu';
 import { Kabuk } from './ui/Kabuk';
-
-/** 2a geliştirici deneme ekranının adresi (Task 12'de silinir); adım geçmişine karışmaz. */
-const DENEME_ADRESI = '#deneme';
-
-export function App() {
-  const [deneme] = useState(() => window.location.hash === DENEME_ADRESI);
-  return deneme ? <DenemeEkrani /> : <Uygulama />;
-}
 
 // StrictMode etkileri iki kez çalıştırdığı için Worker bir kez açılır.
 let istemciKaydi: WasmIstemcisi | null = null;
@@ -71,7 +62,7 @@ export type EkranOzellikleri = {
   atamaIptal: () => void;
 };
 
-function Uygulama() {
+export function App() {
   const [durum, gonder] = useReducer(indirge, undefined, () => baslangicDurumu(yeniTohum()));
   const [adim, setAdim] = useState<Adim>(1);
   const [wasmHatasi, setWasmHatasi] = useState<WasmIstemciHatasi | null>(null);

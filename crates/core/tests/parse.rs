@@ -186,3 +186,78 @@ fn aralik_a1de_baslamiyorsa_ofsetler_dogru() {
         );
     }
 }
+
+#[test]
+fn hatali_hucre_atlanan_satiri_saymaz() {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.write_string(0, 0, "A").unwrap();
+    ws.write_string(0, 1, "B").unwrap();
+    ws.write_string(1, 0, "x").unwrap();
+    ws.write_string(1, 1, "y").unwrap();
+    // 3. satır: yalnızca B3 hata, aksi boş -> boş satır olarak atlanır.
+    ws.write_formula(2, 1, Formula::new("=NA()").set_result("#N/A"))
+        .unwrap();
+    ws.write_string(3, 0, "z").unwrap();
+    ws.write_string(3, 1, "w").unwrap();
+    let p = parse_sheet(&wb.save_to_buffer().unwrap(), "Sheet1", 1).unwrap();
+    let satirlar: Vec<u32> = p.rows.iter().map(|r| r.excel_row).collect();
+    assert_eq!(satirlar, [2, 4]);
+    assert!(p.warnings.contains(&Uyari::BosSatir { sayi: 1 }));
+    assert!(
+        !p.warnings
+            .iter()
+            .any(|u| matches!(u, Uyari::HataliHucre { .. })),
+        "{:?}",
+        p.warnings
+    );
+}
+
+#[test]
+fn baslikta_hata_hucresi_uyarir() {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.write_string(0, 0, "A").unwrap();
+    ws.write_formula(0, 1, Formula::new("=NA()").set_result("#N/A"))
+        .unwrap();
+    ws.write_string(1, 0, "x").unwrap();
+    ws.write_string(1, 1, "y").unwrap();
+    let p = parse_sheet(&wb.save_to_buffer().unwrap(), "Sheet1", 1).unwrap();
+    assert_eq!(p.headers, ["A", "Sütun B"]);
+    assert!(
+        p.warnings.contains(&Uyari::HataliBaslik {
+            sutun: 2,
+            yeni_ad: "Sütun B".into()
+        }),
+        "{:?}",
+        p.warnings
+    );
+}
+
+#[test]
+fn birlesik_hucre_aralik_disi_sayilmaz() {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    // Başlık 3. satırda; 1-2. satırlardaki birleştirme okunan aralığın dışında.
+    ws.merge_range(0, 0, 0, 1, "Üst", &rust_xlsxwriter::Format::new())
+        .unwrap();
+    ws.write_string(2, 0, "A").unwrap();
+    ws.write_string(2, 1, "B").unwrap();
+    ws.write_string(3, 0, "x").unwrap();
+    ws.write_string(3, 1, "y").unwrap();
+    ws.write_string(4, 0, "z").unwrap();
+    ws.write_string(4, 1, "w").unwrap();
+    // Aralık içinde bir birleştirme.
+    ws.merge_range(3, 1, 4, 1, "m", &rust_xlsxwriter::Format::new())
+        .unwrap();
+    // Başlık altında ama kullanılan sütunların sağında (hücre verisi yok): aralık dışı.
+    ws.merge_range(3, 10, 4, 11, "", &rust_xlsxwriter::Format::new())
+        .unwrap();
+    let p = parse_sheet(&wb.save_to_buffer().unwrap(), "Sheet1", 3).unwrap();
+    assert!(
+        p.warnings
+            .contains(&Uyari::BirlesikHucre { bolge_sayisi: 1 }),
+        "{:?}",
+        p.warnings
+    );
+}

@@ -755,3 +755,30 @@ fn hucre_siniri_encode_icinde_denetlenir() {
     let e = encode(&p, &c).unwrap_err();
     assert_eq!(e.kod(), "MATRIS_COK_BUYUK");
 }
+
+#[test]
+fn uyumsuz_sutun_ayrintisi_bir_tabanli() {
+    let p = parse_sheet(&oku("ornek-kucuk.xlsx"), "Katılımcılar", 1).unwrap();
+    let mut c = yapilandirma(
+        &p,
+        &[
+            Id,
+            Numeric,
+            Categorical,
+            Categorical,
+            Categorical,
+            Categorical,
+        ],
+        MeanIndicator,
+        5,
+        5,
+    );
+    c.columns[2].header = "Cinsiyet (eski)".into();
+    match encode(&p, &c).unwrap_err() {
+        CoreError::SutunYapilandirmasiUyumsuz { ayrinti } => assert_eq!(
+            ayrinti,
+            "3. sütun: yapılandırmada \"Cinsiyet (eski)\", dosyada \"Cinsiyet\""
+        ),
+        e => panic!("beklenmeyen hata: {e:?}"),
+    }
+}

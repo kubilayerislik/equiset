@@ -142,7 +142,12 @@ pub(crate) fn sutunlari_denetle(
     for (i, (spec, header)) in columns.iter().zip(&sheet.headers).enumerate() {
         if spec.index as usize != i || &spec.header != header {
             return Err(CoreError::SutunYapilandirmasiUyumsuz {
-                ayrinti: format!("sütun uyuşmuyor: {} (sıra {})", header, i),
+                ayrinti: format!(
+                    "{}. sütun: yapılandırmada \"{}\", dosyada \"{}\"",
+                    i + 1,
+                    spec.header,
+                    header
+                ),
             });
         }
     }

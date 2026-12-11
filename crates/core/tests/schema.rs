@@ -324,3 +324,52 @@ mod ondalik {
         assert!(mat.variables[0].levels.contains(&"1.100".to_string()));
     }
 }
+
+mod kimlik_yinelenen {
+    use equiset_core::{Cell, ParsedRow, ParsedSheet, Role, Uyari, suggest};
+
+    fn sayfa(kimlikler: &[&str]) -> ParsedSheet {
+        ParsedSheet {
+            headers: vec!["Kimlik".into()],
+            rows: kimlikler
+                .iter()
+                .enumerate()
+                .map(|(i, k)| ParsedRow {
+                    excel_row: i as u32 + 2,
+                    cells: vec![Cell::String((*k).into())],
+                })
+                .collect(),
+            warnings: vec![],
+        }
+    }
+
+    fn yinelenen(s: &equiset_core::SheetSchema) -> Vec<&Uyari> {
+        s.warnings
+            .iter()
+            .filter(|u| matches!(u, Uyari::YinelenenKimlik { .. }))
+            .collect()
+    }
+
+    #[test]
+    fn kimlikte_012_ve_12_farkli() {
+        let s = suggest(&sayfa(&["012", "12", "K1", "K2"]));
+        assert_eq!(s.columns[0].suggested, Role::Id);
+        assert!(yinelenen(&s).is_empty(), "{:?}", s.warnings);
+    }
+
+    #[test]
+    fn kimlikte_bosluk_kirpilir() {
+        let s = suggest(&sayfa(&["K1", " K1 ", "K2"]));
+        assert_eq!(s.columns[0].suggested, Role::Id);
+        let y = yinelenen(&s);
+        assert_eq!(y.len(), 1, "{:?}", s.warnings);
+        match y[0] {
+            Uyari::YinelenenKimlik { degerler, .. } => {
+                assert_eq!(degerler.len(), 1);
+                assert_eq!(degerler[0].deger, "K1");
+                assert_eq!(degerler[0].satirlar, [2, 3]);
+            }
+            _ => unreachable!(),
+        }
+    }
+}

@@ -47,6 +47,11 @@ pub enum Uyari {
         baslik: String,
         yeni_ad: String,
     },
+    /// Başlık satırındaki hata hücresi; ad "Sütun X" olarak korundu. `sutun`: 1 tabanlı sütun numarası.
+    HataliBaslik {
+        sutun: u32,
+        yeni_ad: String,
+    },
     SayiOlmayanDeger {
         sutun: String,
         satirlar: Vec<u32>,
@@ -89,6 +94,7 @@ impl Uyari {
             Uyari::HataliHucre { .. } => "HATALI_HUCRE",
             Uyari::BosSatir { .. } => "BOS_SATIR",
             Uyari::YinelenenBaslik { .. } => "YINELENEN_BASLIK",
+            Uyari::HataliBaslik { .. } => "HATALI_BASLIK",
             Uyari::SayiOlmayanDeger { .. } => "SAYI_OLMAYAN_DEGER",
             Uyari::EksikNedeniyleDisarida { .. } => "EKSIK_NEDENIYLE_DISARIDA",
             Uyari::TabakaBirlestirildi { .. } => "TABAKA_BIRLESTIRILDI",
@@ -134,6 +140,10 @@ mod tests {
                 baslik: s(),
                 yeni_ad: s(),
             },
+            Uyari::HataliBaslik {
+                sutun: 2,
+                yeni_ad: s(),
+            },
             Uyari::SayiOlmayanDeger {
                 sutun: s(),
                 satirlar: vec![5],
@@ -166,6 +176,7 @@ mod tests {
                 | Uyari::HataliHucre { .. }
                 | Uyari::BosSatir { .. }
                 | Uyari::YinelenenBaslik { .. }
+                | Uyari::HataliBaslik { .. }
                 | Uyari::SayiOlmayanDeger { .. }
                 | Uyari::EksikNedeniyleDisarida { .. }
                 | Uyari::TabakaBirlestirildi { .. }
@@ -175,7 +186,7 @@ mod tests {
                 | Uyari::SonluOlmayanIstatistik { .. } => {}
             }
         }
-        assert_eq!(ornekler.len(), 16);
+        assert_eq!(ornekler.len(), 17);
         ornekler
     }
 
@@ -191,6 +202,7 @@ mod tests {
             "HATALI_HUCRE",
             "BOS_SATIR",
             "YINELENEN_BASLIK",
+            "HATALI_BASLIK",
             "SAYI_OLMAYAN_DEGER",
             "EKSIK_NEDENIYLE_DISARIDA",
             "TABAKA_BIRLESTIRILDI",

@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::cell::Cell;
 use crate::config::{LevelMerge, Role};
 use crate::encode::{build_levels, level_key, rare_suggestion};
 use crate::error::CoreError;
@@ -45,6 +46,19 @@ fn baslik_kimlik_mi(baslik: &str) -> bool {
     kucuk
         .split(|c: char| !c.is_alphanumeric())
         .any(|w| KIMLIK_SOZCUKLERI.contains(&w))
+}
+
+/// Kimlik hücresinin kırpılmış ham metni; boşsa `None`.
+fn kimlik_metni(c: &Cell) -> Option<String> {
+    let m = match c {
+        Cell::Empty | Cell::Error(_) => return None,
+        Cell::String(s) | Cell::DateTimeIso(s) | Cell::DurationIso(s) => s.trim().to_string(),
+        Cell::Float(f) | Cell::DateTime(f) => (f + 0.0).to_string(),
+        Cell::Int(i) => i.to_string(),
+        Cell::Bool(true) => "DOĞRU".to_string(),
+        Cell::Bool(false) => "YANLIŞ".to_string(),
+    };
+    (!m.is_empty()).then_some(m)
 }
 
 /// Dosyayı okur ve sütun türlerini önerir.
@@ -122,10 +136,20 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
         } else if !id_verildi && id_adayi {
             id_verildi = true;
             role = Role::Id;
-            if d < n {
+            // Yinelenen kimlik: düzey anahtarı değil, kırpılmış ham metin ("012" ≠ "12").
+            let ham: Vec<Option<String>> = sheet
+                .rows
+                .iter()
+                .zip(&values)
+                .map(|(r, v)| match v {
+                    Value::Missing => None,
+                    _ => r.cells.get(j).and_then(kimlik_metni),
+                })
+                .collect();
+            {
                 let mut sirali: Vec<(&str, Vec<u32>)> = Vec::new();
                 let mut idx: HashMap<&str, usize> = HashMap::new();
-                for (row, k) in sheet.rows.iter().zip(&keys) {
+                for (row, k) in sheet.rows.iter().zip(&ham) {
                     if let Some(k) = k {
                         let e = *idx.entry(k.as_str()).or_insert_with(|| {
                             sirali.push((k.as_str(), Vec::new()));
@@ -142,7 +166,9 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
                         satirlar: s,
                     })
                     .collect();
-                warnings.push(Uyari::YinelenenKimlik { sutun, degerler });
+                if !degerler.is_empty() {
+                    warnings.push(Uyari::YinelenenKimlik { sutun, degerler });
+                }
             }
         } else if hepsi_sayi
             && !sayisal_values.iter().any(|v| {

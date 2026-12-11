@@ -36,8 +36,26 @@ export interface IsciKanali {
 export type KanalAcici = () => { kanal: IsciKanali; wasm: ArrayBuffer };
 
 type Bekleyen = {
-  coz: (v: InspectResult | Uint8Array) => void;
+  coz: (v: never) => void;
   reddet: (h: WasmIstemciHatasi) => void;
+  ilerleme?: (p: AtamaIlerlemesi) => void;
+};
+
+export type AtamaIlerlemesi = { cekim: number; enIyiM: number; kabul: boolean };
+
+/**
+ * Atama sonucu; üç metin alanı çekirdeğin `serde_json` çıktısıdır ve burada ayrıştırılmaz
+ * (çağıran ayrıştırır).
+ */
+export type AtamaSonucu = {
+  /** Sonuç çalışma kitabı. */
+  xlsx: Uint8Array;
+  /** JSON metni: `BalanceReport` (tipler/cekirdek/BalanceReport.ts). */
+  rapor: string;
+  /** JSON metni: `Uyari[]` (tipler/cekirdek/Uyari.ts). */
+  uyarilar: string;
+  /** JSON metni: `KriterOzeti` (tipler/cekirdek/KriterOzeti.ts). */
+  kriter: string;
 };
 
 let varsayilanAcici: KanalAcici | null = null;
@@ -58,8 +76,11 @@ function cspIhlaliKaydet(yonerge: string, engellenen: string): void {
 type Kuyrukta = {
   kur: (id: number) => Istek;
   aktar: Transferable[];
-  coz: (v: InspectResult | Uint8Array) => void;
+  coz: (v: never) => void;
   reddet: (h: WasmIstemciHatasi) => void;
+  ilerleme?: (p: AtamaIlerlemesi) => void;
+  /** Kimlik atandığında (kuyruktan çıkınca) çağrılır. */
+  idAta?: (id: number) => void;
 };
 
 export type IstemciDurumu = 'baslatiliyor' | 'hazir' | 'kapali';
@@ -78,6 +99,8 @@ export class WasmIstemcisi {
   private kapanmaDinleyicileri: ((neden: WasmIstemciHatasi) => void)[] = [];
   private hazirCoz!: (surum: string) => void;
   private hazirReddet!: (h: WasmIstemciHatasi) => void;
+  /** Çalışan (ya da hazır öncesi kuyruktaki) tek atama. */
+  private atama: { id: number | null; kuyruk: Kuyrukta } | null = null;
   private sayac: ReturnType<typeof setTimeout> | undefined;
 
   private constructor(kanal: IsciKanali, wasm: ArrayBuffer, zamanAsimiMs: number) {
@@ -179,7 +202,58 @@ export class WasmIstemcisi {
     ) as Promise<Uint8Array>;
   }
 
-  private istekGonder(kur: (id: number) => Istek, aktar: Transferable[]): Promise<InspectResult | Uint8Array> {
+  analiz(dosya: ArrayBuffer, sayfa: string, baslikSatiri: number): Promise<string> {
+    return this.istekGonder(
+      (id) => ({ tur: 'analiz', id, dosya, sayfa, baslikSatiri }),
+      [dosya],
+    ) as Promise<string>;
+  }
+
+  get atamaSuruyor(): boolean {
+    return this.atama !== null;
+  }
+
+  atamaBaslat(
+    dosya: ArrayBuffer,
+    yapilandirma: string,
+    ilerleme: (p: AtamaIlerlemesi) => void,
+  ): Promise<AtamaSonucu> {
+    if (this.atama) {
+      return Promise.reject({
+        kod: ISTEMCI_HATA_KODLARI.IS_SURUYOR,
+        ayrinti: 'Bir atama zaten çalışıyor',
+      } satisfies WasmIstemciHatasi);
+    }
+    const s = this.istekGonder(
+      (id) => ({ tur: 'atamaBaslat', id, dosya, yapilandirma }),
+      [dosya],
+      ilerleme,
+    ) as Promise<AtamaSonucu>;
+    return s;
+  }
+
+  /** Çalışan atamayı iptal eder; iş yoksa hiçbir şey yapmaz. */
+  iptal(): void {
+    const a = this.atama;
+    if (!a) return;
+    if (a.id === null) {
+      // Hazır öncesi kuyrukta: Worker'a hiç gitmedi, doğrudan reddet.
+      this.bekleyenKuyruk = this.bekleyenKuyruk.filter((k) => k !== a.kuyruk);
+      a.kuyruk.reddet({ kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ayrinti: 'Atama iptal edildi' });
+      return;
+    }
+    try {
+      this.kanal.gonder({ tur: 'iptal', id: a.id }, []);
+    } catch (h) {
+      this.coktu({ kod: ISTEMCI_HATA_KODLARI.ILETI_GONDERILEMEDI, ayrinti: hataMetni(h) });
+    }
+  }
+
+  private istekGonder(
+    kur: (id: number) => Istek,
+    aktar: Transferable[],
+    ilerleme?: (p: AtamaIlerlemesi) => void,
+  ): Promise<unknown> {
     if (this.kapanmaNedeni) {
       if (this.baslatmaNedeni) return Promise.reject(this.baslatmaNedeni);
       const { kod, ayrinti } = this.kapanmaNedeni;
@@ -189,17 +263,37 @@ export class WasmIstemcisi {
       } satisfies WasmIstemciHatasi);
     }
     return new Promise((coz, reddet) => {
+      const k: Kuyrukta = { kur, aktar, coz, reddet };
+      if (ilerleme) {
+        // Atama: söz çözülür/reddedilirken `atama` durumu temizlenir.
+        const kayit = { id: null as number | null, kuyruk: k };
+        this.atama = kayit;
+        const temizle = () => {
+          if (this.atama === kayit) this.atama = null;
+        };
+        k.ilerleme = ilerleme;
+        k.idAta = (id) => (kayit.id = id);
+        k.coz = (v) => {
+          temizle();
+          coz(v);
+        };
+        k.reddet = (h) => {
+          temizle();
+          reddet(h);
+        };
+      }
       if (this.durumDegeri === 'baslatiliyor') {
-        this.bekleyenKuyruk.push({ kur, aktar, coz, reddet });
+        this.bekleyenKuyruk.push(k);
       } else {
-        this.dogrudanGonder({ kur, aktar, coz, reddet });
+        this.dogrudanGonder(k);
       }
     });
   }
 
-  private dogrudanGonder({ kur, aktar, coz, reddet }: Kuyrukta): void {
+  private dogrudanGonder({ kur, aktar, coz, reddet, ilerleme, idAta }: Kuyrukta): void {
     const id = this.sonrakiId++;
-    this.bekleyenler.set(id, { coz, reddet });
+    idAta?.(id);
+    this.bekleyenler.set(id, { coz, reddet, ilerleme });
     try {
       this.kanal.gonder(kur(id), aktar);
     } catch (h) {
@@ -242,7 +336,23 @@ export class WasmIstemcisi {
       case 'sonuc': {
         const b = this.bekleyenler.get(y.id);
         this.bekleyenler.delete(y.id);
-        b?.coz(y.veri);
+        b?.coz(y.veri as never);
+        return;
+      }
+      case 'ilerleme':
+        this.bekleyenler.get(y.id)?.ilerleme?.({ cekim: y.cekim, enIyiM: y.enIyiM, kabul: y.kabul });
+        return;
+      case 'atamaBitti': {
+        const b = this.bekleyenler.get(y.id);
+        this.bekleyenler.delete(y.id);
+        b?.coz({ xlsx: y.xlsx, rapor: y.rapor, uyarilar: y.uyarilar, kriter: y.kriter } as never);
+        return;
+      }
+      case 'iptalEdildi': {
+        // Eşleşen iş yoksa (kabul sonrası gelen iptal) yok sayılır.
+        const b = this.bekleyenler.get(y.id);
+        this.bekleyenler.delete(y.id);
+        b?.reddet({ kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ayrinti: 'Atama iptal edildi' });
         return;
       }
       case 'hata': {

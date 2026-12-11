@@ -234,3 +234,111 @@ test('kuyruk_bosaltmada_gonderim_hatasi_digerlerini_etkilemez', { timeout: 2000 
   k.ilet({ tur: 'sonuc', id: id4, veri: { sheets: [] } });
   await s4;
 });
+
+// --- Görev 3: atama, ilerleme, iptal ---
+
+const SONUC = () => ({ xlsx: new Uint8Array([1, 2]), rapor: 'r', uyarilar: 'u', kriter: 'k' });
+const atamaMesajlari = (k: SahteKanal) => k.gonderilenler.filter((m) => m.tur === 'atamaBaslat');
+
+test('ilerleme_cagrilir_ve_sonuc_cozulur', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const gelen: unknown[] = [];
+  const s = i.atamaBaslat(new ArrayBuffer(1), '{}', (p) => gelen.push(p));
+  assert.equal(i.atamaSuruyor, true);
+  const { id } = k.gonderilenler.at(-1) as { id: number };
+  k.ilet({ tur: 'ilerleme', id, cekim: 1, enIyiM: 5, kabul: false });
+  k.ilet({ tur: 'ilerleme', id, cekim: 4, enIyiM: 2, kabul: true });
+  assert.equal(gelen.length, 2);
+  assert.deepEqual(gelen[1], { cekim: 4, enIyiM: 2, kabul: true });
+  const r = SONUC();
+  k.ilet({ tur: 'atamaBitti', id, ...r });
+  assert.deepEqual(await s, r);
+  assert.equal(i.atamaSuruyor, false);
+});
+
+test('ikinci_atama_is_suruyor', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  void i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  const h = await reddedilir(i.atamaBaslat(new ArrayBuffer(1), '{}', () => {}));
+  assert.equal(h.kod, K.IS_SURUYOR);
+  assert.equal(atamaMesajlari(k).length, 1);
+});
+
+test('hazir_oncesi_ikinci_atama_is_suruyor', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  k.kendiligindenHazir = false;
+  const i = WasmIstemcisi.olustur(ac(k));
+  void i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  const h = await reddedilir(i.atamaBaslat(new ArrayBuffer(1), '{}', () => {}));
+  assert.equal(h.kod, K.IS_SURUYOR);
+  k.ilet({ tur: 'hazir', surum: '0.1.0' });
+  assert.equal(atamaMesajlari(k).length, 1);
+});
+
+test('iptal_mesaji_ve_red', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s = i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  const { id } = k.gonderilenler.at(-1) as { id: number };
+  i.iptal();
+  assert.deepEqual(k.gonderilenler.at(-1), { tur: 'iptal', id });
+  assert.equal(i.atamaSuruyor, true);
+  k.ilet({ tur: 'iptalEdildi', id });
+  assert.equal((await reddedilir(s)).kod, K.IPTAL_EDILDI);
+  assert.equal(i.atamaSuruyor, false);
+  void i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  assert.equal(atamaMesajlari(k).length, 2);
+});
+
+test('is_yokken_iptal_sessiz', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const once = k.gonderilenler.length;
+  i.iptal();
+  assert.equal(k.gonderilenler.length, once);
+});
+
+test('kabul_sonrasi_gelen_iptal', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s = i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  const { id } = k.gonderilenler.at(-1) as { id: number };
+  i.iptal();
+  const r = SONUC();
+  k.ilet({ tur: 'atamaBitti', id, ...r });
+  k.ilet({ tur: 'iptalEdildi', id });
+  assert.deepEqual(await s, r);
+  assert.equal(i.atamaSuruyor, false);
+});
+
+test('worker_coker_atama_reddedilir', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s = i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  k.cok('x');
+  assert.equal((await reddedilir(s)).kod, K.WORKER_HATASI);
+  assert.equal(i.atamaSuruyor, false);
+});
+
+test('atama_hata_yaniti_atamayi_temizler', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s = i.atamaBaslat(new ArrayBuffer(1), '{}', () => {});
+  const { id } = k.gonderilenler.at(-1) as { id: number };
+  k.ilet({ tur: 'hata', id, kod: 'AZAMI_CEKIM_ASILDI', ayrinti: 'a' });
+  assert.equal((await reddedilir(s)).kod, 'AZAMI_CEKIM_ASILDI');
+  assert.equal(i.atamaSuruyor, false);
+});
+
+test('analiz_metin_doner', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s = i.analiz(new ArrayBuffer(1), 'S', 1);
+  const m = k.gonderilenler.at(-1) as { id: number; tur: string; sayfa: string; baslikSatiri: number };
+  assert.equal(m.tur, 'analiz');
+  assert.equal(m.sayfa, 'S');
+  k.ilet({ tur: 'sonuc', id: m.id, veri: '{"a":1}' });
+  assert.equal(await s, '{"a":1}');
+});

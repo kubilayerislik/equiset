@@ -11,6 +11,7 @@ use equiset_core::{
 };
 use rust_xlsxwriter::Workbook;
 use senaryolar::{TOHUM, atayici, tekduze, testdata, yapilandirma};
+use sha2::{Digest, Sha256};
 
 fn ornek_kucuk() -> AllocationResult {
     let b = testdata("ornek-kucuk.xlsx");
@@ -59,6 +60,7 @@ fn sonuc_gidis_donus() {
     for s in senaryolar::tumu() {
         hepsi.push((s.ad.to_string(), s.sonuc));
     }
+    hepsi.push(("cokme".into(), senaryolar::cokme()));
     for (ad, r) in &hepsi {
         let p = parametreler_oku(&sonuc_yaz(r).unwrap()).unwrap_or_else(|e| panic!("{ad}: {e}"));
         esit(ad, r, &p);
@@ -73,6 +75,20 @@ fn v010_dosyasi_okunur() {
     let mut beklenen = ornek_kucuk().config;
     beklenen.input_name = "altin.xlsx".into();
     assert_eq!(p.config, beklenen);
+}
+
+/// Fikstürün baytları donmuştur (v0.1.0 etiketindeki altın `xlsx_sha256`).
+#[test]
+fn v010_fiksturu_donmus() {
+    let b = testdata("surumler/v0.1.0-ornek-kucuk-sonuc.xlsx");
+    let ozet: String = Sha256::digest(&b)
+        .iter()
+        .map(|x| format!("{x:02x}"))
+        .collect();
+    assert_eq!(
+        ozet,
+        "9419eb0e4e939e3c7b29256b408e2dc2d5ab59f8befd5acd54b45cc8d3f426ff"
+    );
 }
 
 /// Çok sütunlu sentetik sayfa: makine JSON'u tek hücreye sığmaz.

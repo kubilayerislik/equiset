@@ -106,6 +106,10 @@ jobs:
       - name: İstatistik testleri (yavaş olanlar dahil)
         run: cargo test -p equiset-core --release --test istatistik --locked -- --ignored
 
+      # Sonlu değer kuralı sürüm derlemesinde de geçerli (debug_assertions kapalı).
+      - name: Sonlu değer testleri (sürüm derlemesi)
+        run: cargo test -p equiset-core --release --test sonlu --locked
+
       # e2e iptal testinin tohumu (T_IPTAL) yerel çekirdekte ≥ 3.000 çekim gerektirmeli.
       - name: İptal girdisi tohumu (T_IPTAL)
         run: cargo test -p equiset-testdata-gen --release --test iptal --locked -- --ignored

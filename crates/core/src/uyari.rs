@@ -79,6 +79,12 @@ pub enum Uyari {
         degisken: String,
         alan: String,
     },
+    /// Rolü "kullanılmayacak" olan sütunlara ait okuma uyarılarının tek satırlık özeti.
+    /// `uyari_sayisi`: özetlenen uyarı sayısı; `sutun_sayisi`: bunların ait olduğu farklı sütun sayısı.
+    KullanilmayanSutunUyarilari {
+        uyari_sayisi: u32,
+        sutun_sayisi: u32,
+    },
 }
 
 impl Uyari {
@@ -102,6 +108,7 @@ impl Uyari {
             Uyari::OlcutYok => "OLCUT_YOK",
             Uyari::RankDusuk { .. } => "RANK_DUSUK",
             Uyari::SonluOlmayanIstatistik { .. } => "SONLU_OLMAYAN_ISTATISTIK",
+            Uyari::KullanilmayanSutunUyarilari { .. } => "KULLANILMAYAN_SUTUN_UYARILARI",
         }
     }
 }
@@ -163,6 +170,10 @@ mod tests {
                 degisken: s(),
                 alan: s(),
             },
+            Uyari::KullanilmayanSutunUyarilari {
+                uyari_sayisi: 2,
+                sutun_sayisi: 1,
+            },
         ];
         // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
         for u in &ornekler {
@@ -183,10 +194,11 @@ mod tests {
                 | Uyari::TabakalamaKapali
                 | Uyari::OlcutYok
                 | Uyari::RankDusuk { .. }
-                | Uyari::SonluOlmayanIstatistik { .. } => {}
+                | Uyari::SonluOlmayanIstatistik { .. }
+                | Uyari::KullanilmayanSutunUyarilari { .. } => {}
             }
         }
-        assert_eq!(ornekler.len(), 17);
+        assert_eq!(ornekler.len(), 18);
         ornekler
     }
 
@@ -210,6 +222,7 @@ mod tests {
             "OLCUT_YOK",
             "RANK_DUSUK",
             "SONLU_OLMAYAN_ISTATISTIK",
+            "KULLANILMAYAN_SUTUN_UYARILARI",
         ];
         let gercek: Vec<&str> = ornek_uyarilar().iter().map(|u| u.kod()).collect();
         assert_eq!(gercek, beklenen);

@@ -5,6 +5,7 @@
 
 use rand_chacha::ChaCha20Rng;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 use crate::balance::{BalanceReport, betimleyicileri_temizle, denge_raporu};
 use crate::config::{AllocationConfig, Role};
@@ -57,6 +58,59 @@ pub struct AllocationResult {
     pub veri_ozetleri: VeriOzetleri,
     /// Denge raporu (yalnızca Deney ve Kontrol).
     pub rapor: BalanceReport,
+}
+
+/// `ParsedSheet.warnings`'i sonuç dosyası için hazırlar: kullanılan sütunlara (ve sütunsuz
+/// olanlara) ait uyarılar kendi sıralarıyla tam kalır; rolü `Unused` olan sütunlara ait olanlar
+/// listenin sonunda tek bir `KullanilmayanSutunUyarilari` satırında sayılır (hiç yoksa eklenmez).
+///
+/// Sütun atfı kuralı (yalnızca `parse_sheet`'in gerçekten ürettiği uyarılar):
+/// - `HataliHucre { sutun }`: başlık metniyle eşlenir (başlıklar `parse_sheet`'te benzersizdir).
+/// - `YinelenenBaslik { yeni_ad }`: sütunun son başlığı `yeni_ad`'dır.
+/// - `HataliBaslik { sutun }`: 1 tabanlı mutlak Excel sütun numarasıdır; tablonun başlangıç
+///   sütunu `ParsedSheet`'te tutulmadığından sütun, adından (`Sütun <harf>` = `yeni_ad`) bulunur.
+///   `yeni_ad` ya hiçbir başlıkla eşleşmezse ya da bir `YinelenenBaslik` ile çakışıp belirsizleşirse
+///   sütun tanımlanamaz sayılır ve uyarı tam yazılır (yanlış sütuna atfetmektense).
+/// - `BirlesikHucre`, `BosSatir`: sütunu yoktur, her zaman tam yazılır.
+///
+/// Config'te yer almayan başlık "kullanılan" sayılır (tam yazılır).
+fn okuma_uyarilari(sayfa: &ParsedSheet, config: &AllocationConfig) -> Vec<Uyari> {
+    let kullanilmayan = |ad: &str| {
+        config
+            .columns
+            .iter()
+            .any(|c| c.header == ad && c.role == Role::Unused)
+    };
+    let mut cikti = Vec::new();
+    let mut ozet_sayisi = 0u32;
+    let mut ozet_sutunlar: BTreeSet<String> = BTreeSet::new();
+    for u in &sayfa.warnings {
+        let sutun: Option<&str> = match u {
+            Uyari::HataliHucre { sutun, .. } => Some(sutun),
+            Uyari::YinelenenBaslik { yeni_ad, .. } => Some(yeni_ad),
+            Uyari::HataliBaslik { yeni_ad, .. } => {
+                let belirsiz = sayfa.warnings.iter().any(
+                    |w| matches!(w, Uyari::YinelenenBaslik { baslik, .. } if baslik == yeni_ad),
+                );
+                (!belirsiz && sayfa.headers.iter().any(|h| h == yeni_ad)).then_some(yeni_ad)
+            }
+            _ => None,
+        };
+        match sutun {
+            Some(ad) if kullanilmayan(ad) => {
+                ozet_sayisi += 1;
+                ozet_sutunlar.insert(ad.to_string());
+            }
+            _ => cikti.push(u.clone()),
+        }
+    }
+    if ozet_sayisi > 0 {
+        cikti.push(Uyari::KullanilmayanSutunUyarilari {
+            uyari_sayisi: ozet_sayisi,
+            sutun_sayisi: ozet_sutunlar.len() as u32,
+        });
+    }
+    cikti
 }
 
 /// Adım adım çalışan atayıcı.
@@ -203,6 +257,11 @@ impl Allocator {
             veri_ozetleri: self.veri_ozetleri,
             rapor: BalanceReport::bos(),
         };
+        // Karar 3: okuma uyarıları (kullanılmayan sütunlarınki özetlenmiş) kodlama/atama
+        // uyarılarından önce gelir; sonuç dosyası atamanın denetim kaydıdır.
+        let mut tum = okuma_uyarilari(&sonuc.sayfa, &sonuc.config);
+        tum.append(&mut sonuc.uyarilar);
+        sonuc.uyarilar = tum;
         sonuc.rapor = denge_raporu(&sonuc)?;
         betimleyicileri_temizle(&mut sonuc.rapor, &mut sonuc.uyarilar)?;
         // Kritik değerler (M, a, ölçüt özeti, atama, genel satır) sonlu olmak zorundadır.

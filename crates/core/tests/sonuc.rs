@@ -1,7 +1,7 @@
 //! Sonuç çalışma kitabı: üç sayfa, Parametreler anahtarları, kayıpsız değerler (sentetik veri).
 
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
-use equiset_core::MissingMethod::MeanIndicator;
+use equiset_core::MissingMethod::{self, MeanIndicator};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::io::sonuc::{
     BICIM_SURUMU, JSON_HUCRE_SINIRI, SAYFA_ATAMA, SAYFA_DENGE, SAYFA_PARAMETRELER, sayi_metni,
@@ -557,4 +557,103 @@ fn sonlu_olmayan_kullanilmayan_hucre_metin_olarak_yazilir() {
     let atama = parse_sheet(&sonuc, SAYFA_ATAMA, 1).expect("Atama sayfası okunmalı");
     let j = atama.headers.iter().position(|h| h == "Not").unwrap();
     assert_eq!(atama.rows[2].cells[j], Cell::String("inf".into()));
+}
+
+/// `sonlu-olmayan-hucre.xlsx` (sayfa `S`: Kimlik, Yaş, Not; `Not` 4. satırda sonlu olmayan hücre).
+fn sonlu_olmayan(not_rolu: Role) -> AllocationResult {
+    let b = oku("ozel/sonlu-olmayan-hucre.xlsx");
+    let c = yapilandirma(&b, "S", &[Id, Numeric, not_rolu], 5, 5, 1);
+    calistir(&b, c)
+}
+
+fn kodlar(r: &AllocationResult) -> Vec<&'static str> {
+    r.uyarilar.iter().map(Uyari::kod).collect()
+}
+
+#[test]
+fn kullanilan_sutunun_okuma_uyarisi_sonucta() {
+    let r = sonlu_olmayan(Categorical);
+    assert_eq!(
+        r.uyarilar.first(),
+        Some(&Uyari::HataliHucre {
+            sutun: "Not".into(),
+            satirlar: vec![4]
+        }),
+        "{:?}",
+        r.uyarilar
+    );
+    let bayt = sonuc_yaz(&r).unwrap();
+    let uyari_satiri = satirlar(&bayt, SAYFA_PARAMETRELER)
+        .into_iter()
+        .any(|s| matches!(&s[0], Data::String(a) if a == "HATALI_HUCRE"));
+    assert!(
+        uyari_satiri,
+        "Parametreler uyarı tablosunda HATALI_HUCRE yok"
+    );
+}
+
+#[test]
+fn kullanilmayan_sutunun_okuma_uyarisi_ozetlenir() {
+    let r = sonlu_olmayan(Unused);
+    let kod = kodlar(&r);
+    assert!(!kod.contains(&"HATALI_HUCRE"), "{:?}", r.uyarilar);
+    assert!(
+        r.uyarilar.contains(&Uyari::KullanilmayanSutunUyarilari {
+            uyari_sayisi: 1,
+            sutun_sayisi: 1
+        }),
+        "{:?}",
+        r.uyarilar
+    );
+    // Ham okuma uyarısı yine de `sayfa`'da durur.
+    assert!(r.sayfa.warnings.iter().any(|u| u.kod() == "HATALI_HUCRE"));
+}
+
+#[test]
+fn sutunsuz_okuma_uyarisi_tam_yazilir() {
+    let b = oku("birlesik-hucreler.xlsx");
+    let mut c = yapilandirma(&b, "Sheet1", &[Id, Numeric, Numeric, Unused], 7, 8, 1);
+    let p = parse_sheet(&b, "Sheet1", 2).unwrap();
+    c.header_row = 2;
+    for (s, h) in c.columns.iter_mut().zip(&p.headers) {
+        s.header = h.clone();
+    }
+    let r = calistir(&b, c);
+    assert!(
+        r.uyarilar
+            .contains(&Uyari::BirlesikHucre { bolge_sayisi: 3 }),
+        "{:?}",
+        r.uyarilar
+    );
+}
+
+#[test]
+fn okuma_uyarilari_once() {
+    // Boş satır (okuma uyarısı BOS_SATIR) + eksik Yaş değeri (kodlama uyarısı, "Gruplara alma").
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.write_string(0, 0, "Kimlik").unwrap();
+    ws.write_string(0, 1, "Yaş").unwrap();
+    for i in 1..=13u32 {
+        ws.write_number(i, 0, f64::from(i)).unwrap();
+        if i != 4 {
+            ws.write_number(i, 1, f64::from(20 + i * 3 % 7)).unwrap();
+        }
+    }
+    ws.write_number(15, 0, 99.0).unwrap();
+    ws.write_number(15, 1, 30.0).unwrap();
+    let b = wb.save_to_buffer().unwrap();
+    let mut c = yapilandirma(&b, "Sheet1", &[Id, Numeric], 6, 6, 1);
+    c.missing = MissingMethod::ExcludeRows;
+    let r = calistir(&b, c);
+    let kod = kodlar(&r);
+    let bos = kod
+        .iter()
+        .position(|k| *k == "BOS_SATIR")
+        .expect("BOS_SATIR");
+    let eksik = kod
+        .iter()
+        .position(|k| *k == "EKSIK_NEDENIYLE_DISARIDA")
+        .expect("EKSIK_NEDENIYLE_DISARIDA");
+    assert!(bos < eksik, "{kod:?}");
 }

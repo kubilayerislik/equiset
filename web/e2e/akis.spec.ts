@@ -77,12 +77,16 @@ test('aynı girdi aynı tohum aynı bayt (aynı sayfada iki koşu)', async ({ pa
   expect(ozetler[0]).toBe(ozetler[1]);
 });
 
-test('uzun atama birkaç yüz ms içinde iptal edilir', async ({ page }, info) => {
-  test.setTimeout(240_000);
+test('uzun atama birkaç yüz ms içinde iptal edilir; yeniden koşu aynı sonucu verir', async ({ page }, info) => {
+  test.setTimeout(480_000);
   const yol = process.env.EQUISET_IPTAL_YOL;
   const tohum = process.env.EQUISET_IPTAL_TOHUM;
-  expect(yol && tohum, 'globalSetup iptal girdisini üretmeli').toBeTruthy();
+  const cekim = process.env.EQUISET_IPTAL_CEKIM;
+  expect(yol && tohum && cekim, 'globalSetup iptal girdisini üretmeli').toBeTruthy();
   await hazirAc(page);
+  // created_at_unix_ms Date.now()'dan gelir; sabit saat, sonucu 2c'de yerel koşuyla
+  // karşılaştırılabilir kılar.
+  await page.clock.setFixedTime(1_700_000_000_000);
   await page.getByTestId('dosya-girdi').setInputFiles(yol!);
   await expect(page.getByTestId('tablo')).toBeVisible({ timeout: 120_000 });
   await page.getByTestId('p-a').selectOption('0.001');
@@ -93,8 +97,9 @@ test('uzun atama birkaç yüz ms içinde iptal edilir', async ({ page }, info) =
   await expect(page.getByTestId('ornek-atama')).toBeDisabled();
   const iptal = page.getByTestId('iptal');
   await expect(iptal).toBeEnabled();
-  await iptal.click();
+  // Gecikme tıklamadan önce başlar: kullanıcının yaşadığı süre.
   const t0 = Date.now();
+  await iptal.click();
   await expect(page.getByTestId('atama-durum')).toHaveText('Atama iptal edildi', { timeout: 500 });
   const gecikme = Date.now() - t0;
   info.annotations.push({ type: 'iptal-gecikmesi-ms', description: String(gecikme) });
@@ -102,19 +107,22 @@ test('uzun atama birkaç yüz ms içinde iptal edilir', async ({ page }, info) =
   await expect(page.getByTestId('ilerleme')).toBeHidden();
   await expect(page.getByTestId('ornek-atama')).toBeEnabled();
 
-  // İptalden sonra yeni bir atama baştan çalışır ve biter.
-  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
-  await expect(page.getByTestId('sayfa-baslik')).toHaveText([
-    'Sayfa: Katılımcılar (26 satır × 6 sütun)',
-  ]);
-  await page.getByTestId('p-a').selectOption('0.01');
-  await page.getByTestId('tohum').fill('1');
+  // İptalden sonra aynı girdi ve yapılandırma baştan çalışır ve yerel çekirdekle aynı
+  // çekimde (IPTAL_CEKIM) kabul edilir: iptal, Worker/WASM durumunda iz bırakmaz.
+  await expect(page.getByTestId('p-a')).toHaveValue('0.001');
+  await expect(page.getByTestId('tohum')).toHaveValue(tohum!);
   const [dl] = await Promise.all([
-    page.waitForEvent('download'),
+    page.waitForEvent('download', { timeout: 420_000 }),
     page.getByTestId('ornek-atama').click(),
   ]);
-  expect(dl.suggestedFilename()).toBe('equiset-sonuc-ornek-kucuk.xlsx');
-  await expect(page.getByTestId('atama-durum')).toHaveText(/^Atama tamamlandı \(\d+ çekim\)$/);
+  expect(dl.suggestedFilename()).toBe('equiset-sonuc-iptal-uzun.xlsx');
+  await expect(page.getByTestId('atama-durum')).toHaveText(`Atama tamamlandı (${cekim} çekim)`);
+  const sonuc = info.outputPath('iptal-sonrasi.xlsx');
+  await dl.saveAs(sonuc);
+  const ozet = createHash('sha256').update(readFileSync(sonuc)).digest('hex');
+  // 2c bu özeti yerel çekirdeğin aynı yapılandırmayla ürettiği dosyayla karşılaştıracak.
+  info.annotations.push({ type: 'iptal-sonrasi-sha256', description: ozet });
+  console.log(`[${info.project.name}] iptal sonrası sonuç SHA-256: ${ozet}`);
 });
 
 test('Excel olmayan dosya OKUNAMADI, ardından geçerli dosya çalışır', async ({ page }) => {

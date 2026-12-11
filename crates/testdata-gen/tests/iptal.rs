@@ -5,7 +5,7 @@ use equiset_core::{
     analyze_sheet,
 };
 use equiset_testdata_gen::{
-    IPTAL_EN_AZ_CEKIM, IPTAL_KISI, IPTAL_SUTUN, T_IPTAL, uret_iptal_girdisi,
+    IPTAL_CEKIM, IPTAL_EN_AZ_CEKIM, IPTAL_KISI, IPTAL_SUTUN, T_IPTAL, uret_iptal_girdisi,
 };
 
 #[test]
@@ -18,10 +18,11 @@ fn iptal_girdisi_belirlenimci() {
     assert_eq!(std::fs::read(a).unwrap(), std::fs::read(b).unwrap());
 }
 
-/// `T_IPTAL`, girdiyle p_a 0,001'de en az `IPTAL_EN_AZ_CEKIM` çekim gerektirir.
-/// Yapılandırma, arayüzün `ornekYapilandirma`sının bu dosya için kuracağıyla aynıdır
-/// (önerilen roller, n_t = n_c = ⌊N/2⌋, varsayılan eksik veri yöntemi); çekim sayısı
-/// yalnızca veriye, role ve tohuma bağlıdır.
+/// `T_IPTAL`, girdiyle p_a 0,001'de en az `IPTAL_EN_AZ_CEKIM` çekim gerektirir ve tam
+/// `IPTAL_CEKIM` çekimde kabul edilir (e2e "iptalden sonra aynı sonuç" testi tarayıcıda
+/// aynı sayıyı bekler). Yapılandırma, arayüzün `ornekYapilandirma`sının bu dosya için
+/// kuracağıyla aynıdır (önerilen roller, n_t = n_c = ⌊N/2⌋, varsayılan eksik veri yöntemi);
+/// çekim sayısı yalnızca veriye, role ve tohuma bağlıdır.
 #[test]
 #[ignore = "yavaş: debug'da ~2,5 dk; --release ile `istatistik` CI işinde ve `pnpm ci:yerel`de çalışır"]
 fn t_iptal_en_az_3000_cekim_gerektirir() {
@@ -72,4 +73,8 @@ fn t_iptal_en_az_3000_cekim_gerektirir() {
         "T_IPTAL={T_IPTAL} {} çekimden önce kabul edildi",
         IPTAL_EN_AZ_CEKIM
     );
+    let son = a.step(u32::MAX).unwrap();
+    assert!(son.accepted);
+    assert_eq!(son.draws, IPTAL_CEKIM, "T_IPTAL={T_IPTAL} kabul çekimi");
+    assert_eq!(a.finish().unwrap().atama.cekim, IPTAL_CEKIM);
 }

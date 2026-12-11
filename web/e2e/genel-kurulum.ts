@@ -1,6 +1,7 @@
 // Playwright globalSetup: iptal testinin uzun girdisini (depoya girmez) üretir.
-// Yol ve tohum, çalışan Worker süreçlerine ortam değişkeniyle iletilir; tohumun tek kaynağı
-// `equiset-testdata-gen` içindeki `T_IPTAL` sabitidir.
+// Yol, tohum ve beklenen çekim sayısı çalışan test süreçlerine ortam değişkeniyle iletilir;
+// tek kaynakları `equiset-testdata-gen` içindeki `T_IPTAL` ve `IPTAL_CEKIM` sabitleridir
+// (ikisini de yerel çekirdekte `tests/iptal.rs` sabitler).
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,8 +15,10 @@ export default function genelKurulum() {
     ['run', '-q', '--locked', '-p', 'equiset-testdata-gen', '--', '--iptal-girdisi', yol],
     { cwd: depoKoku, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
   );
-  const tohum = cikti.trim();
-  if (!/^\d+$/.test(tohum)) throw new Error(`beklenmeyen tohum çıktısı: ${cikti}`);
+  // Çıktı: "<T_IPTAL> <IPTAL_CEKIM>" (tohum ve yerel çekirdekte kabul edilen çekim sayısı).
+  const m = /^(\d+) (\d+)$/.exec(cikti.trim());
+  if (!m) throw new Error(`beklenmeyen iptal girdisi çıktısı: ${cikti}`);
   process.env.EQUISET_IPTAL_YOL = yol;
-  process.env.EQUISET_IPTAL_TOHUM = tohum;
+  process.env.EQUISET_IPTAL_TOHUM = m[1];
+  process.env.EQUISET_IPTAL_CEKIM = m[2];
 }

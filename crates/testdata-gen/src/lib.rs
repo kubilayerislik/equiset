@@ -18,6 +18,10 @@ pub const T_IPTAL: u64 = 4;
 /// `T_IPTAL` ile p_a 0,001'de gereken en az çekim sayısı.
 pub const IPTAL_EN_AZ_CEKIM: u64 = 3_000;
 
+/// `T_IPTAL` ile yerel çekirdekte kabul edilen çekimin sayısı (`tests/iptal.rs` sabitler);
+/// e2e "iptalden sonra aynı sonuç" testi tarayıcıda aynı sayıyı bekler.
+pub const IPTAL_CEKIM: u64 = 3_878;
+
 pub use iptal::{IPTAL_KISI, IPTAL_SUTUN};
 
 /// Her dosyanın ilk sayfasının ilk satırında beklenen başlıklar (tek kaynak:

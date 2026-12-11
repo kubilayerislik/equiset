@@ -1,0 +1,44 @@
+//! Canlı kişi sayısı: `encode` ile aynı eksik veri kuralı, matris kurmadan.
+
+use serde::{Deserialize, Serialize};
+
+use crate::config::{ColumnSpec, MissingMethod};
+use crate::encode::matrix::{ham_sutunlar, kisileri_ayir, sutunlari_denetle};
+use crate::error::CoreError;
+use crate::io::ParsedSheet;
+
+/// `kalan_kisi` isteği (JS sınırı); bilinmeyen alan reddedilir.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(deny_unknown_fields)]
+pub struct KalanKisiIstegi {
+    pub columns: Vec<ColumnSpec>,
+    pub missing: MissingMethod,
+}
+
+/// Seçili sütunlarla atamaya girecek kişi sayısı.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct KalanKisi {
+    /// Atamaya girecek kişi sayısı.
+    pub kalan: u32,
+    /// Eksik veri nedeniyle dışarıda kalan kişi sayısı (`ExcludeRows`).
+    pub eksik_nedeniyle: u32,
+}
+
+/// `encode`'un kişi seçimiyle aynı kuralı uygular: yalnızca rolü sayısal, kategorik ya da
+/// tabaka olan sütunlar sayılır; `MeanIndicator`'da herkes kalır. Sütun/başlık uyuşmazlığı,
+/// birden fazla kimlik ve ondalık ayırıcı hataları `encode` ile aynıdır.
+pub fn kalan_kisi(
+    sheet: &ParsedSheet,
+    columns: &[ColumnSpec],
+    missing: MissingMethod,
+) -> Result<KalanKisi, CoreError> {
+    sutunlari_denetle(sheet, columns)?;
+    let ham = ham_sutunlar(sheet, columns)?;
+    let (kisiler, disarida) = kisileri_ayir(&ham.raws, sheet.rows.len(), missing);
+    Ok(KalanKisi {
+        kalan: kisiler.len() as u32,
+        eksik_nedeniyle: disarida.len() as u32,
+    })
+}

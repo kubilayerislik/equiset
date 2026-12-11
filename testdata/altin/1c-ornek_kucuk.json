@@ -280,7 +280,7 @@
       ],
       [
         "s:tohum",
-        "s:Tohum",
+        "s:Başlangıç sayısı",
         "s:1",
         "e:",
         "e:",
@@ -640,5 +640,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "9419eb0e4e939e3c7b29256b408e2dc2d5ab59f8befd5acd54b45cc8d3f426ff"
+  "xlsx_sha256": "9d792f116cd33da5c27aa5edf2afc0c5de86121cdb72ccf3eeeb3883463ae57e"
 }

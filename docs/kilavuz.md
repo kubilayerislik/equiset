@@ -14,7 +14,7 @@ Formüllerde şu gösterim kullanılır: T deney grubu, C kontrol grubu, n_T ve 
 
 **Verileriniz bilgisayarınızdan çıkmaz.** Equiset tek bir HTML dosyasıdır (`equiset-v<sürüm>.html`). Çift tıklanınca tarayıcıda internet olmadan açılır. Hiçbir ağ isteği yapmaz; dosyanız yalnızca tarayıcının belleğinde işlenir ve hiçbir yere gönderilmez.
 
-**Aynı girdi, aynı sonuç.** Aynı dosya, aynı tohum ve aynı Equiset sürümü her zaman bit düzeyinde aynı atamayı üretir. Bu yüzden eski bir atamayı yeniden üretmek için o atamayı üreten sürümün HTML dosyası gerekir.
+**Aynı girdi, aynı sonuç.** Aynı dosya, aynı başlangıç sayısı (tohum, İngilizcede seed) ve aynı Equiset sürümü her zaman bit düzeyinde aynı atamayı üretir. Bu yüzden eski bir atamayı yeniden üretmek için o atamayı üreten sürümün HTML dosyası gerekir.
 
 **v1'in kapsamı.**
 
@@ -108,7 +108,7 @@ Bir ya da birkaç kategorik sütun tabaka olarak seçilebilir. Seçilen tabaka s
 1. **Küçük tabakaların birleştirilmesi.** N_s × min(n_T, n_C) / N < 1 olan tabakalar, yani küçük kola orantılı olarak bir kişi bile düşmeyecek tabakalar, tek bir "Küçük tabakalar" tabakasında birleşir. Bu tabaka da küçükse en küçük normal tabakayla birleşir. Sonunda tek tabaka kalırsa tabakalama devre dışı kalır ve uyarı verilir.
 2. **Aşama 1, tabakaya düşen atanacak kişi sayısı.** m < N ise m_s, m × N_s / N oranından en büyük kalan yöntemiyle bulunur; m = N ise m_s = N_s.
 3. **Aşama 2, deney ve kontrol.** n_T,s, n_T × m_s / m oranından en büyük kalan yöntemiyle bulunur; n_C,s = m_s − n_T,s.
-4. Eşitlikler tohumla rastgele bozulur. Bir tabakada kollardan biri 0 kalırsa o tabaka küçük sayılır ve 1. adıma dönülür.
+4. Eşitlikler başlangıç sayısıyla rastgele bozulur. Bir tabakada kollardan biri 0 kalırsa o tabaka küçük sayılır ve 1. adıma dönülür.
 
 En büyük kalan yönteminde önce tam kısımlar verilir, kalan kişiler kesirli kısmı en büyük olan tabakalara sırayla dağıtılır. Bu kural üç şeyi garanti eder: n_T × m_s / m ≤ m_s olduğundan hiçbir tabakaya kişi sayısından fazla kontenjan düşmez; grup toplamları tam tutar; her tabakada her kolun orantıdan sapması 1 kişiden azdır. Yapılan birleştirmeler Parametreler sayfasına ve uyarılara yazılır.
 
@@ -134,13 +134,13 @@ Raporda her değişken için bir p-değeri de verilir: sayısal değişkenlerde 
 
 p-değeri raporda SMD'nin ardından, ikincil bilgi olarak gösterilir. Bunun iki nedeni vardır. Birincisi, atama rastgele yapıldığı için "gruplar aynı popülasyondan geliyor" sıfır hipotezi tasarım gereği doğrudur; testin sınadığı şey zaten bilinmektedir (Senn, 1994). İkincisi, p-değeri örneklem büyüklüğüne bağlıdır: büyük örneklemde önemsiz bir fark anlamlı, küçük örneklemde önemli bir fark anlamsız çıkabilir. **p > 0,05 eşitliğin kanıtı değildir** (Altman ve Bland, 1995).
 
-### 2.9 Tohum ve yeniden üretilebilirlik
+### 2.9 Başlangıç sayısı ve yeniden üretilebilirlik
 
-Equiset'teki bütün rastgelelik, 64 bitlik bir tohumla başlatılan ChaCha tabanlı bir sözde rastgele sayı üretecinden gelir. Tohum varsayılan olarak tarayıcının güvenli rastgele sayı kaynağıyla (`crypto.getRandomValues`) otomatik üretilir; elle değiştirilebilir.
+Equiset'teki bütün rastgelelik, 64 bitlik bir başlangıç sayısıyla başlatılan ChaCha tabanlı bir sözde rastgele sayı üretecinden gelir. Başlangıç sayısı varsayılan olarak tarayıcının güvenli rastgele sayı kaynağıyla (`crypto.getRandomValues`) otomatik üretilir; elle değiştirilebilir.
 
-Aynı dosya, aynı ayarlar, aynı tohum ve aynı Equiset sürümü her zaman bit düzeyinde aynı atamayı üretir. Üreteç, kodlama ya da ölçüt bir sürümde değişirse aynı tohum farklı atama verebilir; bu tür değişiklikler sürüm notunda açıkça yazılır ve eski sürümlerin HTML dosyaları arşivde saklanır. Seçilen p_a, eksik veri yöntemi, tohum ve çalıştırma zamanı Parametreler sayfasına yazılır.
+Aynı dosya, aynı ayarlar, aynı başlangıç sayısı ve aynı Equiset sürümü her zaman bit düzeyinde aynı atamayı üretir. Üreteç, kodlama ya da ölçüt bir sürümde değişirse aynı başlangıç sayısı farklı atama verebilir; bu tür değişiklikler sürüm notunda açıkça yazılır ve eski sürümlerin HTML dosyaları arşivde saklanır. Seçilen p_a, eksik veri yöntemi, başlangıç sayısı ve çalıştırma zamanı Parametreler sayfasına yazılır.
 
-Yeniden üretilebilirlik denetim içindir: başka biri atamanın gerçekten bu ayarlarla ve bu tohumla üretildiğini doğrulayabilir. Tohumu değiştirerek farklı atamalar denemek ise yasaktır (bkz. 5. bölüm).
+Yeniden üretilebilirlik denetim içindir: başka biri atamanın gerçekten bu ayarlarla ve bu başlangıç sayısıyla üretildiğini doğrulayabilir. Başlangıç sayısını değiştirerek farklı atamalar denemek ise yasaktır (bkz. 5. bölüm).
 
 ### 2.10 Eksik veri
 
@@ -231,7 +231,7 @@ Denge değişkenlerinin herhangi birinde eksik değeri olan katılımcı atanmaz
 
 ### 5.1 Kural ve gerekçesi
 
-**Her çalışma için atama bir kez çalıştırılır ve çıkan atama kullanılır.** Beğenilmeyen bir atamayı yeni bir tohumla ya da küçük bir ayar değişikliğiyle yeniden çalıştırmak yasaktır.
+**Her çalışma için atama bir kez çalıştırılır ve çıkan atama kullanılır.** Beğenilmeyen bir atamayı yeni bir başlangıç sayısıyla ya da küçük bir ayar değişikliğiyle yeniden çalıştırmak yasaktır.
 
 Gerekçe şudur. Yeniden rastgelelemenin geçerliliği, kabul ölçütünün çalıştırmadan önce sabitlenmiş olmasına dayanır (Morgan ve Rubin, 2012). Araştırmacı atamayı görüp "bu olmadı" diyerek yeniden çalıştırırsa, gerçekte kullanılan kabul ölçütü artık M ≤ a değil, "M ≤ a **ve** araştırmacının beğenmesi"dir. Bunun iki sonucu vardır:
 
@@ -246,25 +246,25 @@ Denge raporunda |SMD| ≥ 0,1 ile işaretlenmiş bir değişken görmek de yenid
 
 Çalıştırmadan önce şunları yazılı olarak sabitleyin: girdi dosyası, sütun türleri (hangi sütunların denge değişkeni, hangilerinin tabaka olduğu), grup büyüklükleri, p_a, eksik veri yöntemi ve nadir düzey birleştirmeleri. Equiset ayarları JSON şablonu olarak kaydetmeye izin verir; bu şablon sabitlenen ayarların kaydı olarak saklanabilir.
 
-> **Öneri — gözden geçirilecek:** Ayarlar ve JSON şablonu, atama çalıştırılmadan önce bir ön kayıt platformuna (örneğin OSF) ya da tarihli bir kurum içi kayda konmalıdır. Ön kayıt, analiz ve tasarım kararlarının veriler görülmeden verildiğini belgelemenin yerleşik yoludur (Nosek, Ebersole, DeHaven ve Mellor, 2018). Tohum ön kayda yazılmayabilir; otomatik üretilen tohum Parametreler sayfasında kaydedilir.
+> **Öneri — gözden geçirilecek:** Ayarlar ve JSON şablonu, atama çalıştırılmadan önce bir ön kayıt platformuna (örneğin OSF) ya da tarihli bir kurum içi kayda konmalıdır. Ön kayıt, analiz ve tasarım kararlarının veriler görülmeden verildiğini belgelemenin yerleşik yoludur (Nosek, Ebersole, DeHaven ve Mellor, 2018). Başlangıç sayısı ön kayda yazılmayabilir; otomatik üretilen başlangıç sayısı Parametreler sayfasında kaydedilir.
 
 ### 5.3 Parametreler sayfasındaki kayıt
 
-Her çalıştırmanın tohumu ve çalıştırma zamanı Parametreler sayfasına yazılır; seçilen p_a ve eksik veri yöntemi de oradadır. Böylece hangi atamanın ne zaman, hangi ayarlarla üretildiği sonradan denetlenebilir. Özgün sonuç dosyasının bir kopyası değiştirilmeden saklanmalıdır (analiz modu için sonuç sütunu başka bir kopyaya eklenir).
+Her çalıştırmanın başlangıç sayısı ve çalıştırma zamanı Parametreler sayfasına yazılır; seçilen p_a ve eksik veri yöntemi de oradadır. Böylece hangi atamanın ne zaman, hangi ayarlarla üretildiği sonradan denetlenebilir. Özgün sonuç dosyasının bir kopyası değiştirilmeden saklanmalıdır (analiz modu için sonuç sütunu başka bir kopyaya eklenir).
 
 ### 5.4 Hata yapıldığında
 
 Gerçek bir hata, atamanın içeriğine bakmadan tanımlanabilen bir sorundur: yanlış dosya ya da sayfa seçilmiştir, bir sütunun türü yanlış ayarlanmıştır, grup büyüklükleri yanlış girilmiştir, katılım koşulunu sağlamayan kişiler listede kalmıştır. "Bir gruptaki ortalama yaş fazla yüksek çıktı" bir hata değildir.
 
-> **Öneri — gözden geçirilecek:** (1) Gerçek bir hata fark edilirse, hata düzeltilir ve atama düzeltilmiş ayarlarla bir kez daha çalıştırılır; ikinci çalıştırmanın sonucu kullanılır. Düzeltme dışında hiçbir ayar değiştirilmez. (2) Aynı ayarlarla yanlışlıkla iki kez çalıştırıldıysa (örneğin sonuç kaydedilmeden pencere kapandıysa), ilk çalıştırmanın sonucu elde varsa o kullanılır; yoksa aynı tohumla yeniden üretilir (aynı dosya, ayarlar, tohum ve sürüm aynı atamayı verir). İlk çalıştırmanın tohumu bilinmiyorsa ikinci çalıştırmanın sonucu kullanılır ve durum raporlanır. (3) Her durumda bütün çalıştırmaların sonuç dosyaları silinmeden saklanır ve makalede ya da raporda kaç çalıştırma yapıldığı, nedeni, tarihleri ve tohumları açıkça yazılır. Bu, rastgele deneylerin raporlanmasında rastgeleleme yönteminin ve plandan sapmaların ayrıntılı bildirilmesi ilkesine dayanır (Schulz, Altman ve Moher, 2010). (4) Katılımcılara grupları bildirildikten ya da müdahale başladıktan sonra yeniden atama yapılmaz; hata bu noktadan sonra fark edilirse atama olduğu gibi korunur ve hata raporlanır. Bu dört adım kaynakta bu biçimde yer almaz; yazarın CONSORT ilkelerinden çıkardığı önerilerdir.
+> **Öneri — gözden geçirilecek:** (1) Gerçek bir hata fark edilirse, hata düzeltilir ve atama düzeltilmiş ayarlarla bir kez daha çalıştırılır; ikinci çalıştırmanın sonucu kullanılır. Düzeltme dışında hiçbir ayar değiştirilmez. (2) Aynı ayarlarla yanlışlıkla iki kez çalıştırıldıysa (örneğin sonuç kaydedilmeden pencere kapandıysa), ilk çalıştırmanın sonucu elde varsa o kullanılır; yoksa aynı başlangıç sayısıyla yeniden üretilir (aynı dosya, ayarlar, başlangıç sayısı ve sürüm aynı atamayı verir). İlk çalıştırmanın başlangıç sayısı bilinmiyorsa ikinci çalıştırmanın sonucu kullanılır ve durum raporlanır. (3) Her durumda bütün çalıştırmaların sonuç dosyaları silinmeden saklanır ve makalede ya da raporda kaç çalıştırma yapıldığı, nedeni, tarihleri ve başlangıç sayıları açıkça yazılır. Bu, rastgele deneylerin raporlanmasında rastgeleleme yönteminin ve plandan sapmaların ayrıntılı bildirilmesi ilkesine dayanır (Schulz, Altman ve Moher, 2010). (4) Katılımcılara grupları bildirildikten ya da müdahale başladıktan sonra yeniden atama yapılmaz; hata bu noktadan sonra fark edilirse atama olduğu gibi korunur ve hata raporlanır. Bu dört adım kaynakta bu biçimde yer almaz; yazarın CONSORT ilkelerinden çıkardığı önerilerdir.
 
 ---
 
 ## 6. Sonuç dosyası ve Parametreler sayfası
 
-Her çalıştırma tek bir Excel dosyası üretir; dosyada üç sayfa vardır: **Atama**, **Denge raporu** ve **Parametreler**. Dosyayı açıp denetlemek için Excel yeterlidir; Equiset'e geri yüklemek gerekmez. Aynı girdi, aynı ayarlar, aynı tohum ve aynı Equiset sürümü her seferinde aynı dosyayı verir.
+Her çalıştırma tek bir Excel dosyası üretir; dosyada üç sayfa vardır: **Atama**, **Denge raporu** ve **Parametreler**. Dosyayı açıp denetlemek için Excel yeterlidir; Equiset'e geri yüklemek gerekmez. Aynı girdi, aynı ayarlar, aynı başlangıç sayısı ve aynı Equiset sürümü her seferinde aynı dosyayı verir.
 
-> **Önemli:** Sonuç dosyasını Excel'de açıp kaydetmeyin. Excel dosyayı yeniden yazar; metin olarak saklanan kritik değerleri (tohum, a, M, özetler) ve sayfaların biçimini değiştirebilir. Özgün dosyanın değiştirilmemiş bir kopyasını arşivleyin; incelemek ve düzenlemek için ayrı bir kopya kullanın. **Parametreler sayfası çalıştırmanın denetim kaydıdır**; arşivlenen dosyada olduğu gibi kalmalıdır.
+> **Önemli:** Sonuç dosyasını Excel'de açıp kaydetmeyin. Excel dosyayı yeniden yazar; metin olarak saklanan kritik değerleri (başlangıç sayısı, a, M, özetler) ve sayfaların biçimini değiştirebilir. Özgün dosyanın değiştirilmemiş bir kopyasını arşivleyin; incelemek ve düzenlemek için ayrı bir kopya kullanın. **Parametreler sayfası çalıştırmanın denetim kaydıdır**; arşivlenen dosyada olduğu gibi kalmalıdır.
 
 ### 6.1 Atama sayfası
 
@@ -284,7 +284,7 @@ Bu adlar girdi dosyanızdaki bir başlıkla çakışırsa eklenen sütunun adın
 - **Eksik veri:** Eksik veri yöntemi "eksik satırlar dışarıda" iken, kullanılan bir sütunda değeri eksik olan kişi. Bu kişi hiçbir gruba girmez; Grup sütununda "Atanmadı" yazar.
 - **Rastgele seçilmedi:** Uygun olduğu halde grup büyüklükleri toplamı uygun kişi sayısından küçük olduğu için (n_T + n_C < uygun kişi sayısı) rastgele dışarıda kalan kişi.
 
-**Hücreler olduğu gibi geri yazılır.** Metin metin kalır ("012" ya da "3,5" gibi değerler sayıya çevrilmez), sayı sayı, mantıksal değer mantıksal, tarih tarih olarak yazılır. Yazılan değer ile okunan değer aynıdır; bu sayede sonuç dosyasındaki Atama sayfası aynı sütun ayarlarıyla yeniden okunduğunda özgün girdiyle aynı kodlamayı verir. Birleştirilmiş hücrelerde kopyalanmış değer, formüllü hücrelerde son hesaplanan değer yazılır; hata hücreleri boş yazılır (ikisi de eksik sayılır). Metin "=" ile başlıyorsa metin olarak kalır, formüle dönüşmez.
+**Hücreler olduğu gibi geri yazılır.** Metin metin kalır ("012" ya da "3,5" gibi değerler sayıya çevrilmez), sayı sayı, mantıksal değer mantıksal, tarih tarih olarak yazılır. Yazılan değer ile okunan değer aynıdır; bu sayede sonuç dosyasındaki Atama sayfası aynı sütun ayarlarıyla yeniden okunduğunda özgün girdiyle aynı kodlamayı verir. Birleştirilmiş hücrelerde kopyalanmış değer, formüllü hücrelerde son hesaplanan değer yazılır; hata hücreleri boş yazılır (ikisi de eksik sayılır). Excel'in sayı olarak saklayamadığı değerler (ör. 1E+400) "Hatalı hücre" uyarısı verir ve metin olarak yazılır; özgün metin okuyucudan alınamadığı için metin `inf`, `-inf` ya da `NaN` biçimindedir. Metin "=" ile başlıyorsa metin olarak kalır, formüle dönüşmez.
 
 ### 6.2 Denge raporu sayfası
 
@@ -300,12 +300,12 @@ Altındaki tabloda her denge değişkeni (ve kategorik değişkenin her düzeyi)
 
 ### 6.3 Parametreler sayfası
 
-Parametreler sayfası atamayı denetlemek ve yeniden üretmek için gereken her şeyi içerir. Üç sütunludur: **Anahtar** (makine adı, sabit ASCII), **Ayar** (Türkçe açıklama) ve **Değer**. Anahtar/değer satırlarında her değer bir metin hücresidir (alt tablolardaki index, n_s, m_s, n_t, n_c, hedef gibi sütunlar sayı hücresidir); bu bilinçlidir: Excel 15 basamaktan uzun sayıları kırpar ve çok büyük tamsayıları (tohum) sayıya çevirip bozar, metin hücresi ise değeri olduğu gibi korur. Boş değerler "-" ile gösterilir.
+Parametreler sayfası atamayı denetlemek ve yeniden üretmek için gereken her şeyi içerir. Üç sütunludur: **Anahtar** (makine adı, sabit ASCII), **Ayar** (Türkçe açıklama) ve **Değer**. Anahtar/değer satırlarında her değer bir metin hücresidir (alt tablolardaki index, n_s, m_s, n_t, n_c, hedef gibi sütunlar sayı hücresidir); bu bilinçlidir: Excel 15 basamaktan uzun sayıları kırpar ve çok büyük tamsayıları (başlangıç sayısı) sayıya çevirip bozar, metin hücresi ise değeri olduğu gibi korur. Boş değerler "-" ile gösterilir.
 
 Başlıca satırlar:
 
 - **Sürüm ve girdi:** biçim sürümü, Equiset sürümü, oluşturma zamanı (UTC; ayarlardan gelir, aracın saatinden değil), girdi dosyasının adı, sayfası, başlık satırı ve SHA-256 özeti, ayrıca kullanılan sütunların ayrıştırılmış değerlerinden hesaplanan sütun başına ve toplam veri özeti. Girdi dosyasının özetini kendi kopyanızınkiyle karşılaştırarak aynı dosyadan çalışıldığını doğrulayabilirsiniz.
-- **Ölçüt ve atama:** tohum, p_a (nominal), a ve M (17 anlamlı basamakla, örneğin 1.2345678901234567e0 biçiminde, nokta ondalık ayırıcıyla), k, r, denge için etkin k ve r, sabit sütunlar, eksik veri yöntemi, n_T, n_C, toplam ve uygun katılımcı sayısı, grup etiketleri, çekim sayısı.
+- **Ölçüt ve atama:** başlangıç sayısı, p_a (nominal), a ve M (17 anlamlı basamakla, örneğin 1.2345678901234567e0 biçiminde, nokta ondalık ayırıcıyla), k, r, denge için etkin k ve r, sabit sütunlar, eksik veri yöntemi, n_T, n_C, toplam ve uygun katılımcı sayısı, grup etiketleri, çekim sayısı.
 - **Tabakalama durumu:** üç durumdan biri yazılır: *istenmedi* (tabaka sütunu seçilmedi), *istendi, devre dışı kaldı* (tabaka sütunu seçildi ama tabakalar birleştirilince tek tabaka kaldığı için tabakalama uygulanmadı) ve *etkin*. Tabakaların büyüklükleri, kontenjanları ve birleştirilen küçük tabakalar tabloda yazılıdır.
 - **Atama sayfasının sütun adları:** Satır no, Grup, Tabaka, Atanmama nedeni için kullanılan gerçek adlar (çakışma olduysa sonekli).
 - **Değişkenler:** her sütunun rolü, ondalık ayırıcısı, düzey sırası, referans düzey, doldurma ortalaması ve nadir düzey birleştirmeleri.
@@ -337,6 +337,15 @@ Faz 1'de doldurulacak: her sürümle yayımlanan `equiset-v<sürüm>.html.sha256
 5. **Sonuç** — Faz 1'de doldurulacak.
 
 **Analiz modu** — Faz 1'de doldurulacak.
+
+**ISO 8601 tarih metinleri.** Excel'de gerçek tarih olarak saklanan hücreler doğrudan tarih sayılır. Bazı dosyalarda tarih hücresi ISO 8601 metni olarak okunur; çekirdek bu metinlerden yalnızca şu iki biçimi tarih olarak kabul eder:
+
+- `YYYY-AA-GG`, örneğin `2025-01-01` ve `2024-02-29`.
+- `YYYY-AA-GGTSS:DD:SS` ve isteğe bağlı kesirli saniyeyle `YYYY-AA-GGTSS:DD:SS.fff`, örneğin `2025-01-01T12:00:00` ve `2025-01-01T12:00:00.5`. Tarih ile saat arasında `T` harfi bulunur.
+
+Yıl dört; ay, gün, saat, dakika ve saniye ikişer basamaktır; ayırıcılar `-`, `:` ve `T` olmalıdır. Metnin başında ya da sonunda boşluk bulunursa metin tarih sayılmaz. Takvimde var olmayan günler (`2025-02-30`, artık yıl olmayan bir yılın 29 Şubat günü), `2025-13-01` gibi geçersiz aylar ve `25:00:00` gibi geçersiz saatler kabul edilmez. Excel'in var olmayan `1900-02-29` günü de kabul edilmez; 1900 yılı artık yıl sayılmaz.
+
+Bu kurallara uymayan her ISO tarih metni (`2025-01-01T12:00` gibi saniyesiz saat, `2025-1-1` gibi tek basamaklı ay ve gün, başında ya da sonunda boşluk olan metinler, `2025-01-01T12:00:00Z` gibi saat dilimi eki içeren metinler) tarih sayılmaz; kırpılmış **metin** olarak ele alınır. Bu okuma yalnızca ISO 8601 tarih metni olarak okunan hücreler için geçerlidir; düz metin hücrelerdeki `01.01.2025` ya da `2025/01/01` gibi yazımlar da zaten tarih değil, metin sayılır.
 
 **Açılış sorunları ve geçici çözümler** — Faz 1'de doldurulacak (Faz 0 elle denetim bulgularına göre, örneğin ağ paylaşımından ya da e-posta ekinden açılan dosyalar için).
 

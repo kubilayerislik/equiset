@@ -26,7 +26,7 @@ cargo test --workspace
 ## Komutlar
 
 - `pnpm build`: WASM ve arayüzü derleyip tek HTML dosyası üretir
-- `pnpm test:unit`: arayüz birim testleri
+- `pnpm test:unit`: arayüz birim testleri (derlenmiş WASM paketi gerekir: önce `pnpm wasm` ya da `pnpm build` çalıştırın)
 - `pnpm test:e2e`: uçtan uca testler (Chromium, Firefox, WebKit)
 - `pnpm ci:yerel`: CI adımlarının tümünü yerelde sırayla çalıştırır, ilk hatada durur
 - `cargo run -p equiset-testdata-gen`: sentetik test verisi üretir

@@ -53,10 +53,10 @@ Kaynak: `faz2a` dalının bütün dal gözden geçirmesi (11 Aralık 2026). 2a'd
 | Konu | Yer | Not |
 | --- | --- | --- |
 | Analiz ve atayıcı kurulumu iptal edilemez | `web/src/worker.ts` (`analiz`, `new Atayici`), `web/src/App.tsx` | 20.000 × 100 girdide `analyzeSheet` ve `Atayici` kurulumu ~3–6 sn sürer ve tek parça çalışır; iptal yalnızca çekim dilimleri arasında işlenir. 2b ya kurulumu dilimlemeli ya da kurulum sırasında iptali (ör. Worker'ı sonlandırıp yeniden açarak) sağlamalı. |
-| NaN/∞ JSON'da `null`, TS tipi `number` | `crates/core` (`BalanceReport`, `KriterOzeti` vb. `f64` alanları), `web/src/tipler/cekirdek/` | `serde_json` sonlu olmayan `f64`'ü `null` yazar; ts-rs ile üretilen tipler bu alanları `number` gösterir. 2b `rapor`u ayrıştırmadan önce çözülmeli: ilgili alanlarda `#[ts(type = "number \| null")]` ya da sonlu olmayan değeri açıkça kodlayan bir serileştirici. |
+| NaN/∞ JSON'da `null`, TS tipi `number` | `crates/core` (`BalanceReport`, `KriterOzeti` vb. `f64` alanları), `web/src/tipler/cekirdek/` | `serde_json` sonlu olmayan `f64`'ü `null` yazar; ts-rs ile üretilen tipler bu alanları `number` gösterir. 2b `rapor`u ayrıştırmadan önce çözülmeli: ilgili alanlarda `#[ts(type = "number \| null")]` ya da sonlu olmayan değeri açıkça kodlayan bir serileştirici. **2b-1'de yapıldı (fee8b4e, sınır `null` düzeltmesi b0cfc87).** |
 | Arayüzde sabit hata metni | `web/src/App.tsx` (`ornekAtama`: "Dosyada veri içeren bir sayfa bulunamadı.") | İleti `hatalar.ts`'ten gelmiyor. Geçici ekran 2b'de değişirken tüm iletiler `hatalar.ts`'e taşınmalı. |
 | Playwright koşuları cargo gerektirir | `web/e2e/genel-kurulum.ts` | `globalSetup` iptal girdisini her koşuda `cargo run -p equiset-testdata-gen -- --iptal-girdisi` ile üretir; Rust araç zinciri olmadan e2e çalışmaz. Üretilen dosyanın anahtara (testdata-gen sürümü) göre önbelleğe alınması düşünülmeli. |
-| `created_at_unix_ms` aralık denetimi | `crates/core/src/config.rs` (`dogrula`), `io/sonuc.rs` (`sonuc_yaz`) | Aralık dışı bir değer, ayırma bittikten sonra `ExcelDateTime::from_timestamp` içinde `YAZILAMADI` verir. Arayüz `Date.now()` kullandığı için bugün ekrandan tetiklenemez; yapılandırma dosyadan yüklenmeye başlamadan önce `dogrula`da `GECERSIZ_YAPILANDIRMA` ile reddedilmeli. |
+| `created_at_unix_ms` aralık denetimi | `crates/core/src/config.rs` (`dogrula`), `io/sonuc.rs` (`sonuc_yaz`) | Aralık dışı bir değer, ayırma bittikten sonra `ExcelDateTime::from_timestamp` içinde `YAZILAMADI` verir. Arayüz `Date.now()` kullandığı için bugün ekrandan tetiklenemez; yapılandırma dosyadan yüklenmeye başlamadan önce `dogrula`da `GECERSIZ_YAPILANDIRMA` ile reddedilmeli. **2b-1'de yapıldı (fee8b4e).** |
 | `.d.ts` parametre adları snake_case | `crates/wasm/src/lib.rs` → `web/src/generated/wasm-pkg/equiset_wasm.d.ts` | wasm-bindgen Rust parametre adlarını (`header_row` gibi) olduğu gibi yazar; yalnızca görünüm, davranış değil. |
 
 ### Proje sahibinin kararları (11 Aralık 2026)
@@ -74,11 +74,11 @@ Kaynak: `faz2a` dalının bütün dal gözden geçirmesi (11 Aralık 2026). 2a'd
 
 | Konu | Yer | Ne yapılmalı |
 | --- | --- | --- |
-| Boş sayılan satırdaki hata hücresi | `io/parse.rs` | `HATALI_HUCRE`, sonradan boş satır olarak atlanan satırları da listeleyebiliyor. Yalnızca tutulan satırlar yazılmalı. |
-| Başlık satırında hata hücresi | `io/parse.rs` | "Sütun X" adıyla sessizce geçiyor; uyarı verilebilir. |
-| `BIRLESIK_HUCRE` sayısı | `io/parse.rs` | Aralığın tamamen dışındaki bölgeleri de sayıyor; yalnızca gösterilen sayıyı şişirir. |
-| Sütun uyuşmazlığı ayrıntısı | `encode/matrix.rs` | `SUTUN_YAPILANDIRMASI_UYUMSUZ` ayrıntısı 0 tabanlı sıra gösteriyor; beklenen ve bulunan başlık adı ile 1 tabanlı konum gösterilmeli. |
-| Yinelenen kimlik | `schema/suggest.rs` | Yinelenen kimlik tespiti `level_key` kullandığı için "012" ile "12" aynı kimlik sayılıyor; kimlik sütununda kırpılmış ham metin kullanılmalı. |
+| Boş sayılan satırdaki hata hücresi | `io/parse.rs` | `HATALI_HUCRE`, sonradan boş satır olarak atlanan satırları da listeleyebiliyor. Yalnızca tutulan satırlar yazılmalı. **2b-1'de yapıldı (a7d555b).** |
+| Başlık satırında hata hücresi | `io/parse.rs` | "Sütun X" adıyla sessizce geçiyor; uyarı verilebilir. **2b-1'de yapıldı (a7d555b).** |
+| `BIRLESIK_HUCRE` sayısı | `io/parse.rs` | Aralığın tamamen dışındaki bölgeleri de sayıyor; yalnızca gösterilen sayıyı şişirir. **2b-1'de yapıldı (a7d555b).** |
+| Sütun uyuşmazlığı ayrıntısı | `encode/matrix.rs` | `SUTUN_YAPILANDIRMASI_UYUMSUZ` ayrıntısı 0 tabanlı sıra gösteriyor; beklenen ve bulunan başlık adı ile 1 tabanlı konum gösterilmeli. **2b-1'de yapıldı (a7d555b).** |
+| Yinelenen kimlik | `schema/suggest.rs` | Yinelenen kimlik tespiti `level_key` kullandığı için "012" ile "12" aynı kimlik sayılıyor; kimlik sütununda kırpılmış ham metin kullanılmalı. **2b-1'de yapıldı (a7d555b).** |
 
 ## 1c'de (Atama sayfası gidiş-dönüşü)
 

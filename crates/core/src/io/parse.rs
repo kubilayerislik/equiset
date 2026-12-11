@@ -56,10 +56,13 @@ fn hucre(d: &Data) -> Cell {
     }
 }
 
-/// Hata hücresini boşa çevirir; ikinci değer "dönüştürüldü mü".
+/// Hata hücresini boşa çevirir; sonlu olmayan sayıyı (Excel'in sayı olarak saklayamadığı,
+/// ör. `1E+400`) metne çevirir; ikinci değer "dönüştürüldü mü" (`HATALI_HUCRE`).
+/// calamine özgün metni vermez; metin kanonik biçimdir (`inf`, `-inf`, `NaN`).
 pub fn hucre_temizle(c: Cell) -> (Cell, bool) {
     match c {
         Cell::Error(_) => (Cell::Empty, true),
+        Cell::Float(f) if !f.is_finite() => (Cell::String(f.to_string()), true),
         diger => (diger, false),
     }
 }
@@ -172,7 +175,8 @@ pub fn parse_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<ParsedS
     let baslik_mutlak = header_row - 1;
     let mut baslik_alti_bolge = 0u32;
     for b in &bolgeler {
-        if b.end.0 > baslik_mutlak {
+        // Yalnızca okunan aralıkla (başlık satırı ve altı, kullanılan sütunlar) kesişenler sayılır.
+        if bolgeyi_kirp(b, (baslik_mutlak.max(baslangic.0), baslangic.1), bitis).is_some() {
             baslik_alti_bolge += 1;
         }
         let (Some(r), Some(c)) = (
@@ -226,6 +230,12 @@ pub fn parse_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<ParsedS
         let mut ad = baslik_metni(c);
         if ad.is_empty() {
             ad = format!("Sütun {harf}");
+            if matches!(c, Cell::Error(_)) {
+                uyarilar.push(Uyari::HataliBaslik {
+                    sutun: baslangic.1 + i as u32 + 1,
+                    yeni_ad: ad.clone(),
+                });
+            }
         }
         if kullanilan.contains(&ad) {
             let mut n = 2u32;
@@ -259,16 +269,21 @@ pub fn parse_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<ParsedS
     for (i, satir) in izgara.drain(..).enumerate().skip(baslik_idx + 1) {
         let excel_row = ilk_satir + i as u32;
         let mut hucreler = Vec::with_capacity(sutun_sayisi);
+        let mut satir_hatalari: Vec<usize> = Vec::new();
         for (j, c) in satir.into_iter().enumerate() {
             let (c, hata) = hucre_temizle(c);
             if hata {
-                hatalar[j].push(excel_row);
+                satir_hatalari.push(j);
             }
             hucreler.push(c);
         }
         if hucreler.iter().all(bos_mu) {
             atlanan += 1;
         } else {
+            // Hata hücreleri yalnızca tutulan satırlar için listelenir.
+            for j in satir_hatalari {
+                hatalar[j].push(excel_row);
+            }
             satirlar.push(ParsedRow {
                 excel_row,
                 cells: hucreler,

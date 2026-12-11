@@ -47,6 +47,11 @@ pub enum Uyari {
         baslik: String,
         yeni_ad: String,
     },
+    /// Başlık satırındaki hata hücresi; ad "Sütun X" olarak korundu. `sutun`: 1 tabanlı sütun numarası.
+    HataliBaslik {
+        sutun: u32,
+        yeni_ad: String,
+    },
     SayiOlmayanDeger {
         sutun: String,
         satirlar: Vec<u32>,
@@ -68,6 +73,12 @@ pub enum Uyari {
         k_etkin_denge: u32,
         r_denge: u32,
     },
+    /// Betimleyici bir istatistik beklenmedik biçimde NaN/±∞ çıktı ve "—" (`None`) yapıldı.
+    /// `alan`: `smd`, `p`, `istatistik`, `df`, `ortalama`, `ss`, `oran`.
+    SonluOlmayanIstatistik {
+        degisken: String,
+        alan: String,
+    },
 }
 
 impl Uyari {
@@ -83,12 +94,14 @@ impl Uyari {
             Uyari::HataliHucre { .. } => "HATALI_HUCRE",
             Uyari::BosSatir { .. } => "BOS_SATIR",
             Uyari::YinelenenBaslik { .. } => "YINELENEN_BASLIK",
+            Uyari::HataliBaslik { .. } => "HATALI_BASLIK",
             Uyari::SayiOlmayanDeger { .. } => "SAYI_OLMAYAN_DEGER",
             Uyari::EksikNedeniyleDisarida { .. } => "EKSIK_NEDENIYLE_DISARIDA",
             Uyari::TabakaBirlestirildi { .. } => "TABAKA_BIRLESTIRILDI",
             Uyari::TabakalamaKapali => "TABAKALAMA_KAPALI",
             Uyari::OlcutYok => "OLCUT_YOK",
             Uyari::RankDusuk { .. } => "RANK_DUSUK",
+            Uyari::SonluOlmayanIstatistik { .. } => "SONLU_OLMAYAN_ISTATISTIK",
         }
     }
 }
@@ -127,6 +140,10 @@ mod tests {
                 baslik: s(),
                 yeni_ad: s(),
             },
+            Uyari::HataliBaslik {
+                sutun: 2,
+                yeni_ad: s(),
+            },
             Uyari::SayiOlmayanDeger {
                 sutun: s(),
                 satirlar: vec![5],
@@ -142,6 +159,10 @@ mod tests {
                 k_etkin_denge: 3,
                 r_denge: 2,
             },
+            Uyari::SonluOlmayanIstatistik {
+                degisken: s(),
+                alan: s(),
+            },
         ];
         // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
         for u in &ornekler {
@@ -155,15 +176,17 @@ mod tests {
                 | Uyari::HataliHucre { .. }
                 | Uyari::BosSatir { .. }
                 | Uyari::YinelenenBaslik { .. }
+                | Uyari::HataliBaslik { .. }
                 | Uyari::SayiOlmayanDeger { .. }
                 | Uyari::EksikNedeniyleDisarida { .. }
                 | Uyari::TabakaBirlestirildi { .. }
                 | Uyari::TabakalamaKapali
                 | Uyari::OlcutYok
-                | Uyari::RankDusuk { .. } => {}
+                | Uyari::RankDusuk { .. }
+                | Uyari::SonluOlmayanIstatistik { .. } => {}
             }
         }
-        assert_eq!(ornekler.len(), 15);
+        assert_eq!(ornekler.len(), 17);
         ornekler
     }
 
@@ -179,12 +202,14 @@ mod tests {
             "HATALI_HUCRE",
             "BOS_SATIR",
             "YINELENEN_BASLIK",
+            "HATALI_BASLIK",
             "SAYI_OLMAYAN_DEGER",
             "EKSIK_NEDENIYLE_DISARIDA",
             "TABAKA_BIRLESTIRILDI",
             "TABAKALAMA_KAPALI",
             "OLCUT_YOK",
             "RANK_DUSUK",
+            "SONLU_OLMAYAN_ISTATISTIK",
         ];
         let gercek: Vec<&str> = ornek_uyarilar().iter().map(|u| u.kod()).collect();
         assert_eq!(gercek, beklenen);

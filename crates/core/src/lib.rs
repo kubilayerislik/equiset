@@ -6,13 +6,16 @@ pub mod config;
 pub mod encode;
 pub mod error;
 pub mod io;
+pub mod kalan;
 pub mod kriter;
 pub mod linalg;
 pub mod math;
 pub mod ozet;
 pub mod rerand;
 mod rng;
+pub mod sablon;
 pub mod schema;
+pub mod sonlu;
 pub mod strata;
 pub mod tohum;
 pub mod uyari;
@@ -23,27 +26,34 @@ pub use balance::{
 };
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
 pub use config::{
-    AcceptanceProb, AllocationConfig, ColumnSpec, GRUP_ETIKETI_SINIRI, LevelMerge, MissingMethod,
-    OndalikAyirici, Role, VARSAYILAN_ETIKETLER,
+    AcceptanceProb, AllocationConfig, CREATED_AT_ARALIGI, ColumnSpec, GRUP_ETIKETI_SINIRI,
+    LevelMerge, MissingMethod, OndalikAyirici, Role, VARSAYILAN_ETIKETLER, etiketleri_dogrula,
 };
 pub use encode::{
     DUZEY_DIGER, DUZEY_EKSIK, EncodedColumn, EncodedMatrix, LevelTable, VariableEncoding,
     build_levels, encode, level_key, rare_suggestion,
 };
-pub use error::CoreError;
+pub use error::{CoreError, HATA_KODLARI};
 pub use io::sonuc::{
     BICIM_SURUMU, JSON_HUCRE_SINIRI, SAYFA_DENGE, SAYFA_PARAMETRELER, sayi_metni, sonuc_yaz,
 };
 pub use io::{
-    EXCEL_HUCRE_SINIRI, PREVIEW_ROWS, ParsedRow, ParsedSheet, inspect, parse_sheet, sutun_harfi,
+    EXCEL_HUCRE_SINIRI, PREVIEW_ROWS, ParsedRow, ParsedSheet, SonucParametreleri, inspect,
+    parametreler_oku, parse_sheet, sutun_harfi,
 };
+pub use kalan::{KalanKisi, KalanKisiIstegi, kalan_kisi};
 pub use kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE, Grup, Kriter, KriterOzeti};
 pub use ozet::{SutunOzeti, VeriOzetleri, girdi_ozeti, veri_ozetleri};
 pub use rerand::{AZAMI_CEKIM, Allocation, AllocationResult, Allocator, Progress};
+pub use sablon::{
+    BulunamayanDuzey, EslesenSutun, EslesmeDurumu, KimlikCakismasi, SABLON_SURUMU, Sablon,
+    SablonEslesmesi, SablonSutunu, sablon_eslestir, sablon_oku, sablon_yaz,
+};
 pub use schema::{
     Ayirici, ColumnSchema, OndalikCikarim, SayiBicimi, SheetSchema, Value, analyze_sheet,
     interpret, interpret_with, iso_to_serial, ondalik_cikar, sayi_bicimi, sayi_metni_coz, suggest,
 };
+pub use sonlu::sonlu_denetle;
 pub use strata::{Birlesme, StrataPlan, Tabaka, tabakalari_kur};
 pub use tohum::{tohum_coz, tohum_metni};
 pub use uyari::{Uyari, YinelenenDeger};

@@ -175,7 +175,7 @@ fn r_sifirsa_ilk_cekim_kabul() {
     let p = a.step(1).unwrap();
     assert!(p.accepted);
     assert_eq!(p.draws, 1);
-    assert_eq!(p.best_m, 0.0);
+    assert_eq!(p.best_m, Some(0.0));
     let s = a.finish().unwrap();
     assert_eq!(s.atama.cekim, 1);
     assert_eq!(s.atama.m, 0.0);
@@ -275,7 +275,7 @@ fn kabulden_sonra_step_cekim_yapmaz() {
     let p2 = a.step(10).unwrap();
     assert!(p2.accepted);
     assert_eq!(p2.draws, p1.draws);
-    assert_eq!(p2.best_m.to_bits(), p1.best_m.to_bits());
+    assert_eq!(p2.best_m.map(f64::to_bits), p1.best_m.map(f64::to_bits));
 }
 
 #[test]
@@ -284,7 +284,7 @@ fn kabul_yoksa_finish_hata() {
     let p = a.step(5).unwrap();
     assert!(!p.accepted);
     assert_eq!(p.draws, 5);
-    assert!(p.best_m >= 0.0);
+    assert!(p.best_m.unwrap() >= 0.0);
     let e = a.finish().err().unwrap();
     assert_eq!(e.kod(), "KABUL_YOK");
 }
@@ -374,4 +374,13 @@ fn birlesen_tabakada_rank_dusuk_yok() {
         "{:?}",
         a.uyarilar()
     );
+}
+
+#[test]
+fn cekimsiz_best_m_yok() {
+    let mut a = kucuk(5, 5, AcceptanceProb::P05, 1);
+    let p = a.step(0).unwrap();
+    assert_eq!(p.draws, 0);
+    assert_eq!(p.best_m, None);
+    assert!(!p.accepted);
 }

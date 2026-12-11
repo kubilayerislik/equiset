@@ -64,11 +64,12 @@ fi
 adim 10/14 "pnpm install"
 pnpm install --frozen-lockfile
 
-adim 11/14 "birim testleri"
-pnpm test:unit
-
-adim 12/14 "pnpm build"
+adim 11/14 "pnpm build"
 pnpm build
+
+# Birim testleri build'den sonra koşar: wasm-baglama.test.ts derlenmiş WASM paketini yükler.
+adim 12/14 "birim testleri"
+pnpm test:unit
 
 adim 13/14 "tip denetimi"
 pnpm --filter @equiset/web exec tsc --noEmit

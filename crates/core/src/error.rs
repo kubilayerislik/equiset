@@ -1,5 +1,32 @@
 //! Çekirdeğin tipli hataları. Her varyantın kalıcı bir kodu vardır.
 
+/// `CoreError::kod()`'un bütün değerleri (sırası varyant sırasıyla). WASM'a özgü
+/// `GECERSIZ_DURUM` burada yoktur; TS `HataKodu` birleşimi bunun üzerine kurulur.
+pub const HATA_KODLARI: &[&str] = &[
+    "OKUNAMADI",
+    "BOS_DOSYA",
+    "YAZILAMADI",
+    "SAYFA_YOK",
+    "BASLIK_SATIRI_GECERSIZ",
+    "SUTUN_YAPILANDIRMASI_UYUMSUZ",
+    "BIRDEN_FAZLA_KIMLIK",
+    "GRUP_BUYUKLUGU_ASIMI",
+    "GRUP_COK_KUCUK",
+    "AZAMI_CEKIM_ASILDI",
+    "KABUL_YOK",
+    "GECERSIZ_YAPILANDIRMA",
+    "ONDALIK_AYIRICI_CELISKI",
+    "ONDALIK_AYIRICI_BELIRSIZ",
+    "DEGISKEN_SAYISI_COK_FAZLA",
+    "MATRIS_COK_BUYUK",
+    "HUCRE_COK_UZUN",
+    "BICIM_SURUMU_YENI",
+    "PARAMETRELER_OKUNAMADI",
+    "SABLON_SURUMU_YENI",
+    "SABLON_OKUNAMADI",
+    "IC_HATA",
+];
+
 /// Çekirdek hatası; Türkçe mesaj eşlemesi arayüzde yapılır.
 #[derive(Debug, thiserror::Error)]
 pub enum CoreError {
@@ -66,6 +93,18 @@ pub enum CoreError {
         sutun: u32,
         uzunluk: u32,
     },
+    /// Sonuç dosyasının biçim sürümü bu araçtan yeni.
+    #[error("sonuç dosyasının biçim sürümü yeni: {surum} (desteklenen {desteklenen})")]
+    BicimSurumuYeni { surum: u32, desteklenen: u32 },
+    /// Parametreler sayfası ya da makine JSON'u okunamadı.
+    #[error("parametreler okunamadı: {0}")]
+    ParametrelerOkunamadi(String),
+    /// Ayar şablonunun sürümü bu araçtan yeni.
+    #[error("şablon sürümü yeni: {surum} (desteklenen {desteklenen})")]
+    SablonSurumuYeni { surum: u32, desteklenen: u32 },
+    /// Ayar şablonu okunamadı ya da geçersiz.
+    #[error("şablon okunamadı: {0}")]
+    SablonOkunamadi(String),
     /// Beklenmeyen iç hata.
     #[error("iç hata: {0}")]
     IcHata(String),
@@ -92,6 +131,10 @@ impl CoreError {
             CoreError::DegiskenSayisiCokFazla { .. } => "DEGISKEN_SAYISI_COK_FAZLA",
             CoreError::MatrisCokBuyuk { .. } => "MATRIS_COK_BUYUK",
             CoreError::HucreCokUzun { .. } => "HUCRE_COK_UZUN",
+            CoreError::BicimSurumuYeni { .. } => "BICIM_SURUMU_YENI",
+            CoreError::ParametrelerOkunamadi(_) => "PARAMETRELER_OKUNAMADI",
+            CoreError::SablonSurumuYeni { .. } => "SABLON_SURUMU_YENI",
+            CoreError::SablonOkunamadi(_) => "SABLON_OKUNAMADI",
             CoreError::IcHata(_) => "IC_HATA",
         }
     }
@@ -105,6 +148,8 @@ impl CoreError {
             CoreError::Okunamadi(m)
             | CoreError::Yazilamadi(m)
             | CoreError::GecersizYapilandirma(m)
+            | CoreError::ParametrelerOkunamadi(m)
+            | CoreError::SablonOkunamadi(m)
             | CoreError::IcHata(m) => m.clone(),
             CoreError::BosDosya | CoreError::KabulYok => String::new(),
             CoreError::SayfaYok { sayfa } => format!("sayfa: {sayfa}"),
@@ -119,6 +164,10 @@ impl CoreError {
                 format!("n_t: {n_t}, n_c: {n_c}, n: {n}")
             }
             CoreError::GrupCokKucuk { n_t, n_c } => format!("n_t: {n_t}, n_c: {n_c}"),
+            CoreError::BicimSurumuYeni { surum, desteklenen }
+            | CoreError::SablonSurumuYeni { surum, desteklenen } => {
+                format!("sürüm: {surum}, desteklenen: {desteklenen}")
+            }
             CoreError::AzamiCekimAsildi { cekim, r, k, n } => {
                 format!("çekim: {cekim}, r: {r}, K: {k}, N: {n}")
             }
@@ -201,6 +250,16 @@ mod tests {
                 sutun: 1,
                 uzunluk: 32_768,
             },
+            CoreError::BicimSurumuYeni {
+                surum: 2,
+                desteklenen: 1,
+            },
+            CoreError::ParametrelerOkunamadi(s()),
+            CoreError::SablonSurumuYeni {
+                surum: 2,
+                desteklenen: 1,
+            },
+            CoreError::SablonOkunamadi(s()),
             CoreError::IcHata(s()),
         ];
         // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
@@ -223,10 +282,14 @@ mod tests {
                 | CoreError::DegiskenSayisiCokFazla { .. }
                 | CoreError::MatrisCokBuyuk { .. }
                 | CoreError::HucreCokUzun { .. }
+                | CoreError::BicimSurumuYeni { .. }
+                | CoreError::ParametrelerOkunamadi(_)
+                | CoreError::SablonSurumuYeni { .. }
+                | CoreError::SablonOkunamadi(_)
                 | CoreError::IcHata(_) => {}
             }
         }
-        assert_eq!(ornekler.len(), 18);
+        assert_eq!(ornekler.len(), 22);
         ornekler
     }
 
@@ -242,6 +305,12 @@ mod tests {
                 .iter()
                 .all(|k| k.chars().all(|c| c.is_ascii_uppercase() || c == '_'))
         );
+    }
+
+    #[test]
+    fn hata_kodlari_listesi_kod_ile_tutarli() {
+        let kodlar: Vec<&str> = ornek_hatalar().iter().map(|e| e.kod()).collect();
+        assert_eq!(kodlar, HATA_KODLARI);
     }
 
     #[test]
@@ -264,6 +333,10 @@ mod tests {
             "DEGISKEN_SAYISI_COK_FAZLA",
             "MATRIS_COK_BUYUK",
             "HUCRE_COK_UZUN",
+            "BICIM_SURUMU_YENI",
+            "PARAMETRELER_OKUNAMADI",
+            "SABLON_SURUMU_YENI",
+            "SABLON_OKUNAMADI",
             "IC_HATA",
         ];
         let gercek: Vec<&str> = ornek_hatalar().iter().map(|e| e.kod()).collect();
@@ -305,6 +378,15 @@ mod tests {
             .ayrinti(),
             "satır: 3, sütun: B, uzunluk: 32768"
         );
+        assert_eq!(
+            CoreError::SablonSurumuYeni {
+                surum: 2,
+                desteklenen: 1
+            }
+            .ayrinti(),
+            "sürüm: 2, desteklenen: 1"
+        );
+        assert_eq!(CoreError::SablonOkunamadi("ham".into()).ayrinti(), "ham");
         assert_eq!(CoreError::BosDosya.ayrinti(), "");
         assert_eq!(CoreError::Okunamadi("ham".into()).ayrinti(), "ham");
     }

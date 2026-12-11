@@ -1,0 +1,194 @@
+//! Ortak Parametreler okuyucusu (sentetik veri).
+#![allow(dead_code)]
+
+mod senaryolar;
+
+use equiset_core::Role::{Categorical, Id, Numeric, Unused};
+use equiset_core::io::sonuc::{JSON_HUCRE_SINIRI, SAYFA_PARAMETRELER, sonuc_yaz};
+use equiset_core::{
+    AcceptanceProb, AllocationResult, CoreError, MissingMethod, SonucParametreleri,
+    parametreler_oku,
+};
+use rust_xlsxwriter::Workbook;
+use senaryolar::{TOHUM, atayici, tekduze, testdata, yapilandirma};
+use sha2::{Digest, Sha256};
+
+fn ornek_kucuk() -> AllocationResult {
+    let b = testdata("ornek-kucuk.xlsx");
+    let roller = [Id, Numeric, Categorical, Unused, Unused, Unused];
+    let mut c = yapilandirma(&b, "Katılımcılar", &roller, 10, 10, 1);
+    c.p_a = AcceptanceProb::P05;
+    c.created_at_unix_ms = 1_700_000_000_000;
+    atayici(&b, c).0
+}
+
+fn eksik_veri(missing: MissingMethod) -> AllocationResult {
+    let b = testdata("eksik-veri.xlsx");
+    let roller = [Id, Numeric, Numeric, Categorical, Unused, Unused, Unused];
+    let mut c = yapilandirma(&b, "Sheet1", &roller, 8, 8, 7);
+    c.p_a = AcceptanceProb::P01;
+    c.missing = missing;
+    c.created_at_unix_ms = 1_700_000_000_000;
+    atayici(&b, c).0
+}
+
+fn esit(ad: &str, r: &AllocationResult, p: &SonucParametreleri) {
+    assert_eq!(p.bicim_surumu, 1, "{ad}");
+    assert_eq!(p.config, r.config, "{ad}: config");
+    assert_eq!(p.kriter, r.kriter, "{ad}: kriter");
+    assert_eq!(p.atama, r.atama, "{ad}: atama");
+    assert_eq!(p.plan, r.plan, "{ad}: plan");
+    assert_eq!(p.girdi_sha256, r.girdi_sha256, "{ad}: girdi_sha256");
+    assert_eq!(p.veri_ozetleri, r.veri_ozetleri, "{ad}: veri_ozetleri");
+    assert_eq!(p.degiskenler, r.kodlama.variables, "{ad}: degiskenler");
+    assert_eq!(p.uyarilar, r.uyarilar, "{ad}: uyarilar");
+}
+
+#[test]
+fn sonuc_gidis_donus() {
+    let mut hepsi: Vec<(String, AllocationResult)> = vec![
+        ("ornek_kucuk".into(), ornek_kucuk()),
+        (
+            "eksik_veri_ortalama".into(),
+            eksik_veri(MissingMethod::MeanIndicator),
+        ),
+        (
+            "eksik_veri_disarida".into(),
+            eksik_veri(MissingMethod::ExcludeRows),
+        ),
+    ];
+    for s in senaryolar::tumu() {
+        hepsi.push((s.ad.to_string(), s.sonuc));
+    }
+    hepsi.push(("cokme".into(), senaryolar::cokme()));
+    for (ad, r) in &hepsi {
+        let p = parametreler_oku(&sonuc_yaz(r).unwrap()).unwrap_or_else(|e| panic!("{ad}: {e}"));
+        esit(ad, r, &p);
+    }
+}
+
+#[test]
+fn v010_dosyasi_okunur() {
+    let p = parametreler_oku(&testdata("surumler/v0.1.0-ornek-kucuk-sonuc.xlsx")).unwrap();
+    assert_eq!(p.bicim_surumu, 1);
+    // v0.1.0 altın senaryosu `ornek_kucuk` (tohum 1, n_t = n_c = 10, %5, ortalama + gösterge).
+    let mut beklenen = ornek_kucuk().config;
+    beklenen.input_name = "altin.xlsx".into();
+    assert_eq!(p.config, beklenen);
+}
+
+/// Fikstürün baytları donmuştur (v0.1.0 etiketindeki altın `xlsx_sha256`).
+#[test]
+fn v010_fiksturu_donmus() {
+    let b = testdata("surumler/v0.1.0-ornek-kucuk-sonuc.xlsx");
+    let ozet: String = Sha256::digest(&b)
+        .iter()
+        .map(|x| format!("{x:02x}"))
+        .collect();
+    assert_eq!(
+        ozet,
+        "9419eb0e4e939e3c7b29256b408e2dc2d5ab59f8befd5acd54b45cc8d3f426ff"
+    );
+}
+
+/// Çok sütunlu sentetik sayfa: makine JSON'u tek hücreye sığmaz.
+fn genis_sonuc() -> AllocationResult {
+    let mut r = {
+        use rand_chacha::rand_core::SeedableRng;
+        rand_chacha::ChaCha20Rng::from_seed([9u8; 32])
+    };
+    let sutun = 120usize;
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.write_string(0, 0, "Kimlik").unwrap();
+    for j in 0..sutun {
+        let b = format!("Ölçüm değişkeni numarası {j:04} (uzun başlık)");
+        ws.write_string(0, (j + 1) as u16, b).unwrap();
+    }
+    for i in 0..300u32 {
+        ws.write_string(i + 1, 0, format!("K{i:03}")).unwrap();
+        for j in 0..sutun {
+            ws.write_number(i + 1, (j + 1) as u16, tekduze(&mut r) * 10.0)
+                .unwrap();
+        }
+    }
+    let bayt = wb.save_to_buffer().unwrap();
+    let mut roller = vec![Id];
+    roller.extend(std::iter::repeat_n(Numeric, sutun));
+    atayici(
+        &bayt,
+        yapilandirma(&bayt, "Sheet1", &roller, 100, 100, TOHUM),
+    )
+    .0
+}
+
+#[test]
+fn cok_parcali() {
+    let r = genis_sonuc();
+    let bayt = sonuc_yaz(&r).unwrap();
+    // Parça sayısı: `yapilandirma_json_2` anahtarı var olmalı.
+    let metin = {
+        use calamine::{Reader, Xlsx, open_workbook_from_rs};
+        let mut wb: Xlsx<_> = open_workbook_from_rs(std::io::Cursor::new(bayt.clone())).unwrap();
+        let a = wb.worksheet_range(SAYFA_PARAMETRELER).unwrap();
+        a.rows()
+            .filter(|s| s[0].to_string().starts_with("yapilandirma_json_"))
+            .count()
+    };
+    assert!(metin >= 2, "tek parça: sınır {JSON_HUCRE_SINIRI}");
+    let p = parametreler_oku(&bayt).unwrap();
+    esit("genis", &r, &p);
+}
+
+#[test]
+fn sayfa_yok() {
+    let e = parametreler_oku(&testdata("ornek-kucuk.xlsx")).unwrap_err();
+    assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI");
+}
+
+/// Parametreler sayfasında (A, C) çiftleri yazan sentetik kitap.
+fn kitap(satirlar: &[(&str, &str)]) -> Vec<u8> {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.set_name(SAYFA_PARAMETRELER).unwrap();
+    ws.write_string(0, 0, "Anahtar").unwrap();
+    for (i, (a, c)) in satirlar.iter().enumerate() {
+        ws.write_string(i as u32 + 1, 0, *a).unwrap();
+        ws.write_string(i as u32 + 1, 2, *c).unwrap();
+    }
+    wb.save_to_buffer().unwrap()
+}
+
+#[test]
+fn eksik_parca() {
+    let b = kitap(&[
+        ("yapilandirma_json_1", "{\"bicim"),
+        ("yapilandirma_json_3", "_surumu\":1}"),
+    ]);
+    let e = parametreler_oku(&b).unwrap_err();
+    assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI");
+}
+
+#[test]
+fn parca_yok_ve_bozuk_json() {
+    let e = parametreler_oku(&kitap(&[("m", "x")])).unwrap_err();
+    assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI");
+    let e = parametreler_oku(&kitap(&[("yapilandirma_json_1", "{")])).unwrap_err();
+    assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI");
+    let e = parametreler_oku(b"degil bir xlsx").unwrap_err();
+    assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI");
+}
+
+#[test]
+fn yeni_bicim_surumu() {
+    let b = kitap(&[
+        ("yapilandirma_json_1", "{\"bicim_surumu\":2,"),
+        ("yapilandirma_json_2", "\"gelecek\":true}"),
+    ]);
+    match parametreler_oku(&b).unwrap_err() {
+        CoreError::BicimSurumuYeni { surum, desteklenen } => {
+            assert_eq!((surum, desteklenen), (2, 1));
+        }
+        e => panic!("beklenmeyen hata: {e:?}"),
+    }
+}

@@ -41,7 +41,7 @@ type Bekleyen = {
   ilerleme?: (p: AtamaIlerlemesi) => void;
 };
 
-export type AtamaIlerlemesi = { cekim: number; enIyiM: number; kabul: boolean };
+export type AtamaIlerlemesi = { cekim: number; enIyiM: number | null; kabul: boolean };
 
 /**
  * Atama sonucu; üç metin alanı çekirdeğin `serde_json` çıktısıdır ve burada ayrıştırılmaz

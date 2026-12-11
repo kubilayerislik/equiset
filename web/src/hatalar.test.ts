@@ -29,6 +29,6 @@ test('GECERSIZ_DURUM Türkçe metin', () => {
 test('atama hataları Türkçe metin taşır', () => {
   assert.equal(
     hataMetni('GECERSIZ_YAPILANDIRMA', 'x'),
-    'Atama ayarları geçersiz. Tohum ve diğer ayarları denetleyin. (GECERSIZ_YAPILANDIRMA): x',
+    'Atama ayarları geçersiz. Başlangıç sayısını ve diğer ayarları denetleyin. (GECERSIZ_YAPILANDIRMA): x',
   );
 });

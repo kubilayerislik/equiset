@@ -54,3 +54,11 @@ Plan "birkaç saniye" bekliyordu. Ölçülen en kötü toplam süre yerelde 0,17
 ## Permütasyon yolu
 
 `buyuk-1000` seyrek tablo içermediği için permütasyon yolu bu ölçümlerde çalışmaz. Maliyeti B·(n_t+n_c)·(seyrek kategorik sayısı) ile ölçeklenir; örneğin N = 1000, n_t+n_c = 100 ve her biri 40 düzeyli beş seyrek kategorik değişkenle yerelde ölçülen süre ≈ 82 ms'dir. Seyrek kategorik içeren bir yapılandırma ölçüm tablosuna henüz eklenmedi (Faz 2).
+
+## kalan_kisi (canlı kişi sayısı)
+
+| Girdi | Yöntem | Süre (yerel, `--release`) |
+|---|---|---|
+| 20.000 satır × 100 sayısal sütun, her hücrede ~%1 eksik (bellekte kurulu sayfa) | `ExcludeRows`, 100 sütun açık | ≈ 40 ms (ilk koşu 65 ms; 3 koşu: 65 / 40 / 40) |
+
+Ölçüm: `cargo test -p equiset-core --release --test istatistik --locked -- --ignored kalan_kisi_suresi --nocapture`. Hedef ≤ 50 ms; testteki üst sınır 250 ms (CI payı).

@@ -3,7 +3,9 @@
 use serde::{Deserialize, Serialize};
 
 use super::levels::{build_levels, level_key};
-use crate::config::{AllocationConfig, LevelMerge, MissingMethod, OndalikAyirici, Role};
+use crate::config::{
+    AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role,
+};
 use crate::error::CoreError;
 use crate::io::ParsedSheet;
 use crate::kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE};
@@ -54,13 +56,13 @@ pub struct EncodedMatrix {
 }
 
 /// Bir denge değişkeninin ham (yorumlanmış) sütunu; tüm satırlar için.
-enum RawColumn {
+pub(crate) enum RawColumn {
     Numeric(Vec<Option<f64>>),
     Categorical(Vec<Option<String>>),
 }
 
 impl RawColumn {
-    fn is_missing(&self, row: usize) -> bool {
+    pub(crate) fn is_missing(&self, row: usize) -> bool {
         match self {
             RawColumn::Numeric(v) => v[row].is_none(),
             RawColumn::Categorical(v) => v[row].is_none(),
@@ -121,31 +123,36 @@ fn sinir_denetle(n: usize, k: usize) -> Result<(), CoreError> {
     Ok(())
 }
 
-/// Kodlama: doğrulama, eksik veri işleme, kukla değişkenler.
-pub fn encode(
+/// Sütun yapılandırmasının sayfayla eşleşmesi ve tek kimlik denetimi
+/// (`encode` ve `kalan_kisi` ortak kullanır).
+pub(crate) fn sutunlari_denetle(
     sheet: &ParsedSheet,
-    config: &AllocationConfig,
-) -> Result<(EncodedMatrix, Vec<Uyari>), CoreError> {
+    columns: &[ColumnSpec],
+) -> Result<(), CoreError> {
     // 1. Sütun eşleşmesi.
-    if config.columns.len() != sheet.headers.len() {
+    if columns.len() != sheet.headers.len() {
         return Err(CoreError::SutunYapilandirmasiUyumsuz {
             ayrinti: format!(
                 "sütun sayısı uyuşmuyor: yapılandırmada {}, sayfada {}",
-                config.columns.len(),
+                columns.len(),
                 sheet.headers.len()
             ),
         });
     }
-    for (i, (spec, header)) in config.columns.iter().zip(&sheet.headers).enumerate() {
+    for (i, (spec, header)) in columns.iter().zip(&sheet.headers).enumerate() {
         if spec.index as usize != i || &spec.header != header {
             return Err(CoreError::SutunYapilandirmasiUyumsuz {
-                ayrinti: format!("sütun uyuşmuyor: {} (sıra {})", header, i),
+                ayrinti: format!(
+                    "{}. sütun: yapılandırmada \"{}\", dosyada \"{}\"",
+                    i + 1,
+                    spec.header,
+                    header
+                ),
             });
         }
     }
     // 2. Kimlik.
-    let ids: Vec<String> = config
-        .columns
+    let ids: Vec<String> = columns
         .iter()
         .filter(|c| c.role == Role::Id)
         .map(|c| c.header.clone())
@@ -153,13 +160,26 @@ pub fn encode(
     if ids.len() > 1 {
         return Err(CoreError::BirdenFazlaKimlik { sutunlar: ids });
     }
-    // 3. Etiketler ve birleştirmeler (dosyadan bağımsız denetimler).
-    config.dogrula()?;
+    Ok(())
+}
 
+/// Ham sütunlar: denge sütunlarının yorumlanmış değerleri ve ilgili uyarılar.
+pub(crate) struct HamSutunlar {
+    pub(crate) raws: Vec<RawColumn>,
+    /// Denge sütunlarının `columns` içindeki dizinleri.
+    pub(crate) denge: Vec<usize>,
+    pub(crate) uyarilar: Vec<Uyari>,
+}
+
+/// Rolü sayısal, kategorik ya da tabaka olan sütunların ham değerlerini çıkarır
+/// (ondalık ayırıcı denetimi dahil; `encode` ve `kalan_kisi` ortak kullanır).
+pub(crate) fn ham_sutunlar(
+    sheet: &ParsedSheet,
+    columns: &[ColumnSpec],
+) -> Result<HamSutunlar, CoreError> {
     let mut warnings: Vec<Uyari> = Vec::new();
     let n_rows = sheet.rows.len();
-    let balance: Vec<usize> = config
-        .columns
+    let balance: Vec<usize> = columns
         .iter()
         .enumerate()
         .filter(|(_, c)| matches!(c.role, Role::Numeric | Role::Categorical | Role::Stratum))
@@ -169,13 +189,13 @@ pub fn encode(
     // 4. Ondalık ayırıcı (sütun sırasıyla, ilk hatalı sütun).
     let mut ayiricilar: Vec<Option<Ayirici>> = Vec::with_capacity(balance.len());
     for &ci in &balance {
-        ayiricilar.push(sutun_ayiricisi(sheet, &config.columns[ci], ci)?);
+        ayiricilar.push(sutun_ayiricisi(sheet, &columns[ci], ci)?);
     }
 
     // Ham sütunlar.
     let mut raws: Vec<RawColumn> = Vec::with_capacity(balance.len());
     for (b, &ci) in balance.iter().enumerate() {
-        let spec = &config.columns[ci];
+        let spec = &columns[ci];
         let ayirici = ayiricilar[b];
         let values: Vec<Value> = sheet
             .rows
@@ -214,12 +234,21 @@ pub fn encode(
         }
     }
 
-    // Eksik sayıları (çıkarmadan önce) ve dışarıda bırakma.
-    let missing_counts: Vec<u32> = raws
-        .iter()
-        .map(|c| (0..n_rows).filter(|&r| c.is_missing(r)).count() as u32)
-        .collect();
-    let exclude = config.missing == MissingMethod::ExcludeRows;
+    Ok(HamSutunlar {
+        raws,
+        denge: balance,
+        uyarilar: warnings,
+    })
+}
+
+/// Kişileri ve dışarıda kalanları ayırır (`ParsedSheet::rows` dizinleri, dosya sırasıyla).
+/// Yalnızca `ExcludeRows` ile eksik içeren satırlar dışarıda kalır.
+pub(crate) fn kisileri_ayir(
+    raws: &[RawColumn],
+    n_rows: usize,
+    missing: MissingMethod,
+) -> (Vec<usize>, Vec<usize>) {
+    let exclude = missing == MissingMethod::ExcludeRows;
     let mut persons: Vec<usize> = Vec::new();
     let mut excluded: Vec<usize> = Vec::new();
     for r in 0..n_rows {
@@ -229,6 +258,33 @@ pub fn encode(
             persons.push(r);
         }
     }
+    (persons, excluded)
+}
+
+/// Kodlama: doğrulama, eksik veri işleme, kukla değişkenler.
+pub fn encode(
+    sheet: &ParsedSheet,
+    config: &AllocationConfig,
+) -> Result<(EncodedMatrix, Vec<Uyari>), CoreError> {
+    // 1-2. Sütun eşleşmesi ve kimlik.
+    sutunlari_denetle(sheet, &config.columns)?;
+    // 3. Etiketler ve birleştirmeler (dosyadan bağımsız denetimler).
+    config.dogrula()?;
+
+    let n_rows = sheet.rows.len();
+    let HamSutunlar {
+        raws,
+        denge: balance,
+        uyarilar: mut warnings,
+    } = ham_sutunlar(sheet, &config.columns)?;
+
+    // Eksik sayıları (çıkarmadan önce) ve dışarıda bırakma.
+    let missing_counts: Vec<u32> = raws
+        .iter()
+        .map(|c| (0..n_rows).filter(|&r| c.is_missing(r)).count() as u32)
+        .collect();
+    let exclude = config.missing == MissingMethod::ExcludeRows;
+    let (persons, excluded) = kisileri_ayir(&raws, n_rows, config.missing);
     if !excluded.is_empty() {
         warnings.push(Uyari::EksikNedeniyleDisarida {
             sayi: excluded.len() as u32,

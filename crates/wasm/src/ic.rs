@@ -1,7 +1,10 @@
 //! Bağlamaların JS'ten bağımsız iç işlevleri; `#[wasm_bindgen]` sarmalayıcıları yalnızca
 //! dönüştürür. Yerelde (`cargo test -p equiset-wasm`) sınanabilsin diye `pub`tur.
 
-use equiset_core::{AllocationConfig, Allocator, CoreError, sonuc_yaz};
+use equiset_core::{
+    AllocationConfig, Allocator, CoreError, KalanKisiIstegi, ParsedSheet, Sablon, SheetSchema,
+    kalan_kisi, sablon_eslestir, sablon_oku, sablon_yaz, sonlu_denetle, sonuc_yaz,
+};
 use serde::Serialize;
 
 use crate::types::{IlerlemeView, SonucView, WasmHata};
@@ -10,6 +13,8 @@ use crate::types::{IlerlemeView, SonucView, WasmHata};
 pub const GECERSIZ_DURUM: &str = "GECERSIZ_DURUM";
 
 fn json<T: Serialize + ?Sized>(t: &T) -> Result<String, WasmHata> {
+    // Son savunma hattı: serde_json NaN/∞'yi sessizce `null` yazar.
+    sonlu_denetle(t).map_err(|e| WasmHata::from(CoreError::IcHata(e)))?;
     serde_json::to_string(t).map_err(|e| WasmHata::from(CoreError::IcHata(e.to_string())))
 }
 
@@ -23,6 +28,64 @@ fn gecersiz_durum() -> WasmHata {
 /// Şema analizi: `SheetSchema`'nın `serde_json` metni.
 pub fn analiz_json(bytes: &[u8], sheet: &str, header_row: u32) -> Result<String, WasmHata> {
     json(&equiset_core::analyze_sheet(bytes, sheet, header_row)?)
+}
+
+/// Bir sayfanın çözümlenmiş hali ve şema önerisi; `parse_sheet` bir kez çalışır.
+pub struct IcSayfaAnalizi {
+    sayfa: ParsedSheet,
+    sema: SheetSchema,
+}
+
+impl IcSayfaAnalizi {
+    /// Dosyayı çözümler ve şema önerisini hesaplar.
+    pub fn yeni(bytes: &[u8], sheet: &str, header_row: u32) -> Result<Self, WasmHata> {
+        let sayfa = equiset_core::parse_sheet(bytes, sheet, header_row)?;
+        let sema = equiset_core::suggest(&sayfa);
+        Ok(Self { sayfa, sema })
+    }
+
+    /// `SheetSchema`'nın `serde_json` metni (`analiz_json` ile aynı).
+    pub fn sema(&self) -> Result<String, WasmHata> {
+        json(&self.sema)
+    }
+
+    /// `KalanKisiIstegi` JSON'undan `KalanKisi` JSON'u. Çözümleme hatası
+    /// `GECERSIZ_YAPILANDIRMA` olur.
+    pub fn kalan_kisi(&self, istek_json: &str) -> Result<String, WasmHata> {
+        let istek: KalanKisiIstegi = serde_json::from_str(istek_json)
+            .map_err(|e| WasmHata::from(CoreError::GecersizYapilandirma(e.to_string())))?;
+        json(&kalan_kisi(&self.sayfa, &istek.columns, istek.missing)?)
+    }
+
+    /// Şablon JSON'unu saklanan şemayla eşleştirir; `SablonEslesmesi` JSON'u.
+    pub fn sablon_eslestir(&self, sablon_json: &str) -> Result<String, WasmHata> {
+        json(&sablon_eslestir(&sablon_coz(sablon_json)?, &self.sema))
+    }
+}
+
+/// Şablon JSON metnini şablon okuyucusuyla çözer (sürüm ve doğrulama denetimi dahil).
+fn sablon_coz(sablon_json: &str) -> Result<Sablon, WasmHata> {
+    Ok(sablon_oku(sablon_json.as_bytes())?)
+}
+
+/// Girdi dosyasının SHA-256'sı (64 küçük harf onaltılık).
+pub fn girdi_ozeti_metni(bytes: &[u8]) -> String {
+    equiset_core::girdi_ozeti(bytes)
+}
+
+/// Şablon JSON dosyasından ya da sonuç xlsx'inden `Sablon` JSON'u.
+pub fn sablon_oku_json(bytes: &[u8]) -> Result<String, WasmHata> {
+    json(&sablon_oku(bytes)?)
+}
+
+/// `Sablon` JSON'unu indirilecek şablon dosyasının metnine çevirir.
+pub fn sablon_yaz_metni(sablon_json: &str) -> Result<String, WasmHata> {
+    Ok(sablon_yaz(&sablon_coz(sablon_json)?)?)
+}
+
+/// `AllocationConfig` JSON'undan `Sablon` JSON'u.
+pub fn sablon_yapilandirmadan_json(config_json: &str) -> Result<String, WasmHata> {
+    json(&Sablon::yapilandirmadan(&yapilandirma_coz(config_json)?))
 }
 
 /// Yapılandırma JSON metnini çekirdeğin serde biçimiyle çözer. Çözümleme hatası (bozuk

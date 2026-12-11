@@ -5,6 +5,7 @@ use crate::encode::EncodedColumn;
 use crate::kriter::Grup;
 use crate::rerand::AllocationResult;
 use crate::schema::iso_to_serial;
+use crate::sonlu_denetle;
 use crate::{Cell, CoreError, VERSION, tohum_metni};
 use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet, XlsxError};
 use serde::{Deserialize, Serialize};
@@ -472,7 +473,7 @@ fn parametreler_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(),
     for o in &result.veri_ozetleri.sutunlar {
         satir(ws, &format!("veri_ozeti_{}", o.index), &o.baslik, &o.sha256)?;
     }
-    satir(ws, "tohum", "Tohum", &tohum_metni(c.seed))?;
+    satir(ws, "tohum", "Başlangıç sayısı", &tohum_metni(c.seed))?;
     satir(ws, "p_a", P_A_AYAR, &c.p_a.value().to_string())?;
     satir(ws, "a", "Eşik (a)", &a_metni(result, "-"))?;
     satir(
@@ -688,6 +689,18 @@ fn parametreler_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(),
 /// Sonuç çalışma kitabını üretir: `Atama`, `Denge raporu`, `Parametreler`.
 /// Aynı sonuç aynı baytları verir; oluşturulma zamanı `created_at_unix_ms`'ten gelir.
 pub fn sonuc_yaz(result: &AllocationResult) -> Result<Vec<u8>, CoreError> {
+    // Yazılan dosya kritiktir: serde_json NaN/∞'yi sessizce `null` yazardı. Yalnızca hesaplanan/
+    // yazılan kısımlar denetlenir; ham girdi sayfası (`sayfa`) dışarıda kalır: hoşgörüyle
+    // okunan sonlu olmayan bir girdi hücresi (Missing sayılır, yazılmaz) sonucu bozmamalı.
+    let denetle = |r: Result<(), String>| r.map_err(|e| CoreError::IcHata(format!("sonuç: {e}")));
+    denetle(sonlu_denetle(&result.config))?;
+    denetle(sonlu_denetle(&result.kodlama))?;
+    denetle(sonlu_denetle(&result.plan))?;
+    denetle(sonlu_denetle(&result.kriter))?;
+    denetle(sonlu_denetle(&result.atama))?;
+    denetle(sonlu_denetle(&result.uyarilar))?;
+    denetle(sonlu_denetle(&result.veri_ozetleri))?;
+    denetle(sonlu_denetle(&result.rapor))?;
     let tarih = ExcelDateTime::from_timestamp(result.config.created_at_unix_ms.div_euclid(1000))
         .map_err(yazilamadi)?;
     let mut wb = Workbook::new();

@@ -291,3 +291,11 @@ pub fn tumu() -> Vec<Sen> {
     ekle("denge_haric", &b, c, false, true);
     v
 }
+
+/// Altın `cokme` senaryosu (A 29 / B 1: küçük tabaka çöker): donmuş girdi
+/// `testdata/altin/cokme-girdi.xlsx`; yapılandırma `tests/altin.rs` ile aynıdır.
+pub fn cokme() -> AllocationResult {
+    let b = testdata("altin/cokme-girdi.xlsx");
+    let c = yapilandirma(&b, "Sheet1", &[Id, Numeric, Stratum], 5, 5, 3);
+    atayici(&b, c).0
+}

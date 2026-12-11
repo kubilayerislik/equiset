@@ -8,8 +8,8 @@ use equiset_core::io::sonuc::{
     sonuc_yaz,
 };
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, AllocationResult, Allocator, ColumnSpec, OndalikAyirici,
-    Role, parse_sheet, tohum_coz, tohum_metni,
+    AcceptanceProb, AllocationConfig, AllocationResult, Allocator, Cell, ColumnSpec,
+    OndalikAyirici, Role, Uyari, parametreler_oku, parse_sheet, tohum_coz, tohum_metni,
 };
 use rust_xlsxwriter::Workbook;
 use std::io::Cursor;
@@ -113,6 +113,18 @@ fn deger(bayt: &[u8], anahtar: &str) -> String {
         }
     }
     panic!("anahtar yok: {anahtar}");
+}
+
+#[test]
+fn tohum_satiri_baslangic_sayisi() {
+    let bayt = sonuc_yaz(&kucuk(12345)).unwrap();
+    let satir = bloklar(&bayt)
+        .into_iter()
+        .flatten()
+        .find(|s| matches!(&s[0], Data::String(a) if a == "tohum"))
+        .expect("tohum satırı");
+    assert_eq!(metin(&satir[1]), "Başlangıç sayısı");
+    assert_eq!(metin(&satir[2]), tohum_metni(12345));
 }
 
 #[test]
@@ -508,4 +520,41 @@ fn cok_uzun_tabaka_etiketi_kisaltilir_json_tam_kalir() {
             .map(|t| t.etiket.clone())
             .collect::<Vec<_>>()
     );
+}
+
+/// Kullanılmayan sütunda sonlu olmayan girdi hücresi (`<v>1E+309</v>`; Excel sayı olarak
+/// saklayamaz): ayrıştırma `HATALI_HUCRE` uyarısı verir, hücre metne çevrilir (özgün metin
+/// calamine'den alınamadığından kanonik biçim `inf`), tüm atama tamamlanır, sonuç dosyası yazılır
+/// ve geri okunur; Atama sayfasında hücre metindir. Girdi sentetiktir: Kimlik, Yaş, Not.
+#[test]
+fn sonlu_olmayan_kullanilmayan_hucre_metin_olarak_yazilir() {
+    let bayt = oku("ozel/sonlu-olmayan-hucre.xlsx");
+    let p = parse_sheet(&bayt, "S", 1).unwrap();
+    assert!(
+        p.warnings.contains(&Uyari::HataliHucre {
+            sutun: "Not".into(),
+            satirlar: vec![4]
+        }),
+        "{:?}",
+        p.warnings
+    );
+    assert_eq!(p.rows[2].cells[2], Cell::String("inf".into()));
+
+    let c = yapilandirma(&bayt, "S", &[Id, Numeric, Unused], 5, 5, 1);
+    let mut a = Allocator::new(&bayt, c).unwrap();
+    loop {
+        if a.step(1000).unwrap().accepted {
+            break;
+        }
+    }
+    let r = a.finish().unwrap();
+    assert!(r.sayfa.warnings.contains(&Uyari::HataliHucre {
+        sutun: "Not".into(),
+        satirlar: vec![4]
+    }));
+    let sonuc = sonuc_yaz(&r).expect("sonuç yazılmalı");
+    parametreler_oku(&sonuc).expect("Parametreler okunmalı");
+    let atama = parse_sheet(&sonuc, SAYFA_ATAMA, 1).expect("Atama sayfası okunmalı");
+    let j = atama.headers.iter().position(|h| h == "Not").unwrap();
+    assert_eq!(atama.rows[2].cells[j], Cell::String("inf".into()));
 }

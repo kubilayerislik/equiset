@@ -576,6 +576,10 @@ fn temizle_ic(
             Ok(())
         };
         kontrol("smd", "smd", &mut satir.smd)?;
+        if satir.smd.is_none() {
+            // Temizlenen (ya da zaten eksik) SMD için işaret kalmaz: satır tutarlı olsun.
+            satir.smd_isareti = false;
+        }
         for (yol, ozet) in [("deney", &mut satir.deney), ("kontrol", &mut satir.kontrol)] {
             match ozet {
                 Ozet::Sayisal { ortalama, ss, .. } => {
@@ -645,10 +649,12 @@ mod tests {
     #[test]
     fn gevsek_modda_none_uyari() {
         let mut r = rapor(satir(Some(f64::NAN), Some(f64::INFINITY)));
+        r.satirlar[0].smd_isareti = true;
         let mut u = Vec::new();
         temizle_ic(&mut r, &mut u, false).unwrap();
         let s = &r.satirlar[0];
         assert_eq!(s.smd, None);
+        assert!(!s.smd_isareti, "smd temizlenince işaret de kalkmalı");
         assert_eq!(s.test.as_ref().unwrap().p, None);
         assert_eq!(s.test.as_ref().unwrap().istatistik, Some(0.5));
         assert_eq!(s.test.as_ref().unwrap().df, Some(8.0));

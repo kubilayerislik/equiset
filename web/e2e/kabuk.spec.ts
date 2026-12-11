@@ -1,4 +1,6 @@
 // Yeni kabuk: adım göstergesi, tema düğmesi (kalıcılık, sistem ayarı, depolama kapalıyken).
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test, expect, htmlYolu } from './yardimci';
 
 test('kabuk açılır: başlık, adım göstergesi ve adres', async ({ page }) => {
@@ -9,6 +11,21 @@ test('kabuk açılır: başlık, adım göstergesi ve adres', async ({ page }) =
   await expect(page).toHaveURL(/#adim-1$/);
   // Yeni kabuk 2a deneme ekranını göstermez.
   await expect(page.getByTestId('wasm-durum')).toHaveCount(0);
+});
+
+test('WASM gömülü baytlardan Worker içinde başlar: blob Worker açılır, dosya okunur, ağ isteği yok', async ({ page }) => {
+  const isci = page.waitForEvent('worker');
+  await page.goto(htmlYolu);
+  // Worker satır içi paketten (blob:) açılır; WASM baytları sayfaya gömülüdür ve Worker'a aktarılır
+  // (ayrı .wasm isteği yok: ağ yasağını fikstür sökülmede denetler).
+  expect((await isci).url()).toMatch(/^blob:/);
+  await page.getByTestId('dosya-girdi').setInputFiles(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'testdata', 'ornek-kucuk.xlsx'),
+  );
+  // Okuma Worker'daki WASM çekirdeğiyle yapılır: kart çekirdeğin sayımlarını gösterir.
+  await expect(page.getByTestId('dosya-karti')).toContainText('25 kişi');
+  await expect(page.getByTestId('dosya-karti')).toContainText('6 bilgi');
+  await expect(page.getByTestId('hata-kutusu')).toHaveCount(0);
 });
 
 test('tema düğmesi html[data-tema]yı değiştirir ve yenilemede korunur', async ({ page }) => {

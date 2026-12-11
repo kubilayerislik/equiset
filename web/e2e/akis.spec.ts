@@ -1,223 +1,407 @@
+// Beş ekranlı arayüzde uçtan uca akışlar: 2a deneme ekranının güvenceleri (iptal gecikmesi,
+// iptalden sonra aynı sonuç, bayt eşitliği, dosya hataları, Türkçe dosya adı) ve yeni akışlar
+// (geçmiş, hareketi azalt, yalnız klavyeyle tam akış). Ağ yasağı ve CSP denetimi fikstürde.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { test, expect, htmlYolu } from './yardimci';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
+const ORNEK_KUCUK = testdata('ornek-kucuk.xlsx');
 
-const KUCUK_BASLIKLAR = ['Kimlik', 'Yaş', 'Cinsiyet', 'Öğrenim düzeyi', 'İl', 'Şube'];
-const TURKCE_BASLIKLAR = [
-  'Kimlik',
-  'Yaş (yıl)',
-  'Öğrenim düzeyi',
-  'İlçe/İl',
-  'Çalışma şubesi',
-  'Ğ ı İ ş ç ö ü',
-];
+const IPTAL_BILDIRIMI = 'İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz.';
+const HUKUMLER = /^(● Gruplar dengeli|▲ Bir bilgide küçük fark var|▲ \d+ bilgide küçük fark var|● Gruplar oluşturuldu)$/;
+/** 2a'nın sabit saati: sonuç dosyası 2c'de yerel çekirdeğin çıktısıyla karşılaştırılabilir kalır. */
+const SABIT_SAAT = 1_700_000_000_000;
 
-async function hazirAc(page: import('@playwright/test').Page) {
-  await page.goto(htmlYolu + '#deneme');
-  await expect(page.getByTestId('wasm-durum')).toHaveText('WASM: hazır');
+type Dosya = string | { name: string; mimeType: string; buffer: Buffer };
+
+const sha256 = (yol: string) => createHash('sha256').update(readFileSync(yol)).digest('hex');
+const iki = (n: number) => String(n).padStart(2, '0');
+/** `ms` anının (test süreciyle aynı saat diliminde) yerel günü: YYYY-AA-GG. */
+function yerelGun(ms: number): string {
+  const t = new Date(ms);
+  return `${t.getFullYear()}-${iki(t.getMonth() + 1)}-${iki(t.getDate())}`;
 }
 
-test('küçük dosya okunur ve tablo gösterilir; atama için dosya gerekir', async ({ page }) => {
-  await hazirAc(page);
-  await expect(page.getByTestId('ornek-atama')).toBeDisabled();
-  await expect(page.getByTestId('p-a')).toHaveValue('0.01');
-  await expect(page.getByTestId('tohum')).toHaveValue('1');
-  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
-  await expect(page.getByTestId('sayfa-baslik')).toHaveText([
-    'Sayfa: Katılımcılar (26 satır × 6 sütun)',
-  ]);
-  await expect(page.getByTestId('tablo').locator('th')).toHaveText(KUCUK_BASLIKLAR);
-  await expect(page.getByTestId('tablo-baslik')).toHaveText('Sayfa: Katılımcılar');
-  await expect(page.getByTestId('ornek-atama')).toBeEnabled();
-});
+/** Dosyayı okur, Bilgiler'i olduğu gibi geçer ve Gruplar'da Devam etkin olana dek bekler. */
+async function gruplaraGec(page: Page, dosya: Dosya, okumaSuresi = 30_000) {
+  await page.goto(htmlYolu);
+  await page.getByTestId('dosya-girdi').setInputFiles(dosya);
+  await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: okumaSuresi });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await expect(page.getByTestId('devam')).toBeEnabled({ timeout: okumaSuresi });
+}
 
-test("küçük dosyada örnek atama sonuç xlsx'ini indirir", async ({ page }, info) => {
-  await hazirAc(page);
-  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
-  await expect(page.getByTestId('tablo')).toBeVisible();
-  const [dl] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByTestId('ornek-atama').click(),
-  ]);
-  expect(dl.suggestedFilename()).toBe('equiset-sonuc-ornek-kucuk.xlsx');
-  await expect(page.getByTestId('atama-durum')).toHaveText(/^Atama tamamlandı \(\d+ çekim\)$/);
-  await expect(page.getByTestId('ornek-atama')).toBeEnabled();
-  const yol = info.outputPath('sonuc.xlsx');
-  await dl.saveAs(yol);
-  await page.getByTestId('dosya-girdi').setInputFiles(yol);
-  await expect(page.getByTestId('sayfa-baslik')).toHaveText([
-    /^Sayfa: Atama /,
-    /^Sayfa: Denge raporu /,
-    /^Sayfa: Parametreler /,
-  ]);
-});
+/** Gruplar'dan atamayı başlatır ve Sonuç'u bekler. */
+async function olustur(page: Page, sure = 60_000) {
+  await expect(page.getByTestId('devam')).toBeEnabled({ timeout: sure });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-5$/, { timeout: sure });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(HUKUMLER);
+}
 
-test('aynı girdi aynı tohum aynı bayt (aynı sayfada iki koşu)', async ({ page }, info) => {
-  await hazirAc(page);
-  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
-  await expect(page.getByTestId('tablo')).toBeVisible();
-  // Yapılandırmadaki created_at_unix_ms Date.now()'dan gelir; saat sabitlenince iki koşu aynıdır.
-  await page.clock.setFixedTime(1_700_000_000_000);
-  const ozetler: string[] = [];
-  for (const no of [1, 2]) {
-    const [dl] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByTestId('ornek-atama').click(),
-    ]);
-    const yol = info.outputPath(`kosu-${no}.xlsx`);
-    await dl.saveAs(yol);
-    ozetler.push(createHash('sha256').update(readFileSync(yol)).digest('hex'));
-    await expect(page.getByTestId('atama-durum')).toHaveText(/^Atama tamamlandı/);
-  }
-  expect(ozetler[0]).toBe(ozetler[1]);
-});
+/** Sonuç'ta Excel'i indirir, kaydeder; indirme adı ve SHA-256 döner. */
+async function excelIndir(page: Page, info: TestInfo, ad: string, sure = 30_000) {
+  const indirme = page.waitForEvent('download', { timeout: sure });
+  await page.getByRole('button', { name: "Excel'i indir" }).click();
+  const d = await indirme;
+  const yol = info.outputPath(ad);
+  await d.saveAs(yol);
+  return { ad: d.suggestedFilename(), ozet: sha256(yol) };
+}
 
-test('uzun atama birkaç yüz ms içinde iptal edilir; yeniden koşu aynı sonucu verir', async ({ page }, info) => {
-  test.setTimeout(480_000);
-  const yol = process.env.EQUISET_IPTAL_YOL;
-  const tohum = process.env.EQUISET_IPTAL_TOHUM;
-  const cekim = process.env.EQUISET_IPTAL_CEKIM;
-  expect(yol && tohum && cekim, 'globalSetup iptal girdisini üretmeli').toBeTruthy();
-  await hazirAc(page);
-  // created_at_unix_ms Date.now()'dan gelir; sabit saat, sonucu 2c'de yerel koşuyla
-  // karşılaştırılabilir kılar.
-  await page.clock.setFixedTime(1_700_000_000_000);
-  await page.getByTestId('dosya-girdi').setInputFiles(yol!);
-  await expect(page.getByTestId('tablo')).toBeVisible({ timeout: 120_000 });
-  await page.getByTestId('p-a').selectOption('0.001');
-  await page.getByTestId('tohum').fill(tohum!);
-  await page.getByTestId('ornek-atama').click();
-  await expect(page.getByTestId('ornek-atama')).toBeDisabled();
-  await expect(page.getByTestId('ilerleme')).toHaveText(/^Çekim: [1-9]\d*$/, { timeout: 120_000 });
-  await expect(page.getByTestId('ornek-atama')).toBeDisabled();
-  const iptal = page.getByTestId('iptal');
-  await expect(iptal).toBeEnabled();
-  // Gecikme sayfanın içinde ölçülür: tıklama olayından durum metninin değiştiği ana kadar
-  // (kullanıcının yaşadığı süre). Dışarıdan `expect` yoklamasıyla ölçülmez: Firefox'ta
-  // Playwright'ın sayfaya yaptığı her yoklama ana iş parçacığını ~260 ms kilitler ve
-  // ölçümü bozar (faz2a tanı koşuları: yoklamasız 12–25 ms, yoklamayla 270–590 ms).
-  await page.evaluate(() => {
+/** Gelişmiş'te "Çok sıkı" hassasiyet ve verilen başlangıç sayısı. */
+async function gelismisAyarla(page: Page, tohum: string) {
+  await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Çok sıkı' }).click();
+  await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(tohum);
+}
+
+/**
+ * Oluşturuluyor'daki İptal'e basar ve gecikmeyi sayfanın içinde ölçer: tıklama olayından
+ * Gruplar'daki iptal bildiriminin göründüğü ana kadar (kullanıcının yaşadığı süre). Dışarıdan
+ * `expect` yoklamasıyla ölçülmez: Firefox'ta Playwright'ın sayfaya yaptığı her yoklama ana iş
+ * parçacığını ~260 ms kilitler ve ölçümü bozar (faz2a tanı koşuları: yoklamasız 12–25 ms,
+ * yoklamayla 270–590 ms). Ölçüm penceresinde sayfaya dokunulmaz; bekleme sınırdan uzundur.
+ */
+async function iptalEtVeOlc(page: Page, info: TestInfo, tur: string, sinirMs: number) {
+  await page.evaluate((bildirim) => {
     const w = window as unknown as { __iptalOlcum: { tik?: number; durum?: number } };
     w.__iptalOlcum = {};
     document.addEventListener(
       'click',
       (e) => {
-        if ((e.target as HTMLElement).closest('[data-testid="iptal"]')) w.__iptalOlcum.tik ??= performance.now();
+        const d = (e.target as HTMLElement).closest('button');
+        if (d?.textContent === 'İptal' && d.closest('[data-adim="4"]')) w.__iptalOlcum.tik ??= performance.now();
       },
       { capture: true },
     );
-    const hedef = document.querySelector('[data-testid="atama-durum"]')!;
     new MutationObserver(() => {
-      if (hedef.textContent === 'Atama iptal edildi') w.__iptalOlcum.durum ??= performance.now();
-    }).observe(hedef, { childList: true, characterData: true, subtree: true });
-  });
-  await iptal.click();
-  // Ölçüm penceresinde sayfaya dokunma (yoklama yok); sınır 500 ms, bekleme ondan uzun.
-  await new Promise((coz) => setTimeout(coz, 1_000));
-  await expect(page.getByTestId('atama-durum')).toHaveText('Atama iptal edildi', { timeout: 10_000 });
+      if (w.__iptalOlcum.durum !== undefined) return;
+      const ust = document.querySelector('[data-testid="ust-hatalar"]');
+      if (ust?.textContent?.includes(bildirim)) w.__iptalOlcum.durum = performance.now();
+    }).observe(document.body, { childList: true, characterData: true, subtree: true });
+  }, IPTAL_BILDIRIMI);
+  await page.getByRole('button', { name: 'İptal' }).click();
+  await new Promise((coz) => setTimeout(coz, sinirMs + 500));
+  await expect(page).toHaveURL(/#adim-3$/);
+  await expect(page.getByTestId('ust-hatalar')).toContainText(IPTAL_BILDIRIMI, { timeout: 10_000 });
+  await expect(page.getByTestId('ust-hatalar')).toContainText('IPTAL_EDILDI');
   const olcum = await page.evaluate(
     () => (window as unknown as { __iptalOlcum: { tik?: number; durum?: number } }).__iptalOlcum,
   );
   expect(olcum.tik, 'iptal tıklaması sayfada görülmeli').toBeDefined();
-  expect(olcum.durum, 'durum metni değişmeli').toBeDefined();
+  expect(olcum.durum, 'iptal bildirimi görünmeli').toBeDefined();
   const gecikme = olcum.durum! - olcum.tik!;
-  info.annotations.push({ type: 'iptal-gecikmesi-ms', description: gecikme.toFixed(1) });
-  console.log(`[${info.project.name}] iptal gecikmesi (sayfa içi): ${gecikme.toFixed(1)} ms`);
-  expect(gecikme).toBeLessThanOrEqual(500);
-  await expect(page.getByTestId('ilerleme')).toBeHidden();
-  await expect(page.getByTestId('ornek-atama')).toBeEnabled();
+  info.annotations.push({ type: `${tur}-iptal-gecikmesi-ms`, description: gecikme.toFixed(1) });
+  console.log(`[${info.project.name}] ${tur} aşamasında iptal gecikmesi (sayfa içi): ${gecikme.toFixed(1)} ms`);
+  expect(gecikme).toBeLessThanOrEqual(sinirMs);
+}
 
-  // İptalden sonra aynı girdi ve yapılandırma baştan çalışır ve yerel çekirdekle aynı
-  // çekimde (IPTAL_CEKIM) kabul edilir: iptal, Worker/WASM durumunda iz bırakmaz.
-  await expect(page.getByTestId('p-a')).toHaveValue('0.001');
-  await expect(page.getByTestId('tohum')).toHaveValue(tohum!);
-  const [dl] = await Promise.all([
-    page.waitForEvent('download', { timeout: 420_000 }),
-    page.getByTestId('ornek-atama').click(),
-  ]);
-  expect(dl.suggestedFilename()).toBe('equiset-sonuc-iptal-uzun.xlsx');
-  await expect(page.getByTestId('atama-durum')).toHaveText(`Atama tamamlandı (${cekim} çekim)`);
-  const sonuc = info.outputPath('iptal-sonrasi.xlsx');
-  await dl.saveAs(sonuc);
-  const ozet = createHash('sha256').update(readFileSync(sonuc)).digest('hex');
+function iptalGirdisi() {
+  const yol = process.env.EQUISET_IPTAL_YOL;
+  const tohum = process.env.EQUISET_IPTAL_TOHUM;
+  const cekim = process.env.EQUISET_IPTAL_CEKIM;
+  expect(yol && tohum && cekim, 'globalSetup iptal girdisini üretmeli').toBeTruthy();
+  return { yol: yol!, tohum: tohum!, cekim: Number(cekim) };
+}
+
+test('çekim aşamasında iptal ≤ 500 ms (sayfa içi); aynı ayarlarla yeniden koşu IPTAL_CEKIM çekiminde biter ve aynı SHA\'yı verir', async ({ page }, info) => {
+  test.setTimeout(600_000);
+  const { yol, tohum, cekim } = iptalGirdisi();
+  // created_at_unix_ms Date.now()'dan gelir; sabit saat iki koşuyu ve 2c karşılaştırmasını mümkün kılar.
+  await page.clock.setFixedTime(SABIT_SAAT);
+  await gruplaraGec(page, yol, 120_000);
+  await gelismisAyarla(page, tohum);
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-4$/);
+  await expect(page.getByTestId('asama')).toHaveText('Dengeli gruplar oluşturuluyor…', { timeout: 120_000 });
+  await page.locator('summary', { hasText: 'Ayrıntılar' }).click();
+  await expect(page.getByTestId('ayrintilar')).toHaveText(/^[1-9][\d.]* deneme yapıldı/, { timeout: 60_000 });
+
+  await iptalEtVeOlc(page, info, 'çekim', 500);
+
+  // İptalden sonra aynı ayarlar korunur ve atama baştan çalışır; yerel çekirdekle aynı çekimde
+  // (IPTAL_CEKIM) kabul edilir: iptal, Worker/WASM durumunda iz bırakmaz.
+  await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+  await expect(
+    page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Çok sıkı' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('textbox', { name: 'Başlangıç sayısı' })).toHaveValue(tohum);
+  const teknik = page.getByTestId('teknik-ozet');
+  const cekimMetni = `${cekim.toLocaleString('tr-TR')} çekim`;
+  await olustur(page, 420_000);
+  await expect(teknik).toContainText(cekimMetni);
+  await expect(teknik).toContainText(`başlangıç sayısı ${tohum}`);
+  const ilk = await excelIndir(page, info, 'iptal-sonrasi.xlsx');
+  expect(ilk.ad).toBe(`equiset-sonuc-iptal-uzun-${yerelGun(SABIT_SAAT)}.xlsx`);
+
+  // Kesintisiz ikinci koşu (aynı sayfa, aynı ayarlar) bayt bayt aynı dosyayı verir.
+  await page.getByRole('button', { name: 'Ayarlara dön' }).click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await olustur(page, 420_000);
+  await expect(teknik).toContainText(cekimMetni);
+  const ikinci = await excelIndir(page, info, 'kesintisiz.xlsx');
+  expect(ikinci.ozet).toBe(ilk.ozet);
   // 2c bu özeti yerel çekirdeğin aynı yapılandırmayla ürettiği dosyayla karşılaştıracak.
-  info.annotations.push({ type: 'iptal-sonrasi-sha256', description: ozet });
-  console.log(`[${info.project.name}] iptal sonrası sonuç SHA-256: ${ozet}`);
+  info.annotations.push({ type: 'iptal-sonrasi-sha256', description: ilk.ozet });
+  console.log(`[${info.project.name}] iptal sonrası sonuç SHA-256: ${ilk.ozet}`);
 });
 
-test('Excel olmayan dosya OKUNAMADI, ardından geçerli dosya çalışır', async ({ page }) => {
-  await hazirAc(page);
+test('kurulum aşamasında iptal ≤ 1 sn içinde Gruplar\'a döner; ardından küçük dosyayla atama tamamlanır', async ({ page }, info) => {
+  test.setTimeout(300_000);
+  const { yol, tohum } = iptalGirdisi();
+  await gruplaraGec(page, yol, 120_000);
+  await gelismisAyarla(page, tohum);
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-4$/);
+  await expect(page.getByTestId('asama')).toHaveText('Dosya hazırlanıyor…');
+
+  await iptalEtVeOlc(page, info, 'kurulum', 1_000);
+
+  // Kurulumda iptal Worker'ı yeniden açar: yeni Worker'da küçük dosya okunur ve atanır.
+  await page.getByRole('button', { name: 'Geri' }).click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await page.getByRole('button', { name: 'Geri' }).click();
+  await expect(page).toHaveURL(/#adim-1$/);
+  await page.getByTestId('dosya-girdi').setInputFiles(ORNEK_KUCUK);
+  await expect(page.getByTestId('dosya-karti')).toContainText('ornek-kucuk.xlsx', { timeout: 30_000 });
+  await expect(page.getByTestId('dosya-karti')).toContainText('25 kişi');
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await olustur(page);
+  await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 12 kişi · Kontrol 12 kişi · gruba alınmayan 1');
+});
+
+test('aynı girdi ve aynı başlangıç sayısı: aynı sayfada iki koşu bayt bayt aynı xlsx', async ({ page }, info) => {
+  await page.clock.setFixedTime(SABIT_SAAT);
+  await gruplaraGec(page, ORNEK_KUCUK);
+  await olustur(page);
+  const ilk = await excelIndir(page, info, 'kosu-1.xlsx');
+  await page.getByRole('button', { name: 'Ayarlara dön' }).click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await olustur(page);
+  const ikinci = await excelIndir(page, info, 'kosu-2.xlsx');
+  expect(ikinci.ad).toBe(ilk.ad);
+  expect(ikinci.ozet).toBe(ilk.ozet);
+});
+
+test('dosya hataları: OKUNAMADI ve BOS_DOSYA sonrasında geçerli dosya okunur; ilk sayfası boş dosyada veri sayfası seçilir', async ({ page }) => {
+  await page.goto(htmlYolu);
+  const hata = page.getByTestId('dosya-hatasi');
   await page.getByTestId('dosya-girdi').setInputFiles({
     name: 'not.xlsx',
     mimeType: 'application/octet-stream',
     buffer: Buffer.from('bu bir excel dosyası değil'),
   });
-  await expect(page.getByTestId('hata-alani')).toContainText('OKUNAMADI');
-  await expect(page.getByTestId('hata-alani')).toContainText('Dosya okunamadı');
-  // Ayrıntı Rust'ın "dosya okunamadı: " önekini yinelememeli.
-  await expect(page.getByTestId('hata-alani')).not.toContainText('dosya okunamadı:');
-  await expect(page.getByTestId('ornek-atama')).toBeDisabled();
-  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
-  await expect(page.getByTestId('hata-alani')).toBeHidden();
-  await expect(page.getByTestId('tablo')).toBeVisible();
-});
+  await expect(hata).toContainText('Dosya okunamadı.');
+  await expect(hata.locator('code')).toHaveText('OKUNAMADI');
+  // Teknik ayrıntı Rust'ın "dosya okunamadı: " önekini yinelemez.
+  await expect(hata).not.toContainText('dosya okunamadı:');
+  await expect(page.getByTestId('devam')).toBeDisabled();
 
-test('sıfır baytlık dosya BOS_DOSYA', async ({ page }) => {
-  await hazirAc(page);
   await page.getByTestId('dosya-girdi').setInputFiles({
     name: 'bos.xlsx',
     mimeType: 'application/octet-stream',
     buffer: Buffer.alloc(0),
   });
-  await expect(page.getByTestId('hata-alani')).toContainText('BOS_DOSYA');
-});
+  await expect(hata.locator('code')).toHaveText('BOS_DOSYA');
+  await expect(page.getByTestId('devam')).toBeDisabled();
 
-test('ilk sayfası boş dosya iki sayfayı gösterir ve tabloyu ilk veri sayfasından kurar', async ({ page }) => {
-  await hazirAc(page);
   await page.getByTestId('dosya-girdi').setInputFiles(testdata('cok-sayfali.xlsx'));
-  await expect(page.getByTestId('sayfa-baslik')).toHaveText([
-    'Sayfa: Boş (0 satır × 0 sütun)',
-    /^Sayfa: Veri /,
-  ]);
-  // Tablo önizlemesi olan ilk sayfayı gösterir ve adını açıkça yazar.
-  await expect(page.getByTestId('tablo-baslik')).toHaveText('Sayfa: Veri');
-  await expect(page.getByTestId('ornek-atama')).toBeEnabled();
+  const kart = page.getByTestId('dosya-karti');
+  await expect(kart).toContainText('Sayfa: Veri');
+  await expect(hata).toHaveCount(0);
+
+  // İkinci dosya ilkinin yerini alır ve atama tamamlanır.
+  await page.getByTestId('dosya-girdi').setInputFiles(ORNEK_KUCUK);
+  await expect(kart).toContainText('ornek-kucuk.xlsx');
+  await expect(kart).toContainText('25 kişi');
+  await page.getByTestId('devam').click();
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await olustur(page);
 });
 
-test('Türkçe ve boşluklu dosya adı indirme adında korunur', async ({ page }, info) => {
-  await hazirAc(page);
-  await page.getByTestId('dosya-girdi').setInputFiles({
+test('Türkçe ve boşluklu dosya adı indirme adında temizleme kuralıyla korunur', async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 11, 12, 0, 0));
+  await gruplaraGec(page, {
     name: 'Öğrenci listesi ş.xlsx',
     mimeType: 'application/octet-stream',
-    buffer: readFileSync(testdata('ornek-kucuk.xlsx')),
+    buffer: readFileSync(ORNEK_KUCUK),
   });
-  await expect(page.getByTestId('tablo')).toBeVisible();
-  const [dl] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByTestId('ornek-atama').click(),
-  ]);
-  const beklenen = 'equiset-sonuc-Öğrenci listesi ş.xlsx';
-  const alinan = dl.suggestedFilename();
+  await olustur(page);
+  const { ad } = await excelIndir(page, info, 'turkce.xlsx');
+  const beklenen = 'equiset-sonuc-Öğrenci listesi ş-2026-12-11.xlsx';
   if (info.project.name === 'webkit') {
     // WebKit: macOS adı NFD yapar, WebKitGTK/Linux boşlukları '_' yapar; iki yanı da
-    // normalleştiririz, Türkçe karakterler yine birebir denetlenir. Uygulama adı unit testte sabit.
+    // normalleştiririz, Türkçe karakterler yine birebir denetlenir. Uygulama adı birim testte sabit.
     const norm = (t: string) => t.normalize('NFC').replaceAll(' ', '_');
-    expect(norm(alinan)).toBe(norm(beklenen));
+    expect(norm(ad)).toBe(norm(beklenen));
   } else {
-    expect(alinan).toBe(beklenen);
+    expect(ad).toBe(beklenen);
   }
 });
 
-test('ikinci dosya ilk dosyanın tablosunu değiştirir', async ({ page }) => {
-  await hazirAc(page);
-  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
-  await expect(page.getByTestId('tablo').locator('th')).toHaveText(KUCUK_BASLIKLAR);
-  await page.getByTestId('dosya-girdi').setInputFiles(testdata('turkce-basliklar.xlsx'));
-  await expect(page.getByTestId('tablo').locator('th')).toHaveText(TURKCE_BASLIKLAR);
-  await expect(page.getByTestId('tablo')).toHaveCount(1);
+test('geçmiş: 1→2→3→5; "Ayarlara dön" sonra ekrandaki Geri → 2; tarayıcı geri/ileri; adresle #adim-5 → izin verilen en ileri adım', async ({ page }) => {
+  // Henüz dosya yokken adresle #adim-5 → Dosya.
+  await page.goto(htmlYolu + '#adim-5');
+  await expect(page).toHaveURL(/#adim-1$/);
+  await expect(page.getByTestId('adim-gostergesi')).toContainText('Adım 1 / 5');
+
+  await page.getByTestId('dosya-girdi').setInputFiles(ORNEK_KUCUK);
+  await expect(page.getByTestId('dosya-karti')).toBeVisible();
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await olustur(page);
+  await page.getByRole('button', { name: 'Ayarlara dön' }).click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await page.getByRole('button', { name: 'Geri' }).click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await expect(page.getByTestId('adim-gostergesi')).toContainText('Adım 2 / 5');
+
+  // Tarayıcı geri/ileri: geçmiş 1, 2, 3, 5 (Oluşturuluyor yer değiştirdi).
+  await page.goBack();
+  await expect(page).toHaveURL(/#adim-1$/);
+  for (const n of [2, 3, 5]) {
+    await page.goForward();
+    await expect(page).toHaveURL(new RegExp(`#adim-${n}$`));
+    await expect(page.getByTestId('adim-gostergesi')).toContainText(`Adım ${n} / 5`);
+  }
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(HUKUMLER);
+  await page.goBack();
+  await expect(page).toHaveURL(/#adim-3$/);
+
+  // Sonuç varken adresle #adim-5 açılır; Oluşturuluyor (#adim-4) iş sürmezken en ileri adıma yönlenir.
+  await page.evaluate(() => {
+    location.hash = '#adim-5';
+  });
+  await expect(page).toHaveURL(/#adim-5$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(HUKUMLER);
+  await page.evaluate(() => {
+    location.hash = '#adim-4';
+  });
+  await expect(page).toHaveURL(/#adim-5$/);
+  await expect(page.getByTestId('adim-gostergesi')).toContainText('Adım 5 / 5');
+
+  // Sonuç yokken adresle #adim-5 → Gruplar (izin verilen en ileri adım).
+  await page.goto('about:blank');
+  await gruplaraGec(page, ORNEK_KUCUK);
+  await page.evaluate(() => {
+    location.hash = '#adim-5';
+  });
+  await expect(page).toHaveURL(/#adim-3$/);
+  await expect(page.getByTestId('adim-gostergesi')).toContainText('Adım 3 / 5');
+});
+
+test.describe('hareketi azalt', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('beş adımda geçiş sınıfı ve animasyon yok; anahtar ve dönen gösterge durağan', async ({ page }) => {
+    test.setTimeout(180_000);
+    const { yol, tohum } = iptalGirdisi();
+    const animasyonlar = () => page.evaluate(() => document.getAnimations().length);
+    await page.goto(htmlYolu);
+    // Ekran kökünün aldığı bütün sınıflar kaydedilir.
+    await page.evaluate(() => {
+      const w = window as unknown as { __ekranSiniflari: string[] };
+      w.__ekranSiniflari = [];
+      new MutationObserver(() => {
+        const ekran = document.querySelector('[data-testid="ekran"]');
+        if (ekran) w.__ekranSiniflari.push(ekran.className);
+      }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    });
+    const siniflar = () =>
+      page.evaluate(() => (window as unknown as { __ekranSiniflari: string[] }).__ekranSiniflari.join(' | '));
+
+    await page.getByTestId('dosya-girdi').setInputFiles(ORNEK_KUCUK);
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-2$/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    const yas = page.getByRole('switch', { name: 'Yaş dengelensin' });
+    await yas.click();
+    await expect(yas).toHaveAttribute('aria-checked', 'false');
+    expect(await animasyonlar()).toBe(0);
+    await yas.click();
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-3$/);
+    await olustur(page);
+    expect(await animasyonlar()).toBe(0);
+    expect(await siniflar()).not.toContain('ekran-gecis');
+
+    // Oluşturuluyor: uzun girdinin kurulum aşamasında dönen gösterge durağandır.
+    await page.goto('about:blank');
+    await gruplaraGec(page, yol, 120_000);
+    await gelismisAyarla(page, tohum);
+    await page.getByTestId('devam').click();
+    await expect(page.getByTestId('asama')).toHaveText('Dosya hazırlanıyor…');
+    const gosterge = page.getByTestId('donen-gosterge');
+    expect(await gosterge.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+    expect(await animasyonlar()).toBe(0);
+    await page.getByRole('button', { name: 'İptal' }).click();
+    await expect(page).toHaveURL(/#adim-3$/);
+  });
+});
+
+/**
+ * Yalnız Tab'a basarak `hedef`e odaklanır (en çok `enCok` kez). macOS'ta WebKit (Safari
+ * varsayılanı) Tab ile yalnız metin alanlarını gezer; düğmeler dahil tam gezinti Option+Tab'dır.
+ */
+async function tablaOdaklan(page: Page, info: TestInfo, hedef: Locator, enCok = 120) {
+  const tus = info.project.name === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+  await expect(hedef).toBeVisible();
+  for (let i = 0; i < enCok; i++) {
+    await page.keyboard.press(tus);
+    if (await hedef.evaluate((el) => el === document.activeElement)) return;
+  }
+  throw new Error(`Tab ile odaklanılamadı: ${hedef}`);
+}
+
+test('klavyeyle tam akış: yalnız Tab, Enter ve Boşluk ile 1→5 ve indirme', async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 11, 12, 0, 0));
+  await page.goto(htmlYolu);
+  // Dosya: bırakma alanında Enter dosya seçme penceresini açar.
+  await tablaOdaklan(page, info, page.getByTestId('birakma-alani'));
+  const [secici] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
+  await secici.setFiles(ORNEK_KUCUK);
+  await expect(page.getByTestId('dosya-karti')).toContainText('25 kişi');
+  await tablaOdaklan(page, info, page.getByTestId('devam'));
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#adim-2$/);
+
+  // Bilgiler: bir anahtar Boşluk'la kapatılıp açılır.
+  const yas = page.getByRole('switch', { name: 'Yaş dengelensin' });
+  await tablaOdaklan(page, info, yas);
+  await page.keyboard.press('Space');
+  await expect(yas).toHaveAttribute('aria-checked', 'false');
+  await page.keyboard.press('Space');
+  await expect(yas).toHaveAttribute('aria-checked', 'true');
+  await tablaOdaklan(page, info, page.getByTestId('devam'));
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#adim-3$/);
+
+  // Gruplar: Boşluk ile Grupları oluştur.
+  await expect(page.getByTestId('devam')).toBeEnabled();
+  await tablaOdaklan(page, info, page.getByTestId('devam'));
+  await page.keyboard.press('Space');
+  await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(HUKUMLER);
+
+  // Sonuç: Enter ile indirme.
+  await tablaOdaklan(page, info, page.getByRole('button', { name: "Excel'i indir" }));
+  const [d] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+  expect(d.suggestedFilename()).toBe('equiset-sonuc-ornek-kucuk-2026-12-11.xlsx');
+  await d.saveAs(info.outputPath('klavye.xlsx'));
+  await expect(page.getByText('İndirildi.')).toBeVisible();
 });

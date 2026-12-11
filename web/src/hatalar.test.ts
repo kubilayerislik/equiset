@@ -110,13 +110,15 @@ test('HUCRE_COK_UZUN satır numarasını ayrıntıdan alır; yoksa genel metin',
   const g = hataGosterimi('HUCRE_COK_UZUN', 'satır: 12, sütun: C, uzunluk: 40000');
   assert.match(g.metin, /^12\. satırın C sütunundaki hücre /);
   assert.match(hataGosterimi('HUCRE_COK_UZUN', 'satır: 7').metin, /^7\. satırdaki bir hücre /);
-  assert.equal(g.teknik, 'satır: 12, sütun: C, uzunluk: 40000');
+  assert.equal(g.teknik, null, 'cümleye çevrilen ayrıntı ayrıca gösterilmez');
   assert.equal(hataGosterimi('HUCRE_COK_UZUN', '').metin, HATA_METINLERI.HUCRE_COK_UZUN);
 });
 
 test('ONDALIK_AYIRICI_CELISKI sütun adını gösterir (adda “;” olsa da)', () => {
   const g = hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'sütun: Maaş; Ek; nokta örnekleri: 12.5; virgül örnekleri: 3,5');
   assert.match(g.metin, /^“Maaş; Ek” sütununda /);
+  assert.equal(g.teknik, null);
+  assert.equal(hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'bozuk').teknik, 'bozuk');
   assert.equal(hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'bozuk').metin, HATA_METINLERI.ONDALIK_AYIRICI_CELISKI);
 });
 
@@ -148,4 +150,60 @@ test('uzun satır listeleri kısaltılır', () => {
   assert.ok(m.includes('2, 3, 4'), m);
   assert.ok(!m.includes('31'), m);
   assert.ok(m.includes('20 satır daha'), m);
+});
+
+test('ONDALIK_AYIRICI_BELIRSIZ sütun adını gösterir; biçim tutmazsa genel metin', () => {
+  const g = hataGosterimi('ONDALIK_AYIRICI_BELIRSIZ', 'sütun: Maaş; örnekler: 12.500, 9.800');
+  assert.equal(
+    g.metin,
+    '“Maaş” sütunundaki sayıların nasıl okunacağı belirsiz; Bilgiler ekranında bu sütun için bir seçim yapın.',
+  );
+  assert.equal(g.teknik, null);
+  assert.equal(hataGosterimi('ONDALIK_AYIRICI_BELIRSIZ', 'x').metin, HATA_METINLERI.ONDALIK_AYIRICI_BELIRSIZ);
+});
+
+test('grup sayıları cümleye çevrilince teknik null; AZAMI_CEKIM_ASILDI ayrıntısı hiç gösterilmez', () => {
+  assert.equal(hataGosterimi('GRUP_COK_KUCUK', 'n_t: 1, n_c: 5').teknik, null);
+  assert.equal(hataGosterimi('GRUP_BUYUKLUGU_ASIMI', 'n_t: 30, n_c: 25, n: 50').teknik, null);
+  const a = hataGosterimi('AZAMI_CEKIM_ASILDI', 'çekim: 1000000, r: 3, K: 4, N: 200');
+  assert.equal(a.teknik, null);
+  assert.equal(a.metin, HATA_METINLERI.AZAMI_CEKIM_ASILDI);
+  // Biçimlenmemiş kodlar ayrıntıyı korur.
+  assert.equal(hataGosterimi('OKUNAMADI', 'zip hatası').teknik, 'zip hatası');
+});
+
+test('tasarımda sabitlenen metinler birebir', () => {
+  assert.equal(HATA_METINLERI.IPTAL_EDILDI, 'İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz.');
+  assert.equal(
+    uyariMetni({ kod: 'TABAKALAMA_KAPALI' }),
+    'Seçeneklerde gruplara bölünecek kadar kişi yok; bu bilgi diğer bilgilerle birlikte dengelendi.',
+  );
+  assert.equal(
+    uyariMetni({ kod: 'OLCUT_YOK' }),
+    'Dengelenecek ek bilgi kalmadı; gruplar ek denge araması yapılmadan oluşturuldu.',
+  );
+  assert.ok(!uyariMetni({ kod: 'OLCUT_YOK' }).includes('rastgele'));
+});
+
+test('düzeltilen uyarı metinleri', () => {
+  assert.equal(
+    uyariMetni({ kod: 'BIRLESIK_HUCRE', bolge_sayisi: 2 }),
+    'Tabloda 2 birleştirilmiş hücre bölgesi var; her bölgedeki değer bölgenin bütün hücrelerine yazılmış sayıldı. Doğru olup olmadığını denetleyin.',
+  );
+  assert.equal(
+    uyariMetni({ kod: 'TABAKA_BIRLESTIRILDI', ozgun: ['Kars', 'Muş'], hedef: 'Diğer' }),
+    '“Kars” ve “Muş” seçeneklerinde az kişi olduğu için bunlar “Diğer” adıyla birlikte eşit dağıtıldı.',
+  );
+  assert.equal(
+    uyariMetni({ kod: 'TABAKA_BIRLESTIRILDI', ozgun: ['Kars', 'Muş', 'Van'], hedef: 'Diğer' }),
+    '“Kars”, “Muş” ve “Van” seçeneklerinde az kişi olduğu için bunlar “Diğer” adıyla birlikte eşit dağıtıldı.',
+  );
+  assert.equal(
+    uyariMetni({ kod: 'TABAKA_BIRLESTIRILDI', ozgun: ['Kars'], hedef: 'Diğer' }),
+    '“Kars” seçeneğinde az kişi olduğu için bu seçenek “Diğer” adıyla birlikte eşit dağıtıldı.',
+  );
+  assert.equal(
+    uyariMetni({ kod: 'RANK_DUSUK', k_etkin_denge: 5, r_denge: 4 }),
+    'Seçtiğiniz bilgilerden bazıları birbirinden türetilebiliyor (aynı şeyi ölçüyor); bunlar dengede tek bilgi gibi ele alındı.',
+  );
 });

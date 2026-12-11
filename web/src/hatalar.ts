@@ -49,7 +49,7 @@ export const HATA_METINLERI: Record<HataKodu | WebKodu, string> = {
   ISTEMCI_KAPALI: 'Hesap motoru kapalı. Sayfayı yenileyin.',
   ILETI_GONDERILEMEDI: 'Dosya hesap motoruna gönderilemedi. Dosyayı yeniden seçin.',
   IS_SURUYOR: 'Gruplar zaten oluşturuluyor. Bitmesini bekleyin ya da iptal edin.',
-  IPTAL_EDILDI: 'İşlem iptal edildi. İsterseniz yeniden başlatabilirsiniz.',
+  IPTAL_EDILDI: 'İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz.',
   ANALIZ_YOK: 'Dosyanın bilgileri hesap motorunda bulunamadı. Dosyayı yeniden seçin.',
   WASM_BASLATILAMADI:
     'Hesaplama modülü bu tarayıcıda başlatılamadı. Tarayıcınızı güncelleyip sayfayı yeniden açın.',
@@ -75,6 +75,12 @@ function ozelMetin(kod: string, ayrinti: string): string | undefined {
       if (!m) return undefined;
       return `“${m[1]}” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor. Sayıları tek biçimde yazıp dosyayı yeniden seçin.`;
     }
+    case 'ONDALIK_AYIRICI_BELIRSIZ': {
+      // "sütun: <ad>; örnekler: ..." (ad ";" içerebilir: açgözlü eşleşme)
+      const m = /^sütun: (.*); örnekler: /.exec(ayrinti);
+      if (!m) return undefined;
+      return `“${m[1]}” sütunundaki sayıların nasıl okunacağı belirsiz; Bilgiler ekranında bu sütun için bir seçim yapın.`;
+    }
     case 'GRUP_COK_KUCUK': {
       const m = /n_t: (\d+), n_c: (\d+)/.exec(ayrinti);
       if (!m) return undefined;
@@ -93,14 +99,20 @@ function ozelMetin(kod: string, ayrinti: string): string | undefined {
 
 export type HataGosterimi = { metin: string; kod: string; teknik: string | null };
 
+/** Ayrıntısı ekranda gösterilmeyen kodlar (ör. `AZAMI_CEKIM_ASILDI`: r/K/N istatistik simgeleri taşır). */
+const TEKNIGI_GIZLI: ReadonlySet<string> = new Set(['AZAMI_CEKIM_ASILDI']);
+
 /**
  * Yerleşim B için hata gösterimi: Türkçe cümle, gri kod ve (varsa) gri "Ayrıntı" olarak
  * gösterilecek ham teknik ayrıntı (ör. `SABLON_OKUNAMADI`'nın İngilizce serde iletisi).
  */
 export function hataGosterimi(kod: string, ayrinti: string): HataGosterimi {
   const metinler: Record<string, string> = HATA_METINLERI;
-  const metin = ozelMetin(kod, ayrinti) ?? metinler[kod] ?? HATA_METINLERI.BILINMEYEN;
-  return { metin, kod, teknik: ayrinti ? ayrinti : null };
+  const ozel = ozelMetin(kod, ayrinti);
+  const metin = ozel ?? metinler[kod] ?? HATA_METINLERI.BILINMEYEN;
+  // Özel biçim ayrıntıyı zaten cümleye çevirdiyse ayrıca gösterilmez.
+  const teknik = ozel !== undefined || TEKNIGI_GIZLI.has(kod) || !ayrinti ? null : ayrinti;
+  return { metin, kod, teknik };
 }
 
 const tirnak = (s: string) => `“${s}”`;
@@ -110,6 +122,12 @@ function satirListesi(satirlar: number[], sinir = 10): string {
   const ilk = satirlar.slice(0, sinir).join(', ');
   const kalan = satirlar.length - sinir;
   return kalan > 0 ? `${ilk} ve ${sayi(kalan)} satır daha` : ilk;
+}
+
+/** "“a”, “b” ve “c”" */
+function veListesi(ogeler: string[]): string {
+  const t = ogeler.map(tirnak);
+  return t.length <= 1 ? (t[0] ?? '') : `${t.slice(0, -1).join(', ')} ve ${t[t.length - 1]}`;
 }
 
 function liste(ogeler: string[], sinir = 10): string {
@@ -136,7 +154,7 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
   NADIR_DUZEY: (u) =>
     `${tirnak(u.sutun)} sütununda çok az kişide görülen seçenekler var: ${liste(u.duzeyler)}. Bunları birleştirmeyi düşünün.`,
   BIRLESIK_HUCRE: (u) =>
-    `Tabloda ${sayi(u.bolge_sayisi)} birleştirilmiş hücre bölgesi var; her bölgede yalnızca sol üst hücredeki değer okundu, diğerleri boş sayıldı.`,
+    `Tabloda ${sayi(u.bolge_sayisi)} birleştirilmiş hücre bölgesi var; her bölgedeki değer bölgenin bütün hücrelerine yazılmış sayıldı. Doğru olup olmadığını denetleyin.`,
   HATALI_HUCRE: (u) =>
     `${tirnak(u.sutun)} sütununda Excel hata değeri içeren hücreler eksik sayıldı (satır ${satirListesi(u.satirlar)}).`,
   BOS_SATIR: (u) => `${sayi(u.sayi)} boş satır atlandı.`,
@@ -150,12 +168,14 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
       ? `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için ${tirnak(adlar[0])} ya da ${tirnak(adlar[1])} grubuna alınmadı.`
       : `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için gruplara alınmadı.`,
   TABAKA_BIRLESTIRILDI: (u) =>
-    `${liste(u.ozgun)} az kişi içerdiği için ${tirnak(u.hedef)} ile birlikte dağıtıldı.`,
+    u.ozgun.length === 1
+      ? `${veListesi(u.ozgun)} seçeneğinde az kişi olduğu için bu seçenek ${tirnak(u.hedef)} adıyla birlikte eşit dağıtıldı.`
+      : `${veListesi(u.ozgun)} seçeneklerinde az kişi olduğu için bunlar ${tirnak(u.hedef)} adıyla birlikte eşit dağıtıldı.`,
   TABAKALAMA_KAPALI: () =>
-    '“Her seçeneği gruplara birebir eşit dağıt” uygulanamadı: seçenekler birleştirildikten sonra tek bir küme kaldı. Gruplar bu ayar olmadan oluşturuldu.',
-  OLCUT_YOK: () => 'Dengelenecek kullanılabilir bir bilgi kalmadı; gruplar yalnızca rastgele oluşturuldu.',
+    'Seçeneklerde gruplara bölünecek kadar kişi yok; bu bilgi diğer bilgilerle birlikte dengelendi.',
+  OLCUT_YOK: () => 'Dengelenecek ek bilgi kalmadı; gruplar ek denge araması yapılmadan oluşturuldu.',
   RANK_DUSUK: () =>
-    'Dengelenen bilgilerin bazıları birbirinden çıkarılabiliyor (ör. aynı bilgi iki sütunda); bu bilgiler tek bilgi gibi dengelendi.',
+    'Seçtiğiniz bilgilerden bazıları birbirinden türetilebiliyor (aynı şeyi ölçüyor); bunlar dengede tek bilgi gibi ele alındı.',
   SONLU_OLMAYAN_ISTATISTIK: (u) => `${tirnak(u.degisken)} için bir istatistik hesaplanamadı ve “—” gösterildi.`,
   KULLANILMAYAN_SUTUN_UYARILARI: (u) =>
     `Kullanılmayan ${sayi(u.sutun_sayisi)} sütunda ${sayi(u.uyari_sayisi)} okuma uyarısı var.`,

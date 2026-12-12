@@ -26,3 +26,8 @@ equiset-core = { path = ".", features = ["test-helpers"] }
 equiset-testdata-gen = { path = "../testdata-gen" }
 proptest.workspace = true
 statrs.workspace = true
+
+# Örneğin testleri `cargo test --workspace` ile de koşsun (tarayıcı = yerel bayt eşitliği aracı).
+[[example]]
+name = "yeniden_uret"
+test = true

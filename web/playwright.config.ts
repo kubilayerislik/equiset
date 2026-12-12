@@ -9,7 +9,7 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  reporter: [['list']],
+  reporter: [['list'], ['json', { outputFile: './test-results/olcumler/e2e-rapor.json' }]],
   use: {
     trace: 'retain-on-failure',
     acceptDownloads: true,

@@ -81,6 +81,8 @@ for p in $E2E_PROJECTS; do
   proje_bayraklari+=("--project=$p")
 done
 pnpm test:e2e "${proje_bayraklari[@]}"
+# shellcheck disable=SC2086
+node scripts/olcum-ozeti.mjs --denetle $E2E_PROJECTS
 
 echo
 echo "Tüm adımlar geçti."

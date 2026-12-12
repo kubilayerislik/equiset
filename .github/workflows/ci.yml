@@ -72,6 +72,10 @@ jobs:
           EQUISET_CI_ISTATISTIK_AYRI: '1'
         run: pnpm ci:yerel
 
+      # Betik de yerelde denetler; burada üç motor zorunlu olarak yeniden doğrulanır.
+      - name: e2e test sayısı koruması
+        run: node scripts/olcum-ozeti.mjs --denetle chromium firefox webkit
+
       - name: Ölçüm özeti
         if: always()
         run: node scripts/olcum-ozeti.mjs

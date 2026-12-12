@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { butceDurumu, ozetMarkdown } from './olcum-ozeti.mjs';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { butceDurumu, e2eSayilari, ozetMarkdown, testSayisiDenetle } from './olcum-ozeti.mjs';
 
 const MiB = 1024 * 1024;
 const boyut = (bayt) => ({ dosya: 'equiset-v0.1.0.html', bayt, mib: bayt / MiB, uyari_mib: 4, sinir_mib: 5 });
@@ -81,4 +84,49 @@ test('ozetMarkdown: kontrast verisi yoksa her motor için "—"', () => {
   const md = ozetMarkdown({});
   for (const m of ['chromium', 'firefox', 'webkit']) assert.match(md, new RegExp(`\\| ${m} \\| — \\| — \\| — \\|`));
   assert.match(ozetMarkdown({ kontrast: { chromium: { motor: 'chromium' } } }), /\| chromium \| — \| — \| — \|/);
+});
+
+const rapor = {
+  suites: [
+    {
+      title: 'a.spec.ts',
+      specs: [
+        { tests: [{ projectName: 'chromium', status: 'expected' }, { projectName: 'webkit', status: 'expected' }] },
+        { tests: [{ projectName: 'chromium', status: 'unexpected' }, { projectName: 'webkit', status: 'skipped' }] },
+      ],
+      suites: [{ title: 'ic', specs: [{ tests: [{ projectName: 'chromium', status: 'flaky' }] }] }],
+    },
+  ],
+};
+
+test('e2eSayilari: iç içe takımları motora göre sayar', () => {
+  assert.deepEqual(e2eSayilari(rapor), {
+    chromium: { gecen: 2, basarisiz: 1, atlanan: 0 },
+    webkit: { gecen: 1, basarisiz: 0, atlanan: 1 },
+  });
+  assert.deepEqual(e2eSayilari({}), {});
+});
+
+test('testSayisiDenetle: eksik motor, atlanan test, taban altı', () => {
+  const ok = { chromium: { gecen: 5, basarisiz: 0, atlanan: 0 } };
+  assert.deepEqual(testSayisiDenetle(ok, 5, ['chromium']), []);
+  assert.equal(testSayisiDenetle(ok, 5, ['chromium', 'firefox']).length, 1);
+  assert.match(testSayisiDenetle(ok, 5, ['chromium', 'firefox'])[0], /firefox/);
+  assert.match(testSayisiDenetle(ok, 6, ['chromium'])[0], /taban 6/);
+  assert.match(testSayisiDenetle({ chromium: { gecen: 5, basarisiz: 0, atlanan: 1 } }, 5, ['chromium'])[0], /atlanmış/);
+  assert.equal(testSayisiDenetle(undefined, 5, ['chromium']).length, 1);
+});
+
+test('ozetMarkdown: e2e sütunları ve eksik motor', () => {
+  const md = ozetMarkdown({ e2e: { chromium: { gecen: 7, basarisiz: 1, atlanan: 0 } } });
+  assert.match(md, /\| chromium \| 7 \| 1 \| 0 \|/);
+  assert.match(md, /\| firefox \| — \| — \| — \|/);
+});
+
+test('e2e spec dosyalarında skip/fixme/only yok', () => {
+  const dizin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'e2e');
+  for (const f of readdirSync(dizin).filter((x) => x.endsWith('.spec.ts'))) {
+    const kaynak = readFileSync(path.join(dizin, f), 'utf8');
+    assert.doesNotMatch(kaynak, /\b(?:test|describe)\s*\.\s*(?:skip|fixme|only)\b|\.only\s*\(/, `${f}: skip/fixme/only yasak`);
+  }
 });

@@ -432,6 +432,43 @@ test("sabitAtananlar: sayısal; SS = 0 ve eşit ortalama; eksik göstergesi değ
   assert.equal(sabitAtananlar(rapor([sayisalOzetli("Puan", [5, 0.5], [5, 0])]), c).size, 0);
 });
 
+// Çekirdeğin `sayisal_ozet` hesabının taklidi: ortalama x0 + Σ(x − x0)/n (dizi sırası, tek döngü),
+// ss iki geçişli, aynı ortalamayla, bölen n − 1.
+function kaydirilmisOzet(v: number[]): { n: number; ortalama: number; ss: number } {
+  const x0 = v[0];
+  let fark = 0;
+  for (const x of v) fark += x - x0;
+  const ortalama = x0 + fark / v.length;
+  let kk = 0;
+  for (const x of v) kk += (x - ortalama) * (x - ortalama);
+  return { n: v.length, ortalama, ss: Math.sqrt(kk / (v.length - 1)) };
+}
+
+function ozetten(degisken: string, t: number[], c: number[]): RaporSatiri {
+  return {
+    ...sayisal(degisken, 0),
+    deney: { Sayisal: kaydirilmisOzet(t) },
+    kontrol: { Sayisal: kaydirilmisOzet(c) },
+  };
+}
+
+test("sabitAtananlar: çekirdeğin kaydırılmış ortalamasıyla sabit sütun tam eşit çıkar", () => {
+  const c = yapilandirma([["Ateş", "numeric"]]);
+  const dizi = (x: number, n: number) => Array.from({ length: n }, () => x);
+  for (const x of [36.6, 0.1]) {
+    // Eski toplam/n hesabı 36,6 × 13'te son bitte saparak sütunu "sabit değil" gösteriyordu.
+    assert.deepEqual([...sabitAtananlar(rapor([ozetten("Ateş", dizi(x, 7), dizi(x, 13))]), c)], ["Ateş"]);
+    assert.deepEqual([...sabitAtananlar(rapor([ozetten("Ateş", dizi(x, 13), dizi(x, 7))]), c)], ["Ateş"]);
+  }
+  // Karışık değerler sabit değil.
+  assert.equal(
+    sabitAtananlar(rapor([ozetten("Ateş", [36.6, 36.600001, 36.6], dizi(36.6, 7))]), c).size,
+    0,
+  );
+  // Bir grupta SS = 1e-3: sabit değil (tolerans yok).
+  assert.equal(sabitAtananlar(rapor([sayisalOzetli("Ateş", [36.6, 1e-3], [36.6, 0])]), c).size, 0);
+});
+
 test("eksenEtiketleri: adım eksen aralığına ve genişliğe göre; en az mesafe; 0 her zaman var", () => {
   assert.deepEqual(eksenEtiketleri(0.2, 320), [-0.2, -0.1, 0, 0.1, 0.2]);
   assert.deepEqual(eksenEtiketleri(0.75, 320), [-0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6]);

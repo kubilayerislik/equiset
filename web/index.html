@@ -4,7 +4,29 @@
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Equiset — Faz 0 prototipi</title>
+    <title>Equiset</title>
+    <script>
+      // Tema, ilk boyamadan ve React'ten önce uygulanır (yanlış tema yanıp sönmesin).
+      // Kural src/tema.ts'teki temaOku ile aynıdır; biri değişirse öbürü de değişmeli.
+      (function () {
+        var t = null;
+        try {
+          t = window.localStorage.getItem('equiset-tema');
+        } catch (e) {
+          t = null;
+        }
+        if (t !== 'acik' && t !== 'koyu') {
+          var koyu = false;
+          try {
+            koyu = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          } catch (e) {
+            koyu = false;
+          }
+          t = koyu ? 'koyu' : 'acik';
+        }
+        document.documentElement.setAttribute('data-tema', t);
+      })();
+    </script>
   </head>
   <body>
     <div id="kok"></div>

@@ -68,4 +68,40 @@ if (cspTamam) {
   hata = true;
 }
 
+// Dış kaynak başvurusu olmamalı: stil ve betik HTML'e gömülü (Tailwind derlemede üretilir).
+// Denetlenen: <link> (data: dışı href), src'li <script>, <style> içinde @import ve http(s)://
+// ya da //-ile başlayan url(). Hariç tutulan güvenli kalıplar: <style> içindeki /* … */ yorumları
+// (Tailwind'in lisans başlığı "https://tailwindcss.com" içerir; yorum bir istek değildir) ve
+// betik gövdelerindeki düz metin URL'leri (React hata bağlantıları, SVG/XHTML ad alanları;
+// bunlar kaynak yüklemesi değildir, CSP de connect-src/default-src 'none' ile engeller).
+const disKaynaklar = [];
+for (const m of metinUtf8.matchAll(/<link\b[^>]*>/gi)) {
+  const href = m[0].match(/\bhref\s*=\s*["']?([^"'\s>]*)/i)?.[1] ?? '';
+  if (!href.startsWith('data:')) disKaynaklar.push(`<link>: ${m[0].slice(0, 120)}`);
+}
+for (const m of metinUtf8.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']?([^"'\s>]*)[^>]*>/gi)) {
+  if (!/^(data|blob):/.test(m[1])) disKaynaklar.push(`<script src>: ${m[1].slice(0, 120)}`);
+}
+const stiller = [...metinUtf8.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) =>
+  m[1].replace(/\/\*[\s\S]*?\*\//g, ''),
+);
+for (const css of stiller) {
+  for (const m of css.matchAll(/@import\b[^;]*/gi)) disKaynaklar.push(`@import: ${m[0].slice(0, 120)}`);
+  for (const m of css.matchAll(/url\(\s*["']?\s*((?:https?:)?\/\/[^)"'\s]*)/gi)) {
+    disKaynaklar.push(`url(): ${m[1].slice(0, 120)}`);
+  }
+  for (const m of css.matchAll(/https?:\/\/[^\s"')]*/gi)) disKaynaklar.push(`CSS içinde adres: ${m[0].slice(0, 120)}`);
+}
+console.log(`<style> blokları: ${stiller.length}`);
+if (stiller.length === 0) {
+  console.error('HATA: HTML\'de gömülü <style> yok (Tailwind çıktısı gömülmemiş olabilir)');
+  hata = true;
+}
+if (disKaynaklar.length > 0) {
+  console.error(`HATA: dış kaynak başvurusu bulundu:\n  ${disKaynaklar.join('\n  ')}`);
+  hata = true;
+} else {
+  console.log('Dış kaynak yok: <link>, src\'li <script>, @import ve dış url() bulunmadı.');
+}
+
 process.exit(hata ? 1 : 0);

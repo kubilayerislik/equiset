@@ -105,7 +105,7 @@ Sonuç değişkeninin denge değişkenleriyle açıklanan varyans oranı R² ise
 
 Bir ya da birkaç kategorik sütun tabaka olarak seçilebilir. Seçilen tabaka sütunlarının her birleşimi bir tabakadır (örneğin "Kadın × Ankara"). Her tabakada gruplar orantılı paylaştırılır. Equiset kontenjanları iki aşamada bulur; N toplam katılımcı, N_s tabaka s'deki katılımcı, m = n_T + n_C atanacak toplam kişi sayısıdır.
 
-1. **Küçük tabakaların birleştirilmesi.** N_s × min(n_T, n_C) / N < 1 olan tabakalar, yani küçük kola orantılı olarak bir kişi bile düşmeyecek tabakalar, tek bir "Küçük tabakalar" tabakasında birleşir. Bu tabaka da küçükse en küçük normal tabakayla birleşir. Sonunda tek tabaka kalırsa tabakalama devre dışı kalır ve uyarı verilir.
+1. **Küçük tabakaların birleştirilmesi.** N_s × min(n_T, n_C) / N < 1 olan tabakalar, yani küçük kola orantılı olarak bir kişi bile düşmeyecek tabakalar, tek bir "Az kişili seçenekler" tabakasında birleşir. Bu tabaka da küçükse en küçük normal tabakayla birleşir. Sonunda tek tabaka kalırsa tabakalama devre dışı kalır ve uyarı verilir.
 2. **Aşama 1, tabakaya düşen atanacak kişi sayısı.** m < N ise m_s, m × N_s / N oranından en büyük kalan yöntemiyle bulunur; m = N ise m_s = N_s.
 3. **Aşama 2, deney ve kontrol.** n_T,s, n_T × m_s / m oranından en büyük kalan yöntemiyle bulunur; n_C,s = m_s − n_T,s.
 4. Eşitlikler başlangıç sayısıyla rastgele bozulur. Bir tabakada kollardan biri 0 kalırsa o tabaka küçük sayılır ve 1. adıma dönülür.
@@ -309,7 +309,7 @@ Başlıca satırlar:
 - **Tabakalama durumu:** üç durumdan biri yazılır: *istenmedi* (tabaka sütunu seçilmedi), *istendi, devre dışı kaldı* (tabaka sütunu seçildi ama tabakalar birleştirilince tek tabaka kaldığı için tabakalama uygulanmadı) ve *etkin*. Tabakaların büyüklükleri, kontenjanları ve birleştirilen küçük tabakalar tabloda yazılıdır.
 - **Atama sayfasının sütun adları:** Satır no, Grup, Tabaka, Atanmama nedeni için kullanılan gerçek adlar (çakışma olduysa sonekli).
 - **Değişkenler:** her sütunun rolü, ondalık ayırıcısı, düzey sırası, referans düzey, doldurma ortalaması ve nadir düzey birleştirmeleri.
-- **Uyarılar:** çalıştırma sırasında üretilen bütün uyarılar, kodlarıyla.
+- **Uyarılar:** çalıştırma sırasında üretilen bütün uyarılar, kodlarıyla. Önce dosya okunurken üretilen uyarılar gelir (hatalı hücre, yinelenen başlık, birleştirilmiş hücre vb.), ardından kodlama ve atama uyarıları. Kullandığınız sütunların okuma uyarıları eksiksiz yazılır; rolü "kullanılmayacak" olan sütunların okuma uyarıları ise tek satırda (`KULLANILMAYAN_SUTUN_UYARILARI`: kaç uyarı, kaç sütun) özetlenir. Gerekçe: sonuç dosyası atamanın denetim kaydıdır; kullanılan bir sütunda bir hücrenin hatalı okunması atamayı etkileyebilir ve izi dosyada kalmalıdır.
 - **Yapılandırma (JSON):** sayfanın sonunda, yeniden üretim için gereken bütün bilgiyi içeren makine kaydı. Excel'in hücre sınırını aşmamak için gerekirse sıralı parçalara bölünür; parçalar sırayla art arda eklenerek birleştirilir. Bu kayıt Faz 4'teki analiz modunun okuduğu kayıttır.
 
 **Kısaltılmış hücreler.** Ekranda okunmak için gösterilen çok uzun hücreler (örneğin pek çok uyarı içeren bir liste) 30.000 UTF-16 biriminden (yaklaşık karakter) sonra kesilir ve sonuna "… (kısaltıldı; tam değer yapılandırma JSON'unda)" eklenir. Kesilmeyen tam değer her zaman JSON kaydındadır.
@@ -331,10 +331,12 @@ Faz 1'de doldurulacak: her sürümle yayımlanan `equiset-v<sürüm>.html.sha256
 *Faz 1'de doldurulacak.* Sihirbaz adımlarının başlıkları:
 
 1. **Dosya** — Faz 1'de doldurulacak.
-2. **Sütunlar** — Faz 1'de doldurulacak.
-3. **Ayarlar** — Faz 1'de doldurulacak.
-4. **Çalıştır** — Faz 1'de doldurulacak.
+2. **Bilgiler** ("Hangi bilgiler dengelensin?") — Faz 1'de doldurulacak.
+3. **Gruplar** (grup adları ve kişi sayıları; Gelişmiş: denge hassasiyeti, bilgisi eksik kişiler, başlangıç sayısı) — Faz 1'de doldurulacak.
+4. **Oluşturuluyor** — Faz 1'de doldurulacak.
 5. **Sonuç** — Faz 1'de doldurulacak.
+
+Arayüzdeki adlar: p_a "Denge hassasiyeti" olarak seçilir (Normal = 0,05, Sıkı = 0,01, Çok sıkı = 0,001; Sıkı ön seçili); eksik veri yöntemi "Gruplara al" (eksiklik göstergesi, varsayılan) ya da "Gruplara alma" (eksik satırlar dışarıda kalır); tohum "Başlangıç sayısı"; tabakalama "Her seçeneği gruplara birebir eşit dağıt".
 
 **Analiz modu** — Faz 1'de doldurulacak.
 

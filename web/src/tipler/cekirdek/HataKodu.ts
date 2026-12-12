@@ -1,3 +1,3 @@
-// Bu dosya `pnpm tipler` ile üretilir (crates/core/tests/ts_tipleri.rs); elle düzenlemeyin.
+// Otomatik üretilir (`pnpm tipler`, crates/core/tests/ts_tipleri.rs); elle düzenlemeyin.
 
 export type HataKodu = "OKUNAMADI" | "BOS_DOSYA" | "YAZILAMADI" | "SAYFA_YOK" | "BASLIK_SATIRI_GECERSIZ" | "SUTUN_YAPILANDIRMASI_UYUMSUZ" | "BIRDEN_FAZLA_KIMLIK" | "GRUP_BUYUKLUGU_ASIMI" | "GRUP_COK_KUCUK" | "AZAMI_CEKIM_ASILDI" | "KABUL_YOK" | "GECERSIZ_YAPILANDIRMA" | "ONDALIK_AYIRICI_CELISKI" | "ONDALIK_AYIRICI_BELIRSIZ" | "DEGISKEN_SAYISI_COK_FAZLA" | "MATRIS_COK_BUYUK" | "HUCRE_COK_UZUN" | "BICIM_SURUMU_YENI" | "PARAMETRELER_OKUNAMADI" | "SABLON_SURUMU_YENI" | "SABLON_OKUNAMADI" | "IC_HATA" | "GECERSIZ_DURUM";

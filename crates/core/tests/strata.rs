@@ -128,14 +128,14 @@ fn tabakali_600_il_dagilimi_ve_birlesme() {
         .iter()
         .map(|t| (t.etiket.clone(), t.n_s))
         .collect();
-    // Trabzon (6·50 < 600) küçük; "Küçük tabakalar" (6) yine küçük → en küçük normal (Bursa, 24) ile birleşir
+    // Trabzon (6·50 < 600) küçük; "Az kişili seçenekler" (6) yine küçük → en küçük normal (Bursa, 24) ile birleşir
     assert_eq!(
         n,
         [
             ("Ankara".to_string(), 240),
             ("İstanbul".to_string(), 210),
             ("İzmir".to_string(), 120),
-            ("Küçük tabakalar + Bursa".to_string(), 30)
+            ("Az kişili seçenekler + Bursa".to_string(), 30)
         ]
     );
     assert!(p.etkin);
@@ -146,7 +146,7 @@ fn tabakali_600_il_dagilimi_ve_birlesme() {
     );
     assert_eq!(p.birlesmeler.len(), u.len());
     let b = &p.birlesmeler[0];
-    assert_eq!(b.hedef_etiket, "Küçük tabakalar + Bursa");
+    assert_eq!(b.hedef_etiket, "Az kişili seçenekler + Bursa");
     assert_eq!(b.kaynak_etiketler, ["Trabzon", "Bursa"]);
     // Kimlik etiketten bağımsız: özgün düzey dizini demetleri ve son plandaki sıra.
     assert_eq!(b.kaynak, [vec![4u32], vec![3u32]]);
@@ -170,7 +170,7 @@ fn n_dort_ornekleri() {
     assert_eq!(p.tabakalar[0].uyeler, [0, 1]);
     assert_eq!(p.tabakalar[1].uyeler, [2, 3]);
 
-    // A(3), B(1), n_t = n_c = 2: B küçük → Küçük tabakalar (1) küçük → A ile birleşir → tek tabaka
+    // A(3), B(1), n_t = n_c = 2: B küçük → Az kişili seçenekler (1) küçük → A ile birleşir → tek tabaka
     let m = matris(&[&[0], &[0], &[0], &[1]], &[&["A", "B"]]);
     let (p, u) = kur(&m, 2, 2, 1);
     assert!(!p.etkin);

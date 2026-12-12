@@ -9,7 +9,7 @@ use crate::error::CoreError;
 use crate::rng::{Akis, aralikli, uretec};
 use crate::uyari::Uyari;
 
-const ETIKET_KUCUK: &str = "Küçük tabakalar";
+const ETIKET_KUCUK: &str = "Az kişili seçenekler";
 const ETIKET_TUMU: &str = "Tüm katılımcılar";
 
 /// Tabaka kontenjan planı.

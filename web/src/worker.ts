@@ -1,6 +1,17 @@
 /// <reference lib="webworker" />
 // WASM Worker'ı: baytları ana sayfadan alır (transfer), initSync ile başlar.
-import { initSync, inspect, analyzeSheet, Atayici, version } from './generated/wasm-pkg/equiset_wasm';
+import {
+  initSync,
+  inspect,
+  Atayici,
+  SayfaAnalizi,
+  girdiOzeti,
+  sablonOku,
+  sablonYaz,
+  sablonYapilandirmadan,
+  version,
+} from './generated/wasm-pkg/equiset_wasm';
+import type { InspectResult } from './generated/wasm-pkg/equiset_wasm';
 import type { Istek, Yanit } from './protocol';
 import { atamaDongusu, mesajKanaliErtele } from './atama-dongusu';
 import { hataMetni, isciHataYaniti } from './wasm-istemci-cekirdek';
@@ -31,8 +42,10 @@ async function atamaYurut(id: number, dosya: ArrayBuffer, yapilandirma: string):
   is = bu;
   const erteleyici = mesajKanaliErtele();
   try {
+    const atayici = new Atayici(new Uint8Array(dosya), yapilandirma);
+    gonder({ tur: 'kurulumBitti', id });
     const sonuc = await atamaDongusu(
-      new Atayici(new Uint8Array(dosya), yapilandirma),
+      atayici,
       (p) => gonder({ tur: 'ilerleme', id, cekim: p.cekim, enIyiM: p.enIyiM, kabul: p.kabul }),
       () => bu.iptal,
       erteleyici.ertele,
@@ -54,6 +67,20 @@ async function atamaYurut(id: number, dosya: ArrayBuffer, yapilandirma: string):
   }
 }
 
+// Tek geçerli sayfa analizi; yenisi kurulurken eskisi serbest bırakılır.
+let analiz: SayfaAnalizi | null = null;
+
+const ANALIZ_YOK = { kod: 'ANALIZ_YOK', ayrinti: 'Önce analizKur ile bir sayfa kurulmalı' };
+
+/** Yanıt gönderen, hatayı `hataGonder`e yönlendiren istek sarmalayıcısı. */
+function yanitla(id: number, f: () => InspectResult | string | { sema: string; girdiOzeti: string }): void {
+  try {
+    gonder({ tur: 'sonuc', id, veri: f() });
+  } catch (h) {
+    hataGonder(id, h);
+  }
+}
+
 kapsam.addEventListener('message', (olay: MessageEvent<Istek>) => {
   const m = olay.data;
   switch (m.tur) {
@@ -72,12 +99,36 @@ kapsam.addEventListener('message', (olay: MessageEvent<Istek>) => {
         hataGonder(m.id, h);
       }
       return;
-    case 'analiz':
-      try {
-        gonder({ tur: 'sonuc', id: m.id, veri: analyzeSheet(new Uint8Array(m.dosya), m.sayfa, m.baslikSatiri) });
-      } catch (h) {
-        hataGonder(m.id, h);
-      }
+    case 'analizKur':
+      yanitla(m.id, () => {
+        analiz?.free();
+        analiz = null;
+        const bayt = new Uint8Array(m.dosya);
+        const yeni = new SayfaAnalizi(bayt, m.sayfa, m.baslikSatiri);
+        analiz = yeni;
+        return { sema: yeni.sema(), girdiOzeti: girdiOzeti(bayt) };
+      });
+      return;
+    case 'kalanKisi':
+      yanitla(m.id, () => {
+        if (!analiz) throw ANALIZ_YOK;
+        return analiz.kalanKisi(m.istek);
+      });
+      return;
+    case 'sablonEslestir':
+      yanitla(m.id, () => {
+        if (!analiz) throw ANALIZ_YOK;
+        return analiz.sablonEslestir(m.sablon);
+      });
+      return;
+    case 'sablonOku':
+      yanitla(m.id, () => sablonOku(new Uint8Array(m.dosya)));
+      return;
+    case 'sablonYaz':
+      yanitla(m.id, () => sablonYaz(m.sablon));
+      return;
+    case 'sablonYapilandirmadan':
+      yanitla(m.id, () => sablonYapilandirmadan(m.yapilandirma));
       return;
     case 'atamaBaslat':
       void atamaYurut(m.id, m.dosya, m.yapilandirma);

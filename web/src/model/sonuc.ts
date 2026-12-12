@@ -1,0 +1,277 @@
+// Sonuç ekranının modeli: bilgi başına hüküm, durum başlığı, Love grafiği satırları (tasarım §5.5, §5.5.1).
+import type { AllocationConfig } from "../tipler/cekirdek/AllocationConfig.ts";
+import type { BalanceReport } from "../tipler/cekirdek/BalanceReport.ts";
+import type { ColumnSpec } from "../tipler/cekirdek/ColumnSpec.ts";
+import type { KriterOzeti } from "../tipler/cekirdek/KriterOzeti.ts";
+import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
+import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
+import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
+import { birlestirmeMetni } from "../hatalar.ts";
+
+/** |SMD| bu değerden küçük değilse "küçük fark" (çekirdekteki `SMD_ESIGI`). */
+const SMD_ESIGI = 0.1;
+/** Bu sayıdan fazla düzeyli değişkenler Love grafiğinde katlı başlar. */
+const KATLAMA_DUZEY = 8;
+
+const ONERI =
+  "Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara birebir eşit dağıt” seçeneğini kullanın.";
+
+export type BilgiDurumu = {
+  degisken: string;
+  durum: "dengeli" | "kucuk_fark" | "herkeste_ayni";
+  tabaka: "yok" | "etkin" | "cokmus";
+  aciklama: string | null;
+  birlestirme: string | null;
+};
+
+export type Hukum = { baslik: string; tur: "iyi" | "dikkat" | "notr"; alt: string | null };
+
+export type LoveSatiri = { etiket: string; smd: number | null; isaret: boolean };
+
+export type LoveGrup = {
+  degisken: string;
+  tabaka: boolean;
+  katli: boolean;
+  /** Raporda bu bilginin düzey satırı sayısı (sayısalda 0); 2'den çoksa grafikte başlık satırı olur. */
+  duzeySayisi: number;
+  /** En büyük |SMD|'li satırın (işaretli) SMD'si; hiçbiri tanımlı değilse `null`. */
+  maxSmd: number | null;
+  satirlar: LoveSatiri[];
+};
+
+/**
+ * Sonuç ekranında gösterilecek uyarılar. Tabakalama tek tabakaya çöktüyse (`TABAKALAMA_KAPALI`)
+ * yalnız o uyarı kalır, `TABAKA_BIRLESTIRILDI` ekrandan gizlenir; çekirdek ve Excel değişmez.
+ */
+export function ekranUyarilari(uyarilar: Uyari[]): Uyari[] {
+  if (!uyarilar.some((u) => u.kod === "TABAKALAMA_KAPALI")) return uyarilar;
+  return uyarilar.filter((u) => u.kod !== "TABAKA_BIRLESTIRILDI");
+}
+
+/**
+ * Herkeste aynı değer olan sütunların başlıkları. Karar şemadan gelir (durumda taşınır):
+ * `distinct === 1 && missing === 0`. Tek değer + boş hücre sabit sayılmaz (boşluk örüntüsü eksik
+ * göstergesiyle dengelenebilir). Bilgiler ekranı ve Sonuç aynı kuralı kullanır.
+ */
+export function sabitSutunlar(sema: SheetSchema | null | undefined): Set<string> {
+  const ad = new Set<string>();
+  if (!sema) return ad;
+  for (const c of sema.columns) if (c.distinct === 1 && c.missing === 0) ad.add(c.header);
+  return ad;
+}
+
+/**
+ * Sonuç ekranında "herkeste aynı" olan bilgiler, ATANAN kişilere (deney + kontrol) göre ve
+ * yalnız koşunun raporundan karar verilir (dosyanın tamamına göre değil: "Eksik verisi olan
+ * atanmaz" ile boş satırlar dışarıda kalınca tek değerli sütun atananlarda sabit olabilir).
+ * Kategorik/tabaka: düzey satırlarının hiçbir grupta sayısı 0'dan büyük olan düzey tam bir tane;
+ * eksik düzeyi de bir düzeydir, yani tek değer + atananlarda boş → sabit değil.
+ * Sayısal: iki grupta da SS = 0 ve ortalamalar eşit; "Eksik: <ad>" göstergesinde sıfırdan
+ * farklı sayı varsa (eksik gösterge değişir) sabit değil. SS/ortalama tanımsızsa sabit sayılmaz.
+ * Bilgiler ekranındaki kilit (`sabitSutunlar`, şema) ayrı ve eksik yöntemini bilmeyen bir kuraldır.
+ */
+export function sabitAtananlar(rapor: BalanceReport, config: AllocationConfig): Set<string> {
+  const ad = new Set<string>();
+  for (const c of dengelenenler(config)) {
+    const { kendi, gosterge } = satirlari(rapor, c.header);
+    if (kendi.length === 0) continue;
+    const sayi = (o: RaporSatiri["deney"]) => ("Oran" in o ? o.Oran.sayi : 0);
+    if (gosterge.some((g) => sayi(g.deney) + sayi(g.kontrol) > 0)) continue;
+    const sayisal = kendi.filter((s) => s.tur === "Sayisal");
+    if (sayisal.length > 0) {
+      const t = sayisal[0].deney;
+      const k = sayisal[0].kontrol;
+      if (
+        "Sayisal" in t &&
+        "Sayisal" in k &&
+        t.Sayisal.ss === 0 &&
+        k.Sayisal.ss === 0 &&
+        t.Sayisal.ortalama !== null &&
+        t.Sayisal.ortalama === k.Sayisal.ortalama
+      )
+        ad.add(c.header);
+      continue;
+    }
+    const duzeyler = kendi.filter((s) => s.tur === "Duzey");
+    const gorulen = duzeyler.filter((s) => sayi(s.deney) + sayi(s.kontrol) > 0).length;
+    if (duzeyler.length > 0 && gorulen === 1) ad.add(c.header);
+  }
+  return ad;
+}
+
+function isaretli(smd: number | null): boolean {
+  return smd !== null && Math.abs(smd) >= SMD_ESIGI;
+}
+
+/** Dengelenen bilgiler (sayısal, kategorik, tabaka), yapılandırma sırasıyla. */
+function dengelenenler(config: AllocationConfig): ColumnSpec[] {
+  return config.columns.filter(
+    (c) => c.role === "numeric" || c.role === "categorical" || c.role === "stratum",
+  );
+}
+
+/** Bir bilginin rapor satırları: kendi satırları ve eksik göstergesi ("Eksik: <ad>"). */
+function satirlari(rapor: BalanceReport, ad: string): { kendi: RaporSatiri[]; gosterge: RaporSatiri[] } {
+  return {
+    kendi: rapor.satirlar.filter((s) => s.tur !== "Gosterge" && s.degisken === ad),
+    gosterge: rapor.satirlar.filter((s) => s.tur === "Gosterge" && s.degisken === "Eksik: " + ad),
+  };
+}
+
+/** En büyük |SMD|'li satır (eşitlikte ilk); tanımlı SMD yoksa `null`. */
+function enBuyuk(satirlar: RaporSatiri[]): RaporSatiri | null {
+  let en: RaporSatiri | null = null;
+  for (const s of satirlar) {
+    if (s.smd === null || !Number.isFinite(s.smd)) continue;
+    if (en === null || Math.abs(s.smd) > Math.abs(en.smd as number)) en = s;
+  }
+  return en;
+}
+
+/** Tabakasızlar önce, sonra tabakalar; her birinin içinde en büyük |SMD| azalan (eşitlikte ilk sıra). */
+function sirala<T>(ogeler: T[], tabaka: (x: T) => boolean, smd: (x: T) => number | null): T[] {
+  const anahtar = (x: T) => {
+    const s = smd(x);
+    return s === null ? -1 : Math.abs(s);
+  };
+  return ogeler
+    .map((x, i) => ({ x, i }))
+    .sort(
+      (a, b) =>
+        Number(tabaka(a.x)) - Number(tabaka(b.x)) || anahtar(b.x) - anahtar(a.x) || a.i - b.i,
+    )
+    .map((o) => o.x);
+}
+
+function oranOf(s: RaporSatiri, taraf: "deney" | "kontrol"): number | null {
+  const o = s[taraf];
+  return "Oran" in o ? o.Oran.oran : null;
+}
+
+function yuzde(x: number | null): string {
+  return x === null ? "—" : "%" + Math.round(x * 100);
+}
+
+function aciklama(s: RaporSatiri, adlar: [string, string]): string {
+  const deneyFazla = (s.smd as number) > 0;
+  const grup = deneyFazla ? adlar[0] : adlar[1];
+  const [a, b] = deneyFazla
+    ? [oranOf(s, "deney"), oranOf(s, "kontrol")]
+    : [oranOf(s, "kontrol"), oranOf(s, "deney")];
+  let ilk: string;
+  if (s.tur === "Sayisal") ilk = `${grup} grubunda biraz daha yüksek.`;
+  else if (s.tur === "Duzey")
+    ilk = `“${s.duzey ?? ""}” seçeneği ${grup} grubunda biraz daha fazla (${yuzde(a)} / ${yuzde(b)}).`;
+  else ilk = `Bu bilgisi boş olan kişiler ${grup} grubunda biraz daha fazla (${yuzde(a)} / ${yuzde(b)}).`;
+  return `${ilk} ${ONERI}`;
+}
+
+export function bilgiDurumlari(
+  rapor: BalanceReport,
+  config: AllocationConfig,
+  uyarilar: Uyari[],
+  adlar: [string, string],
+  sabit: ReadonlySet<string> = new Set(),
+): BilgiDurumu[] {
+  const cokmus = uyarilar.some((u) => u.kod === "TABAKALAMA_KAPALI");
+  const birlesme = uyarilar
+    .flatMap((u) => (u.kod === "TABAKA_BIRLESTIRILDI" ? [birlestirmeMetni(u) ?? ""] : []))
+    .filter((m) => m !== "")
+    .join(" ");
+  const ogeler = dengelenenler(config).map((c) => {
+    const { kendi, gosterge } = satirlari(rapor, c.header);
+    const en = enBuyuk([...kendi, ...gosterge]);
+    const ayni = sabit.has(c.header);
+    const tabakaMi = c.role === "stratum" && !ayni;
+    const fark = !ayni && !tabakaMi && en !== null && isaretli(en.smd);
+    const d: BilgiDurumu = {
+      degisken: c.header,
+      durum: ayni ? "herkeste_ayni" : fark ? "kucuk_fark" : "dengeli",
+      tabaka: tabakaMi ? (cokmus ? "cokmus" : "etkin") : "yok",
+      aciklama: fark && en !== null ? aciklama(en, adlar) : null,
+      birlestirme: tabakaMi && !cokmus && birlesme !== "" ? birlesme : null,
+    };
+    return { d, smd: ayni ? null : (en?.smd ?? null) };
+  });
+  return sirala(
+    ogeler,
+    (o) => o.d.tabaka !== "yok",
+    (o) => o.smd,
+  ).map((o) => o.d);
+}
+
+export function hukum(durumlar: BilgiDurumu[], uyarilar: Uyari[], kriter: KriterOzeti): Hukum {
+  if (uyarilar.some((u) => u.kod === "OLCUT_YOK") || kriter.r === 0) {
+    const tabakaEtkin = durumlar.some((d) => d.tabaka === "etkin");
+    return {
+      baslik: "● Gruplar oluşturuldu",
+      tur: "notr",
+      alt: tabakaEtkin
+        ? "Seçilen bilgiler birebir eşit dağıtıldı; ek denge araması yapılmadı."
+        : "Gruplar rastgele oluşturuldu; dengelenecek bilgi bulunmadı.",
+    };
+  }
+  const k = durumlar.filter((d) => d.durum === "kucuk_fark").length;
+  if (k === 0) return { baslik: "● Gruplar dengeli", tur: "iyi", alt: null };
+  if (k === 1) return { baslik: "▲ Bir bilgide küçük fark var", tur: "dikkat", alt: null };
+  return { baslik: `▲ ${k} bilgide küçük fark var`, tur: "dikkat", alt: null };
+}
+
+function loveSatiri(etiket: string, s: RaporSatiri): LoveSatiri {
+  return { etiket, smd: s.smd, isaret: isaretli(s.smd) };
+}
+
+export function loveSatirlari(
+  rapor: BalanceReport,
+  config: AllocationConfig,
+  sabit: ReadonlySet<string> = new Set(),
+): LoveGrup[] {
+  const gruplar = dengelenenler(config)
+    .filter((c) => !sabit.has(c.header))
+    .map((c): LoveGrup => {
+      const ad = c.header;
+      const { kendi, gosterge } = satirlari(rapor, ad);
+      const duzeyler = kendi.filter((s) => s.tur === "Duzey");
+      const satirlar: LoveSatiri[] = [];
+      if (duzeyler.length === 2) {
+        // Çekirdek iki düzeyin ikisini de yazar; |SMD|'leri eşittir, ilki gösterilir.
+        satirlar.push(loveSatiri(`${ad} · ${duzeyler[0].duzey ?? ""}`, duzeyler[0]));
+      } else {
+        for (const s of kendi) satirlar.push(loveSatiri(s.tur === "Duzey" ? (s.duzey ?? "") : ad, s));
+      }
+      for (const s of gosterge) satirlar.push(loveSatiri(`${ad} · eksik`, s));
+      const tum = [...kendi, ...gosterge];
+      return {
+        degisken: ad,
+        tabaka: c.role === "stratum",
+        katli: duzeyler.length > KATLAMA_DUZEY && !tum.some((s) => isaretli(s.smd)),
+        duzeySayisi: duzeyler.length,
+        maxSmd: enBuyuk(tum)?.smd ?? null,
+        satirlar,
+      };
+    });
+  return sirala(
+    gruplar,
+    (g) => g.tabaka,
+    (g) => g.maxSmd,
+  );
+}
+
+/** Türkçe sayı: ondalık virgül, binlik nokta, eksi "−"; `null` ya da sonlu değilse "—". */
+export function sayiBicim(x: number | null, basamak: number): string {
+  if (x === null || !Number.isFinite(x)) return "—";
+  const metin = Math.abs(x).toFixed(basamak);
+  const [tam, ondalik] = metin.split(".");
+  const gruplu = tam.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const govde = ondalik === undefined ? gruplu : `${gruplu},${ondalik}`;
+  const sifir = /^[0.,]*$/.test(govde);
+  return x < 0 && !sifir ? "−" + govde : govde;
+}
+
+/** Love grafiği ekseninin yarı genişliği (tasarım §5.5.1): en az 0,2; daha büyük |SMD| varsa 0,05'in katına yuvarlanarak genişler. */
+export function eksenSiniri(gruplar: LoveGrup[]): number {
+  let en = 0;
+  for (const g of gruplar)
+    for (const s of g.satirlar) if (s.smd !== null && Number.isFinite(s.smd)) en = Math.max(en, Math.abs(s.smd));
+  return en <= 0.2 ? 0.2 : Math.ceil(en / 0.05 - 1e-9) * 0.05;
+}

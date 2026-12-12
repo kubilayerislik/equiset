@@ -1,0 +1,561 @@
+// Uygulama durumu ve saf indirgeyici. Rastgelelik ve zaman eylem yüküyle gelir (`yeniTohum`,
+// `sifirla`, `baslangicDurumu` tohumu çağırandan alır); `indirge` aynı girdiye aynı sonucu verir.
+import type { AcceptanceProb } from "../tipler/cekirdek/AcceptanceProb.ts";
+import type { AllocationConfig } from "../tipler/cekirdek/AllocationConfig.ts";
+import type { BalanceReport } from "../tipler/cekirdek/BalanceReport.ts";
+import type { ColumnSchema } from "../tipler/cekirdek/ColumnSchema.ts";
+import type { KalanKisi } from "../tipler/cekirdek/KalanKisi.ts";
+import type { KriterOzeti } from "../tipler/cekirdek/KriterOzeti.ts";
+import type { MissingMethod } from "../tipler/cekirdek/MissingMethod.ts";
+import type { OndalikAyirici } from "../tipler/cekirdek/OndalikAyirici.ts";
+import type { Role } from "../tipler/cekirdek/Role.ts";
+import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
+import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
+import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
+import { tohumDenetle } from "./tohum.ts";
+import { sabitSutunlar } from "./sonuc.ts";
+import { kalanIstegi, sablondanUygula } from "./yapilandirma.ts";
+
+export type Adim = 1 | 2 | 3 | 4 | 5;
+
+/** Tekrar uyarısı; Gruplar ("Yeni sayı") ve Sonuç (ikinci atama) aynı metni gösterir. */
+export const TEKRAR_UYARISI =
+  "Bu dosya için bu oturumda daha önce de gruplar oluşturdunuz. Her çalışma için tek bir sonuç kullanın; beğenileni seçmek sonuçları yanıltabilir.";
+
+/**
+ * Bir sütunun ayarı (sayfanın her sütunu için bir kayıt, sayfa sırasıyla).
+ * `rol`, bilgi açıkken kullanılacak roldür; yapılandırmadaki rol: kimlik sütunu → `id`,
+ * `acik=false` → `unused`, kategorik ve `tabaka` → `stratum`, aksi hâlde `rol`.
+ */
+export type BilgiAyari = {
+  index: number;
+  baslik: string;
+  acik: boolean;
+  rol: Role;
+  tabaka: boolean;
+  ayirici: OndalikAyirici;
+  digerBirlestir: boolean;
+  durum: "normal" | "yeni" | "gozden_gecir";
+  onaylandi: boolean;
+};
+
+export type DosyaBilgisi = {
+  ad: string;
+  baytlar: ArrayBuffer;
+  sayfa: string;
+  baslikSatiri: number;
+  sema: SheetSchema;
+  girdiOzeti: string;
+};
+
+/** `metin`: şablonun JSON metni (yeni dosyada yeniden eşleştirmek için); `eslesme` dosya okunduysa. */
+export type SablonBilgisi = { ad: string; metin: string; eslesme: SablonEslesmesi | null };
+
+export type KimlikSorusu = {
+  sablondaki: string;
+  yeni: string;
+  sablondakiIndex: number;
+  yeniIndex: number;
+};
+
+export type Calisma =
+  | { tur: "yok" }
+  | { tur: "kurulum" }
+  | { tur: "cekim"; cekim: number; enIyiM: number | null }
+  | { tur: "bitti" }
+  /** Kullanıcı iptal etti; Gruplar'da bildirim gösterilir. */
+  | { tur: "iptal" }
+  | { tur: "hata"; kod: string; ayrinti: string };
+
+export type SonucBilgisi = {
+  rapor: BalanceReport;
+  uyarilar: Uyari[];
+  kriter: KriterOzeti;
+  xlsx: Uint8Array;
+  /** Bu sonucu üreten yapılandırma (dosya adı tarihi, grup adları, hüküm). */
+  yapilandirma: AllocationConfig;
+  indirildi: boolean;
+};
+
+export type Durum = {
+  okunuyor: boolean;
+  dosya: DosyaBilgisi | null;
+  sablon: SablonBilgisi | null;
+  /** Kimlik sütununun dizini; yoksa kişiler satır numarasıyla tanınır. */
+  kimlik: number | null;
+  /** Şablon ile dosya farklı kimlik önerdiyse yanıtlanana kadar açık. */
+  kimlikSorusu: KimlikSorusu | null;
+  bilgiler: BilgiAyari[];
+  /** `elle`: kişi sayıları kullanıcıca değiştirildi; değilse yeni N'de ⌊N/2⌋ yeniden kurulur. */
+  gruplar: { adlar: [string, string]; n_t: number; n_c: number; elle: boolean };
+  gelismis: { p_a: AcceptanceProb; eksik: MissingMethod; tohum: string };
+  kalan: KalanKisi | null;
+  calisma: Calisma;
+  sonuc: SonucBilgisi | null;
+  /** Bu oturumda atanan girdi özetleri (yalnız bellekte). */
+  oturumOzetleri: ReadonlySet<string>;
+  tekrarUyarisi: boolean;
+};
+
+type Grup = 0 | 1;
+
+export type Eylem =
+  | { tur: "dosyaOkunuyor" }
+  | { tur: "dosyaOkunamadi" }
+  | { tur: "dosyaOkundu"; dosya: DosyaBilgisi; eslesme?: SablonEslesmesi }
+  | { tur: "sablonYuklendi"; ad: string; metin: string; eslesme: SablonEslesmesi | null }
+  | { tur: "sablonKaldir" }
+  | { tur: "bilgiAc"; index: number }
+  | { tur: "bilgiKapa"; index: number }
+  | { tur: "tumunuAcKapa" }
+  | { tur: "rolDegistir"; index: number; rol: Role }
+  | { tur: "tabakaDegistir"; index: number; tabaka: boolean }
+  | { tur: "ayiriciSec"; index: number; ayirici: OndalikAyirici }
+  | { tur: "digerDegistir"; index: number; birlestir: boolean }
+  | { tur: "yeniOnayla"; index: number }
+  | { tur: "kimlikSec"; index: number | null }
+  | { tur: "grupAdi"; grup: Grup; ad: string }
+  | { tur: "grupSayisi"; grup: Grup; sayi: number }
+  | { tur: "esitBol" }
+  | { tur: "hassasiyet"; p_a: AcceptanceProb }
+  | { tur: "eksikYontemi"; eksik: MissingMethod }
+  | { tur: "tohumYaz"; tohum: string }
+  | { tur: "yeniTohum"; tohum: string }
+  | { tur: "kalanGeldi"; kalan: KalanKisi }
+  | { tur: "calismaBasladi" }
+  | { tur: "calismaKurulumBitti" }
+  | { tur: "calismaIlerleme"; cekim: number; enIyiM: number | null }
+  | {
+      tur: "calismaBitti";
+      rapor: BalanceReport;
+      uyarilar: Uyari[];
+      kriter: KriterOzeti;
+      xlsx: Uint8Array;
+      yapilandirma: AllocationConfig;
+    }
+  | { tur: "calismaIptal" }
+  | { tur: "calismaHata"; kod: string; ayrinti: string }
+  | { tur: "indirildi" }
+  | { tur: "sifirla"; tohum: string };
+
+const VARSAYILAN_ADLAR: [string, string] = ["Deney", "Kontrol"];
+const VARSAYILAN_P_A: AcceptanceProb = "0.01";
+const VARSAYILAN_EKSIK: MissingMethod = "mean_indicator";
+
+/** Atama sürüyor mu (kurulum ya da çekim); iptal edilen iş Worker'da durana kadar da sürer. */
+export function calismaSuruyor(d: Durum): boolean {
+  return d.calisma.tur === "kurulum" || d.calisma.tur === "cekim";
+}
+
+/**
+ * İndirilmemiş bir sonuç var mı: sayfadan ayrılırken tarayıcı uyarısı, yeni dosyaya geçerken
+ * uygulama içi onay (tasarım §5.5).
+ */
+export function indirilmemisSonucVar(d: Durum): boolean {
+  return d.sonuc !== null && !d.sonuc.indirildi;
+}
+
+/** `tohum`: çağıranın `yeniTohum()` ile ürettiği ilk başlangıç sayısı. */
+export function baslangicDurumu(tohum: string): Durum {
+  return {
+    okunuyor: false,
+    dosya: null,
+    sablon: null,
+    kimlik: null,
+    kimlikSorusu: null,
+    bilgiler: [],
+    gruplar: { adlar: VARSAYILAN_ADLAR, n_t: 0, n_c: 0, elle: false },
+    gelismis: { p_a: VARSAYILAN_P_A, eksik: VARSAYILAN_EKSIK, tohum },
+    kalan: null,
+    calisma: { tur: "yok" },
+    sonuc: null,
+    oturumOzetleri: new Set(),
+    tekrarUyarisi: false,
+  };
+}
+
+/** Bilgi açılınca kullanılacak rol: kimlik ya da kullanılmayan önerilmiş sütun kategorik açılır. */
+function acikRolu(rol: Role): Role {
+  if (rol === "id" || rol === "unused" || rol === "stratum") return "categorical";
+  return rol;
+}
+
+function semadanBilgi(c: ColumnSchema): BilgiAyari {
+  return {
+    index: c.index,
+    baslik: c.header,
+    acik: c.suggested !== "unused" && c.suggested !== "id",
+    rol: acikRolu(c.suggested),
+    tabaka: c.suggested === "stratum",
+    ayirici: "otomatik",
+    digerBirlestir: c.rare_merge !== null,
+    durum: "normal",
+    onaylandi: true,
+  };
+}
+
+/** Şemadan bilgiler ve kimlik (şablonsuz varsayılanlar). */
+function semadanKur(d: Durum, sema: SheetSchema): Durum {
+  const kimlik = sema.columns.find((c) => c.suggested === "id")?.index ?? null;
+  return { ...d, bilgiler: sema.columns.map(semadanBilgi), kimlik, kimlikSorusu: null };
+}
+
+/** Şablon eşleşmesinden bilgiler, kimlik, kimlik sorusu ve Gruplar ön değerleri. */
+function eslesmedenKur(d: Durum, sema: SheetSchema, e: SablonEslesmesi): Durum {
+  const bilgiler = sema.columns.map((c): BilgiAyari => {
+    const s = e.sutunlar.find((x) => x.index === c.index);
+    if (!s) return semadanBilgi(c);
+    const durum = s.durum === "eslesen" ? "normal" : s.durum;
+    return {
+      index: c.index,
+      baslik: c.header,
+      acik: s.rol !== "unused" && s.rol !== "id",
+      rol: s.rol === "id" || s.rol === "unused" ? acikRolu(c.suggested) : acikRolu(s.rol),
+      tabaka: s.rol === "stratum",
+      ayirici: s.ondalik_ayirici,
+      digerBirlestir: s.birlestirmeler.length > 0,
+      durum,
+      onaylandi: durum === "normal",
+    };
+  });
+  let kimlik = e.sutunlar.find((s) => s.rol === "id")?.index ?? null;
+  let kimlikSorusu: KimlikSorusu | null = null;
+  const k = e.kimlik_cakismasi;
+  if (k?.geri_cekildi) {
+    // Şablonun kimliği dosyada eşleşti, yeni sütun da kimlik önerildi: kullanıcı seçer.
+    const si = sema.columns.find((c) => c.header.trim() === k.sablondaki.trim())?.index;
+    const yi = sema.columns.find((c) => c.header === k.yeni)?.index;
+    if (si !== undefined && yi !== undefined) {
+      kimlikSorusu = { sablondaki: k.sablondaki, yeni: k.yeni, sablondakiIndex: si, yeniIndex: yi };
+      kimlik = null;
+    }
+  }
+  return sablondanUygula(e, { ...d, bilgiler, kimlik, kimlikSorusu });
+}
+
+/** Dosya, şablon eşleşmesi ya da şablonsuz şema değiştiğinde bilgi ayarlarını yeniden kurar. */
+function bilgileriKur(d: Durum): Durum {
+  if (!d.dosya) return { ...d, bilgiler: [], kimlik: null, kimlikSorusu: null };
+  const e = d.sablon?.eslesme;
+  return e ? eslesmedenKur(d, d.dosya.sema, e) : semadanKur(d, d.dosya.sema);
+}
+
+function yarimN(d: Durum): number {
+  const n = d.kalan?.kalan ?? d.dosya?.sema.n_rows ?? 0;
+  return Math.floor(n / 2);
+}
+
+function esitBol(d: Durum): Durum {
+  const y = yarimN(d);
+  return { ...d, gruplar: { ...d.gruplar, n_t: y, n_c: y, elle: false } };
+}
+
+function bilgiGuncelle(d: Durum, index: number, f: (b: BilgiAyari) => BilgiAyari): Durum {
+  return { ...d, bilgiler: d.bilgiler.map((b) => (b.index === index ? f(b) : b)) };
+}
+
+const ac = (b: BilgiAyari): BilgiAyari => ({ ...b, acik: true, rol: acikRolu(b.rol) });
+const kapa = (b: BilgiAyari): BilgiAyari => ({ ...b, acik: false });
+
+/** Kimlik sütunu bilgi olarak açılamaz (iki rol taşımasın). */
+function bilgiAcilabilir(d: Durum, index: number): boolean {
+  return index !== d.kimlik && !sabitMi(d, index);
+}
+
+/** Herkeste aynı değer olan sütun (şema bayrağı): dengelemeye katılamaz, açılamaz. */
+export function sabitMi(d: Durum, index: number): boolean {
+  const sema = d.dosya?.sema;
+  const c = sema?.columns.find((x) => x.index === index);
+  return c !== undefined && sabitSutunlar(sema).has(c.header);
+}
+
+function cekirdekIndirge(d: Durum, e: Eylem): Durum {
+  switch (e.tur) {
+    case "dosyaOkunuyor":
+      return { ...d, okunuyor: true };
+    case "dosyaOkunamadi":
+      return { ...d, okunuyor: false };
+    case "dosyaOkundu": {
+      const sablon = d.sablon ? { ...d.sablon, eslesme: e.eslesme ?? null } : null;
+      const yeni: Durum = {
+        ...d,
+        okunuyor: false,
+        dosya: e.dosya,
+        sablon,
+        kalan: null,
+        calisma: { tur: "yok" },
+        sonuc: null,
+        tekrarUyarisi: false,
+      };
+      return esitBol(bilgileriKur(yeni));
+    }
+    case "sablonYuklendi":
+      return bilgileriKur({ ...d, sablon: { ad: e.ad, metin: e.metin, eslesme: e.eslesme } });
+    case "sablonKaldir":
+      return bilgileriKur({
+        ...d,
+        sablon: null,
+        gruplar: { ...d.gruplar, adlar: VARSAYILAN_ADLAR },
+        gelismis: { ...d.gelismis, p_a: VARSAYILAN_P_A, eksik: VARSAYILAN_EKSIK },
+      });
+    case "bilgiAc":
+      return bilgiAcilabilir(d, e.index) ? bilgiGuncelle(d, e.index, ac) : d;
+    case "bilgiKapa":
+      return bilgiGuncelle(d, e.index, kapa);
+    case "tumunuAcKapa": {
+      const adaylar = d.bilgiler.filter((b) => bilgiAcilabilir(d, b.index));
+      const hepsiAcik = adaylar.every((b) => b.acik);
+      return {
+        ...d,
+        bilgiler: d.bilgiler.map((b) =>
+          bilgiAcilabilir(d, b.index) ? (hepsiAcik ? kapa(b) : ac(b)) : b,
+        ),
+      };
+    }
+    case "rolDegistir":
+      return bilgiGuncelle(d, e.index, (b) => {
+        if (e.rol === "unused") return kapa(b);
+        if (e.rol === "stratum") return { ...b, rol: "categorical", tabaka: true };
+        return { ...b, rol: e.rol };
+      });
+    case "tabakaDegistir":
+      return bilgiGuncelle(d, e.index, (b) => ({ ...b, tabaka: e.tabaka }));
+    case "ayiriciSec":
+      return bilgiGuncelle(d, e.index, (b) => ({ ...b, ayirici: e.ayirici }));
+    case "digerDegistir":
+      return bilgiGuncelle(d, e.index, (b) => ({ ...b, digerBirlestir: e.birlestir }));
+    case "yeniOnayla":
+      return bilgiGuncelle(d, e.index, (b) => ({ ...b, onaylandi: true }));
+    case "kimlikSec": {
+      // Seçilen sütun kimlik olur ve bilgi olarak kapanır; önceki kimlik ve (soru açıksa)
+      // sorudaki diğer sütun kapalı kalır. Soruyu yanıtlamak iki sütunu da onaylar.
+      const soru = d.kimlikSorusu;
+      const ilgili = new Set<number>();
+      if (e.index !== null) ilgili.add(e.index);
+      if (d.kimlik !== null) ilgili.add(d.kimlik);
+      if (soru) {
+        ilgili.add(soru.sablondakiIndex);
+        ilgili.add(soru.yeniIndex);
+      }
+      return {
+        ...d,
+        kimlik: e.index,
+        kimlikSorusu: null,
+        bilgiler: d.bilgiler.map((b) =>
+          ilgili.has(b.index) ? { ...kapa(b), onaylandi: b.onaylandi || soru !== null } : b,
+        ),
+      };
+    }
+    case "grupAdi": {
+      const adlar: [string, string] = [...d.gruplar.adlar];
+      adlar[e.grup] = e.ad;
+      return { ...d, gruplar: { ...d.gruplar, adlar } };
+    }
+    case "grupSayisi":
+      return {
+        ...d,
+        gruplar: { ...d.gruplar, [e.grup === 0 ? "n_t" : "n_c"]: e.sayi, elle: true },
+      };
+    case "esitBol":
+      return esitBol(d);
+    case "hassasiyet":
+      return { ...d, gelismis: { ...d.gelismis, p_a: e.p_a } };
+    case "eksikYontemi":
+      return { ...d, gelismis: { ...d.gelismis, eksik: e.eksik } };
+    case "tohumYaz":
+      return { ...d, gelismis: { ...d.gelismis, tohum: e.tohum } };
+    case "yeniTohum": {
+      const atandi = d.dosya !== null && d.oturumOzetleri.has(d.dosya.girdiOzeti);
+      return {
+        ...d,
+        gelismis: { ...d.gelismis, tohum: e.tohum },
+        tekrarUyarisi: d.tekrarUyarisi || atandi,
+      };
+    }
+    case "kalanGeldi": {
+      const yeni = { ...d, kalan: e.kalan };
+      return d.gruplar.elle ? yeni : esitBol(yeni);
+    }
+    case "calismaBasladi":
+      return { ...d, calisma: { tur: "kurulum" } };
+    case "calismaKurulumBitti":
+      return { ...d, calisma: { tur: "cekim", cekim: 0, enIyiM: null } };
+    case "calismaIlerleme":
+      return { ...d, calisma: { tur: "cekim", cekim: e.cekim, enIyiM: e.enIyiM } };
+    case "calismaBitti": {
+      const ozet = d.dosya?.girdiOzeti;
+      const oturumOzetleri = new Set(d.oturumOzetleri);
+      if (ozet !== undefined) oturumOzetleri.add(ozet);
+      return {
+        ...d,
+        calisma: { tur: "bitti" },
+        sonuc: {
+          rapor: e.rapor,
+          uyarilar: e.uyarilar,
+          kriter: e.kriter,
+          xlsx: e.xlsx,
+          yapilandirma: e.yapilandirma,
+          indirildi: false,
+        },
+        oturumOzetleri,
+        tekrarUyarisi: ozet !== undefined && d.oturumOzetleri.has(ozet),
+      };
+    }
+    case "calismaIptal":
+      return { ...d, calisma: { tur: "iptal" } };
+    case "calismaHata":
+      return { ...d, calisma: { tur: "hata", kod: e.kod, ayrinti: e.ayrinti } };
+    case "indirildi":
+      return d.sonuc ? { ...d, sonuc: { ...d.sonuc, indirildi: true } } : d;
+    case "sifirla":
+      // "Yeni dosyayla başla": oturumun atama özetleri korunur.
+      return { ...baslangicDurumu(e.tohum), oturumOzetleri: d.oturumOzetleri };
+  }
+}
+
+function sayimAnahtari(d: Durum): string | null {
+  return d.dosya ? JSON.stringify(kalanIstegi(d)) : null;
+}
+
+/** Saf indirgeyici. Canlı sayım isteğini değiştiren her eylem eski `kalan`'ı siler. */
+export function indirge(d: Durum, e: Eylem): Durum {
+  const yeni = cekirdekIndirge(d, e);
+  if (yeni === d || yeni.kalan === null || e.tur === "kalanGeldi") return yeni;
+  return sayimAnahtari(yeni) === sayimAnahtari(d) ? yeni : { ...yeni, kalan: null };
+}
+
+export function tekrarUyarisiMetni(d: Durum): string | null {
+  return d.tekrarUyarisi ? TEKRAR_UYARISI : null;
+}
+
+function belirsizMi(c: ColumnSchema | undefined): boolean {
+  return typeof c?.ondalik === "object" && "Belirsiz" in c.ondalik;
+}
+
+function celiskiliMi(c: ColumnSchema | undefined): boolean {
+  return typeof c?.ondalik === "object" && "Celiski" in c.ondalik;
+}
+
+/** Açık ve sayısal okunan bilgi (ondalık ayırıcı yalnız sayısal sütunda hata verir). */
+function sayisalAcik(d: Durum, b: BilgiAyari): boolean {
+  return b.acik && b.index !== d.kimlik && b.rol === "numeric";
+}
+
+function bilgilerNedeni(d: Durum): string | null {
+  const sema = d.dosya?.sema;
+  const sutun = (i: number) => sema?.columns.find((c) => c.index === i);
+  for (const b of d.bilgiler)
+    if (sayisalAcik(d, b) && b.ayirici === "otomatik" && belirsizMi(sutun(b.index)))
+      return `${b.baslik} sütunu için bir seçim yapın.`;
+  for (const b of d.bilgiler)
+    if (sayisalAcik(d, b) && celiskiliMi(sutun(b.index)))
+      return `${b.baslik} sütunundaki sayılar okunamıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.`;
+  const soru = d.kimlikSorusu;
+  const soruda = (i: number) => soru !== null && (i === soru.sablondakiIndex || i === soru.yeniIndex);
+  const onaysiz = d.bilgiler.filter((b) => !b.onaylandi && !soruda(b.index)).length;
+  if (onaysiz > 0) return `Yeni ${onaysiz} bilgiyi onaylayın.`;
+  if (soru) return "Kişileri tanıtan sütunu seçin.";
+  const aciklar = d.bilgiler.filter((b) => b.acik && b.index !== d.kimlik);
+  if (aciklar.length === 0) return "En az bir bilgi seçin.";
+  const kimlikSayisi = (d.kimlik !== null ? 1 : 0) + aciklar.filter((b) => b.rol === "id").length;
+  if (kimlikSayisi > 1) return "Yalnızca bir kişi tanıtan sütun seçin.";
+  return null;
+}
+
+const ATANMADI = "Atanmadı";
+const GRUP_ADI_SINIRI = 255;
+
+/** Gruplar ekranında alanların altında gösterilen doğrulama metinleri (yoksa `null`). */
+/**
+ * Gruplar ekranında alanların altında gösterilen doğrulama metinleri (yoksa `null`) ve
+ * metnin ilgilendirdiği alanlar (`[birinci, ikinci]`; yalnız hatalı alan işaretlenir).
+ */
+export type GrupHatalari = {
+  ad: string | null;
+  sayi: string | null;
+  tohum: string | null;
+  hataliAd: [boolean, boolean];
+  hataliSayi: [boolean, boolean];
+};
+
+type AlanHatasi = { metin: string; alanlar: [boolean, boolean] } | null;
+
+/** Kuralı ilk çiğneyen alan(lar)ın hatası; iki alan aynı kuralı çiğniyorsa ikisi de işaretlenir. */
+function ilkHata(kurallar: [metin: string, hatali: (i: 0 | 1) => boolean][]): AlanHatasi {
+  for (const [metin, hatali] of kurallar) {
+    const alanlar: [boolean, boolean] = [hatali(0), hatali(1)];
+    if (alanlar[0] || alanlar[1]) return { metin, alanlar };
+  }
+  return null;
+}
+
+function adHatasi(d: Durum): AlanHatasi {
+  const adlar = d.gruplar.adlar;
+  const ayni = adlar[0].trim() === adlar[1].trim();
+  return ilkHata([
+    ["Grup adı boş olamaz.", (i) => adlar[i].trim() === ""],
+    ["Grup adı “Atanmadı” olamaz.", (i) => adlar[i].trim() === ATANMADI],
+    ["İki grubun adı aynı olamaz.", () => ayni],
+    [`Grup adı en çok ${GRUP_ADI_SINIRI} karakter olabilir.`, (i) => adlar[i].length > GRUP_ADI_SINIRI],
+  ]);
+}
+
+function sayiHatasi(d: Durum): AlanHatasi {
+  const sayilar = [d.gruplar.n_t, d.gruplar.n_c];
+  const kalan = d.kalan?.kalan;
+  return ilkHata([
+    ["Her grupta en az 2 kişi olmalı.", (i) => !Number.isInteger(sayilar[i]) || sayilar[i] < 2],
+    [`Toplam ${kalan ?? 0} kişiyi geçemez.`, () => kalan !== undefined && sayilar[0] + sayilar[1] > kalan],
+  ]);
+}
+
+export function grupHatalari(d: Durum): GrupHatalari {
+  const ad = adHatasi(d);
+  const sayi = sayiHatasi(d);
+  return {
+    ad: ad?.metin ?? null,
+    sayi: sayi?.metin ?? null,
+    tohum: tohumDenetle(d.gelismis.tohum) ? null : "Başlangıç sayısı geçersiz.",
+    hataliAd: ad?.alanlar ?? [false, false],
+    hataliSayi: sayi?.alanlar ?? [false, false],
+  };
+}
+
+function gruplarNedeni(d: Durum): string | null {
+  const h = grupHatalari(d);
+  if (h.ad ?? h.sayi ?? h.tohum) return h.ad ?? h.sayi ?? h.tohum;
+  if (!d.kalan) return "Kişi sayısı hesaplanıyor…";
+  return null;
+}
+
+/** Şablon yüklü, dosya okunmuş ama eşleşme henüz gelmedi (eşleşme hatasında şablon kaldırılır). */
+function sablonEslesiyor(d: Durum): boolean {
+  return d.dosya !== null && d.sablon !== null && d.sablon.eslesme === null;
+}
+
+/** Devam düğmesini engelleyen ilk neden (tasarım §5.0–5.3 öncelik sırası); yoksa `null`. */
+export function devamNedeni(d: Durum, adim: Adim): string | null {
+  switch (adim) {
+    case 1:
+      if (d.okunuyor) return "Dosya okunuyor…";
+      if (!d.dosya) return "Önce bir dosya seçin.";
+      return sablonEslesiyor(d) ? "Ayarlar eşleştiriliyor…" : null;
+    case 2:
+      return bilgilerNedeni(d);
+    case 3:
+      // Adresle ya da tarayıcı ileriyle Gruplar'a gelinse de Bilgiler engelleri geçerli kalır.
+      return bilgilerNedeni(d) ?? gruplarNedeni(d);
+    default:
+      return null;
+  }
+}
+
+/**
+ * Adresle gidilebilecek en ileri adım (Oluşturuluyor'a adresle gidilmez): dosya yoksa 1,
+ * (şablon eşleştirilirken de 1), sonuç varsa 5, Bilgiler'de engel varsa 2 (şablon onayı, kimlik sorusu, ayırıcı), değilse 3.
+ */
+export function izinliEnIleri(d: Durum): Adim {
+  if (!d.dosya || sablonEslesiyor(d)) return 1;
+  if (d.sonuc) return 5;
+  return bilgilerNedeni(d) !== null ? 2 : 3;
+}

@@ -1,5 +1,7 @@
 # R ile doğrulama
 
+> `validation/girdiler/` ve `validation/beklenen/` altındaki dosyalar aşağıdaki komutlarla otomatik üretilir; elle düzenlemeyin. CSV ve JSON yorum satırı taşıyamadığı için bu not burada durur.
+
 Karar 1 ölçütü (r, M, k_etkin, a) ve `math` modülündeki sayısal işlevler, bağımsız yazılmış R betikleriyle
 çapraz denetlenir. Beklenen değerler `validation/beklenen/*.json` içinde depoya işlenir; Rust testi
 (`cargo test -p equiset-core --test dogrulama`) R gerektirmez, bu JSON'ları okur.

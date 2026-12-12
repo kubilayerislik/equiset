@@ -1,34 +1,352 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hataMetni } from './hatalar.ts';
+import { readFileSync } from 'node:fs';
+import {
+  HATA_METINLERI,
+  UYARI_METINLERI,
+  TABAKALAMA_KAPALI_METNI,
+  tabakalamaKapaliMetni,
+  birlestirmeMetni,
+  hataGosterimi,
+  hataNesnesi,
+  uyariMetni,
+} from './hatalar.ts';
+import { ISTEMCI_HATA_KODLARI } from './wasm-istemci-cekirdek.ts';
+import type { Uyari } from './tipler/cekirdek/Uyari';
 
-test('ayrıntı başlığı yinelemez; boş ayrıntıda iki nokta yazılmaz', () => {
-  assert.equal(hataMetni('OKUNAMADI', 'zip hatası'), 'Dosya okunamadı (OKUNAMADI): zip hatası');
-  assert.equal(hataMetni('BOS_DOSYA', ''), 'Dosya boş (BOS_DOSYA)');
-  assert.equal(hataMetni('YOK_BOYLE', 'x'), 'Beklenmeyen bir hata oluştu (YOK_BOYLE): x');
+/** Üretilen TS dosyasındaki dize değişmezleri (kod listesi). */
+function uretilenKodlar(dosya: string, desen: RegExp): string[] {
+  const metin = readFileSync(new URL(`./tipler/cekirdek/${dosya}`, import.meta.url), 'utf8');
+  return [...metin.matchAll(desen)].map((m) => m[1]!);
+}
+
+const YASAK = ['SMD', 'p-değeri', 'M ', 'tohum', 'Tohum'];
+
+function yasakYok(metin: string, nerede: string) {
+  for (const y of YASAK) assert.ok(!metin.includes(y), `${nerede}: “${y}” geçmemeli: ${metin}`);
+}
+
+/** Her uyarı varyantına bir örnek; yeni varyant eklenince derleme kırılır. */
+const ORNEK_UYARILAR = {
+  YINELENEN_KIMLIK: {
+    kod: 'YINELENEN_KIMLIK',
+    sutun: 'No',
+    degerler: [
+      { deger: '012', satirlar: [2, 5] },
+      { deger: '7', satirlar: [3, 9] },
+    ],
+  },
+  SABIT_SUTUN: { kod: 'SABIT_SUTUN', sutun: 'Okul' },
+  BOS_SUTUN: { kod: 'BOS_SUTUN', sutun: 'Not' },
+  COK_DUZEYLI: { kod: 'COK_DUZEYLI', sutun: 'Şehir', duzey_sayisi: 40 },
+  NADIR_DUZEY: { kod: 'NADIR_DUZEY', sutun: 'Şehir', duzeyler: ['Kars', 'Muş'] },
+  BIRLESIK_HUCRE: { kod: 'BIRLESIK_HUCRE', bolge_sayisi: 2 },
+  HATALI_HUCRE: { kod: 'HATALI_HUCRE', sutun: 'Yaş', satirlar: [4, 8] },
+  BOS_SATIR: { kod: 'BOS_SATIR', sayi: 3 },
+  YINELENEN_BASLIK: { kod: 'YINELENEN_BASLIK', baslik: 'Yaş', yeni_ad: 'Yaş (2)' },
+  HATALI_BASLIK: { kod: 'HATALI_BASLIK', sutun: 3, yeni_ad: 'Sütun C' },
+  SAYI_OLMAYAN_DEGER: { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'Maaş', satirlar: [6] },
+  EKSIK_NEDENIYLE_DISARIDA: { kod: 'EKSIK_NEDENIYLE_DISARIDA', sayi: 4 },
+  TABAKA_BIRLESTIRILDI: { kod: 'TABAKA_BIRLESTIRILDI', ozgun: ['Kars', 'Muş'], hedef: 'Az kişili seçenekler' },
+  TABAKALAMA_KAPALI: { kod: 'TABAKALAMA_KAPALI' },
+  OLCUT_YOK: { kod: 'OLCUT_YOK' },
+  RANK_DUSUK: { kod: 'RANK_DUSUK', k_etkin_denge: 5, r_denge: 4 },
+  SONLU_OLMAYAN_ISTATISTIK: { kod: 'SONLU_OLMAYAN_ISTATISTIK', degisken: 'Yaş', alan: 'smd' },
+  KULLANILMAYAN_SUTUN_UYARILARI: { kod: 'KULLANILMAYAN_SUTUN_UYARILARI', uyari_sayisi: 7, sutun_sayisi: 2 },
+} satisfies { [K in Uyari['kod']]: Extract<Uyari, { kod: K }> };
+
+test('HataKodu.ts\'teki ve ISTEMCI_HATA_KODLARI\'ndaki her kodun boş olmayan metni var', () => {
+  const cekirdek = uretilenKodlar('HataKodu.ts', /"([A-Z_]+)"/g);
+  assert.ok(cekirdek.length >= 23, 'kod listesi okunamadı');
+  const web = [
+    ...Object.values(ISTEMCI_HATA_KODLARI),
+    'ANALIZ_YOK',
+    'WASM_BASLATILAMADI',
+    'BILINMEYEN',
+    'OKUMA_IPTAL_EDILDI',
+  ];
+  const metinler: Record<string, string> = HATA_METINLERI;
+  for (const kod of [...cekirdek, ...web]) {
+    assert.ok(metinler[kod]?.trim(), `${kod} metni yok`);
+    yasakYok(metinler[kod]!, kod);
+    // Bilinen her kod kendi metnini gösterir (BILINMEYEN'e düşmez).
+    if (kod !== 'BILINMEYEN') assert.notEqual(hataGosterimi(kod, '').metin, HATA_METINLERI.BILINMEYEN, kod);
+  }
+  // Fazladan (artık var olmayan) kod yok.
+  assert.deepEqual(Object.keys(metinler).sort(), [...new Set([...cekirdek, ...web])].sort());
 });
 
-test('HUCRE_COK_UZUN satırı ayrıntıdan alır; satır yoksa satırsız biçim', () => {
+test('okuma iptali ve atama iptali ayrı metinler', () => {
+  assert.equal(hataGosterimi('OKUMA_IPTAL_EDILDI', '').metin, 'İptal edildi.');
   assert.equal(
-    hataMetni('HUCRE_COK_UZUN', 'satır: 12, sütun: C, uzunluk: 40000'),
-    "12. satırdaki bir hücre Excel'in hücre sınırını (32.767 karakter) aşıyor. Hücreyi kısaltıp dosyayı yeniden seçin. (HUCRE_COK_UZUN): satır: 12, sütun: C, uzunluk: 40000",
-  );
-  assert.equal(
-    hataMetni('HUCRE_COK_UZUN', ''),
-    "Bir hücre Excel'in hücre sınırını (32.767 karakter) aşıyor. Hücreyi kısaltıp dosyayı yeniden seçin. (HUCRE_COK_UZUN)",
+    hataGosterimi('IPTAL_EDILDI', '').metin,
+    'İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz.',
   );
 });
 
-test('GECERSIZ_DURUM Türkçe metin', () => {
+test('Uyari.ts\'teki her kod için uyarı metni var', () => {
+  const kodlar = uretilenKodlar('Uyari.ts', /"kod": "([A-Z_]+)"/g);
+  assert.ok(kodlar.length >= 18, 'uyarı listesi okunamadı');
+  assert.deepEqual(Object.keys(ORNEK_UYARILAR).sort(), [...kodlar].sort());
+  assert.deepEqual(Object.keys(UYARI_METINLERI).sort(), [...kodlar].sort());
+  for (const u of Object.values(ORNEK_UYARILAR) as Uyari[]) {
+    for (const metin of [uyariMetni(u), uyariMetni(u, ['Deney', 'Kontrol'])]) {
+      assert.ok(metin.trim(), `${u.kod} metni boş`);
+      assert.ok(!metin.includes('undefined'), `${u.kod}: ${metin}`);
+      assert.ok(!metin.includes('[object'), `${u.kod}: ${metin}`);
+      yasakYok(metin, u.kod);
+    }
+  }
+});
+
+test('yeni hata kodlarının metinleri birebir', () => {
   assert.equal(
-    hataMetni('GECERSIZ_DURUM', ''),
-    'Atama durumu geçersiz; lütfen atamayı yeniden başlatın. (GECERSIZ_DURUM)',
+    HATA_METINLERI.SABLON_SURUMU_YENI,
+    "Bu ayar dosyası Equiset'in daha yeni bir sürümüyle oluşturulmuş. Equiset'in güncel sürümünü kullanın.",
+  );
+  assert.equal(HATA_METINLERI.SABLON_OKUNAMADI, 'Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.');
+  assert.equal(HATA_METINLERI.PARAMETRELER_OKUNAMADI, 'Bu Excel dosyasında Equiset ayarları bulunamadı.');
+  assert.equal(
+    HATA_METINLERI.BICIM_SURUMU_YENI,
+    "Bu sonuç dosyası Equiset'in daha yeni bir sürümüyle oluşturulmuş. Equiset'in güncel sürümünü kullanın.",
   );
 });
 
-test('atama hataları Türkçe metin taşır', () => {
+test('SABLON_OKUNAMADI teknik ayrıntıyı ayrı döndürür', () => {
+  const ayrinti = 'missing field `sablon_surumu` at line 1 column 2';
+  assert.deepEqual(hataGosterimi('SABLON_OKUNAMADI', ayrinti), {
+    metin: 'Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.',
+    kod: 'SABLON_OKUNAMADI',
+    teknik: ayrinti,
+  });
+});
+
+test('boş ayrıntıda teknik null; bilinmeyen kod BILINMEYEN metnini alır ama kendi kodunu korur', () => {
+  assert.equal(hataGosterimi('BOS_DOSYA', '').teknik, null);
+  const g = hataGosterimi('YOK_BOYLE', 'x');
+  assert.equal(g.metin, HATA_METINLERI.BILINMEYEN);
+  assert.equal(g.kod, 'YOK_BOYLE');
+  assert.equal(g.teknik, 'x');
+});
+
+test('HUCRE_COK_UZUN satır numarasını ayrıntıdan alır; yoksa genel metin', () => {
+  const g = hataGosterimi('HUCRE_COK_UZUN', 'satır: 12, sütun: C, uzunluk: 40000');
+  assert.match(g.metin, /^12\. satırın C sütunundaki hücre /);
+  assert.match(hataGosterimi('HUCRE_COK_UZUN', 'satır: 7').metin, /^7\. satırdaki bir hücre /);
+  assert.equal(g.teknik, null, 'cümleye çevrilen ayrıntı ayrıca gösterilmez');
+  assert.equal(hataGosterimi('HUCRE_COK_UZUN', '').metin, HATA_METINLERI.HUCRE_COK_UZUN);
+});
+
+test('ONDALIK_AYIRICI_CELISKI sütun adını gösterir (adda “;” olsa da)', () => {
+  const g = hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'sütun: Maaş; Ek; nokta örnekleri: 12.5; virgül örnekleri: 3,5');
+  assert.match(g.metin, /^“Maaş; Ek” sütununda /);
+  // Tasarım §5.2: kutu da Devam nedeni gibi bilgiyi kapatmayı önerir.
+  assert.match(g.metin, /; bu bilgiyi kapatın ya da dosyayı düzeltin\.$/);
+  assert.match(HATA_METINLERI.ONDALIK_AYIRICI_CELISKI, /; bu bilgiyi kapatın ya da dosyayı düzeltin\.$/);
+  assert.equal(g.teknik, null);
+  assert.equal(hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'bozuk').teknik, 'bozuk');
+  assert.equal(hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'bozuk').metin, HATA_METINLERI.ONDALIK_AYIRICI_CELISKI);
+});
+
+test('GRUP_COK_KUCUK ve GRUP_BUYUKLUGU_ASIMI sayıları gösterir', () => {
+  const k = hataGosterimi('GRUP_COK_KUCUK', 'n_t: 1, n_c: 5').metin;
+  assert.ok(k.includes('1') && k.includes('5') && k.includes('en az 2'), k);
+  const a = hataGosterimi('GRUP_BUYUKLUGU_ASIMI', 'n_t: 30, n_c: 25, n: 50').metin;
+  assert.ok(a.includes('30') && a.includes('25') && a.includes('55') && a.includes('50'), a);
+  for (const m of [k, a]) yasakYok(m, 'grup');
+  assert.equal(hataGosterimi('GRUP_COK_KUCUK', '').metin, HATA_METINLERI.GRUP_COK_KUCUK);
+});
+
+test('uyarı örnek metinleri', () => {
+  assert.equal(uyariMetni(ORNEK_UYARILAR.HATALI_BASLIK), '3. sütunun başlığı okunamadı; “Sütun C” adı verildi.');
   assert.equal(
-    hataMetni('GECERSIZ_YAPILANDIRMA', 'x'),
-    'Atama ayarları geçersiz. Başlangıç sayısını ve diğer ayarları denetleyin. (GECERSIZ_YAPILANDIRMA): x',
+    uyariMetni(ORNEK_UYARILAR.KULLANILMAYAN_SUTUN_UYARILARI),
+    'Kullanılmayan 2 sütunda 7 okuma uyarısı var.',
   );
+  assert.equal(
+    uyariMetni(ORNEK_UYARILAR.SONLU_OLMAYAN_ISTATISTIK),
+    '“Yaş” için bir istatistik hesaplanamadı ve “—” gösterildi.',
+  );
+  assert.ok(uyariMetni(ORNEK_UYARILAR.EKSIK_NEDENIYLE_DISARIDA, ['Deney', 'Kontrol']).includes('“Deney”'));
+});
+
+test('uzun satır listeleri kısaltılır', () => {
+  const satirlar = Array.from({ length: 30 }, (_, i) => i + 2);
+  const m = uyariMetni({ kod: 'HATALI_HUCRE', sutun: 'Yaş', satirlar });
+  assert.ok(m.includes('2, 3, 4'), m);
+  assert.ok(!m.includes('31'), m);
+  assert.ok(m.includes('20 satır daha'), m);
+});
+
+test('ONDALIK_AYIRICI_BELIRSIZ sütun adını gösterir; biçim tutmazsa genel metin', () => {
+  const g = hataGosterimi('ONDALIK_AYIRICI_BELIRSIZ', 'sütun: Maaş; örnekler: 12.500, 9.800');
+  assert.equal(
+    g.metin,
+    '“Maaş” sütunundaki sayıların nasıl okunacağı belirsiz; Bilgiler ekranında bu sütun için bir seçim yapın.',
+  );
+  assert.equal(g.teknik, null);
+  assert.equal(hataGosterimi('ONDALIK_AYIRICI_BELIRSIZ', 'x').metin, HATA_METINLERI.ONDALIK_AYIRICI_BELIRSIZ);
+});
+
+test('grup sayıları cümleye çevrilince teknik null; AZAMI_CEKIM_ASILDI ayrıntısı hiç gösterilmez', () => {
+  assert.equal(hataGosterimi('GRUP_COK_KUCUK', 'n_t: 1, n_c: 5').teknik, null);
+  assert.equal(hataGosterimi('GRUP_BUYUKLUGU_ASIMI', 'n_t: 30, n_c: 25, n: 50').teknik, null);
+  const a = hataGosterimi('AZAMI_CEKIM_ASILDI', 'çekim: 1000000, r: 3, K: 4, N: 200');
+  assert.equal(a.teknik, null);
+  assert.equal(a.metin, HATA_METINLERI.AZAMI_CEKIM_ASILDI);
+  // Biçimlenmemiş kodlar ayrıntıyı korur.
+  assert.equal(hataGosterimi('OKUNAMADI', 'zip hatası').teknik, 'zip hatası');
+});
+
+const TK_SON =
+  'Birebir eşitlik gerekiyorsa az kişili seçenekleri birleştirmeyi ya da birebir eşit dağıtımı daha az bilgiyle yapmayı deneyin.';
+const OLCUT_SON =
+  'Seçtiğiniz bilgiler ya herkeste aynı ya da birebir eşit dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.';
+
+test('tasarımda sabitlenen metinler birebir', () => {
+  assert.equal(HATA_METINLERI.IPTAL_EDILDI, 'İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz.');
+  const olcut = { kod: 'OLCUT_YOK' } as const;
+  assert.equal(
+    uyariMetni(olcut),
+    `Dengelenecek ek bir bilgi kalmadığı için gruplar ek bir denge araması yapılmadan oluşturuldu. ${OLCUT_SON}`,
+  );
+  assert.equal(
+    uyariMetni(olcut, undefined, undefined, { tabakaSutunlari: [] }),
+    `Dengelenecek bir bilgi kalmadığı için gruplar yalnızca rastgele oluşturuldu. ${OLCUT_SON}`,
+  );
+  assert.equal(
+    uyariMetni(olcut, undefined, undefined, { tabakaSutunlari: ['İl'] }),
+    `Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre birebir eşit dağıtıldı; geri kalanı rastgele belirlendi. ${OLCUT_SON}`,
+  );
+});
+
+test('OLCUT_YOK: tabakalama çöktüyse "birebir eşit dağıtıldı" denmez', () => {
+  const m = uyariMetni({ kod: 'OLCUT_YOK' }, undefined, undefined, { tabakaSutunlari: ['İl'], tabakalamaEtkin: false });
+  assert.equal(m, `Dengelenecek bir bilgi kalmadığı için gruplar yalnızca rastgele oluşturuldu. ${OLCUT_SON}`);
+  assert.ok(!m.includes('eşit dağıtıldı'));
+});
+
+test('TABAKALAMA_KAPALI metni: bağlamsız, tek ve çok sütun', () => {
+  const u = { kod: 'TABAKALAMA_KAPALI' } as const;
+  const ortak = 'bazı seçenekler çok az kişide olduğu için gruplar';
+  assert.equal(
+    uyariMetni(u),
+    `Birebir eşit dağıtım yapılamadı: ${ortak} bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. ${TK_SON}`,
+  );
+  assert.equal(TABAKALAMA_KAPALI_METNI, uyariMetni(u));
+  const tek = `“İl” bilgisine göre birebir eşit dağıtım yapılamadı: ${ortak} bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. ${TK_SON}`;
+  assert.equal(uyariMetni(u, undefined, undefined, { tabakaSutunlari: ['İl'] }), tek);
+  assert.equal(tabakalamaKapaliMetni(['İl']), tek);
+  assert.equal(
+    uyariMetni(u, undefined, undefined, { tabakaSutunlari: ['İl', 'Cinsiyet'] }),
+    `“İl” ve “Cinsiyet” bilgilerine göre birebir eşit dağıtım yapılamadı: ${ortak} bu bilgilere göre bölünemedi. Bu bilgiler yine de diğerleriyle birlikte dengelendi. ${TK_SON}`,
+  );
+  // Bağlam var ama tabaka sütunu yok: bağlamsız biçim.
+  assert.equal(uyariMetni(u, undefined, undefined, { tabakaSutunlari: [] }), uyariMetni(u));
+});
+
+test('düzeltilen uyarı metinleri', () => {
+  assert.equal(
+    uyariMetni({ kod: 'BIRLESIK_HUCRE', bolge_sayisi: 2 }),
+    "Dosyada 2 birleştirilmiş alan var. Birleştirilen alandaki değer, alanın kapsadığı bütün hücrelere yazıldı. Bu doğru değilse birleştirmeyi Excel'de kaldırıp her satıra kendi değerini yazın.",
+  );
+  assert.equal(
+    uyariMetni({ kod: 'BIRLESIK_HUCRE', bolge_sayisi: 1 }),
+    "Dosyada bir birleştirilmiş alan var. Birleştirilen alandaki değer, alanın kapsadığı bütün hücrelere yazıldı. Bu doğru değilse birleştirmeyi Excel'de kaldırıp her satıra kendi değerini yazın.",
+  );
+  assert.ok(uyariMetni({ kod: 'BIRLESIK_HUCRE', bolge_sayisi: 1200 }).startsWith('Dosyada 1.200 birleştirilmiş alan var.'));
+  assert.equal(
+    uyariMetni({ kod: 'RANK_DUSUK', k_etkin_denge: 5, r_denge: 4 }),
+    'Seçtiğiniz bilgilerden bazıları birbirini tekrarlıyor: biri bilinince diğeri de biliniyor. Bunlar dengelemeye bir kez katıldı; bu sonucu etkilemez. İsterseniz tekrarlayan bilgilerden birini kapatabilirsiniz.',
+  );
+});
+
+// Çekirdeğin hedef etiketleri (crates/core/src/strata.rs): havuz kendi tabakası olursa
+// "Az kişili seçenekler"; havuz en küçük normal tabakaya katılırsa "Az kişili seçenekler + <etiket>" ve
+// `ozgun` sonunda o normal tabakanın etiketi; çökmede "Tüm katılımcılar". Çok sütunlu etiketler " × ".
+const BIRLESTIRME_ORNEKLERI: { ozgun: string[]; hedef: string; normal: string | null; beklenen: string }[] = [
+  {
+    ozgun: ['Bursa', 'Trabzon'],
+    hedef: 'Az kişili seçenekler',
+    normal: null,
+    beklenen: '“Bursa” ve “Trabzon” seçeneklerinde az kişi olduğu için bu seçenekler “Az kişili seçenekler” adıyla birlikte eşit dağıtıldı.',
+  },
+  {
+    ozgun: ['Bursa'],
+    hedef: 'Az kişili seçenekler',
+    normal: null,
+    beklenen: '“Bursa” seçeneğinde az kişi olduğu için bu seçenek “Az kişili seçenekler” adıyla ayrı olarak eşit dağıtıldı.',
+  },
+  {
+    ozgun: ['Trabzon', 'İzmir'],
+    hedef: 'Az kişili seçenekler + İzmir',
+    normal: 'İzmir',
+    beklenen: '“Trabzon” seçeneğinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.',
+  },
+  {
+    ozgun: ['Bursa', 'Rize', 'Trabzon', 'İzmir'],
+    hedef: 'Az kişili seçenekler + İzmir',
+    normal: 'İzmir',
+    beklenen: '“Bursa”, “Rize” ve “Trabzon” seçeneklerinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.',
+  },
+  {
+    ozgun: ['Bursa × Erkek', 'Bursa × Kadın', 'İzmir × Kadın'],
+    hedef: 'Az kişili seçenekler + İzmir × Kadın',
+    normal: 'İzmir × Kadın',
+    beklenen:
+      '“Bursa × Erkek” ve “Bursa × Kadın” seçeneklerinde az kişi olduğu için “İzmir × Kadın” ile birlikte eşit dağıtıldı.',
+  },
+  {
+    ozgun: ['Bursa', 'Trabzon', 'İzmir'],
+    hedef: 'Tüm katılımcılar',
+    normal: 'İzmir',
+    beklenen: 'Seçeneklerde gruplara bölünecek kadar kişi olmadığı için bu bilgi birebir eşit dağıtılamadı.',
+  },
+];
+
+test('TABAKA_BIRLESTIRILDI: çekirdeğin her etiket biçiminde düz Türkçe, “tabaka” yok, normal seçenek “az kişi” sayılmaz', () => {
+  for (const o of BIRLESTIRME_ORNEKLERI) {
+    const m = uyariMetni({ kod: 'TABAKA_BIRLESTIRILDI', ozgun: o.ozgun, hedef: o.hedef });
+    assert.equal(m, o.beklenen);
+    assert.doesNotMatch(m, /tabaka/i, m);
+    if (o.normal !== null) {
+      const azKisi = m.split('az kişi')[0];
+      assert.ok(!azKisi.includes(`“${o.normal}”`), `normal seçenek az kişili sayılmamalı: ${m}`);
+    }
+  }
+  // Ekranın cümlesi aynı işlevden gelir (çökmede ekranda cümle yok: TABAKALAMA_KAPALI anlatır).
+  assert.equal(birlestirmeMetni({ ozgun: ['Bursa'], hedef: 'Tüm katılımcılar' }), null);
+});
+
+test('DEGISKEN_SAYISI_COK_FAZLA ayrıntısı (çekirdeğin sayıları) ekranda gösterilmez', () => {
+  const g = hataGosterimi('DEGISKEN_SAYISI_COK_FAZLA', 'K: 120, N: 80');
+  assert.equal(g.metin, HATA_METINLERI.DEGISKEN_SAYISI_COK_FAZLA);
+  assert.equal(g.teknik, null);
+});
+
+test('hataNesnesi: tipli hata korunur; başka değerler BILINMEYEN olur', () => {
+  assert.deepEqual(hataNesnesi({ kod: 'OKUNAMADI', ayrinti: 'x' }), { kod: 'OKUNAMADI', ayrinti: 'x' });
+  assert.deepEqual(hataNesnesi({ kod: 'IC_HATA' }), { kod: 'IC_HATA', ayrinti: '' });
+  assert.deepEqual(hataNesnesi({ kod: 7, ayrinti: 3 }), { kod: '7', ayrinti: '3' });
+  assert.deepEqual(hataNesnesi(new Error('bozuk')), { kod: 'BILINMEYEN', ayrinti: 'Error: bozuk' });
+  assert.deepEqual(hataNesnesi(null), { kod: 'BILINMEYEN', ayrinti: 'null' });
+});
+
+test('SAYI_OLMAYAN_DEGER: okuma ayrıntısı varsa tasarım cümlesi, yoksa satır listesi', () => {
+  const u: Uyari = { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'Gelir', satirlar: [3, 5, 9] };
+  assert.equal(
+    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: true }),
+    '3 kişide “Gelir” yerine “bilinmiyor” yazıyor. Bu kişilerin “Gelir” bilgisi boş sayılacak.',
+  );
+  // Değerler birbirinden farklıysa tek değer yazılmaz.
+  assert.equal(
+    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: false }),
+    '3 kişide “Gelir” yerine sayı olmayan bir değer yazıyor (örneğin “bilinmiyor”). Bu kişilerin “Gelir” bilgisi boş sayılacak.',
+  );
+  // Sayı satır listesinden değil, okuma sayısından gelir (liste en çok 10 satırdır).
+  assert.ok(uyariMetni(u, undefined, { sayi: 1200, ornek: 'x', tekDeger: true }).startsWith('1.200 kişide'));
+  // Uzun örnek kırpılır, vekil çiftler bölünmez.
+  const uzun = '😀'.repeat(40);
+  assert.ok(uyariMetni(u, undefined, { sayi: 2, ornek: uzun, tekDeger: true }).includes(`“${'😀'.repeat(30)}…”`));
+  assert.equal(uyariMetni(u), '“Gelir” sütununda sayı olmayan değerler eksik sayıldı (satır 3, 5, 9).');
 });

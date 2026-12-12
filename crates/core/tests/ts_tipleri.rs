@@ -22,10 +22,24 @@ fn hata_kodu_ts() -> String {
         .chain(std::iter::once(&"GECERSIZ_DURUM"))
         .map(|k| format!("\"{k}\""))
         .collect();
-    format!(
-        "// Bu dosya `pnpm tipler` ile üretilir (crates/core/tests/ts_tipleri.rs); elle düzenlemeyin.\n\nexport type HataKodu = {};\n",
-        kodlar.join(" | ")
-    )
+    format!("{BASLIK}\nexport type HataKodu = {};\n", kodlar.join(" | "))
+}
+
+/// Üretilen her dosyanın ilk satırı.
+const BASLIK: &str =
+    "// Otomatik üretilir (`pnpm tipler`, crates/core/tests/ts_tipleri.rs); elle düzenlemeyin.\n";
+
+/// ts-rs dosyalarının başına Türkçe başlık satırını ekler.
+fn basliklari_ekle(d: &std::path::Path) {
+    for g in std::fs::read_dir(d).unwrap() {
+        let yol = g.unwrap().path();
+        if yol.extension().is_some_and(|e| e == "ts") {
+            let icerik = std::fs::read_to_string(&yol).unwrap();
+            if !icerik.starts_with(BASLIK) {
+                std::fs::write(&yol, format!("{BASLIK}{icerik}")).unwrap();
+            }
+        }
+    }
 }
 
 static URET: Once = Once::new();
@@ -49,6 +63,7 @@ fn uret() {
         Sablon::export_all(&cfg).unwrap();
         SablonEslesmesi::export_all(&cfg).unwrap();
         std::fs::write(d.join("HataKodu.ts"), hata_kodu_ts()).unwrap();
+        basliklari_ekle(&d);
     });
 }
 

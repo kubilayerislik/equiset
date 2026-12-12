@@ -1,3 +1,5 @@
+<!-- Otomatik üretilir (`cargo run -p equiset-testdata-gen`); elle düzenlemeyin. -->
+
 # Sentetik test verisi
 
 Bu dosyalar `cargo run -p equiset-testdata-gen` ile üretilir; elle düzenlemeyin.

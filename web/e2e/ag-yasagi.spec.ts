@@ -6,7 +6,7 @@ test.use({ beklenenCspIhlali: 'connect-src' });
 
 test('sayfadan yapılan fetch engellenir ve connect-src ihlali kaydedilir', async ({ page }) => {
   await page.goto(htmlYolu);
-  await expect(page.getByTestId('wasm-durum')).toHaveText('WASM: hazır');
+  await expect(page.getByTestId('birakma-alani')).toBeVisible();
   const sonuc = await page.evaluate(async () => {
     try {
       await fetch('https://example.invalid/');

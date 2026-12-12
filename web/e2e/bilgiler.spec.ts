@@ -1,0 +1,383 @@
+// "Hangi bilgiler dengelensin?" ekranı (tasarım §5.2, §6.3): ayırıcı sorusu, çelişki, Tümü,
+// tabaka, "Diğer", şablon eşleştirmesi, kimlik sorusu; adım geçişi ve odak.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Page } from '@playwright/test';
+import { test, expect, htmlYolu } from './yardimci';
+import { belirsizDosya, bilinmiyorDosyasi, kimlikDosyasi, sabitSutunluDosya } from './fikstur/bilgiler.ts';
+
+const buDizin = path.dirname(fileURLToPath(import.meta.url));
+const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
+const SURUM_SONUCU = testdata('surumler/v0.1.0-ornek-kucuk-sonuc.xlsx');
+
+type Girdi = string | ReturnType<typeof belirsizDosya>;
+
+/** Dosyayı (isteğe bağlı şablonla) okur ve Bilgiler ekranına geçer. */
+async function bilgilereGec(page: Page, dosya: Girdi, sablon = false) {
+  await page.goto(htmlYolu);
+  await expect(page.getByTestId('birakma-alani')).toBeVisible();
+  if (sablon) {
+    await page.getByTestId('sablon-girdi').setInputFiles(SURUM_SONUCU);
+    await expect(page.getByTestId('sablon-durumu')).toBeVisible();
+  }
+  await page.getByTestId('dosya-girdi').setInputFiles(dosya);
+  await expect(page.getByTestId('dosya-karti')).toBeVisible();
+  await expect(page.getByTestId('devam')).toBeEnabled();
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hangi bilgiler dengelensin?');
+}
+
+const satir = (page: Page, baslik: string) =>
+  page.locator(`[data-testid="bilgi-satiri"][data-baslik="${baslik}"]`);
+const anahtar = (page: Page, baslik: string) => page.getByRole('switch', { name: `${baslik} dengelensin` });
+const tumu = (page: Page) => page.getByRole('switch', { name: 'Tüm bilgileri aç ya da kapat' });
+
+/** Ekran kökünün (main) aldığı bütün sınıf değerlerini kaydeder. */
+async function siniflariKaydet(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __ekranSiniflari: string[] };
+    w.__ekranSiniflari = [];
+    const kaydet = (el: Element) => w.__ekranSiniflari.push(el.className);
+    new MutationObserver((kayitlar) => {
+      for (const k of kayitlar) {
+        if (k.type === 'attributes' && (k.target as Element).matches?.('[data-testid="ekran"]'))
+          kaydet(k.target as Element);
+        for (const n of k.addedNodes)
+          if (n instanceof Element) n.querySelectorAll('[data-testid="ekran"]').forEach(kaydet);
+        for (const n of k.addedNodes)
+          if (n instanceof Element && n.matches('[data-testid="ekran"]')) kaydet(n);
+      }
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  });
+}
+const kaydedilenSiniflar = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __ekranSiniflari: string[] }).__ekranSiniflari.join(' | '));
+
+test('belirsiz ayırıcı: soru ve okunuş düğmeleri; seçim sonrası çelişki engeli; kapatınca Devam etkin', async ({ page }) => {
+  await bilgilereGec(page, belirsizDosya());
+  const maas = satir(page, 'Maaş');
+  await expect(maas).toContainText('Sayı');
+  const soru = maas.getByTestId('ayirici-sorusu');
+  await expect(soru).toContainText('Maaş sütununda 12.500 yazıyor. Bu 12 bin 500 mü, yoksa 12,5 mi?');
+  const devam = page.getByTestId('devam');
+  await expect(devam).toBeDisabled();
+  await expect(page.getByTestId('devam-nedeni')).toHaveText('Maaş sütunu için bir seçim yapın.');
+  const binlik = soru.getByRole('button', { name: '12 bin 500' });
+  const ondalik = soru.getByRole('button', { name: '12,5' });
+  await expect(binlik).toHaveAttribute('aria-pressed', 'false');
+  await ondalik.click();
+  await expect(ondalik).toHaveAttribute('aria-pressed', 'true');
+  await expect(binlik).toHaveAttribute('aria-pressed', 'false');
+
+  // Çelişkili sütun açıkken Devam pasif; danger kutusu ve kod.
+  await expect(page.getByTestId('devam-nedeni')).toHaveText(
+    'Puan sütunundaki sayılar okunamıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.',
+  );
+  const celiski = satir(page, 'Puan').getByTestId('hata-kutusu');
+  await expect(celiski.locator('p').first()).toHaveText(
+    '“Puan” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.',
+  );
+  await expect(celiski.locator('code')).toHaveText('ONDALIK_AYIRICI_CELISKI');
+  await anahtar(page, 'Puan').click();
+  await expect(anahtar(page, 'Puan')).toHaveAttribute('aria-checked', 'false');
+  await expect(satir(page, 'Puan').getByTestId('hata-kutusu')).toHaveCount(0);
+  await expect(devam).toBeEnabled();
+
+  // Türü değiştir: sayısal ↔ kategorik; kategorikte çelişki engel değildir.
+  await anahtar(page, 'Puan').click();
+  await expect(devam).toBeDisabled();
+  await satir(page, 'Puan').getByRole('button', { name: 'Puan türünü değiştir' }).click();
+  await expect(satir(page, 'Puan')).toContainText('20 seçenek');
+  await expect(satir(page, 'Puan').getByText('Her seçeneği gruplara birebir eşit dağıt')).toBeVisible();
+  await expect(devam).toBeEnabled();
+  await devam.click();
+  await expect(page).toHaveURL(/#adim-3$/);
+});
+
+test('Tümü anahtarı hepsini kapatıp açar; durum metni; hiç bilgi yoksa Devam pasif', async ({ page }) => {
+  await bilgilereGec(page, testdata('ornek-kucuk.xlsx'));
+  await expect(page.getByTestId('kimlik-satiri')).toContainText('Kişileri tanıtan sütun: Kimlik');
+  // Kimlik sütunu listede yer almaz.
+  await expect(page.getByTestId('bilgi-satiri')).toHaveCount(5);
+  await expect(satir(page, 'Kimlik')).toHaveCount(0);
+  await expect(satir(page, 'Cinsiyet')).toContainText('2 seçenek');
+  await expect(satir(page, 'Yaş')).toContainText('Sayı');
+  const durum = page.getByTestId('tumu-durumu');
+  await expect(durum).toHaveText('Tümü açık');
+  await expect(tumu(page)).toHaveAttribute('aria-checked', 'true');
+
+  await tumu(page).click();
+  await expect(durum).toHaveText('Tümü kapalı');
+  await expect(tumu(page)).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('devam')).toBeDisabled();
+  await expect(page.getByTestId('devam-nedeni')).toHaveText('En az bir bilgi seçin.');
+  // Kapalı kategorikte tabaka kutusu yok.
+  await expect(satir(page, 'Cinsiyet').getByRole('checkbox')).toHaveCount(0);
+
+  await tumu(page).click();
+  await expect(durum).toHaveText('Tümü açık');
+  await anahtar(page, 'Şube').click();
+  await expect(durum).toHaveText('4 / 5 açık');
+  await expect(tumu(page)).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('devam')).toBeEnabled();
+
+  const tabaka = satir(page, 'Cinsiyet').getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' });
+  await expect(tabaka).not.toBeChecked();
+  await tabaka.check();
+  await expect(tabaka).toBeChecked();
+});
+
+test('kişileri tanıtan sütun değiştirilir; yoksa satır numarası metni ve "seç"', async ({ page }) => {
+  await bilgilereGec(page, testdata('ornek-kucuk.xlsx'));
+  const ust = page.getByTestId('kimlik-satiri');
+  await ust.getByRole('button', { name: 'Kişileri tanıtan sütunu değiştir' }).click();
+  await ust.getByTestId('kimlik-secimi').selectOption({ label: 'Yok (Excel satır numarası)' });
+  await expect(ust).toContainText(
+    'Kişileri tanıtan bir sütun bulunamadı; kişiler Excel satır numarasıyla tanınacak.',
+  );
+  // Eski kimlik listeye kapalı bilgi olarak döner.
+  await expect(anahtar(page, 'Kimlik')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('devam')).toBeEnabled();
+  await ust.getByRole('button', { name: 'Kişileri tanıtan sütunu seç' }).click();
+  await ust.getByTestId('kimlik-secimi').selectOption({ label: 'Kimlik' });
+  await expect(ust).toContainText('Kişileri tanıtan sütun: Kimlik');
+  await expect(satir(page, 'Kimlik')).toHaveCount(0);
+});
+
+test('liste 900 px üstünde iki sütun, altında tek sütun', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await bilgilereGec(page, testdata('ornek-kucuk.xlsx'));
+  const sutunSayisi = () =>
+    page
+      .getByTestId('bilgi-listesi')
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length);
+  expect(await sutunSayisi()).toBe(2);
+  await page.setViewportSize({ width: 600, height: 900 });
+  await expect.poll(sutunSayisi).toBe(1);
+  // Dar ekranda yatay kaydırma yok.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('"Diğer" önerisi: Ayrı tut / Birleştir; çok düzeyli sütunun uyarısı satırın altında', async ({ page }) => {
+  await bilgilereGec(page, testdata('tabakali-600.xlsx'));
+  const il = satir(page, 'İl');
+  const diger = il.getByTestId('diger-onerisi');
+  await expect(diger).toContainText('Az görülen 2 seçenek (Bursa, Trabzon) “Diğer” adıyla birlikte ele alınacak.');
+  await diger.getByRole('button', { name: 'Ayrı tut' }).click();
+  await expect(diger).toContainText('Az görülen 2 seçenek (Bursa, Trabzon) ayrı tutulacak.');
+  await diger.getByRole('button', { name: 'Birleştir' }).click();
+  await expect(diger).toContainText('“Diğer” adıyla birlikte ele alınacak.');
+  // Öneri, ayrıca "az kişide görülen seçenekler" uyarısıyla yinelenmez.
+  await expect(il).not.toContainText('çok az kişide görülen');
+
+  await page.goto('about:blank');
+  await bilgilereGec(page, testdata('cok-duzeyli.xlsx'));
+  const meslek = satir(page, 'Meslek');
+  await expect(anahtar(page, 'Meslek')).toHaveAttribute('aria-checked', 'false');
+  await expect(meslek).toContainText('“Meslek” sütununda 40 farklı seçenek var.');
+});
+
+test('şablonla: bilgi bandı, "Yeni" rozeti; onaylanmadan Devam pasif', async ({ page }) => {
+  await bilgilereGec(page, testdata('tabakali-600.xlsx'), true);
+  await expect(page.getByTestId('sablon-bandi')).toHaveText(
+    'Önceki ayarlar uygulandı. Bu dosyada 2 yeni bilgi var; gözden geçirip onaylayın.',
+  );
+  const devam = page.getByTestId('devam');
+  await expect(devam).toBeDisabled();
+  await expect(page.getByTestId('devam-nedeni')).toHaveText('Yeni 2 bilgiyi onaylayın.');
+  await expect(satir(page, 'Puan').getByTestId('rozet')).toHaveText('Yeni');
+  await expect(satir(page, 'Yaş').getByTestId('rozet')).toHaveCount(0);
+  await satir(page, 'Puan').getByRole('button', { name: 'Onayla: Puan' }).click();
+  await expect(satir(page, 'Puan').getByTestId('rozet')).toHaveCount(0);
+  await expect(page.getByTestId('devam-nedeni')).toHaveText('Yeni 1 bilgiyi onaylayın.');
+  await satir(page, 'Gelir').getByRole('button', { name: 'Onayla: Gelir' }).click();
+  await expect(devam).toBeEnabled();
+});
+
+test('kimlik çakışması: tek düz soru, iki düğme; yanıtlanmadan Devam pasif; yanıt tek kimlik bırakır', async ({ page }) => {
+  await bilgilereGec(page, kimlikDosyasi(true), true);
+  const soru = page.getByTestId('kimlik-sorusu');
+  await expect(soru).toHaveText(/^Kişileri tanıtan sütun hangisi: “Kimlik” mi, “Öğrenci No” mu\?/);
+  await expect(soru.getByRole('button')).toHaveText(['Kimlik', 'Öğrenci No']);
+  await expect(soru).toHaveClass(/bg-warning-bg/);
+  await expect(page.getByTestId('devam')).toBeDisabled();
+  await expect(page.getByTestId('devam-nedeni')).toHaveText('Kişileri tanıtan sütunu seçin.');
+  // Soruyla birlikte ayrı bir bant ya da açıklama yok: yalnız şablon bandı.
+  // Bant yalnız eşleşmeyi özetler; sorudaki yeni kimlik "yeni bilgi" sayılmaz.
+  await expect(page.getByTestId('sablon-bandi')).toHaveText(
+    'Önceki ayarlar uygulandı. “Öğrenim düzeyi”, “İl” ve “Şube” bu dosyada yok, atlandı.',
+  );
+  await expect(page.getByTestId('kimlik-satiri')).not.toContainText('bulunamadı');
+  // Sorudaki sütunlar soruyla onaylanır: listede ayrıca rozet ya da Onayla yok.
+  await expect(satir(page, 'Öğrenci No').getByTestId('rozet')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Onayla/ })).toHaveCount(0);
+
+  await soru.getByRole('button', { name: 'Öğrenci No' }).click();
+  await expect(page.getByTestId('kimlik-sorusu')).toHaveCount(0);
+  await expect(page.getByTestId('kimlik-satiri')).toContainText('Kişileri tanıtan sütun: Öğrenci No');
+  await expect(satir(page, 'Öğrenci No')).toHaveCount(0);
+  await expect(anahtar(page, 'Kimlik')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('devam')).toBeEnabled();
+});
+
+test('şablonun kimliği dosyada yoksa yeni kimlik sütunu üst satırda onaylanır', async ({ page }) => {
+  await bilgilereGec(page, kimlikDosyasi(false), true);
+  await expect(page.getByTestId('kimlik-sorusu')).toHaveCount(0);
+  const ust = page.getByTestId('kimlik-satiri');
+  await expect(ust).toContainText('Kişileri tanıtan sütun: Öğrenci No');
+  await expect(satir(page, 'Öğrenci No')).toHaveCount(0);
+  await expect(page.getByTestId('sablon-bandi')).toHaveText(
+    'Önceki ayarlar uygulandı. 1 bilgiyi gözden geçirip onaylayın. “Kimlik”, “Öğrenim düzeyi”, “İl” ve “Şube” bu dosyada yok, atlandı.',
+  );
+  await expect(page.getByTestId('devam-nedeni')).toHaveText('Yeni 1 bilgiyi onaylayın.');
+  await ust.getByRole('button', { name: 'Onayla: Öğrenci No' }).click();
+  await expect(ust.getByRole('button', { name: /^Onayla/ })).toHaveCount(0);
+  await expect(page.getByTestId('devam')).toBeEnabled();
+});
+
+test('adım değişince yönlü geçiş sınıfı ve h1 odağı; aynı adımda anahtar (Boşluk) geçiş eklemez, odak yerinde', async ({ page }) => {
+  await page.goto(htmlYolu);
+  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
+  await expect(page.getByTestId('devam')).toBeEnabled();
+  await siniflariKaydet(page);
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  expect(await kaydedilenSiniflar(page)).toContain('ekran-gecis-ileri');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+
+  await siniflariKaydet(page);
+  const ekran = await page.getByTestId('ekran').elementHandle();
+  const yas = anahtar(page, 'Yaş');
+  await yas.focus();
+  await page.keyboard.press('Space');
+  await expect(yas).toHaveAttribute('aria-checked', 'false');
+  await expect(yas).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(yas).toHaveAttribute('aria-checked', 'true');
+  await expect(yas).toBeFocused();
+  expect(await kaydedilenSiniflar(page)).not.toContain('ekran-gecis');
+  await expect(page.getByTestId('ekran')).not.toHaveClass(/ekran-gecis/);
+  // Ekran yeniden kurulmadı (aynı öğe).
+  expect(await ekran!.evaluate((el) => el.isConnected)).toBe(true);
+
+  // Geri: yön geri.
+  await siniflariKaydet(page);
+  await page.getByRole('button', { name: 'Geri' }).click();
+  await expect(page).toHaveURL(/#adim-1$/);
+  expect(await kaydedilenSiniflar(page)).toContain('ekran-gecis-geri');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+});
+
+test.describe('hareketi azalt', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('adım değişince geçiş sınıfı eklenmez; odak yine h1', async ({ page }) => {
+    await page.goto(htmlYolu);
+    await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
+    await expect(page.getByTestId('devam')).toBeEnabled();
+    await siniflariKaydet(page);
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-2$/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    expect(await kaydedilenSiniflar(page)).not.toContain('ekran-gecis');
+  });
+});
+
+test('kimlik seçim listesi klavyeyle gezilir: oklar seçer, liste odaktan çıkana dek kalır; Escape odağı "değiştir"e verir', async ({ page }) => {
+  await bilgilereGec(page, testdata('ornek-kucuk.xlsx'));
+  const ust = page.getByTestId('kimlik-satiri');
+  await ust.getByRole('button', { name: 'Kişileri tanıtan sütunu değiştir' }).click();
+  const secim = ust.getByTestId('kimlik-secimi');
+  await expect(secim).toBeFocused();
+  // Windows/Linux'ta odaktaki <select>'te Aşağı ok değeri hemen değiştirir (change). macOS'ta
+  // Chromium ve WebKit oklarla açılır menüyü açar; orada aynı değişiklik selectOption ile yapılır.
+  const sonraki = async () => {
+    if (process.platform === 'darwin') {
+      const i = await secim.evaluate((el: HTMLSelectElement) => el.selectedIndex);
+      await secim.selectOption({ index: i + 1 });
+    } else await secim.press('ArrowDown');
+  };
+  // Başta "Kimlik" (2. seçenek) seçili: iki adım → 4. seçenek "Cinsiyet".
+  await sonraki();
+  await expect(ust).toContainText('Kişileri tanıtan sütun: Yaş');
+  await expect(secim).toBeVisible();
+  await expect(secim).toBeFocused();
+  await sonraki();
+  await expect(ust).toContainText('Kişileri tanıtan sütun: Cinsiyet');
+  await expect(secim).toBeFocused();
+  expect(await secim.evaluate((el: HTMLSelectElement) => el.selectedIndex)).toBe(3);
+  await secim.press('Escape');
+  await expect(ust.getByTestId('kimlik-secimi')).toHaveCount(0);
+  await expect(ust.getByRole('button', { name: 'Kişileri tanıtan sütunu değiştir' })).toBeFocused();
+
+  // Odaktan çıkınca kapanır.
+  await ust.getByRole('button', { name: 'Kişileri tanıtan sütunu değiştir' }).click();
+  await expect(secim).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(ust.getByTestId('kimlik-secimi')).toHaveCount(0);
+});
+
+test('klavyeyle Onayla ve kimlik sorusu yanıtı: odak body\'ye düşmez, yakındaki denetime geçer', async ({ page }) => {
+  const odakBodyMi = () => page.evaluate(() => document.activeElement === document.body);
+
+  await bilgilereGec(page, testdata('tabakali-600.xlsx'), true);
+  const onayla = satir(page, 'Puan').getByRole('button', { name: 'Onayla: Puan' });
+  await onayla.focus();
+  await page.keyboard.press('Enter');
+  await expect(onayla).toHaveCount(0);
+  expect(await odakBodyMi()).toBe(false);
+  await expect(anahtar(page, 'Puan')).toBeFocused();
+
+  await page.goto('about:blank');
+  await bilgilereGec(page, kimlikDosyasi(true), true);
+  await page.getByTestId('kimlik-sorusu').getByRole('button', { name: 'Kimlik' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('kimlik-sorusu')).toHaveCount(0);
+  expect(await odakBodyMi()).toBe(false);
+  await expect(page.getByRole('button', { name: 'Kişileri tanıtan sütunu değiştir' })).toBeFocused();
+
+  await page.goto('about:blank');
+  await bilgilereGec(page, kimlikDosyasi(false), true);
+  const ustOnay = page.getByTestId('kimlik-satiri').getByRole('button', { name: 'Onayla: Öğrenci No' });
+  await ustOnay.focus();
+  await page.keyboard.press('Space');
+  await expect(ustOnay).toHaveCount(0);
+  expect(await odakBodyMi()).toBe(false);
+  await expect(page.getByRole('button', { name: 'Kişileri tanıtan sütunu değiştir' })).toBeFocused();
+});
+
+test('sayı olmayan değerler okuma sırasında sütunun altında görünür; kategorik yapınca kalkar', async ({ page }) => {
+  await bilgilereGec(page, bilinmiyorDosyasi());
+  const metin = '3 kişide “Gelir” yerine “bilinmiyor” yazıyor. Bu kişilerin “Gelir” bilgisi boş sayılacak.';
+  const uyari = satir(page, 'Gelir').getByTestId('sutun-uyarisi');
+  // Öneri kategorik: sayısal yapınca uyarı çıkar.
+  await expect(uyari).toHaveCount(0);
+  await page.getByRole('button', { name: 'Gelir türünü değiştir' }).click();
+  await expect(uyari).toHaveText(metin);
+  await expect(page.getByText(metin)).toHaveCount(1);
+  // Kapatınca kalkar, açınca gelir.
+  await anahtar(page, 'Gelir').click();
+  await expect(uyari).toHaveCount(0);
+  await anahtar(page, 'Gelir').click();
+  await expect(uyari).toHaveText(metin);
+  // Kategorik yapınca kalkar.
+  await page.getByRole('button', { name: 'Gelir türünü değiştir' }).click();
+  await expect(uyari).toHaveCount(0);
+});
+
+test('herkeste aynı sütun: anahtar kapalı ve pasif, açıklama yazılı; Tümü açmaz', async ({ page }) => {
+  await bilgilereGec(page, sabitSutunluDosya());
+  const sabit = anahtar(page, 'Şube');
+  await expect(sabit).toHaveAttribute('aria-checked', 'false');
+  await expect(sabit).toBeDisabled();
+  await expect(sabit).toHaveAttribute('aria-describedby', 'sabit-2');
+  await expect(page.locator('#sabit-2')).toHaveText('Herkeste aynı değer var; dengelemeye katılamaz.');
+  await expect(satir(page, 'Şube')).toContainText('Herkeste aynı değer var; dengelemeye katılamaz.');
+  await expect(satir(page, 'Yaş')).not.toContainText('Herkeste aynı değer var');
+  await expect(page.getByTestId('tumu-durumu')).toHaveText('Tümü açık');
+  await tumu(page).click();
+  await tumu(page).click();
+  await expect(sabit).toHaveAttribute('aria-checked', 'false');
+  await expect(anahtar(page, 'Yaş')).toHaveAttribute('aria-checked', 'true');
+});

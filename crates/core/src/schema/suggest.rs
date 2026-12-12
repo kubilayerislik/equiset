@@ -36,6 +36,18 @@ pub struct ColumnSchema {
     pub rare_merge: Option<LevelMerge>,
     /// Sütundaki sayı metinlerinin ondalık ayırıcı çıkarımı (bütün satırlar).
     pub ondalik: OndalikCikarim,
+    /// Sayı gibi okunmayan (metin ya da DOĞRU/YANLIŞ) dolu hücrelerin sayısı; sütun sayısal
+    /// olsaydı `encode`un okuyacağı gibi. Boş ve Excel hata hücreleri sayılmaz. Ondalık ayırıcı
+    /// `Belirsiz` ise iki seçimde de sayı olmayanlar (örn. "bilinmiyor"); `Celiski` ise 0
+    /// (`encode` bu sütunu zaten reddeder).
+    pub sayi_olmayan_sayisi: u32,
+    /// Bunların ilk `SAYI_OLMAYAN_SATIR_SINIRI` kadarının Excel satırı (1 tabanlı, dosya sırasıyla;
+    /// `SayiOlmayanDeger.satirlar`ın öneki).
+    pub sayi_olmayan_satirlar: Vec<u32>,
+    /// Sayı olmayan ilk değerin kırpılmış metni (en çok 30 karakter; uzunsa sonuna "…").
+    pub sayi_olmayan_ornek: Option<String>,
+    /// Sayı olmayan bütün değerler aynı metin mi (cümlede tek örnek verilebilir mi).
+    pub sayi_olmayan_tek_deger: bool,
 }
 
 const KIMLIK_SOZCUKLERI: [&str; 5] = ["kimlik", "id", "no", "numara", "sicil"];
@@ -59,6 +71,70 @@ fn kimlik_metni(c: &Cell) -> Option<String> {
         Cell::Bool(false) => "YANLIŞ".to_string(),
     };
     (!m.is_empty()).then_some(m)
+}
+
+/// Ekranda gösterilecek en çok satır sayısı (`SayiOlmayanDeger` metnindeki liste uzunluğu).
+pub const SAYI_OLMAYAN_SATIR_SINIRI: usize = 10;
+const ORNEK_UZUNLUGU: usize = 30;
+
+#[derive(Default)]
+struct SayiOlmayan {
+    sayisi: u32,
+    satirlar: Vec<u32>,
+    ornek: Option<String>,
+    tek_deger: bool,
+}
+
+/// Sütunun sayı gibi okunmayan dolu hücreleri. `okunan`, `encode`un kullanacağı ayırıcıyla
+/// (`Belirsiz` için `Nokta`) yorumlanmış değerlerdir; `suggest` bunları zaten üretir.
+fn sayi_olmayanlar(
+    sheet: &ParsedSheet,
+    j: usize,
+    ondalik: &OndalikCikarim,
+    okunan: &[Value],
+) -> SayiOlmayan {
+    let mut o = SayiOlmayan {
+        tek_deger: true,
+        ..Default::default()
+    };
+    let mut ilk: Option<String> = None;
+    if matches!(ondalik, OndalikCikarim::Celiski { .. }) {
+        return o;
+    }
+    for (r, v) in sheet.rows.iter().zip(okunan) {
+        if !matches!(v, Value::Text(_) | Value::Bool(_)) {
+            continue;
+        }
+        let Some(c) = r.cells.get(j) else { continue };
+        // `Belirsiz`: Nokta'da sayı olmayan, Virgül'de sayı olabilir mi diye de bakılır.
+        if matches!(ondalik, OndalikCikarim::Belirsiz { .. })
+            && !matches!(
+                interpret_with(c, Some(Ayirici::Virgul)),
+                Value::Text(_) | Value::Bool(_)
+            )
+        {
+            continue;
+        }
+        o.sayisi += 1;
+        if o.satirlar.len() < SAYI_OLMAYAN_SATIR_SINIRI {
+            o.satirlar.push(r.excel_row);
+        }
+        let metin = kimlik_metni(c);
+        match &ilk {
+            None => ilk = metin,
+            Some(i) if o.tek_deger && Some(i) != metin.as_ref() => o.tek_deger = false,
+            _ => {}
+        }
+    }
+    o.ornek = ilk.map(|t| {
+        if t.chars().count() > ORNEK_UZUNLUGU {
+            let k: String = t.chars().take(ORNEK_UZUNLUGU).collect();
+            format!("{k}…")
+        } else {
+            t
+        }
+    });
+    o
 }
 
 /// Dosyayı okur ve sütun türlerini önerir.
@@ -214,6 +290,13 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             levels = t.order.into_iter().zip(t.counts).collect();
         }
 
+        let okunan = if matches!(ondalik, OndalikCikarim::Belirsiz { .. }) {
+            &sayisal_values
+        } else {
+            &values
+        };
+        let so = sayi_olmayanlar(sheet, j, &ondalik, okunan);
+
         columns.push(ColumnSchema {
             index: j as u32,
             header: header.clone(),
@@ -223,6 +306,10 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             levels,
             rare_merge,
             ondalik,
+            sayi_olmayan_sayisi: so.sayisi,
+            sayi_olmayan_satirlar: so.satirlar,
+            sayi_olmayan_ornek: so.ornek,
+            sayi_olmayan_tek_deger: so.tek_deger,
         });
     }
 

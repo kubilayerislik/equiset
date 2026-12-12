@@ -55,7 +55,8 @@ export const test = temel.extend<{ denetim: Denetim; beklenenCspIhlali: string |
 
       // Sökülme: her test için zorunlu denetimler.
       expect(istekler, 'ağ isteği yapılmamalı').toEqual([]);
-      const ihlaller = await page.evaluate(() => window.__cspIhlalleri ?? []);
+      // Testin kapattığı sayfanın kaydı okunamaz; o test CSP kaydını kapatmadan önce kendisi denetler.
+      const ihlaller = page.isClosed() ? [] : await page.evaluate(() => window.__cspIhlalleri ?? []);
       if (beklenenCspIhlali === null) {
         expect(ihlaller, 'CSP ihlali olmamalı').toEqual([]);
       } else {

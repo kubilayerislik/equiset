@@ -98,3 +98,134 @@ Kaynak: `faz2a` dalının bütün dal gözden geçirmesi (11 Aralık 2026). 2a'd
 - `encode_ozellik.rs`: `Err` dalının baskın olmadığını gösteren sayaç; sayısal sütunların `starts_with('S')` ile bulunması yerine açık liste.
 - Üslup: `tabakali_600`'da `kimlik()` yardımcısı, `HashMap<&str, ()>` yerine `HashSet`, `proptest` sürüm yazımının diğer bağımlılıklarla aynı biçime getirilmesi.
 - Kabul edildi, değişiklik gerekmez: kesirli saniyenin `format!` ile çözümlenmesi; 400 sıfırlı "0,000…1" metninin 0'a yuvarlanması.
+
+## 2b-1'den devredilenler (11 Aralık 2026)
+
+Kaynak: 2b-1 görev gözden geçirmeleri ve bütün dal incelemesi (PR #5).
+
+### Proje sahibinin kararı (Karar 3 değişikliği, 2b-2'de yapıldı: bb45fec)
+
+- **Okuma uyarıları sonuç dosyasında:** kullanılan sütunlara (rolü "kullanılmayacak" olmayan) ait okuma uyarıları sonuç dosyasının Uyarılar listesine **tam olarak** girer; kullanılmayan sütunlarınki tek satırlık bir sayı özetiyle geçer. Altın dosyalar bilinçli olarak yenilenir. Gerekçe: sonuç dosyası atamanın denetim kaydıdır; bir hücrenin eksik sayılması atamayı etkiler ve izi dosyada kalmalıdır.
+
+### 2b-2 arayüzünün karşılaması gerekenler
+
+| Konu | Not | Durum |
+| --- | --- | --- |
+| Yeni kodların Türkçe metinleri | Hata: `SABLON_SURUMU_YENI`, `SABLON_OKUNAMADI`, `PARAMETRELER_OKUNAMADI`, `BICIM_SURUMU_YENI`. Uyarı: `HATALI_BASLIK`, `SONLU_OLMAYAN_ISTATISTIK`. | 2b-2'de yapıldı (a585048) |
+| `SABLON_OKUNAMADI` ayrıntısı | serde/UTF-8 iletisi İngilizce ve teknik; ekranda Türkçe başlık + gri teknik ayrıntı olarak gösterilir. | 2b-2'de yapıldı (a585048, 53671c4) |
+| Kapsamlı kod eşlemesi | `HataKodu` yalnızca çekirdek kodları + `GECERSIZ_DURUM`; web'e özgü kodlar (`ILETI_GONDERILEMEDI`, `IS_SURUYOR` …) için `HataKodu \| WebKodu` birleşimi. | 2b-2'de yapıldı (a585048) |
+| `HATALI_BASLIK.sutun` | 1 tabanlı sütun **numarası**; diğer uyarılarda `sutun` başlık metnidir. | 2b-2'de yapıldı (a585048, 144d447) |
+| `kalanKisi` hataları | `BIRDEN_FAZLA_KIMLIK`, `ONDALIK_AYIRICI_BELIRSIZ` vb. arayüz durumudur (Devam pasif + neden), çökme değil. | 2b-2'de yapıldı (f261b8c, c1337b2, 3a788f7) |
+| Hüküm | "Küçük fark" hükmü `smd` üzerinden verilir (`smd_isareti` değil; `null` SMD hükme katılmaz). | 2b-2'de yapıldı (7cce22f) |
+| `en_iyi_m` gösterimi | Sonlu olmayan/`null` değer "—" (savunmacı biçimlendirme). | 2b-2'de yapıldı (7cce22f, d4326da) |
+| Kimlik çakışması | `SablonEslesmesi.kimlik_cakismasi` Bilgiler ekranında gösterilir (geri çekildi / öneri kaldı). | 2b-2'de yapıldı (559a55a) |
+| Dosya adı temizleme | Tasarım §6.4 (TS tarafı). | 2b-2'de yapıldı (437c2eb) |
+
+### Ertelenen küçük bulgular (çekirdek/test bakımı)
+
+- `sonlu.rs`: eşlem anahtarı yolu `{anahtar N}` (anahtar metni yok).
+- `rerand`: bütün M'ler NaN ise `best_m` `Some(INFINITY)` olabilir; `IlerlemeView` yolu sonlu denetiminden geçmez (`finish` yakalar).
+- Testlerde senaryo yapılandırmaları iki yerde (`tests/sonlu.rs`, `tests/altin.rs` ↔ `tests/senaryolar`).
+- `sablon_surumu` 0 ve eski sürümler sessizce kabul edilir.
+- `tests/sablon_eslestir.rs` `ayarlar_kopyalanir`: varsayılan `MissingMethod` ile zayıf iddia.
+- `suggest.rs`: `d < n` kaldırıldıktan sonra boş `{}` bloğu; yalnız "012"/"12" içeren kimlik sütunu kimlik denetiminden önce sabit sütun sayılır (nadir).
+- `parse.rs`: `baslik_alti_bolge` adı artık yanıltıcı.
+- `HATA_KODLARI` üçüncü elle tutulan liste (22 sayısıyla korunuyor); `sablon_yaz_metni` `ic::json`'dan geçmez (f64 yok; yorum eklenmeli).
+- `web/src/wasm-baglama.test.ts` test adı; `crates/wasm/tests/baglama.rs` `kalan_kisi` iki kez çağrılıyor.
+
+## 2b-2'den devredilenler (11 Aralık 2026)
+
+Kaynak: 2b-2 görev gözden geçirmeleri (Görev 1–12), bütün dal incelemesi ve son düzeltme dalgası.
+"Ertelenen" maddeler görev gözden geçirmelerinin küçük bulgularıdır; "Karar" maddeleri görevler
+sırasında verilen kararlardır (gerekçe ve yanılırsa bedeli). Son düzeltme dalgasında kapanan
+maddeler **yapıldı (son dalga)** diye işaretlidir.
+
+### Proje sahibine sorular
+
+- **(a) Renkli kutularda gri kod kontrastı:** gri kod (`ink-2` #6E6E73) `danger-bg` (#FDEDED) üstünde 4,47:1; 12 px metin için AA eşiği 4,5:1. Tasarım §8 `ink-2`'yi şart koşuyor; 2c'deki axe kapısı bu yüzden düşecek. Renkli zeminlerde daha koyu bir belirteç mi kullanılsın? **Karar (12 Aralık 2026):** kod kutunun eş metin renginde, tek aralıklı ve küçük puntoyla; `ink-2` renkli zeminde kullanılmaz — yapıldı (462bf7f).
+- **(b) `SAYI_OLMAYAN_DEGER` Bilgiler ekranında gösterilemiyor:** çekirdek bu uyarıyı yalnız kodlama (encode) sırasında üretir, şemaya (`SheetSchema`) koymaz. Tasarım §5.2'deki "3 kişide gelir yerine “bilinmiyor” yazıyor…" örneği bu yüzden atamadan önce çıkamaz (sonuç uyarılarında çıkıyor). Ekran uyarı gelirse gösteriyor; şemaya eklemek çekirdek değişikliğidir. **Karar:** çekirdek okuma sırasında üretir, Bilgiler'de sütunun altında — yapıldı (bed57cd, 2a61608, 88bb614).
+- **(c) Metinlerin denetimi:** `OLCUT_YOK`, `RANK_DUSUK`, `TABAKALAMA_KAPALI`, `BIRLESIK_HUCRE` metinleri çekirdeğin davranışından türetildi (`web/src/hatalar.ts`); sözcük seçimini proje sahibi denetlesin.
+- **(d) "Ayrıntı" satırının yeri:** hata kutusunda gri "Ayrıntı:" satırı metinle kod arasında; tasarım "kod hemen altında" diyor. Sıra böyle mi kalsın? **Karar:** sıra metin, kod, en altta katlı "Ayrıntı" — yapıldı (462bf7f).
+- **(e) `TABAKA_BIRLESTIRILDI` etiketi:** çekirdeğin birleşik tabaka etiketi "Küçük tabakalar" / "Küçük tabakalar + <etiket>" ("tabaka" terimi). Arayüz bunu düz Türkçe cümleye çeviriyor (`birlestirmeMetni`); çekirdek etiketi değişmedi. Çekirdekte de değişsin mi? **Karar:** çekirdek etiketi "Az kişili seçenekler" — yapıldı (c0bc9a4).
+
+### Çekirdek
+
+- Ertelenen (Görev 1): `HataliBaslik`/`YinelenenBaslik` uyarılarının sütuna bağlanmasının doğrudan testi yok; kullanılmayan sütunun yanındaki `BosSatir` test edilmedi.
+- Karar (Görev 1): `HATALI_BASLIK`, sütuna 1 tabanlı sütun numarasıyla değil `yeni_ad` ("Sütun X") ile bağlanır (`ParsedSheet` tablonun başladığı sütunu taşımıyor); eşleşmeyen ya da belirsiz olan tam yazılır — güvenli yönde. Yanılırsa bedeli: kullanılmayan bir sütunun hatalı başlığı özetlenmek yerine tam görünür.
+
+### İstemci (Worker ve `wasm-istemci-cekirdek`)
+
+- Ertelenen (Görev 2): `analizKur` sırasında iptal, süren atamayı da durdurur (belgelendi; Görev 8/11'de arayüz açısından denetlenecekti).
+- Ertelenen (Görev 2): yeniden açılış zaman aşımından sonra hata kodu `ISTEMCI_KAPALI` değil `BASLATMA_ZAMAN_ASIMI`.
+- Ertelenen (Görev 2): `durumBildir` dinleyicileri try/catch ile sarılı değil; geçiş ortasında atan bir arayüz dinleyicisi istemciyi yarım geçişte bırakabilir.
+- Ertelenen (Görev 2): aynı nesildeki örtük yeniden kurulum sırasında kullanıcı yeni bir `analizKur` başlatırsa `sablonEslestir` yersiz bir `ANALIZ_YOK` ile reddedilebilir.
+- Karar (ön tarama, Görev 3): `indir.ts`'teki `indirmeAdi` 2a deneme ekranı ve e2e'si kalkana (Görev 12) kadar silinmez — dalda test boşluğu olmasın. Bedeli: Görev 12'ye kadar kısa süre ölü kod. (Görev 12'de kaldırıldı.)
+
+### Ekranlar ve model
+
+- Ertelenen (Görev 3): `sayiOkunusu` "1000,5" → "bin,5" doğal değil (`ondalikSorusu` üzerinden ulaşılamaz).
+- Ertelenen (Görev 3): `soruEki` rakam ya da parantezle biten başlıklarda "mi"ye düşer; NFC normalleştirmesi yok (Görev 9'da da "Sürüm 2,5" örneğiyle ertelendi).
+- Ertelenen (Görev 3): `ondalikSorusu` belirsiz olmayan örnekte `RangeError` atar; çağıran yalnız `Belirsiz` örneklerini vermeli.
+- Ertelenen (Görev 3): `sayi-okunusu.ts:319`'da gereksiz koşul.
+- Ertelenen (Görev 4): tekrar uyarısı ikinci atamadan sonra "Yeni sayı"ya basılmadan da Gruplar'da görünür (aşağıdaki Görev 10 kararıyla kabul edildi).
+- Ertelenen (Görev 4): kimlik sorusu açıkken "Tümü" sorudaki iki sütunu da açar.
+- Ertelenen (Görev 4): `sablonKaldir` elle değiştirilmiş grup adlarını sıfırlar.
+- Ertelenen (Görev 4): yeniden yüklemeden sonra eskimiş `history.state` konumu kayıt eklemeye düşer.
+- Karar (Görev 4): kimlik sorusu yalnız `kimlik_cakismasi.geri_cekildi = true` iken açılır; `false` iken şablonun kimlik sütunu dosyada yok, sorulacak ikinci seçenek yoktur: sütun kimlik kalır ve "gözden geçir" (onay ister) işaretlenir. Yanılırsa bedeli: proje sahibi iki durumda da soru istiyorsa Görev 9 tek düğmeli onay ekler.
+- Karar (Görev 4): Bilgiler'de engel varsa (`devamNedeni(d, 2) !== null`) `izinliEnIleri` 2 döner (tasarım §6.3 planın "dosya → 3" kuralını bağlar). Bedeli: yok (daha sıkı).
+- Karar (Görev 4): `hashDegisti` yığın konumunu tahmin etmez; konum `history.state`'e yazılır ve `popstate`'te okunur (tasarım §5.0 "geçmiş her zaman adım sırasını izler"). Bedeli: biraz ek kod.
+- Karar (Görev 4): boş birleştirmeli şablon sütununda "Ayrı tut" geri alınabilsin diye şemanın `rare_merge` önerisine düşülür. Bedeli: yok.
+- Ertelenen (Görev 5): iki düzeyli bilgide hüküm ile Love eşiği |SMD| ≈ 0,1'de 1 ulp farkla ayrışabilir.
+- Ertelenen (Görev 5): `sayiBicim` |x| ≥ 1e21'de üstel yazar.
+- Karar (Görev 5): eksik göstergesi satırının açıklaması "Bu bilgisi boş olan kişiler <grup> grubunda biraz daha fazla (%a / %b)." kabul edildi (tasarım sessiz). Bedeli: yalnız sözcük değişikliği.
+- Karar (Görev 5): `TABAKA_BIRLESTIRILDI` metni her tabaka bilgisine eklenir (uyarı tek bir bilgiye bağlı değil; etiketler tabaka birleşimleri). Yanılırsa bedeli: birden çok tabaka bilgisinde cümle yinelenir.
+- Ertelenen (Görev 6): `durumRef` çizim sırasında yazılıyor; Worker çizim sırasında oluşturuluyor (modül önbelleği ikinciyi engelliyor); anahtar topuzu `bg-white`. ("Yeniden yüklemeden yazılan `#deneme` yok sayılır" maddesi `#deneme` Görev 12'de kalktığı için geçersiz.)
+- Ertelenen (Görev 6): `Anahtar` erişilebilir adsız kullanılabiliyor — **yapıldı (son dalga):** `etiket` ya da `etiketKimligi` tip düzeyinde zorunlu.
+- Ertelenen (Görev 7): tekil `TABAKA_BIRLESTIRILDI` cümlesinde "birlikte" boşta kalıyor; `ONDALIK_AYIRICI_BELIRSIZ` özel metni ile genel metni tutarsız.
+- Ertelenen (Görev 7): "Ayrıntı" satırının yeri (yukarıda soru d).
+- Karar (Görev 7): metinle ilgili küçük bulgular 4–8 aynı turda düzeltildi (hepsi `hatalar.ts`'teki kullanıcı metni; 8. madde "r, K, N" gibi istatistik simgelerini ekrandan uzak tutar). Bedeli: yok.
+- Ertelenen (Görev 8): başlık satırı alanından ayrılırken (blur) çift onay olasılığı; bildirim `main` içinde.
+- Ertelenen (Görev 8): pencere düzeyinde `dragover`/`drop` engellemesi metin sürüklemesini de engelliyordu — **yapıldı (son dalga):** yalnız `Files` taşıyan sürüklemeler engellenir.
+- Ertelenen (Görev 8): eşleştirme başarısız olunca grup adları, hassasiyet ve eksik yöntemi sıfırlanır.
+- Karar (Görev 8): şablon eşleştirilirken Devam pasif ("Ayarlar eşleştiriliyor…"); eşleşme başarısızsa ✓ satırı şablonun kullanılacağını söylemez. Bedeli: küçük.
+- Karar (Görev 8): pencere düzeyinde `dragover`/`drop` engellenir (alan dışına bırakılan dosya `file://` sayfasını terk ettirip bütün durumu kaybettiriyordu). Bedeli: küçük.
+- Karar (Görev 8): Dosya ekranındaki okuma iptali için ayrı metin "İptal edildi." (`OKUMA_IPTAL_EDILDI`); tasarım §5.4 cümlesi atama iptali içindir. Bedeli: yok.
+- Ertelenen (Görev 9): okuma mantığı Bilgiler ile `ondalikSorusu` arasında yinelenmiş; yedek soru sabit yazılmış ve test edilmemiş.
+- Ertelenen (Görev 9): çelişki kutusunda "bu bilgiyi kapatın" yoktu — **yapıldı (son dalga):** kutu Devam nedeniyle aynı öneriyi taşır.
+- Ertelenen (Görev 9): `baslikSoruEki` "Sürüm 2,5" gibi başlıklarda.
+- Ertelenen (Görev 9): "değiştir"/"seç" bağlantılarında `aria-expanded`/`aria-controls` yok; seçim listesi pencere odağı kaybolunca kapanır.
+- Karar (Görev 9): `SAYI_OLMAYAN_DEGER` Bilgiler'de kullanılamaz (yukarıda soru b). Bedeli: tasarımdaki örnek ileti atamadan önce görünmez (sonuç uyarılarında görünür).
+- Karar (Görev 9): şablon bandının "yeni" sayısını fazla sayması (küçük bulgu 1) aynı turda düzeltildi — kullanıcıya görünen sayı yanlıştı. Bedeli: yok.
+- Ertelenen (Görev 10): çekirdek hata bandı ayar değişince de kalıyor; boş kişi sayısı `NaN` olarak tutuluyor.
+- Ertelenen (Görev 10): `hataNesnesi` üç kopya — **yapıldı (son dalga):** `hatalar.ts`'te tek tanım.
+- Karar (Görev 10): Devam'ın "Hazırlanıyor…"da takılması (hazır olayı abonelikten önce gelirse) ve atama yanıtı çözülemeyince 4. adımda takılma düzeltmeye yükseltildi; geçerli ad alanındaki `aria-invalid`/kırmızı kenar da aynı turda. Bedeli: küçük.
+- Karar (Görev 10): ikinci atamadan sonra tekrar uyarısı Gruplar'da da gösterilir (yalnız "Yeni sayı"dan sonra değil): aynı uyarı orada da geçerli; proje sahibinin kuralı yalnız "Yeni sayı"nın tetiklemesini istiyordu. Yanılırsa bedeli: bir fazla uyarı gösterimi.
+- Ertelenen (Görev 10 → son dalga): Dosya ekranında `yenidenBaslatiliyor` için abone-sonra-oku yarışı — **yapıldı (son dalga):** abone olunca değer yeniden okunur (Gruplar gibi).
+- Ertelenen (Görev 11): `hataNesnesi`/`durduruluyor` yinelemesi — **yapıldı (son dalga):** `hatalar.ts` `hataNesnesi`, `durum.ts` `calismaSuruyor`.
+- Ertelenen (Görev 11): geri ile iptalden sonra ileri gidilince eski sonuç görünür (modelle tutarlı).
+- Ertelenen (Görev 11): tabaka çöktüğünde yedek birleştirme cümlesi ile `TABAKALAMA_KAPALI` yan yana; ikisi de sütunu adlandırmadan "bu bilgi" diyor.
+- Karar (Görev 11): eksen sınırı birim testi ve Love katlamasının klavye e2e'si (küçük bulgu 3), `aria-controls` ve Vazgeç'ten sonra odağın "Yeni dosyayla başla"ya dönmesi (küçük bulgu 4) aynı turda — erişilebilirlik ve tasarım maddeleri. Bedeli: küçük.
+- Ertelenen (Görev 12): adım 4 sürerken adrese `#adim-5` yazılırsa geçmiş [1,2,3,4,3] olur (bir fazla Geri); geri sarıldıktan sonra İleri sessizce yeniden geri sarar (History API sınırı).
+- Karar (Görev 12): yazılan adresin yönlendirmesi yinelenen geçmiş kaydı bırakmaz (`gecmis.ts`, tasarım §5.0 bağlar; proje sahibine sormaya gerek yok) + Gruplar'da yazılan `#adim-5`'ten sonra Geri'nin Bilgiler'e gittiğini denetleyen e2e. Bedeli: küçük.
+- Karar (Görev 12): ölü `analiz` protokol yolu kaldırıldı (testler `analizKur`/`incele`'ye geçti); kurulum iptali testinde aşama tıklama dinleyicisinin içinde kaydedilir.
+
+### Testler
+
+- Ertelenen (Görev 2): "son istek kazanır" birim testi zayıf.
+- Ertelenen (Görev 3): "999 milyar" testinde soru eki denetimi yok; testte saat dilimi geri yüklenmiyor.
+- Karar (Görev 3): Görev 3 için e2e ve `ci:yerel` koşulmadı — yeni modüllerin henüz kullanıcısı yoktu (birim testleri ve `tsc` koştu). Yanılırsa bedeli: yok, sonraki görevler e2e koştu.
+- Ertelenen (Görev 4): yazılan adres için `replaceState` damgalaması test edilmedi.
+- Ertelenen (Görev 5): birden çok `TABAKA_BIRLESTIRILDI`'nin birleştirilmesi test edilmedi.
+- Ertelenen (Görev 8): e2e boşlukları: Space tuşu, zayıf sayfa değişikliği denetimi; eşleştirme hatası testinin ikinci yarısı zayıf. ("Başka dosya" tıklaması **yapıldı (son dalga):** onay e2e'si düğmeye tıklayıp dosya seçme penceresini açar.)
+- Ertelenen (Görev 9): testte `MutationObserver` birikmesi.
+- Ertelenen (Görev 10): RF2 (eski sayım sonucunu atma) dalı e2e'de çalışmıyor; pano yokken "Kopyala" test edilmedi; `kalanKisi` hata/IPTAL yollarının birim testi yok.
+- Ertelenen (Görev 12): hareketi azaltma anahtarı testindeki `getAnimations` denetimi zayıf olabilir.
+- Son dalga: `|SMD| ≥ 0,1` açıklamasının e2e'si eklendi (`web/e2e/sonuc.spec.ts`, sentetik 20 kişilik dosya) — **yapıldı (son dalga).**
+
+### 2c'ye
+
+- **Love grafiği eksen etiketleri (proje sahibi, 12 Aralık 2026):** eksen genişlediğinde (|SMD| > 0,2) "−0,1 0 0,1" etiketleri sıkışıyor. Etiket adımı eksen aralığına göre seçilsin (0,1 / 0,2 / 0,5) ve komşu etiketler arasında en az bir mesafe şartı olsun; şart sağlanmıyorsa etiket atlanır.
+
+- Worker'ın hazır olma süresi ölçümü 2a deneme ekranıyla kalktı; 2c ölçüp kaydetmeli (`docs/faz2-kontrol-listesi.md`).
+- Firefox'ta 600 sn'lik çekim iptali testinin CI süresi (Görev 12); Bilgiler'deki `ArrowDown` klavye dalı yalnız Linux CI'da koşuyor (Görev 9).
+- Gri kod kontrastı axe kapısında düşecek (yukarıda soru a).

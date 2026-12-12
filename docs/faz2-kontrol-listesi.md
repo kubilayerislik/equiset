@@ -11,17 +11,19 @@ Faz 2 planı yazıldığında bu listeyle karşılaştırılır; her madde bir g
 
 ## Arayüz (React + TypeScript)
 
-- Beş adım: Dosya → Sütunlar → Ayarlar → Çalıştır → Sonuç.
-- Sütunlar adımında: `ONDALIK_AYIRICI_BELIRSIZ` için örnek değerlerle ayırıcı seçimi; `ONDALIK_AYIRICI_CELISKI` için anlaşılır hata.
-- Ayarlar: p_a (0,05 / 0,01 / 0,001, 0,01 ön seçili), eksik veri yöntemi, tohum (otomatik, değiştirilebilir, metin olarak), grup etiketleri ("Atanmadı" reddedilir).
-- Bütün hata ve uyarı kodlarının Türkçe metinleri; uyarılar listelenirken ertelenenlerdeki boş satır sorunu düzeltilmiş olarak.
-- Sonuç ekranı: denge tablosu (|SMD| ≥ 0,1 işaretli, p-değerlerinin betimleyici olduğu notuyla), Love grafiği, Excel indirme.
-- Klavyeyle tam kullanım, renge ek olarak simge ya da metin.
+- Beş adım: Dosya → Sütunlar → Ayarlar → Çalıştır → Sonuç. (2b-2: Dosya → Bilgiler → Gruplar → Oluşturuluyor → Sonuç; kabuk 70b9414, ekranlar 53671c4, 559a55a, 3a788f7, d4326da; durum ve geçmiş c1337b2)
+- Sütunlar adımında: `ONDALIK_AYIRICI_BELIRSIZ` için örnek değerlerle ayırıcı seçimi; `ONDALIK_AYIRICI_CELISKI` için anlaşılır hata. (2b-2: Bilgiler ekranı 559a55a; sayı okunuşu 437c2eb)
+- Ayarlar: p_a (0,05 / 0,01 / 0,001, 0,01 ön seçili), eksik veri yöntemi, tohum (otomatik, değiştirilebilir, metin olarak), grup etiketleri ("Atanmadı" reddedilir). (2b-2: Gruplar ekranı 3a788f7, 00d1e36; başlangıç sayısı 437c2eb)
+- Bütün hata ve uyarı kodlarının Türkçe metinleri; uyarılar listelenirken ertelenenlerdeki boş satır sorunu düzeltilmiş olarak. (2b-2: a585048, 144d447, b515b44)
+- Sonuç ekranı: denge tablosu (|SMD| ≥ 0,1 işaretli, p-değerlerinin betimleyici olduğu notuyla), Love grafiği, Excel indirme. (2b-2: sonuç modeli 7cce22f; ekran d4326da, b515b44)
+- Klavyeyle tam kullanım, renge ek olarak simge ya da metin. (2b-2: ekranlarda; yalnız klavyeyle 1→5 ve indirme e2e testi f34b381 — `web/e2e/akis.spec.ts`)
 
 ## Paketleme
 
 - Vite + vite-plugin-singlefile; tek HTML; hedef 5 MB altı; boyut ve Worker'ın hazır olma süresi her derlemede ölçülüp kaydedilir.
+  - Not (2b-2): Worker'ın hazır olma süresini gösteren 2a ölçümü 2a deneme ekranıyla birlikte kaldırıldı (`#deneme`, "Hazır olma süresi"); ölçümü 2c yeniden ekler. Boyut ölçümü `scripts/check-dist.mjs`'te sürüyor.
 - Faz 0'ın `export` işlevi kaldırılır. (2a)
+- 2a deneme ekranı (`#deneme`) ve ona bağlı dosyalar kaldırılır; güvenceleri (iptal gecikmesi ≤ 500 ms, iptalden sonra aynı sonuç, bayt eşitliği, dosya hataları, Türkçe dosya adı, ağ yasağı) beş ekranlı arayüzün e2e testlerine taşınır. (2b-2: testler f34b381, silme bu kontrol listesi güncellemesiyle aynı commit)
 
 ## Ertelenenlerden
 

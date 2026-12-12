@@ -81,7 +81,7 @@ Yönlendirme için kütüphane (react-router vb.) yerine küçük, elle yazılm�
 - Dosya seçilince kart: dosya adı, kişi sayısı, bilgi (sütun) sayısı, sayfa adı; "Başka dosya" bağlantısı.
 - **Sayfa ve başlık satırı otomatik bulunur.** Çekirdeğin mevcut kuralı: veri içeren ilk sayfa, başlık satırı 1. Birden çok veri sayfası varsa kartta "Sayfa: X · değiştir" seçimi; başlık satırı da aynı yerden değiştirilebilir (benim kararım: varsayılan otomatik, değiştirme bağlantı arkasında).
 - **Okuma süresi.** `analyzeSheet` büyük dosyada saniyeler sürer (20.000 × 100'de 3–6 sn). Bu sürede kartta "Dosya okunuyor…", belirsiz ilerleme göstergesi, geçen süre ve **İptal**. İptal, kurulum iptali kuralıyla (5.4) Worker'ı sonlandırıp yeniden başlatır.
-- Excel olmayan dosya ya da okunamayan dosya: alanın altında düz Türkçe hata + gri kod (bkz. 8).
+- Excel olmayan dosya ya da okunamayan dosya: alanın altında düz Türkçe hata + kod (bkz. 8).
 - **"Önceki bir çalışmanın ayarlarını kullan"** bağlantısı (bırakma alanının altında): şablon JSON'u ya da önceki sonuç xlsx'i seçilir (bkz. 6). Seçilince "✓ Önceki çalışmanın ayarları kullanılacak (ad)" + "Vazgeç".
 - Devam: dosya okunmadan pasif ("Önce bir dosya seçin.").
 
@@ -142,7 +142,7 @@ Yönlendirme için kütüphane (react-router vb.) yerine küçük, elle yazılm�
   - Tablo: bilgi, seçenek, iki grubun ortalama (SS) ya da oranı, SMD (▲ ≥ 0,1), p-değeri, test adı. Tanımsızlar "—".
   - Not: "p-değerleri yalnızca betimleyicidir: bu yöntem dengeli atamaları seçtiği için büyük çıkma eğilimindedir ve tabakalamayı hesaba katmaz. Dengeyi SMD'ye bakarak değerlendirin."
   - Teknik özet: M, eşik a, r, p_a (nominal), çekim sayısı, başlangıç sayısı.
-  - Uyarı listesi: her uyarının metni + gri kodu; boş satır üretmez (ertelenenlerdeki boş satır sorunu).
+  - Uyarı listesi: her uyarının metni + kodu; boş satır üretmez (ertelenenlerdeki boş satır sorunu).
 - Alt çubuk: "Ayarlara dön" (Gruplar'a, geri sararak) ve bağlantı "Yeni dosyayla başla".
 - **Ayrılma uyarısı:** Sonuç üretildikten sonra Excel henüz indirilmediyse, sayfa yenilenirken, kapatılırken ya da başka adrese gidilirken tarayıcının kendi ayrılma uyarısı çıkar (`beforeunload`; metni tarayıcı belirler). Excel indirildikten sonra, ya da sonuç yokken uyarı çıkmaz. Uygulama içi gezinme (Ayarlara dön, adımlar arası geri) uyarı tetiklemez; "Yeni dosyayla başla" indirilmemiş sonuç varken önce uygulama içinde onay sorar (benim kararım: "Excel'i indirmediniz. Yine de yeni dosyaya geçilsin mi?").
 - **Tekrar uyarısı** (warning çifti, ekranın üstünde, engellemez): aynı oturumda aynı girdi özetiyle ikinci kez atama yapılırsa ya da bir atamadan sonra "Yeni sayı"ya basılırsa. Metin: "Bu dosya için bu oturumda daha önce de gruplar oluşturdunuz. Her çalışma için tek bir sonuç kullanın; beğenileni seçmek sonuçları yanıltabilir." "Yeni sayı" durumunda uyarı Gruplar ekranında, alanın altında gösterilir. Girdi özetleri yalnızca bellekte tutulur, tarayıcı depolamasına yazılmaz.
@@ -269,7 +269,7 @@ Bütün metin çiftleri iki temada AA'yı (4,5) geçer; en düşükler açıkta 
 
 ## 8. Hata ve uyarı yerleşimi
 
-- **Yerleşim B:** düz Türkçe metin ve hemen altında küçük, gri (`ink-2`), tek aralıklı, **seçilebilir** kod (`ONDALIK_AYIRICI_BELIRSIZ` gibi). Kod, destek isterken ve kılavuzda aramada işe yarar.
+- **Yerleşim B (proje sahibinin 12 Aralık 2026 kararıyla güncellendi):** düz Türkçe metin; hemen altında küçük puntolu, tek aralıklı, **seçilebilir** kod (`ONDALIK_AYIRICI_BELIRSIZ` gibi), **kutunun eş metin renginde** (`text-danger`, `text-warning`, `text-info`, `text-success`); en altta katlı "Ayrıntı" (teknik ayrıntı varsa). Kodun metinden ayrımını yalnızca yazı tipi ve punto sağlar; `ink-2` renkli zemin üstünde kullanılmaz (açık temada `danger-bg` üzerinde 4,47:1 ile AA'nın altında kalıyordu). Kod, destek isterken ve kılavuzda aramada işe yarar.
   - Bu, "kodlar varsayılan olarak gizli" ilkesinin istisnasıdır: ekranda bir hata ya da uyarı **gösterildiğinde** kodu yanında görünür; hata yokken hiçbir yerde kod görünmez. Sonuç ekranında uyarı listesi "Ayrıntılı denge raporu" içindedir.
 - Alanla ilgili olanlar alanın hemen altında; genel olanlar (Worker başlatılamadı, çekirdek hatası, iptal bildirimi) ekranın üstünde bant olarak.
 - Bütün metinler `web/src/hatalar.ts`'te; arayüzde sabit metinle hata yazılmaz (2a final incelemesindeki `App.tsx` iletisi buraya taşınır). Her çekirdek hata ve uyarı koduna bir metin karşılığı olduğu birim testle denetlenir (kod listesi üretilen TS tiplerinden).

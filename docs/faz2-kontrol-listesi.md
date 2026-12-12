@@ -33,6 +33,8 @@ Faz 2 planı yazıldığında bu listeyle karşılaştırılır; her madde bir g
 
 ## Faz 2 kapısı
 
+Durum, kanıt ve elle denetim listesi: `docs/faz2-kapi.md` (2c, Task 10).
+
 - Playwright uçtan uca testleri `file://` ile Chromium, Firefox, WebKit'te.
 - Elle denetim: Safari, Chrome ve Edge (mümkünse Windows'ta), Faz 0'daki kontrol listesi biçiminde.
 - Tarayıcıda üretilen sonuç dosyası, aynı girdi ve config ile yerel çekirdeğin ürettiği dosyayla bayt bayt aynı. (2a'da yalnız aynı sayfada iki koşunun bayt eşitliği; yerel çekirdekle eşitlik 2c) **2c'de yapıldı (Task 4, 0948921, c6f44da):** `web/e2e/bayt-esitligi.spec.ts` üç senaryoyu iki saat diliminde arayüzden yürütür; indirilen dosyayı `crates/core/examples/yeniden_uret.rs` yerelde yeniden üretip karşılaştırır.

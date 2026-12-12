@@ -275,3 +275,31 @@ export function eksenSiniri(gruplar: LoveGrup[]): number {
     for (const s of g.satirlar) if (s.smd !== null && Number.isFinite(s.smd)) en = Math.max(en, Math.abs(s.smd));
   return en <= 0.2 ? 0.2 : Math.ceil(en / 0.05 - 1e-9) * 0.05;
 }
+
+/** Eksen etiketi metni: gerçek değer; 0,1'in katıysa 1, değilse 2 ondalık (ör. "0,45"); 0 için "0". */
+export function eksenEtiketMetni(v: number): string {
+  if (v === 0) return "0";
+  const onda = Math.abs(v * 10 - Math.round(v * 10)) < 1e-9 ? 1 : 2;
+  return sayiBicim(v, onda);
+}
+
+/**
+ * Love ekseni etiket değerleri: -sinir…sinir arasında adımın katları, 0 dahil.
+ * Adım sinire göre 0,1 / 0,2 / 0,5; komşu etiket aralığı enAzAralikPx'ten küçükse bir üst kademe (en çok 5).
+ */
+export function eksenEtiketleri(sinir: number, genislikPx: number, enAzAralikPx = 40): number[] {
+  const kademe = [0.1, 0.2, 0.5, 1, 2, 5];
+  let i = sinir <= 0.3 ? 0 : sinir <= 1 ? 1 : 2;
+  while (i < kademe.length - 1 && (genislikPx * kademe[i]) / (2 * sinir) < enAzAralikPx) i++;
+  const adim = kademe[i];
+  const yuvarla = (v: number) => Math.round(v * 1e10) / 1e10;
+  const kBuyuk = Math.floor(sinir / adim + 1e-9);
+  const sonuc: number[] = [];
+  for (let k = -kBuyuk; k <= kBuyuk; k++) sonuc.push(k === 0 ? 0 : yuvarla(k * adim));
+  if (sonuc.length < 3) {
+    // Tek "0" etiketi bırakma: uçlar yeterince ayrıksa −sinir, 0, sinir.
+    const uc = yuvarla(Math.round(sinir * 100) / 100);
+    return genislikPx / 2 >= enAzAralikPx ? [-uc, 0, uc] : [0];
+  }
+  return sonuc;
+}

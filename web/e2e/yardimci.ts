@@ -2,6 +2,7 @@
 // Denetimler fikstürün sökülme aşamasında her test için çalışır; testler atlayamaz.
 import { test as temel, expect } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 declare global {
@@ -11,8 +12,14 @@ declare global {
 }
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
+// Dosya adı derlemeyle aynı tek kaynaktan gelir (crates/core/Cargo.toml [package] version;
+// vite.config.ts ve check-dist.mjs de bunu okur); sürüm yükseltilince elle değişmez.
+const cekirdekToml = readFileSync(path.resolve(buDizin, '..', '..', 'crates', 'core', 'Cargo.toml'), 'utf8');
+const surumEslesme = cekirdekToml.match(/^version\s*=\s*"([^"]+)"/m);
+if (!surumEslesme) throw new Error('crates/core/Cargo.toml içinde [package] version bulunamadı');
+const surum = surumEslesme[1];
 export const htmlYolu =
-  'file://' + path.resolve(buDizin, '..', 'dist', 'equiset-v0.1.0.html');
+  'file://' + path.resolve(buDizin, '..', 'dist', `equiset-v${surum}.html`);
 
 const IZINLI = ['file:', 'blob:', 'data:'];
 

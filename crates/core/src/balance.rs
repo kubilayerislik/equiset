@@ -128,17 +128,20 @@ pub fn smd_isaretli(smd: Option<f64>) -> bool {
     smd.is_some_and(|s| s.abs() >= SMD_ESIGI)
 }
 
-/// n, ortalama (dosya sırasıyla toplam/n), ss (iki geçiş, bölen n−1).
+/// n, ortalama (kaydırılmış: x0 + Σ(x − x0)/n, x0 = ilk değer, dosya sırasıyla tek döngü),
+/// ss (iki geçiş, aynı ortalamayla, bölen n−1). Sabit dizide her fark tam 0 olduğundan
+/// ortalama birebir x0 ve ss tam 0 çıkar.
 fn sayisal_ozet(v: &[f64]) -> (u32, Option<f64>, Option<f64>) {
     let n = v.len();
     if n == 0 {
         return (0, None, None);
     }
-    let mut toplam = 0.0;
+    let x0 = v[0];
+    let mut fark = 0.0;
     for x in v {
-        toplam += *x;
+        fark += *x - x0;
     }
-    let ort = toplam / n as f64;
+    let ort = x0 + fark / n as f64;
     if n < 2 {
         return (n as u32, Some(ort), None);
     }
@@ -601,6 +604,30 @@ fn temizle_ic(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sayisal_ozet_sabit_dizide_ortalama_birebir_ss_tam_sifir() {
+        for x in [36.6, 0.1] {
+            for n in [7usize, 13] {
+                let (adet, ort, ss) = sayisal_ozet(&vec![x; n]);
+                assert_eq!(adet, n as u32);
+                assert_eq!(ort.map(f64::to_bits), Some(x.to_bits()), "{x} × {n}");
+                assert_eq!(ss.map(f64::to_bits), Some(0.0f64.to_bits()), "{x} × {n}");
+            }
+        }
+    }
+
+    #[test]
+    fn sayisal_ozet_farkli_degerde_ss_pozitif() {
+        let (_, _, ss) = sayisal_ozet(&[36.6, 36.600001]);
+        assert!(ss.unwrap() > 0.0);
+    }
+
+    #[test]
+    fn sayisal_ozet_bos_ve_tek_eleman() {
+        assert_eq!(sayisal_ozet(&[]), (0, None, None));
+        assert_eq!(sayisal_ozet(&[36.6]), (1, Some(36.6), None));
+    }
 
     fn satir(smd: Option<f64>, p: Option<f64>) -> RaporSatiri {
         RaporSatiri {

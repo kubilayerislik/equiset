@@ -12,6 +12,8 @@ import {
   sabitAtananlar,
   sabitSutunlar,
   eksenSiniri,
+  eksenEtiketleri,
+  eksenEtiketMetni,
   hukum,
   loveSatirlari,
   sayiBicim,
@@ -429,4 +431,85 @@ test("sabitAtananlar: sayısal; SS = 0 ve eşit ortalama; eksik göstergesi değ
   );
   assert.equal(sabitAtananlar(rapor([sayisalOzetli("Puan", [5, 0], [6, 0])]), c).size, 0);
   assert.equal(sabitAtananlar(rapor([sayisalOzetli("Puan", [5, 0.5], [5, 0])]), c).size, 0);
+});
+
+// Çekirdeğin `sayisal_ozet` hesabının taklidi: ortalama x0 + Σ(x − x0)/n (dizi sırası, tek döngü),
+// ss iki geçişli, aynı ortalamayla, bölen n − 1.
+function kaydirilmisOzet(v: number[]): { n: number; ortalama: number; ss: number } {
+  const x0 = v[0];
+  let fark = 0;
+  for (const x of v) fark += x - x0;
+  const ortalama = x0 + fark / v.length;
+  let kk = 0;
+  for (const x of v) kk += (x - ortalama) * (x - ortalama);
+  return { n: v.length, ortalama, ss: Math.sqrt(kk / (v.length - 1)) };
+}
+
+function ozetten(degisken: string, t: number[], c: number[]): RaporSatiri {
+  return {
+    ...sayisal(degisken, 0),
+    deney: { Sayisal: kaydirilmisOzet(t) },
+    kontrol: { Sayisal: kaydirilmisOzet(c) },
+  };
+}
+
+test("sabitAtananlar: çekirdeğin kaydırılmış ortalamasıyla sabit sütun tam eşit çıkar", () => {
+  const c = yapilandirma([["Ateş", "numeric"]]);
+  const dizi = (x: number, n: number) => Array.from({ length: n }, () => x);
+  for (const x of [36.6, 0.1]) {
+    // Eski toplam/n hesabı 36,6 × 13'te son bitte saparak sütunu "sabit değil" gösteriyordu.
+    assert.deepEqual([...sabitAtananlar(rapor([ozetten("Ateş", dizi(x, 7), dizi(x, 13))]), c)], ["Ateş"]);
+    assert.deepEqual([...sabitAtananlar(rapor([ozetten("Ateş", dizi(x, 13), dizi(x, 7))]), c)], ["Ateş"]);
+  }
+  // Karışık değerler sabit değil.
+  assert.equal(
+    sabitAtananlar(rapor([ozetten("Ateş", [36.6, 36.600001, 36.6], dizi(36.6, 7))]), c).size,
+    0,
+  );
+  // Bir grupta SS = 1e-3: sabit değil (tolerans yok).
+  assert.equal(sabitAtananlar(rapor([sayisalOzetli("Ateş", [36.6, 1e-3], [36.6, 0])]), c).size, 0);
+});
+
+test("eksenEtiketleri: adım eksen aralığına ve genişliğe göre; en az mesafe; 0 her zaman var", () => {
+  assert.deepEqual(eksenEtiketleri(0.2, 320), [-0.2, -0.1, 0, 0.1, 0.2]);
+  assert.deepEqual(eksenEtiketleri(0.75, 320), [-0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6]);
+  const aralik = (e: number[], sinir: number, w: number) => (w * (e[1] - e[0])) / (2 * sinir);
+  const buyuk = eksenEtiketleri(2.3, 320);
+  assert.ok(aralik(buyuk, 2.3, 320) >= 40);
+  assert.ok(buyuk.includes(0));
+  for (let i = 1; i < buyuk.length; i++) assert.ok(Math.abs(buyuk[i] - buyuk[i - 1] - (buyuk[1] - buyuk[0])) < 1e-12);
+  // Dar genişlik adımı büyütür.
+  const dar = eksenEtiketleri(0.3, 160);
+  assert.deepEqual(dar, [-0.2, 0, 0.2]);
+  // Kayan nokta artığı yok.
+  assert.ok(eksenEtiketleri(0.75, 320).every((v) => v === Math.round(v * 10) / 10));
+  for (const w of [100, 160, 320, 600, 1200])
+    for (const r of [0.2, 0.25, 0.35, 0.5, 0.75, 1, 1.5, 2.3, 4]) assert.ok(eksenEtiketleri(r, w).includes(0));
+});
+
+test("eksenEtiketleri: üst kademeler 2 ve 5; aralık kuralı geniş eksende de tutar; '<' sınırı", () => {
+  const aralik = (e: number[], sinir: number, w: number) => (w * (e[1] - e[0])) / (2 * sinir);
+  for (const [sinir, w] of [[4, 120], [4.5, 320], [10, 320]] as const) {
+    const e = eksenEtiketleri(sinir, w);
+    if (e.length > 1) assert.ok(aralik(e, sinir, w) >= 40 - 1e-9, `${sinir}@${w}`);
+    assert.ok(e.includes(0));
+  }
+  assert.deepEqual(eksenEtiketleri(4, 120), [-4, 0, 4]);
+  assert.deepEqual(eksenEtiketleri(4, 60), [0]);
+  assert.deepEqual(eksenEtiketleri(4.5, 320), [-4, -2, 0, 2, 4]);
+  // Tam 40 px: adım büyümez; 159 px: büyür.
+  assert.deepEqual(eksenEtiketleri(0.2, 160), [-0.2, -0.1, 0, 0.1, 0.2]);
+  assert.deepEqual(eksenEtiketleri(0.2, 159), [-0.2, 0, 0.2]);
+});
+
+test("eksenEtiketMetni: etiket gerçek değeri gösterir (0,1'in katı değilse 2 ondalık)", () => {
+  const metinler = (sinir: number, w: number) => eksenEtiketleri(sinir, w).map(eksenEtiketMetni);
+  assert.deepEqual(metinler(0.45, 150), ["−0,45", "0", "0,45"]);
+  assert.deepEqual(metinler(1.95, 150), ["−1,95", "0", "1,95"]);
+  // 0,35 @ 140 px: adım 0,2 yeter, uçlar etiketlenmez; yine de her etiket gerçek değerdir.
+  assert.deepEqual(metinler(0.35, 140), ["−0,2", "0", "0,2"]);
+  assert.equal(eksenEtiketMetni(0.3), "0,3");
+  assert.equal(eksenEtiketMetni(-0.1), "−0,1");
+  assert.equal(eksenEtiketMetni(2), "2,0");
+  assert.equal(eksenEtiketMetni(0), "0");
 });

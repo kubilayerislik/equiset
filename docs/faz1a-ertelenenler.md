@@ -224,6 +224,8 @@ maddeler **yapıldı (son dalga)** diye işaretlidir.
 
 ### 2c'ye
 
+- **Love grafiği eksen etiketleri (proje sahibi, 12 Aralık 2026):** eksen genişlediğinde (|SMD| > 0,2) "−0,1 0 0,1" etiketleri sıkışıyor. Etiket adımı eksen aralığına göre seçilsin (0,1 / 0,2 / 0,5) ve komşu etiketler arasında en az bir mesafe şartı olsun; şart sağlanmıyorsa etiket atlanır.
+
 - Worker'ın hazır olma süresi ölçümü 2a deneme ekranıyla kalktı; 2c ölçüp kaydetmeli (`docs/faz2-kontrol-listesi.md`).
 - Firefox'ta 600 sn'lik çekim iptali testinin CI süresi (Görev 12); Bilgiler'deki `ArrowDown` klavye dalı yalnız Linux CI'da koşuyor (Görev 9).
 - Gri kod kontrastı axe kapısında düşecek (yukarıda soru a).

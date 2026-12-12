@@ -70,6 +70,7 @@ pnpm build
 # Birim testleri build'den sonra koşar: wasm-baglama.test.ts derlenmiş WASM paketini yükler.
 adim 12/14 "birim testleri"
 pnpm test:unit
+node --test scripts/*.test.mjs
 
 adim 13/14 "tip denetimi"
 pnpm --filter @equiset/web exec tsc --noEmit

@@ -53,7 +53,7 @@ Plan "birkaç saniye" bekliyordu. Ölçülen en kötü toplam süre yerelde 0,17
 
 ## Permütasyon yolu
 
-`buyuk-1000` seyrek tablo içermediği için permütasyon yolu bu ölçümlerde çalışmaz. Maliyeti B·(n_t+n_c)·(seyrek kategorik sayısı) ile ölçeklenir; örneğin N = 1000, n_t+n_c = 100 ve her biri 40 düzeyli beş seyrek kategorik değişkenle yerelde ölçülen süre ≈ 82 ms'dir. Seyrek kategorik içeren bir yapılandırma ölçüm tablosuna henüz eklenmedi (Faz 2).
+`buyuk-1000` seyrek tablo içermediği için permütasyon yolu bu ölçümlerde çalışmaz. Maliyeti B·(n_t+n_c)·(seyrek kategorik sayısı) ile ölçeklenir; örneğin N = 1000, n_t+n_c = 100 ve her biri 40 düzeyli beş seyrek kategorik değişkenle yerelde ölçülen süre ≈ 82 ms'dir. Seyrek kategorik içeren yapılandırma aşağıda "Faz 2c: seyrek kategorik" bölümünde ölçüldü.
 
 ## kalan_kisi (canlı kişi sayısı)
 
@@ -62,3 +62,20 @@ Plan "birkaç saniye" bekliyordu. Ölçülen en kötü toplam süre yerelde 0,17
 | 20.000 satır × 100 sayısal sütun, her hücrede ~%1 eksik (bellekte kurulu sayfa) | `ExcludeRows`, 100 sütun açık | ≈ 40 ms (ilk koşu 65 ms; 3 koşu: 65 / 40 / 40) |
 
 Ölçüm: `cargo test -p equiset-core --release --test istatistik --locked -- --ignored kalan_kisi_suresi --nocapture`. Hedef ≤ 50 ms; testteki üst sınır 250 ms (CI payı).
+
+## Faz 2c: seyrek kategorik
+
+- Makine: Apple M2
+- Tarih: 12 Aralık 2026
+- Komut: `cargo run --release -p equiset-core --example performans` (yerel, `--release`; seyrek satırlar çıktının sonundadır)
+- Girdi: bellekte üretilen 1.000 satır, 15 sütun (Kimlik, Ad, 8 sayısal, 5 kategorik); her kategorik değişkenin 40 düzeyi var: 5 sık düzey kalanı paylaşır, 35 düzeyin her biri 1–3 kişidedir. Üretim sabit tohumlu SplitMix64 ile deterministiktir; dosya depoya girmez. n_t = n_c = 300, 5 tohum (1–5), medyan / en kötü.
+- K (tasarım matrisi değişkeni) = 5 × (düzey − 1) + 8 sayısal. "Diğer" kapalı: K = 203; "Diğer" açık (35 seyrek düzey → "Diğer", 6 düzey): K = 33.
+
+| Yapılandırma | p_a (nominal) | new | çekim süresi | çekim sayısı | finish | sonuc_yaz | toplam |
+|---|---|---|---|---|---|---|---|
+| Seyrek, "Diğer" kapalı | 0.05 | sınır aşıldı (K = 203 > 200, `DEGISKEN_SAYISI_COK_FAZLA`) | – | – | – | – | – |
+| Seyrek, "Diğer" kapalı | 0.01 | sınır aşıldı (K = 203 > 200, `DEGISKEN_SAYISI_COK_FAZLA`) | – | – | – | – | – |
+| Seyrek, "Diğer" açık | 0.05 | 0.0333 / 0.0391 | 0.0013 / 0.0020 | 25 / 29 | 0.0002 / 0.0005 | 0.0157 / 0.0248 | 0.0493 / 0.0664 |
+| Seyrek, "Diğer" açık | 0.01 | 0.0269 / 0.0272 | 0.0024 / 0.0053 | 53 / 118 | 0.0002 / 0.0002 | 0.0155 / 0.0155 | 0.0452 / 0.0480 |
+
+Süreler saniye, "medyan / en kötü". Bu yapılandırmada "Diğer" kapalıyken 40 düzeyli beş değişken K sınırını (200) aşar; kullanıcı düzeyleri birleştirmek zorundadır. Birleştirilince süre `buyuk-1000` ölçümleriyle aynı mertebededir (toplam < 0,07 s).

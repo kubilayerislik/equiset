@@ -6,7 +6,9 @@
 
 use std::time::Instant;
 
+use equiset_core::config::LevelMerge;
 use equiset_core::{AcceptanceProb, AllocationConfig, Allocator, ColumnSpec, MissingMethod, Role};
+use rust_xlsxwriter::Workbook;
 
 const GIRDI: &[u8] = include_bytes!("../../../testdata/buyuk-1000.xlsx");
 
@@ -89,10 +91,13 @@ fn saniye(t: Instant) -> f64 {
 }
 
 fn kos(tabakali: bool, p_a: AcceptanceProb, tohum: u64) -> Kosu {
-    let c = yapilandirma(tabakali, p_a, tohum);
+    kos_girdi(GIRDI, yapilandirma(tabakali, p_a, tohum)).expect("kos")
+}
+
+fn kos_girdi(girdi: &[u8], c: AllocationConfig) -> Result<Kosu, String> {
     let bas = Instant::now();
     let t = Instant::now();
-    let mut a = Allocator::new(GIRDI, c).expect("new");
+    let mut a = Allocator::new(girdi, c).map_err(|e| format!("{e:?}"))?;
     let yeni = saniye(t);
     let t = Instant::now();
     let ilerleme = a.step(u32::MAX).expect("step");
@@ -105,13 +110,136 @@ fn kos(tabakali: bool, p_a: AcceptanceProb, tohum: u64) -> Kosu {
     let bayt = std::hint::black_box(equiset_core::io::sonuc::sonuc_yaz(&s).expect("sonuc_yaz"));
     let yaz = saniye(t);
     assert!(!bayt.is_empty());
-    Kosu {
+    Ok(Kosu {
         yeni,
         cekim_sure,
         cekim: ilerleme.draws,
         bitir,
         yaz,
         toplam: saniye(bas),
+    })
+}
+
+const SEYREK_KISI: u32 = 1000;
+const SEYREK_DUZEY: u32 = 40;
+/// Sık düzey sayısı; kalan 35 düzeyin her biri 1–3 kişidedir.
+const SEYREK_SIK: u32 = 5;
+const SEYREK_SAYISAL: u32 = 8;
+const SEYREK_KATEGORIK: u32 = 5;
+
+/// Sabit tohumlu SplitMix64 (deterministik; ek bağımlılık yok).
+fn karistir(durum: &mut u64) -> u64 {
+    *durum = durum.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *durum;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// Her kategorik sütun için düzey etiketi dizisi: 5 sık düzey kalanı paylaşır, 35 seyrek düzeyin
+/// her biri 1–3 kişidedir; sıra sabit tohumla karıştırılır.
+fn seyrek_sutun(durum: &mut u64) -> Vec<u32> {
+    let mut v: Vec<u32> = Vec::with_capacity(SEYREK_KISI as usize);
+    for d in SEYREK_SIK..SEYREK_DUZEY {
+        let n = 1 + (karistir(durum) % 3) as u32;
+        v.extend(std::iter::repeat_n(d, n as usize));
+    }
+    let mut i = 0;
+    while v.len() < SEYREK_KISI as usize {
+        v.push(i % SEYREK_SIK);
+        i += 1;
+    }
+    for i in (1..v.len()).rev() {
+        v.swap(i, (karistir(durum) % (i as u64 + 1)) as usize);
+    }
+    v
+}
+
+/// 1.000 satır: Kimlik, Ad, 8 sayısal, 5 seyrek kategorik (15 sütun), bellekte üretilir.
+fn seyrek_girdi() -> Vec<u8> {
+    let mut durum = 20_261_212u64;
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.write(0, 0, "Kimlik").unwrap();
+    ws.write(0, 1, "Ad").unwrap();
+    for j in 0..SEYREK_SAYISAL {
+        ws.write(0, (2 + j) as u16, format!("Sayı {}", j + 1))
+            .unwrap();
+    }
+    for j in 0..SEYREK_KATEGORIK {
+        ws.write(
+            0,
+            (2 + SEYREK_SAYISAL + j) as u16,
+            format!("Kategori {}", j + 1),
+        )
+        .unwrap();
+    }
+    let sutunlar: Vec<Vec<u32>> = (0..SEYREK_KATEGORIK)
+        .map(|_| seyrek_sutun(&mut durum))
+        .collect();
+    for i in 0..SEYREK_KISI {
+        let r = i + 1;
+        ws.write(r, 0, format!("K{i:04}")).unwrap();
+        ws.write(r, 1, format!("Kişi {i}")).unwrap();
+        for j in 0..SEYREK_SAYISAL {
+            let u = (karistir(&mut durum) >> 11) as f64 / (1u64 << 53) as f64;
+            ws.write(r, (2 + j) as u16, (u * 1000.0).round() / 10.0)
+                .unwrap();
+        }
+        for (j, s) in sutunlar.iter().enumerate() {
+            ws.write(
+                r,
+                (2 + SEYREK_SAYISAL as usize + j) as u16,
+                format!("D{:02}", s[i as usize]),
+            )
+            .unwrap();
+        }
+    }
+    wb.save_to_buffer().unwrap()
+}
+
+/// Seyrek senaryo: `diger` açıksa 35 seyrek düzey her sütunda "Diğer"e birleştirilir.
+fn seyrek_yapilandirma(diger: bool, p_a: AcceptanceProb, tohum: u64) -> AllocationConfig {
+    let mut columns = Vec::new();
+    let mut ekle = |header: String, role: Role, merges: Vec<LevelMerge>| {
+        columns.push(ColumnSpec {
+            index: columns.len() as u32,
+            header,
+            role,
+            merges,
+            ondalik_ayirici: Default::default(),
+        });
+    };
+    ekle("Kimlik".into(), Role::Id, vec![]);
+    ekle("Ad".into(), Role::Unused, vec![]);
+    for j in 0..SEYREK_SAYISAL {
+        ekle(format!("Sayı {}", j + 1), Role::Numeric, vec![]);
+    }
+    for j in 0..SEYREK_KATEGORIK {
+        let merges = if diger {
+            vec![LevelMerge {
+                from: (SEYREK_SIK..SEYREK_DUZEY)
+                    .map(|d| format!("D{d:02}"))
+                    .collect(),
+                to: "Diğer".into(),
+            }]
+        } else {
+            vec![]
+        };
+        ekle(format!("Kategori {}", j + 1), Role::Categorical, merges);
+    }
+    AllocationConfig {
+        input_name: "seyrek-1000.xlsx".into(),
+        sheet: "Sheet1".into(),
+        header_row: 1,
+        columns,
+        n_t: 300,
+        n_c: 300,
+        group_labels: ("Deney".into(), "Kontrol".into()),
+        p_a,
+        missing: MissingMethod::MeanIndicator,
+        seed: tohum,
+        created_at_unix_ms: 0,
     }
 }
 
@@ -148,6 +276,33 @@ fn main() {
                 k.push(r);
             }
             ozet.push((yad, pad, k));
+        }
+    }
+    // Seyrek kategorik: 5 değişken × 40 düzey (çoğu 1–3 kişide); "Diğer" kapalı / açık.
+    let seyrek = seyrek_girdi();
+    for (yad, diger) in [("seyrek_diger_kapali", false), ("seyrek_diger_acik", true)] {
+        let duzey = if diger { SEYREK_SIK + 1 } else { SEYREK_DUZEY };
+        let kdeg = SEYREK_KATEGORIK * (duzey - 1) + SEYREK_SAYISAL;
+        for (pad, p) in [("0.05", AcceptanceProb::P05), ("0.01", AcceptanceProb::P01)] {
+            let mut k = Vec::new();
+            for tohum in 1..=5u64 {
+                match kos_girdi(&seyrek, seyrek_yapilandirma(diger, p, tohum)) {
+                    Ok(r) => {
+                        println!(
+                            "{yad},{pad},{tohum},{:.4},{:.4},{},{:.4},{:.4},{:.4}",
+                            r.yeni, r.cekim_sure, r.cekim, r.bitir, r.yaz, r.toplam
+                        );
+                        k.push(r);
+                    }
+                    Err(e) => {
+                        println!("{yad},{pad},{tohum},sınır aşıldı (K = {kdeg}; {e})");
+                        break;
+                    }
+                }
+            }
+            if k.len() == 5 {
+                ozet.push((yad, pad, k));
+            }
         }
     }
     println!("# özet: yapi,p_a,alan,medyan,en_kotu");

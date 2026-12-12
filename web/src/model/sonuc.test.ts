@@ -456,7 +456,8 @@ test("eksenEtiketleri: üst kademeler 2 ve 5; aralık kuralı geniş eksende de 
     if (e.length > 1) assert.ok(aralik(e, sinir, w) >= 40 - 1e-9, `${sinir}@${w}`);
     assert.ok(e.includes(0));
   }
-  assert.deepEqual(eksenEtiketleri(4, 120), [0]);
+  assert.deepEqual(eksenEtiketleri(4, 120), [-4, 0, 4]);
+  assert.deepEqual(eksenEtiketleri(4, 60), [0]);
   assert.deepEqual(eksenEtiketleri(4.5, 320), [-4, -2, 0, 2, 4]);
   // Tam 40 px: adım büyümez; 159 px: büyür.
   assert.deepEqual(eksenEtiketleri(0.2, 160), [-0.2, -0.1, 0, 0.1, 0.2]);

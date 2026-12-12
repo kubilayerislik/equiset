@@ -289,5 +289,10 @@ export function eksenEtiketleri(sinir: number, genislikPx: number, enAzAralikPx 
   const kBuyuk = Math.floor(sinir / adim + 1e-9);
   const sonuc: number[] = [];
   for (let k = -kBuyuk; k <= kBuyuk; k++) sonuc.push(k === 0 ? 0 : yuvarla(k * adim));
+  if (sonuc.length < 3) {
+    // Tek "0" etiketi bırakma: uçlar yeterince ayrıksa −sinir, 0, sinir.
+    const uc = yuvarla(Math.round(sinir * 100) / 100);
+    return genislikPx / 2 >= enAzAralikPx ? [-uc, 0, uc] : [0];
+  }
   return sonuc;
 }

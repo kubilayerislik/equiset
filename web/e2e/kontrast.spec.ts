@@ -185,6 +185,8 @@ for (const kip of KIPLER) {
         .check();
       await devam(page).click();
       await adim(page, 3);
+      await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+      await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261211');
       await olustur(page);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('● Gruplar dengeli');
       await d('Sonuç: dengeli');
@@ -197,6 +199,7 @@ for (const kip of KIPLER) {
       await adim(page, 3);
       await page.locator('summary', { hasText: 'Gelişmiş' }).click();
       await page.getByRole('button', { name: 'Yeni sayı' }).click();
+      await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261213');
       await expect(page.getByTestId('tekrar-uyarisi')).toBeVisible();
       await d('Gruplar: tekrar uyarısı (warning)');
       await olustur(page);
@@ -241,6 +244,7 @@ for (const kip of KIPLER) {
       await page.getByRole('spinbutton', { name: 'İkinci grubun kişi sayısı' }).fill('5');
       await page.locator('summary', { hasText: 'Gelişmiş' }).click();
       await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Normal' }).click();
+      await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261212');
       await olustur(page);
       const kodSatiri = page.locator('[data-testid="durum-satiri"][data-baslik="Kod"]');
       const uyariRozeti = kodSatiri.getByText('· birebir eşit dağıtılamadı');

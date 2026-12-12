@@ -92,15 +92,6 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
   await expect(page.getByTestId('love-satiri').first()).toBeVisible();
   expect(await page.getByTestId('love-satiri').count()).toBeGreaterThan(0);
-  // Eksen etiketleri iki genişlikte de çakışmaz (komşu kutular ayrık).
-  for (const genislik of [390, 1280]) {
-    await page.setViewportSize({ width: genislik, height: 900 });
-    const kutular = await page.getByTestId('love-etiketi').evaluateAll((es) =>
-      es.map((e) => e.getBoundingClientRect()).map((b) => ({ sol: b.left, sag: b.right })),
-    );
-    expect(kutular.length).toBeGreaterThanOrEqual(3);
-    for (let i = 1; i < kutular.length; i++) expect(kutular[i].sol).toBeGreaterThan(kutular[i - 1].sag);
-  }
   await expect(page.getByRole('img', { name: /^Yaş: SMD −?\d,\d{3}$/ })).toHaveCount(1);
   await expect(page.getByTestId('p-notu')).toHaveText(P_NOTU);
   await expect(page.getByTestId('teknik-ozet')).toContainText('başlangıç sayısı');
@@ -233,6 +224,39 @@ test('Love grafiği: 8\'den fazla seçenekli bilgi klavyeyle katlanır ve açıl
       await expect(page.getByRole('img', { name: /^Bölüm: SMD / })).toBeVisible();
     }
   }
+});
+
+test('Love grafiği: eksen etiketleri 390 ve 1280 px genişlikte çakışmaz, merkezler en az 40 px arayla', async ({ page }) => {
+  await gruplaraGec(page, onSecenekliDosya(), false);
+  await olustur(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  const etiketler = page.getByTestId('love-etiketi');
+  await expect(etiketler.first()).toBeVisible();
+  const olc = () =>
+    page.getByTestId('love-ekseni').evaluate((eksen) => {
+      const k = [...eksen.querySelectorAll('[data-testid="love-etiketi"]')].map((e) => e.getBoundingClientRect());
+      let bosluk = Infinity;
+      let merkez = Infinity;
+      for (let i = 1; i < k.length; i++) {
+        bosluk = Math.min(bosluk, k[i].left - k[i - 1].right);
+        merkez = Math.min(merkez, (k[i].left + k[i].right) / 2 - (k[i - 1].left + k[i - 1].right) / 2);
+      }
+      return { eksen: eksen.getBoundingClientRect().width, sayi: k.length, bosluk, merkez };
+    });
+  const sonuc: Record<number, Awaited<ReturnType<typeof olc>>> = {};
+  for (const genislik of [390, 1280]) {
+    await page.setViewportSize({ width: genislik, height: 900 });
+    // Yeniden ölçüm sonrası bekle: komşu kutular ayrık ve merkezler en az 40 px arayla.
+    await expect
+      .poll(async () => {
+        const o = await olc();
+        sonuc[genislik] = o;
+        return o.sayi >= 3 && o.bosluk >= 0 && o.merkez >= 39.5;
+      })
+      .toBe(true);
+  }
+  expect(sonuc[390].eksen).toBeLessThan(sonuc[1280].eksen);
+  expect(sonuc[390].sayi).toBeLessThanOrEqual(sonuc[1280].sayi);
 });
 
 /**

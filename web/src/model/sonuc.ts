@@ -278,10 +278,10 @@ export function eksenSiniri(gruplar: LoveGrup[]): number {
 
 /**
  * Love ekseni etiket değerleri: -sinir…sinir arasında adımın katları, 0 dahil.
- * Adım sinire göre 0,1 / 0,2 / 0,5; komşu etiket aralığı enAzAralikPx'ten küçükse bir üst kademe (en çok 1,0).
+ * Adım sinire göre 0,1 / 0,2 / 0,5; komşu etiket aralığı enAzAralikPx'ten küçükse bir üst kademe (en çok 5).
  */
 export function eksenEtiketleri(sinir: number, genislikPx: number, enAzAralikPx = 40): number[] {
-  const kademe = [0.1, 0.2, 0.5, 1.0];
+  const kademe = [0.1, 0.2, 0.5, 1, 2, 5];
   let i = sinir <= 0.3 ? 0 : sinir <= 1 ? 1 : 2;
   while (i < kademe.length - 1 && (genislikPx * kademe[i]) / (2 * sinir) < enAzAralikPx) i++;
   const adim = kademe[i];

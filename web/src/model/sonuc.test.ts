@@ -448,3 +448,17 @@ test("eksenEtiketleri: adım eksen aralığına ve genişliğe göre; en az mesa
   for (const w of [100, 160, 320, 600, 1200])
     for (const r of [0.2, 0.25, 0.35, 0.5, 0.75, 1, 1.5, 2.3, 4]) assert.ok(eksenEtiketleri(r, w).includes(0));
 });
+
+test("eksenEtiketleri: üst kademeler 2 ve 5; aralık kuralı geniş eksende de tutar; '<' sınırı", () => {
+  const aralik = (e: number[], sinir: number, w: number) => (w * (e[1] - e[0])) / (2 * sinir);
+  for (const [sinir, w] of [[4, 120], [4.5, 320], [10, 320]] as const) {
+    const e = eksenEtiketleri(sinir, w);
+    if (e.length > 1) assert.ok(aralik(e, sinir, w) >= 40 - 1e-9, `${sinir}@${w}`);
+    assert.ok(e.includes(0));
+  }
+  assert.deepEqual(eksenEtiketleri(4, 120), [0]);
+  assert.deepEqual(eksenEtiketleri(4.5, 320), [-4, -2, 0, 2, 4]);
+  // Tam 40 px: adım büyümez; 159 px: büyür.
+  assert.deepEqual(eksenEtiketleri(0.2, 160), [-0.2, -0.1, 0, 0.1, 0.2]);
+  assert.deepEqual(eksenEtiketleri(0.2, 159), [-0.2, 0, 0.2]);
+});

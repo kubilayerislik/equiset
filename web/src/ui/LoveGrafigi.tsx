@@ -1,7 +1,7 @@
 // Love grafiği (tasarım §5.5.1): satır başına küçük bir SVG; eksen −0,2…0,2 (daha büyük |SMD|
 // varsa genişler), 0 çizgisi, ±0,1 bandı `surface-2`; noktalar `accent`, |SMD| ≥ 0,1 `warning` ▲.
 // Bütün satırlar tek ızgarada: grafik sütunu her satırda aynı genişliktedir (eksenler hizalı).
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { eksenEtiketleri, eksenSiniri, sayiBicim, type LoveGrup, type LoveSatiri } from '../model/sonuc';
 
 const BAND = 0.1;
@@ -117,7 +117,7 @@ export function LoveGrafigi({ gruplar }: { gruplar: LoveGrup[] }) {
   );
   const eksenRef = useRef<HTMLDivElement>(null);
   const [genislik, setGenislik] = useState(320);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = eksenRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const gozle = () => {

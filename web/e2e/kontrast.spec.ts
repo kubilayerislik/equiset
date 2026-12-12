@@ -19,7 +19,11 @@ const SURUM_SONUCU = testdata('surumler/v0.1.0-ornek-kucuk-sonuc.xlsx');
 type Tema = 'acik' | 'koyu';
 type Durum = { ekran: string; tema: Tema; ihlal: number; belirsiz: number; belirsiz_dugumler: string[] };
 
-const kayitlar: Durum[] = [];
+/** Her kipin kayıtları ayrı tutulur: yeniden denemede çiftlenmez (kip başına test başında sıfırlanır). */
+const kayitlar = new Map<string, Durum[]>();
+const BEKLENEN_DURUM = 17;
+/** Temaya göre gövde arka planı: iki temanın gerçekten farklı boyandığı kanıtlanır. */
+const govdeRenkleri: Partial<Record<Tema, string>> = {};
 const ihlalMetinleri: string[] = [];
 
 function kaydet(motor: string, rootDir: string) {
@@ -27,18 +31,29 @@ function kaydet(motor: string, rootDir: string) {
   fs.mkdirSync(dizin, { recursive: true });
   fs.writeFileSync(
     path.join(dizin, `kontrast-${motor}.json`),
-    JSON.stringify({ motor, durumlar: kayitlar }, null, 2) + '\n',
+    JSON.stringify({ motor, durumlar: [...kayitlar.values()].flat() }, null, 2) + '\n',
   );
 }
 
 /** Sayfada o an görünen her şeyi denetler; ihlal ve belirsizleri kaydeder. */
-async function denetle(page: Page, ekran: string, tema: Tema) {
+async function denetle(page: Page, kip: string, ekran: string, tema: Tema) {
   // Sayfanın gerçekten istenen temada olduğundan emin ol (yanlış temada "geçmek" değersiz).
   await expect(page.locator('html')).toHaveAttribute('data-tema', tema);
-  await page.waitForTimeout(400); // geçişler (transition) bitsin
+  // Geçişler (transition) bitsin: gövde arka planı iki okumada aynı ve saydam değil.
+  await expect
+    .poll(async () => {
+      const oku = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      const a = await oku();
+      await page.evaluate(() => new Promise((c) => requestAnimationFrame(() => requestAnimationFrame(c))));
+      return (await oku()) === a && a !== 'rgba(0, 0, 0, 0)' ? a : null;
+    })
+    .not.toBeNull();
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  govdeRenkleri[tema] ??= bg;
+  expect(bg, 'aynı temada gövde rengi değişmemeli').toBe(govdeRenkleri[tema]);
   const sonuc = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
   const dugum = (n: { target: unknown[] }) => n.target.map(String).join(' ');
-  kayitlar.push({
+  kayitlar.get(kip)!.push({
     ekran,
     tema,
     ihlal: sonuc.violations.reduce((t, v) => t + v.nodes.length, 0),
@@ -66,7 +81,13 @@ async function temayiKur(page: Page, kip: Kip) {
   await page.emulateMedia({ colorScheme: kip.sistemKoyu ? 'dark' : 'light', reducedMotion: 'reduce' });
   await page.goto(htmlYolu);
   await expect(page.getByTestId('birakma-alani')).toBeVisible();
-  if (kip.dugme) await page.getByRole('button', { name: 'Koyu tema' }).click();
+  if (kip.dugme) {
+    const bgOnce = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await page.getByRole('button', { name: 'Koyu tema' }).click();
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
+      .not.toBe(bgOnce);
+  }
 }
 
 const adim = async (page: Page, n: number) => expect(page).toHaveURL(new RegExp(`#adim-${n}$`));
@@ -107,8 +128,9 @@ for (const kip of KIPLER) {
   test(`kontrast: bütün kutulu ekranlar, ${kip.ad}`, async ({ page }, info) => {
     test.setTimeout(480_000);
     const t = kip.tema;
-    const d = (a: string) => denetle(page, `${a} — ${kip.ad}`, t);
+    const d = (a: string) => denetle(page, kip.ad, `${a} — ${kip.ad}`, t);
     ihlalMetinleri.length = 0;
+    kayitlar.set(kip.ad, []);
     try {
       await temayiKur(page, kip);
 
@@ -128,7 +150,9 @@ for (const kip of KIPLER) {
       await devam(page).click();
       await adim(page, 2);
       await expect(page.getByTestId('ayirici-sorusu')).toBeVisible();
-      await expect(page.getByTestId('hata-kutusu').first()).toBeVisible();
+      const celiski = page.getByTestId('hata-kutusu').filter({ has: page.locator('code', { hasText: 'ONDALIK_AYIRICI_CELISKI' }) });
+      await expect(celiski).toBeVisible();
+      await expect(celiski).toHaveClass(/bg-danger-bg/);
       await d('Bilgiler: ondalık ayırıcı sorusu (warning) ve çelişki (danger)');
 
       await page.getByTestId('ayirici-sorusu').getByRole('button', { name: '12,5' }).click();
@@ -155,9 +179,14 @@ for (const kip of KIPLER) {
       await dosyaOku(page, TABAKALI);
       await devam(page).click();
       await adim(page, 2);
+      await page
+        .locator('[data-testid="bilgi-satiri"][data-baslik="İl"]')
+        .getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' })
+        .check();
       await devam(page).click();
       await adim(page, 3);
       await olustur(page);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('● Gruplar dengeli');
       await d('Sonuç: dengeli');
       await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
       await expect(page.getByTestId('love-satiri').first()).toBeVisible();
@@ -213,6 +242,11 @@ for (const kip of KIPLER) {
       await page.locator('summary', { hasText: 'Gelişmiş' }).click();
       await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Normal' }).click();
       await olustur(page);
+      const kodSatiri = page.locator('[data-testid="durum-satiri"][data-baslik="Kod"]');
+      const uyariRozeti = kodSatiri.getByText('· birebir eşit dağıtılamadı');
+      await expect(uyariRozeti).toBeVisible();
+      await expect(uyariRozeti).toHaveClass(/bg-warning-bg/);
+      await expect(uyariRozeti).toHaveClass(/text-warning/);
       await d('Sonuç: uyarı (warning) durum satırı');
       await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
       await expect(page.getByTestId('uyari-listesi')).toContainText('TABAKALAMA_KAPALI');
@@ -255,6 +289,9 @@ for (const kip of KIPLER) {
     } finally {
       kaydet(info.project.name, info.config.rootDir);
     }
+    expect(kayitlar.get(kip.ad), `${kip.ad}: denetlenen durum sayısı`).toHaveLength(BEKLENEN_DURUM);
+    if (govdeRenkleri.acik && govdeRenkleri.koyu)
+      expect(govdeRenkleri.acik, 'açık ve koyu gövde arka planı farklı olmalı').not.toBe(govdeRenkleri.koyu);
     expect(ihlalMetinleri, 'color-contrast ihlali olmamalı').toEqual([]);
   });
 }

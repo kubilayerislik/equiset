@@ -2,8 +2,8 @@
 // tür, tabaka, ondalık ayırıcı sorusu, "Diğer" birleştirmesi, şablon eşleştirmesi ve kimlik sorusu.
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import type { EkranOzellikleri } from '../App';
-import { hataGosterimi, uyariMetni, veListesi } from '../hatalar';
-import { devamNedeni, type BilgiAyari, type Durum, type Eylem } from '../model/durum';
+import { SABIT_SUTUN_ACIKLAMASI, hataGosterimi, uyariMetni, veListesi } from '../hatalar';
+import { devamNedeni, sabitMi, type BilgiAyari, type Durum, type Eylem } from '../model/durum';
 import { baslikSoruEki, ondalikSorusu, sayiOkunusu } from '../model/sayi-okunusu';
 import { sayiOlmayanUyarisi } from '../model/sayi-olmayan';
 import { digerBirlestirmeleri } from '../model/yapilandirma';
@@ -140,6 +140,7 @@ function BilgiSatiri({
   onOnayla: (index: number) => void;
 }) {
   const kategorik = b.rol === 'categorical';
+  const sabit = sabitMi(durum, b.index);
   // Kimlik sorusundaki iki sütun soruyla onaylanır; o sürede ayrıca onay istenmez.
   const soru = durum.kimlikSorusu;
   const onayBekliyor = !b.onaylandi && !(soru && (b.index === soru.sablondakiIndex || b.index === soru.yeniIndex));
@@ -231,9 +232,11 @@ function BilgiSatiri({
           Onayla
         </button>
       )}
+      {sabit && <span data-testid="sabit-aciklama" className="text-sm text-ink-2">{SABIT_SUTUN_ACIKLAMASI}</span>}
       <Anahtar
         acik={b.acik}
         etiket={`${b.baslik} dengelensin`}
+        disabled={sabit && !b.acik}
         onDegis={(acik) => gonder({ tur: acik ? 'bilgiAc' : 'bilgiKapa', index: b.index })}
       />
       {altlar.length > 0 && <div className="flex basis-full flex-col gap-2">{altlar}</div>}
@@ -433,13 +436,15 @@ function KimlikSatiri({
 export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
   const sema = durum.dosya?.sema;
   const liste = durum.bilgiler.filter((b) => b.index !== durum.kimlik);
-  const acikSayisi = liste.filter((b) => b.acik).length;
-  const hepsiAcik = liste.length > 0 && acikSayisi === liste.length;
+  // Herkeste aynı sütunlar "Tümü"ne sayılmaz (açılamazlar).
+  const adaylar = liste.filter((b) => !sabitMi(durum, b.index));
+  const acikSayisi = adaylar.filter((b) => b.acik).length;
+  const hepsiAcik = adaylar.length > 0 && acikSayisi === adaylar.length;
   const tumuMetni = hepsiAcik
     ? 'Tümü açık'
     : acikSayisi === 0
       ? 'Tümü kapalı'
-      : `${acikSayisi} / ${liste.length} açık`;
+      : `${acikSayisi} / ${adaylar.length} açık`;
 
   // Uyarılar sütunlarına dağıtılır; sütunsuz (ya da listede olmayan sütunu anan) uyarılar üstte.
   const sutunUyarilari = new Map<string, Uyari[]>();
@@ -510,7 +515,7 @@ export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
             <Anahtar
               acik={hepsiAcik}
               etiket="Tüm bilgileri aç ya da kapat"
-              disabled={liste.length === 0}
+              disabled={adaylar.length === 0}
               onDegis={() => gonder({ tur: 'tumunuAcKapa' })}
             />
           </div>

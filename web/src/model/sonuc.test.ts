@@ -8,6 +8,8 @@ import type { Role } from "../tipler/cekirdek/Role.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import {
   bilgiDurumlari,
+  ekranUyarilari,
+  sabitSutunlar,
   eksenSiniri,
   hukum,
   loveSatirlari,
@@ -329,4 +331,47 @@ test("eksenSiniri: en az 0,2; aşan |SMD| 0,05 katına; negatif, null ve sonlu o
   assert.ok(Math.abs(g(0.25) - 0.25) < 1e-12);
   assert.ok(Math.abs(g(-0.31, 0.1) - 0.35) < 1e-12);
   assert.equal(g(null, Infinity, NaN, -Infinity, 0.1), 0.2);
+});
+
+test("ekranUyarilari: TABAKALAMA_KAPALI varsa TABAKA_BIRLESTIRILDI gizlenir, ötekiler kalır", () => {
+  const birlesti: Uyari = { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["A", "B"], hedef: "Tüm katılımcılar" };
+  const kapali: Uyari = { kod: "TABAKALAMA_KAPALI" };
+  const rank: Uyari = { kod: "RANK_DUSUK", k_etkin_denge: 3, r_denge: 2 };
+  assert.deepEqual(ekranUyarilari([birlesti, kapali, rank]), [kapali, rank]);
+  // Çökme yoksa birleştirme uyarısı kalır; girdi değişmez.
+  const girdi = [birlesti, rank];
+  assert.deepEqual(ekranUyarilari(girdi), girdi);
+  assert.equal(girdi.length, 2);
+});
+
+test("sabitSutunlar: SABIT_SUTUN uyarısı ya da distinct === 1", () => {
+  const sutun = (index: number, header: string, distinct: number) => ({ index, header, distinct }) as never;
+  const sema = {
+    headers: [],
+    n_rows: 10,
+    columns: [sutun(0, "A", 2), sutun(1, "B", 1), sutun(2, "C", 3)],
+    warnings: [{ kod: "SABIT_SUTUN", sutun: "C" }],
+  } as never;
+  assert.deepEqual([...sabitSutunlar(sema)].sort(), ["B", "C"]);
+  assert.equal(sabitSutunlar(null).size, 0);
+});
+
+test("herkeste aynı bilgi: '— Herkeste aynı', küçük fark sayılmaz, Love satırı yok", () => {
+  const c = yapilandirma([
+    ["Yaş", "numeric"],
+    ["Şube", "categorical"],
+  ]);
+  const r = rapor([sayisal("Yaş", 0.02), oranli("Şube", "A", "Duzey", 0.4, 0.9, 0.5)]);
+  const sabit = new Set(["Şube"]);
+  const d = bilgiDurumlari(r, c, [], ADLAR, sabit);
+  assert.deepEqual(d.map((x) => [x.degisken, x.durum, x.aciklama]), [
+    ["Yaş", "dengeli", null],
+    ["Şube", "herkeste_ayni", null],
+  ]);
+  assert.equal(hukum(d, [], KRITER).baslik, "● Gruplar dengeli");
+  // Sabit bilgi verilmezse aynı satır küçük fark sayılırdı.
+  assert.equal(bilgiDurumlari(r, c, [], ADLAR).find((x) => x.degisken === "Şube")?.durum, "kucuk_fark");
+  assert.deepEqual(loveSatirlari(r, c, sabit).map((g) => g.degisken), ["Yaş"]);
+  const baska = [durum("Yaş", "kucuk_fark"), durum("Şube", "herkeste_ayni")];
+  assert.equal(hukum(baska, [], KRITER).baslik, "▲ Bir bilgide küçük fark var");
 });

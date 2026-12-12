@@ -5,6 +5,7 @@ import type { ColumnSpec } from "../tipler/cekirdek/ColumnSpec.ts";
 import type { KriterOzeti } from "../tipler/cekirdek/KriterOzeti.ts";
 import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
+import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import { birlestirmeMetni } from "../hatalar.ts";
 
 /** |SMD| bu değerden küçük değilse "küçük fark" (çekirdekteki `SMD_ESIGI`). */
@@ -17,7 +18,7 @@ const ONERI =
 
 export type BilgiDurumu = {
   degisken: string;
-  durum: "dengeli" | "kucuk_fark";
+  durum: "dengeli" | "kucuk_fark" | "herkeste_ayni";
   tabaka: "yok" | "etkin" | "cokmus";
   aciklama: string | null;
   birlestirme: string | null;
@@ -37,6 +38,28 @@ export type LoveGrup = {
   maxSmd: number | null;
   satirlar: LoveSatiri[];
 };
+
+/**
+ * Sonuç ekranında gösterilecek uyarılar. Tabakalama tek tabakaya çöktüyse (`TABAKALAMA_KAPALI`)
+ * yalnız o uyarı kalır, `TABAKA_BIRLESTIRILDI` ekrandan gizlenir; çekirdek ve Excel değişmez.
+ */
+export function ekranUyarilari(uyarilar: Uyari[]): Uyari[] {
+  if (!uyarilar.some((u) => u.kod === "TABAKALAMA_KAPALI")) return uyarilar;
+  return uyarilar.filter((u) => u.kod !== "TABAKA_BIRLESTIRILDI");
+}
+
+/**
+ * Herkeste aynı değer olan sütunların başlıkları. Karar şemadan gelir (durumda taşınır):
+ * çekirdeğin `SABIT_SUTUN` uyarısı ya da sütunun `distinct === 1` olması. Bilgiler ekranı ve
+ * Sonuç aynı kuralı kullanır.
+ */
+export function sabitSutunlar(sema: SheetSchema | null | undefined): Set<string> {
+  const ad = new Set<string>();
+  if (!sema) return ad;
+  for (const u of sema.warnings) if (u.kod === "SABIT_SUTUN") ad.add(u.sutun);
+  for (const c of sema.columns) if (c.distinct === 1) ad.add(c.header);
+  return ad;
+}
 
 function isaretli(smd: number | null): boolean {
   return smd !== null && Math.abs(smd) >= SMD_ESIGI;
@@ -110,6 +133,7 @@ export function bilgiDurumlari(
   config: AllocationConfig,
   uyarilar: Uyari[],
   adlar: [string, string],
+  sabit: ReadonlySet<string> = new Set(),
 ): BilgiDurumu[] {
   const cokmus = uyarilar.some((u) => u.kod === "TABAKALAMA_KAPALI");
   const birlesme = uyarilar
@@ -119,16 +143,17 @@ export function bilgiDurumlari(
   const ogeler = dengelenenler(config).map((c) => {
     const { kendi, gosterge } = satirlari(rapor, c.header);
     const en = enBuyuk([...kendi, ...gosterge]);
-    const tabakaMi = c.role === "stratum";
-    const fark = !tabakaMi && en !== null && isaretli(en.smd);
+    const ayni = sabit.has(c.header);
+    const tabakaMi = c.role === "stratum" && !ayni;
+    const fark = !ayni && !tabakaMi && en !== null && isaretli(en.smd);
     const d: BilgiDurumu = {
       degisken: c.header,
-      durum: fark ? "kucuk_fark" : "dengeli",
+      durum: ayni ? "herkeste_ayni" : fark ? "kucuk_fark" : "dengeli",
       tabaka: tabakaMi ? (cokmus ? "cokmus" : "etkin") : "yok",
       aciklama: fark && en !== null ? aciklama(en, adlar) : null,
       birlestirme: tabakaMi && !cokmus && birlesme !== "" ? birlesme : null,
     };
-    return { d, smd: en?.smd ?? null };
+    return { d, smd: ayni ? null : (en?.smd ?? null) };
   });
   return sirala(
     ogeler,
@@ -158,8 +183,14 @@ function loveSatiri(etiket: string, s: RaporSatiri): LoveSatiri {
   return { etiket, smd: s.smd, isaret: isaretli(s.smd) };
 }
 
-export function loveSatirlari(rapor: BalanceReport, config: AllocationConfig): LoveGrup[] {
-  const gruplar = dengelenenler(config).map((c): LoveGrup => {
+export function loveSatirlari(
+  rapor: BalanceReport,
+  config: AllocationConfig,
+  sabit: ReadonlySet<string> = new Set(),
+): LoveGrup[] {
+  const gruplar = dengelenenler(config)
+    .filter((c) => !sabit.has(c.header))
+    .map((c): LoveGrup => {
     const ad = c.header;
     const { kendi, gosterge } = satirlari(rapor, ad);
     const duzeyler = kendi.filter((s) => s.tur === "Duzey");

@@ -4,11 +4,11 @@
 // (M, a, r, SMD, p) yalnız katlı raporun içindedir.
 import { useRef, useState } from 'react';
 import type { EkranOzellikleri } from '../App';
-import { tabakalamaKapaliMetni, hataGosterimi, hataNesnesi, uyariMetni } from '../hatalar';
+import { HERKESTE_AYNI_ETIKETI, tabakalamaKapaliMetni, hataGosterimi, hataNesnesi, uyariMetni } from '../hatalar';
 import { indir } from '../indir';
 import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
 import { indirilmemisSonucVar, tekrarUyarisiMetni } from '../model/durum';
-import { bilgiDurumlari, hukum, loveSatirlari, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
+import { bilgiDurumlari, ekranUyarilari, hukum, loveSatirlari, sabitSutunlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
 import { yeniTohum } from '../model/tohum';
 import type { Ozet } from '../tipler/cekirdek/Ozet';
 import type { RaporSatiri } from '../tipler/cekirdek/RaporSatiri';
@@ -56,7 +56,9 @@ const GOSTERGE_ONEKI = 'Eksik: ';
 
 function DurumSatiri({ d }: { d: BilgiDurumu }) {
   const etiket =
-    d.durum === 'kucuk_fark' ? (
+    d.durum === 'herkeste_ayni' ? (
+      <span className="rounded-full bg-surface-2 px-2.5 py-[3px] text-sm whitespace-nowrap text-ink-2">{HERKESTE_AYNI_ETIKETI}</span>
+    ) : d.durum === 'kucuk_fark' ? (
       <span className="rounded-full bg-warning-bg px-2.5 py-[3px] text-sm whitespace-nowrap text-warning">▲ Küçük fark</span>
     ) : (
       <span className="rounded-full bg-success-bg px-2.5 py-[3px] text-sm whitespace-nowrap text-success">● Dengeli</span>
@@ -147,7 +149,9 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
     tabakaSutunlari: yapilandirma.columns.filter((c) => c.role === 'stratum').map((c) => c.header),
     tabakalamaEtkin: !uyarilar.some((u) => u.kod === 'TABAKALAMA_KAPALI'),
   };
-  const durumlar = bilgiDurumlari(rapor, yapilandirma, uyarilar, adlar);
+  const sabit = sabitSutunlar(durum.dosya?.sema);
+  const gosterilenUyarilar = ekranUyarilari(uyarilar);
+  const durumlar = bilgiDurumlari(rapor, yapilandirma, uyarilar, adlar, sabit);
   const h = hukum(durumlar, uyarilar, kriter);
   const tekrar = tekrarUyarisiMetni(durum);
   const { n_t, n_c, m, a, r, cekim } = rapor.genel;
@@ -249,7 +253,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
             Yatay eksen: iki grup arasındaki standart ortalama farkı (SMD). Gölgeli bant ±0,1. Bilgiler en büyük farka
             göre sıralı.
           </p>
-          <LoveGrafigi gruplar={loveSatirlari(rapor, yapilandirma)} />
+          <LoveGrafigi gruplar={loveSatirlari(rapor, yapilandirma, sabit)} />
           <h2 className="m-0 mt-2 text-base font-semibold">Tablo</h2>
           <RaporTablosu satirlar={rapor.satirlar} adlar={adlar} />
           <p data-testid="p-notu" className={`m-0 ${KUCUK}`}>
@@ -261,11 +265,11 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
             {yapilandirma.p_a.replace('.', ',')} (nominal) · {sayi(cekim)} çekim · başlangıç sayısı{' '}
             <span className="font-mono select-text">{yapilandirma.seed}</span>
           </p>
-          {uyarilar.length > 0 && (
+          {gosterilenUyarilar.length > 0 && (
             <>
               <h2 className="m-0 mt-2 text-base font-semibold">Uyarılar</h2>
               <ul data-testid="uyari-listesi" className="m-0 flex list-none flex-col gap-2.5 p-0">
-                {uyarilar.map((u, i) => (
+                {gosterilenUyarilar.map((u, i) => (
                   <li key={i} className="text-sm">
                     <p className="m-0">{uyariMetni(u, adlar, undefined, baglam)}</p>
                     <code className="mt-0.5 block font-mono text-xs text-ink-2 select-text">{u.kod}</code>

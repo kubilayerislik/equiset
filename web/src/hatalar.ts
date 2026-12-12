@@ -179,6 +179,12 @@ export function tabakalamaKapaliMetni(bilgiler: string[] = []): string {
   return `${bas}: bazı seçenekler çok az kişide olduğu için gruplar ${coklu ? 'bu bilgilere' : 'bu bilgiye'} göre bölünemedi. ${bunlar} yine de diğerleriyle birlikte dengelendi. Birebir eşitlik gerekiyorsa az kişili seçenekleri birleştirmeyi ya da birebir eşit dağıtımı daha az bilgiyle yapmayı deneyin.`;
 }
 
+/** Bilgiler ekranında herkeste aynı değer olan sütunun anahtarının yanındaki metin. */
+export const SABIT_SUTUN_ACIKLAMASI = "Herkeste aynı değer var; dengelemeye katılamaz.";
+
+/** Sonuç ekranında herkeste aynı değer olan bilginin durum etiketi (seçili kalmışsa). */
+export const HERKESTE_AYNI_ETIKETI = "— Herkeste aynı";
+
 /** Bilgi adsız `TABAKALAMA_KAPALI` metni. */
 export const TABAKALAMA_KAPALI_METNI = tabakalamaKapaliMetni();
 

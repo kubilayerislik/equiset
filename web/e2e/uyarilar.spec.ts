@@ -4,6 +4,25 @@ import type { Page } from '@playwright/test';
 import { test, expect, htmlYolu } from './yardimci';
 import { xlsxDosyasi, type Hucre } from './xlsx-uret.ts';
 
+/** `Şube`'yi (herkeste aynı sütun) kategorik olarak açık tutan sentetik ayar şablonu. */
+const SABIT_SABLON = {
+  name: 'sabit-sablon.json',
+  mimeType: 'application/json',
+  buffer: Buffer.from(
+    JSON.stringify({
+      sablon_surumu: 1,
+      sutunlar: [
+        { baslik: 'Kimlik', rol: 'id', birlestirmeler: [], ondalik_ayirici: 'otomatik' },
+        { baslik: 'Yaş', rol: 'numeric', birlestirmeler: [], ondalik_ayirici: 'otomatik' },
+        { baslik: 'Şube', rol: 'categorical', birlestirmeler: [], ondalik_ayirici: 'otomatik' },
+      ],
+      p_a: '0.01',
+      eksik: 'mean_indicator',
+      grup_etiketleri: ['Deney', 'Kontrol'],
+    }),
+  ),
+};
+
 const PNG = process.env.UYARI_PNG_DIZINI;
 const kimlik = (i: number) => `K${String(i + 1).padStart(3, '0')}`;
 
@@ -15,10 +34,15 @@ async function sonucaGit(
   dosya: ReturnType<typeof xlsxDosyasi>,
   ayarla: (p: Page) => Promise<void>,
   gruplar: (p: Page) => Promise<void> = async () => {},
+  sablon = false,
 ) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(htmlYolu);
+  if (sablon) {
+    await page.getByTestId('sablon-girdi').setInputFiles(SABIT_SABLON);
+    await expect(page.getByTestId('sablon-durumu')).toBeVisible();
+  }
   await page.getByTestId('dosya-girdi').setInputFiles(dosya);
   await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('devam').click();
@@ -44,7 +68,6 @@ async function goruntu(page: Page, ad: string) {
   if (PNG) await page.screenshot({ path: `${PNG}/${ad}.png`, fullPage: true });
 }
 
-const kapat = (page: Page, baslik: string) => page.getByRole('switch', { name: `${baslik} dengelensin` }).click();
 const tabaka = (page: Page, baslik: string) =>
   satir(page, baslik).getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' }).check();
 
@@ -52,13 +75,10 @@ const OLCUT_SON =
   'Seçtiğiniz bilgiler ya herkeste aynı ya da birebir eşit dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.';
 
 test('OLCUT_YOK: tabakasız', async ({ page }) => {
-  const s: Hucre[][] = [['Kimlik', 'Sabit', 'Yaş']];
-  for (let i = 0; i < 20; i++) s.push([kimlik(i), 5, 20 + i]);
-  await sonucaGit(page, xlsxDosyasi('olcut-yok.xlsx', s), async (p) => {
-    await kapat(p, 'Yaş');
-    const sabit = p.getByRole('switch', { name: 'Sabit dengelensin' });
-    if ((await sabit.getAttribute('aria-checked')) !== 'true') await sabit.click();
-  });
+  // Herkeste aynı sütun yalnız şablonla seçili kalabilir; dengelenecek başka bilgi yok.
+  const s: Hucre[][] = [['Kimlik', 'Şube']];
+  for (let i = 0; i < 20; i++) s.push([kimlik(i), 'A']);
+  await sonucaGit(page, xlsxDosyasi('olcut-yok.xlsx', s), async () => {}, async () => {}, true);
   await raporuAc(page);
   await expect(page.getByTestId('uyari-listesi')).toContainText(
     `Dengelenecek bir bilgi kalmadığı için gruplar yalnızca rastgele oluşturuldu. ${OLCUT_SON}`,
@@ -106,6 +126,10 @@ test('TABAKALAMA_KAPALI', async ({ page }) => {
   const tek = `“Kod” bilgisine göre birebir eşit dağıtım yapılamadı: ${ortak}`;
   await expect(page.getByTestId('uyari-listesi')).toContainText(tek);
   await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Kod"]')).toContainText(tek);
+  // Çöktüğünde ekranda yalnız TABAKALAMA_KAPALI kalır; çıktı dosyası ikisini de taşır.
+  await expect(page.getByTestId('uyari-listesi')).toContainText('TABAKALAMA_KAPALI');
+  await expect(page.getByText('TABAKA_BIRLESTIRILDI')).toHaveCount(0);
+  await expect(page.getByTestId('durum-listesi')).not.toContainText('az kişi olduğu için');
   await goruntu(page, '4-tabakalama-kapali');
 });
 
@@ -118,4 +142,19 @@ test('BIRLESIK_HUCRE', async ({ page }) => {
     "Dosyada 2 birleştirilmiş alan var. Birleştirilen alandaki değer, alanın kapsadığı bütün hücrelere yazıldı. Bu doğru değilse birleştirmeyi Excel'de kaldırıp her satıra kendi değerini yazın.",
   );
   await goruntu(page, '5-birlesik-hucre');
+});
+
+test('herkeste aynı bilgi şablonla seçili kalırsa: "— Herkeste aynı", hüküm etkilenmez, Love satırı yok', async ({ page }) => {
+  const s: Hucre[][] = [['Kimlik', 'Yaş', 'Şube']];
+  for (let i = 0; i < 24; i++) s.push([kimlik(i), 18 + ((i * 7) % 40), 'A']);
+  await sonucaGit(page, xlsxDosyasi('sabit-sablonlu.xlsx', s), async (p) => {
+    await expect(p.getByRole('switch', { name: 'Şube dengelensin' })).toHaveAttribute('aria-checked', 'true');
+    for (const b of await p.getByRole('button', { name: /^Onayla:/ }).all()) await b.click();
+  }, async () => {}, true);
+  await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Şube"]')).toContainText('— Herkeste aynı');
+  await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Şube"]')).not.toContainText('Dengeli');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('● Gruplar dengeli');
+  await page.getByText('Ayrıntılı denge raporu').click();
+  await expect(page.getByRole('img', { name: /^Yaş: SMD/ })).toHaveCount(1);
+  await expect(page.getByRole('img', { name: /^Şube/ })).toHaveCount(0);
 });

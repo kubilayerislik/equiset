@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { test, expect, htmlYolu } from './yardimci';
-import { belirsizDosya, bilinmiyorDosyasi, kimlikDosyasi } from './fikstur/bilgiler.ts';
+import { belirsizDosya, bilinmiyorDosyasi, kimlikDosyasi, sabitSutunluDosya } from './fikstur/bilgiler.ts';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
@@ -364,4 +364,18 @@ test('sayı olmayan değerler okuma sırasında sütunun altında görünür; ka
   // Kategorik yapınca kalkar.
   await page.getByRole('button', { name: 'Gelir türünü değiştir' }).click();
   await expect(uyari).toHaveCount(0);
+});
+
+test('herkeste aynı sütun: anahtar kapalı ve pasif, açıklama yazılı; Tümü açmaz', async ({ page }) => {
+  await bilgilereGec(page, sabitSutunluDosya());
+  const sabit = anahtar(page, 'Şube');
+  await expect(sabit).toHaveAttribute('aria-checked', 'false');
+  await expect(sabit).toBeDisabled();
+  await expect(satir(page, 'Şube')).toContainText('Herkeste aynı değer var; dengelemeye katılamaz.');
+  await expect(satir(page, 'Yaş')).not.toContainText('Herkeste aynı değer var');
+  await expect(page.getByTestId('tumu-durumu')).toHaveText('Tümü açık');
+  await tumu(page).click();
+  await tumu(page).click();
+  await expect(sabit).toHaveAttribute('aria-checked', 'false');
+  await expect(anahtar(page, 'Yaş')).toHaveAttribute('aria-checked', 'true');
 });

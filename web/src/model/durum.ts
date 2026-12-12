@@ -13,6 +13,7 @@ import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import { tohumDenetle } from "./tohum.ts";
+import { sabitSutunlar } from "./sonuc.ts";
 import { kalanIstegi, sablondanUygula } from "./yapilandirma.ts";
 
 export type Adim = 1 | 2 | 3 | 4 | 5;
@@ -258,7 +259,14 @@ const kapa = (b: BilgiAyari): BilgiAyari => ({ ...b, acik: false });
 
 /** Kimlik sütunu bilgi olarak açılamaz (iki rol taşımasın). */
 function bilgiAcilabilir(d: Durum, index: number): boolean {
-  return index !== d.kimlik;
+  return index !== d.kimlik && !sabitMi(d, index);
+}
+
+/** Herkeste aynı değer olan sütun (şema bayrağı): dengelemeye katılamaz, açılamaz. */
+export function sabitMi(d: Durum, index: number): boolean {
+  const sema = d.dosya?.sema;
+  const c = sema?.columns.find((x) => x.index === index);
+  return c !== undefined && sabitSutunlar(sema).has(c.header);
 }
 
 function cekirdekIndirge(d: Durum, e: Eylem): Durum {

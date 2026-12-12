@@ -9,6 +9,7 @@ import {
   indirge,
   indirilmemisSonucVar,
   izinliEnIleri,
+  sabitMi,
   tekrarUyarisiMetni,
   type Durum,
   type Eylem,
@@ -141,6 +142,23 @@ test("tumunuAcKapa iki yönlü; kimlik sütununa dokunmaz", () => {
   d = indirge(d, { tur: "tumunuAcKapa" });
   assert.deepEqual(d.bilgiler.map((b) => b.acik), [false, true, true, true, true]);
   assert.equal(d.kimlik, 0);
+});
+
+test("herkeste aynı sütun kapalı başlar; bilgiAc ve Tümü onu açmaz", () => {
+  const ayni = sema([
+    sutun(0, "Kimlik", { suggested: "id" }),
+    sutun(1, "Yaş", { suggested: "numeric" }),
+    sutun(2, "Şube", { suggested: "unused", distinct: 1 }),
+  ]);
+  let d = oku(ayni);
+  assert.deepEqual(d.bilgiler.map((b) => b.acik), [false, true, false]);
+  assert.equal(sabitMi(d, 2), true);
+  assert.equal(sabitMi(d, 1), false);
+  d = indirge(d, { tur: "bilgiAc", index: 2 });
+  assert.equal(d.bilgiler[2].acik, false);
+  d = uygula(d, { tur: "tumunuAcKapa" }, { tur: "tumunuAcKapa" });
+  assert.equal(d.bilgiler[2].acik, false);
+  assert.equal(d.bilgiler[1].acik, true);
 });
 
 test("bilgiAc/Kapa, tabaka, diğer, ayırıcı, rol", () => {

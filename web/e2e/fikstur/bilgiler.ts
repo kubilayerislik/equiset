@@ -43,3 +43,10 @@ export function bilinmiyorDosyasi() {
   }
   return xlsxDosyasi('bilinmiyor.xlsx', satirlar);
 }
+
+/** `Şube`: herkeste aynı değer (şema `SABIT_SUTUN`); v0.1.0 şablonu bu sütunu açık tutar. */
+export function sabitSutunluDosya() {
+  const satirlar: Hucre[][] = [['Kimlik', 'Yaş', 'Şube']];
+  for (let i = 0; i < 24; i++) satirlar.push([kimlik(i), 18 + ((i * 7) % 40), 'A']);
+  return xlsxDosyasi('sabit-sutunlu.xlsx', satirlar);
+}

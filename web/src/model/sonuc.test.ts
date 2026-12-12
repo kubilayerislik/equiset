@@ -13,6 +13,7 @@ import {
   sabitSutunlar,
   eksenSiniri,
   eksenEtiketleri,
+  eksenEtiketMetni,
   hukum,
   loveSatirlari,
   sayiBicim,
@@ -499,4 +500,16 @@ test("eksenEtiketleri: üst kademeler 2 ve 5; aralık kuralı geniş eksende de 
   // Tam 40 px: adım büyümez; 159 px: büyür.
   assert.deepEqual(eksenEtiketleri(0.2, 160), [-0.2, -0.1, 0, 0.1, 0.2]);
   assert.deepEqual(eksenEtiketleri(0.2, 159), [-0.2, 0, 0.2]);
+});
+
+test("eksenEtiketMetni: etiket gerçek değeri gösterir (0,1'in katı değilse 2 ondalık)", () => {
+  const metinler = (sinir: number, w: number) => eksenEtiketleri(sinir, w).map(eksenEtiketMetni);
+  assert.deepEqual(metinler(0.45, 150), ["−0,45", "0", "0,45"]);
+  assert.deepEqual(metinler(1.95, 150), ["−1,95", "0", "1,95"]);
+  // 0,35 @ 140 px: adım 0,2 yeter, uçlar etiketlenmez; yine de her etiket gerçek değerdir.
+  assert.deepEqual(metinler(0.35, 140), ["−0,2", "0", "0,2"]);
+  assert.equal(eksenEtiketMetni(0.3), "0,3");
+  assert.equal(eksenEtiketMetni(-0.1), "−0,1");
+  assert.equal(eksenEtiketMetni(2), "2,0");
+  assert.equal(eksenEtiketMetni(0), "0");
 });

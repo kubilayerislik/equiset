@@ -23,9 +23,10 @@ const DURUM_ETIKETI = { tamam: 'tamam', uyari: 'uyarı', hata: 'hata' };
 
 /**
  * olcumler = { boyut?: {dosya, bayt, mib, ...},
- *              hazir?: {<motor>: {motor, ms, olcum_sayisi, ortanca_ms}} }
+ *              hazir?: {<motor>: {motor, ms, olcum_sayisi, ortanca_ms}},
  *              kontrast?: {<motor>: {motor, durumlar: [{ekran, tema, ihlal, belirsiz, ...}]}},
- *              e2e?: {<motor>: {gecen, basarisiz, atlanan}} } * Her kaynak için tek isteğe bağlı anahtar; yeni kaynaklar (e2e) eklenebilir.
+ *              e2e?: {<motor>: {gecen, basarisiz, atlanan}} }
+ * Her kaynak için tek isteğe bağlı anahtar; yeni kaynaklar eklenebilir.
  */
 export function ozetMarkdown(olcumler = {}) {
   const { boyut, hazir, kontrast, e2e } = olcumler ?? {};
@@ -93,7 +94,7 @@ export function e2eSayilari(rapor) {
   return sayilar;
 }
 
-/** Test sayısı koruması: gerekli her motorda geçen ≥ taban ve atlanan = 0. Boş liste = tamam. */
+/** Test sayısı koruması: gerekli her motorda geçen ≥ taban, başarısız = 0 ve atlanan = 0. Boş liste = tamam. */
 export function testSayisiDenetle(sayilar, taban, motorlar) {
   const hatalar = [];
   for (const m of motorlar) {
@@ -103,6 +104,7 @@ export function testSayisiDenetle(sayilar, taban, motorlar) {
       continue;
     }
     if (s.gecen < taban) hatalar.push(`${m}: geçen test sayısı ${s.gecen}, taban ${taban} (test silinmiş ya da başarısız).`);
+    if (s.basarisiz > 0) hatalar.push(`${m}: ${s.basarisiz} test başarısız; başarısız test kabul edilmez.`);
     if (s.atlanan > 0) hatalar.push(`${m}: ${s.atlanan} test atlanmış; atlama ve fixme yasaktır.`);
   }
   return hatalar;

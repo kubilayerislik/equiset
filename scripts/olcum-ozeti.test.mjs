@@ -117,6 +117,12 @@ test('testSayisiDenetle: eksik motor, atlanan test, taban altı', () => {
   assert.equal(testSayisiDenetle(undefined, 5, ['chromium']).length, 1);
 });
 
+test('testSayisiDenetle: başarısız test reddedilir', () => {
+  const h = testSayisiDenetle({ chromium: { gecen: 9, basarisiz: 2, atlanan: 0 } }, 5, ['chromium']);
+  assert.equal(h.length, 1);
+  assert.match(h[0], /chromium: 2 test başarısız/);
+});
+
 test('ozetMarkdown: e2e sütunları ve eksik motor', () => {
   const md = ozetMarkdown({ e2e: { chromium: { gecen: 7, basarisiz: 1, atlanan: 0 } } });
   assert.match(md, /\| chromium \| 7 \| 1 \| 0 \|/);

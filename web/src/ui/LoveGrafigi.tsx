@@ -2,7 +2,7 @@
 // varsa genişler), 0 çizgisi, ±0,1 bandı `surface-2`; noktalar `accent`, |SMD| ≥ 0,1 `warning` ▲.
 // Bütün satırlar tek ızgarada: grafik sütunu her satırda aynı genişliktedir (eksenler hizalı).
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { eksenEtiketleri, eksenSiniri, sayiBicim, type LoveGrup, type LoveSatiri } from '../model/sonuc';
+import { eksenEtiketleri, eksenEtiketMetni, eksenSiniri, sayiBicim, type LoveGrup, type LoveSatiri } from '../model/sonuc';
 
 const BAND = 0.1;
 const IZGARA = 'grid grid-cols-[minmax(72px,220px)_minmax(120px,320px)_64px] items-center gap-x-2.5 text-[13px]';
@@ -142,7 +142,7 @@ export function LoveGrafigi({ gruplar }: { gruplar: LoveGrup[] }) {
               className="absolute top-0 tabular-nums"
               style={{ left: yuzde(v, r), transform: 'translateX(-50%)' }}
             >
-              {v === 0 ? '0' : sayiBicim(v, 1)}
+              {eksenEtiketMetni(v)}
             </span>
           ))}
         </div>

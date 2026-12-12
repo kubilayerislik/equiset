@@ -276,6 +276,13 @@ export function eksenSiniri(gruplar: LoveGrup[]): number {
   return en <= 0.2 ? 0.2 : Math.ceil(en / 0.05 - 1e-9) * 0.05;
 }
 
+/** Eksen etiketi metni: gerçek değer; 0,1'in katıysa 1, değilse 2 ondalık (ör. "0,45"); 0 için "0". */
+export function eksenEtiketMetni(v: number): string {
+  if (v === 0) return "0";
+  const onda = Math.abs(v * 10 - Math.round(v * 10)) < 1e-9 ? 1 : 2;
+  return sayiBicim(v, onda);
+}
+
 /**
  * Love ekseni etiket değerleri: -sinir…sinir arasında adımın katları, 0 dahil.
  * Adım sinire göre 0,1 / 0,2 / 0,5; komşu etiket aralığı enAzAralikPx'ten küçükse bir üst kademe (en çok 5).

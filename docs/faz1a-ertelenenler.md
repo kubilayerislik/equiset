@@ -228,4 +228,4 @@ maddeler **yapıldı (son dalga)** diye işaretlidir.
 
 - Worker'ın hazır olma süresi ölçümü 2a deneme ekranıyla kalktı; 2c ölçüp kaydetmeli (`docs/faz2-kontrol-listesi.md`).
 - Firefox'ta 600 sn'lik çekim iptali testinin CI süresi (Görev 12); Bilgiler'deki `ArrowDown` klavye dalı yalnız Linux CI'da koşuyor (Görev 9).
-- Gri kod kontrastı axe kapısında düşecek (yukarıda soru a).
+- Gri kod kontrastı axe kapısında düşecek (yukarıda soru a). — Yapıldı (2c, Task 5): kod kutunun eş metin renginde olduğundan axe `color-contrast` kapısı iki temada, bütün kutulu ekranlarda ihlalsiz geçti.

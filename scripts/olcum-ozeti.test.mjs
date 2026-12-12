@@ -58,3 +58,27 @@ test('ozetMarkdown: null ve yanlış tipli alanlar "—" olur', () => {
   assert.doesNotThrow(() => ozetMarkdown({ boyut: null, hazir: null }));
   assert.doesNotThrow(() => ozetMarkdown(null));
 });
+
+const kontrastKaydi = (motor, durumlar) => ({
+  motor,
+  durumlar: durumlar.map(([ihlal, belirsiz]) => ({ ekran: 'x', tema: 'acik', ihlal, belirsiz, belirsiz_dugumler: [] })),
+});
+
+test('ozetMarkdown: kontrast durum sayısı, toplam ihlal ve belirsiz', () => {
+  const md = ozetMarkdown({
+    kontrast: {
+      chromium: kontrastKaydi('chromium', [[0, 2], [0, 1], [0, 0]]),
+      webkit: kontrastKaydi('webkit', [[1, 0], [0, 4]]),
+    },
+  });
+  assert.match(md, /### Kontrast/);
+  assert.match(md, /\| chromium \| 3 \| 0 \| 3 \|/);
+  assert.match(md, /\| firefox \| — \| — \| — \|/);
+  assert.match(md, /\| webkit \| 2 \| 1 \| 4 \|/);
+});
+
+test('ozetMarkdown: kontrast verisi yoksa her motor için "—"', () => {
+  const md = ozetMarkdown({});
+  for (const m of ['chromium', 'firefox', 'webkit']) assert.match(md, new RegExp(`\\| ${m} \\| — \\| — \\| — \\|`));
+  assert.match(ozetMarkdown({ kontrast: { chromium: { motor: 'chromium' } } }), /\| chromium \| — \| — \| — \|/);
+});

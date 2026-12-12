@@ -24,10 +24,11 @@ const DURUM_ETIKETI = { tamam: 'tamam', uyari: 'uyarı', hata: 'hata' };
 /**
  * olcumler = { boyut?: {dosya, bayt, mib, ...},
  *              hazir?: {<motor>: {motor, ms, olcum_sayisi, ortanca_ms}} }
- * Her kaynak için tek isteğe bağlı anahtar; yeni kaynaklar (e2e, kontrast) eklenebilir.
+ *              kontrast?: {<motor>: {motor, durumlar: [{ekran, tema, ihlal, belirsiz, ...}]}} }
+ * Her kaynak için tek isteğe bağlı anahtar; yeni kaynaklar (e2e) eklenebilir.
  */
 export function ozetMarkdown(olcumler = {}) {
-  const { boyut, hazir } = olcumler ?? {};
+  const { boyut, hazir, kontrast } = olcumler ?? {};
   const satirlar = ['## Ölçümler', '', '### HTML boyutu', ''];
   satirlar.push('| Dosya | Boyut | Durum | Uyarı | Sınır |', '| --- | --- | --- | --- | --- |');
   const bayt = sayi(boyut?.bayt);
@@ -43,6 +44,22 @@ export function ozetMarkdown(olcumler = {}) {
     const ms = sayi(h?.ortanca_ms) ?? sayi(h?.ms);
     const n = sayi(h?.olcum_sayisi);
     satirlar.push(`| ${m} | ${ms === null ? YOK : `${ms} ms ortanca${n === null ? '' : ` (${n} ölçüm)`}`} |`);
+  }
+  satirlar.push(
+    '',
+    '### Kontrast (axe-core, color-contrast)',
+    '',
+    '| Motor | Denetlenen durum | İhlal | Belirsiz |',
+    '| --- | --- | --- | --- |',
+  );
+  for (const m of MOTORLAR) {
+    const durumlar = kontrast?.[m]?.durumlar;
+    if (!Array.isArray(durumlar)) {
+      satirlar.push(`| ${m} | ${YOK} | ${YOK} | ${YOK} |`);
+      continue;
+    }
+    const topla = (anahtar) => durumlar.reduce((t, d) => t + (sayi(d?.[anahtar]) ?? 0), 0);
+    satirlar.push(`| ${m} | ${durumlar.length} | ${topla('ihlal')} | ${topla('belirsiz')} |`);
   }
   return `${satirlar.join('\n')}\n`;
 }
@@ -61,9 +78,12 @@ function main() {
   const olcumDizini = path.join(kok, 'web', 'test-results', 'olcumler');
   const hazir = {};
   for (const m of MOTORLAR) hazir[m] = oku(path.join(olcumDizini, `hazir-${m}.json`));
+  const kontrast = {};
+  for (const m of MOTORLAR) kontrast[m] = oku(path.join(olcumDizini, `kontrast-${m}.json`));
   const olcumler = {
     boyut: oku(path.join(kok, 'web', 'dist', 'olcum-boyut.json')),
     hazir,
+    kontrast,
   };
   const md = ozetMarkdown(olcumler);
   process.stdout.write(md);

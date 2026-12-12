@@ -142,11 +142,11 @@ maddeler **yapıldı (son dalga)** diye işaretlidir.
 
 ### Proje sahibine sorular
 
-- **(a) Renkli kutularda gri kod kontrastı:** gri kod (`ink-2` #6E6E73) `danger-bg` (#FDEDED) üstünde 4,47:1; 12 px metin için AA eşiği 4,5:1. Tasarım §8 `ink-2`'yi şart koşuyor; 2c'deki axe kapısı bu yüzden düşecek. Renkli zeminlerde daha koyu bir belirteç mi kullanılsın?
-- **(b) `SAYI_OLMAYAN_DEGER` Bilgiler ekranında gösterilemiyor:** çekirdek bu uyarıyı yalnız kodlama (encode) sırasında üretir, şemaya (`SheetSchema`) koymaz. Tasarım §5.2'deki "3 kişide gelir yerine “bilinmiyor” yazıyor…" örneği bu yüzden atamadan önce çıkamaz (sonuç uyarılarında çıkıyor). Ekran uyarı gelirse gösteriyor; şemaya eklemek çekirdek değişikliğidir.
+- **(a) Renkli kutularda gri kod kontrastı:** gri kod (`ink-2` #6E6E73) `danger-bg` (#FDEDED) üstünde 4,47:1; 12 px metin için AA eşiği 4,5:1. Tasarım §8 `ink-2`'yi şart koşuyor; 2c'deki axe kapısı bu yüzden düşecek. Renkli zeminlerde daha koyu bir belirteç mi kullanılsın? **Karar (12 Aralık 2026):** kod kutunun eş metin renginde, tek aralıklı ve küçük puntoyla; `ink-2` renkli zeminde kullanılmaz — yapıldı (462bf7f).
+- **(b) `SAYI_OLMAYAN_DEGER` Bilgiler ekranında gösterilemiyor:** çekirdek bu uyarıyı yalnız kodlama (encode) sırasında üretir, şemaya (`SheetSchema`) koymaz. Tasarım §5.2'deki "3 kişide gelir yerine “bilinmiyor” yazıyor…" örneği bu yüzden atamadan önce çıkamaz (sonuç uyarılarında çıkıyor). Ekran uyarı gelirse gösteriyor; şemaya eklemek çekirdek değişikliğidir. **Karar:** çekirdek okuma sırasında üretir, Bilgiler'de sütunun altında — yapıldı (bed57cd, 2a61608, 88bb614).
 - **(c) Metinlerin denetimi:** `OLCUT_YOK`, `RANK_DUSUK`, `TABAKALAMA_KAPALI`, `BIRLESIK_HUCRE` metinleri çekirdeğin davranışından türetildi (`web/src/hatalar.ts`); sözcük seçimini proje sahibi denetlesin.
-- **(d) "Ayrıntı" satırının yeri:** hata kutusunda gri "Ayrıntı:" satırı metinle kod arasında; tasarım "kod hemen altında" diyor. Sıra böyle mi kalsın?
-- **(e) `TABAKA_BIRLESTIRILDI` etiketi:** çekirdeğin birleşik tabaka etiketi "Küçük tabakalar" / "Küçük tabakalar + <etiket>" ("tabaka" terimi). Arayüz bunu düz Türkçe cümleye çeviriyor (`birlestirmeMetni`); çekirdek etiketi değişmedi. Çekirdekte de değişsin mi?
+- **(d) "Ayrıntı" satırının yeri:** hata kutusunda gri "Ayrıntı:" satırı metinle kod arasında; tasarım "kod hemen altında" diyor. Sıra böyle mi kalsın? **Karar:** sıra metin, kod, en altta katlı "Ayrıntı" — yapıldı (462bf7f).
+- **(e) `TABAKA_BIRLESTIRILDI` etiketi:** çekirdeğin birleşik tabaka etiketi "Küçük tabakalar" / "Küçük tabakalar + <etiket>" ("tabaka" terimi). Arayüz bunu düz Türkçe cümleye çeviriyor (`birlestirmeMetni`); çekirdek etiketi değişmedi. Çekirdekte de değişsin mi? **Karar:** çekirdek etiketi "Az kişili seçenekler" — yapıldı (c0bc9a4).
 
 ### Çekirdek
 

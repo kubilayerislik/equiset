@@ -1,8 +1,8 @@
 // Love grafiği (tasarım §5.5.1): satır başına küçük bir SVG; eksen −0,2…0,2 (daha büyük |SMD|
 // varsa genişler), 0 çizgisi, ±0,1 bandı `surface-2`; noktalar `accent`, |SMD| ≥ 0,1 `warning` ▲.
 // Bütün satırlar tek ızgarada: grafik sütunu her satırda aynı genişliktedir (eksenler hizalı).
-import { useId, useState } from 'react';
-import { eksenSiniri, sayiBicim, type LoveGrup, type LoveSatiri } from '../model/sonuc';
+import { useEffect, useId, useRef, useState } from 'react';
+import { eksenEtiketleri, eksenSiniri, sayiBicim, type LoveGrup, type LoveSatiri } from '../model/sonuc';
 
 const BAND = 0.1;
 const IZGARA = 'grid grid-cols-[minmax(72px,220px)_minmax(120px,320px)_64px] items-center gap-x-2.5 text-[13px]';
@@ -115,25 +115,34 @@ export function LoveGrafigi({ gruplar }: { gruplar: LoveGrup[] }) {
       onDegistir={() => setAcik((a) => ({ ...a, [g.degisken]: !(a[g.degisken] ?? !g.katli) }))}
     />
   );
-  // Dar ekranda ±0,1 etiketleri sınır etiketleriyle çakışır (r < 0,3); orada yalnız −r, 0, r kalır.
-  const isaretler = [-r, -BAND, 0, BAND, r];
-  // Sınır 0,1'in katıysa tek, değilse (0,25 gibi) iki ondalık.
-  const basamak = Math.abs(Math.round(r * 10) - r * 10) < 1e-9 ? 1 : 2;
+  const eksenRef = useRef<HTMLDivElement>(null);
+  const [genislik, setGenislik] = useState(320);
+  useEffect(() => {
+    const el = eksenRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const gozle = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setGenislik(w);
+    };
+    gozle();
+    const ro = new ResizeObserver(gozle);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const isaretler = eksenEtiketleri(r, genislik);
   return (
     <div data-testid="love-grafigi" className="flex flex-col gap-0.5">
       <div className={`${IZGARA} text-xs text-ink-2`} aria-hidden="true">
         <div />
-        <div className="relative h-4">
-          {isaretler.map((v, i) => (
+        <div ref={eksenRef} className="relative h-4" data-testid="love-ekseni">
+          {isaretler.map((v) => (
             <span
-              key={i}
-              className={`absolute top-0 tabular-nums ${Math.abs(v) === BAND && r < 0.3 ? 'max-sm:hidden' : ''}`}
-              style={{
-                left: yuzde(v, r),
-                transform: i === 0 ? 'none' : i === isaretler.length - 1 ? 'translateX(-100%)' : 'translateX(-50%)',
-              }}
+              key={v}
+              data-testid="love-etiketi"
+              className="absolute top-0 tabular-nums"
+              style={{ left: yuzde(v, r), transform: 'translateX(-50%)' }}
             >
-              {v === 0 ? '0' : sayiBicim(v, Math.abs(v) === BAND ? 1 : basamak)}
+              {v === 0 ? '0' : sayiBicim(v, 1)}
             </span>
           ))}
         </div>

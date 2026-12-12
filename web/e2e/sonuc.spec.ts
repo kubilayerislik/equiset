@@ -92,6 +92,15 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
   await expect(page.getByTestId('love-satiri').first()).toBeVisible();
   expect(await page.getByTestId('love-satiri').count()).toBeGreaterThan(0);
+  // Eksen etiketleri iki genişlikte de çakışmaz (komşu kutular ayrık).
+  for (const genislik of [390, 1280]) {
+    await page.setViewportSize({ width: genislik, height: 900 });
+    const kutular = await page.getByTestId('love-etiketi').evaluateAll((es) =>
+      es.map((e) => e.getBoundingClientRect()).map((b) => ({ sol: b.left, sag: b.right })),
+    );
+    expect(kutular.length).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < kutular.length; i++) expect(kutular[i].sol).toBeGreaterThan(kutular[i - 1].sag);
+  }
   await expect(page.getByRole('img', { name: /^Yaş: SMD −?\d,\d{3}$/ })).toHaveCount(1);
   await expect(page.getByTestId('p-notu')).toHaveText(P_NOTU);
   await expect(page.getByTestId('teknik-ozet')).toContainText('başlangıç sayısı');

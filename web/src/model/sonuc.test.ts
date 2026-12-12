@@ -12,6 +12,7 @@ import {
   sabitAtananlar,
   sabitSutunlar,
   eksenSiniri,
+  eksenEtiketleri,
   hukum,
   loveSatirlari,
   sayiBicim,
@@ -429,4 +430,21 @@ test("sabitAtananlar: sayısal; SS = 0 ve eşit ortalama; eksik göstergesi değ
   );
   assert.equal(sabitAtananlar(rapor([sayisalOzetli("Puan", [5, 0], [6, 0])]), c).size, 0);
   assert.equal(sabitAtananlar(rapor([sayisalOzetli("Puan", [5, 0.5], [5, 0])]), c).size, 0);
+});
+
+test("eksenEtiketleri: adım eksen aralığına ve genişliğe göre; en az mesafe; 0 her zaman var", () => {
+  assert.deepEqual(eksenEtiketleri(0.2, 320), [-0.2, -0.1, 0, 0.1, 0.2]);
+  assert.deepEqual(eksenEtiketleri(0.75, 320), [-0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6]);
+  const aralik = (e: number[], sinir: number, w: number) => (w * (e[1] - e[0])) / (2 * sinir);
+  const buyuk = eksenEtiketleri(2.3, 320);
+  assert.ok(aralik(buyuk, 2.3, 320) >= 40);
+  assert.ok(buyuk.includes(0));
+  for (let i = 1; i < buyuk.length; i++) assert.ok(Math.abs(buyuk[i] - buyuk[i - 1] - (buyuk[1] - buyuk[0])) < 1e-12);
+  // Dar genişlik adımı büyütür.
+  const dar = eksenEtiketleri(0.3, 160);
+  assert.deepEqual(dar, [-0.2, 0, 0.2]);
+  // Kayan nokta artığı yok.
+  assert.ok(eksenEtiketleri(0.75, 320).every((v) => v === Math.round(v * 10) / 10));
+  for (const w of [100, 160, 320, 600, 1200])
+    for (const r of [0.2, 0.25, 0.35, 0.5, 0.75, 1, 1.5, 2.3, 4]) assert.ok(eksenEtiketleri(r, w).includes(0));
 });

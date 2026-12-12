@@ -275,3 +275,19 @@ export function eksenSiniri(gruplar: LoveGrup[]): number {
     for (const s of g.satirlar) if (s.smd !== null && Number.isFinite(s.smd)) en = Math.max(en, Math.abs(s.smd));
   return en <= 0.2 ? 0.2 : Math.ceil(en / 0.05 - 1e-9) * 0.05;
 }
+
+/**
+ * Love ekseni etiket değerleri: -sinir…sinir arasında adımın katları, 0 dahil.
+ * Adım sinire göre 0,1 / 0,2 / 0,5; komşu etiket aralığı enAzAralikPx'ten küçükse bir üst kademe (en çok 1,0).
+ */
+export function eksenEtiketleri(sinir: number, genislikPx: number, enAzAralikPx = 40): number[] {
+  const kademe = [0.1, 0.2, 0.5, 1.0];
+  let i = sinir <= 0.3 ? 0 : sinir <= 1 ? 1 : 2;
+  while (i < kademe.length - 1 && (genislikPx * kademe[i]) / (2 * sinir) < enAzAralikPx) i++;
+  const adim = kademe[i];
+  const yuvarla = (v: number) => Math.round(v * 1e10) / 1e10;
+  const kBuyuk = Math.floor(sinir / adim + 1e-9);
+  const sonuc: number[] = [];
+  for (let k = -kBuyuk; k <= kBuyuk; k++) sonuc.push(k === 0 ? 0 : yuvarla(k * adim));
+  return sonuc;
+}

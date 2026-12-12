@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { sayiOlmayanUyarisi } from './sayi-olmayan.ts';
+import type { ColumnSchema } from '../tipler/cekirdek/ColumnSchema';
+
+const sutun: ColumnSchema = {
+  index: 1,
+  header: 'gelir',
+  suggested: 'categorical',
+  missing: 0,
+  distinct: 5,
+  levels: [],
+  rare_merge: null,
+  ondalik: 'Gereksiz',
+  sayi_olmayan_satirlar: [3, 5, 9],
+  sayi_olmayan_ornek: 'bilinmiyor',
+};
+
+test('sayısal ve açık sütunda uyarı kurulur (öneri ne olursa olsun)', () => {
+  const r = sayiOlmayanUyarisi(sutun, { rol: 'numeric', acik: true });
+  assert.deepEqual(r, {
+    uyari: { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'gelir', satirlar: [3, 5, 9] },
+    ornek: 'bilinmiyor',
+  });
+});
+
+test('kategorik, kapalı, listesi boş ya da sütunsuz: uyarı yok', () => {
+  assert.equal(sayiOlmayanUyarisi(sutun, { rol: 'categorical', acik: true }), null);
+  assert.equal(sayiOlmayanUyarisi(sutun, { rol: 'numeric', acik: false }), null);
+  assert.equal(sayiOlmayanUyarisi({ ...sutun, sayi_olmayan_satirlar: [] }, { rol: 'numeric', acik: true }), null);
+  assert.equal(sayiOlmayanUyarisi(undefined, { rol: 'numeric', acik: true }), null);
+});

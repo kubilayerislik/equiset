@@ -143,6 +143,7 @@ export const TABAKALAMA_KAPALI_METNI =
   'Seçeneklerde gruplara bölünecek kadar kişi yok; bu bilgi diğer bilgilerle birlikte dengelendi.';
 
 const tirnak = (s: string) => `“${s}”`;
+const kisalt = (s: string, n = 30) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
 /** En çok `sinir` öğe; kalanlar "ve N satır daha" ile özetlenir. */
 function satirListesi(satirlar: number[], sinir = 10): string {
@@ -201,7 +202,11 @@ function liste(ogeler: string[], sinir = 10): string {
   return kalan > 0 ? `${ilk} ve ${sayi(kalan)} tane daha` : ilk;
 }
 
-type UyariBicimi<K extends Uyari['kod']> = (u: Extract<Uyari, { kod: K }>, adlar?: [string, string]) => string;
+type UyariBicimi<K extends Uyari['kod']> = (
+  u: Extract<Uyari, { kod: K }>,
+  adlar?: [string, string],
+  ornek?: string,
+) => string;
 
 export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
   YINELENEN_KIMLIK: (u) => {
@@ -226,8 +231,11 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
   YINELENEN_BASLIK: (u) =>
     `${tirnak(u.baslik)} başlığı birden çok sütunda geçiyor; bu sütuna ${tirnak(u.yeni_ad)} adı verildi.`,
   HATALI_BASLIK: (u) => `${u.sutun}. sütunun başlığı okunamadı; ${tirnak(u.yeni_ad)} adı verildi.`,
-  SAYI_OLMAYAN_DEGER: (u) =>
-    `${tirnak(u.sutun)} sütununda sayı olmayan değerler eksik sayıldı (satır ${satirListesi(u.satirlar)}).`,
+  // `ornek` (okuma sırasında bilinen ilk değer) varsa tasarım §5.2 cümlesi; yoksa satır listesi.
+  SAYI_OLMAYAN_DEGER: (u, _adlar, ornek) =>
+    ornek !== undefined
+      ? `${sayi(u.satirlar.length)} kişide ${u.sutun} yerine ${tirnak(kisalt(ornek))} yazıyor. Bu kişilerin ${u.sutun} bilgisi boş sayılacak.`
+      : `${tirnak(u.sutun)} sütununda sayı olmayan değerler eksik sayıldı (satır ${satirListesi(u.satirlar)}).`,
   EKSIK_NEDENIYLE_DISARIDA: (u, adlar) =>
     adlar
       ? `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için ${tirnak(adlar[0])} ya da ${tirnak(adlar[1])} grubuna alınmadı.`
@@ -242,8 +250,11 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
     `Kullanılmayan ${sayi(u.sutun_sayisi)} sütunda ${sayi(u.uyari_sayisi)} okuma uyarısı var.`,
 };
 
-/** Uyarının düz Türkçe metni; `adlar` iki grubun adıdır (yalnız grup anan uyarılar kullanır). */
-export function uyariMetni(u: Uyari, adlar?: [string, string]): string {
-  const bicim = UYARI_METINLERI[u.kod] as (u: Uyari, adlar?: [string, string]) => string;
-  return bicim(u, adlar);
+/**
+ * Uyarının düz Türkçe metni; `adlar` iki grubun adıdır (yalnız grup anan uyarılar kullanır),
+ * `ornek` sayı olmayan ilk değerdir (yalnız `SAYI_OLMAYAN_DEGER`).
+ */
+export function uyariMetni(u: Uyari, adlar?: [string, string], ornek?: string): string {
+  const bicim = UYARI_METINLERI[u.kod] as (u: Uyari, adlar?: [string, string], ornek?: string) => string;
+  return bicim(u, adlar, ornek);
 }

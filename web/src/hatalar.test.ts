@@ -290,3 +290,12 @@ test('hataNesnesi: tipli hata korunur; başka değerler BILINMEYEN olur', () => 
   assert.deepEqual(hataNesnesi(new Error('bozuk')), { kod: 'BILINMEYEN', ayrinti: 'Error: bozuk' });
   assert.deepEqual(hataNesnesi(null), { kod: 'BILINMEYEN', ayrinti: 'null' });
 });
+
+test('SAYI_OLMAYAN_DEGER: örnek varsa tasarım cümlesi, yoksa satır listesi', () => {
+  const u: Uyari = { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'gelir', satirlar: [3, 5, 9] };
+  assert.equal(
+    uyariMetni(u, undefined, 'bilinmiyor'),
+    '3 kişide gelir yerine “bilinmiyor” yazıyor. Bu kişilerin gelir bilgisi boş sayılacak.',
+  );
+  assert.equal(uyariMetni(u), '“gelir” sütununda sayı olmayan değerler eksik sayıldı (satır 3, 5, 9).');
+});

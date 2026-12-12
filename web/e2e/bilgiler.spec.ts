@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { test, expect, htmlYolu } from './yardimci';
-import { belirsizDosya, kimlikDosyasi } from './fikstur/bilgiler.ts';
+import { belirsizDosya, bilinmiyorDosyasi, kimlikDosyasi } from './fikstur/bilgiler.ts';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
@@ -345,4 +345,23 @@ test('klavyeyle Onayla ve kimlik sorusu yanıtı: odak body\'ye düşmez, yakın
   await expect(ustOnay).toHaveCount(0);
   expect(await odakBodyMi()).toBe(false);
   await expect(page.getByRole('button', { name: 'Kişileri tanıtan sütunu değiştir' })).toBeFocused();
+});
+
+test('sayı olmayan değerler okuma sırasında sütunun altında görünür; kategorik yapınca kalkar', async ({ page }) => {
+  await bilgilereGec(page, bilinmiyorDosyasi());
+  const metin = '3 kişide gelir yerine “bilinmiyor” yazıyor. Bu kişilerin gelir bilgisi boş sayılacak.';
+  const uyari = satir(page, 'gelir').getByTestId('sutun-uyarisi');
+  // Öneri kategorik: sayısal yapınca uyarı çıkar.
+  await expect(uyari).toHaveCount(0);
+  await page.getByRole('button', { name: 'gelir türünü değiştir' }).click();
+  await expect(uyari).toHaveText(metin);
+  await expect(page.getByText(metin)).toHaveCount(1);
+  // Kapatınca kalkar, açınca gelir.
+  await anahtar(page, 'gelir').click();
+  await expect(uyari).toHaveCount(0);
+  await anahtar(page, 'gelir').click();
+  await expect(uyari).toHaveText(metin);
+  // Kategorik yapınca kalkar.
+  await page.getByRole('button', { name: 'gelir türünü değiştir' }).click();
+  await expect(uyari).toHaveCount(0);
 });

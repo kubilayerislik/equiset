@@ -30,6 +30,8 @@ function sutun(index: number, header: string, s: Partial<ColumnSchema> = {}): Co
     levels: [],
     rare_merge: null,
     ondalik: "Gereksiz",
+    sayi_olmayan_satirlar: [],
+    sayi_olmayan_ornek: null,
     ...s,
   };
 }

@@ -5,6 +5,7 @@ import type { EkranOzellikleri } from '../App';
 import { hataGosterimi, uyariMetni, veListesi } from '../hatalar';
 import { devamNedeni, type BilgiAyari, type Durum, type Eylem } from '../model/durum';
 import { baslikSoruEki, ondalikSorusu, sayiOkunusu } from '../model/sayi-okunusu';
+import { sayiOlmayanUyarisi } from '../model/sayi-olmayan';
 import { digerBirlestirmeleri } from '../model/yapilandirma';
 import type { ColumnSchema } from '../tipler/cekirdek/ColumnSchema';
 import type { OndalikAyirici } from '../tipler/cekirdek/OndalikAyirici';
@@ -149,7 +150,12 @@ function BilgiSatiri({
   const tur = kategorik ? `${sutun?.distinct ?? 0} seçenek` : 'Sayı';
   const diger = digerBirlestirmeleri(durum, b.index).length > 0;
   // "Diğer" önerisi varken aynı seçenekleri anan nadir düzey uyarısı yinelenmez.
-  const gosterilenUyarilar = uyarilar.filter((u) => !(diger && u.kod === 'NADIR_DUZEY'));
+  // Sayı olmayan değer uyarısı sütunun şimdiki rolüne göre sütun verisinden kurulur; şemadaki
+  // kopyası (yalnız önerilen rol sayısalsa gelir) yinelenmesin diye burada elenir.
+  const sayiOlmayan = sayiOlmayanUyarisi(sutun, b);
+  const gosterilenUyarilar = uyarilar.filter(
+    (u) => !(diger && u.kod === 'NADIR_DUZEY') && u.kod !== 'SAYI_OLMAYAN_DEGER',
+  );
 
   const altlar = [
     sayisalAcik && belirsiz && <AyiriciSorusu key="ayirici" b={b} ornek={belirsiz.ornekler[0]} gonder={gonder} />,
@@ -164,6 +170,11 @@ function BilgiSatiri({
       />
     ),
     b.acik && kategorik && <DigerOnerisi key="diger" durum={durum} b={b} gonder={gonder} />,
+    sayiOlmayan && (
+      <p key="sayi-olmayan" data-testid="sutun-uyarisi" className={`m-0 ${BILGI_KUTUSU}`}>
+        {uyariMetni(sayiOlmayan.uyari, undefined, sayiOlmayan.ornek)}
+      </p>
+    ),
     ...gosterilenUyarilar.map((u, i) => (
       <p key={`uyari-${i}`} data-testid="sutun-uyarisi" className={`m-0 ${BILGI_KUTUSU}`}>
         {uyariMetni(u)}

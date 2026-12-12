@@ -33,3 +33,13 @@ export function kimlikDosyasi(kimlikKalsin: boolean) {
   }
   return xlsxDosyasi(kimlikKalsin ? 'kimlik-iki.xlsx' : 'kimlik-yeni-ad.xlsx', satirlar);
 }
+
+/** `gelir`: sayılar, ama 3 satırda "bilinmiyor"; kimlik ve cinsiyet sütunları da var. */
+export function bilinmiyorDosyasi() {
+  const satirlar: Hucre[][] = [['Kimlik', 'gelir', 'Cinsiyet']];
+  for (let i = 0; i < 20; i++) {
+    const gelir: Hucre = i === 2 || i === 7 || i === 11 ? 'bilinmiyor' : 1000 + i * 137;
+    satirlar.push([kimlik(i), gelir, CINSIYET[i % 2]!]);
+  }
+  return xlsxDosyasi('bilinmiyor.xlsx', satirlar);
+}

@@ -21,7 +21,7 @@ Faz 2 planı yazıldığında bu listeyle karşılaştırılır; her madde bir g
 ## Paketleme
 
 - Vite + vite-plugin-singlefile; tek HTML; hedef 5 MB altı; boyut ve Worker'ın hazır olma süresi her derlemede ölçülüp kaydedilir.
-  - Not (2b-2): Worker'ın hazır olma süresini gösteren 2a ölçümü 2a deneme ekranıyla birlikte kaldırıldı (`#deneme`, "Hazır olma süresi"); ölçüm 2c'de geri geldi (2c, Task 2): `web/e2e/olcum.spec.ts` her e2e koşusunda üç motorda ölçüp `web/test-results/olcumler/hazir-<motor>.json`a yazar. Boyut ölçümü `scripts/check-dist.mjs`'te sürüyor.
+  - Not (2b-2): Worker'ın hazır olma süresini gösteren 2a ölçümü 2a deneme ekranıyla birlikte kaldırıldı (`#deneme`, "Hazır olma süresi"); ölçüm 2c'de geri geldi (Task 2, 0e4eebd): `web/e2e/olcum.spec.ts` her e2e koşusunda üç motorda ölçüp `web/test-results/olcumler/hazir-<motor>.json`a yazar. Boyut ölçümü `scripts/check-dist.mjs`'te sürüyor.
 - Faz 0'ın `export` işlevi kaldırılır. (2a)
 - 2a deneme ekranı (`#deneme`) ve ona bağlı dosyalar kaldırılır; güvenceleri (iptal gecikmesi ≤ 500 ms, iptalden sonra aynı sonuç, bayt eşitliği, dosya hataları, Türkçe dosya adı, ağ yasağı) beş ekranlı arayüzün e2e testlerine taşınır. (2b-2: testler f34b381, silme bu kontrol listesi güncellemesiyle aynı commit)
 
@@ -35,7 +35,7 @@ Faz 2 planı yazıldığında bu listeyle karşılaştırılır; her madde bir g
 
 - Playwright uçtan uca testleri `file://` ile Chromium, Firefox, WebKit'te.
 - Elle denetim: Safari, Chrome ve Edge (mümkünse Windows'ta), Faz 0'daki kontrol listesi biçiminde.
-- Tarayıcıda üretilen sonuç dosyası, aynı girdi ve config ile yerel çekirdeğin ürettiği dosyayla bayt bayt aynı. (2a'da yalnız aynı sayfada iki koşunun bayt eşitliği; yerel çekirdekle eşitlik 2c) **2c'de yapıldı (2c, Task 4):** `web/e2e/bayt-esitligi.spec.ts` üç senaryoyu iki saat diliminde arayüzden yürütür; indirilen dosyayı `crates/core/examples/yeniden_uret.rs` yerelde yeniden üretip karşılaştırır.
+- Tarayıcıda üretilen sonuç dosyası, aynı girdi ve config ile yerel çekirdeğin ürettiği dosyayla bayt bayt aynı. (2a'da yalnız aynı sayfada iki koşunun bayt eşitliği; yerel çekirdekle eşitlik 2c) **2c'de yapıldı (Task 4, 0948921, c6f44da):** `web/e2e/bayt-esitligi.spec.ts` üç senaryoyu iki saat diliminde arayüzden yürütür; indirilen dosyayı `crates/core/examples/yeniden_uret.rs` yerelde yeniden üretip karşılaştırır.
 
 ## Kararlar (proje sahibi, 11 Aralık 2026)
 

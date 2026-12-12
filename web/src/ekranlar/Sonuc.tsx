@@ -8,7 +8,7 @@ import { HERKESTE_AYNI_ETIKETI, tabakalamaKapaliMetni, hataGosterimi, hataNesnes
 import { indir } from '../indir';
 import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
 import { indirilmemisSonucVar, tekrarUyarisiMetni } from '../model/durum';
-import { bilgiDurumlari, ekranUyarilari, hukum, loveSatirlari, sabitSutunlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
+import { bilgiDurumlari, ekranUyarilari, hukum, loveSatirlari, sabitAtananlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
 import { yeniTohum } from '../model/tohum';
 import type { Ozet } from '../tipler/cekirdek/Ozet';
 import type { RaporSatiri } from '../tipler/cekirdek/RaporSatiri';
@@ -149,7 +149,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
     tabakaSutunlari: yapilandirma.columns.filter((c) => c.role === 'stratum').map((c) => c.header),
     tabakalamaEtkin: !uyarilar.some((u) => u.kod === 'TABAKALAMA_KAPALI'),
   };
-  const sabit = sabitSutunlar(durum.dosya?.sema);
+  const sabit = sabitAtananlar(rapor, yapilandirma);
   const gosterilenUyarilar = ekranUyarilari(uyarilar);
   const durumlar = bilgiDurumlari(rapor, yapilandirma, uyarilar, adlar, sabit);
   const h = hukum(durumlar, uyarilar, kriter);

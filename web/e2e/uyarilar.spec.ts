@@ -52,7 +52,8 @@ async function sonucaGit(
   await expect(page).toHaveURL(/#adim-3$/);
   await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
   await gruplar(page);
-  await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+  const gelismis = page.locator('details', { has: page.locator('summary', { hasText: 'Gelişmiş' }) });
+  if ((await gelismis.getAttribute('open')) === null) await gelismis.locator('summary').click();
   await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Normal' }).click();
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
@@ -156,5 +157,28 @@ test('herkeste aynı bilgi şablonla seçili kalırsa: "— Herkeste aynı", hü
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('● Gruplar dengeli');
   await page.getByText('Ayrıntılı denge raporu').click();
   await expect(page.getByRole('img', { name: /^Yaş: SMD/ })).toHaveCount(1);
+  await expect(page.getByRole('img', { name: /^Şube/ })).toHaveCount(0);
+});
+
+test('tek değer + boşlar: Bilgiler kilitlemez; "Gruplara alma" ile atananlarda herkeste aynı olur', async ({ page }) => {
+  const s: Hucre[][] = [['Kimlik', 'Yaş', 'Şube']];
+  for (let i = 0; i < 24; i++) s.push([kimlik(i), 18 + ((i * 7) % 40), i % 3 === 0 ? null : 'A']);
+  await sonucaGit(
+    page,
+    xlsxDosyasi('tek-deger-bos.xlsx', s),
+    async (p) => {
+      const sube = p.getByRole('switch', { name: 'Şube dengelensin' });
+      await expect(sube).toBeEnabled();
+      await sube.click();
+      await expect(sube).toHaveAttribute('aria-checked', 'true');
+    },
+    async (p) => {
+      await p.locator('summary', { hasText: 'Gelişmiş' }).click();
+      await p.getByRole('group', { name: 'Bilgisi eksik kişiler' }).getByRole('button', { name: 'Gruplara alma' }).click();
+    },
+  );
+  await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Şube"]')).toContainText('— Herkeste aynı');
+  await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Yaş"]')).not.toContainText('Herkeste aynı');
+  await page.getByText('Ayrıntılı denge raporu').click();
   await expect(page.getByRole('img', { name: /^Şube/ })).toHaveCount(0);
 });

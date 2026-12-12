@@ -371,6 +371,8 @@ test('herkeste aynı sütun: anahtar kapalı ve pasif, açıklama yazılı; Tüm
   const sabit = anahtar(page, 'Şube');
   await expect(sabit).toHaveAttribute('aria-checked', 'false');
   await expect(sabit).toBeDisabled();
+  await expect(sabit).toHaveAttribute('aria-describedby', 'sabit-2');
+  await expect(page.locator('#sabit-2')).toHaveText('Herkeste aynı değer var; dengelemeye katılamaz.');
   await expect(satir(page, 'Şube')).toContainText('Herkeste aynı değer var; dengelemeye katılamaz.');
   await expect(satir(page, 'Yaş')).not.toContainText('Herkeste aynı değer var');
   await expect(page.getByTestId('tumu-durumu')).toHaveText('Tümü açık');

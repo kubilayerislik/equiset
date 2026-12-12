@@ -232,11 +232,12 @@ function BilgiSatiri({
           Onayla
         </button>
       )}
-      {sabit && <span data-testid="sabit-aciklama" className="text-sm text-ink-2">{SABIT_SUTUN_ACIKLAMASI}</span>}
+      {sabit && <span id={`sabit-${b.index}`} data-testid="sabit-aciklama" className="text-sm text-ink-2">{SABIT_SUTUN_ACIKLAMASI}</span>}
       <Anahtar
         acik={b.acik}
         etiket={`${b.baslik} dengelensin`}
         disabled={sabit && !b.acik}
+        aciklamaKimligi={sabit ? `sabit-${b.index}` : undefined}
         onDegis={(acik) => gonder({ tur: acik ? 'bilgiAc' : 'bilgiKapa', index: b.index })}
       />
       {altlar.length > 0 && <div className="flex basis-full flex-col gap-2">{altlar}</div>}

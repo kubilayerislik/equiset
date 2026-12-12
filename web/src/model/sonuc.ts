@@ -50,14 +50,52 @@ export function ekranUyarilari(uyarilar: Uyari[]): Uyari[] {
 
 /**
  * Herkeste aynı değer olan sütunların başlıkları. Karar şemadan gelir (durumda taşınır):
- * çekirdeğin `SABIT_SUTUN` uyarısı ya da sütunun `distinct === 1` olması. Bilgiler ekranı ve
- * Sonuç aynı kuralı kullanır.
+ * `distinct === 1 && missing === 0`. Tek değer + boş hücre sabit sayılmaz (boşluk örüntüsü eksik
+ * göstergesiyle dengelenebilir). Bilgiler ekranı ve Sonuç aynı kuralı kullanır.
  */
 export function sabitSutunlar(sema: SheetSchema | null | undefined): Set<string> {
   const ad = new Set<string>();
   if (!sema) return ad;
-  for (const u of sema.warnings) if (u.kod === "SABIT_SUTUN") ad.add(u.sutun);
-  for (const c of sema.columns) if (c.distinct === 1) ad.add(c.header);
+  for (const c of sema.columns) if (c.distinct === 1 && c.missing === 0) ad.add(c.header);
+  return ad;
+}
+
+/**
+ * Sonuç ekranında "herkeste aynı" olan bilgiler, ATANAN kişilere (deney + kontrol) göre ve
+ * yalnız koşunun raporundan karar verilir (dosyanın tamamına göre değil: "Eksik verisi olan
+ * atanmaz" ile boş satırlar dışarıda kalınca tek değerli sütun atananlarda sabit olabilir).
+ * Kategorik/tabaka: düzey satırlarının hiçbir grupta sayısı 0'dan büyük olan düzey tam bir tane;
+ * eksik düzeyi de bir düzeydir, yani tek değer + atananlarda boş → sabit değil.
+ * Sayısal: iki grupta da SS = 0 ve ortalamalar eşit; "Eksik: <ad>" göstergesinde sıfırdan
+ * farklı sayı varsa (eksik gösterge değişir) sabit değil. SS/ortalama tanımsızsa sabit sayılmaz.
+ * Bilgiler ekranındaki kilit (`sabitSutunlar`, şema) ayrı ve eksik yöntemini bilmeyen bir kuraldır.
+ */
+export function sabitAtananlar(rapor: BalanceReport, config: AllocationConfig): Set<string> {
+  const ad = new Set<string>();
+  for (const c of dengelenenler(config)) {
+    const { kendi, gosterge } = satirlari(rapor, c.header);
+    if (kendi.length === 0) continue;
+    const sayi = (o: RaporSatiri["deney"]) => ("Oran" in o ? o.Oran.sayi : 0);
+    if (gosterge.some((g) => sayi(g.deney) + sayi(g.kontrol) > 0)) continue;
+    const sayisal = kendi.filter((s) => s.tur === "Sayisal");
+    if (sayisal.length > 0) {
+      const t = sayisal[0].deney;
+      const k = sayisal[0].kontrol;
+      if (
+        "Sayisal" in t &&
+        "Sayisal" in k &&
+        t.Sayisal.ss === 0 &&
+        k.Sayisal.ss === 0 &&
+        t.Sayisal.ortalama !== null &&
+        t.Sayisal.ortalama === k.Sayisal.ortalama
+      )
+        ad.add(c.header);
+      continue;
+    }
+    const duzeyler = kendi.filter((s) => s.tur === "Duzey");
+    const gorulen = duzeyler.filter((s) => sayi(s.deney) + sayi(s.kontrol) > 0).length;
+    if (duzeyler.length > 0 && gorulen === 1) ad.add(c.header);
+  }
   return ad;
 }
 
@@ -191,27 +229,27 @@ export function loveSatirlari(
   const gruplar = dengelenenler(config)
     .filter((c) => !sabit.has(c.header))
     .map((c): LoveGrup => {
-    const ad = c.header;
-    const { kendi, gosterge } = satirlari(rapor, ad);
-    const duzeyler = kendi.filter((s) => s.tur === "Duzey");
-    const satirlar: LoveSatiri[] = [];
-    if (duzeyler.length === 2) {
-      // Çekirdek iki düzeyin ikisini de yazar; |SMD|'leri eşittir, ilki gösterilir.
-      satirlar.push(loveSatiri(`${ad} · ${duzeyler[0].duzey ?? ""}`, duzeyler[0]));
-    } else {
-      for (const s of kendi) satirlar.push(loveSatiri(s.tur === "Duzey" ? (s.duzey ?? "") : ad, s));
-    }
-    for (const s of gosterge) satirlar.push(loveSatiri(`${ad} · eksik`, s));
-    const tum = [...kendi, ...gosterge];
-    return {
-      degisken: ad,
-      tabaka: c.role === "stratum",
-      katli: duzeyler.length > KATLAMA_DUZEY && !tum.some((s) => isaretli(s.smd)),
-      duzeySayisi: duzeyler.length,
-      maxSmd: enBuyuk(tum)?.smd ?? null,
-      satirlar,
-    };
-  });
+      const ad = c.header;
+      const { kendi, gosterge } = satirlari(rapor, ad);
+      const duzeyler = kendi.filter((s) => s.tur === "Duzey");
+      const satirlar: LoveSatiri[] = [];
+      if (duzeyler.length === 2) {
+        // Çekirdek iki düzeyin ikisini de yazar; |SMD|'leri eşittir, ilki gösterilir.
+        satirlar.push(loveSatiri(`${ad} · ${duzeyler[0].duzey ?? ""}`, duzeyler[0]));
+      } else {
+        for (const s of kendi) satirlar.push(loveSatiri(s.tur === "Duzey" ? (s.duzey ?? "") : ad, s));
+      }
+      for (const s of gosterge) satirlar.push(loveSatiri(`${ad} · eksik`, s));
+      const tum = [...kendi, ...gosterge];
+      return {
+        degisken: ad,
+        tabaka: c.role === "stratum",
+        katli: duzeyler.length > KATLAMA_DUZEY && !tum.some((s) => isaretli(s.smd)),
+        duzeySayisi: duzeyler.length,
+        maxSmd: enBuyuk(tum)?.smd ?? null,
+        satirlar,
+      };
+    });
   return sirala(
     gruplar,
     (g) => g.tabaka,

@@ -15,13 +15,15 @@ type Ozellikler = Ad & {
   acik: boolean;
   onDegis: (acik: boolean) => void;
   disabled?: boolean;
+  /** Açıklama metninin kimliği (`aria-describedby`). */
+  aciklamaKimligi?: string;
 };
 
 /**
  * Açma/kapama anahtarı (`role="switch"`, `aria-checked`). Açık: `accent`; kapalı: `line-strong`
  * zemin + 1 px `ink-2` kenar (tasarım §7.2; WCAG 1.4.11).
  */
-export function Anahtar({ acik, onDegis, etiket, etiketKimligi, disabled }: Ozellikler) {
+export function Anahtar({ acik, onDegis, etiket, etiketKimligi, disabled, aciklamaKimligi }: Ozellikler) {
   return (
     <button
       type="button"
@@ -29,6 +31,7 @@ export function Anahtar({ acik, onDegis, etiket, etiketKimligi, disabled }: Ozel
       aria-checked={acik}
       aria-label={etiketKimligi ? undefined : etiket}
       aria-labelledby={etiketKimligi}
+      aria-describedby={aciklamaKimligi}
       disabled={disabled}
       onClick={() => onDegis(!acik)}
       className={[

@@ -9,6 +9,7 @@ import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import {
   bilgiDurumlari,
   ekranUyarilari,
+  sabitAtananlar,
   sabitSutunlar,
   eksenSiniri,
   hukum,
@@ -344,15 +345,16 @@ test("ekranUyarilari: TABAKALAMA_KAPALI varsa TABAKA_BIRLESTIRILDI gizlenir, öt
   assert.equal(girdi.length, 2);
 });
 
-test("sabitSutunlar: SABIT_SUTUN uyarısı ya da distinct === 1", () => {
-  const sutun = (index: number, header: string, distinct: number) => ({ index, header, distinct }) as never;
+test("sabitSutunlar: yalnız tek değer ve hiç boş yok; tek değer + boş sabit sayılmaz", () => {
+  const sutun = (index: number, header: string, distinct: number, missing: number) =>
+    ({ index, header, distinct, missing }) as never;
   const sema = {
     headers: [],
     n_rows: 10,
-    columns: [sutun(0, "A", 2), sutun(1, "B", 1), sutun(2, "C", 3)],
-    warnings: [{ kod: "SABIT_SUTUN", sutun: "C" }],
+    columns: [sutun(0, "A", 2, 0), sutun(1, "B", 1, 0), sutun(2, "C", 1, 3)],
+    warnings: [{ kod: "SABIT_SUTUN", sutun: "A" }],
   } as never;
-  assert.deepEqual([...sabitSutunlar(sema)].sort(), ["B", "C"]);
+  assert.deepEqual([...sabitSutunlar(sema)], ["B"]);
   assert.equal(sabitSutunlar(null).size, 0);
 });
 
@@ -374,4 +376,57 @@ test("herkeste aynı bilgi: '— Herkeste aynı', küçük fark sayılmaz, Love 
   assert.deepEqual(loveSatirlari(r, c, sabit).map((g) => g.degisken), ["Yaş"]);
   const baska = [durum("Yaş", "kucuk_fark"), durum("Şube", "herkeste_ayni")];
   assert.equal(hukum(baska, [], KRITER).baslik, "▲ Bir bilgide küçük fark var");
+});
+
+function sayisalOzetli(degisken: string, t: [number, number], c: [number, number]): RaporSatiri {
+  return {
+    ...sayisal(degisken, 0),
+    deney: { Sayisal: { n: 10, ortalama: t[0], ss: t[1] } },
+    kontrol: { Sayisal: { n: 10, ortalama: c[0], ss: c[1] } },
+  };
+}
+
+function duzeySayili(degisken: string, duzey: string, t: number, c: number): RaporSatiri {
+  return {
+    ...oranli(degisken, duzey, "Duzey", 0),
+    deney: { Oran: { n: 10, sayi: t, oran: t / 10 } },
+    kontrol: { Oran: { n: 10, sayi: c, oran: c / 10 } },
+  };
+}
+
+function gostergeSayili(degisken: string, t: number, c: number): RaporSatiri {
+  return {
+    ...oranli("Eksik: " + degisken, null, "Gosterge", 0),
+    deney: { Oran: { n: 10, sayi: t, oran: t / 10 } },
+    kontrol: { Oran: { n: 10, sayi: c, oran: c / 10 } },
+  };
+}
+
+test("sabitAtananlar: kategorik; atananlarda tek düzey sabit, eksik düzeyi görülürse değil", () => {
+  const c = yapilandirma([["Şube", "categorical"]]);
+  // exclude_rows: boşlu satırlar atanmadı; atananlarda yalnız "A" görülüyor.
+  const disla = rapor([duzeySayili("Şube", "A", 5, 5), duzeySayili("Şube", "B", 0, 0)]);
+  assert.deepEqual([...sabitAtananlar(disla, c)], ["Şube"]);
+  // mean_indicator: boş kişiler "Eksik" düzeyi olarak atananlarda; sabit değil.
+  const gosterge = rapor([duzeySayili("Şube", "Eksik", 1, 2), duzeySayili("Şube", "A", 4, 3)]);
+  assert.equal(sabitAtananlar(gosterge, c).size, 0);
+  const iki = rapor([duzeySayili("Şube", "A", 5, 4), duzeySayili("Şube", "B", 0, 1)]);
+  assert.equal(sabitAtananlar(iki, c).size, 0);
+});
+
+test("sabitAtananlar: sayısal; SS = 0 ve eşit ortalama; eksik göstergesi değişirse değil", () => {
+  const c = yapilandirma([["Puan", "numeric"]]);
+  assert.deepEqual([...sabitAtananlar(rapor([sayisalOzetli("Puan", [5, 0], [5, 0])]), c)], ["Puan"]);
+  // exclude_rows: gösterge satırı yok, atananlar aynı değer.
+  assert.deepEqual(
+    [...sabitAtananlar(rapor([sayisalOzetli("Puan", [5, 0], [5, 0]), gostergeSayili("Puan", 0, 0)]), c)],
+    ["Puan"],
+  );
+  // mean_indicator: tek değer + boşlar; gösterge değişir.
+  assert.equal(
+    sabitAtananlar(rapor([sayisalOzetli("Puan", [5, 0], [5, 0]), gostergeSayili("Puan", 2, 1)]), c).size,
+    0,
+  );
+  assert.equal(sabitAtananlar(rapor([sayisalOzetli("Puan", [5, 0], [6, 0])]), c).size, 0);
+  assert.equal(sabitAtananlar(rapor([sayisalOzetli("Puan", [5, 0.5], [5, 0])]), c).size, 0);
 });

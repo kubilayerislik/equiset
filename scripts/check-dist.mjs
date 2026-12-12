@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { butceDurumu } from './olcum-ozeti.mjs';
+import { MIB, SINIR_MIB, UYARI_MIB, butceDurumu } from './olcum-ozeti.mjs';
 
 const kok = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(kok, 'web', 'dist');
@@ -31,22 +31,22 @@ const ozet = createHash('sha256').update(baytlar).digest('hex');
 writeFileSync(`${hedef}.sha256`, `${ozet}  ${ad}\n`);
 
 // Eşikler MiB (1024 × 1024 bayt) cinsindendir: 5 MiB üstü hata, 4 MiB üstü uyarı.
-const MB = 1024 * 1024;
+const MB = MIB;
 const boyut = baytlar.length;
-console.log(`${ad}: ${boyut} bayt (${(boyut / MB).toFixed(2)} MiB; sınır 5 MiB, uyarı 4 MiB)`);
+console.log(`${ad}: ${boyut} bayt (${(boyut / MB).toFixed(2)} MiB; sınır ${SINIR_MIB} MiB, uyarı ${UYARI_MIB} MiB)`);
 console.log(`sha256: ${ozet}`);
 
 let hata = false;
 const durum = butceDurumu(boyut);
 if (durum === 'hata') {
-  console.error('HATA: HTML 5 MiB sınırını aşıyor');
+  console.error(`HATA: HTML ${SINIR_MIB} MiB sınırını aşıyor`);
   hata = true;
 } else if (durum === 'uyari') {
-  console.log(`::warning::HTML 4 MiB'ı aşıyor (${(boyut / MB).toFixed(2)} MiB)`);
+  console.log(`::warning::HTML ${UYARI_MIB} MiB'ı aşıyor (${(boyut / MB).toFixed(2)} MiB)`);
 }
 writeFileSync(
   path.join(dist, 'olcum-boyut.json'),
-  `${JSON.stringify({ dosya: ad, bayt: boyut, mib: Number((boyut / MB).toFixed(4)), uyari_mib: 4, sinir_mib: 5 })}\n`,
+  `${JSON.stringify({ dosya: ad, bayt: boyut, mib: Number((boyut / MB).toFixed(4)), uyari_mib: UYARI_MIB, sinir_mib: SINIR_MIB })}\n`,
 );
 
 // WASM sihirli baytlarının base64'ü tam bir kez geçmeli (yalnızca ana sayfa paketinde).

@@ -18,24 +18,31 @@ export function butceDurumu(bayt) {
 }
 
 const YOK = '—';
+const sayi = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+const DURUM_ETIKETI = { tamam: 'tamam', uyari: 'uyarı', hata: 'hata' };
 
 /**
- * olcumler = { boyut?: {dosya, bayt, mib, ...}, hazir?: {<motor>: {hazir_ms}},
- *              e2e?: {<motor>: testSayisi} }
+ * olcumler = { boyut?: {dosya, bayt, mib, ...},
+ *              hazir?: {<motor>: {motor, ms, olcum_sayisi, ortanca_ms}} }
+ * Her kaynak için tek isteğe bağlı anahtar; yeni kaynaklar (e2e, kontrast) eklenebilir.
  */
 export function ozetMarkdown(olcumler = {}) {
-  const { boyut, hazir = {}, e2e = {} } = olcumler;
+  const { boyut, hazir } = olcumler ?? {};
   const satirlar = ['## Ölçümler', '', '### HTML boyutu', ''];
-  satirlar.push('| Dosya | Boyut | Uyarı | Sınır |', '| --- | --- | --- | --- |');
-  const mib = boyut ? (boyut.mib ?? boyut.bayt / MIB) : null;
+  satirlar.push('| Dosya | Boyut | Durum | Uyarı | Sınır |', '| --- | --- | --- | --- | --- |');
+  const bayt = sayi(boyut?.bayt);
+  const mib = bayt !== null ? bayt / MIB : sayi(boyut?.mib);
+  const dosya = typeof boyut?.dosya === 'string' ? boyut.dosya : YOK;
+  const durum = bayt !== null ? DURUM_ETIKETI[butceDurumu(bayt)] : mib !== null ? DURUM_ETIKETI[butceDurumu(mib * MIB)] : YOK;
   satirlar.push(
-    `| ${boyut?.dosya ?? YOK} | ${mib === null ? YOK : `${mib.toFixed(2)} MiB`} | ${UYARI_MIB} MiB | ${SINIR_MIB} MiB |`,
+    `| ${dosya} | ${mib === null ? YOK : `${mib.toFixed(2)} MiB`} | ${durum} | ${UYARI_MIB} MiB | ${SINIR_MIB} MiB |`,
   );
-  satirlar.push('', '### Motorlar', '', '| Motor | Worker hazır | e2e testi |', '| --- | --- | --- |');
+  satirlar.push('', '### Worker hazır süresi', '', '| Motor | Süre |', '| --- | --- |');
   for (const m of MOTORLAR) {
-    const ms = hazir[m]?.hazir_ms;
-    const n = e2e[m];
-    satirlar.push(`| ${m} | ${typeof ms === 'number' ? `${ms} ms` : YOK} | ${typeof n === 'number' ? n : YOK} |`);
+    const h = hazir?.[m];
+    const ms = sayi(h?.ortanca_ms) ?? sayi(h?.ms);
+    const n = sayi(h?.olcum_sayisi);
+    satirlar.push(`| ${m} | ${ms === null ? YOK : `${ms} ms ortanca${n === null ? '' : ` (${n} ölçüm)`}`} |`);
   }
   return `${satirlar.join('\n')}\n`;
 }
@@ -57,7 +64,6 @@ function main() {
   const olcumler = {
     boyut: oku(path.join(kok, 'web', 'dist', 'olcum-boyut.json')),
     hazir,
-    e2e: oku(path.join(olcumDizini, 'e2e-rapor.json')),
   };
   const md = ozetMarkdown(olcumler);
   process.stdout.write(md);

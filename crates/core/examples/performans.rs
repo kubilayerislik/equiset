@@ -7,7 +7,9 @@
 use std::time::Instant;
 
 use equiset_core::config::LevelMerge;
-use equiset_core::{AcceptanceProb, AllocationConfig, Allocator, ColumnSpec, MissingMethod, Role};
+use equiset_core::{
+    AcceptanceProb, AllocationConfig, Allocator, ColumnSpec, CoreError, MissingMethod, Role,
+};
 use rust_xlsxwriter::Workbook;
 
 const GIRDI: &[u8] = include_bytes!("../../../testdata/buyuk-1000.xlsx");
@@ -94,10 +96,10 @@ fn kos(tabakali: bool, p_a: AcceptanceProb, tohum: u64) -> Kosu {
     kos_girdi(GIRDI, yapilandirma(tabakali, p_a, tohum)).expect("kos")
 }
 
-fn kos_girdi(girdi: &[u8], c: AllocationConfig) -> Result<Kosu, String> {
+fn kos_girdi(girdi: &[u8], c: AllocationConfig) -> Result<Kosu, CoreError> {
     let bas = Instant::now();
     let t = Instant::now();
-    let mut a = Allocator::new(girdi, c).map_err(|e| format!("{e:?}"))?;
+    let mut a = Allocator::new(girdi, c)?;
     let yeni = saniye(t);
     let t = Instant::now();
     let ilerleme = a.step(u32::MAX).expect("step");
@@ -294,10 +296,11 @@ fn main() {
                         );
                         k.push(r);
                     }
-                    Err(e) => {
-                        println!("{yad},{pad},{tohum},sınır aşıldı (K = {kdeg}; {e})");
+                    Err(e @ CoreError::DegiskenSayisiCokFazla { .. }) => {
+                        println!("{yad},{pad},{tohum},sınır aşıldı (K = {kdeg}; {e:?})");
                         break;
                     }
+                    Err(e) => panic!("beklenmeyen hata: {e:?}"),
                 }
             }
             if k.len() == 5 {

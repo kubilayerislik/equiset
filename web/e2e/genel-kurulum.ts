@@ -3,6 +3,7 @@
 // Yol, tohum ve beklenen çekim sayısı çalışan test süreçlerine ortam değişkeniyle iletilir;
 // tek kaynakları `equiset-testdata-gen` içindeki `T_IPTAL` ve `IPTAL_CEKIM` sabitleridir
 // (ikisini de yerel çekirdekte `tests/iptal.rs` sabitler).
+import { rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +13,8 @@ export default function genelKurulum() {
   const buDizin = path.dirname(fileURLToPath(import.meta.url));
   const depoKoku = path.resolve(buDizin, '..', '..');
   const yol = path.resolve(depoKoku, 'web', 'test-results', 'girdi', 'iptal-uzun.xlsx');
+  // Önceki koşunun ölçümleri özete karışmasın (girdi/ önbelleği korunur).
+  rmSync(path.resolve(depoKoku, 'web', 'test-results', 'olcumler'), { recursive: true, force: true });
   const anahtar = onbellekAnahtari(depoKoku);
   let tohum: string;
   let cekim: string;

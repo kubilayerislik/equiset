@@ -79,3 +79,5 @@ Plan "birkaç saniye" bekliyordu. Ölçülen en kötü toplam süre yerelde 0,17
 | Seyrek, "Diğer" açık | 0.01 | 0.0269 / 0.0272 | 0.0024 / 0.0053 | 53 / 118 | 0.0002 / 0.0002 | 0.0155 / 0.0155 | 0.0452 / 0.0480 |
 
 Süreler saniye, "medyan / en kötü". Bu yapılandırmada "Diğer" kapalıyken 40 düzeyli beş değişken K sınırını (200) aşar; kullanıcı düzeyleri birleştirmek zorundadır. Birleştirilince süre `buyuk-1000` ölçümleriyle aynı mertebededir (toplam < 0,07 s).
+
+Seyrek senaryo yalnız p_a 0,05 ve 0,01 ile ölçüldü; 0,001 ölçülmedi (bu bölümün amacı K sınırı ve seyrek düzeylerin maliyetini görmek; p_a = 0,001 etkisi `buyuk-1000` tablosunda zaten var).

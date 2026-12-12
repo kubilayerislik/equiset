@@ -138,10 +138,6 @@ export function hataGosterimi(kod: string, ayrinti: string): HataGosterimi {
   return { metin, kod, teknik };
 }
 
-/** `TABAKALAMA_KAPALI` metni; Sonuç ekranı çöken tabaka satırının altında da aynı cümleyi gösterir. */
-export const TABAKALAMA_KAPALI_METNI =
-  'Seçeneklerde gruplara bölünecek kadar kişi yok; bu bilgi diğer bilgilerle birlikte dengelendi.';
-
 const tirnak = (s: string) => `“${s}”`;
 const kisalt = (s: string, n = 30) => {
   const k = Array.from(s);
@@ -160,6 +156,27 @@ export function veListesi(ogeler: string[]): string {
   const t = ogeler.map(tirnak);
   return t.length <= 1 ? (t[0] ?? '') : `${t.slice(0, -1).join(', ')} ve ${t[t.length - 1]}`;
 }
+
+/** Uyarı metninin çalıştığı çalıştırmanın bilgisi (çekirdek uyarısında olmayan veriler). */
+export type UyariBaglami = { tabakaSutunlari: string[] };
+
+/**
+ * `TABAKALAMA_KAPALI` metni; `bilgiler` birebir eşit dağıtılamayan sütunların başlıklarıdır.
+ * Boşsa ya da verilmezse bilgi adı yazılmaz. Sonuç ekranı çöken tabaka satırının altında da
+ * bu cümleyi (o sütunla) gösterir.
+ */
+export function tabakalamaKapaliMetni(bilgiler: string[] = []): string {
+  const coklu = bilgiler.length > 1;
+  const bas =
+    bilgiler.length === 0
+      ? 'Birebir eşit dağıtım yapılamadı'
+      : `${veListesi(bilgiler)} ${coklu ? 'bilgilerine' : 'bilgisine'} göre birebir eşit dağıtım yapılamadı`;
+  const bunlar = coklu ? 'Bu bilgiler' : 'Bu bilgi';
+  return `${bas}: bazı seçenekler çok az kişide olduğu için gruplar ${coklu ? 'bu bilgilere' : 'bu bilgiye'} göre bölünemedi. ${bunlar} yine de diğerleriyle birlikte dengelendi. Birebir eşitlik gerekiyorsa az kişili seçenekleri birleştirmeyi ya da birebir eşit dağıtımı daha az bilgiyle yapmayı deneyin.`;
+}
+
+/** Bilgi adsız `TABAKALAMA_KAPALI` metni. */
+export const TABAKALAMA_KAPALI_METNI = tabakalamaKapaliMetni();
 
 /** Çekirdeğin birleşik tabaka etiketleri (crates/core/src/strata.rs `ETIKET_KUCUK`). */
 const KUCUKLER = 'Az kişili seçenekler';
@@ -212,6 +229,7 @@ type UyariBicimi<K extends Uyari['kod']> = (
   u: Extract<Uyari, { kod: K }>,
   adlar?: [string, string],
   ayrinti?: SayiOlmayanAyrinti,
+  baglam?: UyariBaglami,
 ) => string;
 
 export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
@@ -230,7 +248,7 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
   NADIR_DUZEY: (u) =>
     `${tirnak(u.sutun)} sütununda çok az kişide görülen seçenekler var: ${liste(u.duzeyler)}. Bunları birleştirmeyi düşünün.`,
   BIRLESIK_HUCRE: (u) =>
-    `Tabloda ${sayi(u.bolge_sayisi)} birleştirilmiş hücre bölgesi var; her bölgedeki değer bölgenin bütün hücrelerine yazılmış sayıldı. Doğru olup olmadığını denetleyin.`,
+    `Dosyada ${u.bolge_sayisi === 1 ? 'bir' : sayi(u.bolge_sayisi)} birleştirilmiş alan var. Birleştirilen alandaki değer, alanın kapsadığı bütün hücrelere yazıldı. Bu doğru değilse birleştirmeyi Excel'de kaldırıp her satıra kendi değerini yazın.`,
   HATALI_HUCRE: (u) =>
     `${tirnak(u.sutun)} sütununda Excel hata değeri içeren hücreler eksik sayıldı (satır ${satirListesi(u.satirlar)}).`,
   BOS_SATIR: (u) => `${sayi(u.sayi)} boş satır atlandı.`,
@@ -252,10 +270,17 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
       ? `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için ${tirnak(adlar[0])} ya da ${tirnak(adlar[1])} grubuna alınmadı.`
       : `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için gruplara alınmadı.`,
   TABAKA_BIRLESTIRILDI: (u) => birlestirmeMetni(u) ?? BIRLESTIRME_COKTU,
-  TABAKALAMA_KAPALI: () => TABAKALAMA_KAPALI_METNI,
-  OLCUT_YOK: () => 'Dengelenecek ek bilgi kalmadı; gruplar ek denge araması yapılmadan oluşturuldu.',
+  TABAKALAMA_KAPALI: (_u, _adlar, _ayrinti, baglam) => tabakalamaKapaliMetni(baglam?.tabakaSutunlari),
+  OLCUT_YOK: (_u, _adlar, _ayrinti, baglam) => {
+    const ilk = !baglam
+      ? 'Dengelenecek ek bir bilgi kalmadığı için gruplar ek bir denge araması yapılmadan oluşturuldu.'
+      : baglam.tabakaSutunlari.length > 0
+        ? 'Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre birebir eşit dağıtıldı; geri kalanı rastgele belirlendi.'
+        : 'Dengelenecek bir bilgi kalmadığı için gruplar yalnızca rastgele oluşturuldu.';
+    return `${ilk} Seçtiğiniz bilgiler ya herkeste aynı ya da birebir eşit dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.`;
+  },
   RANK_DUSUK: () =>
-    'Seçtiğiniz bilgilerden bazıları birbirinden türetilebiliyor (aynı şeyi ölçüyor); bunlar dengede tek bilgi gibi ele alındı.',
+    'Seçtiğiniz bilgilerden bazıları birbirini tekrarlıyor: biri bilinince diğeri de biliniyor. Bunlar dengelemeye bir kez katıldı; bu sonucu etkilemez. İsterseniz tekrarlayan bilgilerden birini kapatabilirsiniz.',
   SONLU_OLMAYAN_ISTATISTIK: (u) => `${tirnak(u.degisken)} için bir istatistik hesaplanamadı ve “—” gösterildi.`,
   KULLANILMAYAN_SUTUN_UYARILARI: (u) =>
     `Kullanılmayan ${sayi(u.sutun_sayisi)} sütunda ${sayi(u.uyari_sayisi)} okuma uyarısı var.`,
@@ -265,11 +290,17 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
  * Uyarının düz Türkçe metni; `adlar` iki grubun adıdır (yalnız grup anan uyarılar kullanır),
  * `ayrinti` sayı olmayan değerlerin sayısı ve örneğidir (yalnız `SAYI_OLMAYAN_DEGER`).
  */
-export function uyariMetni(u: Uyari, adlar?: [string, string], ayrinti?: SayiOlmayanAyrinti): string {
+export function uyariMetni(
+  u: Uyari,
+  adlar?: [string, string],
+  ayrinti?: SayiOlmayanAyrinti,
+  baglam?: UyariBaglami,
+): string {
   const bicim = UYARI_METINLERI[u.kod] as (
     u: Uyari,
     adlar?: [string, string],
     ayrinti?: SayiOlmayanAyrinti,
+    baglam?: UyariBaglami,
   ) => string;
-  return bicim(u, adlar, ayrinti);
+  return bicim(u, adlar, ayrinti, baglam);
 }

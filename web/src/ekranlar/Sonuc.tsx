@@ -4,7 +4,7 @@
 // (M, a, r, SMD, p) yalnız katlı raporun içindedir.
 import { useRef, useState } from 'react';
 import type { EkranOzellikleri } from '../App';
-import { TABAKALAMA_KAPALI_METNI, hataGosterimi, hataNesnesi, uyariMetni } from '../hatalar';
+import { tabakalamaKapaliMetni, hataGosterimi, hataNesnesi, uyariMetni } from '../hatalar';
 import { indir } from '../indir';
 import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
 import { indirilmemisSonucVar, tekrarUyarisiMetni } from '../model/durum';
@@ -79,7 +79,7 @@ function DurumSatiri({ d }: { d: BilgiDurumu }) {
           )}
         </div>
         {d.aciklama && <p className={`m-0 mt-1 ${KUCUK}`}>{d.aciklama}</p>}
-        {d.tabaka === 'cokmus' && <p className={`m-0 mt-1 ${KUCUK}`}>{TABAKALAMA_KAPALI_METNI}</p>}
+        {d.tabaka === 'cokmus' && <p className={`m-0 mt-1 ${KUCUK}`}>{tabakalamaKapaliMetni([d.degisken])}</p>}
         {d.birlestirme && (
           <p data-testid="birlestirme" className="m-0 mt-1.5 rounded-[10px] bg-info-bg px-3 py-2 text-sm text-info">
             {d.birlestirme}
@@ -143,6 +143,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
 
   const { rapor, uyarilar, kriter, yapilandirma } = sonuc;
   const adlar = yapilandirma.group_labels;
+  const baglam = { tabakaSutunlari: yapilandirma.columns.filter((c) => c.role === 'stratum').map((c) => c.header) };
   const durumlar = bilgiDurumlari(rapor, yapilandirma, uyarilar, adlar);
   const h = hukum(durumlar, uyarilar, kriter);
   const tekrar = tekrarUyarisiMetni(durum);
@@ -263,7 +264,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
               <ul data-testid="uyari-listesi" className="m-0 flex list-none flex-col gap-2.5 p-0">
                 {uyarilar.map((u, i) => (
                   <li key={i} className="text-sm">
-                    <p className="m-0">{uyariMetni(u, adlar)}</p>
+                    <p className="m-0">{uyariMetni(u, adlar, undefined, baglam)}</p>
                     <code className="mt-0.5 block font-mono text-xs text-ink-2 select-text">{u.kod}</code>
                   </li>
                 ))}

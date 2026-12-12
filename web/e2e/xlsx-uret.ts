@@ -82,7 +82,7 @@ const ILISKI = 'http://schemas.openxmlformats.org/officeDocument/2006/relationsh
 const PAKET = 'http://schemas.openxmlformats.org/package/2006/relationships';
 
 /** Tek sayfalı xlsx: ilk satır başlıklar. Metinler satır içi metin, sayılar sayı hücresi. */
-export function xlsxUret(satirlar: Hucre[][], sayfa = 'Veri'): Buffer {
+export function xlsxUret(satirlar: Hucre[][], sayfa = 'Veri', birlesik: string[] = []): Buffer {
   const govde = satirlar
     .map((satir, r) => {
       const hucreler = satir
@@ -96,6 +96,9 @@ export function xlsxUret(satirlar: Hucre[][], sayfa = 'Veri'): Buffer {
       return `<row r="${r + 1}">${hucreler}</row>`;
     })
     .join('');
+  const birlesikXml = birlesik.length
+    ? `<mergeCells count="${birlesik.length}">${birlesik.map((r) => `<mergeCell ref="${r}"/>`).join('')}</mergeCells>`
+    : '';
   const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   return zip([
     [
@@ -119,15 +122,15 @@ export function xlsxUret(satirlar: Hucre[][], sayfa = 'Veri'): Buffer {
       'xl/_rels/workbook.xml.rels',
       `${xml}<Relationships xmlns="${PAKET}"><Relationship Id="rId1" Type="${ILISKI}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
     ],
-    ['xl/worksheets/sheet1.xml', `${xml}<worksheet xmlns="${ANA}"><sheetData>${govde}</sheetData></worksheet>`],
+    ['xl/worksheets/sheet1.xml', `${xml}<worksheet xmlns="${ANA}"><sheetData>${govde}</sheetData>${birlesikXml}</worksheet>`],
   ]);
 }
 
 /** Playwright `setInputFiles` için bellekte xlsx. */
-export function xlsxDosyasi(ad: string, satirlar: Hucre[][]) {
+export function xlsxDosyasi(ad: string, satirlar: Hucre[][], birlesik: string[] = []) {
   return {
     name: ad,
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    buffer: xlsxUret(satirlar),
+    buffer: xlsxUret(satirlar, 'Veri', birlesik),
   };
 }

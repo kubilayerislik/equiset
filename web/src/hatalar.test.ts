@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import {
   HATA_METINLERI,
   UYARI_METINLERI,
+  TABAKALAMA_KAPALI_METNI,
+  tabakalamaKapaliMetni,
   birlestirmeMetni,
   hataGosterimi,
   hataNesnesi,
@@ -196,27 +198,60 @@ test('grup sayıları cümleye çevrilince teknik null; AZAMI_CEKIM_ASILDI ayrı
   assert.equal(hataGosterimi('OKUNAMADI', 'zip hatası').teknik, 'zip hatası');
 });
 
+const TK_SON =
+  'Birebir eşitlik gerekiyorsa az kişili seçenekleri birleştirmeyi ya da birebir eşit dağıtımı daha az bilgiyle yapmayı deneyin.';
+const OLCUT_SON =
+  'Seçtiğiniz bilgiler ya herkeste aynı ya da birebir eşit dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.';
+
 test('tasarımda sabitlenen metinler birebir', () => {
   assert.equal(HATA_METINLERI.IPTAL_EDILDI, 'İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz.');
+  const olcut = { kod: 'OLCUT_YOK' } as const;
   assert.equal(
-    uyariMetni({ kod: 'TABAKALAMA_KAPALI' }),
-    'Seçeneklerde gruplara bölünecek kadar kişi yok; bu bilgi diğer bilgilerle birlikte dengelendi.',
+    uyariMetni(olcut),
+    `Dengelenecek ek bir bilgi kalmadığı için gruplar ek bir denge araması yapılmadan oluşturuldu. ${OLCUT_SON}`,
   );
   assert.equal(
-    uyariMetni({ kod: 'OLCUT_YOK' }),
-    'Dengelenecek ek bilgi kalmadı; gruplar ek denge araması yapılmadan oluşturuldu.',
+    uyariMetni(olcut, undefined, undefined, { tabakaSutunlari: [] }),
+    `Dengelenecek bir bilgi kalmadığı için gruplar yalnızca rastgele oluşturuldu. ${OLCUT_SON}`,
   );
-  assert.ok(!uyariMetni({ kod: 'OLCUT_YOK' }).includes('rastgele'));
+  assert.equal(
+    uyariMetni(olcut, undefined, undefined, { tabakaSutunlari: ['İl'] }),
+    `Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre birebir eşit dağıtıldı; geri kalanı rastgele belirlendi. ${OLCUT_SON}`,
+  );
+});
+
+test('TABAKALAMA_KAPALI metni: bağlamsız, tek ve çok sütun', () => {
+  const u = { kod: 'TABAKALAMA_KAPALI' } as const;
+  const ortak = 'bazı seçenekler çok az kişide olduğu için gruplar';
+  assert.equal(
+    uyariMetni(u),
+    `Birebir eşit dağıtım yapılamadı: ${ortak} bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. ${TK_SON}`,
+  );
+  assert.equal(TABAKALAMA_KAPALI_METNI, uyariMetni(u));
+  const tek = `“İl” bilgisine göre birebir eşit dağıtım yapılamadı: ${ortak} bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. ${TK_SON}`;
+  assert.equal(uyariMetni(u, undefined, undefined, { tabakaSutunlari: ['İl'] }), tek);
+  assert.equal(tabakalamaKapaliMetni(['İl']), tek);
+  assert.equal(
+    uyariMetni(u, undefined, undefined, { tabakaSutunlari: ['İl', 'Cinsiyet'] }),
+    `“İl” ve “Cinsiyet” bilgilerine göre birebir eşit dağıtım yapılamadı: ${ortak} bu bilgilere göre bölünemedi. Bu bilgiler yine de diğerleriyle birlikte dengelendi. ${TK_SON}`,
+  );
+  // Bağlam var ama tabaka sütunu yok: bağlamsız biçim.
+  assert.equal(uyariMetni(u, undefined, undefined, { tabakaSutunlari: [] }), uyariMetni(u));
 });
 
 test('düzeltilen uyarı metinleri', () => {
   assert.equal(
     uyariMetni({ kod: 'BIRLESIK_HUCRE', bolge_sayisi: 2 }),
-    'Tabloda 2 birleştirilmiş hücre bölgesi var; her bölgedeki değer bölgenin bütün hücrelerine yazılmış sayıldı. Doğru olup olmadığını denetleyin.',
+    "Dosyada 2 birleştirilmiş alan var. Birleştirilen alandaki değer, alanın kapsadığı bütün hücrelere yazıldı. Bu doğru değilse birleştirmeyi Excel'de kaldırıp her satıra kendi değerini yazın.",
   );
   assert.equal(
+    uyariMetni({ kod: 'BIRLESIK_HUCRE', bolge_sayisi: 1 }),
+    "Dosyada bir birleştirilmiş alan var. Birleştirilen alandaki değer, alanın kapsadığı bütün hücrelere yazıldı. Bu doğru değilse birleştirmeyi Excel'de kaldırıp her satıra kendi değerini yazın.",
+  );
+  assert.ok(uyariMetni({ kod: 'BIRLESIK_HUCRE', bolge_sayisi: 1200 }).startsWith('Dosyada 1.200 birleştirilmiş alan var.'));
+  assert.equal(
     uyariMetni({ kod: 'RANK_DUSUK', k_etkin_denge: 5, r_denge: 4 }),
-    'Seçtiğiniz bilgilerden bazıları birbirinden türetilebiliyor (aynı şeyi ölçüyor); bunlar dengede tek bilgi gibi ele alındı.',
+    'Seçtiğiniz bilgilerden bazıları birbirini tekrarlıyor: biri bilinince diğeri de biliniyor. Bunlar dengelemeye bir kez katıldı; bu sonucu etkilemez. İsterseniz tekrarlayan bilgilerden birini kapatabilirsiniz.',
   );
 });
 

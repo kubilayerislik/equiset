@@ -220,6 +220,12 @@ test('tasarımda sabitlenen metinler birebir', () => {
   );
 });
 
+test('OLCUT_YOK: tabakalama çöktüyse "birebir eşit dağıtıldı" denmez', () => {
+  const m = uyariMetni({ kod: 'OLCUT_YOK' }, undefined, undefined, { tabakaSutunlari: ['İl'], tabakalamaEtkin: false });
+  assert.equal(m, `Dengelenecek bir bilgi kalmadığı için gruplar yalnızca rastgele oluşturuldu. ${OLCUT_SON}`);
+  assert.ok(!m.includes('eşit dağıtıldı'));
+});
+
 test('TABAKALAMA_KAPALI metni: bağlamsız, tek ve çok sütun', () => {
   const u = { kod: 'TABAKALAMA_KAPALI' } as const;
   const ortak = 'bazı seçenekler çok az kişide olduğu için gruplar';

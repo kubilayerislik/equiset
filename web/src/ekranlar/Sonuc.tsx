@@ -143,7 +143,10 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
 
   const { rapor, uyarilar, kriter, yapilandirma } = sonuc;
   const adlar = yapilandirma.group_labels;
-  const baglam = { tabakaSutunlari: yapilandirma.columns.filter((c) => c.role === 'stratum').map((c) => c.header) };
+  const baglam = {
+    tabakaSutunlari: yapilandirma.columns.filter((c) => c.role === 'stratum').map((c) => c.header),
+    tabakalamaEtkin: !uyarilar.some((u) => u.kod === 'TABAKALAMA_KAPALI'),
+  };
   const durumlar = bilgiDurumlari(rapor, yapilandirma, uyarilar, adlar);
   const h = hukum(durumlar, uyarilar, kriter);
   const tekrar = tekrarUyarisiMetni(durum);

@@ -158,7 +158,11 @@ export function veListesi(ogeler: string[]): string {
 }
 
 /** Uyarı metninin çalıştığı çalıştırmanın bilgisi (çekirdek uyarısında olmayan veriler). */
-export type UyariBaglami = { tabakaSutunlari: string[] };
+export type UyariBaglami = {
+  tabakaSutunlari: string[];
+  /** Tabakalama gerçekten işledi mi (çökmediyse true); verilmezse çökmedi sayılır. */
+  tabakalamaEtkin?: boolean;
+};
 
 /**
  * `TABAKALAMA_KAPALI` metni; `bilgiler` birebir eşit dağıtılamayan sütunların başlıklarıdır.
@@ -274,7 +278,7 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
   OLCUT_YOK: (_u, _adlar, _ayrinti, baglam) => {
     const ilk = !baglam
       ? 'Dengelenecek ek bir bilgi kalmadığı için gruplar ek bir denge araması yapılmadan oluşturuldu.'
-      : baglam.tabakaSutunlari.length > 0
+      : baglam.tabakaSutunlari.length > 0 && baglam.tabakalamaEtkin !== false
         ? 'Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre birebir eşit dağıtıldı; geri kalanı rastgele belirlendi.'
         : 'Dengelenecek bir bilgi kalmadığı için gruplar yalnızca rastgele oluşturuldu.';
     return `${ilk} Seçtiğiniz bilgiler ya herkeste aynı ya da birebir eşit dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.`;

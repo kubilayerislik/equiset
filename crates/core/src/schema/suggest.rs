@@ -36,6 +36,13 @@ pub struct ColumnSchema {
     pub rare_merge: Option<LevelMerge>,
     /// Sütundaki sayı metinlerinin ondalık ayırıcı çıkarımı (bütün satırlar).
     pub ondalik: OndalikCikarim,
+    /// Sayı gibi okunmayan (metin ya da DOĞRU/YANLIŞ) dolu hücrelerin Excel satırları (1 tabanlı,
+    /// `SayiOlmayanDeger.satirlar` ile aynı), sütun sayısal olsaydı `encode`un okuyacağı gibi.
+    /// Boş ve Excel hata hücreleri girmez. Ondalık ayırıcı `Belirsiz` ise iki seçimde de sayı
+    /// olmayanlar (örn. "bilinmiyor"); `Celiski` ise ayırıcısız yorumla (`encode` bu durumda hata verir).
+    pub sayi_olmayan_satirlar: Vec<u32>,
+    /// Sayı olmayan ilk değerin kırpılmış metni (satır listesi boşsa `None`).
+    pub sayi_olmayan_ornek: Option<String>,
 }
 
 const KIMLIK_SOZCUKLERI: [&str; 5] = ["kimlik", "id", "no", "numara", "sicil"];
@@ -59,6 +66,37 @@ fn kimlik_metni(c: &Cell) -> Option<String> {
         Cell::Bool(false) => "YANLIŞ".to_string(),
     };
     (!m.is_empty()).then_some(m)
+}
+
+/// Sütunun sayı gibi okunmayan dolu hücreleri: (Excel satırları, ilk değerin metni).
+fn sayi_olmayanlar(
+    sheet: &ParsedSheet,
+    j: usize,
+    ondalik: &OndalikCikarim,
+) -> (Vec<u32>, Option<String>) {
+    let okunmaz = |c: &Cell, a: Option<Ayirici>| {
+        matches!(interpret_with(c, a), Value::Text(_) | Value::Bool(_))
+    };
+    let mut satirlar = Vec::new();
+    let mut ornek = None;
+    for r in &sheet.rows {
+        let Some(c) = r.cells.get(j) else { continue };
+        let bad = match ondalik {
+            OndalikCikarim::Kesin(a) => okunmaz(c, Some(*a)),
+            OndalikCikarim::Gereksiz => okunmaz(c, Some(Ayirici::Nokta)),
+            OndalikCikarim::Belirsiz { .. } => {
+                okunmaz(c, Some(Ayirici::Nokta)) && okunmaz(c, Some(Ayirici::Virgul))
+            }
+            OndalikCikarim::Celiski { .. } => okunmaz(c, None),
+        };
+        if bad {
+            satirlar.push(r.excel_row);
+            if ornek.is_none() {
+                ornek = kimlik_metni(c);
+            }
+        }
+    }
+    (satirlar, ornek)
 }
 
 /// Dosyayı okur ve sütun türlerini önerir.
@@ -214,6 +252,14 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             levels = t.order.into_iter().zip(t.counts).collect();
         }
 
+        let (sayi_olmayan_satirlar, sayi_olmayan_ornek) = sayi_olmayanlar(sheet, j, &ondalik);
+        if role == Role::Numeric && !sayi_olmayan_satirlar.is_empty() {
+            warnings.push(Uyari::SayiOlmayanDeger {
+                sutun: header.clone(),
+                satirlar: sayi_olmayan_satirlar.clone(),
+            });
+        }
+
         columns.push(ColumnSchema {
             index: j as u32,
             header: header.clone(),
@@ -223,6 +269,8 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             levels,
             rare_merge,
             ondalik,
+            sayi_olmayan_satirlar,
+            sayi_olmayan_ornek,
         });
     }
 

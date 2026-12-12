@@ -15,4 +15,15 @@ levels: Array<[string, number]>, rare_merge: LevelMerge | null,
 /**
  * Sütundaki sayı metinlerinin ondalık ayırıcı çıkarımı (bütün satırlar).
  */
-ondalik: OndalikCikarim, };
+ondalik: OndalikCikarim, 
+/**
+ * Sayı gibi okunmayan (metin ya da DOĞRU/YANLIŞ) dolu hücrelerin Excel satırları (1 tabanlı,
+ * `SayiOlmayanDeger.satirlar` ile aynı), sütun sayısal olsaydı `encode`un okuyacağı gibi.
+ * Boş ve Excel hata hücreleri girmez. Ondalık ayırıcı `Belirsiz` ise iki seçimde de sayı
+ * olmayanlar (örn. "bilinmiyor"); `Celiski` ise ayırıcısız yorumla (`encode` bu durumda hata verir).
+ */
+sayi_olmayan_satirlar: Array<number>, 
+/**
+ * Sayı olmayan ilk değerin kırpılmış metni (satır listesi boşsa `None`).
+ */
+sayi_olmayan_ornek: string | null, };

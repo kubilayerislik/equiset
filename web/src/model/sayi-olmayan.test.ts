@@ -12,21 +12,23 @@ const sutun: ColumnSchema = {
   levels: [],
   rare_merge: null,
   ondalik: 'Gereksiz',
+  sayi_olmayan_sayisi: 3,
   sayi_olmayan_satirlar: [3, 5, 9],
   sayi_olmayan_ornek: 'bilinmiyor',
+  sayi_olmayan_tek_deger: true,
 };
 
 test('sayısal ve açık sütunda uyarı kurulur (öneri ne olursa olsun)', () => {
   const r = sayiOlmayanUyarisi(sutun, { rol: 'numeric', acik: true });
   assert.deepEqual(r, {
     uyari: { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'gelir', satirlar: [3, 5, 9] },
-    ornek: 'bilinmiyor',
+    ayrinti: { sayi: 3, ornek: 'bilinmiyor', tekDeger: true },
   });
 });
 
 test('kategorik, kapalı, listesi boş ya da sütunsuz: uyarı yok', () => {
   assert.equal(sayiOlmayanUyarisi(sutun, { rol: 'categorical', acik: true }), null);
   assert.equal(sayiOlmayanUyarisi(sutun, { rol: 'numeric', acik: false }), null);
-  assert.equal(sayiOlmayanUyarisi({ ...sutun, sayi_olmayan_satirlar: [] }, { rol: 'numeric', acik: true }), null);
+  assert.equal(sayiOlmayanUyarisi({ ...sutun, sayi_olmayan_sayisi: 0, sayi_olmayan_satirlar: [] }, { rol: 'numeric', acik: true }), null);
   assert.equal(sayiOlmayanUyarisi(undefined, { rol: 'numeric', acik: true }), null);
 });

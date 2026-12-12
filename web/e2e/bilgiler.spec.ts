@@ -349,19 +349,19 @@ test('klavyeyle Onayla ve kimlik sorusu yanıtı: odak body\'ye düşmez, yakın
 
 test('sayı olmayan değerler okuma sırasında sütunun altında görünür; kategorik yapınca kalkar', async ({ page }) => {
   await bilgilereGec(page, bilinmiyorDosyasi());
-  const metin = '3 kişide gelir yerine “bilinmiyor” yazıyor. Bu kişilerin gelir bilgisi boş sayılacak.';
-  const uyari = satir(page, 'gelir').getByTestId('sutun-uyarisi');
+  const metin = '3 kişide “Gelir” yerine “bilinmiyor” yazıyor. Bu kişilerin “Gelir” bilgisi boş sayılacak.';
+  const uyari = satir(page, 'Gelir').getByTestId('sutun-uyarisi');
   // Öneri kategorik: sayısal yapınca uyarı çıkar.
   await expect(uyari).toHaveCount(0);
-  await page.getByRole('button', { name: 'gelir türünü değiştir' }).click();
+  await page.getByRole('button', { name: 'Gelir türünü değiştir' }).click();
   await expect(uyari).toHaveText(metin);
   await expect(page.getByText(metin)).toHaveCount(1);
   // Kapatınca kalkar, açınca gelir.
-  await anahtar(page, 'gelir').click();
+  await anahtar(page, 'Gelir').click();
   await expect(uyari).toHaveCount(0);
-  await anahtar(page, 'gelir').click();
+  await anahtar(page, 'Gelir').click();
   await expect(uyari).toHaveText(metin);
   // Kategorik yapınca kalkar.
-  await page.getByRole('button', { name: 'gelir türünü değiştir' }).click();
+  await page.getByRole('button', { name: 'Gelir türünü değiştir' }).click();
   await expect(uyari).toHaveCount(0);
 });

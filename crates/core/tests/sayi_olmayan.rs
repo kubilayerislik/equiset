@@ -103,8 +103,42 @@ fn belirsiz_sutunda_ayiricidan_bagimsiz() {
         g.ondalik,
         equiset_core::OndalikCikarim::Belirsiz { .. }
     ));
+    assert_eq!(g.sayi_olmayan_sayisi, 2);
     assert_eq!(g.sayi_olmayan_satirlar, vec![4, 6]);
     assert_eq!(g.sayi_olmayan_ornek.as_deref(), Some("bilinmiyor"));
+    assert!(!g.sayi_olmayan_tek_deger);
+}
+
+#[test]
+fn ayni_deger_tek_deger_sayilir_ve_satirlar_kesilir() {
+    let mut v: Vec<Cell> = (0..15).map(|_| s("bilinmiyor")).collect();
+    v.push(Cell::Float(1.0));
+    v.push(Cell::Float(2.0));
+    let g = &suggest(&sayfa(v)).columns[1];
+    assert_eq!(g.sayi_olmayan_sayisi, 15);
+    assert_eq!(g.sayi_olmayan_satirlar, (2..12).collect::<Vec<u32>>());
+    assert!(g.sayi_olmayan_tek_deger);
+}
+
+#[test]
+fn uzun_ornek_karakter_sinirinda_kirpilir() {
+    let uzun = "ş".repeat(40);
+    let g = &suggest(&sayfa(vec![s(&uzun), Cell::Float(1.0), Cell::Float(2.0)])).columns[1];
+    assert_eq!(g.sayi_olmayan_ornek, Some(format!("{}…", "ş".repeat(30))));
+}
+
+#[test]
+fn celiski_sutunda_satir_yok() {
+    // Hem "3,5" (virgül) hem "1.5" (nokta): encode bu sütunu reddeder.
+    let p = sayfa(vec![s("3,5"), s("1.5"), s("yok"), Cell::Float(2.0)]);
+    let g = &suggest(&p).columns[1];
+    assert!(matches!(
+        g.ondalik,
+        equiset_core::OndalikCikarim::Celiski { .. }
+    ));
+    assert_eq!(g.sayi_olmayan_sayisi, 0);
+    assert!(g.sayi_olmayan_satirlar.is_empty());
+    assert_eq!(g.sayi_olmayan_ornek, None);
 }
 
 #[test]
@@ -116,14 +150,12 @@ fn temiz_sutunda_bos() {
 }
 
 #[test]
-fn sayisal_onerilen_sutunda_uyari_sema_uyarilarinda() {
-    // Önerilen rol sayısalsa sayı olmayan hücre olmaz (hepsi_sayi); bu yüzden uyarı
-    // yalnızca tutarlılık kuralıdır: öneri sayısal ise liste boştur.
+fn sayisal_onerilen_sutunda_liste_bos_ve_sema_uyarisi_yok() {
     let mut v: Vec<Cell> = (0..30).map(|i| Cell::Float(f64::from(i) * 1.5)).collect();
     v.push(Cell::Empty);
     let sema = suggest(&sayfa(v));
     assert_eq!(sema.columns[1].suggested, Numeric);
-    assert!(sema.columns[1].sayi_olmayan_satirlar.is_empty());
+    assert_eq!(sema.columns[1].sayi_olmayan_sayisi, 0);
     assert!(
         !sema
             .warnings
@@ -172,13 +204,9 @@ fn testdata_ile_encode_esit() {
                 })
                 .flatten()
                 .collect();
-            assert_eq!(
-                g.sayi_olmayan_satirlar,
-                enc,
-                "{} / {}",
-                d.display(),
-                g.header
-            );
+            let ad = format!("{} / {}", d.display(), g.header);
+            assert_eq!(g.sayi_olmayan_sayisi as usize, enc.len(), "{ad}");
+            assert_eq!(g.sayi_olmayan_satirlar, enc[..enc.len().min(10)], "{ad}");
             karsilastirilan += 1;
             bos_olmayan += usize::from(!enc.is_empty());
         }

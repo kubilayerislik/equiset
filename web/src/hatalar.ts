@@ -143,7 +143,10 @@ export const TABAKALAMA_KAPALI_METNI =
   'Seçeneklerde gruplara bölünecek kadar kişi yok; bu bilgi diğer bilgilerle birlikte dengelendi.';
 
 const tirnak = (s: string) => `“${s}”`;
-const kisalt = (s: string, n = 30) => (s.length > n ? `${s.slice(0, n)}…` : s);
+const kisalt = (s: string, n = 30) => {
+  const k = Array.from(s);
+  return k.length > n ? `${k.slice(0, n).join('')}…` : s;
+};
 
 /** En çok `sinir` öğe; kalanlar "ve N satır daha" ile özetlenir. */
 function satirListesi(satirlar: number[], sinir = 10): string {
@@ -202,10 +205,13 @@ function liste(ogeler: string[], sinir = 10): string {
   return kalan > 0 ? `${ilk} ve ${sayi(kalan)} tane daha` : ilk;
 }
 
+/** Okuma sırasında bilinen sayı olmayan değerler (`ColumnSchema`); satır listesi yerine geçer. */
+export type SayiOlmayanAyrinti = { sayi: number; ornek: string; tekDeger: boolean };
+
 type UyariBicimi<K extends Uyari['kod']> = (
   u: Extract<Uyari, { kod: K }>,
   adlar?: [string, string],
-  ornek?: string,
+  ayrinti?: SayiOlmayanAyrinti,
 ) => string;
 
 export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
@@ -231,11 +237,16 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
   YINELENEN_BASLIK: (u) =>
     `${tirnak(u.baslik)} başlığı birden çok sütunda geçiyor; bu sütuna ${tirnak(u.yeni_ad)} adı verildi.`,
   HATALI_BASLIK: (u) => `${u.sutun}. sütunun başlığı okunamadı; ${tirnak(u.yeni_ad)} adı verildi.`,
-  // `ornek` (okuma sırasında bilinen ilk değer) varsa tasarım §5.2 cümlesi; yoksa satır listesi.
-  SAYI_OLMAYAN_DEGER: (u, _adlar, ornek) =>
-    ornek !== undefined
-      ? `${sayi(u.satirlar.length)} kişide ${u.sutun} yerine ${tirnak(kisalt(ornek))} yazıyor. Bu kişilerin ${u.sutun} bilgisi boş sayılacak.`
-      : `${tirnak(u.sutun)} sütununda sayı olmayan değerler eksik sayıldı (satır ${satirListesi(u.satirlar)}).`,
+  // `ayrinti` (okuma sırasında bilinen sayı, örnek) varsa tasarım §5.2 cümlesi; yoksa satır listesi.
+  SAYI_OLMAYAN_DEGER: (u, _adlar, ayrinti) => {
+    if (!ayrinti) {
+      return `${tirnak(u.sutun)} sütununda sayı olmayan değerler eksik sayıldı (satır ${satirListesi(u.satirlar)}).`;
+    }
+    const ne = ayrinti.tekDeger
+      ? `${tirnak(kisalt(ayrinti.ornek))} yazıyor`
+      : `sayı olmayan bir değer yazıyor (örneğin ${tirnak(kisalt(ayrinti.ornek))})`;
+    return `${sayi(ayrinti.sayi)} kişide ${tirnak(u.sutun)} yerine ${ne}. Bu kişilerin ${tirnak(u.sutun)} bilgisi boş sayılacak.`;
+  },
   EKSIK_NEDENIYLE_DISARIDA: (u, adlar) =>
     adlar
       ? `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için ${tirnak(adlar[0])} ya da ${tirnak(adlar[1])} grubuna alınmadı.`
@@ -252,9 +263,13 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
 
 /**
  * Uyarının düz Türkçe metni; `adlar` iki grubun adıdır (yalnız grup anan uyarılar kullanır),
- * `ornek` sayı olmayan ilk değerdir (yalnız `SAYI_OLMAYAN_DEGER`).
+ * `ayrinti` sayı olmayan değerlerin sayısı ve örneğidir (yalnız `SAYI_OLMAYAN_DEGER`).
  */
-export function uyariMetni(u: Uyari, adlar?: [string, string], ornek?: string): string {
-  const bicim = UYARI_METINLERI[u.kod] as (u: Uyari, adlar?: [string, string], ornek?: string) => string;
-  return bicim(u, adlar, ornek);
+export function uyariMetni(u: Uyari, adlar?: [string, string], ayrinti?: SayiOlmayanAyrinti): string {
+  const bicim = UYARI_METINLERI[u.kod] as (
+    u: Uyari,
+    adlar?: [string, string],
+    ayrinti?: SayiOlmayanAyrinti,
+  ) => string;
+  return bicim(u, adlar, ayrinti);
 }

@@ -36,13 +36,18 @@ pub struct ColumnSchema {
     pub rare_merge: Option<LevelMerge>,
     /// Sütundaki sayı metinlerinin ondalık ayırıcı çıkarımı (bütün satırlar).
     pub ondalik: OndalikCikarim,
-    /// Sayı gibi okunmayan (metin ya da DOĞRU/YANLIŞ) dolu hücrelerin Excel satırları (1 tabanlı,
-    /// `SayiOlmayanDeger.satirlar` ile aynı), sütun sayısal olsaydı `encode`un okuyacağı gibi.
-    /// Boş ve Excel hata hücreleri girmez. Ondalık ayırıcı `Belirsiz` ise iki seçimde de sayı
-    /// olmayanlar (örn. "bilinmiyor"); `Celiski` ise ayırıcısız yorumla (`encode` bu durumda hata verir).
+    /// Sayı gibi okunmayan (metin ya da DOĞRU/YANLIŞ) dolu hücrelerin sayısı; sütun sayısal
+    /// olsaydı `encode`un okuyacağı gibi. Boş ve Excel hata hücreleri sayılmaz. Ondalık ayırıcı
+    /// `Belirsiz` ise iki seçimde de sayı olmayanlar (örn. "bilinmiyor"); `Celiski` ise 0
+    /// (`encode` bu sütunu zaten reddeder).
+    pub sayi_olmayan_sayisi: u32,
+    /// Bunların ilk `SAYI_OLMAYAN_SATIR_SINIRI` kadarının Excel satırı (1 tabanlı, dosya sırasıyla;
+    /// `SayiOlmayanDeger.satirlar`ın öneki).
     pub sayi_olmayan_satirlar: Vec<u32>,
-    /// Sayı olmayan ilk değerin kırpılmış metni (satır listesi boşsa `None`).
+    /// Sayı olmayan ilk değerin kırpılmış metni (en çok 30 karakter; uzunsa sonuna "…").
     pub sayi_olmayan_ornek: Option<String>,
+    /// Sayı olmayan bütün değerler aynı metin mi (cümlede tek örnek verilebilir mi).
+    pub sayi_olmayan_tek_deger: bool,
 }
 
 const KIMLIK_SOZCUKLERI: [&str; 5] = ["kimlik", "id", "no", "numara", "sicil"];
@@ -68,35 +73,68 @@ fn kimlik_metni(c: &Cell) -> Option<String> {
     (!m.is_empty()).then_some(m)
 }
 
-/// Sütunun sayı gibi okunmayan dolu hücreleri: (Excel satırları, ilk değerin metni).
+/// Ekranda gösterilecek en çok satır sayısı (`SayiOlmayanDeger` metnindeki liste uzunluğu).
+pub const SAYI_OLMAYAN_SATIR_SINIRI: usize = 10;
+const ORNEK_UZUNLUGU: usize = 30;
+
+#[derive(Default)]
+struct SayiOlmayan {
+    sayisi: u32,
+    satirlar: Vec<u32>,
+    ornek: Option<String>,
+    tek_deger: bool,
+}
+
+/// Sütunun sayı gibi okunmayan dolu hücreleri. `okunan`, `encode`un kullanacağı ayırıcıyla
+/// (`Belirsiz` için `Nokta`) yorumlanmış değerlerdir; `suggest` bunları zaten üretir.
 fn sayi_olmayanlar(
     sheet: &ParsedSheet,
     j: usize,
     ondalik: &OndalikCikarim,
-) -> (Vec<u32>, Option<String>) {
-    let okunmaz = |c: &Cell, a: Option<Ayirici>| {
-        matches!(interpret_with(c, a), Value::Text(_) | Value::Bool(_))
+    okunan: &[Value],
+) -> SayiOlmayan {
+    let mut o = SayiOlmayan {
+        tek_deger: true,
+        ..Default::default()
     };
-    let mut satirlar = Vec::new();
-    let mut ornek = None;
-    for r in &sheet.rows {
+    let mut ilk: Option<String> = None;
+    if matches!(ondalik, OndalikCikarim::Celiski { .. }) {
+        return o;
+    }
+    for (r, v) in sheet.rows.iter().zip(okunan) {
+        if !matches!(v, Value::Text(_) | Value::Bool(_)) {
+            continue;
+        }
         let Some(c) = r.cells.get(j) else { continue };
-        let bad = match ondalik {
-            OndalikCikarim::Kesin(a) => okunmaz(c, Some(*a)),
-            OndalikCikarim::Gereksiz => okunmaz(c, Some(Ayirici::Nokta)),
-            OndalikCikarim::Belirsiz { .. } => {
-                okunmaz(c, Some(Ayirici::Nokta)) && okunmaz(c, Some(Ayirici::Virgul))
-            }
-            OndalikCikarim::Celiski { .. } => okunmaz(c, None),
-        };
-        if bad {
-            satirlar.push(r.excel_row);
-            if ornek.is_none() {
-                ornek = kimlik_metni(c);
-            }
+        // `Belirsiz`: Nokta'da sayı olmayan, Virgül'de sayı olabilir mi diye de bakılır.
+        if matches!(ondalik, OndalikCikarim::Belirsiz { .. })
+            && !matches!(
+                interpret_with(c, Some(Ayirici::Virgul)),
+                Value::Text(_) | Value::Bool(_)
+            )
+        {
+            continue;
+        }
+        o.sayisi += 1;
+        if o.satirlar.len() < SAYI_OLMAYAN_SATIR_SINIRI {
+            o.satirlar.push(r.excel_row);
+        }
+        let metin = kimlik_metni(c);
+        match &ilk {
+            None => ilk = metin,
+            Some(i) if o.tek_deger && Some(i) != metin.as_ref() => o.tek_deger = false,
+            _ => {}
         }
     }
-    (satirlar, ornek)
+    o.ornek = ilk.map(|t| {
+        if t.chars().count() > ORNEK_UZUNLUGU {
+            let k: String = t.chars().take(ORNEK_UZUNLUGU).collect();
+            format!("{k}…")
+        } else {
+            t
+        }
+    });
+    o
 }
 
 /// Dosyayı okur ve sütun türlerini önerir.
@@ -252,13 +290,12 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             levels = t.order.into_iter().zip(t.counts).collect();
         }
 
-        let (sayi_olmayan_satirlar, sayi_olmayan_ornek) = sayi_olmayanlar(sheet, j, &ondalik);
-        if role == Role::Numeric && !sayi_olmayan_satirlar.is_empty() {
-            warnings.push(Uyari::SayiOlmayanDeger {
-                sutun: header.clone(),
-                satirlar: sayi_olmayan_satirlar.clone(),
-            });
-        }
+        let okunan = if matches!(ondalik, OndalikCikarim::Belirsiz { .. }) {
+            &sayisal_values
+        } else {
+            &values
+        };
+        let so = sayi_olmayanlar(sheet, j, &ondalik, okunan);
 
         columns.push(ColumnSchema {
             index: j as u32,
@@ -269,8 +306,10 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             levels,
             rare_merge,
             ondalik,
-            sayi_olmayan_satirlar,
-            sayi_olmayan_ornek,
+            sayi_olmayan_sayisi: so.sayisi,
+            sayi_olmayan_satirlar: so.satirlar,
+            sayi_olmayan_ornek: so.ornek,
+            sayi_olmayan_tek_deger: so.tek_deger,
         });
     }
 

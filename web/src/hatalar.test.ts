@@ -291,11 +291,21 @@ test('hataNesnesi: tipli hata korunur; başka değerler BILINMEYEN olur', () => 
   assert.deepEqual(hataNesnesi(null), { kod: 'BILINMEYEN', ayrinti: 'null' });
 });
 
-test('SAYI_OLMAYAN_DEGER: örnek varsa tasarım cümlesi, yoksa satır listesi', () => {
-  const u: Uyari = { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'gelir', satirlar: [3, 5, 9] };
+test('SAYI_OLMAYAN_DEGER: okuma ayrıntısı varsa tasarım cümlesi, yoksa satır listesi', () => {
+  const u: Uyari = { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'Gelir', satirlar: [3, 5, 9] };
   assert.equal(
-    uyariMetni(u, undefined, 'bilinmiyor'),
-    '3 kişide gelir yerine “bilinmiyor” yazıyor. Bu kişilerin gelir bilgisi boş sayılacak.',
+    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: true }),
+    '3 kişide “Gelir” yerine “bilinmiyor” yazıyor. Bu kişilerin “Gelir” bilgisi boş sayılacak.',
   );
-  assert.equal(uyariMetni(u), '“gelir” sütununda sayı olmayan değerler eksik sayıldı (satır 3, 5, 9).');
+  // Değerler birbirinden farklıysa tek değer yazılmaz.
+  assert.equal(
+    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: false }),
+    '3 kişide “Gelir” yerine sayı olmayan bir değer yazıyor (örneğin “bilinmiyor”). Bu kişilerin “Gelir” bilgisi boş sayılacak.',
+  );
+  // Sayı satır listesinden değil, okuma sayısından gelir (liste en çok 10 satırdır).
+  assert.ok(uyariMetni(u, undefined, { sayi: 1200, ornek: 'x', tekDeger: true }).startsWith('1.200 kişide'));
+  // Uzun örnek kırpılır, vekil çiftler bölünmez.
+  const uzun = '😀'.repeat(40);
+  assert.ok(uyariMetni(u, undefined, { sayi: 2, ornek: uzun, tekDeger: true }).includes(`“${'😀'.repeat(30)}…”`));
+  assert.equal(uyariMetni(u), '“Gelir” sütununda sayı olmayan değerler eksik sayıldı (satır 3, 5, 9).');
 });

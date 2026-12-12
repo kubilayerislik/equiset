@@ -172,7 +172,7 @@ function BilgiSatiri({
     b.acik && kategorik && <DigerOnerisi key="diger" durum={durum} b={b} gonder={gonder} />,
     sayiOlmayan && (
       <p key="sayi-olmayan" data-testid="sutun-uyarisi" className={`m-0 ${BILGI_KUTUSU}`}>
-        {uyariMetni(sayiOlmayan.uyari, undefined, sayiOlmayan.ornek)}
+        {uyariMetni(sayiOlmayan.uyari, undefined, sayiOlmayan.ayrinti)}
       </p>
     ),
     ...gosterilenUyarilar.map((u, i) => (

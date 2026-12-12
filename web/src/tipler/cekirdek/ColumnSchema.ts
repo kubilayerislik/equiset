@@ -17,13 +17,22 @@ levels: Array<[string, number]>, rare_merge: LevelMerge | null,
  */
 ondalik: OndalikCikarim, 
 /**
- * Sayı gibi okunmayan (metin ya da DOĞRU/YANLIŞ) dolu hücrelerin Excel satırları (1 tabanlı,
- * `SayiOlmayanDeger.satirlar` ile aynı), sütun sayısal olsaydı `encode`un okuyacağı gibi.
- * Boş ve Excel hata hücreleri girmez. Ondalık ayırıcı `Belirsiz` ise iki seçimde de sayı
- * olmayanlar (örn. "bilinmiyor"); `Celiski` ise ayırıcısız yorumla (`encode` bu durumda hata verir).
+ * Sayı gibi okunmayan (metin ya da DOĞRU/YANLIŞ) dolu hücrelerin sayısı; sütun sayısal
+ * olsaydı `encode`un okuyacağı gibi. Boş ve Excel hata hücreleri sayılmaz. Ondalık ayırıcı
+ * `Belirsiz` ise iki seçimde de sayı olmayanlar (örn. "bilinmiyor"); `Celiski` ise 0
+ * (`encode` bu sütunu zaten reddeder).
+ */
+sayi_olmayan_sayisi: number, 
+/**
+ * Bunların ilk `SAYI_OLMAYAN_SATIR_SINIRI` kadarının Excel satırı (1 tabanlı, dosya sırasıyla;
+ * `SayiOlmayanDeger.satirlar`ın öneki).
  */
 sayi_olmayan_satirlar: Array<number>, 
 /**
- * Sayı olmayan ilk değerin kırpılmış metni (satır listesi boşsa `None`).
+ * Sayı olmayan ilk değerin kırpılmış metni (en çok 30 karakter; uzunsa sonuna "…").
  */
-sayi_olmayan_ornek: string | null, };
+sayi_olmayan_ornek: string | null, 
+/**
+ * Sayı olmayan bütün değerler aynı metin mi (cümlede tek örnek verilebilir mi).
+ */
+sayi_olmayan_tek_deger: boolean, };

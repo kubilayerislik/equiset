@@ -6,7 +6,7 @@
 // Her senaryo iki saat diliminde koşar.
 import { spawnSync, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { deepStrictEqual } from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -202,6 +202,8 @@ function senaryolar(timezoneId: string) {
       test(`${s.ad}: tarayıcının sonuç dosyası yerel çekirdekle bayt bayt aynı`, async ({ page }, info) => {
         test.setTimeout(s.sure + 120_000);
         const sonuc = await akis(page, info, s);
+        // Saat dilimi sayfada gerçekten etkin.
+        expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe(timezoneId);
         const girdi = testdata(s.dosya);
         const dokum = info.outputPath('yapilandirma.json');
         const r = spawnSync('cargo', [...ORNEK, girdi, sonuc, '--yapilandirma-yaz', dokum], {
@@ -212,6 +214,9 @@ function senaryolar(timezoneId: string) {
         const cikti = `${r.stdout}${r.stderr}`.trim();
         console.log(`[${info.project.name}, ${timezoneId}] ${s.dosya}: ${cikti}`);
 
+        // Örnek program dökümü yazamadıysa (çıkış 3) tanısı gösterilir.
+        expect(r.status, `örnek program hatası: ${cikti}`).not.toBe(3);
+        expect(existsSync(dokum), `yapılandırma dökümü yazılmadı: ${cikti}`).toBe(true);
         const d = JSON.parse(readFileSync(dokum, 'utf8')) as { config: AllocationConfig; girdi_sha256: string };
         // (b) dosyadaki girdi özeti = yüklenen dosyanın SHA-256'sı.
         expect(d.girdi_sha256, 'girdi_sha256').toBe(sha256(girdi));

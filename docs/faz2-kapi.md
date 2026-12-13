@@ -10,13 +10,13 @@ Bu belge, tasarım §11'in dört kapı maddesinin ve kontrol listesinin ertelene
 | --- | --- | --- | --- | --- |
 | 1 | Üç motorda (Chromium, Firefox, WebKit) `file://` ile uçtan uca testler yeşil | **geçti** | Motor başına 71 test (taban 71, `web/e2e/sayilar.json`; `scripts/olcum-ozeti.mjs --denetle` tabanın altına inmeyi, başarısız ve atlanan testi reddeder, koşullu `test.skip`/`fixme`/`only` statik testle yasak). Yerel koşu (12 Aralık 2026): Chromium 71 geçti, WebKit 71 geçti, 0 başarısız, 0 atlanan (toplam 142, 5,6 dk). CI (Linux, `ci` işi https://github.com/kubilayerislik/equiset/actions/runs/48974632084/job/150633058289): Chromium 71, Firefox 71, WebKit 71 geçti, 0 başarısız, 0 atlanan (toplam 213, 13,6 dk); `--denetle chromium firefox webkit` geçti. Firefox bu makinede başlamadığı için yalnızca CI'da koşar. Kapsam: beş ekranın mutlu yolu (`akis.spec.ts`), ayırıcı sorusu ve şablon içe aktarma (`bilgiler.spec.ts`, `dosya.spec.ts`), kurulum aşamasında iptal (`akis.spec.ts:163`), çekim aşamasında iptal ≤ 500 ms (`akis.spec.ts:121`), tekrar uyarısı (`gruplar.spec.ts:183`), geçmiş (`akis.spec.ts:271`, `sonuc.spec.ts:153`), tema düğmesi ve hareketi azalt (`akis.spec.ts:341`, `kontrast.spec.ts`), uyarılar (`uyarilar.spec.ts`), ağ yasağı (`ag-yasagi.spec.ts:7`), yalnız klavyeyle 1→5 (`akis.spec.ts:401`) | `f34b381`, `41a51db`, `5746c0d`, `f0d9042`, `f72b92c` |
 | 2 | Tarayıcıda üretilen sonuç dosyası, aynı girdi ve yapılandırmayla yerel çekirdeğinkiyle bayt bayt aynı | **geçti** | `web/e2e/bayt-esitligi.spec.ts`: her saat diliminde (`Europe/Istanbul`, `America/New_York`) üç senaryo, test adı `<senaryo>: tarayıcının sonuç dosyası yerel çekirdekle bayt bayt aynı`: `ornek-kucuk, önerilen ayarlar`; `tabakali-600, İl birebir eşit (Az kişili seçenekler), Sıkı`; `eksik-veri, Gruplara alma`. Zaman `page.clock` ile sabit (üretim koduna kanca yok). Karşı taraf `crates/core/examples/yeniden_uret.rs` (kendi testleri `cargo test --workspace` içinde). Yerel: Chromium ve WebKit 12/12 `ayni`; SHA-256'lar motor ve saat diliminden bağımsız: ornek-kucuk `202196d4…486e1`, tabakali-600 `1dc3fa87f548…a6214af107d00`, eksik-veri `03c38908…be580`. tabakali-600'ün SHA-256'sı `59949f7` (kaydırılmış ortalama) ile değişti (eskisi `11447525…fe33`); ornek-kucuk ve eksik-veri değişmedi. Firefox (CI): 6/6 `ayni` (aynı `ci` işi). Altın yenilemeden sonra (`59949f7`) bu spec yeniden koşuldu ve geçti. Yerel çekirdek = wasm32 eşitliği (`wasm-esitlik` işi, yenilenmiş altın `1c-tabakali_600` wasm32 altında dahil), istatistik testleri (`--release --ignored`) ve R doğrulama koşusu CI'da koşar: wasm-esitlik geçti (https://github.com/kubilayerislik/equiset/actions/runs/48974632084/job/150633058035); istatistik geçti (https://github.com/kubilayerislik/equiset/actions/runs/48974632084/job/150633058332); doğrulama (R 4.6.1) geçti (https://github.com/kubilayerislik/equiset/actions/runs/48974632134/job/150633058256) | `0948921`, `c6f44da`, `59949f7` |
-| 3 | Boyut bütçesi: tek HTML ≤ 5 MiB (4 MiB'tan sonra uyarı) | **geçti** | `equiset-v0.1.0.html` = 2.610.177 bayt = 2,49 MiB (uyarı eşiği 4 MiB, sınır 5 MiB); `scripts/check-dist.mjs` her derlemede denetler (5 MiB üstü hata, 4 MiB üstü uyarı) ve değer `scripts/olcum-ozeti.mjs` çıktısına ve CI özetine yazılır. Not: birim "MiB" (1 MiB = 1.048.576 bayt); 2c'de proje sahibi kararıyla MB yerine MiB. Derlenen HTML'de test kütüphanesi (axe) yok (arama sonucu 0) | `88d8f21`, `45ff488`, `e03c619` |
+| 3 | Boyut bütçesi: tek HTML ≤ 5 MiB (4 MiB'tan sonra uyarı) | **geçti** | `equiset-v0.1.0.html` = 2.610.177 bayt = 2,49 MiB (uyarı eşiği 4 MiB, sınır 5 MiB); sürüm 0.2.0'dan sonra `equiset-v0.2.0.html` = 2.610.420 bayt yerelde, 2,49 MiB; `scripts/check-dist.mjs` her derlemede denetler (5 MiB üstü hata, 4 MiB üstü uyarı) ve değer `scripts/olcum-ozeti.mjs` çıktısına ve CI özetine yazılır. Not: birim "MiB" (1 MiB = 1.048.576 bayt); 2c'de proje sahibi kararıyla MB yerine MiB. Derlenen HTML'de test kütüphanesi (axe) yok (arama sonucu 0) | `88d8f21`, `45ff488`, `e03c619` |
 | 4 | Worker'ın hazır olma süresi her derlemede ölçülüp kaydedilir (eşik yok) | **geçti** | `web/e2e/olcum.spec.ts`: `Worker hazır olma süresi ölçülür ve kaydedilir` (5 açılış, ortanca; `web/test-results/olcumler/hazir-<motor>.json`; `performance` işaretleri `equiset-baslangic` ve `equiset-wasm-hazir`). Süre, `WasmIstemcisi` oluşturulduğu andan (Worker başlatıldıktan ve wasm baytları Worker'a devredildikten sonra) Worker'ın "hazir" iletisine kadar geçen aralığı kapsar; sayfa yükleme ve Worker başlatma süresi dahil değildir. Ortancalar (yerel, Apple M2): Chromium 5,5 ms, WebKit 34 ms (5'er ölçüm); CI (Linux): Chromium 27,6 ms, Firefox 55 ms, WebKit 68 ms. Eşik yoktur (proje sahibinin kararı: yalnız kaydedilir) | `0e4eebd`, `88d8f21`, `45ff488` |
 | 5 | Kontrast: axe-core, her ekranda iki temada; ihlal yok | **geçti** (belirsiz düğümler elle denetimde) | `web/e2e/kontrast.spec.ts`: `kontrast: bütün kutulu ekranlar, açık tema`; `…, koyu tema, tema düğmesiyle`; `…, koyu tema, sistem ayarıyla ilk açılış` (her kipte 17 durum, motor başına 51). `color-contrast` ihlali: Chromium 0, Firefox 0 (CI), WebKit 0. axe "incomplete" (belirsiz): motor başına 30 düğüm (Chromium 30, Firefox 30 (CI), WebKit 30), üç kipte aynı liste. Önceki koşularda görülen 24 ve 27, tohumlar sabitlenmeden (`f72b92c`) önceydi; tohumlar sabit olduğundan sayı artık oynamaz. Test belirsiz sayısıyla kırılmaz; düğümlerin tamamı aşağıdaki "Elle denetim: belirsiz düğümler" bölümünde listelidir ve elle denetim listesine girer. Metin dışı kontrast (anahtar, odak halkası, grafik işaretleri) axe kapsamında değildir; elle denetim listesindedir. Kod rengi düzeltmesi `462bf7f`. Tohumlar sabitlendi (dengeli 20261211, tekrar 20261213, uyarı 20261212), `f72b92c` içine girdi | `e03c619`, `f9cdf71`, `f72b92c`, `462bf7f` |
 | 6 | Performans ölçümüne seyrek kategorikli yapılandırma (ertelenenlerden) | **geçti** | `docs/faz1-performans.md` "Faz 2c: seyrek kategorik": 1.000 kişi, 5 seyrek kategorik; "Diğer" kapalı K = 203 > 200 (`DEGISKEN_SAYISI_COK_FAZLA`, sınır aşıldı); "Diğer" açık K = 33: p_a = 0,05'te toplam 0,049 s (en kötü 0,066 s), p_a = 0,01'de 0,045 s (en kötü 0,048 s), Apple M2. Yanında e2e iptal girdisi önbelleği: `web/e2e/onbellek.test.ts` (birim), ardışık iki koşuda `cargo` çağrılmadı | `6d2edb0`, `cd78d1c`, `8724389` |
-| 7 | Elle denetim: Safari, Chrome, Edge | **bekliyor** | Aşağıdaki "Elle denetim listesi"; proje sahibi doldurur | — |
+| 7 | Elle denetim: Safari, Chrome, Edge | **geçti** | Aşağıdaki "Elle denetim listesi": `equiset-v0.2.0.html` (`4046dd8`, SHA-256 `bb68f957…f00cea22`) ile bütün maddeler üç tarayıcıda geçti (proje sahibi, 13 Aralık 2026) | `22f39b1`, `4046dd8` |
 
-Sonuç: yedi maddenin altısı geçti (Firefox dahil, CI'da), yedincisi proje sahibini bekliyor. Kapı, 7. madde "geçti" olmadan kapanmaz.
+Sonuç: yedi maddenin yedisi geçti (Firefox dahil, CI'da; elle denetim 13 Aralık 2026). Faz 2 kapısı karşılanmıştır.
 
 ## Kontrol listesi eşlemesi
 
@@ -75,7 +75,7 @@ Firefox sütunu ve parantez içindeki değerler PR CI'ının (Linux) "Ölçüm �
 
 ## Elle denetim listesi (Safari, Chrome, Edge)
 
-Faz 0 kontrol listesinin biçimidir (`docs/faz0-kontrol.md`). Dosya, 2c PR'ının CI yapıtından (`equiset-yapit`) indirilir: https://github.com/kubilayerislik/equiset/actions/runs/48974632084 (sayfanın altındaki "Artifacts"); sha256 karşılaştırması Faz 0 belgesindeki gibidir. Girdi dosyası `testdata/ornek-kucuk.xlsx`. Sonuç sütunları: `geçti` ya da `kaldı`; hücreleri deneyen kişi doldurur. Durum: tümü **bekliyor**.
+Faz 0 kontrol listesinin biçimidir (`docs/faz0-kontrol.md`). Denetlenen dosya: `equiset-v0.2.0.html`, SHA-256 `bb68f957ba54155da01f53fbd0ebb1e0fb459c10c3f1f4ee3b3cba73f00cea22`, `4046dd8`'in push koşusunun CI yapıtı (`equiset-yapit`): https://github.com/kubilayerislik/equiset/actions/runs/48984686575/artifacts/16621546933. Girdi dosyası `testdata/ornek-kucuk.xlsx`. Sonuç sütunları: `geçti` ya da `kaldı`. Durum (13 Aralık 2026, proje sahibi): **bütün maddeler üç tarayıcıda geçti**. Tarayıcı sürümü, işletim sistemi ve "Deneyen" hücrelerini proje sahibi doldurur.
 
 **Edge notu:** Edge mümkünse Windows'ta denenir; Windows yoksa macOS'ta denenir ve bu satır Notlar'da belirtilir.
 
@@ -84,31 +84,31 @@ Faz 0 kontrol listesinin biçimidir (`docs/faz0-kontrol.md`). Dosya, 2c PR'ını
 | Tarayıcı sürümü |  |  |  |  |
 | İşletim sistemi |  |  |  | Edge: Windows mümkünse; değilse macOS ve not düşülür |
 | Deneyen |  |  |  |  |
-| Tarih |  |  |  |  |
-| `file://` ile açılır (çift tıklama); "WASM hazır", beş adımlı arayüz görünür, konsolda CSP ihlali yok | bekliyor | bekliyor | bekliyor |  |
-| Tema düğmesi: açık ve koyu geçişi çalışır; iki temada beş ekran okunur | bekliyor | bekliyor | bekliyor |  |
-| **Tema seçimi yeniden açılışta hatırlanıyor mu** (sekmeyi kapatıp `file://` sayfasını yeniden aç; Safari `file://` için yerel depolamayı farklı ele alabilir, hatırlanmıyorsa sistem ayarıyla açılması da kabul edilir, ama sonuç Notlar'a yazılır) | bekliyor | bekliyor | bekliyor |  |
-| Dosya seçme ve sürükleyip bırakma | bekliyor | bekliyor | bekliyor |  |
-| Beş ekran yalnız klavyeyle (Tab, Enter, Boşluk, oklar) tamamlanır; odak görünür | bekliyor | bekliyor | bekliyor |  |
-| Hareketi azalt (sistem ayarı açıkken geçişler ve dönen gösterge durağan) | bekliyor | bekliyor | bekliyor |  |
-| İptal: kurulum aşamasında ve çekim aşamasında İptal çalışır, Gruplar'a dönülür, sonraki atama tamamlanır | bekliyor | bekliyor | bekliyor |  |
-| **Excel indirilmeden ayrılırken uyarı çıkıyor mu** (sonuç indirilmeden sekmeyi kapat ya da yeniden yükle; her tarayıcıda bir kez) | bekliyor | bekliyor | bekliyor |  |
-| **İndirilen dosya Excel'de hatasız açılıyor mu**: Atama sayfası (Korumalı Görünüm uyarısı beklenir; "Düzenlemeyi Etkinleştir" sonrası) | bekliyor | bekliyor | bekliyor |  |
-| **İndirilen dosya Excel'de hatasız açılıyor mu**: Denge raporu sayfası | bekliyor | bekliyor | bekliyor |  |
-| **İndirilen dosya Excel'de hatasız açılıyor mu**: Parametreler sayfası | bekliyor | bekliyor | bekliyor |  |
-| İndirilen dosya adında Türkçe karakterler doğru görünür | bekliyor | bekliyor | bekliyor |  |
-| Metin dışı kontrast: anahtar, odak halkası ve Love grafiği işaretleri iki temada seçilebilir (axe bunları denetlemez) | bekliyor | bekliyor | bekliyor |  |
-| Belirsiz düğümler (aşağıdaki liste): Love grafiği çubuk üstü etiketleri iki temada okunur | bekliyor | bekliyor | bekliyor |  |
-| Belirsiz düğümler: uyarı listesi raporundaki `span[aria-hidden]` işaretleri iki temada seçilebilir | bekliyor | bekliyor | bekliyor |  |
+| Tarih | 13.12.2026 | 13.12.2026 | 13.12.2026 |  |
+| `file://` ile açılır (çift tıklama); "WASM hazır", beş adımlı arayüz görünür, konsolda CSP ihlali yok | geçti | geçti | geçti |  |
+| Tema düğmesi: açık ve koyu geçişi çalışır; iki temada beş ekran okunur | geçti | geçti | geçti |  |
+| **Tema seçimi yeniden açılışta hatırlanıyor mu** (sekmeyi kapatıp `file://` sayfasını yeniden aç; Safari `file://` için yerel depolamayı farklı ele alabilir, hatırlanmıyorsa sistem ayarıyla açılması da kabul edilir, ama sonuç Notlar'a yazılır) | geçti | geçti | geçti |  |
+| Dosya seçme ve sürükleyip bırakma | geçti | geçti | geçti |  |
+| Beş ekran yalnız klavyeyle (Tab, Enter, Boşluk, oklar) tamamlanır; odak görünür | geçti | geçti | geçti |  |
+| Hareketi azalt (sistem ayarı açıkken geçişler ve dönen gösterge durağan) | geçti | geçti | geçti |  |
+| İptal: kurulum aşamasında ve çekim aşamasında İptal çalışır, Gruplar'a dönülür, sonraki atama tamamlanır | geçti | geçti | geçti |  |
+| **Excel indirilmeden ayrılırken uyarı çıkıyor mu** (sonuç indirilmeden sekmeyi kapat ya da yeniden yükle; her tarayıcıda bir kez) | geçti | geçti | geçti |  |
+| **İndirilen dosya Excel'de hatasız açılıyor mu**: Atama sayfası (Korumalı Görünüm uyarısı beklenir; "Düzenlemeyi Etkinleştir" sonrası) | geçti | geçti | geçti |  |
+| **İndirilen dosya Excel'de hatasız açılıyor mu**: Denge raporu sayfası | geçti | geçti | geçti |  |
+| **İndirilen dosya Excel'de hatasız açılıyor mu**: Parametreler sayfası | geçti | geçti | geçti |  |
+| İndirilen dosya adında Türkçe karakterler doğru görünür | geçti | geçti | geçti |  |
+| Metin dışı kontrast: anahtar, odak halkası ve Love grafiği işaretleri iki temada seçilebilir (axe bunları denetlemez) | geçti | geçti | geçti |  |
+| Belirsiz düğümler (aşağıdaki liste): Love grafiğindeki ▲ işaretleri (`--warning`) gri ±0,1 bandının üstünde ve dışında iki temada seçilebilir | geçti | geçti | geçti |  |
+| Belirsiz düğümler: Love grafiğinde 8'den fazla seçenekli bilginin katlama oku ▸/▾ (`--link`) iki temada seçilebilir | geçti | geçti | geçti |  |
 
 ### Elle denetim: belirsiz düğümler (axe "incomplete")
 
-axe-core, SVG `<text>` etiketlerinin çubuğun üstüne bindiği yerlerde arka planı kararlaştıramaz; bu yüzden aşağıdaki düğümleri "belirsiz" bırakır (ihlal sayılmaz, ama göz denetimi gerekir). Hepsi yalnızca "Sonuç: ayrıntılı rapor açık" durumlarında çıkar ve üç kipte (açık, koyu tema düğmesiyle, koyu sistem ayarıyla) aynıdır. Toplam: motor başına 30 (Chromium 30, WebKit 30); 24 ve 27 değerleri tohumlar sabitlenmeden (`f72b92c`) önceydi; Firefox (CI) 30. İki grup vardır: (1) Love grafiğindeki SVG `<text x="…%">` etiketleri; (2) uyarı listesi raporunda `.font-normal > span[aria-hidden="true"]`. Düğüm seçicileri ve sayıları (Chromium ile WebKit bu koşuda aynı liste):
+axe-core, SVG `<text>` etiketlerinin çubuğun üstüne bindiği yerlerde arka planı kararlaştıramaz; bu yüzden aşağıdaki düğümleri "belirsiz" bırakır (ihlal sayılmaz, ama göz denetimi gerekir). Hepsi yalnızca "Sonuç: ayrıntılı rapor açık" durumlarında çıkar ve üç kipte (açık, koyu tema düğmesiyle, koyu sistem ayarıyla) aynıdır. Toplam: motor başına 30 (Chromium 30, WebKit 30); 24 ve 27 değerleri tohumlar sabitlenmeden (`f72b92c`) önceydi; Firefox (CI) 30. İki grup vardır, ikisi de Love grafiğindedir: (1) SVG `<text x="…%">` öğeleri, yani |SMD| ≥ 0,1 olan satırlardaki ▲ işaretleri (`fill-warning`, `--warning`; kip başına 9); (2) `.font-normal > span[aria-hidden="true"]`, yani 8'den fazla seçenekli bilginin başlık düğmesindeki katlama oku ▸/▾ (rengi düğmenin `text-link` sınıfından, `--link`; kip başına 1). İkinci grup bu belgenin taslağında yanlışlıkla "uyarı listesi" diye tarif edilmişti. Düğüm seçicileri ve sayıları (Chromium ile WebKit bu koşuda aynı liste):
 
 - **Sonuç: küçük fark, ayrıntılı rapor açık** (her kipte 4 düğüm, 3 kipte toplam 12): `text[x="96.4966188141143%"]`, `text[x="90.93119004916154%"]`, `text[x="88.74921291460646%"]`, `text[x="30.660751175018714%"]`.
 - **Sonuç: ayrıntılı rapor açık, uyarı listesi kodlarıyla** (her kipte 6 düğüm, 3 kipte toplam 18): `text[x="33.20394511880103%"]`, `.font-normal > span[aria-hidden="true"]`, `svg[aria-label="Kod, S0: SMD 0,707"] > text[x="97.14045207910317%"]`, `svg[aria-label="Kod, S1: SMD 0,707"] > text[x="97.14045207910317%"]`, `svg[aria-label="Kod, S3: SMD −0,707"] > text[x="2.859547920896836%"]`, `svg[aria-label="Kod, S7: SMD −0,707"] > text[x="2.859547920896836%"]`.
 
-Elle bakılacak: bu iki durumda (rapor açık) Love grafiğinin SMD etiketleri çubukla örtüşse bile okunuyor mu; uyarı listesindeki işaret rastgele bir koyu/açık arka planda kayboluyor mu. Düğüm seçicilerinin `x` değerleri tohum ve sütunlar değişirse değişir; tohumlar sabit olduğundan sayı (30) ve liste her üç kipte ve her motorda aynıdır.
+Elle bakılan: bu iki durumda (rapor açık) ▲ işaretleri bandın üstünde ve dışında seçilebiliyor mu; katlama oku yanındaki bilgi adı kadar net mi. İki renk de paletin değişkenleridir (`--warning`: 5,6–9,4:1; `--link`: 3,9–5,1:1, proje sahibinin hesabı); elle denetimde üç tarayıcıda gözle onaylandı. Düğüm seçicilerinin `x` değerleri tohum ve sütunlar değişirse değişir; tohumlar sabit olduğundan sayı (30) ve liste her üç kipte ve her motorda aynıdır.
 
 ## 2c sırasında verilen kararlar
 
@@ -125,7 +125,7 @@ Kararların gerekçesi aşağıda satır içinde yazılıdır.
 
 Kapıyı engellemez (7. madde hariç); her biri sahibiyle yazılıdır.
 
-1. **Elle denetim (madde 7):** Safari, Chrome, Edge listesi proje sahibini bekliyor. Kapı bu madde "geçti" olmadan kapanmaz.
+1. **Elle denetim (madde 7):** geçti (13 Aralık 2026). Tarayıcı sürümü, işletim sistemi (Edge'in Windows'ta mı macOS'ta mı denendiği dahil) ve "Deneyen" hücreleri proje sahibince doldurulacak.
 2. **CI bağlantıları ve Firefox sayıları:** dolduruldu (`docs: Faz 2 kapısı CI bağlantıları`; kaynak `d1e74a5`'in PR koşusu). Bu belge commit'i yalnızca belgeyi değiştirir; birleştirmeden önce CI yeniden yeşil olmalıdır.
 3. **Yerel Firefox başlamıyor** ve **wasmtime bu makinede kurulu değil**: `ci:yerel` yalnızca bu iki adımda eksik kalır; CI'da ikisi de koşar.
 4. **axe belirsiz düğümleri** (yukarıdaki liste): otomatik karar verilemez, elle denetim listesindedir.

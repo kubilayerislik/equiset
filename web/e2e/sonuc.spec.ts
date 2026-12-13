@@ -226,6 +226,39 @@ test('Love grafiği: 8\'den fazla seçenekli bilgi klavyeyle katlanır ve açıl
   }
 });
 
+test('Love grafiği: eksen etiketleri 390 ve 1280 px genişlikte çakışmaz, merkezler en az 40 px arayla', async ({ page }) => {
+  await gruplaraGec(page, onSecenekliDosya(), false);
+  await olustur(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  const etiketler = page.getByTestId('love-etiketi');
+  await expect(etiketler.first()).toBeVisible();
+  const olc = () =>
+    page.getByTestId('love-ekseni').evaluate((eksen) => {
+      const k = [...eksen.querySelectorAll('[data-testid="love-etiketi"]')].map((e) => e.getBoundingClientRect());
+      let bosluk = Infinity;
+      let merkez = Infinity;
+      for (let i = 1; i < k.length; i++) {
+        bosluk = Math.min(bosluk, k[i].left - k[i - 1].right);
+        merkez = Math.min(merkez, (k[i].left + k[i].right) / 2 - (k[i - 1].left + k[i - 1].right) / 2);
+      }
+      return { eksen: eksen.getBoundingClientRect().width, sayi: k.length, bosluk, merkez };
+    });
+  const sonuc: Record<number, Awaited<ReturnType<typeof olc>>> = {};
+  for (const genislik of [390, 1280]) {
+    await page.setViewportSize({ width: genislik, height: 900 });
+    // Yeniden ölçüm sonrası bekle: komşu kutular ayrık ve merkezler en az 40 px arayla.
+    await expect
+      .poll(async () => {
+        const o = await olc();
+        sonuc[genislik] = o;
+        return o.sayi >= 3 && o.bosluk >= 0 && o.merkez >= 39.5;
+      })
+      .toBe(true);
+  }
+  expect(sonuc[390].eksen).toBeLessThan(sonuc[1280].eksen);
+  expect(sonuc[390].sayi).toBeLessThanOrEqual(sonuc[1280].sayi);
+});
+
 /**
  * 20 kişi, "Sigara" 5 Evet / 15 Hayır ve beş sayı sütunu (sentetik). İki grup 10'ar kişi
  * olduğunda tek sayıdaki "Evet" iki gruba eşit bölünemez: en dengeli bölünme 3 / 2'dir

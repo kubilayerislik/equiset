@@ -330,12 +330,15 @@ pub fn encode(
         };
         match &raws[b] {
             RawColumn::Numeric(col) => {
-                // Gözlenen değerlerin dosya sırasıyla toplamı.
-                let mut sum = 0.0_f64;
+                // Kaydırılmış ortalama (denge raporundaki `sayisal_ozet` ile aynı biçim ve
+                // toplama sırası): m = x0 + Σ(xi − x0)/n, x0 = dosya sırasıyla ilk gözlenen
+                // değer. Tek değerli sütunda m bit düzeyinde x0 olur; doldurulan sütun sabit kalır.
+                let x0 = persons.iter().find_map(|&p| col[p]).unwrap_or(0.0);
+                let mut fark = 0.0_f64;
                 let mut cnt = 0u32;
                 for &p in &persons {
                     if let Some(x) = col[p] {
-                        sum += x;
+                        fark += x - x0;
                         cnt += 1;
                     }
                 }
@@ -343,7 +346,11 @@ pub fn encode(
                 let ek = if !exclude && has_missing { 2 } else { 1 };
                 k_toplam += ek;
                 sinir_denetle(n, k_toplam)?;
-                let mean = if cnt == 0 { 0.0 } else { sum / f64::from(cnt) };
+                let mean = if cnt == 0 {
+                    0.0
+                } else {
+                    x0 + fark / f64::from(cnt)
+                };
                 let mut values = Vec::with_capacity(n);
                 let mut indicator = Vec::with_capacity(n);
                 for &p in &persons {

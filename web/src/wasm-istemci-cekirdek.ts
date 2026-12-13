@@ -77,6 +77,16 @@ export type AtamaSonucu = {
   kriter: string;
 };
 
+/** Ölçüm işareti (yalnız ilk başlatma için); performance yoksa ya da işaret zaten varsa hiçbir şey yapmaz. */
+function olcumIsaretle(ad: string): void {
+  try {
+    const p = (globalThis as { performance?: Performance }).performance;
+    if (typeof p?.mark === 'function' && p.getEntriesByName(ad).length === 0) p.mark(ad);
+  } catch {
+    // Ölçüm davranışı asla değiştirmez.
+  }
+}
+
 let varsayilanAcici: KanalAcici | null = null;
 
 /** wasm-client.ts gerçek Blob Worker açıcısını burada kaydeder. */
@@ -161,6 +171,7 @@ export class WasmIstemcisi {
   private sayac: ReturnType<typeof setTimeout> | undefined;
 
   private constructor(kanal: IsciKanali, wasm: ArrayBuffer, zamanAsimiMs: number, acici: KanalAcici | null) {
+    olcumIsaretle('equiset-baslangic');
     this.kanal = kanal;
     this.acici = acici;
     this.zamanAsimiMs = zamanAsimiMs;
@@ -635,6 +646,7 @@ export class WasmIstemcisi {
         this.durumDegeri = 'hazir';
         this.yenidenAciliyor = false;
         this.surumMetni = y.surum;
+        olcumIsaretle('equiset-wasm-hazir');
         this.durumBildir();
         this.hazirCoz(y.surum);
         const kuyruk = this.bekleyenKuyruk;

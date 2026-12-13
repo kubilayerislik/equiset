@@ -70,6 +70,7 @@ pnpm build
 # Birim testleri build'den sonra koşar: wasm-baglama.test.ts derlenmiş WASM paketini yükler.
 adim 12/14 "birim testleri"
 pnpm test:unit
+node --test scripts/*.test.mjs
 
 adim 13/14 "tip denetimi"
 pnpm --filter @equiset/web exec tsc --noEmit
@@ -80,6 +81,8 @@ for p in $E2E_PROJECTS; do
   proje_bayraklari+=("--project=$p")
 done
 pnpm test:e2e "${proje_bayraklari[@]}"
+# shellcheck disable=SC2086
+node scripts/olcum-ozeti.mjs --denetle $E2E_PROJECTS
 
 echo
 echo "Tüm adımlar geçti."

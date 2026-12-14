@@ -185,6 +185,18 @@ export const SABIT_SUTUN_ACIKLAMASI = "Herkeste aynı değer var; dengelemeye ka
 /** Sonuç ekranında herkeste aynı değer olan bilginin durum etiketi (seçili kalmışsa). */
 export const HERKESTE_AYNI_ETIKETI = "— Herkeste aynı";
 
+/** Sonuç ekranındaki APA tablosu (v0.3.0 tasarım §5.5): düğme, dil seçenekleri ve kopyalama iletileri. */
+export const APA_METINLERI = {
+  dilGrubu: 'Tablo dili ve ondalık ayırıcı',
+  trVirgul: 'Türkçe, virgül',
+  trNokta: 'Türkçe, nokta',
+  en: 'English',
+  kopyala: 'Tabloyu kopyala',
+  kopyalandi: 'Tablo kopyalandı.',
+  /** Pano ve `execCommand` başarısızsa; tablo seçili kalır. */
+  secildi: (kisayol: string) => `Tablo seçildi; ${kisayol} ile kopyalayın.`,
+} as const;
+
 /** Bilgi adsız `TABAKALAMA_KAPALI` metni. */
 export const TABAKALAMA_KAPALI_METNI = tabakalamaKapaliMetni();
 

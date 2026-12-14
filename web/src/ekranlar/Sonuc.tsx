@@ -1,5 +1,6 @@
 // Sonuç ekranı (tasarım §5.5): hüküm, grup sayıları, "Excel'i indir", şablon kaydetme, bilgi
-// durum listesi, tekrar uyarısı, katlı "Ayrıntılı denge raporu" (Love grafiği, tablo, p-notu,
+// durum listesi, tekrar uyarısı, katlı "Ayrıntılı denge raporu" (Love grafiği, APA tablosu ve
+// kopyalama, tablo, p-notu,
 // teknik özet, uyarılar), "Ayarlara dön" ve onaylı "Yeni dosyayla başla". İstatistik terimleri
 // (M, a, r, SMD, p) yalnız katlı raporun içindedir.
 import { useRef, useState } from 'react';
@@ -13,6 +14,7 @@ import { yeniTohum } from '../model/tohum';
 import type { Ozet } from '../tipler/cekirdek/Ozet';
 import type { RaporSatiri } from '../tipler/cekirdek/RaporSatiri';
 import type { TestTuru } from '../tipler/cekirdek/TestTuru';
+import { ApaTablosu } from '../ui/ApaTablosu';
 import { HataKutusu } from '../ui/HataKutusu';
 import { LoveGrafigi } from '../ui/LoveGrafigi';
 import { YeniDosyaOnayi } from '../ui/YeniDosyaOnayi';
@@ -254,6 +256,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
             göre sıralı.
           </p>
           <LoveGrafigi gruplar={loveSatirlari(rapor, yapilandirma, sabit)} />
+          <ApaTablosu apa={sonuc.apa} />
           <h2 className="m-0 mt-2 text-base font-semibold">Tablo</h2>
           <RaporTablosu satirlar={rapor.satirlar} adlar={adlar} />
           <p data-testid="p-notu" className={`m-0 ${KUCUK}`}>

@@ -78,7 +78,7 @@ Tablonun biçimlenmiş hâlini çekirdek üretir: her hücrenin metni, metnin it
 
 - **Başlık (proje sahibinin kararı):** "**Tablo 1**" kalın; altında italik başlık: Türkçe "{deney} ve {kontrol} Gruplarının Başlangıç Özellikleri", İngilizce "Baseline Characteristics of the {deney} and {kontrol} Groups". Grup adları kullanıcının etiketlerinden, yazıldığı gibi (büyük-küçük harf değiştirilmez — benim kararım; Türkçe İ/ı dönüşümünden kaçınmak için).
 - **Sütun başlıkları:** "Değişken" / "Variable"; grup sütunlarında iki satırlı başlık (grup adı, altında "(*n* = 300)"); "Test"; "*p*"; "SMD".
-- **Sıra:** denge raporundaki sıra. APA tablosunda deney grubu önce gelir (yaygın kullanım); grafikteki sıra kuralı (6.3) tabloya uygulanmaz.
+- **Sıra:** denge raporundaki sıra. Grup sütunlarında deney önce, kontrol sonra; grafiğin değer sütunları da aynı sırada (6.3).
 - **Sayısal değişken:** tek satır "Yaş, *M* (*SD*)" — değerler, *t*(df) = x, *p*, SMD.
 - **Kategorik değişken:** önce değişkenin satırı (test ve *p*); altında girintili seçenek satırları "Kadın, *n* (%)" — değerler ve SMD. **Benim kararım:** iki seçenekli değişkenlerde de bütün seçenekler yazılır (denge raporuyla aynı; taslakta yalnızca biri görünüyordu).
 - **Eksik göstergesi:** yalnızca denge raporunda eksik göstergesi satırı (`Gosterge`) olan değişkenlerde, değişkenin altında girintili "Eksik, *n* (%)" satırı; değerler ve SMD o satırdan, test ve *p* hücreleri boş. **Benim kararım.**
@@ -89,7 +89,7 @@ Tablonun biçimlenmiş hâlini çekirdek üretir: her hücrenin metni, metnin it
 - **Tabaka bilgileri (proje sahibinin kararı):**
   - Tabakalama etkinse: tabaka değişkenleri listelenir, adının yanında üst simge "a"; dipnot: "ᵃ Bu değişkenin her seçeneği gruplara birebir eşit dağıtılmıştır."
   - Tabakalama çöktüyse (`TABAKALAMA_KAPALI`): tabaka değişkenleri diğerleri gibi listelenir (dipnotsuz); Not satırına "Birebir eşit dağıtım yapılamadı." eklenir.
-- **Not satırı (proje sahibinin kararı):** italik "*Not.*" ile başlar. İçerik (Türkçe): SMD tanımı ("SMD = standartlaştırılmış ortalama farkı ({deney} − {kontrol})"); testler (sürekli değişkenler Welch *t*, kategorikler ki-kare; kullanıldıysa Fisher ve permütasyon); "Gruplar yeniden rastgeleleme ile oluşturulduğundan *p* değerleri betimleyicidir; denge için SMD'ye bakılmalıdır."; atanmayan kişi varsa "Gruplara alınmayan 21 kişi tabloya dahil değildir." İngilizce karşılıkları aynı sırayla.
+- **Not satırı (proje sahibinin kararı):** italik "*Not.*" ile başlar. İçerik (Türkçe): SMD tanımı ("SMD = standartlaştırılmış ortalama farkı ({deney} − {kontrol})"), hemen ardından yönü (proje sahibinin kararı): "SMD > 0: {deney} grubunda daha yüksek." / "SMD > 0 indicates higher values in the {deney} group."; testler (sürekli değişkenler Welch *t*, kategorikler ki-kare; kullanıldıysa Fisher ve permütasyon); "Gruplar yeniden rastgeleleme ile oluşturulduğundan *p* değerleri betimleyicidir; denge için SMD'ye bakılmalıdır."; atanmayan kişi varsa "Gruplara alınmayan 21 kişi tabloya dahil değildir." İngilizce karşılıkları aynı sırayla.
 - **Simgeler (proje sahibinin kararı):** iki tabloda da İngilizce ve italik: *M*, *SD*, *n*, *N*, *t*, *p*.
 
 ### 5.4 Excel sayfaları
@@ -122,14 +122,16 @@ Taslak: `.superpowers/brainstorm/…/denge-grafigi-v4.html` (proje sahibi görd�
 ### 6.2 Çizim
 
 - ±0,1 aralığı bütün satırları kesen tek bir gölgeli şerit (`--surface-2`); şeridin üstünde "ihmal edilebilir fark (±0,1)". Satır başına gri çubuk kalkar.
-- Sıfır çizgisi, noktalar (`--accent`), ▲ işareti (`--warning`), eksen etiketleri (mevcut adım kuralları, 0,1 / 0,2 / 0,5 / 1 / 2 / 5, en az 40 px) korunur.
-- Eksenin altında yön yazısı, **oksuz** (proje sahibinin kararı): solda "{kontrol} grubunda daha fazla", sağda "{deney} grubunda daha fazla". Ek uyumu sorunu olmasın diye "… grubunda" kalıbı.
+- Sıfır çizgisi, noktalar (`--accent`), ▲ işareti (`--warning`), eksen adımları (mevcut kurallar, 0,1 / 0,2 / 0,5 / 1 / 2 / 5, en az 40 px) korunur.
+- **Grafik aynalanır (proje sahibinin kararı, 14 Aralık 2026):** SMD her yerde "deney − kontrol" olarak kalır (pozitif: deney grubunda daha yüksek; işaret çevrilmez), ama pozitif fark sıfırın **soluna**, negatif fark **sağına** çizilir. Böylece grafikte ve tabloda aynı yön olur: solda deney, sağda kontrol.
+- Eksen etiketleri **işaretsiz** yazılır (0,2 · 0,1 · 0 · 0,1 · 0,2); uç etiket yedeği (−r, 0, r) de işaretsiz.
+- Eksenin altında yön yazısı, **oksuz**: sol yarının altında "{deney} grubunda daha fazla", sağ yarının altında "{kontrol} grubunda daha fazla". Ek uyumu sorunu olmasın diye "… grubunda" kalıbı.
 - Altında eksen adı: "Standartlaştırılmış ortalama farkı".
 - Mevcut kurallar korunur: seçenek başına satır, 8'den fazla seçenekli bilgi katlı başlar (fark varsa açık), eksik göstergesi bilginin altında, tabaka bilgileri sonda "Birebir eşit dağıtılan bilgiler" grubunda, herkeste aynı bilgilerin satırı yok.
 
 ### 6.3 Değer sütunları
 
-- Grafiğin sağında sütunlar: **Fark**, **sol taraftaki grup**, **sağ taraftaki grup** (proje sahibinin kararı). Sol taraf kontrol grubu, sağ taraf deney grubudur; sütun adları kullanıcının etiketleri, **oksuz**.
+- Grafiğin sağında sütunlar: **Fark**, **deney**, **kontrol** (proje sahibinin kararı, 14 Aralık 2026; APA tablosuyla ve aynalanmış grafiğin yönüyle aynı sıra). Sütun adları kullanıcının etiketleri, **oksuz**. Fark, SMD'nin kendisidir (deney − kontrol), işareti çevrilmez.
 - Fark: SMD, iki ondalık; |SMD| ≥ 0,1 ise ▲ ile ve `--warning` renginde.
 - Değer: kategorik seçenekte ve eksik göstergesinde oran ("%42,0"); sayısal bilgide ortalama ("34,12"). Ekran biçimi Türkçe (binlik nokta, ondalık virgül). **Benim kararım:** bu sayılar da çekirdekte, APA modeliyle aynı yuvarlama işlevleriyle biçimlenir: çekirdek, denge raporunun her satırı için (aynı sırayla) `GrafikDegeri { fark: String, kontrol: String, deney: String }` listesini APA modelleriyle birlikte döndürür; arayüz kendi yuvarlamasını yapmaz.
 - Katlı satırda değer sütunları boş, Fark en büyük |SMD|.

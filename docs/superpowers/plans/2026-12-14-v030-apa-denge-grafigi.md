@@ -168,6 +168,18 @@
 - [ ] **Step 3b:** CI'da Firefox da koştuğundan yerel taban Chromium/WebKit sayısıdır; Firefox sayısı aynı olmalı (`--denetle` CI'da denetler).
 - [ ] **Step 4:** Commit `test, docs: APA tablosu kontrastı, test tabanı, kılavuz ve elle denetim maddesi`.
 
+### Task 7b: Dosya adımında örnek tablo ve örnek dosya (proje sahibi, 14 Aralık 2026)
+
+**Files:** Modify `crates/testdata-gen/src/` (yeni üreteç), `testdata/` (üretilen `equiset-ornek.xlsx` ve üretilen README), `web/src/ekranlar/Dosya.tsx`, `web/src/hatalar.ts`, `web/vite.config.ts` (gerekirse satır içi gömme), `web/e2e/dosya.spec.ts`, `docs/faz2-kapi.md` (elle denetim maddesi).
+
+**Interfaces:**
+- testdata-gen: `pub fn ornek_dosya() -> Vec<u8>` — sabit tohumdan belirlenimci, 55 satırlık uydurma veri (gerçek veri yok); sütunlar Kimlik (K001…), Yaş (sayısal, 3 boş hücre), Cinsiyet (Kadın/Erkek), Öğrenim (Lise/Lisans/Yüksek lisans/Doktora, 2 boş hücre), İl (5 il); ilk satır başlık. `testdata/equiset-ornek.xlsx` olarak yazılır ve üretilen README'de anlatılır; CI'ın yeniden üretim denetimi kapsar.
+- Arayüz: Dosya ekranında, yükleme alanının altında, **yalnızca dosya seçilmeden önce** görünen kart: başlık "Dosyanız şöyle görünmeli"; 5 sütun × 3 satır örnek (Kimlik, Yaş, Cinsiyet, Öğrenim, İl) ve altında "…" satırı; üç kural "İlk satırda başlıklar", "Her satırda bir kişi", "Her sütunda bir bilgi"; "Örnek dosyayı indir" bağlantısı. Dosya HTML'e gömülüdür (ağ yok), indirme adı `equiset-ornek.xlsx`. Örnek tablodaki üç satır, örnek dosyanın ilk üç satırıyla aynıdır.
+- [ ] Step 1: Testler: testdata-gen birim testi (55 veri satırı, beş başlık, boş hücre sayıları, iki çalıştırmada aynı bayt); `dosya.spec.ts`: kart dosya seçilmeden görünür, dosya yüklenince kaybolur; "Örnek dosyayı indir" ile inen dosyanın SHA-256'sı `testdata/equiset-ornek.xlsx` ile aynı; inen dosya yüklendiğinde akış (önerilen ayarlarla) Sonuç'a kadar hatasız tamamlanır.
+- [ ] Step 2–4: FAIL → uygula → `cargo test --workspace --locked`, `cargo run -q --locked -p equiset-testdata-gen` sonrası `git status --porcelain testdata/` boş (commit'ten sonra), `pnpm build` (boyut bütçesi içinde), `pnpm test:unit`, `cd web && timeout 900 npx playwright test dosya.spec.ts --project=chromium --project=webkit` çıkış 0; test tabanı güncellenir.
+- [ ] Step 5: `docs/faz2-kapi.md` elle denetim listesine "**Örnek dosya üç tarayıcıda `file://` altında iniyor mu?**" (bekliyor). Commit `feat: Dosya adımında örnek tablo ve gömülü örnek dosya`.
+- v0.4.0 notu: bu metinler ve `equiset-sample.xlsx` İngilizce desteğe dahildir (`docs/v040-istekler.md`).
+
 ### Task 8: Sürüm 0.3.0
 
 **Files:** Modify `crates/core/Cargo.toml`, `crates/wasm/Cargo.toml`, `crates/testdata-gen/Cargo.toml`, `web/package.json`, `crates/core/src/lib.rs` (`surum_cargo_ile_ayni`), `Cargo.lock`, `testdata/altin/1c-*.json`.

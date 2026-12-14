@@ -359,7 +359,9 @@ Ayrıntılı denge raporundaki grafik kendi başına okunacak biçimde tasarlanm
 
 **Dosya adımındaki örnek kart.** Dosya seçilmeden önce "Dosyanız şöyle görünmeli" başlıklı küçük bir örnek tablo görünür. Kart üç kuralı hatırlatır: ilk satırda başlıklar, her satırda bir kişi, her sütunda bir bilgi. "Örnek dosyayı indir" düğmesi aynı yapıda bir `equiset-ornek.xlsx` dosyası indirir (ağ isteği yapılmaz; dosya sayfanın içindedir). Örnek dosyadaki veriler uydurmadır; aracı denemek için kullanılabilir.
 
-Arayüzdeki adlar: p_a "Denge hassasiyeti" olarak seçilir (Normal = 0,05, Sıkı = 0,01, Çok sıkı = 0,001; Sıkı ön seçili); eksik veri yöntemi "Gruplara al" (eksiklik göstergesi, varsayılan) ya da "Gruplara alma" (eksik satırlar dışarıda kalır); tohum "Başlangıç sayısı"; tabakalama "Her seçeneği gruplara birebir eşit dağıt".
+Denge hassasiyeti: 0,05, 0,01 (varsayılan) ya da 0,001; bu değer çekimin kabul eşiğidir (p_a) ve tablodaki p değerleriyle karıştırılmamalıdır. Değer küçüldükçe gruplar birbirine daha çok benzer, atama daha uzun sürebilir.
+
+Arayüzdeki adlar: p_a "Denge hassasiyeti" olarak seçilir (seçenekler yalnızca sayısal değerle yazılır: 0,05, 0,01, 0,001; 0,01 ön seçili); eksik veri yöntemi "Gruplara al" (eksiklik göstergesi, varsayılan) ya da "Gruplara alma" (eksik satırlar dışarıda kalır); tohum "Başlangıç sayısı"; tabakalama "Her seçeneği gruplara birebir eşit dağıt".
 
 **Analiz modu** — Faz 1'de doldurulacak.
 

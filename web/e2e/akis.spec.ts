@@ -57,10 +57,10 @@ async function excelIndir(page: Page, info: TestInfo, ad: string, sure = 30_000)
   return { ad: d.suggestedFilename(), ozet: sha256(yol), yol };
 }
 
-/** Gelişmiş'te "Çok sıkı" hassasiyet ve verilen başlangıç sayısı. */
+/** Gelişmiş'te 0,001 hassasiyet ve verilen başlangıç sayısı. */
 async function gelismisAyarla(page: Page, tohum: string) {
   await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Çok sıkı' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,001', exact: true }).click();
   await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(tohum);
 }
 
@@ -137,7 +137,7 @@ test('çekim aşamasında iptal ≤ 500 ms (sayfa içi); aynı ayarlarla yeniden
   // (IPTAL_CEKIM) kabul edilir: iptal, Worker/WASM durumunda iz bırakmaz.
   await page.locator('summary', { hasText: 'Gelişmiş' }).click();
   await expect(
-    page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Çok sıkı' }),
+    page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,001', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('textbox', { name: 'Başlangıç sayısı' })).toHaveValue(tohum);
   const teknik = page.getByTestId('teknik-ozet');

@@ -164,7 +164,7 @@ test('Oluşturuluyor: İptal ve tarayıcı geri Gruplar\'a döner, iş durur; so
   expect(yol && tohum, 'globalSetup iptal girdisini üretmeli').toBeTruthy();
   await gruplaraGec(page, yol!, false, 120_000);
   await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Çok sıkı' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,001', exact: true }).click();
   await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(tohum!);
 
   // 1) Kurulum aşamasında İptal düğmesi.
@@ -193,9 +193,9 @@ test('Oluşturuluyor: İptal ve tarayıcı geri Gruplar\'a döner, iş durur; so
   await page.goForward();
   await expect(page).toHaveURL(/#adim-3$/);
 
-  // 3) İş durdu: "Normal" hassasiyetle yeni atama tamamlanır.
+  // 3) İş durdu: 0,05 hassasiyetle yeni atama tamamlanır.
   await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Normal' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,05', exact: true }).click();
   await olustur(page);
 });
 
@@ -275,7 +275,7 @@ test('Love grafiği: eksen etiketleri 390 ve 1280 px genişlikte çakışmaz, me
  * olduğunda tek sayıdaki "Evet" iki gruba eşit bölünemez: en dengeli bölünme 3 / 2'dir
  * (%30 / %20), bu da başlangıç sayısından ve hassasiyetten bağımsız olarak Sigara'da
  * |SMD| ≥ 0,1 verir. Sayı sütunları kabul eşiğini genişletir (tek bilgiyle eşik, 3 / 2
- * bölünmenin bile altında kalır ve atama hiç kabul edilmez). "Normal" hassasiyet aramayı kısa
+ * bölünmenin bile altında kalır ve atama hiç kabul edilmez). 0,05 hassasiyet aramayı kısa
  * tutar. Başlangıç sayısı sabittir: hangi grubun fazla aldığı her çalışmada aynıdır.
  */
 function kucukFarkDosyasi(ad = 'kucuk-fark.xlsx') {
@@ -291,10 +291,10 @@ function kucukFarkDosyasi(ad = 'kucuk-fark.xlsx') {
 
 const KUCUK_FARK_TOHUMU = '20261211';
 
-/** Gruplar'da "Normal" hassasiyet ve sabit başlangıç sayısı. */
+/** Gruplar'da 0,05 hassasiyet ve sabit başlangıç sayısı. */
 async function normalVeSabitTohum(page: Page) {
   await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Normal' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,05', exact: true }).click();
   await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(KUCUK_FARK_TOHUMU);
 }
 

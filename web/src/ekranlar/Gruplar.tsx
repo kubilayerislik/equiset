@@ -20,9 +20,10 @@ import { ISTEMCI_HATA_KODLARI, type WasmIstemciHatasi } from '../wasm-client';
 const SAYIM_GECIKMESI_MS = 150;
 
 const HASSASIYETLER: { deger: AcceptanceProb; ad: string; aciklama: string }[] = [
-  { deger: '0.05', ad: 'Normal', aciklama: 'Hızlı. Gruplar çoğu durumda yeterince benzer olur.' },
-  { deger: '0.01', ad: 'Sıkı', aciklama: 'Önerilen. Gruplar daha benzer olur; birkaç saniye sürebilir.' },
-  { deger: '0.001', ad: 'Çok sıkı', aciklama: 'Gruplar en benzer hâle gelir; büyük listelerde uzun sürebilir.' },
+  // Seçenek adı yalnızca sayısal değer, ondalık virgüllü (proje sahibi, 14 Aralık 2026).
+  { deger: '0.05', ad: '0,05', aciklama: 'Hızlı. Gruplar çoğu durumda yeterince benzer olur.' },
+  { deger: '0.01', ad: '0,01', aciklama: 'Önerilen. Gruplar daha benzer olur; birkaç saniye sürebilir.' },
+  { deger: '0.001', ad: '0,001', aciklama: 'Gruplar en benzer hâle gelir; büyük listelerde uzun sürebilir.' },
 ];
 
 const EKSIK_YONTEMLERI: { deger: MissingMethod; ad: string; aciklama: string }[] = [

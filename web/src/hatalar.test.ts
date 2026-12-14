@@ -188,6 +188,13 @@ test('ONDALIK_AYIRICI_BELIRSIZ sütun adını gösterir; biçim tutmazsa genel m
   assert.equal(hataGosterimi('ONDALIK_AYIRICI_BELIRSIZ', 'x').metin, HATA_METINLERI.ONDALIK_AYIRICI_BELIRSIZ);
 });
 
+test('denge hassasiyeti önerisi seçeneğin sayısal adıyla (“0,05”) yazılır (proje sahibi)', () => {
+  for (const kod of ['AZAMI_CEKIM_ASILDI', 'KABUL_YOK'] as const) {
+    assert.ok(HATA_METINLERI[kod].includes('Denge hassasiyetini “0,05”'), kod);
+    assert.ok(!HATA_METINLERI[kod].includes('Normal'), kod);
+  }
+});
+
 test('grup sayıları cümleye çevrilince teknik null; AZAMI_CEKIM_ASILDI ayrıntısı hiç gösterilmez', () => {
   assert.equal(hataGosterimi('GRUP_COK_KUCUK', 'n_t: 1, n_c: 5').teknik, null);
   assert.equal(hataGosterimi('GRUP_BUYUKLUGU_ASIMI', 'n_t: 30, n_c: 25, n: 50').teknik, null);

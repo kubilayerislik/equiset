@@ -54,7 +54,7 @@ async function sonucaGit(
   await gruplar(page);
   const gelismis = page.locator('details', { has: page.locator('summary', { hasText: 'Gelişmiş' }) });
   if ((await gelismis.getAttribute('open')) === null) await gelismis.locator('summary').click();
-  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Normal' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,05', exact: true }).click();
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

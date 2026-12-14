@@ -28,8 +28,8 @@ export const HATA_METINLERI: Record<HataKodu | WebKodu, string> = {
   BIRDEN_FAZLA_KIMLIK: 'Birden fazla sütun kimlik olarak seçilmiş. Yalnızca bir sütunu kimlik olarak bırakın.',
   GRUP_BUYUKLUGU_ASIMI: 'İki grubun toplamı gruplara alınabilecek kişi sayısını aşıyor. Grup büyüklüklerini azaltın.',
   GRUP_COK_KUCUK: 'Her grupta en az 2 kişi olmalı. Grup büyüklüklerini artırın.',
-  AZAMI_CEKIM_ASILDI: `${DENGE_BULUNAMADI} Denge hassasiyetini “Normal” yapın ya da dengelenecek bilgi sayısını azaltın.`,
-  KABUL_YOK: `${DENGE_BULUNAMADI} Denge hassasiyetini “Normal” yapıp yeniden deneyin.`,
+  AZAMI_CEKIM_ASILDI: `${DENGE_BULUNAMADI} Denge hassasiyetini “0,05” yapın ya da dengelenecek bilgi sayısını azaltın.`,
+  KABUL_YOK: `${DENGE_BULUNAMADI} Denge hassasiyetini “0,05” yapıp yeniden deneyin.`,
   GECERSIZ_YAPILANDIRMA: 'Ayarlardan biri geçersiz. Başlangıç sayısını ve diğer ayarları denetleyin.',
   ONDALIK_AYIRICI_CELISKI:
     'Bir sütunda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.',

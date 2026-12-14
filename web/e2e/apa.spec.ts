@@ -61,7 +61,7 @@ test('APA tablosu: varsayılan Türkçe virgül; English ve Türkçe nokta biçi
   const pVirgul = await sutun(page, 4);
   expect(pVirgul.length).toBeGreaterThan(0);
   // p ve SMD üç ondalık (proje sahibinin kararı, 14 Aralık 2026).
-  for (const p of pVirgul) expect(p).toMatch(/^(< ,001|> ,999|,\d{3}|—)$/);
+  for (const p of pVirgul) expect(p).toMatch(/^(< ,001|1,000|,\d{3}|—)$/);
   const smdVirgul = await sutun(page, 5);
   for (const s of smdVirgul) expect(s).toMatch(/^(−?\d+,\d{3}|—)$/);
   // Ayrıntılı tablo çekirdeğin metinlerini yazar: p ve SMD APA tablosundakilerle aynı.
@@ -77,12 +77,12 @@ test('APA tablosu: varsayılan Türkçe virgül; English ve Türkçe nokta biçi
   await expect(tablo.locator('thead')).toContainText('Variable');
   await expect(tablo).toContainText('Table 1');
   const pEn = await sutun(page, 4);
-  for (const p of pEn) expect(p).toMatch(/^(< \.001|> \.999|\.\d{3}|—)$/);
+  for (const p of pEn) expect(p).toMatch(/^(< \.001|1\.000|\.\d{3}|—)$/);
   for (const s of await sutun(page, 5)) expect(s).toMatch(/^(−?\d+\.\d{3}|—)$/);
 
   await dil(page, 'Türkçe, nokta').click();
   await expect(tablo.locator('thead')).toContainText('Değişken');
-  for (const p of await sutun(page, 4)) expect(p).toMatch(/^(< \.001|> \.999|\.\d{3}|—)$/);
+  for (const p of await sutun(page, 4)) expect(p).toMatch(/^(< \.001|1\.000|\.\d{3}|—)$/);
   for (const s of await sutun(page, 5)) expect(s).toMatch(/^(−?\d+\.\d{3}|—)$/);
 
   // Seçim oturum içinde kalır: rapor kapatılıp açılınca da "Türkçe, nokta".

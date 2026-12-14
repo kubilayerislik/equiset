@@ -490,7 +490,7 @@ fn en_bicimi() {
             p_sayisi += 1;
             // Proje sahibinin kararı (14 Aralık 2026): her zaman üç ondalık.
             assert!(
-                p == "—" || (p.starts_with('.') && p.len() == 4) || p == "< .001" || p == "> .999",
+                p == "—" || (p.starts_with('.') && p.len() == 4) || p == "< .001" || p == "1.000",
                 "{p}"
             );
         }

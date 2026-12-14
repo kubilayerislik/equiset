@@ -99,7 +99,7 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   const yasSatiri = page.getByTestId('rapor-tablosu').locator('tbody tr').filter({ has: page.locator('td:first-child', { hasText: /^Yaş$/ }) });
   await expect(yasSatiri.locator('td').nth(2)).toHaveText(/^\d+,\d{2} \(\d+,\d{2}\)$/);
   await expect(yasSatiri.locator('td').nth(4)).toHaveText(/^(▲ )?−?\d,\d{3}$/);
-  await expect(yasSatiri.locator('td').nth(5)).toHaveText(/^(< ,001|> ,999|,\d{3})$/);
+  await expect(yasSatiri.locator('td').nth(5)).toHaveText(/^(< ,001|1,000|,\d{3})$/);
   await expect(page.getByTestId('p-notu')).toHaveText(P_NOTU);
   await expect(page.getByTestId('teknik-ozet')).toContainText('başlangıç sayısı');
   await expect(page.getByTestId('rapor-tablosu').locator('tbody tr').first()).toBeVisible();

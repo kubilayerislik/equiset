@@ -64,8 +64,8 @@ Tablonun biçimlenmiş hâlini çekirdek üretir: her hücrenin metni, metnin it
 ### 5.2 Yuvarlama ve yazım (proje sahibinin kararı; birim testleriyle sabitlenir)
 
 - *p* (proje sahibi, 14 Aralık 2026; önceki "iki ondalık, gerekirse üç" kuralının yerine): her zaman üç ondalık; .001'in altında "< .001". Baştaki sıfır yazılmaz. ".000" hiçbir zaman görünmez. *p* tanımsızsa "—".
-  - Üç ondalıkta 1.000'a yuvarlanan *p* "> .999" yazılır (Türkçe virgüllüde "> ,999").
-  - Örnekler (English): 0,0493 → ".049"; 0,7349 → ".735"; 0,0012 → ".001"; 0,0499 → ".050"; 0,00049 → "< .001"; 0,9994 → ".999"; 0,9995 → "> .999". Türkçe virgüllü: ",049", "< ,001", "> ,999". Türkçe noktalı English yazımıyla aynı.
+  - Üç ondalıkta 1'e yuvarlanan *p* "1.000" yazılır (Türkçe virgüllüde "1,000"; proje sahibi, 14 Aralık 2026; "> .999" kullanılmaz).
+  - Örnekler (English): 0,0493 → ".049"; 0,7349 → ".735"; 0,0012 → ".001"; 0,0499 → ".050"; 0,00049 → "< .001"; 0,9994 → ".999"; 0,9996 → "1.000"; 1 → "1.000". Türkçe virgüllü: ",049", "< ,001", "1,000". Türkçe noktalı English yazımıyla aynı.
 - SMD (proje sahibi, 14 Aralık 2026): üç ondalık; APA tablosunun SMD sütununda (üç biçimde), grafiğin Fark sütununda ve Sonuç ekranının ayrıntılı tablosunda. Sıfıra yuvarlanan değer eksisiz "0,000".
 - Test istatistikleri (*t*, χ²): iki ondalık. Negatif değerlerde U+2212 eksi işareti.
 - Welch *t*'nin df'si iki ondalık (ör. *t*(597,32)); χ²'nin df'si tam sayı; *N* tam sayı.

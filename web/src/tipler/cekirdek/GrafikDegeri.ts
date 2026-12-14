@@ -20,7 +20,7 @@ kontrol: string,
 deney: string, 
 /**
  * Ayrıntılı tablonun *p* hücresi (APA tablosuyla aynı yazım: ",049",
- * "< ,001", "> ,999"); testsiz satırda ya da *p* tanımsızsa "—".
+ * "< ,001", "1,000"); testsiz satırda ya da *p* tanımsızsa "—".
  */
 p: string, 
 /**

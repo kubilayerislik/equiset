@@ -16,7 +16,7 @@
 - `AllocationConfig` ve Parametreler sayfası değişmez; yeni yapılandırma alanı yok. Dil seçimi yalnızca ekranı ve kopyalamayı etkiler.
 - Mevcut Atama, Denge raporu ve Parametreler dökümleri değişmez. Değişirse dur, değişiklikleri geri al, BLOCKED bildir (proje sahibi karar verir).
 - Yeni sayfalar: "APA Tablo" (Türkçe, ondalık virgül) ve "APA Table" (İngilizce, ondalık nokta); sıra: Atama, Denge raporu, Parametreler, APA Tablo, APA Table.
-- *p* (proje sahibi, 14 Aralık 2026): her zaman üç ondalık (".049", ".735"); .001'in altında "< .001"; üç ondalıkta 1.000 olacaksa "> .999" (Türkçe virgüllü ",049", "< ,001", "> ,999"); baştaki sıfır yok; ".000" asla; tanımsızsa "—".
+- *p* (proje sahibi, 14 Aralık 2026): her zaman üç ondalık (".049", ".735"); .001'in altında "< .001"; üç ondalıkta 1'e yuvarlanırsa "1.000" (Türkçe virgüllü ",049", "< ,001", "1,000"); 1'in altında baştaki sıfır yok; ".000" asla; tanımsızsa "—".
 - SMD (proje sahibi, 14 Aralık 2026): üç ondalık (APA tablosu, grafiğin Fark sütunu, Sonuç ekranının ayrıntılı tablosu; sonuncusu sayıları çekirdeğin `GrafikDegeri` metinlerinden yazar).
 - *t*, χ²: iki ondalık; Welch df iki ondalık; χ² df ve *N* tam sayı; *M*, *SD* iki ondalık; yüzde bir ondalık; eksi işareti U+2212.
 - Yarım değerler sıfırdan uzağa, sayının **en kısa ondalık gösterimi** üzerinden: 2,675 → 2,68; 0,125 → 0,13; −0,125 → −0,13.
@@ -64,7 +64,7 @@
 - [ ] **Step 1: Testleri yaz** (`bicim.rs` içinde `#[cfg(test)]`):
   - `yuvarla_metin(2.675, 2) == "2.68"`, `(0.125, 2) == "0.13"`, `(-0.125, 2) == "-0.13"`, `(9.995, 2) == "10.00"`, `(-0.004, 2) == "0.00"`, `(1e-7, 2) == "0.00"`, `(1234567.891, 2) == "1234567.89"`.
   - `sayi(Some(1234567.891), 2, TrVirgul) == "1.234.567,89"`, `TrNokta == "1,234,567.89"`, `En == "1,234,567.89"`; `sayi(Some(1234.5), 2, TrVirgul) == "1.234,50"`; `sayi(Some(-0.005), 2, TrVirgul) == "−0,01"`; `sayi(Some(-0.004), 2, En) == "0.00"`; `sayi(None, 2, En) == "—"`; `sayi(Some(f64::NAN), 2, En) == "—"`.
-  - `p_degeri`: `0.7349 → ".73"`, `0.0049 → ".005"`, `0.0012 → ".001"`, `0.00099 → "< .001"`, `0.995 → "> .99"`, `0.999 → "> .99"`, `0.994 → ".99"`, `0.05 → ".05"`, `0.0499 → ".05"`, `0.001 → ".001"`, `1.0 → "> .99"`, `None → "—"`; TrVirgul: `0.7349 → ",73"`, `0.00099 → "< ,001"`, `0.995 → "> ,99"`; TrNokta aynı English yazımı; hiçbir girdide çıktı ".000", ",000", "1.00" ya da "0." içermez (0..=1 aralığında 10.000 eşit aralıklı değerle döngü testi).
+  - `p_degeri` (proje sahibi, 14 Aralık 2026; üç ondalık): `0.7349 → ".735"`, `0.0493 → ".049"`, `0.0012 → ".001"`, `0.00049 → "< .001"`, `0.0499 → ".050"`, `0.9994 → ".999"`, `0.9996 → "1.000"`, `1.0 → "1.000"`, `None → "—"`; TrVirgul: `0.0493 → ",049"`, `0.00049 → "< ,001"`, `0.9996 → "1,000"`; TrNokta aynı English yazımı; 0..=1 aralığında 10.001 değerlik döngü testi: çıktı hiçbir zaman ".000", ",000" ya da baştaki "0." içermez; "1.000"/"1,000" yalnızca ≥ 0,9995 için.
   - `yuzde(Some(0.4200), TrVirgul) == "42,0"`, `yuzde(Some(1.0/3.0), En) == "33.3"`.
 - [ ] **Step 2:** `set -o pipefail; cargo test -p equiset-core --locked apa::bicim; echo "exit=$?"` → FAIL (tanımsız).
 - [ ] **Step 3:** Uygula.

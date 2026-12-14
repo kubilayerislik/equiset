@@ -60,7 +60,7 @@ pub struct GrafikDegeri {
     /// Deney grubunun oranı ya da ortalaması.
     pub deney: String,
     /// Ayrıntılı tablonun *p* hücresi (APA tablosuyla aynı yazım: ",049",
-    /// "< ,001", "> ,999"); testsiz satırda ya da *p* tanımsızsa "—".
+    /// "< ,001", "1,000"); testsiz satırda ya da *p* tanımsızsa "—".
     pub p: String,
     /// Ayrıntılı tablonun deney hücresi: sayısalda "34,12 (5,01)", oranda
     /// "%42,0"; tanımsızsa "—".

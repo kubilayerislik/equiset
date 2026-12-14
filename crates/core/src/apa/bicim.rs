@@ -34,6 +34,12 @@ fn bir_artir(rakamlar: &mut Vec<u8>) {
 /// yuvarlar. Ayırıcısız, "." ondalıklı, "-" eksili; sıfıra yuvarlanan negatif
 /// sayı eksisiz yazılır. Sonlu olmayan girdi için boş metin döner.
 pub fn yuvarla_metin(x: f64, basamak: u32) -> String {
+    yuvarla_kaydirmali(x, 0, basamak)
+}
+
+/// `yuvarla_metin`, ama önce ondalık noktayı en kısa gösterim metni üzerinde
+/// `kaydir` hane sağa kaydırır (kayan nokta çarpımı yapılmaz).
+fn yuvarla_kaydirmali(x: f64, kaydir: usize, basamak: u32) -> String {
     if !x.is_finite() {
         return String::new();
     }
@@ -42,8 +48,19 @@ pub fn yuvarla_metin(x: f64, basamak: u32) -> String {
     // gösterimini verir.
     let tam = format!("{}", x.abs());
     let (tam_kisim, kesir) = tam.split_once('.').unwrap_or((tam.as_str(), ""));
+    let mut tam_kisim = tam_kisim.to_string();
+    let mut kesir = kesir.to_string();
+    for _ in 0..kaydir {
+        let r = if kesir.is_empty() {
+            '0'
+        } else {
+            kesir.remove(0)
+        };
+        tam_kisim.push(r);
+    }
+    let tam_kisim = tam_kisim.trim_start_matches('0');
+    let tam_kisim = if tam_kisim.is_empty() { "0" } else { tam_kisim };
     let mut rakamlar: Vec<u8> = tam_kisim.bytes().collect();
-    let tam_uzunluk = rakamlar.len();
     let kesir = kesir.as_bytes();
     for i in 0..basamak {
         rakamlar.push(kesir.get(i).copied().unwrap_or(b'0'));
@@ -52,7 +69,6 @@ pub fn yuvarla_metin(x: f64, basamak: u32) -> String {
         bir_artir(&mut rakamlar);
     }
     let yeni_tam = rakamlar.len() - basamak;
-    debug_assert!(yeni_tam >= tam_uzunluk);
     let sifir = rakamlar.iter().all(|&r| r == b'0');
     let mut metin = String::new();
     if x < 0.0 && !sifir {
@@ -80,10 +96,14 @@ pub fn sayi(x: Option<f64>, basamak: u32, bicim: ApaBicimi) -> String {
     let Some(x) = x.filter(|v| v.is_finite()) else {
         return TANIMSIZ.to_string();
     };
-    let metin = yuvarla_metin(x, basamak);
+    sayi_metninden(&yuvarla_metin(x, basamak), bicim)
+}
+
+/// "-" eksili, "." ondalıklı yuvarlanmış metni biçime göre yazar.
+fn sayi_metninden(metin: &str, bicim: ApaBicimi) -> String {
     let (eksi, govde) = match metin.strip_prefix('-') {
         Some(g) => (true, g),
-        None => (false, metin.as_str()),
+        None => (false, metin),
     };
     let (tam, kesir) = match govde.split_once('.') {
         Some((t, k)) => (t, Some(k)),
@@ -134,7 +154,10 @@ pub fn p_degeri(p: Option<f64>, bicim: ApaBicimi) -> String {
 
 /// Oran × 100, bir ondalıkla.
 pub fn yuzde(oran: Option<f64>, bicim: ApaBicimi) -> String {
-    sayi(oran.map(|o| o * 100.0), 1, bicim)
+    let Some(o) = oran.filter(|v| v.is_finite()) else {
+        return TANIMSIZ.to_string();
+    };
+    sayi_metninden(&yuvarla_kaydirmali(o, 2, 1), bicim)
 }
 
 #[cfg(test)]
@@ -205,6 +228,39 @@ mod tests {
             }
             assert!(!s.is_empty());
         }
+    }
+
+    #[test]
+    fn yuzde_kayan_nokta_carpimi_olmadan() {
+        assert_eq!(yuzde(Some(0.0045), En), "0.5");
+        assert_eq!(yuzde(Some(0.0185), En), "1.9");
+        assert_eq!(yuzde(Some(0.0515), TrVirgul), "5,2");
+        assert_eq!(yuzde(Some(0.0295), En), "3.0");
+        for k in 0..=10_000_u32 {
+            let oran = f64::from(k) / 10_000.0;
+            let onda_bir = (k + 5) / 10;
+            let beklenen = format!("{}.{}", onda_bir / 10, onda_bir % 10);
+            assert_eq!(yuzde(Some(oran), En), beklenen, "oran = {oran}");
+        }
+    }
+
+    #[test]
+    fn p_sinirlari() {
+        assert_eq!(p_degeri(Some(0.0095), En), ".01");
+        assert_eq!(p_degeri(Some(0.00095), En), "< .001");
+        assert_eq!(p_degeri(Some(0.0009999), En), "< .001");
+        assert_eq!(p_degeri(Some(0.9949), En), ".99");
+        assert_eq!(p_degeri(Some(0.0095), TrVirgul), ",01");
+        assert_eq!(p_degeri(Some(0.9949), TrVirgul), ",99");
+        assert_eq!(p_degeri(Some(0.0009999), TrVirgul), "< ,001");
+    }
+
+    #[test]
+    fn uc_degerler() {
+        assert_eq!(yuvarla_metin(5e-324, 2), "0.00");
+        let s = yuvarla_metin(f64::MAX, 2);
+        assert!(s.ends_with(".00"), "{s}");
+        assert_eq!(s.len(), 309 + 3);
     }
 
     #[test]

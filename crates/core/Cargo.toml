@@ -26,6 +26,9 @@ equiset-core = { path = ".", features = ["test-helpers"] }
 equiset-testdata-gen = { path = "../testdata-gen" }
 proptest.workspace = true
 statrs.workspace = true
+# Yalnızca testler: sonuç xlsx'inin XML parçalarını (italik, kenarlık) okumak için.
+# Sürüm ve özellik, rust_xlsxwriter/calamine'ın Cargo.lock'ta çözdüğüyle aynı.
+zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 
 # Örneğin testleri `cargo test --workspace` ile de koşsun (tarayıcı = yerel bayt eşitliği aracı).
 [[example]]

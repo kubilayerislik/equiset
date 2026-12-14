@@ -1,5 +1,249 @@
 {
   "sayfalar": {
+    "APA Table": [
+      [
+        "s:Table 1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Baseline Characteristics of the Deney and Kontrol Groups",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Deney",
+        "s:Kontrol",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Variable",
+        "s:(n = 50)",
+        "s:(n = 50)",
+        "s:Test",
+        "s:p",
+        "s:SMD"
+      ],
+      [
+        "s:Yaş, M (SD)",
+        "s:41.74 (14.84)",
+        "s:41.06 (12.89)",
+        "s:t(96.13) = 0.24",
+        "s:.81",
+        "s:0.05"
+      ],
+      [
+        "s:Puan, M (SD)",
+        "s:48.53 (28.30)",
+        "s:50.69 (29.83)",
+        "s:t(97.73) = −0.37",
+        "s:.71",
+        "s:−0.07"
+      ],
+      [
+        "s:Gelir, M (SD)",
+        "s:63,597.04 (27,439.49)",
+        "s:63,443.00 (24,071.82)",
+        "s:t(96.37) = 0.03",
+        "s:.98",
+        "s:0.01"
+      ],
+      [
+        "s:İla",
+        "e:",
+        "e:",
+        "s:χ²(3), permutation",
+        "s:> .99",
+        "e:"
+      ],
+      [
+        "s:Ankara, n (%)",
+        "s:20 (40.0)",
+        "s:20 (40.0)",
+        "e:",
+        "e:",
+        "s:0.00"
+      ],
+      [
+        "s:İstanbul, n (%)",
+        "s:18 (36.0)",
+        "s:17 (34.0)",
+        "e:",
+        "e:",
+        "s:0.04"
+      ],
+      [
+        "s:İzmir, n (%)",
+        "s:10 (20.0)",
+        "s:10 (20.0)",
+        "e:",
+        "e:",
+        "s:0.00"
+      ],
+      [
+        "s:Bursa, n (%)",
+        "s:2 (4.0)",
+        "s:3 (6.0)",
+        "e:",
+        "e:",
+        "s:−0.09"
+      ],
+      [
+        "s:Trabzon, n (%)",
+        "s:0 (0.0)",
+        "s:0 (0.0)",
+        "e:",
+        "e:",
+        "s:—"
+      ],
+      [
+        "s:Note. SMD = standardized mean difference (Deney − Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. For larger tables, p values were computed with 10,000 permutations. Because groups were formed by rerandomization, p values are descriptive; balance should be judged by SMD. 500 unassigned participants are not included in the table.",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:a Each category of this variable was distributed equally between the groups.",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ]
+    ],
+    "APA Tablo": [
+      [
+        "s:Tablo 1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Deney ve Kontrol Gruplarının Başlangıç Özellikleri",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Deney",
+        "s:Kontrol",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Değişken",
+        "s:(n = 50)",
+        "s:(n = 50)",
+        "s:Test",
+        "s:p",
+        "s:SMD"
+      ],
+      [
+        "s:Yaş, M (SD)",
+        "s:41,74 (14,84)",
+        "s:41,06 (12,89)",
+        "s:t(96,13) = 0,24",
+        "s:,81",
+        "s:0,05"
+      ],
+      [
+        "s:Puan, M (SD)",
+        "s:48,53 (28,30)",
+        "s:50,69 (29,83)",
+        "s:t(97,73) = −0,37",
+        "s:,71",
+        "s:−0,07"
+      ],
+      [
+        "s:Gelir, M (SD)",
+        "s:63.597,04 (27.439,49)",
+        "s:63.443,00 (24.071,82)",
+        "s:t(96,37) = 0,03",
+        "s:,98",
+        "s:0,01"
+      ],
+      [
+        "s:İla",
+        "e:",
+        "e:",
+        "s:χ²(3), permütasyon",
+        "s:> ,99",
+        "e:"
+      ],
+      [
+        "s:Ankara, n (%)",
+        "s:20 (40,0)",
+        "s:20 (40,0)",
+        "e:",
+        "e:",
+        "s:0,00"
+      ],
+      [
+        "s:İstanbul, n (%)",
+        "s:18 (36,0)",
+        "s:17 (34,0)",
+        "e:",
+        "e:",
+        "s:0,04"
+      ],
+      [
+        "s:İzmir, n (%)",
+        "s:10 (20,0)",
+        "s:10 (20,0)",
+        "e:",
+        "e:",
+        "s:0,00"
+      ],
+      [
+        "s:Bursa, n (%)",
+        "s:2 (4,0)",
+        "s:3 (6,0)",
+        "e:",
+        "e:",
+        "s:−0,09"
+      ],
+      [
+        "s:Trabzon, n (%)",
+        "s:0 (0,0)",
+        "s:0 (0,0)",
+        "e:",
+        "e:",
+        "s:—"
+      ],
+      [
+        "s:Not. SMD = standartlaştırılmış ortalama farkı (Deney − Kontrol). SMD > 0: Deney grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Büyük tablolarda p değeri 10.000 permütasyonla hesaplanmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğundan p değerleri betimleyicidir; denge için SMD'ye bakılmalıdır. Gruplara alınmayan 500 kişi tabloya dahil değildir.",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:a Bu değişkenin her seçeneği gruplara birebir eşit dağıtılmıştır.",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ]
+    ],
     "Atama": "943fee4cb432206103a9987d42d0dfe503b752a38c67405c6209910b51c7e8c2",
     "Denge raporu": [
       [
@@ -785,5 +1029,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "0d4475d23604df35e8286f8c92c8d3425798151b3a66e998bcc6c4934b9d389c"
+  "xlsx_sha256": "dae645359de012a7807a1cbf6c36340d6a204f6b941f67d801c8e2cb5b41adfc"
 }

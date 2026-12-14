@@ -217,6 +217,7 @@ dependencies = [
  "statrs",
  "thiserror",
  "ts-rs",
+ "zip",
 ]
 
 [[package]]

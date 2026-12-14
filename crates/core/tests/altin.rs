@@ -2,8 +2,8 @@
 //!
 //! Her senaryo `testdata/altin/1c-<ad>.json` ile karşılaştırılır:
 //! `{ "xlsx_sha256": <xlsx baytlarının SHA-256'sı>, "sayfalar": { ... } }`.
-//! `sayfalar`: "Atama" için sayfa dökümünün SHA-256'sı, "Denge raporu" ve "Parametreler"
-//! için satır satır hücre dizgeleri.
+//! `sayfalar`: "Atama" için sayfa dökümünün SHA-256'sı, "Denge raporu", "Parametreler",
+//! "APA Tablo" ve "APA Table" için satır satır hücre dizgeleri.
 //!
 //! Hücre dökümü (calamine ile okunur, her hücre `tur:deger`):
 //! `e:` boş, `s:<metin>` metin, `f:<sayı>` kayan (Rust en kısa gidiş-dönüş biçimi),
@@ -16,7 +16,9 @@
 
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
-use equiset_core::io::sonuc::{SAYFA_ATAMA, SAYFA_DENGE, SAYFA_PARAMETRELER, sonuc_yaz};
+use equiset_core::io::sonuc::{
+    SAYFA_APA_EN, SAYFA_APA_TR, SAYFA_ATAMA, SAYFA_DENGE, SAYFA_PARAMETRELER, sonuc_yaz,
+};
 use equiset_core::{
     AcceptanceProb, AllocationConfig, Allocator, ColumnSpec, MissingMethod, OndalikAyirici, Role,
     parse_sheet,
@@ -155,6 +157,8 @@ fn uret(s: &Senaryo) -> Value {
         SAYFA_PARAMETRELER.into(),
         json!(dokum(&xlsx, SAYFA_PARAMETRELER)),
     );
+    sayfalar.insert(SAYFA_APA_TR.into(), json!(dokum(&xlsx, SAYFA_APA_TR)));
+    sayfalar.insert(SAYFA_APA_EN.into(), json!(dokum(&xlsx, SAYFA_APA_EN)));
     json!({ "xlsx_sha256": sha(&xlsx), "sayfalar": Value::Object(sayfalar) })
 }
 
@@ -195,7 +199,13 @@ fn dogrula(s: &Senaryo, gomulu: &str) {
         "{}: altın dosya boş; EQUISET_ALTIN_GUNCELLE=1 ile üretin",
         s.ad
     );
-    for sayfa in [SAYFA_ATAMA, SAYFA_DENGE, SAYFA_PARAMETRELER] {
+    for sayfa in [
+        SAYFA_ATAMA,
+        SAYFA_DENGE,
+        SAYFA_PARAMETRELER,
+        SAYFA_APA_TR,
+        SAYFA_APA_EN,
+    ] {
         assert_eq!(
             yeni["sayfalar"][sayfa], beklenen["sayfalar"][sayfa],
             "{}: '{}' sayfasının anlamsal dökümü altından farklı (bu bir hatadır)",

@@ -6,7 +6,7 @@
 - `1c-<senaryo>.json`: sonuç çalışma kitabı. `altin` testi. Senaryolar: `ornek_kucuk`,
   `eksik_veri_ortalama`, `eksik_veri_disarida`, `tabakali_600`, `cokme`.
   Biçim: `xlsx_sha256` (xlsx baytları) ve `sayfalar` (Atama için sayfa dökümünün SHA-256'sı;
-  Denge raporu ve Parametreler için hücre dökümü, `tur:deger`; ayrıntı `crates/core/tests/altin.rs`).
+  Denge raporu, Parametreler, APA Tablo ve APA Table için hücre dökümü, `tur:deger`; ayrıntı `crates/core/tests/altin.rs`).
 
 Aynı altın dosya yerelde ve `wasm32-wasip1` altında doğrulanır (CI `wasm-esitlik` işi): yerel = wasm32 bayt eşitliği.
 

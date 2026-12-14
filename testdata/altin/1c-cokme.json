@@ -1,5 +1,153 @@
 {
   "sayfalar": {
+    "APA Table": [
+      [
+        "s:Table 1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Baseline Characteristics of the Deney and Kontrol Groups",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Deney",
+        "s:Kontrol",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Variable",
+        "s:(n = 5)",
+        "s:(n = 5)",
+        "s:Test",
+        "s:p",
+        "s:SMD"
+      ],
+      [
+        "s:Skor, M (SD)",
+        "s:8.50 (6.45)",
+        "s:8.20 (4.67)",
+        "s:t(7.29) = 0.08",
+        "s:.94",
+        "s:0.05"
+      ],
+      [
+        "s:Grup",
+        "e:",
+        "e:",
+        "s:—",
+        "s:—",
+        "e:"
+      ],
+      [
+        "s:A, n (%)",
+        "s:5 (100.0)",
+        "s:5 (100.0)",
+        "e:",
+        "e:",
+        "s:—"
+      ],
+      [
+        "s:B, n (%)",
+        "s:0 (0.0)",
+        "s:0 (0.0)",
+        "e:",
+        "e:",
+        "s:—"
+      ],
+      [
+        "s:Note. SMD = standardized mean difference (Deney − Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. Because groups were formed by rerandomization, p values are descriptive; balance should be judged by SMD. Exact equal allocation was not possible. 20 unassigned participants are not included in the table.",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ]
+    ],
+    "APA Tablo": [
+      [
+        "s:Tablo 1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Deney ve Kontrol Gruplarının Başlangıç Özellikleri",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Deney",
+        "s:Kontrol",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Değişken",
+        "s:(n = 5)",
+        "s:(n = 5)",
+        "s:Test",
+        "s:p",
+        "s:SMD"
+      ],
+      [
+        "s:Skor, M (SD)",
+        "s:8,50 (6,45)",
+        "s:8,20 (4,67)",
+        "s:t(7,29) = 0,08",
+        "s:,94",
+        "s:0,05"
+      ],
+      [
+        "s:Grup",
+        "e:",
+        "e:",
+        "s:—",
+        "s:—",
+        "e:"
+      ],
+      [
+        "s:A, n (%)",
+        "s:5 (100,0)",
+        "s:5 (100,0)",
+        "e:",
+        "e:",
+        "s:—"
+      ],
+      [
+        "s:B, n (%)",
+        "s:0 (0,0)",
+        "s:0 (0,0)",
+        "e:",
+        "e:",
+        "s:—"
+      ],
+      [
+        "s:Not. SMD = standartlaştırılmış ortalama farkı (Deney − Kontrol). SMD > 0: Deney grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğundan p değerleri betimleyicidir; denge için SMD'ye bakılmalıdır. Birebir eşit dağıtım yapılamadı. Gruplara alınmayan 20 kişi tabloya dahil değildir.",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ]
+    ],
     "Atama": "7c972c9dad5bd003db68901c5ce827d4766e6c0ad1070f3ca5614a1285ca388c",
     "Denge raporu": [
       [
@@ -670,5 +818,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "533957eaad9465fa4a78206841c1c5e047f3a10eed72d834a30547459e1ce7c4"
+  "xlsx_sha256": "1effde21b09e402ae0aa5e6eece70507d8c0cf2a0fcc74c09fcd0aa38bcb7486"
 }

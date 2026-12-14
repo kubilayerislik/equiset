@@ -18,6 +18,8 @@ import type { ColumnSchema } from "../tipler/cekirdek/ColumnSchema.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
 import type { AllocationConfig } from "../tipler/cekirdek/AllocationConfig.ts";
+import type { ApaTablosu } from "../tipler/cekirdek/ApaTablosu.ts";
+import type { GrafikDegeri } from "../tipler/cekirdek/GrafikDegeri.ts";
 
 // Sentetik şema: Kimlik (id), Yaş (sayı), Cinsiyet (2 düzey), Not (tarih benzeri, kullanılmaz),
 // Maaş (sayı, ondalık belirsiz), Gelir (sayı, ondalık çelişkili), Meslek (nadir birleştirme önerisi).
@@ -80,6 +82,10 @@ function oku(s: SheetSchema = TEMEL, ozet = "a".repeat(64), d: Durum = baslangic
 const uygula = (d: Durum, ...eylemler: Eylem[]): Durum => eylemler.reduce(indirge, d);
 const kalan = (n: number): Eylem => ({ tur: "kalanGeldi", kalan: { kalan: n, eksik_nedeniyle: 0 } });
 
+const TABLO = { satirlar: [] } as unknown as ApaTablosu;
+const APA = { tr_virgul: TABLO, tr_nokta: TABLO, en: TABLO };
+const GRAFIK: GrafikDegeri[] = [{ fark: "0,10", kontrol: "1,00", deney: "1,10" }];
+
 function bitti(d: Durum): Durum {
   return indirge(d, {
     tur: "calismaBitti",
@@ -87,9 +93,17 @@ function bitti(d: Durum): Durum {
     uyarilar: [],
     kriter: { k: 0, k_etkin: 0, r: 0, k_etkin_denge: 0, r_denge: 0, sabit_sutunlar: [], a: null, p_a: 0.01 },
     xlsx: new Uint8Array([1]),
+    apa: APA,
+    grafik: GRAFIK,
     yapilandirma: {} as AllocationConfig,
   });
 }
+
+test("calismaBitti: apa ve grafik sonuca geçer", () => {
+  const d = bitti(oku());
+  assert.equal(d.sonuc?.apa, APA);
+  assert.equal(d.sonuc?.grafik, GRAFIK);
+});
 
 // --- Varsayılanlar ---
 

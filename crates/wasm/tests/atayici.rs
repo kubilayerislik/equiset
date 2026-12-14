@@ -145,6 +145,16 @@ fn finish_sonrasi_gecersiz_durum() {
     assert!(u.is_array());
     let k: serde_json::Value = serde_json::from_str(&s.kriter).unwrap();
     assert!(k["p_a"].is_number());
+    let apa: serde_json::Value = serde_json::from_str(&s.apa).unwrap();
+    for anahtar in ["tr_virgul", "tr_nokta", "en"] {
+        assert!(!apa[anahtar]["satirlar"].as_array().unwrap().is_empty());
+    }
+    assert_eq!(apa.as_object().unwrap().len(), 3);
+    let g: serde_json::Value = serde_json::from_str(&s.grafik).unwrap();
+    assert_eq!(
+        g.as_array().unwrap().len(),
+        r["satirlar"].as_array().unwrap().len()
+    );
     assert_eq!(a.finish().unwrap_err().kod, "GECERSIZ_DURUM");
     assert_eq!(a.step(1).unwrap_err().kod, "GECERSIZ_DURUM");
     assert_eq!(a.kriter().unwrap_err().kod, "GECERSIZ_DURUM");

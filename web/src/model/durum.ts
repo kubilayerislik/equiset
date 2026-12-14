@@ -2,7 +2,9 @@
 // `sifirla`, `baslangicDurumu` tohumu çağırandan alır); `indirge` aynı girdiye aynı sonucu verir.
 import type { AcceptanceProb } from "../tipler/cekirdek/AcceptanceProb.ts";
 import type { AllocationConfig } from "../tipler/cekirdek/AllocationConfig.ts";
+import type { ApaTablosu } from "../tipler/cekirdek/ApaTablosu.ts";
 import type { BalanceReport } from "../tipler/cekirdek/BalanceReport.ts";
+import type { GrafikDegeri } from "../tipler/cekirdek/GrafikDegeri.ts";
 import type { ColumnSchema } from "../tipler/cekirdek/ColumnSchema.ts";
 import type { KalanKisi } from "../tipler/cekirdek/KalanKisi.ts";
 import type { KriterOzeti } from "../tipler/cekirdek/KriterOzeti.ts";
@@ -67,10 +69,17 @@ export type Calisma =
   | { tur: "iptal" }
   | { tur: "hata"; kod: string; ayrinti: string };
 
+/** Çekirdeğin ürettiği üç APA tablosu biçimi. */
+export type ApaUcBicim = { tr_virgul: ApaTablosu; tr_nokta: ApaTablosu; en: ApaTablosu };
+
 export type SonucBilgisi = {
   rapor: BalanceReport;
   uyarilar: Uyari[];
   kriter: KriterOzeti;
+  /** APA tablosu modeli, üç biçimde (ekran dili ve ondalık ayırıcıya göre seçilir). */
+  apa: ApaUcBicim;
+  /** Denge grafiğinin değer sütunları (rapor satırlarıyla aynı sıra). */
+  grafik: GrafikDegeri[];
   xlsx: Uint8Array;
   /** Bu sonucu üreten yapılandırma (dosya adı tarihi, grup adları, hüküm). */
   yapilandirma: AllocationConfig;
@@ -130,6 +139,8 @@ export type Eylem =
       rapor: BalanceReport;
       uyarilar: Uyari[];
       kriter: KriterOzeti;
+      apa: ApaUcBicim;
+      grafik: GrafikDegeri[];
       xlsx: Uint8Array;
       yapilandirma: AllocationConfig;
     }
@@ -393,6 +404,8 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
           rapor: e.rapor,
           uyarilar: e.uyarilar,
           kriter: e.kriter,
+          apa: e.apa,
+          grafik: e.grafik,
           xlsx: e.xlsx,
           yapilandirma: e.yapilandirma,
           indirildi: false,

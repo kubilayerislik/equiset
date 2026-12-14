@@ -238,7 +238,7 @@ test('kuyruk_bosaltmada_gonderim_hatasi_digerlerini_etkilemez', { timeout: 2000 
 
 // --- Görev 3: atama, ilerleme, iptal ---
 
-const SONUC = () => ({ xlsx: new Uint8Array([1, 2]), rapor: 'r', uyarilar: 'u', kriter: 'k' });
+const SONUC = () => ({ xlsx: new Uint8Array([1, 2]), rapor: 'r', uyarilar: 'u', kriter: 'k', apa: 'a', grafik: 'g' });
 const atamaMesajlari = (k: SahteKanal) => k.gonderilenler.filter((m) => m.tur === 'atamaBaslat');
 
 test('ilerleme_cagrilir_ve_sonuc_cozulur', { timeout: 2000 }, async () => {

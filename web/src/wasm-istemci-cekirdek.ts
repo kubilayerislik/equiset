@@ -75,6 +75,10 @@ export type AtamaSonucu = {
   uyarilar: string;
   /** JSON metni: `KriterOzeti` (tipler/cekirdek/KriterOzeti.ts). */
   kriter: string;
+  /** JSON metni: `{ tr_virgul, tr_nokta, en }` (her biri tipler/cekirdek/ApaTablosu.ts). */
+  apa: string;
+  /** JSON metni: `GrafikDegeri[]` (tipler/cekirdek/GrafikDegeri.ts). */
+  grafik: string;
 };
 
 /** Ölçüm işareti (yalnız ilk başlatma için); performance yoksa ya da işaret zaten varsa hiçbir şey yapmaz. */
@@ -614,7 +618,14 @@ export class WasmIstemcisi {
       case 'atamaBitti': {
         const b = this.bekleyenler.get(y.id);
         this.bekleyenler.delete(y.id);
-        b?.coz({ xlsx: y.xlsx, rapor: y.rapor, uyarilar: y.uyarilar, kriter: y.kriter } as never);
+        b?.coz({
+          xlsx: y.xlsx,
+          rapor: y.rapor,
+          uyarilar: y.uyarilar,
+          kriter: y.kriter,
+          apa: y.apa,
+          grafik: y.grafik,
+        } as never);
         return;
       }
       case 'iptalEdildi': {

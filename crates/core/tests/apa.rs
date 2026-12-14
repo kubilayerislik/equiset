@@ -2,16 +2,20 @@
 
 mod senaryolar;
 
+use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::apa::ApaBicimi::{En, TrNokta, TrVirgul};
 use equiset_core::apa::{
     ApaBicimi, ApaTablosu, Hucre, Parca, apa_tablosu, grafik_degerleri, p_degeri, sayi, yuzde,
 };
+use equiset_core::io::sonuc::{GRUP_ATANMADI, SAYFA_ATAMA, sonuc_yaz};
 use equiset_core::{
-    AcceptanceProb, AllocationResult, Grup, MissingMethod, Ozet, Role, SatirTuru, Uyari,
+    AcceptanceProb, AllocationResult, DUZEY_DIGER, DUZEY_EKSIK, Grup, LevelMerge, MissingMethod,
+    Ozet, Role, SatirTuru, TestTuru, Uyari,
 };
 use rust_xlsxwriter::Workbook;
 use senaryolar::{atayici, testdata, yapilandirma};
+use std::io::Cursor;
 
 const BICIMLER: [ApaBicimi; 3] = [TrVirgul, TrNokta, En];
 
@@ -213,6 +217,28 @@ fn ornek_kucuk_tr_virgul() {
         .collect();
     let ilk = secenekler[0].test.as_ref().unwrap();
     assert_eq!(metin(&h[4]), p_degeri(ilk.p, TrVirgul));
+    // Ki-kare hücresi: tam metin, italik N, italik olmayan χ².
+    assert_eq!(ilk.tur, TestTuru::KiKare);
+    let n_toplam = r.rapor.genel.n_t + r.rapor.genel.n_c;
+    for b in BICIMLER {
+        let tb = apa_tablosu(&r, b);
+        let (_, hb) = satir_bul(&tb, ad);
+        assert_eq!(
+            metin(&hb[3]),
+            format!(
+                "χ²({}, N = {n_toplam}) = {}",
+                sayi(ilk.df, 0, b),
+                sayi(ilk.istatistik, 2, b)
+            )
+        );
+        assert!(italik_var(&hb[3], "N"));
+        assert!(
+            hb[3]
+                .iter()
+                .filter(|p| p.metin.contains("χ²"))
+                .all(|p| !p.italik)
+        );
+    }
     for (j, sec) in secenekler.iter().enumerate() {
         let satir = &t.satirlar[i + 1 + j];
         assert!(satir.girinti);
@@ -334,8 +360,19 @@ fn tabakali_600_etkin() {
 #[test]
 fn eksik_veri_disarida() {
     let r = eksik(MissingMethod::ExcludeRows);
-    let k = atanmayan(&r);
-    assert!(k > 0);
+    // eksik-veri.xlsx 40 kişi, 8 + 8 gruplarda: 24 kişi Atama sayfasında "Atanmadı".
+    let k = 24;
+    let xlsx = sonuc_yaz(&r).unwrap();
+    let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx)).unwrap();
+    let atama = wb.worksheet_range(SAYFA_ATAMA).unwrap();
+    let atanmadi = atama
+        .rows()
+        .filter(|s| {
+            s.iter()
+                .any(|h| matches!(h, Data::String(x) if x == GRUP_ATANMADI))
+        })
+        .count();
+    assert_eq!(atanmadi, k);
     let tr = metin(&apa_tablosu(&r, TrVirgul).not);
     assert!(
         tr.ends_with(&format!(
@@ -370,8 +407,8 @@ fn eksik_veri_ortalama() {
     assert!(!gostergeli.is_empty());
     for (b, etiket) in [(TrVirgul, "Eksik, n (%)"), (En, "Missing, n (%)")] {
         let t = apa_tablosu(&r, b);
-        // Kategorik değişkenin "Eksik" seçeneği de "Eksik, n (%)" yazılır; gösterge satırı
-        // ise sayısal satırın hemen altındadır.
+        // Gösterge satırı sayısal satırın hemen altındadır (kategorik değişkenin eksik
+        // seçeneği de aynı adı taşır ama seçenekler arasındadır).
         let eksik_satirlari = t
             .satirlar
             .windows(2)
@@ -380,6 +417,20 @@ fn eksik_veri_ortalama() {
             })
             .count();
         assert_eq!(eksik_satirlari, gostergeli.len());
+        // Kategorik değişkenin çekirdekte üretilen "Eksik" düzeyi: İngilizcede "Missing".
+        let kategorik_eksik = rap
+            .iter()
+            .filter(|s| s.tur == SatirTuru::Duzey && s.duzey.as_deref() == Some(DUZEY_EKSIK))
+            .count();
+        assert!(kategorik_eksik > 0);
+        let adlar: Vec<String> = t.satirlar.iter().map(|s| metin(&s.hucreler[0])).collect();
+        assert_eq!(
+            adlar.iter().filter(|a| *a == etiket).count(),
+            gostergeli.len() + kategorik_eksik
+        );
+        if b == En {
+            assert!(adlar.iter().all(|a| !a.contains("Eksik")), "{adlar:?}");
+        }
         for s in rap.iter().filter(|s| s.tur == SatirTuru::Sayisal) {
             let (i, _) = satir_bul(&t, &format!("{}, M (SD)", s.degisken));
             let sonraki = t.satirlar.get(i + 1).map(|x| metin(&x.hucreler[0]));
@@ -486,6 +537,23 @@ fn fisher_ve_permutasyon() {
             .any(|x| x.starts_with("χ²(") && x.ends_with("), permütasyon")),
         "{testler:?}"
     );
+    // Permütasyon hücresi: tam metin, df tam sayı.
+    let perm = r
+        .rapor
+        .satirlar
+        .iter()
+        .find(|s| {
+            s.test
+                .as_ref()
+                .is_some_and(|t| t.tur == TestTuru::Permutasyon)
+        })
+        .unwrap();
+    let df = perm.test.as_ref().unwrap().df;
+    for (b, t, ek) in [(TrVirgul, &tr, "permütasyon"), (En, &en, "permutation")] {
+        let (_, h) = satir_bul(t, &perm.degisken);
+        assert_eq!(metin(&h[3]), format!("χ²({}), {ek}", sayi(df, 0, b)));
+        assert!(h[3].iter().all(|p| !p.italik));
+    }
     let en_testler: Vec<String> = en.satirlar.iter().map(|s| metin(&s.hucreler[3])).collect();
     assert!(en_testler.iter().any(|x| x == "Fisher's exact test"));
     assert!(en_testler.iter().any(|x| x.ends_with("), permutation")));
@@ -509,6 +577,59 @@ fn fisher_ve_permutasyon() {
         assert_eq!(
             metin(&t.not).contains("Fisher kesin testi kullanılmıştır"),
             fisher
+        );
+    }
+}
+
+/// Çekirdeğin ürettiği düzey adları ("Diğer", "Eksik") İngilizce tabloda çevrilir.
+#[test]
+fn en_cekirdek_duzey_adlari() {
+    let b = senaryolar::seyrek_xlsx();
+    let roller = [
+        Id,
+        Numeric,
+        Numeric,
+        Categorical,
+        Categorical,
+        Categorical,
+        Categorical,
+    ];
+    let mut c = yapilandirma(&b, "Sheet1", &roller, 16, 16, senaryolar::TOHUM);
+    // Dortlu: r ve z "Diğer"e birleşir. Kayip: boş hücreler "Eksik" düzeyi.
+    c.columns[6].merges = vec![LevelMerge {
+        from: vec!["r".into(), "z".into()],
+        to: DUZEY_DIGER.into(),
+    }];
+    let r = atayici(&b, c).0;
+    let duzeyler: Vec<&str> = r
+        .rapor
+        .satirlar
+        .iter()
+        .filter_map(|s| s.duzey.as_deref())
+        .collect();
+    assert!(duzeyler.contains(&DUZEY_DIGER) && duzeyler.contains(&DUZEY_EKSIK));
+    let adlar = |b| -> Vec<String> {
+        apa_tablosu(&r, b)
+            .satirlar
+            .iter()
+            .map(|s| metin(&s.hucreler[0]))
+            .collect()
+    };
+    let en = adlar(En);
+    assert!(en.contains(&"Other, n (%)".to_string()), "{en:?}");
+    assert!(en.contains(&"Missing, n (%)".to_string()), "{en:?}");
+    assert!(
+        en.iter()
+            .all(|a| !a.contains("Diğer") && !a.contains("Eksik")),
+        "{en:?}"
+    );
+    for b in [TrVirgul, TrNokta] {
+        let tr = adlar(b);
+        assert!(tr.contains(&"Diğer, n (%)".to_string()), "{tr:?}");
+        assert!(tr.contains(&"Eksik, n (%)".to_string()), "{tr:?}");
+        assert!(
+            tr.iter()
+                .all(|a| !a.contains("Other") && !a.contains("Missing"))
         );
     }
 }

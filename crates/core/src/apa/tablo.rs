@@ -7,6 +7,7 @@ use super::bicim::{ApaBicimi, p_degeri, sayi, yuzde};
 use super::{ApaSatiri, ApaTablosu, GrafikDegeri, Hucre, Parca};
 use crate::balance::{Ozet, RaporSatiri, SatirTuru, TestSonucu, TestTuru};
 use crate::config::Role;
+use crate::encode::{DUZEY_DIGER, DUZEY_EKSIK};
 use crate::kriter::Grup;
 use crate::rerand::AllocationResult;
 use crate::uyari::Uyari;
@@ -71,6 +72,16 @@ struct Dil {
 impl Dil {
     fn sec(&self, tr: &'static str, en: &'static str) -> &'static str {
         if self.en { en } else { tr }
+    }
+
+    /// Seçenek adı: çekirdeğin ayırdığı düzey adları (`DUZEY_EKSIK`, `DUZEY_DIGER`)
+    /// İngilizcede çevrilir; kullanıcının düzey adları olduğu gibi kalır.
+    fn duzey_adi<'a>(&self, ad: &'a str) -> &'a str {
+        match ad {
+            DUZEY_EKSIK if self.en => "Missing",
+            DUZEY_DIGER if self.en => "Other",
+            _ => ad,
+        }
     }
 }
 
@@ -147,7 +158,8 @@ fn tabaka_durumu(r: &AllocationResult) -> (Vec<&str>, bool, bool) {
         .collect();
     let kapali = r.uyarilar.contains(&Uyari::TabakalamaKapali);
     let etkin = r.plan.etkin && !kapali;
-    let cokmus = !etkin && (kapali || (r.plan.istendi && !adlar.is_empty()));
+    // `tabakalari_kur`: istenip etkin olmayan plan her zaman TABAKALAMA_KAPALI üretir.
+    let cokmus = kapali;
     (adlar, etkin, cokmus)
 }
 
@@ -279,7 +291,7 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
                     });
                 }
                 let ad = Kurucu::default()
-                    .duz(s.duzey.as_deref().unwrap_or(""))
+                    .duz(dil.duzey_adi(s.duzey.as_deref().unwrap_or("")))
                     .isaretli(", *n* (%)")
                     .bitir();
                 satirlar.push(ApaSatiri {

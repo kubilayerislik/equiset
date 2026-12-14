@@ -330,7 +330,8 @@ Sonuç dosyasında Parametreler sayfasından sonra iki sayfa daha bulunur: **APA
 
 - **Dil seçimi:** ekranda Türkçe virgül, Türkçe nokta ve English seçeneklerinden biri seçilir. Seçim yalnızca ekranı ve kopyalamayı etkiler; Excel dosyasındaki iki sayfa hep aynıdır.
 - **Tabloyu kopyala:** düğme tabloyu biçimiyle panoya alır; Word'e yapıştırınca italikler ve çizgiler korunur. Tarayıcı panoya yazmaya izin vermezse yedek yol çalışır: tablo seçilip tarayıcının kopyalama komutuyla kopyalanır; o da olmazsa tablo seçili bırakılır ve Ctrl+C / Cmd+C ile kopyalanabilir.
-- ***p* yazımı:** iki ondalık yazılır; iki ondalık ".00" verecekse üç ondalık yazılır (ör. .004 değeri ".00" değil ".004" yazılır; .005 ise iki ondalıkta ".01" olduğundan ".01" yazılır). .001'in altı "< .001", iki ondalıkta 1.00 olacak değer "> .99" yazılır (Türkçe virgüllü biçimde "> ,99"). Baştaki sıfır yazılmaz; ".000" hiç yazılmaz; tanımsız değer "—" olur.
+- ***p* yazımı:** her zaman üç ondalık yazılır, baştaki sıfır yazılmaz (ör. ".049", ".735"). .001'in altı "< .001", üç ondalıkta 1.000 olacak değer "> .999" yazılır (Türkçe virgüllü biçimde ",049", "< ,001", "> ,999"). ".000" hiç yazılmaz; tanımsız değer "—" olur.
+- **SMD yazımı:** üç ondalık (ör. "0,049", "−0,074"); APA tablosunda, grafiğin Fark sütununda ve Sonuç ekranındaki ayrıntılı tabloda aynı metin görünür. *t*, χ², *M* ve *SD* iki ondalık, yüzdeler bir ondalık yazılır.
 - **Not satırı:** tablonun altında kısaltmaları ve testleri açıklar. "SMD > 0: {deney} grubunda daha yüksek" ifadesi SMD'nin her yerde deney eksi kontrol olarak hesaplandığını, işaretin çevrilmediğini söyler. Tabakalama etkinse bir tabaka dipnotu da eklenir: "Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir)."
 
 ### 6.7 Denge grafiğini okumak
@@ -342,7 +343,7 @@ Ayrıntılı denge raporundaki grafik kendi başına okunacak biçimde tasarlanm
 - **Gölgeli şerit:** orta çizginin iki yanındaki ±0,1'lik şerit ihmal edilebilir fark bölgesidir; şeridin içindeki noktalar ihmal edilebilir fark demektir.
 - **Yön (aynalı grafik):** SMD deney eksi kontrol olduğundan pozitif değerler sola, negatif değerler sağa çizilir. Sol yarı "{deney} grubunda daha fazla", sağ yarı "{kontrol} grubunda daha fazla" anlamına gelir. Eksen etiketleri işaretsizdir.
 - **Değer sütunları:** satırın sağında Fark, deney ve kontrol değerleri APA tablosundaki sırayla yazılır.
-- **▲ işareti:** |SMD| ≥ 0,1 olan satırı gösterir. Bu işaret yalnızca bilgidir; yeniden çalıştırma gerekçesi olamaz (bkz. 5.1). ▲ işareti yuvarlanmamış değere göre konur; bu yüzden ▲'sız bir satırda fark '0,10' görünebilir.
+- **▲ işareti:** |SMD| ≥ 0,1 olan satırı gösterir. Bu işaret yalnızca bilgidir; yeniden çalıştırma gerekçesi olamaz (bkz. 5.1). ▲ işareti yuvarlanmamış değere göre konur; bu yüzden ▲'sız bir satırda fark '0,100' görünebilir.
 
 ---
 

@@ -63,10 +63,11 @@ Tablonun biçimlenmiş hâlini çekirdek üretir: her hücrenin metni, metnin it
 
 ### 5.2 Yuvarlama ve yazım (proje sahibinin kararı; birim testleriyle sabitlenir)
 
-- *p*: iki ondalık; iki ondalık ".00" verecekse üç ondalık; .001'in altında "< .001". Baştaki sıfır yazılmaz. ".000" hiçbir zaman görünmez. *p* tanımsızsa "—".
-  - İki ondalıkta 1.00'a yuvarlanan *p* "> .99" yazılır (Türkçe virgüllüde "> ,99"); ".99" yazılmaz, çünkü değeri olduğundan küçük gösterir (proje sahibinin kararı).
-  - Örnekler (English): 0,7349 → ".73"; 0,0049 → ".005" (iki ondalık ".00" verdiği için üç ondalığa geçilir; .001'den büyük olduğu için "< .001" kuralına düşmez); 0,0012 → ".001"; 0,00099 → "< .001"; 0,995 → "> .99". Türkçe virgüllü: ",73", "< ,001", "> ,99".
-- SMD ve test istatistikleri (*t*, χ²): iki ondalık. Negatif değerlerde U+2212 eksi işareti.
+- *p* (proje sahibi, 14 Aralık 2026; önceki "iki ondalık, gerekirse üç" kuralının yerine): her zaman üç ondalık; .001'in altında "< .001". Baştaki sıfır yazılmaz. ".000" hiçbir zaman görünmez. *p* tanımsızsa "—".
+  - Üç ondalıkta 1.000'a yuvarlanan *p* "> .999" yazılır (Türkçe virgüllüde "> ,999").
+  - Örnekler (English): 0,0493 → ".049"; 0,7349 → ".735"; 0,0012 → ".001"; 0,0499 → ".050"; 0,00049 → "< .001"; 0,9994 → ".999"; 0,9995 → "> .999". Türkçe virgüllü: ",049", "< ,001", "> ,999". Türkçe noktalı English yazımıyla aynı.
+- SMD (proje sahibi, 14 Aralık 2026): üç ondalık; APA tablosunun SMD sütununda (üç biçimde), grafiğin Fark sütununda ve Sonuç ekranının ayrıntılı tablosunda. Sıfıra yuvarlanan değer eksisiz "0,000".
+- Test istatistikleri (*t*, χ²): iki ondalık. Negatif değerlerde U+2212 eksi işareti.
 - Welch *t*'nin df'si iki ondalık (ör. *t*(597,32)); χ²'nin df'si tam sayı; *N* tam sayı.
 - **Benim kararlarım:**
   - *M* ve *SD*: iki ondalık. Yüzde: bir ondalık. *n*: tam sayı.
@@ -132,8 +133,8 @@ Taslak: `.superpowers/brainstorm/…/denge-grafigi-v4.html` (proje sahibi görd�
 ### 6.3 Değer sütunları
 
 - Grafiğin sağında sütunlar: **Fark**, **deney**, **kontrol** (proje sahibinin kararı, 14 Aralık 2026; APA tablosuyla ve aynalanmış grafiğin yönüyle aynı sıra). Sütun adları kullanıcının etiketleri, **oksuz**. Fark, SMD'nin kendisidir (deney − kontrol), işareti çevrilmez.
-- Fark: SMD, iki ondalık; |SMD| ≥ 0,1 ise ▲ ile ve `--warning` renginde.
-- Değer: kategorik seçenekte ve eksik göstergesinde oran ("%42,0"); sayısal bilgide ortalama ("34,12"). Ekran biçimi Türkçe (binlik nokta, ondalık virgül). **Benim kararım:** bu sayılar da çekirdekte, APA modeliyle aynı yuvarlama işlevleriyle biçimlenir: çekirdek, denge raporunun her satırı için (aynı sırayla) `GrafikDegeri { fark: String, kontrol: String, deney: String }` listesini APA modelleriyle birlikte döndürür; arayüz kendi yuvarlamasını yapmaz.
+- Fark: SMD, üç ondalık (proje sahibi, 14 Aralık 2026); |SMD| ≥ 0,1 ise ▲ ile ve `--warning` renginde.
+- Değer: kategorik seçenekte ve eksik göstergesinde oran ("%42,0"); sayısal bilgide ortalama ("34,12"). Ekran biçimi Türkçe (binlik nokta, ondalık virgül). **Benim kararım:** bu sayılar da çekirdekte, APA modeliyle aynı yuvarlama işlevleriyle biçimlenir: çekirdek, denge raporunun her satırı için (aynı sırayla) `GrafikDegeri { fark: String, kontrol: String, deney: String, p: String, deney_ozet: String, kontrol_ozet: String }` listesini APA modelleriyle birlikte döndürür; arayüz kendi yuvarlamasını yapmaz. Sonuç ekranının ayrıntılı tablosu da grup değerlerini ("34,12 (5,01)" ya da "%42,0"), SMD'yi ve *p*'yi bu metinlerden yazar (proje sahibi, 14 Aralık 2026); böylece iki tablo her zaman aynı metni gösterir.
 - Katlı satırda değer sütunları boş, Fark en büyük |SMD|.
 - 900 pikselin altında değer sütunları gizlenir, Fark kalır.
 

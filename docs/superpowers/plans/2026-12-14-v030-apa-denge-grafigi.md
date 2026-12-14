@@ -16,8 +16,9 @@
 - `AllocationConfig` ve Parametreler sayfası değişmez; yeni yapılandırma alanı yok. Dil seçimi yalnızca ekranı ve kopyalamayı etkiler.
 - Mevcut Atama, Denge raporu ve Parametreler dökümleri değişmez. Değişirse dur, değişiklikleri geri al, BLOCKED bildir (proje sahibi karar verir).
 - Yeni sayfalar: "APA Tablo" (Türkçe, ondalık virgül) ve "APA Table" (İngilizce, ondalık nokta); sıra: Atama, Denge raporu, Parametreler, APA Tablo, APA Table.
-- *p*: iki ondalık; iki ondalık ".00" verecekse üç ondalık; .001'in altında "< .001"; iki ondalıkta 1.00 olacaksa "> .99" (Türkçe virgüllü "> ,99"); baştaki sıfır yok; ".000" asla; tanımsızsa "—".
-- SMD, *t*, χ²: iki ondalık; Welch df iki ondalık; χ² df ve *N* tam sayı; *M*, *SD* iki ondalık; yüzde bir ondalık; eksi işareti U+2212.
+- *p* (proje sahibi, 14 Aralık 2026): her zaman üç ondalık (".049", ".735"); .001'in altında "< .001"; üç ondalıkta 1.000 olacaksa "> .999" (Türkçe virgüllü ",049", "< ,001", "> ,999"); baştaki sıfır yok; ".000" asla; tanımsızsa "—".
+- SMD (proje sahibi, 14 Aralık 2026): üç ondalık (APA tablosu, grafiğin Fark sütunu, Sonuç ekranının ayrıntılı tablosu; sonuncusu sayıları çekirdeğin `GrafikDegeri` metinlerinden yazar).
+- *t*, χ²: iki ondalık; Welch df iki ondalık; χ² df ve *N* tam sayı; *M*, *SD* iki ondalık; yüzde bir ondalık; eksi işareti U+2212.
 - Yarım değerler sıfırdan uzağa, sayının **en kısa ondalık gösterimi** üzerinden: 2,675 → 2,68; 0,125 → 0,13; −0,125 → −0,13.
 - Binlik ayırıcı: Türkçe virgüllü biçimde nokta; Türkçe noktalı ve İngilizce biçimde virgül; dört basamaklı sayılarda da.
 - Simgeler iki tabloda da İngilizce ve italik: *M*, *SD*, *n*, *N*, *t*, *p*; χ² italik değil.

@@ -29,17 +29,17 @@ const TABLO: ApaTablosu = {
         [d("34,12 (5,01)")],
         [d("34,20 (4,98)")],
         [i("t"), d("(597,32) = 0,35")],
-        [d(",73")],
-        [d("−0,02")],
+        [d(",735")],
+        [d("−0,020")],
       ],
     },
     {
       girinti: false,
-      hucreler: [[d("İl"), u("a")], [], [], [d("χ²(3, "), i("N"), d(" = 600) = 2,98")], [d(",39")], []],
+      hucreler: [[d("İl"), u("a")], [], [], [d("χ²(3, "), i("N"), d(" = 600) = 2,98")], [d(",390")], []],
     },
     {
       girinti: true,
-      hucreler: [[d("Ankara, "), i("n"), d(" (%)")], [d("100 (33,3)")], [d("100 (33,3)")], [], [], [d("0,00")]],
+      hucreler: [[d("Ankara, "), i("n"), d(" (%)")], [d("100 (33,3)")], [d("100 (33,3)")], [], [], [d("0,000")]],
     },
   ],
   not: [i("Not."), d(" SMD = standartlaştırılmış ortalama farkı.")],
@@ -74,7 +74,7 @@ test("tabloHtml: italik parçalar <i>, üst simge <sup>, numara <b>, Times New R
   assert.doesNotMatch(h, /<b>Değişken<\/b>/, "yalnız numara kalın");
   assert.equal((h.match(/<b>/g) ?? []).length, 1);
   // Sayılar olduğu gibi.
-  assert.ok(h.includes("−0,02"));
+  assert.ok(h.includes("−0,020"));
   assert.ok(h.includes("χ²(3, <i>N</i> = 600) = 2,98"));
   assert.doesNotMatch(h, /class=|<style/, "dışarıdan stil yok");
 });
@@ -98,9 +98,9 @@ test("tabloMetni: satır ve sekme sayısı modelle uyumlu; boş hücre boş; Not
   }
   assert.equal(satirlar[2], "\tDeney <A>\tKontrol & B\t\t\t");
   assert.equal(satirlar[3], "Değişken\t(n = 300)\t(n = 300)\tTest\tp\tSMD");
-  assert.equal(satirlar[4], "Yaş, M (SD)\t34,12 (5,01)\t34,20 (4,98)\tt(597,32) = 0,35\t,73\t−0,02");
-  assert.equal(satirlar[5], "İlᵃ\t\t\tχ²(3, N = 600) = 2,98\t,39\t");
-  assert.equal(satirlar[6], "  Ankara, n (%)\t100 (33,3)\t100 (33,3)\t\t\t0,00");
+  assert.equal(satirlar[4], "Yaş, M (SD)\t34,12 (5,01)\t34,20 (4,98)\tt(597,32) = 0,35\t,735\t−0,020");
+  assert.equal(satirlar[5], "İlᵃ\t\t\tχ²(3, N = 600) = 2,98\t,390\t");
+  assert.equal(satirlar[6], "  Ankara, n (%)\t100 (33,3)\t100 (33,3)\t\t\t0,000");
   assert.equal(satirlar[7], "Not. SMD = standartlaştırılmış ortalama farkı.");
   assert.equal(satirlar[8], "ᵃ Bu değişkenin her seçeneği gruplara birebir eşit dağıtılmıştır.");
   assert.ok(!m.endsWith("\n"));

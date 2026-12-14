@@ -38,23 +38,23 @@
         "s:38.75 (11.95)",
         "s:37.63 (10.77)",
         "s:t(13.85) = 0.20",
-        "s:.85",
-        "s:0.10"
+        "s:.846",
+        "s:0.099"
       ],
       [
         "s:Gelir, M (SD)",
         "s:67,217.25 (27,985.12)",
         "s:65,293.00 (16,523.73)",
         "s:t(11.35) = 0.17",
-        "s:.87",
-        "s:0.08"
+        "s:.870",
+        "s:0.084"
       ],
       [
         "s:Cinsiyet",
         "e:",
         "e:",
         "s:Fisher's exact test",
-        "s:> .99",
+        "s:> .999",
         "e:"
       ],
       [
@@ -63,7 +63,7 @@
         "s:6 (75.0)",
         "e:",
         "e:",
-        "s:0.00"
+        "s:0.000"
       ],
       [
         "s:Kadın, n (%)",
@@ -71,7 +71,7 @@
         "s:2 (25.0)",
         "e:",
         "e:",
-        "s:0.00"
+        "s:0.000"
       ],
       [
         "s:Note. SMD = standardized mean difference (Deney − Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. Fisher's exact test was used for 2 × 2 tables with expected cell frequencies below 5. Because groups were formed by rerandomization, p values are descriptive; balance should be judged by SMD. Participants not assigned to a group (n = 24) are not included in the table.",
@@ -120,23 +120,23 @@
         "s:38,75 (11,95)",
         "s:37,63 (10,77)",
         "s:t(13,85) = 0,20",
-        "s:,85",
-        "s:0,10"
+        "s:,846",
+        "s:0,099"
       ],
       [
         "s:Gelir, M (SD)",
         "s:67.217,25 (27.985,12)",
         "s:65.293,00 (16.523,73)",
         "s:t(11,35) = 0,17",
-        "s:,87",
-        "s:0,08"
+        "s:,870",
+        "s:0,084"
       ],
       [
         "s:Cinsiyet",
         "e:",
         "e:",
         "s:Fisher kesin testi",
-        "s:> ,99",
+        "s:> ,999",
         "e:"
       ],
       [
@@ -145,7 +145,7 @@
         "s:6 (75,0)",
         "e:",
         "e:",
-        "s:0,00"
+        "s:0,000"
       ],
       [
         "s:Kadın, n (%)",
@@ -153,7 +153,7 @@
         "s:2 (25,0)",
         "e:",
         "e:",
-        "s:0,00"
+        "s:0,000"
       ],
       [
         "s:Not. SMD = standartlaştırılmış ortalama farkı (Deney − Kontrol). SMD > 0: Deney grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Beklenen frekansı 5'in altında hücre bulunan 2 × 2 tablolarda Fisher kesin testi kullanılmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğundan p değerleri betimleyicidir; denge için SMD'ye bakılmalıdır. Gruplara alınmayan 24 kişi tabloya dahil değildir.",
@@ -845,5 +845,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "41e432e23a6579a7574ff65b9472e167204698be95ecb06eb576f80639dd485b"
+  "xlsx_sha256": "7ef86b7653c98824db1f8a49d3b4d59991d2597ac9c7f99a53d88434bc22edbe"
 }

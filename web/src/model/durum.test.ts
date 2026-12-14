@@ -84,7 +84,9 @@ const kalan = (n: number): Eylem => ({ tur: "kalanGeldi", kalan: { kalan: n, eks
 
 const TABLO = { satirlar: [] } as unknown as ApaTablosu;
 const APA = { tr_virgul: TABLO, tr_nokta: TABLO, en: TABLO };
-const GRAFIK: GrafikDegeri[] = [{ fark: "0,10", kontrol: "1,00", deney: "1,10" }];
+const GRAFIK: GrafikDegeri[] = [
+  { fark: "0,100", kontrol: "1,00", deney: "1,10", p: ",049", deney_ozet: "1,10 (0,50)", kontrol_ozet: "1,00 (0,40)" },
+];
 
 function bitti(d: Durum): Durum {
   return indirge(d, {

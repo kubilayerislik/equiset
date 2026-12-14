@@ -143,8 +143,11 @@ fn p_hucresi(t: Option<&TestSonucu>, b: ApaBicimi) -> Hucre {
     duz(&p_degeri(t.and_then(|t| t.p), b))
 }
 
+/// SMD'nin ondalık sayısı (proje sahibinin kararı, 14 Aralık 2026).
+const SMD_BASAMAK: u32 = 3;
+
 fn smd_hucresi(s: &RaporSatiri, b: ApaBicimi) -> Hucre {
-    duz(&sayi(s.smd, 2, b))
+    duz(&sayi(s.smd, SMD_BASAMAK, b))
 }
 
 /// Tabaka değişkenlerinin adları ve tabakalamanın etkin/çökmüş durumu.
@@ -404,15 +407,35 @@ fn grafik_degeri(o: &Ozet) -> String {
     }
 }
 
-/// Denge raporunun her satırı için grafik değerleri (aynı uzunluk ve sıra; Türkçe ekran biçimi).
+/// Ayrıntılı tablonun grup hücresi: sayısalda "ortalama (SS)", oranda "%42,0";
+/// ortalama ya da oran tanımsızsa "—".
+fn ayrinti_degeri(o: &Ozet) -> String {
+    let b = ApaBicimi::TrVirgul;
+    match o {
+        Ozet::Sayisal {
+            ortalama: Some(m),
+            ss,
+            ..
+        } if m.is_finite() => format!("{} ({})", sayi(Some(*m), 2, b), sayi(*ss, 2, b)),
+        Ozet::Sayisal { .. } => TANIMSIZ.to_string(),
+        Ozet::Oran { .. } => grafik_degeri(o),
+    }
+}
+
+/// Denge raporunun her satırı için ekran değerleri (aynı uzunluk ve sıra; Türkçe
+/// virgüllü biçim): grafiğin değer sütunları ve ayrıntılı tablonun hücreleri.
 pub fn grafik_degerleri(r: &AllocationResult) -> Vec<GrafikDegeri> {
+    let b = ApaBicimi::TrVirgul;
     r.rapor
         .satirlar
         .iter()
         .map(|s| GrafikDegeri {
-            fark: sayi(s.smd, 2, ApaBicimi::TrVirgul),
+            fark: sayi(s.smd, SMD_BASAMAK, b),
             kontrol: grafik_degeri(&s.kontrol),
             deney: grafik_degeri(&s.deney),
+            p: p_degeri(s.test.as_ref().and_then(|t| t.p), b),
+            deney_ozet: ayrinti_degeri(&s.deney),
+            kontrol_ozet: ayrinti_degeri(&s.kontrol),
         })
         .collect()
 }

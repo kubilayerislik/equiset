@@ -11,7 +11,7 @@ import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
 import { indirilmemisSonucVar, tekrarUyarisiMetni } from '../model/durum';
 import { bilgiDurumlari, ekranUyarilari, farkAyrintilari, grafikBasligi, hukum, loveSatirlari, sabitAtananlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
 import { yeniTohum } from '../model/tohum';
-import type { Ozet } from '../tipler/cekirdek/Ozet';
+import type { GrafikDegeri } from '../tipler/cekirdek/GrafikDegeri';
 import type { RaporSatiri } from '../tipler/cekirdek/RaporSatiri';
 import type { TestTuru } from '../tipler/cekirdek/TestTuru';
 import { ApaTablosu } from '../ui/ApaTablosu';
@@ -39,22 +39,8 @@ const HUKUM_RENGI: Record<Hukum['tur'], string> = { iyi: 'text-success', dikkat:
 
 const sayi = (n: number) => n.toLocaleString('tr-TR');
 
-/** Grubun özeti: sayısalda "ortalama (SS)", oranda yüzde; tanımsız "—". */
-function ozetMetni(o: Ozet): string {
-  if ('Sayisal' in o) {
-    const { ortalama, ss } = o.Sayisal;
-    return ortalama === null ? '—' : `${sayiBicim(ortalama, 2)} (${sayiBicim(ss, 2)})`;
-  }
-  const oran = o.Oran.oran;
-  return oran === null || !Number.isFinite(oran) ? '—' : `%${sayiBicim(oran * 100, 1)}`;
-}
-
-function pMetni(p: number | null): string {
-  if (p === null || !Number.isFinite(p)) return '—';
-  return p < 0.001 ? '< 0,001' : sayiBicim(p, 3);
-}
-
 const GOSTERGE_ONEKI = 'Eksik: ';
+const TANIMSIZ_DEGER: GrafikDegeri = { fark: '—', deney: '—', kontrol: '—', p: '—', deney_ozet: '—', kontrol_ozet: '—' };
 
 function DurumSatiri({ d }: { d: BilgiDurumu }) {
   const etiket =
@@ -95,7 +81,11 @@ function DurumSatiri({ d }: { d: BilgiDurumu }) {
   );
 }
 
-function RaporTablosu({ satirlar, adlar }: { satirlar: RaporSatiri[]; adlar: [string, string] }) {
+/**
+ * Ayrıntılı tablo. Sayılar burada biçimlenmez: grup değerleri, SMD ve p çekirdeğin
+ * `grafik` dizisinden (rapor satırıyla aynı sıra) olduğu gibi yazılır; APA tablosuyla aynı metin.
+ */
+function RaporTablosu({ satirlar, grafik, adlar }: { satirlar: RaporSatiri[]; grafik: GrafikDegeri[]; adlar: [string, string] }) {
   const TH = 'border-b border-line px-2 py-1.5 text-left font-medium text-ink-2';
   const TD = 'border-b border-line px-2 py-1.5 align-top';
   return (
@@ -118,16 +108,17 @@ function RaporTablosu({ satirlar, adlar }: { satirlar: RaporSatiri[]; adlar: [st
             const bilgi = gosterge && s.degisken.startsWith(GOSTERGE_ONEKI) ? s.degisken.slice(GOSTERGE_ONEKI.length) : s.degisken;
             const secenek = gosterge ? 'eksik' : s.tur === 'Duzey' ? (s.duzey ?? '—') : '';
             const isaret = s.smd !== null && Number.isFinite(s.smd) && Math.abs(s.smd) >= 0.1;
+            const g = grafik[i] ?? TANIMSIZ_DEGER;
             return (
               <tr key={i}>
                 <td className={TD}>{bilgi}</td>
                 <td className={TD}>{secenek}</td>
-                <td className={`${TD} tabular-nums`}>{ozetMetni(s.deney)}</td>
-                <td className={`${TD} tabular-nums`}>{ozetMetni(s.kontrol)}</td>
+                <td className={`${TD} tabular-nums`}>{g.deney_ozet}</td>
+                <td className={`${TD} tabular-nums`}>{g.kontrol_ozet}</td>
                 <td className={`${TD} tabular-nums ${isaret ? 'text-warning' : ''}`}>
-                  {isaret ? `▲ ${sayiBicim(s.smd, 3)}` : sayiBicim(s.smd, 3)}
+                  {isaret ? `▲ ${g.fark}` : g.fark}
                 </td>
-                <td className={`${TD} tabular-nums`}>{pMetni(s.test?.p ?? null)}</td>
+                <td className={`${TD} tabular-nums`}>{g.p}</td>
                 <td className={TD}>{s.test ? TEST_ADLARI[s.test.tur] : '—'}</td>
               </tr>
             );
@@ -259,7 +250,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
           />
           <ApaTablosu apa={sonuc.apa} />
           <h2 className="m-0 mt-2 text-base font-semibold">Tablo</h2>
-          <RaporTablosu satirlar={rapor.satirlar} adlar={adlar} />
+          <RaporTablosu satirlar={rapor.satirlar} grafik={sonuc.grafik} adlar={adlar} />
           <p data-testid="p-notu" className={`m-0 ${KUCUK}`}>
             {P_NOTU}
           </p>

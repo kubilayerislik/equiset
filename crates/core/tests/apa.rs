@@ -203,7 +203,7 @@ fn ornek_kucuk_tr_virgul() {
         )
     );
     assert_eq!(metin(&h[4]), p_degeri(test.p, TrVirgul));
-    assert_eq!(metin(&h[5]), sayi(s.smd, 2, TrVirgul));
+    assert_eq!(metin(&h[5]), sayi(s.smd, 3, TrVirgul));
 
     // Kategorik değişken: değişken satırı ve girintili seçenekler.
     let ad = kategorik[0];
@@ -260,7 +260,7 @@ fn ornek_kucuk_tr_virgul() {
             )
         );
         assert!(h[3].is_empty() && h[4].is_empty());
-        assert_eq!(metin(&h[5]), sayi(sec.smd, 2, TrVirgul));
+        assert_eq!(metin(&h[5]), sayi(sec.smd, 3, TrVirgul));
     }
 
     // Not.
@@ -460,7 +460,7 @@ fn eksik_veri_ortalama() {
                 let satir = &t.satirlar[i + 1];
                 assert!(satir.girinti);
                 assert!(satir.hucreler[3].is_empty() && satir.hucreler[4].is_empty());
-                assert_eq!(metin(&satir.hucreler[5]), sayi(g.smd, 2, b));
+                assert_eq!(metin(&satir.hucreler[5]), sayi(g.smd, 3, b));
                 let Ozet::Oran { sayi: k, oran, .. } = &g.kontrol else {
                     panic!()
                 };
@@ -488,8 +488,9 @@ fn en_bicimi() {
         let p = metin(&s.hucreler[4]);
         if !p.is_empty() {
             p_sayisi += 1;
+            // Proje sahibinin kararı (14 Aralık 2026): her zaman üç ondalık.
             assert!(
-                p == "—" || p.starts_with('.') || p == "< .001" || p == "> .99",
+                p == "—" || (p.starts_with('.') && p.len() == 4) || p == "< .001" || p == "> .999",
                 "{p}"
             );
         }
@@ -532,7 +533,7 @@ fn en_bicimi() {
         .find(|s| s.tur == SatirTuru::Sayisal)
         .unwrap();
     let (_, h) = satir_bul(&tn, &format!("{}, M (SD)", s.degisken));
-    assert_eq!(metin(&h[5]), sayi(s.smd, 2, TrNokta));
+    assert_eq!(metin(&h[5]), sayi(s.smd, 3, TrNokta));
     assert!(metin(&h[1]).contains('.'));
     assert!(metin(&tn.not).starts_with("Not. "));
 }
@@ -673,6 +674,8 @@ fn tanimsiz_degerler_tire() {
         .unwrap();
     assert_eq!(g[i].fark, "—");
     assert_eq!(g[i].deney, "5,00");
+    assert_eq!(g[i].p, "—");
+    assert_eq!(g[i].deney_ozet, "5,00 (0,00)");
 
     let hepsi = [
         kucuk(),
@@ -704,7 +707,14 @@ fn tanimsiz_degerler_tire() {
             }
         }
         for g in grafik_degerleri(r) {
-            metinler.extend([g.fark, g.kontrol, g.deney]);
+            metinler.extend([
+                g.fark,
+                g.kontrol,
+                g.deney,
+                g.p,
+                g.deney_ozet,
+                g.kontrol_ozet,
+            ]);
         }
         // Rust f64 yazımı "NaN", "inf", "-inf"; JS "Infinity".
         for m in &metinler {
@@ -751,8 +761,14 @@ fn grafik_degerleri_sira() {
         let g = grafik_degerleri(&r);
         assert_eq!(g.len(), r.rapor.satirlar.len());
         for (s, d) in r.rapor.satirlar.iter().zip(&g) {
-            assert_eq!(d.fark, sayi(s.smd, 2, TrVirgul));
-            for (ozet, deger) in [(&s.deney, &d.deney), (&s.kontrol, &d.kontrol)] {
+            // SMD üç ondalık (proje sahibinin kararı, 14 Aralık 2026).
+            assert_eq!(d.fark, sayi(s.smd, 3, TrVirgul));
+            // Ayrıntılı tablonun p'si: APA tablosuyla aynı metin; testsiz satırda "—".
+            assert_eq!(d.p, p_degeri(s.test.as_ref().and_then(|t| t.p), TrVirgul));
+            for (ozet, deger, ayrinti) in [
+                (&s.deney, &d.deney, &d.deney_ozet),
+                (&s.kontrol, &d.kontrol, &d.kontrol_ozet),
+            ] {
                 match ozet {
                     Ozet::Oran { oran, .. } => {
                         if oran.is_some() {
@@ -761,12 +777,42 @@ fn grafik_degerleri_sira() {
                         } else {
                             assert_eq!(deger, "—");
                         }
+                        assert_eq!(ayrinti, deger);
                     }
-                    Ozet::Sayisal { ortalama, .. } => {
+                    Ozet::Sayisal { ortalama, ss, .. } => {
                         assert_eq!(*deger, sayi(*ortalama, 2, TrVirgul));
+                        let beklenen = if ortalama.is_some() {
+                            format!(
+                                "{} ({})",
+                                sayi(*ortalama, 2, TrVirgul),
+                                sayi(*ss, 2, TrVirgul)
+                            )
+                        } else {
+                            "—".to_string()
+                        };
+                        assert_eq!(*ayrinti, beklenen);
                     }
                 }
             }
         }
+        // APA tablosunun TrVirgul p ve SMD hücreleri ayrıntılı tablonunkilerle aynı metin.
+        let t = apa_tablosu(&r, TrVirgul);
+        let apa_p: Vec<String> = t
+            .satirlar
+            .iter()
+            .map(|s| metin(&s.hucreler[4]))
+            .filter(|p| !p.is_empty())
+            .collect();
+        for p in &apa_p {
+            assert!(g.iter().any(|d| &d.p == p), "{p}");
+        }
+        let apa_smd: Vec<String> = t
+            .satirlar
+            .iter()
+            .map(|s| metin(&s.hucreler[5]))
+            .filter(|x| !x.is_empty())
+            .collect();
+        let grafik_smd: Vec<String> = g.iter().map(|d| d.fark.clone()).collect();
+        assert_eq!(apa_smd, grafik_smd);
     }
 }

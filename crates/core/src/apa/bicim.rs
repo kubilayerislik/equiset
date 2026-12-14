@@ -128,28 +128,22 @@ fn sayi_metninden(metin: &str, bicim: ApaBicimi) -> String {
     cikti
 }
 
-/// APA *p* değeri: baştaki sıfırsız; ".00" yerine üç ondalık; .001 altı
-/// "< .001"; 1,00 olacaksa "> .99"; tanımsızsa "—".
+/// APA *p* değeri (proje sahibinin kararı, 14 Aralık 2026): her zaman üç
+/// ondalık, baştaki sıfırsız; .001 altı "< .001"; 1,000 olacaksa "> .999";
+/// tanımsızsa "—".
 pub fn p_degeri(p: Option<f64>, bicim: ApaBicimi) -> String {
     let Some(p) = p.filter(|v| v.is_finite() && *v >= 0.0) else {
         return TANIMSIZ.to_string();
     };
     let (_, ondalik) = ayiricilar(bicim);
-    let sifirsiz = |metin: String| {
-        let kuyruk = metin.strip_prefix("0.").unwrap_or(&metin).to_string();
-        format!("{ondalik}{kuyruk}")
-    };
     if p < 0.001 {
         return format!("< {ondalik}001");
     }
-    let iki = yuvarla_metin(p, 2);
-    if p >= 1.0 || iki == "1.00" {
-        return format!("> {ondalik}99");
+    let uc = yuvarla_metin(p, 3);
+    match uc.strip_prefix("0.") {
+        Some(kuyruk) if p < 1.0 => format!("{ondalik}{kuyruk}"),
+        _ => format!("> {ondalik}999"),
     }
-    if iki == "0.00" {
-        return sifirsiz(yuvarla_metin(p, 3));
-    }
-    sifirsiz(iki)
 }
 
 /// Oran × 100, bir ondalıkla.
@@ -195,38 +189,52 @@ mod tests {
 
     #[test]
     fn p_degeri_kurallari() {
+        // Proje sahibinin kararı (14 Aralık 2026): her zaman üç ondalık.
         let t = [
-            (0.7349, ".73"),
+            (0.7349, ".735"),
+            (0.0493, ".049"),
             (0.0049, ".005"),
             (0.0012, ".001"),
+            // .001'in altı her zaman "< .001" (0,0005 de; yuvarlanınca .001
+            // olsa bile).
+            (0.0005, "< .001"),
+            (0.00049, "< .001"),
             (0.00099, "< .001"),
-            (0.995, "> .99"),
-            (0.999, "> .99"),
-            (0.994, ".99"),
-            (0.05, ".05"),
-            (0.0499, ".05"),
+            (0.0009, "< .001"),
+            (0.9995, "> .999"),
+            (0.9994, ".999"),
+            (0.999, ".999"),
+            (0.995, ".995"),
+            (0.05, ".050"),
+            (0.0499, ".050"),
             (0.001, ".001"),
-            (1.0, "> .99"),
+            (1.0, "> .999"),
+            (0.0, "< .001"),
         ];
         for (p, beklenen) in t {
             assert_eq!(p_degeri(Some(p), En), beklenen, "p = {p}");
             assert_eq!(p_degeri(Some(p), TrNokta), beklenen, "p = {p}");
         }
         assert_eq!(p_degeri(None, En), "—");
-        assert_eq!(p_degeri(Some(0.7349), TrVirgul), ",73");
-        assert_eq!(p_degeri(Some(0.00099), TrVirgul), "< ,001");
-        assert_eq!(p_degeri(Some(0.995), TrVirgul), "> ,99");
+        assert_eq!(p_degeri(Some(f64::NAN), TrVirgul), "—");
+        assert_eq!(p_degeri(Some(0.0493), TrVirgul), ",049");
+        assert_eq!(p_degeri(Some(0.7349), TrVirgul), ",735");
+        assert_eq!(p_degeri(Some(0.00049), TrVirgul), "< ,001");
+        assert_eq!(p_degeri(Some(0.9995), TrVirgul), "> ,999");
     }
 
     #[test]
     fn p_degeri_hic_bozuk_cikti_vermez() {
         for i in 0..=10_000 {
             let p = f64::from(i) / 10_000.0;
-            let s = p_degeri(Some(p), En);
-            for yasak in [".000", ",000", "1.00", "0."] {
-                assert!(!s.contains(yasak), "p = {p}: {s}");
+            for bicim in [En, TrNokta, TrVirgul] {
+                let s = p_degeri(Some(p), bicim);
+                for yasak in [".000", ",000", "1.000", "1,000", "0.", "0,"] {
+                    assert!(!s.contains(yasak), "p = {p}: {s}");
+                }
+                let govde = s.trim_start_matches("< ").trim_start_matches("> ");
+                assert_eq!(govde.chars().count(), 4, "p = {p}: {s}");
             }
-            assert!(!s.is_empty());
         }
     }
 
@@ -246,12 +254,14 @@ mod tests {
 
     #[test]
     fn p_sinirlari() {
-        assert_eq!(p_degeri(Some(0.0095), En), ".01");
+        assert_eq!(p_degeri(Some(0.0095), En), ".010");
         assert_eq!(p_degeri(Some(0.00095), En), "< .001");
         assert_eq!(p_degeri(Some(0.0009999), En), "< .001");
-        assert_eq!(p_degeri(Some(0.9949), En), ".99");
-        assert_eq!(p_degeri(Some(0.0095), TrVirgul), ",01");
-        assert_eq!(p_degeri(Some(0.9949), TrVirgul), ",99");
+        assert_eq!(p_degeri(Some(0.9949), En), ".995");
+        assert_eq!(p_degeri(Some(0.99949), En), ".999");
+        assert_eq!(p_degeri(Some(0.99951), En), "> .999");
+        assert_eq!(p_degeri(Some(0.0095), TrVirgul), ",010");
+        assert_eq!(p_degeri(Some(0.9949), TrVirgul), ",995");
         assert_eq!(p_degeri(Some(0.0009999), TrVirgul), "< ,001");
     }
 

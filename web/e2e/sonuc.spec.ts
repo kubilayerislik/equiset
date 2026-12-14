@@ -93,8 +93,13 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   await expect(page.getByTestId('love-satiri').first()).toBeVisible();
   expect(await page.getByTestId('love-satiri').count()).toBeGreaterThan(0);
   await expect(
-    page.getByTestId('love-okunan').filter({ hasText: /^Yaş: fark −?\d,\d{2}, Deney \d+,\d{2}, Kontrol \d+,\d{2}$/ }),
+    page.getByTestId('love-okunan').filter({ hasText: /^Yaş: fark −?\d,\d{3}, Deney \d+,\d{2}, Kontrol \d+,\d{2}$/ }),
   ).toHaveCount(1);
+  // Ayrıntılı tablo: SMD ve p üç ondalık, p baştaki sıfırsız (çekirdeğin metni).
+  const yasSatiri = page.getByTestId('rapor-tablosu').locator('tbody tr').filter({ has: page.locator('td:first-child', { hasText: /^Yaş$/ }) });
+  await expect(yasSatiri.locator('td').nth(2)).toHaveText(/^\d+,\d{2} \(\d+,\d{2}\)$/);
+  await expect(yasSatiri.locator('td').nth(4)).toHaveText(/^(▲ )?−?\d,\d{3}$/);
+  await expect(yasSatiri.locator('td').nth(5)).toHaveText(/^(< ,001|> ,999|,\d{3})$/);
   await expect(page.getByTestId('p-notu')).toHaveText(P_NOTU);
   await expect(page.getByTestId('teknik-ozet')).toContainText('başlangıç sayısı');
   await expect(page.getByTestId('rapor-tablosu').locator('tbody tr').first()).toBeVisible();
@@ -223,7 +228,7 @@ test('Love grafiği: 8\'den fazla seçenekli bilgi klavyeyle katlanır ve açıl
       await expect(duzey).toBeVisible();
     } else {
       await expect(hedef).toBeHidden();
-      await expect(page.getByTestId('love-okunan').filter({ hasText: /^Bölüm: fark −?\d,\d{2}$/ })).toBeVisible();
+      await expect(page.getByTestId('love-okunan').filter({ hasText: /^Bölüm: fark −?\d,\d{3}$/ })).toBeVisible();
     }
   }
 });
@@ -398,7 +403,7 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
   // Sigara satırı: ▲ uyarı renginde; Fark metni çekirdeğin değeri (APA tablosundaki SMD ile aynı).
   const sigara = page.getByTestId('love-satiri').filter({ hasText: 'Sigara · Hayır' });
   const fark = sigara.getByTestId('love-fark');
-  await expect(fark).toHaveText(/^▲ −?\d,\d{2}$/);
+  await expect(fark).toHaveText(/^▲ −?\d,\d{3}$/);
   await expect(fark).toHaveClass(/text-warning/);
   await expect(sigara.getByTestId('love-isaret')).toHaveText('▲');
   const farkMetni = (await fark.textContent())!.replace('▲ ', '');

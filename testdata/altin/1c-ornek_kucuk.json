@@ -38,15 +38,15 @@
         "s:35.80 (11.92)",
         "s:36.30 (6.48)",
         "s:t(13.89) = −0.12",
-        "s:.91",
-        "s:−0.05"
+        "s:.909",
+        "s:−0.052"
       ],
       [
         "s:Cinsiyet",
         "e:",
         "e:",
         "s:χ²(1, N = 20) = 0.00",
-        "s:> .99",
+        "s:> .999",
         "e:"
       ],
       [
@@ -55,7 +55,7 @@
         "s:5 (50.0)",
         "e:",
         "e:",
-        "s:0.00"
+        "s:0.000"
       ],
       [
         "s:Erkek, n (%)",
@@ -63,7 +63,7 @@
         "s:5 (50.0)",
         "e:",
         "e:",
-        "s:0.00"
+        "s:0.000"
       ],
       [
         "s:Note. SMD = standardized mean difference (Deney − Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. Because groups were formed by rerandomization, p values are descriptive; balance should be judged by SMD. Participants not assigned to a group (n = 5) are not included in the table.",
@@ -112,15 +112,15 @@
         "s:35,80 (11,92)",
         "s:36,30 (6,48)",
         "s:t(13,89) = −0,12",
-        "s:,91",
-        "s:−0,05"
+        "s:,909",
+        "s:−0,052"
       ],
       [
         "s:Cinsiyet",
         "e:",
         "e:",
         "s:χ²(1, N = 20) = 0,00",
-        "s:> ,99",
+        "s:> ,999",
         "e:"
       ],
       [
@@ -129,7 +129,7 @@
         "s:5 (50,0)",
         "e:",
         "e:",
-        "s:0,00"
+        "s:0,000"
       ],
       [
         "s:Erkek, n (%)",
@@ -137,7 +137,7 @@
         "s:5 (50,0)",
         "e:",
         "e:",
-        "s:0,00"
+        "s:0,000"
       ],
       [
         "s:Not. SMD = standartlaştırılmış ortalama farkı (Deney − Kontrol). SMD > 0: Deney grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğundan p değerleri betimleyicidir; denge için SMD'ye bakılmalıdır. Gruplara alınmayan 5 kişi tabloya dahil değildir.",
@@ -788,5 +788,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "4f3a85f7b95b0e06822a91f21daa3c0712f8ae3d9c91171d748d661fbddcbec5"
+  "xlsx_sha256": "20aed0e2506fe34d14fa1d390f26d8f6ed12c5c580bfda02264f445de291333f"
 }

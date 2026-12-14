@@ -48,14 +48,23 @@ pub struct ApaTablosu {
     pub dipnotlar: Vec<Hucre>,
 }
 
-/// Denge grafiğinin bir satırının değer sütunları (Türkçe ekran biçimi).
+/// Denge raporunun bir satırının ekran değerleri (Türkçe virgüllü biçim): denge
+/// grafiğinin değer sütunları ve Sonuç ekranındaki ayrıntılı tablonun hücreleri.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct GrafikDegeri {
-    /// SMD, iki ondalık.
+    /// SMD, üç ondalık (APA tablosunun SMD hücresiyle aynı metin).
     pub fark: String,
     /// Kontrol grubunun oranı ("%42,0") ya da ortalaması ("34,12").
     pub kontrol: String,
     /// Deney grubunun oranı ya da ortalaması.
     pub deney: String,
+    /// Ayrıntılı tablonun *p* hücresi (APA tablosuyla aynı yazım: ",049",
+    /// "< ,001", "> ,999"); testsiz satırda ya da *p* tanımsızsa "—".
+    pub p: String,
+    /// Ayrıntılı tablonun deney hücresi: sayısalda "34,12 (5,01)", oranda
+    /// "%42,0"; tanımsızsa "—".
+    pub deney_ozet: String,
+    /// Ayrıntılı tablonun kontrol hücresi.
+    pub kontrol_ozet: String,
 }

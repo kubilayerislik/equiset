@@ -1,50 +1,85 @@
-// Love grafiği (tasarım §5.5.1): satır başına küçük bir SVG; eksen −0,2…0,2 (daha büyük |SMD|
-// varsa genişler), 0 çizgisi, ±0,1 bandı `surface-2`; noktalar `accent`, |SMD| ≥ 0,1 `warning` ▲.
-// Bütün satırlar tek ızgarada: grafik sütunu her satırda aynı genişliktedir (eksenler hizalı).
-import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { eksenEtiketleri, eksenEtiketMetni, eksenSiniri, sayiBicim, type LoveGrup, type LoveSatiri } from '../model/sonuc';
+// Denge (Love) grafiği (v0.3.0 tasarım §6): başlık cümlesi ve yönerge; bilgi/seçenek başına satır;
+// ±0,1 aralığında bütün satırları kesen TEK gölgeli şerit (`surface-2`) ve tek sıfır çizgisi;
+// noktalar `accent`, |SMD| ≥ 0,1 `warning` ▲. Grafik aynalıdır: SMD her yerde deney − kontrol,
+// ama pozitif fark sıfırın SOLUNA (deney), negatif SAĞINA (kontrol) çizilir; eksen etiketleri
+// işaretsiz. Sağda değer sütunları Fark, deney, kontrol (APA tablosuyla aynı sıra); değerler
+// çekirdeğin `grafik` dizisinden olduğu gibi yazılır (burada sayı biçimlenmez). 900 px altında
+// deney/kontrol sütunları gizlenir.
+//
+// Hizalama: gövde, satırlarla aynı sütun şablonlu bir ızgaradır; şerit ve sıfır çizgisi bu ızgaranın
+// 2. sütununa yerleşen mutlak konumlu tek öğelerdir (yükseklikleri gövdenin tamamı). Mutlak konumlu
+// ızgara öğesinde `auto` çizgi kenar demektir; bu yüzden sütun iki ucuyla verilir (`2 / 3`). Şablonda
+// içeriğe bağlı (auto) iz yok; her satır ızgarası aynı genişlikte aynı sütunları kurar.
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { GRAFIK_METINLERI as M } from '../hatalar';
+import { eksenEtiketleri, eksenEtiketMetni, eksenSiniri, type LoveGrup, type LoveSatiri } from '../model/sonuc';
+import type { GrafikDegeri } from '../tipler/cekirdek/GrafikDegeri';
 
 const BAND = 0.1;
-const IZGARA = 'grid grid-cols-[minmax(72px,220px)_minmax(120px,320px)_64px] items-center gap-x-2.5 text-[13px]';
+const IZGARA =
+  'grid grid-cols-[minmax(72px,220px)_minmax(120px,320px)_64px] min-[900px]:grid-cols-[minmax(72px,220px)_minmax(120px,320px)_64px_96px_96px] items-center gap-x-2.5 text-[13px]';
+const DEGER = 'hidden min-[900px]:block text-right tabular-nums [overflow-wrap:anywhere]';
 
-const yuzde = (v: number, r: number) => `${((v + r) / (2 * r)) * 100}%`;
+/** Aynalı konum: pozitif SMD solda. */
+const konum = (smd: number, r: number) => `${((-smd + r) / (2 * r)) * 100}%`;
 
-function Cubuk({ smd, isaret, r, ad }: { smd: number | null; isaret: boolean; r: number; ad: string }) {
+type Ortak = { r: number; grafik: GrafikDegeri[]; adlar: [string, string] };
+
+function Isaret({ smd, isaret, r }: { smd: number | null; isaret: boolean; r: number }) {
   const tanimli = smd !== null && Number.isFinite(smd);
   return (
-    <svg role="img" aria-label={ad} width="100%" height="18" className="block overflow-visible">
-      <rect x={yuzde(-BAND, r)} y="0" width={`${(BAND / r) * 100}%`} height="18" className="fill-surface-2" />
-      <line x1={yuzde(0, r)} x2={yuzde(0, r)} y1="0" y2="18" strokeWidth="1" className="stroke-ink-2" />
+    <div className="relative h-[18px]" aria-hidden="true">
       {tanimli &&
         (isaret ? (
-          <text x={yuzde(smd, r)} y="14" textAnchor="middle" fontSize="12" className="fill-warning">
+          <span
+            data-testid="love-isaret"
+            data-smd={smd}
+            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-[12px] leading-none text-warning"
+            style={{ left: konum(smd, r) }}
+          >
             ▲
-          </text>
+          </span>
         ) : (
-          <circle cx={yuzde(smd, r)} cy="9" r="4" className="fill-accent" />
+          <span
+            data-testid="love-isaret"
+            data-smd={smd}
+            className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current text-accent"
+            style={{ left: konum(smd, r) }}
+          />
         ))}
-    </svg>
-  );
-}
-
-function Deger({ s }: { s: Pick<LoveSatiri, 'smd' | 'isaret'> }) {
-  const metin = sayiBicim(s.smd, 3);
-  return (
-    <span className={`tabular-nums ${s.isaret ? 'text-warning' : ''}`}>{s.isaret ? `▲ ${metin}` : metin}</span>
-  );
-}
-
-function Satir({ etiket, ad, s, r, girinti }: { etiket: string; ad: string; s: LoveSatiri; r: number; girinti: boolean }) {
-  return (
-    <div data-testid="love-satiri" className={`${IZGARA} min-h-[24px]`}>
-      <div className={`min-w-0 break-words ${girinti ? 'pl-4 text-ink-2' : ''}`}>{etiket}</div>
-      <Cubuk smd={s.smd} isaret={s.isaret} r={r} ad={`${ad}: SMD ${sayiBicim(s.smd, 3)}`} />
-      <Deger s={s} />
     </div>
   );
 }
 
-function Grup({ g, r, acik, onDegistir }: { g: LoveGrup; r: number; acik: boolean; onDegistir: () => void }) {
+function Fark({ metin, isaret }: { metin: string; isaret: boolean }) {
+  return (
+    <span data-testid="love-fark" className={`text-right tabular-nums ${isaret ? 'text-warning' : ''}`}>
+      {isaret ? `▲ ${metin}` : metin}
+    </span>
+  );
+}
+
+function Satir({ etiket, ad, s, girinti, o }: { etiket: string; ad: string; s: LoveSatiri; girinti: boolean; o: Ortak }) {
+  const g = o.grafik[s.sira] ?? { fark: '—', deney: '—', kontrol: '—' };
+  return (
+    <div data-testid="love-satiri" className={`${IZGARA} col-span-full min-h-[24px]`}>
+      <span data-testid="love-okunan" className="sr-only">
+        {M.okunan(ad, g.fark, [o.adlar[0], g.deney, o.adlar[1], g.kontrol])}
+      </span>
+      <div aria-hidden="true" className={`min-w-0 break-words ${girinti ? 'pl-4 text-ink-2' : ''}`}>
+        {etiket}
+      </div>
+      <Isaret smd={s.smd} isaret={s.isaret} r={o.r} />
+      <div aria-hidden="true" className="contents">
+        <Fark metin={g.fark} isaret={s.isaret} />
+        <span className={DEGER}>{g.deney}</span>
+        <span className={DEGER}>{g.kontrol}</span>
+      </div>
+    </div>
+  );
+}
+
+function Grup({ g, o, acik, onDegistir }: { g: LoveGrup; o: Ortak; acik: boolean; onDegistir: () => void }) {
   const satirlarKimligi = useId();
   const katlanabilir = g.duzeySayisi > 8;
   // Sayısal ve iki düzeyli bilgide satır etiketi bilginin adını zaten taşır; çok düzeylide başlık satırı.
@@ -52,15 +87,21 @@ function Grup({ g, r, acik, onDegistir }: { g: LoveGrup; r: number; acik: boolea
     return (
       <>
         {g.satirlar.map((s, i) => (
-          <Satir key={i} etiket={s.etiket} ad={s.etiket} s={s} r={r} girinti={i > 0} />
+          <Satir key={i} etiket={s.etiket} ad={s.etiket} s={s} girinti={i > 0} o={o} />
         ))}
       </>
     );
   const katli = katlanabilir && !acik;
-  const en = { smd: g.maxSmd, isaret: g.maxSmd !== null && Math.abs(g.maxSmd) >= BAND };
+  const isaret = g.maxSmd !== null && Math.abs(g.maxSmd) >= BAND;
+  const fark = g.maxSira === null ? '—' : (o.grafik[g.maxSira]?.fark ?? '—');
   return (
     <>
-      <div data-testid={katli ? 'love-satiri' : undefined} className={`${IZGARA} min-h-[24px]`}>
+      <div data-testid={katli ? 'love-satiri' : undefined} className={`${IZGARA} col-span-full min-h-[24px]`}>
+        {katli && (
+          <span data-testid="love-okunan" className="sr-only">
+            {M.okunan(g.degisken, fark, null)}
+          </span>
+        )}
         <div className="min-w-0 break-words font-medium">
           {katlanabilir ? (
             <button
@@ -79,21 +120,23 @@ function Grup({ g, r, acik, onDegistir }: { g: LoveGrup; r: number; acik: boolea
         </div>
         {katli && (
           <>
-            <Cubuk smd={en.smd} isaret={en.isaret} r={r} ad={`${g.degisken}: SMD ${sayiBicim(en.smd, 3)}`} />
-            <Deger s={en} />
+            <Isaret smd={g.maxSmd} isaret={isaret} r={o.r} />
+            <div aria-hidden="true" className="contents">
+              <Fark metin={fark} isaret={isaret} />
+            </div>
           </>
         )}
       </div>
       {/* Katlı bilgide satırlar DOM'da kalır, gizlenir (düğmenin aria-controls hedefi). */}
-      <div id={satirlarKimligi} hidden={katli} className="flex flex-col gap-0.5">
+      <div id={satirlarKimligi} hidden={katli} className="col-span-full">
         {g.satirlar.map((s, i) => (
           <Satir
             key={i}
             etiket={s.etiket}
             ad={s.etiket.startsWith(`${g.degisken} · `) ? s.etiket : `${g.degisken}, ${s.etiket}`}
             s={s}
-            r={r}
             girinti
+            o={o}
           />
         ))}
       </div>
@@ -101,16 +144,40 @@ function Grup({ g, r, acik, onDegistir }: { g: LoveGrup; r: number; acik: boolea
   );
 }
 
-export function LoveGrafigi({ gruplar }: { gruplar: LoveGrup[] }) {
+/** Bağlantı adresi değiştirmez (adres adımları taşır): tabloya kaydırır ve odağı başlığa verir. */
+function tabloyaGit(e: MouseEvent<HTMLAnchorElement>) {
+  e.preventDefault();
+  const hedef = document.getElementById('apa-tablosu');
+  if (!hedef) return;
+  hedef.scrollIntoView({ block: 'start' });
+  const baslik = hedef.querySelector('h2') ?? hedef;
+  if (!baslik.hasAttribute('tabindex')) baslik.setAttribute('tabindex', '-1');
+  (baslik as HTMLElement).focus({ preventScroll: true });
+}
+
+export function LoveGrafigi({
+  gruplar,
+  grafik,
+  adlar,
+  baslik,
+}: {
+  gruplar: LoveGrup[];
+  grafik: GrafikDegeri[];
+  /** [deney, kontrol] etiketleri. */
+  adlar: [string, string];
+  baslik: string;
+}) {
+  const baslikKimligi = useId();
   const [acik, setAcik] = useState<Record<string, boolean>>({});
   const r = eksenSiniri(gruplar);
+  const o: Ortak = { r, grafik, adlar };
   const denge = gruplar.filter((g) => !g.tabaka);
   const tabaka = gruplar.filter((g) => g.tabaka);
   const ciz = (g: LoveGrup) => (
     <Grup
       key={g.degisken}
       g={g}
-      r={r}
+      o={o}
       acik={acik[g.degisken] ?? !g.katli}
       onDegistir={() => setAcik((a) => ({ ...a, [g.degisken]: !(a[g.degisken] ?? !g.katli) }))}
     />
@@ -129,32 +196,96 @@ export function LoveGrafigi({ gruplar }: { gruplar: LoveGrup[] }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const isaretler = eksenEtiketleri(r, genislik);
+  // Aynalı eksende pozitif değerler solda: DOM sırası soldan sağa olsun diye ters çevrilir.
+  const isaretler = eksenEtiketleri(r, genislik).reverse();
+  const bandSol = `${((r - BAND) / (2 * r)) * 100}%`;
+  const bandGenislik = `${(BAND / r) * 100}%`;
   return (
-    <div data-testid="love-grafigi" className="flex flex-col gap-0.5">
-      <div className={`${IZGARA} text-xs text-ink-2`} aria-hidden="true">
-        <div />
-        <div ref={eksenRef} className="relative h-4" data-testid="love-ekseni">
-          {isaretler.map((v) => (
-            <span
-              key={v}
-              data-testid="love-etiketi"
-              className="absolute top-0 tabular-nums"
-              style={{ left: yuzde(v, r), transform: 'translateX(-50%)' }}
-            >
-              {eksenEtiketMetni(v)}
-            </span>
-          ))}
-        </div>
-        <div />
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <p id={baslikKimligi} data-testid="grafik-basligi" className="m-0 text-[15px] font-medium text-ink">
+          {baslik}
+        </p>
+        <p data-testid="grafik-yonergesi" className="m-0 text-sm text-ink-2">
+          {M.yonerge}
+        </p>
       </div>
-      {denge.map(ciz)}
-      {tabaka.length > 0 && (
-        <>
-          <div className="mt-3.5 mb-1 text-xs tracking-[0.04em] text-ink-2 uppercase">Birebir eşit dağıtılan bilgiler</div>
-          {tabaka.map(ciz)}
-        </>
-      )}
+      <div
+        data-testid="love-grafigi"
+        role="figure"
+        aria-label={M.grafikAdi}
+        aria-describedby={baslikKimligi}
+        className="flex flex-col"
+      >
+        {/* Üst satır: şerit etiketi ve sütun başlıkları. */}
+        <div className={`${IZGARA} items-end pb-1 text-xs text-ink-2`}>
+          <div />
+          <div data-testid="love-serit-etiketi" className="text-center">
+            {M.serit}
+          </div>
+          <div data-testid="love-sutun-basligi" className="text-right font-medium">
+            {M.fark}
+          </div>
+          <div data-testid="love-sutun-basligi" className={`${DEGER} font-medium`}>
+            {adlar[0]}
+          </div>
+          <div data-testid="love-sutun-basligi" className={`${DEGER} font-medium`}>
+            {adlar[1]}
+          </div>
+        </div>
+        {/* Gövde: satırlar; şerit ve sıfır çizgisi tek öğe olarak 2. sütunda, gövde boyunca. */}
+        <div data-testid="love-govde" className={`${IZGARA} relative isolate gap-y-0.5`}>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 col-[2/3] -z-10">
+            <div data-testid="love-serit" className="absolute inset-y-0 bg-surface-2" style={{ left: bandSol, width: bandGenislik }} />
+            <div data-testid="love-sifir" className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-ink-2" />
+          </div>
+          {denge.map(ciz)}
+          {tabaka.length > 0 && (
+            <>
+              <div className="col-start-1 mt-3.5 mb-1 text-xs tracking-[0.04em] break-words text-ink-2 uppercase">
+                Birebir eşit dağıtılan bilgiler
+              </div>
+              {tabaka.map(ciz)}
+            </>
+          )}
+        </div>
+        {/* Eksen: işaretsiz etiketler, yön yazıları, eksen adı. */}
+        <div className={`${IZGARA} mt-1 text-xs text-ink-2`} aria-hidden="true">
+          <div />
+          <div ref={eksenRef} className="relative h-4" data-testid="love-ekseni">
+            {isaretler.map((v) => (
+              <span
+                key={v}
+                data-testid="love-etiketi"
+                className="absolute top-0 tabular-nums"
+                style={{ left: konum(v, r), transform: 'translateX(-50%)' }}
+              >
+                {eksenEtiketMetni(v)}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className={`${IZGARA} mt-1 items-start text-xs text-ink-2`}>
+          <div />
+          <div className="flex">
+            <span data-testid="love-yon-sol" className="w-1/2 pr-1.5 text-center break-words">
+              {M.yon(adlar[0])}
+            </span>
+            <span data-testid="love-yon-sag" className="w-1/2 pl-1.5 text-center break-words">
+              {M.yon(adlar[1])}
+            </span>
+          </div>
+        </div>
+        <div className={`${IZGARA} mt-1 text-xs text-ink-2`}>
+          <div />
+          <div data-testid="love-eksen-adi" className="text-center">
+            {M.eksenAdi}
+          </div>
+        </div>
+      </div>
+      <a href="#apa-tablosu" onClick={tabloyaGit} className="self-start text-sm text-link hover:underline">
+        {M.tabloBaglantisi}
+      </a>
     </div>
   );
 }

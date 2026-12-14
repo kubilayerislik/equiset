@@ -9,7 +9,7 @@ import { HERKESTE_AYNI_ETIKETI, tabakalamaKapaliMetni, hataGosterimi, hataNesnes
 import { indir } from '../indir';
 import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
 import { indirilmemisSonucVar, tekrarUyarisiMetni } from '../model/durum';
-import { bilgiDurumlari, ekranUyarilari, hukum, loveSatirlari, sabitAtananlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
+import { bilgiDurumlari, ekranUyarilari, farkAyrintilari, grafikBasligi, hukum, loveSatirlari, sabitAtananlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
 import { yeniTohum } from '../model/tohum';
 import type { Ozet } from '../tipler/cekirdek/Ozet';
 import type { RaporSatiri } from '../tipler/cekirdek/RaporSatiri';
@@ -251,11 +251,12 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
           Ayrıntılı denge raporu
         </summary>
         <div className="mt-3 flex flex-col gap-4">
-          <p className={`m-0 ${KUCUK}`}>
-            Yatay eksen: iki grup arasındaki standart ortalama farkı (SMD). Gölgeli bant ±0,1. Bilgiler en büyük farka
-            göre sıralı.
-          </p>
-          <LoveGrafigi gruplar={loveSatirlari(rapor, yapilandirma, sabit)} />
+          <LoveGrafigi
+            gruplar={loveSatirlari(rapor, yapilandirma, sabit)}
+            grafik={sonuc.grafik}
+            adlar={adlar}
+            baslik={grafikBasligi(durumlar, farkAyrintilari(rapor, durumlar), h.tur)}
+          />
           <ApaTablosu apa={sonuc.apa} />
           <h2 className="m-0 mt-2 text-base font-semibold">Tablo</h2>
           <RaporTablosu satirlar={rapor.satirlar} adlar={adlar} />

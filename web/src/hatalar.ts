@@ -197,6 +197,33 @@ export const APA_METINLERI = {
   secildi: (kisayol: string) => `Tablo seçildi; ${kisayol} ile kopyalayın.`,
 } as const;
 
+/**
+ * Denge grafiği (v0.3.0 tasarım §6): başlık cümlesi, yönerge, şerit, eksen ve yön yazıları.
+ * Grafik aynalıdır: SMD deney − kontrol; pozitif fark solda (deney), negatif sağda (kontrol).
+ */
+export const GRAFIK_METINLERI = {
+  hepsiYakin: 'Bütün bilgilerde iki grup birbirine çok yakın.',
+  disinda: (ogeler: string) => `${ogeler} dışında bütün bilgilerde iki grup birbirine çok yakın.`,
+  cokFark: (k: number) => `${k} bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.`,
+  karsilastirmaYok: 'Dengelenecek bilgi olmadığı için grafikte karşılaştırma yok.',
+  /** Üç ya da daha fazla farklı seçenek: "Eğitim (3 seçenek)". */
+  secenekSayisi: (n: number) => `${n} seçenek`,
+  eksik: 'eksik',
+  yonerge:
+    'Nokta ortadaki çizgiye ne kadar yakınsa iki grup o bilgide o kadar benzer. Gölgeli alan: ihmal edilebilir fark.',
+  serit: 'ihmal edilebilir fark (±0,1)',
+  eksenAdi: 'Standartlaştırılmış ortalama farkı',
+  yon: (grup: string) => `${grup} grubunda daha fazla`,
+  fark: 'Fark',
+  tabloBaglantisi: 'Aynı bilgiler aşağıdaki tabloda',
+  grafikAdi: 'Denge grafiği',
+  /** Satırın ekran okuyucu metni: "{ad}: fark {fark}, {deney} {değer}, {kontrol} {değer}". */
+  okunan: (ad: string, fark: string, degerler: [string, string, string, string] | null) =>
+    degerler === null
+      ? `${ad}: fark ${fark}`
+      : `${ad}: fark ${fark}, ${degerler[0]} ${degerler[1]}, ${degerler[2]} ${degerler[3]}`,
+} as const;
+
 /** Bilgi adsız `TABAKALAMA_KAPALI` metni. */
 export const TABAKALAMA_KAPALI_METNI = tabakalamaKapaliMetni();
 

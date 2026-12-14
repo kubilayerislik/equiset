@@ -21,7 +21,7 @@ type Ozellikler<T extends string> = {
 /** Bölümlü düğme: her parça `aria-pressed`; seçili parça `--segment-selected` zeminli. */
 export function Bolumlu<T extends string>({ etiket, secenekler, deger, onSec, kucuk, disabled }: Ozellikler<T>) {
   return (
-    <div role="group" aria-label={etiket} className="inline-flex rounded-[10px] bg-surface-2 p-[3px]">
+    <div role="group" aria-label={etiket} className="inline-flex max-w-full flex-wrap rounded-[10px] bg-surface-2 p-[3px]">
       {secenekler.map((s) => {
         const secili = s.deger === deger;
         return (

@@ -4,7 +4,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Dialog, Page } from '@playwright/test';
-import { test, expect, htmlYolu } from './yardimci';
+import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc } from './yardimci';
 import { xlsxDosyasi, type Hucre } from './xlsx-uret.ts';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
@@ -423,9 +423,19 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
   await page.setViewportSize({ width: 390, height: 900 });
   await expect(page.getByTestId('love-sutun-basligi').nth(1)).toBeHidden();
   await expect(page.getByTestId('love-sutun-basligi').first()).toBeVisible();
+  // Linux CI'daki geniş yedek yazı tiplerini emüle et; taşan öğeler hata iletisinde listelenir.
+  await genisYaziTipi(page);
   await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
-    .toBe(true);
+    .poll(async () => {
+      const t = await tasmaOlc(page);
+      return t.sayfa <= t.pencere ? 'taşma yok' : `sayfa ${t.sayfa} > ${t.pencere}; taşanlar:\n${t.tasanlar.join('\n')}`;
+    })
+    .toBe('taşma yok');
+  // Fark değeri kendi sütununa sığar (sütun taşarsa sayfa genişliği hemen etkilenmese de komşuya biner).
+  const farkTasmasi = await page.getByTestId('love-fark').evaluateAll((l) =>
+    l.map((e) => ({ metin: e.textContent, icerik: e.scrollWidth, sutun: e.clientWidth })).filter((x) => x.icerik > x.sutun),
+  );
+  expect(farkTasmasi, 'Fark sütunu içeriğe sığmalı').toEqual([]);
   const dar = await grafikOlc(page);
   const darPozitif = dar.isaretler.filter((x) => x.smd > 0);
   const darNegatif = dar.isaretler.filter((x) => x.smd < 0);

@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
-import { test, expect, htmlYolu } from './yardimci';
+import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc } from './yardimci';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const TABAKALI = path.resolve(buDizin, '..', '..', 'testdata', 'tabakali-600.xlsx');
@@ -156,6 +156,9 @@ test('Tabloyu kopyala: pano API\'si yokken execCommand yedeği; o da olmazsa tab
 test('APA tablosu 390 px genişlikte kendi içinde kayar, sayfa yana taşmaz', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await sonucaGec(page);
+  await genisYaziTipi(page);
+  const tasma = await tasmaOlc(page);
+  expect(tasma.sayfa, `taşan öğeler:\n${tasma.tasanlar.join('\n')}`).toBeLessThanOrEqual(tasma.pencere);
   const olcu = await page.evaluate(() => {
     const kap = document.querySelector('#apa-tablosu [data-testid="apa-kaydirma"]') as HTMLElement;
     return {

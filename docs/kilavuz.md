@@ -10,7 +10,7 @@ Formüllerde şu gösterim kullanılır: T deney grubu, C kontrol grubu, n_T ve 
 
 ## 1. Araç ne yapar, ne yapmaz
 
-**Ne yapar.** Equiset, katılımcı listesi içeren bir Excel dosyasını (xlsx, xls, xlsb ya da ods) deney ve kontrol grubuna ayırır. Ayırma tabakalı yeniden rastgeleleme ile yapılır: rastgele atamalar, önceden belirlenen bir denge ölçütünü sağlayan ilk atama bulunana kadar tekrarlanır. Sonuç üç sayfalı bir Excel dosyası olarak indirilir (Atama, Denge raporu, Parametreler). Deney bittikten sonra aynı dosyaya bir sonuç sütunu eklenerek analiz modunda randomizasyon testi yapılabilir (v1.1).
+**Ne yapar.** Equiset, katılımcı listesi içeren bir Excel dosyasını (xlsx, xls, xlsb ya da ods) deney ve kontrol grubuna ayırır. Ayırma tabakalı yeniden rastgeleleme ile yapılır: rastgele atamalar, önceden belirlenen bir denge ölçütünü sağlayan ilk atama bulunana kadar tekrarlanır. Sonuç beş sayfalı bir Excel dosyası olarak indirilir (Atama, Denge raporu, Parametreler, APA Tablo, APA Table). Deney bittikten sonra aynı dosyaya bir sonuç sütunu eklenerek analiz modunda randomizasyon testi yapılabilir (v1.1).
 
 **Verileriniz bilgisayarınızdan çıkmaz.** Equiset tek bir HTML dosyasıdır (`equiset-v<sürüm>.html`). Çift tıklanınca tarayıcıda internet olmadan açılır. Hiçbir ağ isteği yapmaz; dosyanız yalnızca tarayıcının belleğinde işlenir ve hiçbir yere gönderilmez.
 
@@ -262,7 +262,7 @@ Gerçek bir hata, atamanın içeriğine bakmadan tanımlanabilen bir sorundur: y
 
 ## 6. Sonuç dosyası ve Parametreler sayfası
 
-Her çalıştırma tek bir Excel dosyası üretir; dosyada üç sayfa vardır: **Atama**, **Denge raporu** ve **Parametreler**. Dosyayı açıp denetlemek için Excel yeterlidir; Equiset'e geri yüklemek gerekmez. Aynı girdi, aynı ayarlar, aynı başlangıç sayısı ve aynı Equiset sürümü her seferinde aynı dosyayı verir.
+Her çalıştırma tek bir Excel dosyası üretir; dosyada beş sayfa vardır: **Atama**, **Denge raporu**, **Parametreler**, **APA Tablo** ve **APA Table**. Dosyayı açıp denetlemek için Excel yeterlidir; Equiset'e geri yüklemek gerekmez. Aynı girdi, aynı ayarlar, aynı başlangıç sayısı ve aynı Equiset sürümü her seferinde aynı dosyayı verir.
 
 > **Önemli:** Sonuç dosyasını Excel'de açıp kaydetmeyin. Excel dosyayı yeniden yazar; metin olarak saklanan kritik değerleri (başlangıç sayısı, a, M, özetler) ve sayfaların biçimini değiştirebilir. Özgün dosyanın değiştirilmemiş bir kopyasını arşivleyin; incelemek ve düzenlemek için ayrı bir kopya kullanın. **Parametreler sayfası çalıştırmanın denetim kaydıdır**; arşivlenen dosyada olduğu gibi kalmalıdır.
 
@@ -330,8 +330,8 @@ Sonuç dosyasında Parametreler sayfasından sonra iki sayfa daha bulunur: **APA
 
 - **Dil seçimi:** ekranda Türkçe virgül, Türkçe nokta ve English seçeneklerinden biri seçilir. Seçim yalnızca ekranı ve kopyalamayı etkiler; Excel dosyasındaki iki sayfa hep aynıdır.
 - **Tabloyu kopyala:** düğme tabloyu biçimiyle panoya alır; Word'e yapıştırınca italikler ve çizgiler korunur. Tarayıcı panoya yazmaya izin vermezse yedek yol çalışır: tablo seçilip tarayıcının kopyalama komutuyla kopyalanır; o da olmazsa tablo seçili bırakılır ve Ctrl+C / Cmd+C ile kopyalanabilir.
-- ***p* yazımı:** iki ondalık yazılır; iki ondalık ".00" verecekse üç ondalık yazılır. .001'in altı "< .001", iki ondalıkta 1.00 olacak değer "> .99" yazılır (Türkçe virgüllü biçimde "> ,99"). Baştaki sıfır yazılmaz; ".000" hiç yazılmaz; tanımsız değer "—" olur.
-- **Not satırı:** tablonun altında kısaltmaları ve testleri açıklar. "SMD > 0: {deney} grubunda daha yüksek" ifadesi SMD'nin her yerde deney eksi kontrol olarak hesaplandığını, işaretin çevrilmediğini söyler. Tabakalama kullanıldıysa, tabakalama etkinken atamanın orantılı dağıtımı anlatan bir tabaka dipnotu da eklenir.
+- ***p* yazımı:** iki ondalık yazılır; iki ondalık ".00" verecekse üç ondalık yazılır (ör. .004 değeri ".00" değil ".004" yazılır; .005 ise iki ondalıkta ".01" olduğundan ".01" yazılır). .001'in altı "< .001", iki ondalıkta 1.00 olacak değer "> .99" yazılır (Türkçe virgüllü biçimde "> ,99"). Baştaki sıfır yazılmaz; ".000" hiç yazılmaz; tanımsız değer "—" olur.
+- **Not satırı:** tablonun altında kısaltmaları ve testleri açıklar. "SMD > 0: {deney} grubunda daha yüksek" ifadesi SMD'nin her yerde deney eksi kontrol olarak hesaplandığını, işaretin çevrilmediğini söyler. Tabakalama etkinse bir tabaka dipnotu da eklenir: "Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir)."
 
 ### 6.7 Denge grafiğini okumak
 

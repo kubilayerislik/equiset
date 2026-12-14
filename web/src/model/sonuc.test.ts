@@ -530,36 +530,36 @@ const KARSILASTIRMA_YOK = "Dengelenecek bilgi olmadığı için grafikte karşı
 test("grafikBasligi: beş metin ve öğe yazımı", () => {
   const fark = (d: string) => durum(d, "kucuk_fark");
   const a = (degisken: string, secenekler: string[] = [], gosterge = false) => ({ degisken, secenekler, gosterge });
-  assert.equal(grafikBasligi([durum("Yaş", "dengeli"), durum("İl", "dengeli", "etkin")], []), HEPSI);
+  assert.equal(grafikBasligi([durum("Yaş", "dengeli"), durum("İl", "dengeli", "etkin")], [], "iyi"), HEPSI);
   assert.equal(
-    grafikBasligi([fark("Eğitim"), durum("Yaş", "dengeli")], [a("Eğitim", ["Lisans"])]),
+    grafikBasligi([fark("Eğitim"), durum("Yaş", "dengeli")], [a("Eğitim", ["Lisans"])], "dikkat"),
     "Eğitim (Lisans) dışında bütün bilgilerde iki grup birbirine çok yakın.",
   );
   assert.equal(
-    grafikBasligi([fark("Eğitim"), fark("Yaş")], [a("Eğitim", ["Lisans", "Doktora"]), a("Yaş")]),
+    grafikBasligi([fark("Eğitim"), fark("Yaş")], [a("Eğitim", ["Lisans", "Doktora"]), a("Yaş")], "dikkat"),
     "Eğitim (Lisans, Doktora) ve Yaş dışında bütün bilgilerde iki grup birbirine çok yakın.",
   );
   assert.equal(
-    grafikBasligi([fark("Eğitim"), fark("Yaş")], [a("Eğitim", ["A", "B", "C"]), a("Yaş", [], true)]),
+    grafikBasligi([fark("Eğitim"), fark("Yaş")], [a("Eğitim", ["A", "B", "C"]), a("Yaş", [], true)], "dikkat"),
     "Eğitim (3 seçenek) ve Yaş (eksik) dışında bütün bilgilerde iki grup birbirine çok yakın.",
   );
   assert.equal(
-    grafikBasligi([fark("A"), fark("B"), fark("C"), durum("D", "dengeli")], [a("A"), a("B"), a("C")]),
+    grafikBasligi([fark("A"), fark("B"), fark("C"), durum("D", "dengeli")], [a("A"), a("B"), a("C")], "dikkat"),
     "3 bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.",
   );
   // Kategorik seçenek ve eksik göstergesi birlikte.
   assert.equal(
-    grafikBasligi([fark("Eğitim")], [a("Eğitim", ["Lisans"], true)]),
+    grafikBasligi([fark("Eğitim")], [a("Eğitim", ["Lisans"], true)], "dikkat"),
     "Eğitim (Lisans, eksik) dışında bütün bilgilerde iki grup birbirine çok yakın.",
   );
-  // Ölçüt yok ya da hepsi sabit: kart nötrse ya da karşılaştırılacak bilgi yoksa.
+  // Ölçüt yok ya da r = 0: yalnız kartın nötr hükmü karar verir.
   assert.equal(grafikBasligi([durum("İl", "dengeli", "etkin")], [], "notr"), KARSILASTIRMA_YOK);
-  assert.equal(grafikBasligi([durum("Şube", "herkeste_ayni")], []), KARSILASTIRMA_YOK);
-  assert.equal(grafikBasligi([], []), KARSILASTIRMA_YOK);
+  assert.equal(grafikBasligi([fark("Yaş")], [a("Yaş")], "notr"), KARSILASTIRMA_YOK);
+  assert.equal(grafikBasligi([], [], "notr"), KARSILASTIRMA_YOK);
   // Çok uzun ve Türkçe karakterli adlar kısaltılmaz.
   const uzun = "İleri Düzey Müdahale Öncesi Ölçüm (ığüşöç)";
   assert.equal(
-    grafikBasligi([fark(uzun)], [a(uzun, ["Çok yüksek"])]),
+    grafikBasligi([fark(uzun)], [a(uzun, ["Çok yüksek"])], "dikkat"),
     `${uzun} (Çok yüksek) dışında bütün bilgilerde iki grup birbirine çok yakın.`,
   );
 });
@@ -592,7 +592,7 @@ test("farkAyrintilari: |SMD| ≥ 0,1 olan seçenekler ve gösterge; iki düzeyde
     { degisken: "Eğitim", secenekler: ["Lisans", "Doktora"], gosterge: true },
     { degisken: "Yaş", secenekler: [], gosterge: true },
   ]);
-  assert.equal(grafikBasligi(d, farkAyrintilari(r, d)), "4 bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.");
+  assert.equal(grafikBasligi(d, farkAyrintilari(r, d), hukum(d, [], KRITER).tur), "4 bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.");
 });
 
 test("grafikBasligi ve Sonuç kartı aynı bilgi kümesine dayanır: kart 'iyi' ⇔ başlık 'Bütün bilgilerde…'", () => {

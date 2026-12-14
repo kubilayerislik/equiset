@@ -86,7 +86,7 @@ export function ApaTablosu({ apa }: { apa: ApaUcBicim }) {
   const son = t.satirlar.length - 1;
   return (
     <section id="apa-tablosu" aria-labelledby="apa-tablosu-baslik" className="flex flex-col gap-3">
-      <h2 id="apa-tablosu-baslik" className="m-0 mt-2 text-base font-semibold">
+      <h2 id="apa-tablosu-baslik" tabIndex={-1} className="m-0 mt-2 text-base font-semibold">
         APA tablosu
       </h2>
       <div className="flex flex-wrap items-center gap-3">

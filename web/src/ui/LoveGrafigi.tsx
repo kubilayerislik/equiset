@@ -150,9 +150,8 @@ function tabloyaGit(e: MouseEvent<HTMLAnchorElement>) {
   const hedef = document.getElementById('apa-tablosu');
   if (!hedef) return;
   hedef.scrollIntoView({ block: 'start' });
-  const baslik = hedef.querySelector('h2') ?? hedef;
-  if (!baslik.hasAttribute('tabindex')) baslik.setAttribute('tabindex', '-1');
-  (baslik as HTMLElement).focus({ preventScroll: true });
+  // Tablo başlığı `tabIndex={-1}` taşır (ApaTablosu).
+  document.getElementById('apa-tablosu-baslik')?.focus({ preventScroll: true });
 }
 
 export function LoveGrafigi({

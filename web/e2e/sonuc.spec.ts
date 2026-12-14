@@ -412,6 +412,7 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
   await page.getByRole('link', { name: 'Aynı bilgiler aşağıdaki tabloda' }).click();
   await expect(page).toHaveURL(/#adim-5$/);
   await expect(page.locator('#apa-tablosu')).toBeInViewport();
+  await expect(page.locator('#apa-tablosu-baslik')).toBeFocused();
 
   // 390 px: yatay kaydırma yok, deney/kontrol sütunları gizli, Fark görünür.
   await page.setViewportSize({ width: 390, height: 900 });
@@ -421,8 +422,12 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
     .toBe(true);
   const dar = await grafikOlc(page);
-  for (const i of dar.isaretler.filter((x) => x.smd > 0)) expect(i.x).toBeLessThan(dar.sifir.orta - 1);
-  for (const i of dar.isaretler.filter((x) => x.smd < 0)) expect(i.x).toBeGreaterThan(dar.sifir.orta + 1);
+  const darPozitif = dar.isaretler.filter((x) => x.smd > 0);
+  const darNegatif = dar.isaretler.filter((x) => x.smd < 0);
+  expect(darPozitif.length, JSON.stringify(dar.isaretler)).toBeGreaterThan(0);
+  expect(darNegatif.length, JSON.stringify(dar.isaretler)).toBeGreaterThan(0);
+  for (const i of darPozitif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(dar.sifir.orta - 1);
+  for (const i of darNegatif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(dar.sifir.orta + 1);
 });
 
 test('Dosya ekranında indirilmemiş sonuç varken başka dosyaya geçmek onay ister', async ({ page }) => {

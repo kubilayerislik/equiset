@@ -256,21 +256,16 @@ function ogeMetni(a: FarkAyrintisi): string {
 
 /**
  * Denge grafiğinin başlık cümlesi (v0.3.0 tasarım §6.1). Bilgi sayısı Sonuç kartının hükmüyle
- * aynı listeden (`bilgiDurumlari`) sayılır. Karşılaştırma yokluğu (ölçüt yok ya da r = 0) kartın
- * nötr hükmüdür: `hukumTuru` verilirse yalnız ona bakılır ("notr" ⇔ karşılaştırma yok); verilmezse
- * karşılaştırılan (tabakasız, herkeste aynı olmayan) bilgi kalmamışsa karşılaştırma yoktur.
+ * aynı listeden (`bilgiDurumlari`) sayılır. Karşılaştırma yokluğuna (ölçüt yok ya da r = 0)
+ * yalnız kartın hükmü karar verir: `hukumTuru` "notr" ⇔ karşılaştırma yok.
  */
 export function grafikBasligi(
   durumlar: BilgiDurumu[],
   ayrinti: FarkAyrintisi[],
-  hukumTuru?: Hukum["tur"],
+  hukumTuru: Hukum["tur"],
 ): string {
   const M = GRAFIK_METINLERI;
-  const yok =
-    hukumTuru !== undefined
-      ? hukumTuru === "notr"
-      : !durumlar.some((d) => d.tabaka === "yok" && d.durum !== "herkeste_ayni");
-  if (yok) return M.karsilastirmaYok;
+  if (hukumTuru === "notr") return M.karsilastirmaYok;
   const farkli = durumlar.filter((d) => d.durum === "kucuk_fark");
   if (farkli.length === 0) return M.hepsiYakin;
   if (farkli.length >= 3) return M.cokFark(farkli.length);

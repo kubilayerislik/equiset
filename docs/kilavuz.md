@@ -339,10 +339,10 @@ Ayrıntılı denge raporundaki grafik kendi başına okunacak biçimde tasarlanm
 
 - **Başlık cümlesi:** grafiğin üstündeki cümle, Sonuç kartındaki hükümle aynıdır (ör. gruplar dengeli ya da küçük fark var).
 - **Orta çizgi ve nokta:** her satırdaki nokta SMD'yi gösterir. Nokta orta çizgiye yakınsa gruplar o değişkende benzerdir.
-- **Gölgeli şerit:** orta çizginin iki yanındaki ±0,1'lik şerit önemsiz fark bölgesidir; şeridin içindeki noktalar önemsiz fark demektir.
+- **Gölgeli şerit:** orta çizginin iki yanındaki ±0,1'lik şerit ihmal edilebilir fark bölgesidir; şeridin içindeki noktalar ihmal edilebilir fark demektir.
 - **Yön (aynalı grafik):** SMD deney eksi kontrol olduğundan pozitif değerler sola, negatif değerler sağa çizilir. Sol yarı "{deney} grubunda daha fazla", sağ yarı "{kontrol} grubunda daha fazla" anlamına gelir. Eksen etiketleri işaretsizdir.
 - **Değer sütunları:** satırın sağında Fark, deney ve kontrol değerleri APA tablosundaki sırayla yazılır.
-- **▲ işareti:** |SMD| ≥ 0,1 olan satırı gösterir. Bu işaret yalnızca bilgidir; yeniden çalıştırma gerekçesi olamaz (bkz. 5.1).
+- **▲ işareti:** |SMD| ≥ 0,1 olan satırı gösterir. Bu işaret yalnızca bilgidir; yeniden çalıştırma gerekçesi olamaz (bkz. 5.1). ▲ işareti yuvarlanmamış değere göre konur; bu yüzden ▲'sız bir satırda fark '0,10' görünebilir.
 
 ---
 
@@ -355,6 +355,8 @@ Ayrıntılı denge raporundaki grafik kendi başına okunacak biçimde tasarlanm
 3. **Gruplar** (grup adları ve kişi sayıları; Gelişmiş: denge hassasiyeti, bilgisi eksik kişiler, başlangıç sayısı) — Faz 1'de doldurulacak.
 4. **Oluşturuluyor** — Faz 1'de doldurulacak.
 5. **Sonuç** — Faz 1'de doldurulacak.
+
+**Dosya adımındaki örnek kart.** Dosya seçilmeden önce "Dosyanız şöyle görünmeli" başlıklı küçük bir örnek tablo görünür. Kart üç kuralı hatırlatır: ilk satırda başlıklar, her satırda bir kişi, her sütunda bir bilgi. "Örnek dosyayı indir" düğmesi aynı yapıda bir `equiset-ornek.xlsx` dosyası indirir (ağ isteği yapılmaz; dosya sayfanın içindedir). Örnek dosyadaki veriler uydurmadır; aracı denemek için kullanılabilir.
 
 Arayüzdeki adlar: p_a "Denge hassasiyeti" olarak seçilir (Normal = 0,05, Sıkı = 0,01, Çok sıkı = 0,001; Sıkı ön seçili); eksik veri yöntemi "Gruplara al" (eksiklik göstergesi, varsayılan) ya da "Gruplara alma" (eksik satırlar dışarıda kalır); tohum "Başlangıç sayısı"; tabakalama "Her seçeneği gruplara birebir eşit dağıt".
 

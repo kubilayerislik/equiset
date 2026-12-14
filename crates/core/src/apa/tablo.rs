@@ -360,8 +360,8 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
     if k > 0 {
         let km = sayi(Some(k as f64), 0, b);
         not = if dil.en {
-            not.duz(&format!(
-                " {km} unassigned participants are not included in the table."
+            not.isaretli(&format!(
+                " Participants not assigned to a group (*n* = {km}) are not included in the table."
             ))
         } else {
             not.duz(&format!(

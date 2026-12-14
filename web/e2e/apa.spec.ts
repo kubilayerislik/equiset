@@ -47,6 +47,14 @@ test('APA tablosu: varsayılan Türkçe virgül; English ve Türkçe nokta biçi
   await expect(tablo).toContainText('Tablo 1');
   await expect(tablo.locator('b, strong')).toHaveText(['Tablo 1']);
   await expect(tablo.locator('thead i').first()).toHaveText('n');
+  // Başlık hücreleri: boş sol üst köşe ekran okuyucudan gizli; satır adları satır başlığı.
+  await expect(tablo.locator('thead tr').first().locator('> :first-child')).toHaveAttribute('aria-hidden', 'true');
+  const satirSayisi = await tablo.locator('tbody tr').count();
+  expect(satirSayisi).toBeGreaterThan(0);
+  await expect(tablo.locator('tbody tr > th:first-child[scope="row"]')).toHaveCount(satirSayisi);
+  await expect(tablo.locator('tbody th')).toHaveCount(satirSayisi);
+  await expect(tablo.locator('tbody th').first()).toHaveCSS('font-weight', '400');
+  await expect(tablo.locator('tbody th').first()).toHaveCSS('text-align', 'left');
   // Tabaka değişkeni üst simgeli; dipnot altta.
   await expect(tablo.locator('tbody sup')).toHaveText(['a']);
   await expect(tablo).toContainText('Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir).');

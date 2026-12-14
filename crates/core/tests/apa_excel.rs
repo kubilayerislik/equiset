@@ -26,6 +26,15 @@ fn tabakali() -> AllocationResult {
     atayici(&b, c).0
 }
 
+fn eksik(yontem: equiset_core::MissingMethod) -> AllocationResult {
+    let b = testdata("eksik-veri.xlsx");
+    let roller = [Id, Numeric, Numeric, Categorical, Unused, Unused, Unused];
+    let mut c = yapilandirma(&b, "Sheet1", &roller, 8, 8, 7);
+    c.p_a = equiset_core::AcceptanceProb::P01;
+    c.missing = yontem;
+    atayici(&b, c).0
+}
+
 fn metin(h: &Hucre) -> String {
     h.iter().map(|p| p.metin.as_str()).collect()
 }
@@ -225,6 +234,103 @@ fn italik_ust_simge_ve_kenarlik() {
             .collect();
         bulunan.sort();
         assert_eq!(bulunan, birlesik, "{sayfa}: birleşik hücreler");
+    }
+}
+
+/// Sayfa XML'indeki `<col min=".." max=".." width="..">` öğelerinden A..F genişlikleri.
+fn sutun_genislikleri(xlsx: &[u8], sayfa: &str) -> [f64; 6] {
+    let xml = zip_dosyasi(xlsx, &sayfa_xml_yolu(xlsx, sayfa));
+    let oznitelik = |oge: &str, ad: &str| -> String {
+        let a = format!(" {ad}=\"");
+        let b = oge.find(&a).unwrap_or_else(|| panic!("{ad} yok: {oge}")) + a.len();
+        oge[b..b + oge[b..].find('"').unwrap()].to_string()
+    };
+    let mut g = [f64::NAN; 6];
+    for oge in xml.split("<col ").skip(1) {
+        let oge = format!(" {}", &oge[..oge.find("/>").unwrap()]);
+        let min: usize = oznitelik(&oge, "min").parse().unwrap();
+        let max: usize = oznitelik(&oge, "max").parse().unwrap();
+        let w: f64 = oznitelik(&oge, "width").parse().unwrap();
+        for s in min..=max {
+            if (1..=6).contains(&s) {
+                g[s - 1] = w;
+            }
+        }
+    }
+    assert!(
+        g.iter().all(|w| w.is_finite()),
+        "{sayfa}: eksik <col>: {g:?}"
+    );
+    g
+}
+
+/// Başlık ve gövde satırlarında (Not/dipnot hariç) her sütunun en uzun hücresi (karakter).
+fn en_uzun_hucreler(t: &ApaTablosu) -> [usize; 6] {
+    let mut m = [0usize; 6];
+    let satirlar = [&t.ust_baslik, &t.alt_baslik]
+        .into_iter()
+        .chain(t.satirlar.iter().map(|s| &s.hucreler));
+    for h in satirlar {
+        for (j, c) in h.iter().enumerate() {
+            m[j] = m[j].max(metin(c).chars().count());
+        }
+    }
+    m
+}
+
+fn genislik_yeterli(r: &AllocationResult, ad: &str) -> [[f64; 6]; 2] {
+    let xlsx = sonuc_yaz(r).unwrap();
+    let mut sonuc = [[0.0; 6]; 2];
+    for (k, (sayfa, b)) in [
+        (SAYFA_APA_TR, ApaBicimi::TrVirgul),
+        (SAYFA_APA_EN, ApaBicimi::En),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let g = sutun_genislikleri(&xlsx, sayfa);
+        let m = en_uzun_hucreler(&apa_tablosu(r, b));
+        for j in 0..6 {
+            assert!(
+                g[j] >= m[j] as f64 * 1.2,
+                "{ad} {sayfa} sütun {j}: genişlik {} < {} karakter × 1,2",
+                g[j],
+                m[j]
+            );
+            assert!(g[j] <= 61.0, "{ad} {sayfa} sütun {j}: üst sınır aşıldı");
+        }
+        sonuc[k] = g;
+    }
+    sonuc
+}
+
+#[test]
+fn sutun_genisligi_icerige_yeter() {
+    genislik_yeterli(&tabakali(), "tabakali-600");
+    genislik_yeterli(
+        &eksik(equiset_core::MissingMethod::ExcludeRows),
+        "eksik-veri/disarida",
+    );
+    genislik_yeterli(
+        &eksik(equiset_core::MissingMethod::MeanIndicator),
+        "eksik-veri/ortalama",
+    );
+}
+
+#[test]
+fn uzun_grup_adi_sutunu_genisletir() {
+    let b = testdata("ornek-kucuk.xlsx");
+    let roller = [Id, Numeric, Categorical, Unused, Unused, Unused];
+    let mut c = yapilandirma(&b, "Katılımcılar", &roller, 10, 10, 1);
+    c.group_labels = (
+        "İleri Düzey Müdahale Grubu".into(),
+        "Bekleme Listesi ığüşöç".into(),
+    );
+    let r = atayici(&b, c).0;
+    for g in genislik_yeterli(&r, "uzun grup adı") {
+        // 26 ve 22 karakter: varsayılan 18'in üstüne çıkmalı.
+        assert!(g[1] >= 26.0 * 1.2, "B: {}", g[1]);
+        assert!(g[2] >= 22.0 * 1.2, "C: {}", g[2]);
     }
 }
 

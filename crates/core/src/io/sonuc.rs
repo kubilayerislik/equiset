@@ -1,6 +1,6 @@
 //! Sonuç çalışma kitabı: Atama, Denge raporu, Parametreler, APA Tablo ve APA Table sayfaları.
 
-use crate::apa::{ApaBicimi, Hucre, Parca, apa_tablosu};
+use crate::apa::{ApaBicimi, ApaTablosu, Hucre, Parca, apa_tablosu};
 use crate::balance::{Ozet, TestTuru};
 use crate::encode::EncodedColumn;
 use crate::kriter::Grup;
@@ -696,8 +696,15 @@ fn parametreler_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(),
 
 const APA_YAZI_TIPI: &str = "Times New Roman";
 const APA_PUNTO: f64 = 12.0;
-/// APA sayfalarının sütun genişlikleri (A: Değişken, B–F: değerler).
+/// APA sayfalarının en küçük sütun genişlikleri (A: Değişken, B–F: değerler).
 const APA_SUTUN_GENISLIGI: [f64; 6] = [36.0, 18.0, 18.0, 18.0, 10.0, 10.0];
+/// APA sayfalarında bir sütunun en büyük genişliği.
+const APA_SUTUN_UST_SINIR: f64 = 60.0;
+/// Times New Roman 12'de karakter başına genişlik birimi (pay dahil) ve sabit kenar payı.
+const APA_KARAKTER_CARPANI: f64 = 1.2;
+const APA_KENAR_PAYI: f64 = 2.0;
+/// Girintili satır varsa A sütununa eklenen pay.
+const APA_GIRINTI_PAYI: f64 = 3.0;
 /// Times New Roman 12 için bir satırın yüksekliği (punto).
 const APA_SATIR_YUKSEKLIGI: f64 = 15.75;
 
@@ -799,7 +806,7 @@ fn apa_satiri_yaz(
 
 /// Not ya da dipnot: A:F birleşik tek satır, metin kaydırmalı; satır yüksekliği metin
 /// uzunluğundan kestirilir (Excel birleşik hücrede yüksekliği kendisi ayarlamaz).
-fn apa_not_yaz(ws: &mut Worksheet, r: u32, h: &Hucre) -> Result<(), CoreError> {
+fn apa_not_yaz(ws: &mut Worksheet, r: u32, h: &Hucre, toplam: f64) -> Result<(), CoreError> {
     let bicim = apa_temel()
         .set_align(FormatAlign::Left)
         .set_align(FormatAlign::Top)
@@ -808,7 +815,7 @@ fn apa_not_yaz(ws: &mut Worksheet, r: u32, h: &Hucre) -> Result<(), CoreError> {
     apa_hucresi_yaz(ws, r, 0, h, &bicim, false, false)?;
     let karakter = h.iter().map(|p| p.metin.chars().count()).sum::<usize>();
     // Times New Roman 12'de bir genişlik birimine yaklaşık bir karakter sığar; pay bırakılır.
-    let satir_basina = (APA_SUTUN_GENISLIGI.iter().sum::<f64>() * 0.9) as usize;
+    let satir_basina = ((toplam * 0.9) as usize).max(1);
     let satir = karakter.div_ceil(satir_basina).max(1);
     ws.set_row_height(r, APA_SATIR_YUKSEKLIGI * satir as f64)
         .map_err(yazilamadi)?;
@@ -824,9 +831,11 @@ fn apa_sayfasi_yaz(
     bicim: ApaBicimi,
 ) -> Result<(), CoreError> {
     let t = apa_tablosu(result, bicim);
-    for (c, g) in (0u16..).zip(APA_SUTUN_GENISLIGI) {
+    let genislikler = apa_sutun_genislikleri(&t);
+    for (c, g) in (0u16..).zip(genislikler) {
         ws.set_column_width(c, g).map_err(yazilamadi)?;
     }
+    let toplam = genislikler.iter().sum::<f64>();
     let sol = apa_temel().set_align(FormatAlign::Left);
     apa_hucresi_yaz(ws, 0, 0, &t.numara, &sol, true, false)?;
     apa_hucresi_yaz(ws, 1, 0, &t.baslik, &sol, false, false)?;
@@ -842,12 +851,35 @@ fn apa_sayfasi_yaz(
         apa_satiri_yaz(ws, r, &s.hucreler, cizgi, s.girinti)?;
         r += 1;
     }
-    apa_not_yaz(ws, r, &t.not)?;
+    apa_not_yaz(ws, r, &t.not, toplam)?;
     for d in &t.dipnotlar {
         r += 1;
-        apa_not_yaz(ws, r, d)?;
+        apa_not_yaz(ws, r, d, toplam)?;
     }
     Ok(())
+}
+
+/// Sütun genişlikleri içerikten: başlık ve gövde satırlarındaki (Not ve dipnotlar
+/// birleşik olduğundan hariç) en uzun hücrenin karakter sayısı × 1,2 + 2; en az
+/// `APA_SUTUN_GENISLIGI`, en çok `APA_SUTUN_UST_SINIR`. Girintili satır varsa A'ya pay.
+fn apa_sutun_genislikleri(t: &ApaTablosu) -> [f64; 6] {
+    let mut en_uzun = [0usize; 6];
+    let satirlar = [&t.ust_baslik, &t.alt_baslik]
+        .into_iter()
+        .chain(t.satirlar.iter().map(|s| &s.hucreler));
+    for hucreler in satirlar {
+        for (m, h) in en_uzun.iter_mut().zip(hucreler) {
+            *m = (*m).max(h.iter().map(|p| p.metin.chars().count()).sum());
+        }
+    }
+    let girinti = t.satirlar.iter().any(|s| s.girinti);
+    std::array::from_fn(|c| {
+        let mut g = en_uzun[c] as f64 * APA_KARAKTER_CARPANI + APA_KENAR_PAYI;
+        if c == 0 && girinti {
+            g += APA_GIRINTI_PAYI;
+        }
+        g.max(APA_SUTUN_GENISLIGI[c]).min(APA_SUTUN_UST_SINIR)
+    })
 }
 
 /// Sonuç çalışma kitabını üretir: `Atama`, `Denge raporu`, `Parametreler`, `APA Tablo`,

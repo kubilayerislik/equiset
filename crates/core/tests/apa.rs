@@ -380,13 +380,29 @@ fn eksik_veri_disarida() {
         )),
         "{tr}"
     );
-    let en = metin(&apa_tablosu(&r, En).not);
+    let en_not = apa_tablosu(&r, En).not;
+    let en = metin(&en_not);
     assert!(
         en.ends_with(&format!(
-            " {k} unassigned participants are not included in the table."
+            " Participants not assigned to a group (n = {k}) are not included in the table."
         )),
         "{en}"
     );
+    // Cümledeki n italik; sayı ve çevresi düz.
+    let son = &en_not[en_not.len() - 3..];
+    assert!(
+        son[0]
+            .metin
+            .ends_with(" Participants not assigned to a group (")
+    );
+    assert!(!son[0].italik);
+    assert_eq!(son[1].metin, "n");
+    assert!(son[1].italik);
+    assert_eq!(
+        son[2].metin,
+        format!(" = {k}) are not included in the table.")
+    );
+    assert!(!son[2].italik);
     let t = apa_tablosu(&r, TrVirgul);
     assert!(
         t.satirlar

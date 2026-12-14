@@ -122,15 +122,16 @@ export function ApaTablosu({ apa }: { apa: ApaUcBicim }) {
           <table data-testid="apa-tablo" className="border-collapse">
             <thead>
               <tr>
-                {t.ust_baslik.map((h, i) => (
-                  <th
-                    key={i}
-                    scope={i === 0 ? undefined : 'col'}
-                    className={`${TD} border-t ${CIZGI} font-normal ${i === 0 ? 'text-left' : 'text-center'}`}
-                  >
-                    <Hucre parcalar={h} />
-                  </th>
-                ))}
+                {t.ust_baslik.map((h, i) => {
+                  const sinif = `${TD} border-t ${CIZGI} font-normal ${i === 0 ? 'text-left' : 'text-center'}`;
+                  // Boş sol üst köşe başlık değildir; ekran okuyucudan gizlenir.
+                  if (i === 0 && h.length === 0) return <td key={i} aria-hidden="true" className={sinif} />;
+                  return (
+                    <th key={i} scope="col" className={sinif}>
+                      <Hucre parcalar={h} />
+                    </th>
+                  );
+                })}
               </tr>
               <tr>
                 {t.alt_baslik.map((h, i) => (
@@ -147,18 +148,25 @@ export function ApaTablosu({ apa }: { apa: ApaUcBicim }) {
             <tbody>
               {t.satirlar.map((s, k) => (
                 <tr key={k}>
-                  {s.hucreler.map((h, i) => (
-                    <td
-                      key={i}
-                      className={[
-                        TD,
-                        k === son ? `border-b ${CIZGI}` : '',
-                        i === 0 ? `min-w-[12em] text-left ${s.girinti ? 'pl-8' : ''}` : 'text-center whitespace-nowrap tabular-nums',
-                      ].join(' ')}
-                    >
-                      <Hucre parcalar={h} />
-                    </td>
-                  ))}
+                  {s.hucreler.map((h, i) => {
+                    const sinif = [
+                      TD,
+                      k === son ? `border-b ${CIZGI}` : '',
+                      i === 0
+                        ? `min-w-[12em] text-left font-normal ${s.girinti ? 'pl-8' : ''}`
+                        : 'text-center whitespace-nowrap tabular-nums',
+                    ].join(' ');
+                    // Satır adı satır başlığıdır; görünüşü değişmez (font-normal, sola).
+                    return i === 0 ? (
+                      <th key={i} scope="row" className={sinif}>
+                        <Hucre parcalar={h} />
+                      </th>
+                    ) : (
+                      <td key={i} className={sinif}>
+                        <Hucre parcalar={h} />
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>

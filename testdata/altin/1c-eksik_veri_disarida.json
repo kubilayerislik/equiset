@@ -74,7 +74,7 @@
         "s:0.00"
       ],
       [
-        "s:Note. SMD = standardized mean difference (Deney − Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. Fisher's exact test was used for 2 × 2 tables with expected cell frequencies below 5. Because groups were formed by rerandomization, p values are descriptive; balance should be judged by SMD. 24 unassigned participants are not included in the table.",
+        "s:Note. SMD = standardized mean difference (Deney − Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. Fisher's exact test was used for 2 × 2 tables with expected cell frequencies below 5. Because groups were formed by rerandomization, p values are descriptive; balance should be judged by SMD. Participants not assigned to a group (n = 24) are not included in the table.",
         "e:",
         "e:",
         "e:",
@@ -845,5 +845,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "1bec4b29aecfd22f21e85239e94deef3186bb21120f5838ef678d6dbed227517"
+  "xlsx_sha256": "41e432e23a6579a7574ff65b9472e167204698be95ecb06eb576f80639dd485b"
 }

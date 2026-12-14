@@ -98,7 +98,7 @@
         "s:0.00"
       ],
       [
-        "s:Note. SMD = standardized mean difference (Deney − Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. For larger tables, p values were computed with 10,000 permutations. Because groups were formed by rerandomization, p values are descriptive; balance should be judged by SMD. 24 unassigned participants are not included in the table.",
+        "s:Note. SMD = standardized mean difference (Deney − Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. For larger tables, p values were computed with 10,000 permutations. Because groups were formed by rerandomization, p values are descriptive; balance should be judged by SMD. Participants not assigned to a group (n = 24) are not included in the table.",
         "e:",
         "e:",
         "e:",
@@ -916,5 +916,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "7d1a77c00b6e6f8ef70067508a94576ff80c8a4da4f711f8c58167c43d4b1bad"
+  "xlsx_sha256": "b1aeeab475ba4604fe49721ecc2cc87e6a44bd2c09a2a10c2fa20bc75bb48f90"
 }

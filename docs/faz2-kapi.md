@@ -100,6 +100,9 @@ Faz 0 kontrol listesinin biçimidir (`docs/faz0-kontrol.md`). Denetlenen dosya: 
 | Metin dışı kontrast: anahtar, odak halkası ve Love grafiği işaretleri iki temada seçilebilir (axe bunları denetlemez) | geçti | geçti | geçti |  |
 | Belirsiz düğümler (aşağıdaki liste): Love grafiğindeki ▲ işaretleri (`--warning`) gri ±0,1 bandının üstünde ve dışında iki temada seçilebilir | geçti | geçti | geçti |  |
 | Belirsiz düğümler: Love grafiğinde 8'den fazla seçenekli bilginin katlama oku ▸/▾ (`--link`) iki temada seçilebilir | geçti | geçti | geçti |  |
+| **Tabloyu kopyala, Word'e yapıştır; biçim korunuyor mu?** (koyu temada da; yedek yolda yapıştırılan metin tema rengini taşımamalı) | bekliyor | bekliyor | bekliyor |  |
+| **Not satırı kısa ve uzun hâlde (atanmayan kişi ve tabaka cümleleri birlikte) Windows ve Mac Excel'de taşmadan görünüyor mu?** | bekliyor | bekliyor | bekliyor |  |
+| **Denge grafiği iki temada okunuyor mu?** | bekliyor | bekliyor | bekliyor |  |
 
 ### Elle denetim: belirsiz düğümler (axe "incomplete")
 

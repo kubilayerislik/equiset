@@ -376,8 +376,8 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
             Kurucu::default()
                 .ust("a")
                 .duz(dil.sec(
-                    " Bu değişkenin her seçeneği gruplara birebir eşit dağıtılmıştır.",
-                    " Each category of this variable was distributed equally between the groups.",
+                    " Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir).",
+                    " These variables were used for stratification; within each stratum, participants were allocated in proportion to group sizes (allowing a difference of at most one participant due to rounding).",
                 ))
                 .bitir(),
         );

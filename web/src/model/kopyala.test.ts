@@ -106,6 +106,17 @@ test("tabloMetni: satır ve sekme sayısı modelle uyumlu; boş hücre boş; Not
   assert.ok(!m.endsWith("\n"));
 });
 
+test("tabloMetni: hücre metnindeki sekme ve satır sonu tek boşluğa iner; satır hâlâ 6 alan", () => {
+  const t: ApaTablosu = {
+    ...TABLO,
+    satirlar: [{ girinti: false, hucreler: [[d("Il\tAdı\r\nİkinci")], [d("1")], [d("2")], [], [], []] }],
+  };
+  const satirlar = tabloMetni(t).split("\n");
+  assert.equal(satirlar.length, 2 + 2 + 1 + 1 + TABLO.dipnotlar.length);
+  assert.equal(satirlar[4], "Il Adı İkinci\t1\t2\t\t\t");
+  assert.equal(satirlar[4].split("\t").length, 6);
+});
+
 test("tabloMetni: eşlemesi olmayan üst simge düz yazılır", () => {
   const t: ApaTablosu = { ...TABLO, dipnotlar: [[u("q"), d(" x")]] };
   assert.equal(tabloMetni(t).split("\n").at(-1), "q x");

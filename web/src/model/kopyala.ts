@@ -32,7 +32,9 @@ const UST_SIMGE: Record<string, string> = { a: "ᵃ", b: "ᵇ", c: "ᶜ", d: "�
 function parcaMetni(p: Parca[]): string {
   return p
     .map((x) => (x.ust_simge ? [...x.metin].map((c) => UST_SIMGE[c] ?? c).join("") : x.metin))
-    .join("");
+    .join("")
+    // Etiket ve düzeyler Excel hücresinden gelebilir; sekme ve satır sonu satır/sütun düzenini bozar.
+    .replace(/[\t\r\n]+/g, " ");
 }
 
 /** Girintili satırın düz metindeki öneki. */

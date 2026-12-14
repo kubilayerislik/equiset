@@ -114,7 +114,7 @@
         "e:"
       ],
       [
-        "s:a Each category of this variable was distributed equally between the groups.",
+        "s:a These variables were used for stratification; within each stratum, participants were allocated in proportion to group sizes (allowing a difference of at most one participant due to rounding).",
         "e:",
         "e:",
         "e:",
@@ -236,7 +236,7 @@
         "e:"
       ],
       [
-        "s:a Bu değişkenin her seçeneği gruplara birebir eşit dağıtılmıştır.",
+        "s:a Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir).",
         "e:",
         "e:",
         "e:",
@@ -1029,5 +1029,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "dae645359de012a7807a1cbf6c36340d6a204f6b941f67d801c8e2cb5b41adfc"
+  "xlsx_sha256": "a3ff6057ca5bec86d55cfade99529930e5f064cba16b44d117201ec578064eb7"
 }

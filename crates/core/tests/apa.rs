@@ -307,11 +307,11 @@ fn tabakali_600_etkin() {
     for (b, dipnot) in [
         (
             TrVirgul,
-            " Bu değişkenin her seçeneği gruplara birebir eşit dağıtılmıştır.",
+            " Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir).",
         ),
         (
             En,
-            " Each category of this variable was distributed equally between the groups.",
+            " These variables were used for stratification; within each stratum, participants were allocated in proportion to group sizes (allowing a difference of at most one participant due to rounding).",
         ),
     ] {
         let t = apa_tablosu(&r, b);

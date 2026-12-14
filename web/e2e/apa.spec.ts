@@ -49,7 +49,7 @@ test('APA tablosu: varsayılan Türkçe virgül; English ve Türkçe nokta biçi
   await expect(tablo.locator('thead i').first()).toHaveText('n');
   // Tabaka değişkeni üst simgeli; dipnot altta.
   await expect(tablo.locator('tbody sup')).toHaveText(['a']);
-  await expect(tablo).toContainText('Bu değişkenin her seçeneği gruplara birebir eşit dağıtılmıştır.');
+  await expect(tablo).toContainText('Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir).');
   const pVirgul = await sutun(page, 4);
   expect(pVirgul.length).toBeGreaterThan(0);
   for (const p of pVirgul) expect(p).toMatch(/^(< ,001|> ,99|,\d{2,3}|—)$/);
@@ -150,4 +150,8 @@ test('APA tablosu 390 px genişlikte kendi içinde kayar, sayfa yana taşmaz', a
   expect(olcu.sayfa).toBeLessThanOrEqual(olcu.pencere);
   expect(olcu.kapSigar).toBe(true);
   expect(olcu.tasma).toBe('auto');
+  // Dil düğmelerinin etiketleri dar ekranda satıra bölünmez ("Türkçe, virgül" tek satır).
+  const dugme = page.getByRole('group', { name: 'Tablo dili ve ondalık ayırıcı' }).getByRole('button', { name: 'Türkçe, virgül' });
+  const kutu = await dugme.boundingBox();
+  expect(kutu!.height).toBeLessThan(40);
 });

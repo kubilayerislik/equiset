@@ -34,7 +34,7 @@ export function Bolumlu<T extends string>({ etiket, secenekler, deger, onSec, ku
             disabled={disabled}
             onClick={() => onSec(s.deger)}
             className={[
-              'rounded-lg border-0 disabled:cursor-not-allowed disabled:opacity-50',
+              'whitespace-nowrap rounded-lg border-0 disabled:cursor-not-allowed disabled:opacity-50',
               kucuk ? 'px-2.5 py-[5px] leading-none' : 'px-4 py-[7px] text-[15px]',
               secili
                 ? 'bg-segment-selected font-semibold text-ink shadow-[0_1px_3px_rgba(0,0,0,0.15)]'

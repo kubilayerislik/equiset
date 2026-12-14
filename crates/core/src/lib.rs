@@ -1,5 +1,6 @@
 //! Equiset çekirdeği: saf Rust, ağ ve dosya erişimi yok.
 
+pub mod apa;
 pub mod balance;
 pub mod cell;
 pub mod config;

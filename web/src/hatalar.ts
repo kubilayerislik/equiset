@@ -185,6 +185,15 @@ export const SABIT_SUTUN_ACIKLAMASI = "Herkeste aynı değer var; dengelemeye ka
 /** Sonuç ekranında herkeste aynı değer olan bilginin durum etiketi (seçili kalmışsa). */
 export const HERKESTE_AYNI_ETIKETI = "— Herkeste aynı";
 
+/** Dosya ekranındaki örnek kart (v0.3.0, proje sahibi 14 Aralık 2026): yalnız dosya seçilmeden görünür. */
+export const ORNEK_METINLERI = {
+  baslik: 'Dosyanız şöyle görünmeli',
+  devami: '…',
+  kurallar: ['İlk satırda başlıklar', 'Her satırda bir kişi', 'Her sütunda bir bilgi'],
+  indir: 'Örnek dosyayı indir',
+  dosyaAdi: 'equiset-ornek.xlsx',
+} as const;
+
 /** Sonuç ekranındaki APA tablosu (v0.3.0 tasarım §5.5): düğme, dil seçenekleri ve kopyalama iletileri. */
 export const APA_METINLERI = {
   dilGrubu: 'Tablo dili ve ondalık ayırıcı',

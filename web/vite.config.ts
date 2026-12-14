@@ -17,6 +17,8 @@ function cekirdekSurumu(): string {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), viteSingleFile()],
+  // Dosya adımındaki örnek dosya (testdata/equiset-ornek.xlsx) `?inline` ile data: adresi olarak gömülür.
+  assetsInclude: ['**/*.xlsx'],
   define: {
     __EQUISET_SURUM__: JSON.stringify(cekirdekSurumu()),
   },

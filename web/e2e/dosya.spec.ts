@@ -1,4 +1,7 @@
-// Dosya ekranı (tasarım §5.1): okuma, hatalar, sayfa seçimi, şablon içe aktarma, okuma iptali.
+// Dosya ekranı (tasarım §5.1): okuma, hatalar, sayfa seçimi, şablon içe aktarma, okuma iptali,
+// örnek tablo ve gömülü örnek dosya (v0.3.0).
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect, htmlYolu } from './yardimci';
@@ -6,11 +9,74 @@ import { test, expect, htmlYolu } from './yardimci';
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
 const SURUM_SONUCU = testdata('surumler/v0.1.0-ornek-kucuk-sonuc.xlsx');
+const sha256 = (yol: string) => createHash('sha256').update(readFileSync(yol)).digest('hex');
 
 async function ac(page: import('@playwright/test').Page) {
   await page.goto(htmlYolu);
   await expect(page.getByTestId('birakma-alani')).toBeVisible();
 }
+
+test('örnek kart dosya seçilmeden görünür: başlık, beş sütun, üç satır ve "…", üç kural', async ({ page }) => {
+  await ac(page);
+  const kart = page.getByTestId('ornek-karti');
+  await expect(kart).toBeVisible();
+  await expect(kart.getByRole('heading', { name: 'Dosyanız şöyle görünmeli' })).toBeVisible();
+  // Tablo, testdata-gen'in yazdığı satırlarla (örnek dosyanın ilk üç veri satırı) aynı.
+  const ornek = JSON.parse(readFileSync(testdata('equiset-ornek-satirlar.json'), 'utf8')) as {
+    basliklar: string[];
+    satirlar: string[][];
+  };
+  expect(ornek.basliklar).toEqual(['Kimlik', 'Yaş', 'Cinsiyet', 'Öğrenim', 'İl']);
+  const tablo = kart.getByRole('table');
+  await expect(tablo.getByRole('columnheader')).toHaveText(ornek.basliklar);
+  const satirlar = tablo.locator('tbody tr');
+  await expect(satirlar).toHaveCount(4);
+  for (let i = 0; i < 3; i++) await expect(satirlar.nth(i).locator('td')).toHaveText(ornek.satirlar[i]!);
+  await expect(satirlar.nth(3)).toHaveText('…');
+  await expect(kart.getByRole('listitem')).toHaveText([
+    'İlk satırda başlıklar',
+    'Her satırda bir kişi',
+    'Her sütunda bir bilgi',
+  ]);
+  await expect(kart.getByRole('button', { name: 'Örnek dosyayı indir' })).toBeVisible();
+});
+
+test('örnek kart dosya yüklenince kaybolur', async ({ page }) => {
+  await ac(page);
+  await expect(page.getByTestId('ornek-karti')).toBeVisible();
+  await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
+  await expect(page.getByTestId('dosya-karti')).toContainText('25 kişi');
+  await expect(page.getByTestId('ornek-karti')).toHaveCount(0);
+});
+
+test('"Örnek dosyayı indir" gömülü dosyayı indirir; inen dosya önerilen ayarlarla Sonuç\'a kadar gider', async ({
+  page,
+}, info) => {
+  await ac(page);
+  const indirme = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Örnek dosyayı indir' }).click();
+  const d = await indirme;
+  expect(d.suggestedFilename()).toBe('equiset-ornek.xlsx');
+  const yol = info.outputPath('equiset-ornek.xlsx');
+  await d.saveAs(yol);
+  expect(sha256(yol)).toBe(sha256(testdata('equiset-ornek.xlsx')));
+
+  await page.getByTestId('dosya-girdi').setInputFiles(yol);
+  const kart = page.getByTestId('dosya-karti');
+  await expect(kart).toContainText('equiset-ornek.xlsx');
+  await expect(kart).toContainText('55 kişi');
+  await expect(kart).toContainText('5 bilgi');
+  await expect(page.getByTestId('dosya-hatasi')).toHaveCount(0);
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
+  await expect(page.getByRole('button', { name: "Excel'i indir" })).toBeVisible();
+  await expect(page.getByTestId('hata-kutusu')).toHaveCount(0);
+});
 
 test('küçük dosya okunur: kart kişi ve bilgi sayısını gösterir, Devam etkinleşir', async ({ page }) => {
   await ac(page);

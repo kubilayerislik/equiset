@@ -84,7 +84,7 @@ Firefox sütunu ve parantez içindeki değerler PR CI'ının (Linux) "Ölçüm �
 
 Faz 0 kontrol listesinin biçimidir (`docs/faz0-kontrol.md`). Denetlenen dosya: `equiset-v0.2.0.html`, SHA-256 `bb68f957ba54155da01f53fbd0ebb1e0fb459c10c3f1f4ee3b3cba73f00cea22`, `4046dd8`'in push koşusunun CI yapıtı (`equiset-yapit`): https://github.com/kubilayerislik/equiset/actions/runs/48984686575/artifacts/16621546933. Girdi dosyası `testdata/ornek-kucuk.xlsx`. Sonuç sütunları: `geçti` ya da `kaldı`. Durum (13 Aralık 2026, proje sahibi): **bütün maddeler üç tarayıcıda geçti**. Tarayıcı sürümü, işletim sistemi ve "Deneyen" hücrelerini proje sahibi doldurur.
 
-**v0.3.0:** Listenin sonundaki "bekliyor" satırları (tabloyu kopyalama, Not satırı, denge grafiği) v0.3.0 sürüm denetimi içindir; v0.3.0 yapıtıyla üç tarayıcıda doldurulur.
+**v0.3.0:** Listenin sonundaki "bekliyor" satırları (tabloyu kopyalama, Not satırı, denge grafiği, örnek dosya) v0.3.0 sürüm denetimi içindir; v0.3.0 yapıtıyla üç tarayıcıda doldurulur.
 
 **Edge notu:** Edge mümkünse Windows'ta denenir; Windows yoksa macOS'ta denenir ve bu satır Notlar'da belirtilir.
 
@@ -112,6 +112,7 @@ Faz 0 kontrol listesinin biçimidir (`docs/faz0-kontrol.md`). Denetlenen dosya: 
 | **Tabloyu kopyala, Word'e yapıştır; biçim korunuyor mu?** (koyu temada da; yedek yolda yapıştırılan metin tema rengini taşımamalı) | bekliyor | bekliyor | bekliyor |  |
 | **Not satırı kısa ve uzun hâlde (atanmayan kişi ve tabaka cümleleri birlikte) Windows ve Mac Excel'de taşmadan görünüyor mu?** | bekliyor | bekliyor | bekliyor |  |
 | **Denge grafiği iki temada okunuyor mu?** | bekliyor | bekliyor | bekliyor |  |
+| **Örnek dosya üç tarayıcıda `file://` altında iniyor mu?** | bekliyor | bekliyor | bekliyor |  |
 
 ### Elle denetim: belirsiz düğümler (axe "incomplete")
 

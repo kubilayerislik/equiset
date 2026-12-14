@@ -21,3 +21,6 @@ Veriler sentetiktir; adlar "Katılımcı 001" biçimindedir, gerçek katılımc�
 | `buyuk-1000.xlsx` | 1.000 veri satırı × 15 sütun (Faz 1 performans ölçümü için). |
 | `eksik-veri.xlsx` | 40 veri satırı; belirlenimci eksik değerler (`Yaş` 4, `Gelir` 5, `Cinsiyet` 3; en az birinde eksik olan 11 satır), tarih (`Kayıt tarihi`, gg.aa.yyyy) ve mantıksal (`Gönüllü`) sütunları; `Bölge` ilk iki satırda `Merkez` ve `Ada`. |
 | `tabakali-600.xlsx` | 600 veri satırı; `İl` belirlenimci dağılımlı (Ankara 240, İstanbul 210, İzmir 120, Bursa 24, Trabzon 6); tabakalı denge ve kontenjan testleri için. |
+| `equiset-ornek.xlsx` | Dosya adımındaki örnek dosya (arayüze gömülü, "Örnek dosyayı indir"): 55 uydurma veri satırı; `Kimlik` K001–K055, `Yaş` sayısal (3 boş: 12., 29., 47. veri satırı), `Cinsiyet` (Kadın/Erkek), `Öğrenim` (Lise/Lisans/Yüksek lisans/Doktora; 2 boş: 20., 38. veri satırı), `İl` (5 il). Sayfa `Katılımcılar`. |
+
+Yan dosya: `equiset-ornek-satirlar.json` — `equiset-ornek.xlsx` dosyasının başlıkları ve ilk üç veri satırı; arayüz Dosya adımındaki örnek tabloyu derlemede buradan okur.

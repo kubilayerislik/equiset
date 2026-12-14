@@ -21,7 +21,7 @@ type Durum = { ekran: string; tema: Tema; ihlal: number; belirsiz: number; belir
 
 /** Her kipin kayıtları ayrı tutulur: yeniden denemede çiftlenmez (kip başına test başında sıfırlanır). */
 const kayitlar = new Map<string, Durum[]>();
-const BEKLENEN_DURUM = 17;
+const BEKLENEN_DURUM = 18;
 /** Temaya göre gövde arka planı: iki temanın gerçekten farklı boyandığı kanıtlanır. */
 const govdeRenkleri: Partial<Record<Tema, string>> = {};
 const ihlalMetinleri: string[] = [];
@@ -194,6 +194,12 @@ for (const kip of KIPLER) {
       await expect(page.getByTestId('love-satiri').first()).toBeVisible();
       await expect(page.getByTestId('rapor-tablosu')).toBeVisible();
       await d('Sonuç: ayrıntılı rapor açık (Love grafiği, tablo)');
+      const apa = page.locator('#apa-tablosu');
+      await apa.scrollIntoViewIfNeeded();
+      await expect(apa.getByRole('heading', { name: 'APA tablosu' })).toBeVisible();
+      await expect(page.getByTestId('apa-tablo').locator('tbody tr').first()).toBeVisible();
+      await expect(page.getByTestId('love-grafigi')).toBeVisible();
+      await d('Sonuç: ayrıntılı rapor açık, APA tablosu');
 
       await page.getByRole('button', { name: 'Ayarlara dön' }).click();
       await adim(page, 3);

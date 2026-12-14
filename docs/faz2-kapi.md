@@ -77,6 +77,8 @@ Firefox sütunu ve parantez içindeki değerler PR CI'ının (Linux) "Ölçüm �
 
 Faz 0 kontrol listesinin biçimidir (`docs/faz0-kontrol.md`). Denetlenen dosya: `equiset-v0.2.0.html`, SHA-256 `bb68f957ba54155da01f53fbd0ebb1e0fb459c10c3f1f4ee3b3cba73f00cea22`, `4046dd8`'in push koşusunun CI yapıtı (`equiset-yapit`): https://github.com/kubilayerislik/equiset/actions/runs/48984686575/artifacts/16621546933. Girdi dosyası `testdata/ornek-kucuk.xlsx`. Sonuç sütunları: `geçti` ya da `kaldı`. Durum (13 Aralık 2026, proje sahibi): **bütün maddeler üç tarayıcıda geçti**. Tarayıcı sürümü, işletim sistemi ve "Deneyen" hücrelerini proje sahibi doldurur.
 
+**v0.3.0:** Listenin sonundaki "bekliyor" satırları (tabloyu kopyalama, Not satırı, denge grafiği) v0.3.0 sürüm denetimi içindir; v0.3.0 yapıtıyla üç tarayıcıda doldurulur.
+
 **Edge notu:** Edge mümkünse Windows'ta denenir; Windows yoksa macOS'ta denenir ve bu satır Notlar'da belirtilir.
 
 | Madde | Safari | Chrome | Edge | Not |

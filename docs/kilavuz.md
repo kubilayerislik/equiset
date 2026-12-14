@@ -324,6 +324,26 @@ Faz 1'de doldurulacak: eski bir atamayı yeniden üretmek için o atamayı üret
 
 Faz 1'de doldurulacak: her sürümle yayımlanan `equiset-v<sürüm>.html.sha256` özetiyle kendi kopyanızı doğrulama (Windows, macOS komutları); girdi dosyasının özetinin Parametreler sayfasındaki değerle karşılaştırılması.
 
+### 6.6 APA tablosu
+
+Sonuç dosyasında Parametreler sayfasından sonra iki sayfa daha bulunur: **APA Tablo** (Türkçe, ondalık virgül) ve **APA Table** (İngilizce, ondalık nokta). İkisi de APA 7 biçiminde bir denge tablosudur: yalnızca üç yatay çizgi, *M*, *SD*, *n*, *N*, *t* ve *p* simgeleri italik. Sonuç ekranındaki "Ayrıntılı denge raporu" bölümünde aynı tablo ekranda da görünür.
+
+- **Dil seçimi:** ekranda Türkçe virgül, Türkçe nokta ve English seçeneklerinden biri seçilir. Seçim yalnızca ekranı ve kopyalamayı etkiler; Excel dosyasındaki iki sayfa hep aynıdır.
+- **Tabloyu kopyala:** düğme tabloyu biçimiyle panoya alır; Word'e yapıştırınca italikler ve çizgiler korunur. Tarayıcı panoya yazmaya izin vermezse yedek yol çalışır: tablo seçilip tarayıcının kopyalama komutuyla kopyalanır; o da olmazsa tablo seçili bırakılır ve Ctrl+C / Cmd+C ile kopyalanabilir.
+- ***p* yazımı:** iki ondalık yazılır; iki ondalık ".00" verecekse üç ondalık yazılır. .001'in altı "< .001", iki ondalıkta 1.00 olacak değer "> .99" yazılır (Türkçe virgüllü biçimde "> ,99"). Baştaki sıfır yazılmaz; ".000" hiç yazılmaz; tanımsız değer "—" olur.
+- **Not satırı:** tablonun altında kısaltmaları ve testleri açıklar. "SMD > 0: {deney} grubunda daha yüksek" ifadesi SMD'nin her yerde deney eksi kontrol olarak hesaplandığını, işaretin çevrilmediğini söyler. Tabakalama kullanıldıysa, tabakalama etkinken atamanın orantılı dağıtımı anlatan bir tabaka dipnotu da eklenir.
+
+### 6.7 Denge grafiğini okumak
+
+Ayrıntılı denge raporundaki grafik kendi başına okunacak biçimde tasarlanmıştır.
+
+- **Başlık cümlesi:** grafiğin üstündeki cümle, Sonuç kartındaki hükümle aynıdır (ör. gruplar dengeli ya da küçük fark var).
+- **Orta çizgi ve nokta:** her satırdaki nokta SMD'yi gösterir. Nokta orta çizgiye yakınsa gruplar o değişkende benzerdir.
+- **Gölgeli şerit:** orta çizginin iki yanındaki ±0,1'lik şerit önemsiz fark bölgesidir; şeridin içindeki noktalar önemsiz fark demektir.
+- **Yön (aynalı grafik):** SMD deney eksi kontrol olduğundan pozitif değerler sola, negatif değerler sağa çizilir. Sol yarı "{deney} grubunda daha fazla", sağ yarı "{kontrol} grubunda daha fazla" anlamına gelir. Eksen etiketleri işaretsizdir.
+- **Değer sütunları:** satırın sağında Fark, deney ve kontrol değerleri APA tablosundaki sırayla yazılır.
+- **▲ işareti:** |SMD| ≥ 0,1 olan satırı gösterir. Bu işaret yalnızca bilgidir; yeniden çalıştırma gerekçesi olamaz (bkz. 5.1).
+
 ---
 
 ## 7. Kullanım adımları

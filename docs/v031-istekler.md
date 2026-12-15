@@ -25,3 +25,19 @@ Durum: **v0.3.0 yayımlandıktan sonra** tasarlanıp uygulanacak. v0.3.0'ı etki
 - **Dışarıda kalanlar:** "kullanılmayacak" rolündeki sütunlar, kimlik ve kullanılamayan sütunlar.
 - **İşaretleme:** dengelemede kullanılmayan değişkenler bir dipnotla gösterilir.
 - **Değişmeyenler:** grafik ile mevcut üç sayfa (Atama, Denge raporu, Parametreler; Parametreler'e eklenecek α alanı hariç).
+
+## 4. Arayüz metinleri ve ekran içi açıklamalar (kılavuz çalışmasından)
+
+Kararı proje sahibi verir; kılavuz çalışması arayüz metinlerini değiştirmez, yalnızca öneri yazar.
+
+### 4.1 Bilgiler adımındaki açma/kapama anahtarının görünür açıklaması (proje sahibi, 15 Aralık 2026)
+
+Anahtarın görünür bir etiketi yok; "{başlık} dengelensin" yalnızca ekran okuyucuya gidiyor. Pilot kullanıcıların kafa karışıklığının kaynağı büyük ölçüde bu.
+
+- **Öneri:** "Hangi bilgiler dengelensin?" başlığının altına tek satır: "Açık bilgiler iki grup arasında dengelenir; kapalı bilgiler atamada kullanılmaz, yalnızca Excel'de olduğu gibi kalır." Ya da anahtarın yanında kısa bir etiket ("dengelenir" / "kullanılmaz").
+- **Kapalı bir bilginin bugünkü davranışı (kaynaktan doğrulandı):**
+  - Rolü "kullanılmayacak" olur (`web/src/model/yapilandirma.ts:12`, `acik=false` → `unused`).
+  - Çekirdek yalnızca sayısal, kategorik ve tabaka rolündeki sütunları kodlar (`crates/core/src/encode/matrix.rs`, `ham_sutunlar`, ≈ satır 185). Bu yüzden kapalı bilgi dengeleme ölçütüne, denge raporuna (Excel "Denge raporu" sayfası), APA tablosuna ve denge grafiğine girmez.
+  - "Bilgisi eksik kişiler: Gruplara alma" yönteminde, kapalı bir bilgideki boş hücre kişiyi dışarıda bırakmaz (eksik kontrolü yalnızca kodlanan sütunlara bakar).
+  - Excel'in Atama sayfasında özgün sütun olarak, olduğu gibi durur; Parametreler'de rolüyle (`unused`) yazılır.
+- **Not:** Bu sürümdeki §3 ("bütün değişkenler APA tablosunda") uygulanırsa kapalı ama sayısal ya da kategorik türdeki bilgiler APA tablosuna "dengelemede kullanılmadı" dipnotuyla girer; açıklama metni o zaman buna göre yazılmalıdır.

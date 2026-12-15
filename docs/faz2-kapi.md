@@ -112,18 +112,18 @@ Bu tablo v0.2.0 denetimidir; v0.3.0 denetimi aşağıda ayrı tablodadır.
 
 ## v0.3.0 yayın öncesi elle denetim (Safari, Chrome, Edge)
 
-Yayımlanacak dosyanın kendisiyle yapılır. Denetlenen dosya: `equiset-v0.3.0.html`, SHA-256 ve CI yapıtı: *(PR CI yeşil olunca yazılacak)*. Edge mümkünse Windows'ta denenir; denendiği sistem Not sütununa yazılır.
+Yayımlanacak dosyanın kendisiyle yapılır. Denetlenen dosya: `equiset-v0.3.0.html`, SHA-256 `afcc95d3fa6dd3478e8805066734c069e212c6c29dfbf772e79502b4bc68dc69`, `21c0f54`'ün push koşusunun CI yapıtı (`equiset-yapit`): https://github.com/kubilayerislik/equiset/actions/runs/49389431780/artifacts/16809417255. Durum (15 Aralık 2026, proje sahibi): **1–7. maddeler üç tarayıcıda geçti, sorun çıkmadı**. Edge mümkünse Windows'ta denenir; denendiği sistem proje sahibince Not sütununa yazılır.
 
 | # | Madde | Safari | Chrome | Edge | Not |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Önceki maddeler: `file://` ile açılış ve konsol temiz; tema seçimi yeniden açılışta hatırlanıyor; beş ekran ve geri düğmesi; iptal; Excel indirilmeden ayrılırken uyarı; indirilen dosya Excel'de hatasız açılıyor | bekliyor | bekliyor | bekliyor |  |
-| 2 | Dosya adımı: örnek tablo görünüyor; "Örnek dosyayı indir" `file://` altında çalışıyor; örnek dosyayla akış Sonuç'a kadar tamamlanıyor | bekliyor | bekliyor | bekliyor |  |
-| 3 | Gruplar adımı: "Denge hassasiyeti (pₐ)" 0,05 · 0,01 · 0,001; açıklama seçime göre değişiyor | bekliyor | bekliyor | bekliyor |  |
-| 4 | APA tablosu: "Tabloyu kopyala" ile Word'e yapıştırınca biçim korunuyor (yatay çizgiler, italikler; koyu temada da); *p* ve SMD üç ondalık; dil seçimi çalışıyor | bekliyor | bekliyor | bekliyor |  |
-| 5 | Excel'deki APA sayfaları: Not satırı kısa ve uzun hâlde (atanmayan kişi ve tabaka cümleleri birlikte) taşmadan görünüyor; hiçbir hücre kesilmiyor; Windows ve Mac Excel | bekliyor | bekliyor | bekliyor |  |
-| 6 | Denge grafiği iki temada okunuyor; solda deney, sağda kontrol; başlık cümlesi Sonuç kartıyla aynı şeyi söylüyor | bekliyor | bekliyor | bekliyor |  |
-| 7 | Grafiği eleştiren ekip arkadaşı yeni grafiğe bakınca grupların dengeli olup olmadığını anlıyor mu? | bekliyor | — | — |  |
-| 8 | Denetlenen ve yayımlanan dosyanın SHA-256'sı aynı | bekliyor | — | — | Yayında doğrulanır |
+| 1 | Önceki maddeler: `file://` ile açılış ve konsol temiz; tema seçimi yeniden açılışta hatırlanıyor; beş ekran ve geri düğmesi; iptal; Excel indirilmeden ayrılırken uyarı; indirilen dosya Excel'de hatasız açılıyor | geçti | geçti | geçti |  |
+| 2 | Dosya adımı: örnek tablo görünüyor; "Örnek dosyayı indir" `file://` altında çalışıyor; örnek dosyayla akış Sonuç'a kadar tamamlanıyor | geçti | geçti | geçti |  |
+| 3 | Gruplar adımı: "Denge hassasiyeti (pₐ)" 0,05 · 0,01 · 0,001; açıklama seçime göre değişiyor | geçti | geçti | geçti |  |
+| 4 | APA tablosu: "Tabloyu kopyala" ile Word'e yapıştırınca biçim korunuyor (yatay çizgiler, italikler; koyu temada da); *p* ve SMD üç ondalık; dil seçimi çalışıyor | geçti | geçti | geçti |  |
+| 5 | Excel'deki APA sayfaları: Not satırı kısa ve uzun hâlde (atanmayan kişi ve tabaka cümleleri birlikte) taşmadan görünüyor; hiçbir hücre kesilmiyor; Windows ve Mac Excel | geçti | geçti | geçti |  |
+| 6 | Denge grafiği iki temada okunuyor; solda deney, sağda kontrol; başlık cümlesi Sonuç kartıyla aynı şeyi söylüyor | geçti | geçti | geçti |  |
+| 7 | Grafiği eleştiren ekip arkadaşı yeni grafiğe bakınca grupların dengeli olup olmadığını anlıyor mu? | geçti | — | — |  |
+| 8 | Denetlenen ve yayımlanan dosyanın SHA-256'sı aynı | bekliyor | — | — | Etiket CI'ının yapıtıyla doğrulanır |
 
 ### Elle denetim: belirsiz düğümler (axe "incomplete")
 

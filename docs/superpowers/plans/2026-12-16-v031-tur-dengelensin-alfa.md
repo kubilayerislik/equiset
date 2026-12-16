@@ -1,0 +1,551 @@
+# v0.3.1 birinci katman: tür/dengelensin ayrımı, α ve Karar, bütün değişkenler APA tablosunda — uygulama planı
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Sütunun türü ile dengelenip dengelenmeyeceği ayrı tutulur. APA tablosuna α'ya göre Karar sütunu
+eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde aynı kalır.
+
+**Architecture:**
+- Çekirdekte `Role` alanı yapılandırmadan kalkar. Yerine şunlar gelir:
+  - `kimlik_sutunu` (üst düzeyde) ve `alfa`.
+  - Sütun başına `tur`, `dengelensin`, `esit_dagit`.
+- Kodlama bugünkü `Role` mantığını bu alanlardan türeterek çalışır.
+- Eski (sürüm 1) dosyalar tek bir rol çeviri fonksiyonundan geçer.
+- Kapalı bilgilerin özetleri ayrı bir listede hesaplanır. Bu liste yalnızca APA tablosuna girer.
+- Worker üç α için üç sonuç dosyası üretir. Sonuç ekranı seçili α'nınkini gösterir ve indirir.
+
+**Tech Stack:**
+- Rust: `crates/core`, `crates/wasm`, serde, ts-rs/tsify.
+- Arayüz: TypeScript/React (`web/`), Vitest, Playwright.
+- Doğrulama: R (`validation/`).
+
+**Spec:** `docs/superpowers/specs/2026-12-16-v031-tur-dengelensin-alfa-design.md`. Bu planla birlikte okunur;
+§ atıfları bu belgeye aittir.
+
+## Global Constraints
+
+- Rust çekirdeği saf Rust; WASM bağlamaları `crates/wasm` içinde. Hiçbir ağ isteği yapılmaz. Arayüz metinleri Türkçe.
+- Aynı girdi + aynı tohum + aynı sürüm (+ aynı α) = bit düzeyinde aynı sonuç dosyası.
+- Gerçek katılımcı verisi depoya girmez; testler sentetik veriyle yapılır.
+- **Atama değişmez.** Aynı girdi, ayarlar ve başlangıç sayısıyla Atama sayfası, *M*, *a* ve dengelenen
+  bilgilerin denge raporu satırları v0.3.0 ile aynıdır. Dengelenen bilgilerin *p* değerleri de buna dahil.
+- `BICIM_SURUMU` 1 → 2, `SABLON_SURUMU` 1 → 2. İkisi aynı dalda artar.
+- Serileştirilen adlar:
+  - Sütun alanları: `tur` (`"sayi" | "secenek" | "kullanilamaz"`), `dengelensin`, `esit_dagit`.
+  - Üst düzey: `kimlik_sutunu`, `alfa` (`"0.05" | "0.01" | "0.001"`).
+  - Şablonda `kimlik_sutunu` başlık metnidir; `tur` `null` olabilir ("bilinmiyor").
+- Doğrulama kuralları:
+  - `esit_dagit` ⇒ `tur = secenek` ve `dengelensin`.
+  - `tur = kullanilamaz` ⇒ `dengelensin` kapalı.
+  - Kimlik sütununda `dengelensin` ve `esit_dagit` kapalı.
+  - `kimlik_sutunu` `columns[]` içinde bir `index` olmalı.
+- APA tablosuna giren sütun: kimlik olmayan ve `tur ∈ {sayi, secenek}` olan her sütun, `dengelensin` ne olursa olsun.
+- Pilot sonrası kesinleşecek metinler (§10) tek bir yerde sabit olarak durur:
+  - Rust tarafı: `crates/core/src/apa/metinler.rs`.
+  - Arayüz tarafı: `web/src/metinler-v031.ts`.
+  - Yer tutucu metinler spec §10'daki taslaklardır.
+- Altın dosyalar yalnızca Görev 11'de, tek seferde ve proje sahibinin onayıyla yenilenir. O göreve kadar:
+  - `crates/core/tests/altin.rs` geçici olarak `#[ignore]` taşır.
+  - Atama ve Denge raporu dökümlerinin değişmediğini Görev 1'de eklenen sabitleme testi denetler.
+- **Dalda test boşluğu olmaz.** Her görevin sonunda iki şey geçer:
+  - `cargo test --workspace --locked` (`altin` dışında).
+  - `pnpm -C web typecheck` ve `pnpm -C web test`.
+
+  Çekirdek tipini değiştiren görev (1, 3, 4, 8) ts tiplerini yeniden üretir. Arayüzde de derlemeyi ve
+  bugünkü davranışı sürdürecek en küçük uyarlamayı yapar; yeni arayüz davranışı Görev 9–10'da gelir.
+  Komut adları `web/package.json`'dakilerdir; farklıysa oradakiler kullanılır.
+- Komutlar `set -o pipefail` ile çalışır ve çıkış kodu açıkça yazdırılır.
+- Dosyalar düzenleme aracıyla değiştirilir; `sed` ve Python ile dosya yeniden yazılmaz.
+- Uygulayıcı alt ajan başlatmaz. Yerelde Firefox koşturulmaz.
+- Crate sürümü bu planda **artmaz** (0.3.0 kalır). v0.3.1 pilot sonrası yayımlanırken artar.
+
+## Review Focus
+
+1. v0.3.0'da sorunsuz çalışan bir dosya v0.3.1'de de çalışmalı, çünkü kapalı bir sütundaki bozuk hücre
+   ya da belirsiz ondalık atamayı durdurmamalı. Kapalı sütunda "abc", "12.500" ve "1.234,5 / 3.5" karışımı
+   olan dosyayla atama tamamlanmalı. Test Görev 5'te.
+2. v0.3.0 sonuç xlsx'i şablon olarak içe aktarılırken `unused` bir tarih sütunu dosyadan yeniden
+   önerilmeli: `kullanilamaz`, kapalı, hatasız. Test Görev 4'te.
+3. Kapalı bir seçenek sütununda yalnızca tek dolu seçenek varsa ya da sütunun tamamı boşsa APA satırları
+   "—" ile çıkmalı ve panik olmamalı. Test Görev 5'te.
+4. Excel α = 0,05 ile indirildikten sonra α 0,01 yapılırsa, o α'nın dosyası indirilmediği için ayrılma
+   uyarısı yeniden çıkmalı. Test Görev 10'da.
+5. Kimlik sütunu sayısal ve kapalı olsa da APA tablosuna girmemeli. Test Görev 6'da.
+
+---
+
+### Task 1: Çekirdek yapılandırma modeli (tür, dengelensin, eşit dağıt, kimlik, α)
+
+**Files:**
+- Modify:
+  - Yapılandırma ve kodlama: `crates/core/src/config.rs`, `crates/core/src/encode/matrix.rs`.
+  - Raporlar: `crates/core/src/balance.rs`, `crates/core/src/apa/tablo.rs` (`tabaka_durumu`).
+  - Diğer kullanıcılar: `crates/core/src/ozet.rs`, `crates/core/src/rerand.rs`, `crates/core/src/strata.rs`.
+  - Dışa açılım ve sürüm: `crates/core/src/lib.rs`, `crates/core/src/io/sonuc.rs` (`BICIM_SURUMU = 2`).
+  - Örnekler: `crates/core/examples/{dogrulama_girdileri,performans,yeniden_uret}.rs`.
+  - Testler: `crates/core/tests/` altında `ColumnSpec`/`AllocationConfig` kuran bütün dosyalar
+    (`senaryolar/mod.rs` dahil) ve `crates/wasm/tests/`.
+- Test:
+  - `crates/core/tests/yapilandirma.rs` (doğrulama kuralları).
+  - `crates/core/tests/atama_sabit.rs` (yeni).
+
+**Interfaces:**
+- Produces:
+  - `pub enum Tur { Sayi, Secenek, Kullanilamaz }`, serde `snake_case`.
+  - `pub enum Alfa { A05, A01, A001 }`, serde adları `"0.05"`, `"0.01"`, `"0.001"`;
+    `impl Alfa { pub fn value(self) -> f64; pub const HEPSI: [Alfa; 3] }`. `Default` = `A05`.
+  - `ColumnSpec { index, header, tur: Tur, dengelensin: bool, esit_dagit: bool, merges, ondalik_ayirici }`.
+    `role` kalkar.
+  - `AllocationConfig`'e `kimlik_sutunu: Option<u32>` ve `alfa: Alfa` eklenir.
+  - `impl AllocationConfig { pub fn kodlama_rolu(&self, c: &ColumnSpec) -> Role }`. Eşleme:
+    - kimlik → `Id`;
+    - `!dengelensin` → `Unused`;
+    - `esit_dagit` → `Stratum`;
+    - `Sayi` → `Numeric`;
+    - `Secenek` → `Categorical`.
+  - `Role` çekirdekte iç tip olarak kalır. `VariableEncoding.role` ve kodlama onu kullanır.
+  - `pub const BICIM_SURUMU: u32 = 2`.
+- Consumes: yok.
+
+- [ ] **Step 1: Doğrulama testlerini yaz** (`tests/yapilandirma.rs`).
+  - Testler:
+    - `esit_dagit_sayi_turunde_reddedilir`
+    - `esit_dagit_kapali_bilgide_reddedilir`
+    - `kullanilamaz_dengelenemez`
+    - `kimlik_dengelenemez`
+    - `kimlik_esit_dagitilamaz`
+    - `kimlik_listede_olmali` (`kimlik_sutunu = Some(99)`)
+    - `bilinmeyen_alan_reddedilir_role` (eski `role` alanı `deny_unknown_fields` ile reddedilir)
+    - `alfa_varsayilan_005` (`Alfa::default() == Alfa::A05`)
+  - Doğrulama ihlallerinin hepsi `CoreError::GecersizYapilandirma` döner.
+- [ ] **Step 2: Sabitleme testini yaz** (`tests/atama_sabit.rs`). Test adı:
+  `atama_ve_denge_raporu_dokumleri_v030_ile_ayni`.
+  - Kapsam: `testdata/altin/1c-*.json`'daki beş senaryo (`tests/altin.rs`'nin senaryo kurucuları yeni
+    modelle).
+  - Her senaryoda `sonuc_yaz` çıktısının "Atama" ve "Denge raporu" sayfa dökümleri, JSON'daki
+    `sayfalar["Atama"]` ve `sayfalar["Denge raporu"]` değerleriyle karşılaştırılır.
+  - Döküm fonksiyonu `tests/altin.rs`'dekiyle aynıdır; `tests/ortak/` altına taşınıp paylaşılır.
+- [ ] **Step 3: Testlerin düştüğünü gör.** `cargo test -p equiset-core --test yapilandirma --test atama_sabit`
+  derlenmez ya da FAIL verir.
+- [ ] **Step 4: Modeli uygula.** Bütün `role` okumalarını `kodlama_rolu` ile değiştir.
+  - Bugünkü süzgeçlerin anlamı korunur. `ozet.rs` ve `rerand.rs` `okuma_uyarilari` bu görevde "kimlik ya da
+    dengelenen" sütunlara bakar; kural Görev 5'te değişir.
+  - `examples/` ve testlerdeki yapılandırma kurucuları güncellenir:
+    - `role: Id` → `kimlik_sutunu`;
+    - `Stratum` → `secenek` + `dengelensin` + `esit_dagit`;
+    - `Unused` → `kullanilamaz` + kapalı.
+- [ ] **Step 5: `tests/altin.rs`'ye `#[ignore = "v0.3.1: altın yenilemesi Görev 11'de"]` ekle.**
+- [ ] **Step 6: Testleri çalıştır.** `cargo test --workspace --locked` → `altin` dışında hepsi geçer.
+  `tekrar_uretim` ve `atama_sabit` de geçer.
+  - Ts tipleri yeniden üretilir.
+  - `web/src/model/yapilandirma.ts` en küçük uyarlamayla yeni alanları yazar:
+    - `acik` → `dengelensin`;
+    - `rol` → `tur`;
+    - `tabaka` → `esit_dagit`;
+    - `kimlik` → `kimlik_sutunu`;
+    - `alfa: "0.05"`.
+  - `pnpm -C web typecheck`, `pnpm -C web test` → PASS.
+- [ ] **Step 7: Commit.** `feat(core): tür/dengelensin/eşit dağıt ve kimlik_sutunu, alfa; bicim_surumu 2`
+
+### Task 2: Sürüm 1 sonuç dosyalarını okuma ve fikstürler
+
+**Files:**
+- Create: `crates/core/src/io/eski.rs`.
+- Modify:
+  - `crates/core/src/io/parametreler.rs`, `crates/core/src/io/mod.rs`.
+  - `testdata/surumler/README.md`.
+- Create (fikstür): `testdata/surumler/v0.2.0-ornek-kucuk-sonuc.xlsx`, `testdata/surumler/v0.3.0-ornek-kucuk-sonuc.xlsx`.
+- Test: `crates/core/tests/parametreler.rs`.
+
+**Interfaces:**
+- Produces:
+  - `pub(crate) enum RolV1 { Id, Numeric, Categorical, Stratum, Unused }`.
+  - `pub(crate) struct EskiRol { pub tur: Option<Tur>, pub dengelensin: bool, pub esit_dagit: bool, pub kimlik: bool }`.
+  - `pub(crate) fn rol_cevir(r: RolV1) -> EskiRol`. Bu, spec §5'teki **tek** çeviri fonksiyonudur.
+    `Unused` → `tur: None`. `Id` → `tur: None, kimlik: true`.
+  - `pub(crate) fn v1_yapilandirma(deger: serde_json::Value) -> Result<AllocationConfig, CoreError>`:
+    - `rol_cevir`'i kullanır;
+    - `tur: None` → `Tur::Kullanilamaz`;
+    - `alfa` → `Alfa::A05`;
+    - birden fazla `id` → `ParametrelerOkunamadi`.
+  - `parametreler_oku`, `bicim_surumu == 1` ise `config`'i `v1_yapilandirma` ile çevirir. Sonra
+    `SonucParametreleri`'yi kurar.
+- Consumes: Task 1 tipleri.
+
+- [ ] **Step 1: Fikstürleri üret.** v0.2.0 ve v0.3.0 etiketlerinde geçici `git worktree` aç. v0.1.0
+  fikstürünün README'deki yöntemiyle `ornek_kucuk` senaryosunun `sonuc_yaz` çıktısını dosyaya yaz.
+  - Etikete hiçbir şey işlenmez. Worktree'ler kaldırılır.
+  - README'ye her biri için kaynak sürüm, üretim yöntemi ve SHA-256 yazılır. SHA-256 değeri, o etiketteki
+    `testdata/altin/1c-ornek_kucuk.json` `xlsx_sha256` ile aynı olmalı. Farklıysa dur ve bildir.
+- [ ] **Step 2: Testleri yaz** (`tests/parametreler.rs`).
+  - `v010_v020_v030_fikstur_okunur`: Üç fikstür için `kimlik_sutunu == Some(0)` ve `alfa == Alfa::A05`.
+    - Rolü `numeric` olan sütun → `Sayi` + açık.
+    - `categorical` → `Secenek` + açık.
+    - `unused` → `Kullanilamaz` + kapalı.
+  - `rol_cevir_tablosu`: Spec §5 tablosunun beş satırı birebir.
+  - `v1_iki_kimlik_reddedilir`: Elle kurulmuş JSON'la.
+- [ ] **Step 3: Testlerin düştüğünü gör.** `cargo test -p equiset-core --test parametreler` → FAIL.
+- [ ] **Step 4: Uygula.** `io/eski.rs`'de sürüm 1 için eski `ColumnSpec` biçiminin serde yapısı kurulur
+  (`role` alanlı, `deny_unknown_fields`).
+- [ ] **Step 5: Testleri çalıştır.** `cargo test -p equiset-core --test parametreler` → PASS.
+- [ ] **Step 6: Commit.** `feat(core): sürüm 1 sonuç dosyalarının okunması, v0.2.0/v0.3.0 fikstürleri`
+
+### Task 3: Tür önerisi (`ColumnSchema`)
+
+**Files:**
+- Modify: `crates/core/src/schema/suggest.rs`.
+- Test: `crates/core/tests/schema.rs`.
+
+**Interfaces:**
+- Produces:
+  - `ColumnSchema`'da `suggested: Role` kalkar. Yerine iki alan gelir:
+    - `tur: Tur`. `kullanilamaz` dört durumda önerilir: n = 0, d = 1, tarih, 20'den fazla farklı değer.
+    - `kimlik_adayi: bool`.
+  - `SheetSchema.kimlik_onerisi: Option<u32>`: bugün `Role::Id` önerilen sütun.
+  - Kimlik önerilen sütunun `tur`'u, kimlik olmasaydı alacağı türdür. Yani kimlik dalından sonraki kurallar
+    uygulanır.
+  - Uyarılar (`SabitSutun`, `BosSutun`, `CokDuzeyli`, `YinelenenKimlik`) bugünkü gibi üretilir.
+- Consumes: `Tur` (Task 1).
+
+- [ ] **Step 1: Testleri güncelle ve ekle.**
+  - `bos_sutun_kullanilamaz`
+  - `sabit_sutun_kullanilamaz`
+  - `tarih_sutunu_kullanilamaz`
+  - `yirmiden_fazla_metin_kullanilamaz`
+  - `kimlik_onerisi_ayri_alanda` (`kimlik_onerisi == Some(0)`, `columns[0].tur` beklenen tür)
+  - Mevcut `suggested` testleri `tur`'a çevrilir.
+- [ ] **Step 2: Testlerin düştüğünü gör.** `cargo test -p equiset-core --test schema` → FAIL.
+- [ ] **Step 3: Uygula.** Ts tipleri yeniden üretilir (`web/src/tipler/cekirdek/`). Arayüzdeki
+  `suggested` okumaları en küçük uyarlamayla yeni alanlara çevrilir:
+  - kimlik → `kimlik_onerisi`;
+  - `unused` → `tur === "kullanilamaz"`.
+
+  Davranış değişmez.
+- [ ] **Step 4: Testleri çalıştır.** `cargo test --workspace --locked` → `altin` dışında PASS.
+  `pnpm -C web typecheck` ve `pnpm -C web test` → PASS.
+- [ ] **Step 5: Commit.** `feat(core): tür önerisi (sayi/secenek/kullanilamaz) ve kimlik önerisi ayrı`
+
+### Task 4: Şablon sürüm 2, eski şablonlar ve eşleştirme kuralları
+
+**Files:**
+- Modify: `crates/core/src/sablon/{mod,oku,eslestir}.rs`.
+- Create (fikstür): `testdata/surumler/v0.2.0-sablon.json`, `testdata/surumler/v0.3.0-sablon.json`.
+  Üretim yöntemi Görev 2'dekiyle aynı (etiketteki `sablon_yaz`). README'ye eklenir.
+- Test: `crates/core/tests/sablon.rs`, `crates/core/tests/sablon_eslestir.rs`.
+
+**Interfaces:**
+- Produces:
+  - `SABLON_SURUMU = 2`.
+  - `Sablon { sablon_surumu, kimlik_sutunu: Option<String>, sutunlar, p_a, alfa: Alfa, eksik, grup_etiketleri }`.
+  - `SablonSutunu { baslik, tur: Option<Tur>, dengelensin, esit_dagit, birlestirmeler, ondalik_ayirici }`.
+  - `Sablon::yapilandirmadan(c: &AllocationConfig, alfa: Alfa) -> Sablon`. `alfa` parametresi, Sonuç
+    ekranında seçili α içindir (spec §4.2).
+  - `EslesenSutun { index, baslik, durum, tur: Tur, dengelensin, esit_dagit, birlestirmeler, ondalik_ayirici }`.
+  - `SablonEslesmesi`'ne `kimlik_sutunu: Option<u32>` ve `alfa: Alfa` eklenir.
+  - `KimlikCakismasi.geri_cekildi` anlamı aynı. Geri çekilen öneride `kimlik_sutunu` şablonunki olur.
+  - `sablon_oku` sürüm 1'de JSON ve xlsx için `io::eski::rol_cevir` kullanır; `tur: None` korunur.
+    xlsx yolu `parametreler_oku`'ya değil, sürüm 1 yapılandırmasını doğrudan şablona çeviren
+    `pub(crate) fn v1_sablon(deger) -> Result<Sablon, CoreError>`'a gider.
+- Consumes: `rol_cevir`, `RolV1` (Task 2); `ColumnSchema.tur`, `kimlik_onerisi` (Task 3).
+
+- [ ] **Step 1: Testleri yaz.**
+  - `v020_v030_sablon_json_okunur` ve `v030_sonuc_xlsx_sablon_olarak_okunur`. `unused` sütunun `tur == None`
+    olduğu ve kimlik başlığının `kimlik_sutunu`'na geçtiği sınanır.
+  - `eslestirme_tur_bilinmiyor_dosyadan_onerilir`.
+  - `eslestirme_kullanilamaz_sablon_dosyadan_yeniden_onerilir`.
+  - `eslestirme_sablon_secenek_dosya_kullanilamaz`. Sonuç: `tur == Kullanilamaz`, `dengelensin == false`,
+    `esit_dagit == false`, `durum == GozdenGecir`.
+  - `eslestirme_sablon_sayi_dosya_sayi_degil_gozden_gecir` (bugünkü kural).
+  - **Review Focus 2:** `v030_xlsx_unused_tarih_kullanilamaz_onerilir`. Fikstürün `unused` sütun başlığını
+    taşıyan, o sütunu tarih olan sentetik bir dosya `testdata-gen` ile bellekte üretilir. Sonuç:
+    `Kullanilamaz`, kapalı.
+  - `yeni_sablon_alfa_yazilir_ve_okunur`.
+  - `sablon_surumu_3_reddedilir` (`SABLON_SURUMU_YENI`).
+- [ ] **Step 2: Testlerin düştüğünü gör.** `cargo test -p equiset-core --test sablon --test sablon_eslestir`
+  → FAIL.
+- [ ] **Step 3: Uygula.**
+- [ ] **Step 4: Testleri çalıştır.** Aynı komut → PASS. Sonra `cargo test --workspace --locked` → `altin`
+  dışında PASS.
+- [ ] **Step 5: Commit.** `feat(core): şablon sürüm 2; eski şablonlar ve tür anlaşmazlığı kuralları`
+
+### Task 5: Kapalı bilgilerin özetleri, okuma sorunları, veri özetleri
+
+**Files:**
+- Modify:
+  - `crates/core/src/balance.rs`, `crates/core/src/rerand.rs`.
+  - `crates/core/src/ozet.rs`, `crates/core/src/uyari.rs`.
+  - `crates/core/src/encode/matrix.rs`: `ham_sutunlar`'ın kapalı sütun için yeniden kullanımı.
+  - `crates/core/src/error.rs`: yalnızca kod listesi gerekiyorsa.
+- Test: `crates/core/tests/kapali.rs` (yeni), `crates/core/tests/balance.rs`, `crates/core/tests/ozet.rs`.
+
+**Interfaces:**
+- Produces:
+  - `AllocationResult.kapali_satirlar: Vec<RaporSatiri>`.
+    - Kapsam: APA'ya girip dengelenmeyen sütunların satırları.
+    - Satır biçimi `denge_raporu` ile aynı: sayıda `Sayisal` + koşullu `Gosterge`, seçenekte `Duzey`'ler.
+    - Sıra: sütunların dosya sırası.
+  - `pub(crate) fn kapali_raporu(r: &AllocationResult, rng: &mut <Akis::Permutasyon üreteci>) ->
+    Result<(Vec<RaporSatiri>, Vec<Uyari>), CoreError>`. Bu fonksiyon `denge_raporu`'nun kullandığı üreteç
+    akışının **devamıyla** çağrılır. Bunun için `denge_raporu` üreteci döndürecek ya da alacak şekilde
+    bölünür (iç API; uygulayıcının seçimi).
+  - Kapalı satırlar `betimleyicileri_temizle`'den geçer.
+  - Yeni uyarı: `Uyari::KapaliSutunAtlandi { sutun: String }`, kod `"KAPALI_SUTUN_ATLANDI"`. Ondalık
+    ayırıcı belirsiz ya da çelişkili olup `ondalik_ayirici` seçilmemiş kapalı `sayi` sütunu için üretilir.
+    Sütun `kapali_satirlar`'a girmez.
+  - Kapalı `sayi` sütununda sayı olmayan hücreler eksik sayılır ve `SAYI_OLMAYAN_DEGER` uyarısı üretilir.
+  - Kapalı `secenek` sütununun seçenekleri `build_levels(keys, &spec.merges, true)` ile kurulur. Eksik,
+    "Eksik" seçeneği olur; iki eksik yönteminde de.
+  - "Kullanılan sütun" = kimlik + APA'ya giren her sütun. Bu kural `veri_ozetleri` ile `okuma_uyarilari`'nın
+    `KullanilmayanSutunUyarilari` ayrımına uygulanır.
+- Consumes: `AllocationConfig::kodlama_rolu`, `Tur` (Task 1).
+
+- [ ] **Step 1: Testleri yaz** (`tests/kapali.rs`). Sentetik veri `testdata-gen` ile bellekte üretilir.
+  - `kapali_sayi_bosluklu_gosterge_satiri_var` ve `kapali_sayi_bosluksuz_gosterge_satiri_yok`.
+  - `kapali_secenek_eksik_duzey_en_sonda_ve_teste_dahil`. Ki-kare L, "Eksik" dahil sayılır. Yüzde paydası
+    gruptaki herkestir.
+  - `disarida_birakmada_kapali_bosluk_kisiyi_cikarmaz`. `ExcludeRows` ile atanmayan sayısı, kapalı
+    sütundaki boşluktan etkilenmez.
+  - `kapali_bilgi_atamayi_degistirmez`. Aynı dosyada bir sütun kapalı ya da yapılandırmadan tamamen
+    `kullanilamaz` iken grup dizisi, *M* ve *a* bit düzeyinde aynıdır.
+  - `dengelenen_p_degerleri_kapali_eklenince_ayni`. `rapor.satirlar`, kapalı sütun eklenmeden önceki hâliyle
+    eşittir (`PartialEq`, f64 bitleri). Bir kapalı sütunun permütasyonlu teste düştüğü bir senaryo da dahil.
+  - **Review Focus 1:** `kapali_sutunda_bozuk_hucreler_atamayi_durdurmaz`. Kapalı sayı sütununda "abc",
+    "12.500", karışık ondalıklar var. Atama tamamlanır. Uyarılar `SAYI_OLMAYAN_DEGER` ya da
+    `KAPALI_SUTUN_ATLANDI` içerir.
+  - `kapali_belirsiz_ondalik_secilince_tabloya_girer`. `ondalik_ayirici = Virgul` verilince `KAPALI_SUTUN_ATLANDI`
+    yoktur ve satır vardır.
+  - **Review Focus 3:** `kapali_secenek_tek_duzey_ya_da_tamami_bos_panik_yok`.
+  - `veri_ozetleri_kapali_sutunlari_kapsar`.
+  - `kullanilamaz_ve_kimlik_kapali_satirlara_girmez`.
+- [ ] **Step 2: Testlerin düştüğünü gör.** `cargo test -p equiset-core --test kapali` → FAIL.
+- [ ] **Step 3: Uygula.**
+- [ ] **Step 4: Testleri çalıştır.** `cargo test --workspace --locked` → `altin` dışında PASS. `atama_sabit` dahil.
+- [ ] **Step 5: Commit.** `feat(core): kapalı bilgilerin özetleri ve testleri; kapalı sütunda okuma sorunları`
+
+### Task 6: APA tablosu — Karar sütunu, kapalı bilgiler, Not ve dipnotlar, Excel sayfaları
+
+**Files:**
+- Create: `crates/core/src/apa/metinler.rs`.
+- Modify:
+  - `crates/core/src/apa/{mod,tablo}.rs`.
+  - `crates/core/src/io/sonuc.rs`: APA sayfa yazımı 7 sütun.
+  - `crates/core/src/rerand.rs`: `alfa_ile`.
+- Test: `crates/core/tests/apa.rs`, `crates/core/tests/apa_excel.rs`.
+
+**Interfaces:**
+- Produces:
+  - `ApaSatiri.hucreler: [Hucre; 7]`, `ust_baslik`/`alt_baslik: [Hucre; 7]`. Sütun sırası: Değişken, deney,
+    kontrol, Test, **Karar**, *p*, SMD.
+  - `apa_tablosu(r, bicim)` α'yı `r.config.alfa`'dan alır.
+  - Karar başlığı:
+    - Metin: `KARAR_BASLIK_TR = "Karar"`, `KARAR_BASLIK_EN = "Decision"`, ardından " (" + italik "α" +
+      " = " + α + ")".
+    - α yazımı: `TrVirgul` ",05"/",01"/",001"; `TrNokta` ve `En` ".05"/".01"/".001".
+  - Karar hücresi: `p < α` → `KARAR_ANLAMLI_{TR,EN}`; `p ≥ α` → `KARAR_ANLAMSIZ_{TR,EN}`. Karşılaştırma ham
+    *p* ile yapılır. *p* `None` ise `"—"`. Testi olmayan satırlarda boş.
+  - `metinler.rs` sabitlerinin değerleri spec §10'daki taslaklardır:
+    - `KARAR_ANLAMLI_TR = "Fark anlamlı"`, `KARAR_ANLAMSIZ_TR = "Fark anlamlı değil"`,
+      `KARAR_ANLAMLI_EN = "Significant"`, `KARAR_ANLAMSIZ_EN = "Not significant"`.
+    - `NOT_EKSIK_TR = "Özetler, ilgili bilgisi olan katılımcılarla hesaplanmıştır."`,
+      `NOT_EKSIK_EN = "Summaries were computed from participants with available data."`.
+    - `DIPNOT_KAPALI_TR = "Bu değişkenler dengelemede kullanılmamıştır."`,
+      `DIPNOT_KAPALI_EN = "These variables were not used for balancing."`.
+    - `NOT_KARAR_TR`/`NOT_KARAR_EN`: spec §7.5'teki içerik şartını karşılayan geçici bir cümle. Bugünkü
+      *p*/SMD cümlesinin hemen ardına eklenir.
+  - Satırlar: `r.rapor.satirlar` ile `r.kapali_satirlar` birleşir ve sütunların `config.columns` içindeki
+    sırasına (başlık eşlemesiyle) göre dizilir. Dengelenen satırların kendi aralarındaki sıra korunur.
+  - Dipnot harfleri ilk görünüş sırasıyla atanır: ilk görünen dipnot "a", sonraki "b". Tabaka dipnotu
+    yoksa kapalı dipnot "a" olur.
+  - Eksik Not cümlesi, tabloda herhangi bir satırda eksik varsa eklenir. "Eksik" düzeyi ya da `Gosterge`
+    satırı bunu gösterir.
+  - `pub fn alfa_ile(r: &AllocationResult, alfa: Alfa) -> AllocationResult`: `config.alfa` değiştirilmiş kopya.
+- Consumes: `kapali_satirlar` (Task 5), `Alfa` (Task 1).
+
+- [ ] **Step 1: Testleri yaz.**
+  - `karar_basligi_uc_bicimde` ("Karar (α = ,05)", "Karar (α = .05)", "Decision (α = .05)"; α italik).
+  - `karar_ham_p_ile_karsilastirilir`. *p* = 0,0504 iken α = .05 → "Fark anlamlı değil". *p* = 0,0496 →
+    "Fark anlamlı". Ekrandaki *p* metni ikisinde de ".050".
+  - `karar_p_tanimsiz_tire` ve `karar_duzey_ve_gosterge_satirlarinda_bos`.
+  - `kapali_bilgi_dosya_sirasinda_ve_dipnotlu`.
+  - `tabaka_yokken_kapali_dipnot_a`.
+  - `eksik_varsa_not_cumlesi_var_yoksa_yok`.
+  - **Review Focus 5:** `kimlik_sutunu_tabloya_girmez` (kimlik sayısal + kapalı).
+  - `kullanilamaz_tabloya_girmez`.
+  - `apa_excel_yedi_sutun_iki_sayfa` (`apa_excel.rs`: "APA Tablo" ve "APA Table" sayfalarında Karar sütunu).
+  - `alfa_atamayi_ve_denge_sayfasini_degistirmez`. Üç α ile `sonuc_yaz` çıktısında:
+    - Atama ve Denge raporu sayfa dökümleri aynıdır.
+    - Parametreler JSON'unda yalnızca `alfa` farklıdır.
+- [ ] **Step 2: Testlerin düştüğünü gör.** `cargo test -p equiset-core --test apa --test apa_excel` → FAIL.
+- [ ] **Step 3: Uygula.**
+- [ ] **Step 4: Testleri çalıştır.** `cargo test --workspace --locked` → `altin` dışında PASS.
+- [ ] **Step 5: Commit.** `feat(core): APA tablosunda Karar sütunu, kapalı bilgiler, eksik ve dengeleme notları`
+
+### Task 7: R doğrulaması — kapalı bilgiler
+
+**Files:**
+- Modify:
+  - `crates/core/examples/dogrulama_girdileri.rs`, `validation/denge.R`.
+  - `validation/girdiler/*`, `validation/beklenen/denge.json`: yeniden üretilir.
+  - `validation/README.md`.
+- Test: `crates/core/tests/istatistik.rs` (ya da bugün `denge.json`'u okuyan test).
+
+**Interfaces:**
+- Consumes: `kapali_satirlar` (Task 5).
+- Produces: `denge_kapali` senaryosu.
+  - Bir kapalı sayı sütunu ve bir kapalı seçenek sütunu; ikisinde de boş hücre.
+  - Eksik yöntemi `ExcludeRows`. Bu yöntem, dengelenen sütunlarda eksik bırakmazken kapalılarda bırakır.
+
+- [ ] **Step 1: Senaryoyu ekle.** `dogrulama_girdileri` CSV'leri yazar, `denge.R` senaryo listesine
+  `"denge_kapali"` eklenir. R tarafı kapalı sütunları dengelenenlerle aynı formüllerle ve yalnızca temel
+  `stats` ile hesaplar.
+- [ ] **Step 2: Beklenenleri üret.** `Rscript validation/denge.R` (R yerelde yoksa dur ve bildir; CI'daki R
+  işinin çıktısı kullanılamaz, çünkü beklenen dosya depoda olmalı).
+- [ ] **Step 3: Rust testini çalıştır.** `cargo test -p equiset-core --test istatistik` → PASS (1e-9 göreli
+  tolerans; bugünkü kural).
+- [ ] **Step 4: Commit.** `test(validation): kapalı bilgilerin özetleri ve testleri R ile doğrulanır`
+
+### Task 8: WASM bağlaması — üç α
+
+**Files:**
+- Modify: `crates/wasm/src/{ic,types}.rs`, `crates/wasm/tests/{baglama,atayici}.rs`, `web/src/protocol.ts`, `web/src/worker.ts`,
+  `web/src/wasm-istemci-cekirdek.ts`, ilgili `*.test.ts`.
+
+**Interfaces:**
+- Produces:
+  - `SonucView { rapor, uyarilar, kriter, grafik, sonuclar: Vec<SonucAlfaView> }`.
+  - `SonucAlfaView { alfa: String, xlsx: Uint8Array, apa: String }`. Sıra `Alfa::HEPSI`: 0.05, 0.01, 0.001.
+  - Her öğe `alfa_ile(&r, alfa)` ile `sonuc_yaz` ve üç APA biçimini üretir.
+  - `rapor` JSON'u yalnızca dengelenen satırları taşır (grafik ve ayrıntılı tablo için, bugünkü gibi).
+  - `sablon_yaz` bağlaması `alfa` parametresi alır.
+  - Worker mesajında üç xlsx `ArrayBuffer` aktarılır (transfer listesi).
+- Consumes: `alfa_ile`, `Alfa::HEPSI` (Tasks 1, 6).
+
+- [ ] **Step 1: Testleri güncelle.** `finish_uc_alfa_doner`: üç xlsx ayrı; Atama sayfası dökümleri aynı. Ayrıca
+  bitiş süresini `examples/performans.rs`'ye ekle: 1.000 kişi × 15 değişken, bir ve üç `sonuc_yaz`.
+  Ölçüm ledger'a yazılır. Üç dosyalı bitiş, tek dosyalı bitişin üç katını ve 1 saniyeyi aşarsa dur ve
+  bildir (spec §6.1'deki alternatif).
+- [ ] **Step 2: Testlerin düştüğünü gör.** `cargo test -p equiset-wasm` → FAIL.
+- [ ] **Step 3: Uygula.**
+- [ ] **Step 4: Testleri çalıştır.** `cargo test --workspace --locked` → `altin` dışında PASS.
+- [ ] **Step 5: Commit.** `feat(wasm): sonuç üç α için üretilir`
+
+### Task 9: Arayüz modeli ve Bilgiler ekranı
+
+**Files:**
+- Modify:
+  - Model: `web/src/model/{durum,yapilandirma,sonuc,sayi-olmayan}.ts` ve `*.test.ts`.
+  - Ekranlar: `web/src/ekranlar/{Bilgiler,Dosya}.tsx`.
+- Create: `web/src/metinler-v031.ts`.
+- Test: `web/src/model/durum.test.ts`, `web/src/model/yapilandirma.test.ts`, `web/e2e/bilgiler.spec.ts`.
+
+**Interfaces:**
+- Produces:
+  - `BilgiAyari` alanları:
+    - `{ index, baslik, acik, tur: Tur, onerilenTur: Tur, tabaka, ayirici, digerBirlestir, digerKullanici: boolean, durum, onaylandi }`.
+    - `rol` kalkar.
+    - `digerKullanici`: kullanıcı "Diğer" kontrolüne dokunduysa ya da birleştirme şablondan geldiyse `true`.
+  - `yapilandirmaKur` yeni alanları yazar:
+    - `tur`: açıksa `b.tur`; kapalıysa `onerilenTur === "kullanilamaz"` ise `"kullanilamaz"`, değilse `b.tur`.
+    - `dengelensin: b.acik && index !== kimlik`.
+    - `esit_dagit: b.acik && b.tabaka && tur === "secenek"`.
+    - `kimlik_sutunu: d.kimlik`.
+    - `alfa`: Görev 10'daki seçili α. Atamada bu değer `"0.05"` olur; xlsx'ler α başına üretilir.
+    - `merges`:
+      - açık seçenekte bugünkü kural;
+      - kapalı seçenekte yalnızca `digerKullanici && digerBirlestir` ise;
+      - diğer durumlarda `[]`.
+  - Kilit kuralları:
+    - Boş (`missing === n_rows`) ve sabit (`distinct === 1`) sütunlar kilitlidir. Bugünkü `sabitMi` boş
+      sütunları da kapsayacak biçimde genişler.
+    - `onerilenTur === "kullanilamaz"` olan diğer sütunlar açılınca `tur = "secenek"` olur.
+  - Çok seçenekli bilgi satırı: `onerilenTur === "kullanilamaz"` olan ve kilitli olmayan bir sütun açıkken
+    altına `COK_SECENEK_BILGISI(sutun, n)` metni gelir. Bu metin `metinler-v031.ts` içindedir ve spec §10/9
+    taslağıdır.
+    - n = birleştirmelerden sonra kalan seçenek sayısı.
+    - Aynı sütunun `COK_DUZEYLI` uyarısı açıkken gösterilmez.
+  - Kapalı sayı sütununda ondalık belirsizliği ya da çelişkisi varsa açık sütundaki denetim gösterilir
+    (`AyiriciSorusu` / çelişki kutusu + ayırıcı seçimi). Devam kilitlenmez.
+  - Şablon eşleşmesi `tur`, `dengelensin`, `esit_dagit`, `kimlik_sutunu` ve birleştirmelerden durumu kurar.
+- Consumes: ts tipleri (Tasks 1, 3, 4).
+
+- [ ] **Step 1: Birim testlerini yaz** (Vitest).
+  - `kapali_bilgi_turunu_korur` (sayı → kapat → aç → sayı).
+  - `kullanilamaz_onerilen_acilinca_secenek_kapatilinca_kullanilamaz`.
+  - `bos_ve_sabit_sutun_kilitli`.
+  - `kapali_secenek_varsayilan_birlestirme_yok`.
+  - `kapali_secenek_kullanici_secimi_korunur`.
+  - `sablondan_gelen_birlestirme_kapali_sutunda_korunur`.
+  - `kimlik_dengelenmez_esit_dagitilmaz`.
+  - `yapilandirma_dogrulama_kurallarina_uyar`. Durumun her birleşimi için `AllocationConfig::dogrula` kuralları
+    TS tarafında yeniden üretilmez; bunun yerine `wasm-baglama.test.ts` ile çekirdek doğrulamasından geçirilir.
+- [ ] **Step 2: e2e testlerini yaz** (`bilgiler.spec.ts`).
+  - Tarih sütunu açılınca bilgi satırı görünür, kapatılınca kaybolur.
+  - Kapalı sayı sütununda ondalık sorusu cevaplanabilir ve Devam etkin kalır.
+- [ ] **Step 3: Testlerin düştüğünü gör.** `pnpm -C web test` ve `pnpm -C web exec playwright test bilgiler --project=chromium` → FAIL.
+- [ ] **Step 4: Uygula.**
+- [ ] **Step 5: Testleri çalıştır.** `pnpm -C web test`, `pnpm -C web typecheck` ve
+  `pnpm -C web exec playwright test --project=chromium --project=webkit` → PASS. Komut adları
+  `web/package.json`'dakilerdir; farklıysa oradakiler kullanılır.
+- [ ] **Step 6: Commit.** `feat(web): tür/dengelensin modeli, kullanılamaz sütunlar, kapalı sütun denetimleri`
+
+### Task 10: Sonuç ekranı — α seçimi, indirme, şablon
+
+**Files:**
+- Modify:
+  - Ekranlar: `web/src/ekranlar/{Sonuc,Gruplar}.tsx`, `web/src/ui/ApaTablosu.tsx`.
+  - Model: `web/src/model/durum.ts`.
+- Test: `web/e2e/{apa,sonuc,bayt-esitligi,akis}.spec.ts`, `web/src/model/durum.test.ts`.
+
+**Interfaces:**
+- Produces:
+  - `Durum.sonuc` alanları:
+    - `alfa: Alfa`. Varsayılan `"0.05"`; şablon içe aktarıldıysa şablonun `alfa`'sı.
+    - `indirilenler: Alfa[]`. `indirildi: boolean` bunun yerine geçer.
+  - Ayrılma uyarısı: seçili α `indirilenler` içinde değilse çıkar.
+  - Sonuç ekranında APA tablosunun üstünde `Bolumlu` ile "0,05 · 0,01 · 0,001" seçimi. Etiket
+    `metinler-v031.ts`'te `ALFA_ETIKETI = "Anlamlılık düzeyi (α)"`; yer tutucudur.
+  - Ekrandaki tablo, "Tabloyu kopyala" ve indirme seçili α'nın `SonucAlfaView`'unu kullanır.
+  - α değişimi "aynı dosya, farklı başlangıç sayısı" uyarısını tetiklemez ve grupları yeniden oluşturmaz.
+  - Şablon kaydı (Gruplar ve Sonuç) `sablon_yaz`'a, varsa `d.sonuc.alfa`'yı, yoksa `"0.05"`'i geçer.
+- Consumes: `SonucAlfaView` (Task 8), `metinler-v031.ts` (Task 9).
+
+- [ ] **Step 1: Testleri yaz.**
+  - Birim: `alfa_degisince_indirme_uyarisi_yeniden_cikar` (**Review Focus 4**) ve `alfa_varsayilan_sablondan`.
+  - e2e:
+    - `apa.spec.ts`: α 0,01 seçilince Karar başlığı "(α = ,01)" olur. Atama tablosu ve denge grafiği değişmez.
+    - `sonuc.spec.ts`: α değişince tekrar uyarısı çıkmaz.
+    - `bayt-esitligi.spec.ts`: Mevcut senaryolardan biri α = 0,01 ile de koşar. Yerel çekirdek tarafı
+      `alfa_ile` ile üretilir.
+- [ ] **Step 2: Testlerin düştüğünü gör.** Chromium ile → FAIL.
+- [ ] **Step 3: Uygula.**
+- [ ] **Step 4: Testleri çalıştır.** Bütün web birim testleri ve e2e (Chromium + WebKit) → PASS.
+- [ ] **Step 5: Belgeleri güncelle.**
+  - `docs/v040-istekler.md` §3'e "v0.3.1 tasarımına taşındı (spec §10/8)" notu.
+  - `docs/v031-istekler.md` başına "Tasarım: docs/superpowers/specs/2026-12-16-v031-tur-dengelensin-alfa-design.md" satırı.
+  - `docs/kilavuz.md`'deki rol anlatımı yeni alanlara göre (tür / dengelensin / eşit dağıt / kimlik).
+- [ ] **Step 6: Commit.** `feat(web): Sonuç ekranında α seçimi; α başına indirme ve ayrılma uyarısı`
+
+### Task 11: Altın dosyaların yenilenmesi (proje sahibi onay kapısı)
+
+**Files:**
+- Modify: `crates/core/tests/altin.rs` (`#[ignore]` kalkar), `testdata/altin/1c-*.json`, `testdata/altin/README.md` (gerekirse).
+
+- [ ] **Step 1: Farkı üret, commit etme.**
+  `EQUISET_ALTIN_GUNCELLE=1 EQUISET_ALTIN_ANLAMSAL=1 cargo test -p equiset-core --test altin`. Ardından
+  `git diff --stat testdata/altin`.
+- [ ] **Step 2: Farkı denetle.**
+  - Her senaryoda `sayfalar["Atama"]` ve `sayfalar["Denge raporu"]` değişmemiş olmalı.
+  - Değişebilecek olanlar yalnızca şunlar:
+    - `sayfalar["Parametreler"]`, `sayfalar["APA Tablo"]`, `sayfalar["APA Table"]`, `xlsx_sha256`.
+  - Parametreler'deki fark yalnızca şu alanlarda olmalı:
+    - `bicim_surumu`;
+    - sütun alanları (`tur`, `dengelensin`, `esit_dagit`), `kimlik_sutunu`, `alfa`;
+    - `veri_ozeti_*` ve toplam özet;
+    - kapalı sütunların okuma uyarıları.
+  - Başka bir fark varsa dur ve bildir.
+- [ ] **Step 3: DUR.** Farkın özetini (senaryo başına değişen sayfalar ve Parametreler alanları) proje
+  sahibine sun. Onay gelmeden commit etme.
+- [ ] **Step 4: Onaydan sonra testleri çalıştır.** `cargo test --workspace --locked` → hepsi PASS (`altin` dahil).
+  CI'da `wasm-esitlik` ve R işleri de geçmeli.
+- [ ] **Step 5: Commit.** `test(altin): v0.3.1 biçimi için bilinçli yenileme (proje sahibi onayı)`. Mesajda
+  hangi sayfaların neden değiştiği yazılır.

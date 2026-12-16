@@ -1,0 +1,47 @@
+{
+  "sablon_surumu": 1,
+  "sutunlar": [
+    {
+      "baslik": "Kimlik",
+      "rol": "id",
+      "birlestirmeler": [],
+      "ondalik_ayirici": "otomatik"
+    },
+    {
+      "baslik": "Yaş",
+      "rol": "numeric",
+      "birlestirmeler": [],
+      "ondalik_ayirici": "otomatik"
+    },
+    {
+      "baslik": "Cinsiyet",
+      "rol": "categorical",
+      "birlestirmeler": [],
+      "ondalik_ayirici": "otomatik"
+    },
+    {
+      "baslik": "Öğrenim düzeyi",
+      "rol": "unused",
+      "birlestirmeler": [],
+      "ondalik_ayirici": "otomatik"
+    },
+    {
+      "baslik": "İl",
+      "rol": "unused",
+      "birlestirmeler": [],
+      "ondalik_ayirici": "otomatik"
+    },
+    {
+      "baslik": "Şube",
+      "rol": "unused",
+      "birlestirmeler": [],
+      "ondalik_ayirici": "otomatik"
+    }
+  ],
+  "p_a": "0.05",
+  "eksik": "mean_indicator",
+  "grup_etiketleri": [
+    "Deney",
+    "Kontrol"
+  ]
+}

@@ -17,6 +17,8 @@ import {
 import type { ColumnSchema } from "../tipler/cekirdek/ColumnSchema.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
+import type { EslesenSutun } from "../tipler/cekirdek/EslesenSutun.ts";
+import type { Tur } from "../tipler/cekirdek/Tur.ts";
 import type { AllocationConfig } from "../tipler/cekirdek/AllocationConfig.ts";
 import type { ApaTablosu } from "../tipler/cekirdek/ApaTablosu.ts";
 import type { GrafikDegeri } from "../tipler/cekirdek/GrafikDegeri.ts";
@@ -338,18 +340,25 @@ const SABLONLU = sema([
   sutun(3, "Öğrenci No", { kimlik_adayi: true }),
 ]);
 
+/** Eşleşen sütunun tür ve dengeleme alanları (eşit dağıtma yok). */
+function alan(tur: Tur, dengelensin: boolean): Pick<EslesenSutun, "tur" | "dengelensin" | "esit_dagit"> {
+  return { tur, dengelensin, esit_dagit: false };
+}
+
 function eslesme(s: Partial<SablonEslesmesi> = {}): SablonEslesmesi {
   return {
     sutunlar: [
-      { index: 0, baslik: "Kimlik", durum: "eslesen", rol: "id", birlestirmeler: [], ondalik_ayirici: "otomatik" },
-      { index: 1, baslik: "Yaş", durum: "gozden_gecir", rol: "numeric", birlestirmeler: [], ondalik_ayirici: "otomatik" },
-      { index: 2, baslik: "Bölüm", durum: "yeni", rol: "categorical", birlestirmeler: [], ondalik_ayirici: "otomatik" },
-      { index: 3, baslik: "Öğrenci No", durum: "gozden_gecir", rol: "unused", birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      { index: 0, baslik: "Kimlik", durum: "eslesen", ...alan("secenek", false), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      { index: 1, baslik: "Yaş", durum: "gozden_gecir", ...alan("sayi", true), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      { index: 2, baslik: "Bölüm", durum: "yeni", ...alan("secenek", true), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      { index: 3, baslik: "Öğrenci No", durum: "gozden_gecir", ...alan("kullanilamaz", false), birlestirmeler: [], ondalik_ayirici: "otomatik" },
     ],
     dosyada_olmayan: [],
     bulunamayan_duzeyler: [],
     kimlik_cakismasi: null,
+    kimlik_sutunu: 0,
     p_a: "0.05",
+    alfa: "0.05",
     eksik: "exclude_rows",
     grup_etiketleri: ["Uygulama", "Karşılaştırma"],
     ...s,
@@ -432,8 +441,8 @@ test("kimlik çakışması geri çekilmediyse (şablonun kimliği dosyada yok) s
   const e = eslesme({
     kimlik_cakismasi: { sablondaki: "Numara", yeni: "Öğrenci No", geri_cekildi: false },
   });
-  e.sutunlar[0] = { ...e.sutunlar[0], rol: "categorical" };
-  e.sutunlar[3] = { ...e.sutunlar[3], rol: "id" };
+  e.sutunlar[0] = { ...e.sutunlar[0], ...alan("secenek", true) };
+  e.kimlik_sutunu = 3;
   const d = sablonla(e);
   assert.equal(d.kimlikSorusu, null);
   assert.equal(d.kimlik, 3);
@@ -462,9 +471,10 @@ test("Adım 2: öncelik sırası (ayırıcı → çelişki → onay)", () => {
   ]);
   const e = eslesme({
     sutunlar: [
-      { index: 0, baslik: "Gelir", durum: "yeni", rol: "numeric", birlestirmeler: [], ondalik_ayirici: "otomatik" },
-      { index: 1, baslik: "Maaş", durum: "eslesen", rol: "numeric", birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      { index: 0, baslik: "Gelir", durum: "yeni", ...alan("sayi", true), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      { index: 1, baslik: "Maaş", durum: "eslesen", ...alan("sayi", true), birlestirmeler: [], ondalik_ayirici: "otomatik" },
     ],
+    kimlik_sutunu: null,
   });
   let d = indirge(oku(s), { tur: "sablonYuklendi", ad: "s.json", metin: "{}", eslesme: e });
   assert.equal(devamNedeni(d, 2), "Maaş sütunu için bir seçim yapın.");

@@ -1,5 +1,6 @@
 //! Ayar şablonu: bir atama çalışmasının yeniden kullanılabilir ayarları
-//! (sütun rolleri, birleştirmeler, grup etiketleri…); veri, tohum ve zaman içermez.
+//! (sütun türleri ve dengeleme seçimleri, birleştirmeler, grup etiketleri…); veri, tohum ve
+//! zaman içermez.
 
 mod eslestir;
 mod oku;
@@ -7,7 +8,8 @@ mod oku;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AcceptanceProb, AllocationConfig, CoreError, LevelMerge, MissingMethod, OndalikAyirici, Role,
+    AcceptanceProb, Alfa, AllocationConfig, CoreError, LevelMerge, MissingMethod, OndalikAyirici,
+    Tur,
 };
 
 pub use eslestir::{
@@ -16,8 +18,8 @@ pub use eslestir::{
 };
 pub use oku::sablon_oku;
 
-/// Şablon biçim sürümü.
-pub const SABLON_SURUMU: u32 = 1;
+/// Şablon biçim sürümü. Sürüm 1 (v0.2.0–v0.3.0, `rol` alanlı) `io::eski` çevirisiyle okunur.
+pub const SABLON_SURUMU: u32 = 2;
 
 /// Ayar şablonu.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -25,8 +27,12 @@ pub const SABLON_SURUMU: u32 = 1;
 #[serde(deny_unknown_fields)]
 pub struct Sablon {
     pub sablon_surumu: u32,
+    /// Kişileri tanıtan sütunun başlığı ya da yok; sütun `sutunlar` içinde de bulunur.
+    pub kimlik_sutunu: Option<String>,
     pub sutunlar: Vec<SablonSutunu>,
     pub p_a: AcceptanceProb,
+    /// Son kullanılan α (Sonuç ekranında seçili olan).
+    pub alfa: Alfa,
     pub eksik: MissingMethod,
     pub grup_etiketleri: (String, String),
 }
@@ -37,28 +43,40 @@ pub struct Sablon {
 #[serde(deny_unknown_fields)]
 pub struct SablonSutunu {
     pub baslik: String,
-    pub rol: Role,
+    /// `None` ("bilinmiyor"): yalnızca eski şablon çevirisinden çıkar; eşleştirmede tür
+    /// dosyadan önerilir.
+    pub tur: Option<Tur>,
+    pub dengelensin: bool,
+    pub esit_dagit: bool,
     pub birlestirmeler: Vec<LevelMerge>,
     pub ondalik_ayirici: OndalikAyirici,
 }
 
 impl Sablon {
-    /// Yapılandırmadan şablon çıkarır: bütün sütunlar (Unused dahil) dosya sırasıyla.
+    /// Yapılandırmadan şablon çıkarır: bütün sütunlar (kapalılar dahil) dosya sırasıyla, türleri
+    /// olduğu gibi. `alfa`: Sonuç ekranında seçili α (yoksa yapılandırmanınki).
     /// Tohum, zaman, grup büyüklükleri, girdi adı, sayfa, başlık satırı ve dizinler alınmaz.
-    pub fn yapilandirmadan(c: &AllocationConfig) -> Sablon {
+    pub fn yapilandirmadan(c: &AllocationConfig, alfa: Alfa) -> Sablon {
         Sablon {
             sablon_surumu: SABLON_SURUMU,
+            kimlik_sutunu: c
+                .kimlik_sutunu
+                .and_then(|k| c.columns.iter().find(|s| s.index == k))
+                .map(|s| s.header.clone()),
             sutunlar: c
                 .columns
                 .iter()
                 .map(|s| SablonSutunu {
                     baslik: s.header.clone(),
-                    rol: c.kodlama_rolu(s),
+                    tur: Some(s.tur),
+                    dengelensin: s.dengelensin,
+                    esit_dagit: s.esit_dagit,
                     birlestirmeler: s.merges.clone(),
                     ondalik_ayirici: s.ondalik_ayirici,
                 })
                 .collect(),
             p_a: c.p_a,
+            alfa,
             eksik: c.missing,
             grup_etiketleri: c.group_labels.clone(),
         }

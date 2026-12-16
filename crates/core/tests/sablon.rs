@@ -6,8 +6,8 @@ mod senaryolar;
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
 use equiset_core::io::sonuc::{SAYFA_PARAMETRELER, sonuc_yaz};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, CoreError, LevelMerge, MissingMethod, OndalikAyirici,
-    SABLON_SURUMU, Sablon, SablonSutunu, sablon_oku, sablon_yaz,
+    AcceptanceProb, Alfa, AllocationConfig, CoreError, LevelMerge, MissingMethod, OndalikAyirici,
+    SABLON_SURUMU, Sablon, SablonSutunu, Tur, sablon_oku, sablon_yaz,
 };
 use rust_xlsxwriter::Workbook;
 use senaryolar::{atayici, testdata, yapilandirma};
@@ -21,27 +21,61 @@ fn kucuk_config() -> AllocationConfig {
     c
 }
 
+fn sablon_sutunu(baslik: &str, tur: Option<Tur>, dengelensin: bool) -> SablonSutunu {
+    SablonSutunu {
+        baslik: baslik.into(),
+        tur,
+        dengelensin,
+        esit_dagit: false,
+        birlestirmeler: vec![],
+        ondalik_ayirici: OndalikAyirici::Otomatik,
+    }
+}
+
 fn ornek() -> Sablon {
     Sablon {
         sablon_surumu: SABLON_SURUMU,
+        kimlik_sutunu: Some("No".into()),
         sutunlar: vec![
+            sablon_sutunu("No", Some(Tur::Kullanilamaz), false),
             SablonSutunu {
-                baslik: "Yaş".into(),
-                rol: Numeric,
-                birlestirmeler: vec![],
                 ondalik_ayirici: OndalikAyirici::Virgul,
+                ..sablon_sutunu("Yaş", Some(Tur::Sayi), true)
             },
             SablonSutunu {
-                baslik: "Cinsiyet".into(),
-                rol: Categorical,
+                esit_dagit: true,
                 birlestirmeler: vec![LevelMerge {
                     from: vec!["K".into(), "Kadın".into()],
                     to: "K".into(),
                 }],
-                ondalik_ayirici: OndalikAyirici::Otomatik,
+                ..sablon_sutunu("Cinsiyet", Some(Tur::Secenek), true)
             },
+            sablon_sutunu("Not", Some(Tur::Sayi), false),
         ],
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A01,
+        eksik: MissingMethod::MeanIndicator,
+        grup_etiketleri: ("Deney".into(), "Kontrol".into()),
+    }
+}
+
+/// `ornek_kucuk` senaryosunun sürüm 1 dosyalarından (v0.1.0–v0.3.0 sonuç xlsx'i ve v0.2.0/v0.3.0
+/// şablon JSON'u) beklenen şablon: `id` → `kimlik_sutunu`, kendisi ve `unused`'lar tür
+/// "bilinmiyor" ve kapalı; α = 0,05.
+fn v1_ornek_kucuk() -> Sablon {
+    Sablon {
+        sablon_surumu: SABLON_SURUMU,
+        kimlik_sutunu: Some("Kimlik".into()),
+        sutunlar: vec![
+            sablon_sutunu("Kimlik", None, false),
+            sablon_sutunu("Yaş", Some(Tur::Sayi), true),
+            sablon_sutunu("Cinsiyet", Some(Tur::Secenek), true),
+            sablon_sutunu("Öğrenim düzeyi", None, false),
+            sablon_sutunu("İl", None, false),
+            sablon_sutunu("Şube", None, false),
+        ],
+        p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         eksik: MissingMethod::MeanIndicator,
         grup_etiketleri: ("Deney".into(), "Kontrol".into()),
     }
@@ -97,15 +131,73 @@ fn yinelenen_baslik_reddedilir() {
     assert_eq!(kod(sablon_oku(t.as_bytes())), "SABLON_OKUNAMADI");
 }
 
+/// Sürüm 1 şablon JSON'u (`rol` alanlı); iki `id` `kimlik_sutunu`'na sığmaz, reddedilir.
 #[test]
-fn birden_fazla_kimlik_reddedilir() {
-    let mut s = ornek();
-    s.sutunlar[0].rol = Id;
-    s.sutunlar[1].rol = Id;
-    let t = sablon_yaz(&s).unwrap();
-    let e = sablon_oku(t.as_bytes()).unwrap_err();
+fn v1_birden_fazla_kimlik_reddedilir() {
+    let mut v: serde_json::Value =
+        serde_json::from_slice(&testdata("surumler/v0.3.0-sablon.json")).unwrap();
+    v["sutunlar"][1]["rol"] = "id".into();
+    let e = sablon_oku(&serde_json::to_vec(&v).unwrap()).unwrap_err();
     assert_eq!(e.kod(), "SABLON_OKUNAMADI");
-    assert!(e.ayrinti().contains("Yaş, Cinsiyet"), "{}", e.ayrinti());
+    assert!(e.ayrinti().contains("Kimlik, Yaş"), "{}", e.ayrinti());
+}
+
+/// Sürüm 2 şablonu, yapılandırmanın doğrulama kurallarını taşır (spec §4.1).
+#[test]
+fn v2_dogrulama_kurallari() {
+    let reddedilir = |ad: &str, f: &dyn Fn(&mut Sablon)| {
+        let mut s = ornek();
+        f(&mut s);
+        let t = sablon_yaz(&s).unwrap();
+        let e = sablon_oku(t.as_bytes()).unwrap_err();
+        assert_eq!(e.kod(), "SABLON_OKUNAMADI", "{ad}");
+    };
+    reddedilir("kimlik başlığı sütunlarda yok", &|s| {
+        s.kimlik_sutunu = Some("Okul no".into())
+    });
+    reddedilir("kimlik dengelenemez", &|s| s.sutunlar[0].dengelensin = true);
+    reddedilir("kimlik eşit dağıtılamaz", &|s| {
+        s.sutunlar[0].tur = Some(Tur::Secenek);
+        s.sutunlar[0].dengelensin = true;
+        s.sutunlar[0].esit_dagit = true;
+    });
+    reddedilir("eşit dağıt seçenek ister", &|s| {
+        s.sutunlar[1].esit_dagit = true
+    });
+    reddedilir("eşit dağıt dengelensin ister", &|s| {
+        s.sutunlar[2].dengelensin = false
+    });
+    reddedilir("kullanılamaz dengelenemez", &|s| {
+        s.sutunlar[3].tur = Some(Tur::Kullanilamaz);
+        s.sutunlar[3].dengelensin = true;
+    });
+    reddedilir("türü bilinmeyen dengelenemez", &|s| {
+        s.sutunlar[3].tur = None;
+        s.sutunlar[3].dengelensin = true;
+    });
+    // Kırpılmış başlıkla eşleşir; kimliksiz şablon geçerlidir.
+    let mut s = ornek();
+    s.kimlik_sutunu = Some(" No ".into());
+    sablon_oku(sablon_yaz(&s).unwrap().as_bytes()).unwrap();
+    s.kimlik_sutunu = None;
+    sablon_oku(sablon_yaz(&s).unwrap().as_bytes()).unwrap();
+}
+
+#[test]
+fn v2_json_alanlari() {
+    let t = sablon_yaz(&ornek()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&t).unwrap();
+    assert_eq!(v["sablon_surumu"], 2);
+    assert_eq!(v["kimlik_sutunu"], "No");
+    assert_eq!(v["alfa"], "0.01");
+    assert_eq!(v["sutunlar"][0]["tur"], "kullanilamaz");
+    assert_eq!(v["sutunlar"][2]["esit_dagit"], true);
+    assert!(v["sutunlar"][0].get("rol").is_none());
+    let mut s = ornek();
+    s.sutunlar[3].tur = None;
+    let v: serde_json::Value = serde_json::from_str(&sablon_yaz(&s).unwrap()).unwrap();
+    assert!(v["sutunlar"][3]["tur"].is_null());
+    assert_eq!(sablon_oku(sablon_yaz(&s).unwrap().as_bytes()).unwrap(), s);
 }
 
 #[test]
@@ -126,14 +218,106 @@ fn gecersiz_birlestirme_reddedilir() {
 }
 
 #[test]
-fn yeni_surum_reddedilir() {
-    let b = json_degistir(|v| v["sablon_surumu"] = 2.into());
+fn sablon_surumu_3_reddedilir() {
+    let b = json_degistir(|v| v["sablon_surumu"] = 3.into());
     match sablon_oku(&b).unwrap_err() {
         CoreError::SablonSurumuYeni { surum, desteklenen } => {
-            assert_eq!((surum, desteklenen), (2, 1))
+            assert_eq!((surum, desteklenen), (3, 2))
         }
         e => panic!("beklenmeyen hata: {e:?}"),
     }
+}
+
+#[test]
+fn sablon_surumu_gecersiz_reddedilir() {
+    for v in [serde_json::Value::from(0), "2".into()] {
+        let b = json_degistir(|j| j["sablon_surumu"] = v.clone());
+        assert_eq!(kod(sablon_oku(&b)), "SABLON_OKUNAMADI", "{v}");
+    }
+}
+
+/// v0.2.0 ve v0.3.0'ın `sablon_yaz` çıktısı (sürüm 1, `rol` alanlı) tek çeviriden geçer:
+/// `unused`'ın türü "bilinmiyor" kalır, kimlik başlığı `kimlik_sutunu`'na geçer.
+#[test]
+fn v020_v030_sablon_json_okunur() {
+    for ad in ["surumler/v0.2.0-sablon.json", "surumler/v0.3.0-sablon.json"] {
+        let s = sablon_oku(&testdata(ad)).unwrap_or_else(|e| panic!("{ad}: {e}"));
+        assert_eq!(s, v1_ornek_kucuk(), "{ad}");
+        assert_eq!(s.sutunlar[3].tur, None, "{ad}: unused");
+        assert_eq!(s.kimlik_sutunu.as_deref(), Some("Kimlik"), "{ad}");
+    }
+    // Sürüm 1'de de bilinmeyen alan reddedilir.
+    let mut v: serde_json::Value =
+        serde_json::from_slice(&testdata("surumler/v0.3.0-sablon.json")).unwrap();
+    v["sutunlar"][1]["tur"] = "sayi".into();
+    assert_eq!(
+        kod(sablon_oku(&serde_json::to_vec(&v).unwrap())),
+        "SABLON_OKUNAMADI"
+    );
+}
+
+/// Fikstürlerin baytları donmuştur (README'deki SHA-256).
+#[test]
+fn sablon_fiksturleri_donmus() {
+    use sha2::{Digest, Sha256};
+    for ad in ["surumler/v0.2.0-sablon.json", "surumler/v0.3.0-sablon.json"] {
+        let ozet: String = Sha256::digest(testdata(ad))
+            .iter()
+            .map(|x| format!("{x:02x}"))
+            .collect();
+        assert_eq!(
+            ozet, "a7df9bde69006fc250990335693df1506d3994d3bb6d068a454370cfc1120803",
+            "{ad}"
+        );
+    }
+}
+
+#[test]
+fn yeni_sablon_alfa_yazilir_ve_okunur() {
+    let c = kucuk_config();
+    assert_eq!(c.alfa, Alfa::A05);
+    for alfa in Alfa::HEPSI {
+        // Parametre, yapılandırmanınkinin önüne geçer (Sonuç ekranında seçili α).
+        let s = Sablon::yapilandirmadan(&c, alfa);
+        assert_eq!(s.alfa, alfa);
+        let t = sablon_yaz(&s).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&t).unwrap();
+        assert_eq!(v["alfa"], serde_json::to_value(alfa).unwrap());
+        assert_eq!(sablon_oku(t.as_bytes()).unwrap().alfa, alfa);
+    }
+    // Sürüm 2'de alfa zorunludur.
+    let b = json_degistir(|v| {
+        v.as_object_mut().unwrap().remove("alfa");
+    });
+    assert_eq!(kod(sablon_oku(&b)), "SABLON_OKUNAMADI");
+}
+
+#[test]
+fn yapilandirmadan_alanlar() {
+    let mut c = kucuk_config();
+    c.columns[2].esit_dagit = true;
+    let s = Sablon::yapilandirmadan(&c, Alfa::A05);
+    assert_eq!(s.sablon_surumu, 2);
+    assert_eq!(s.kimlik_sutunu.as_deref(), Some("Kimlik"));
+    let alanlar: Vec<(Option<Tur>, bool, bool)> = s
+        .sutunlar
+        .iter()
+        .map(|c| (c.tur, c.dengelensin, c.esit_dagit))
+        .collect();
+    let k = Some(Tur::Kullanilamaz);
+    assert_eq!(
+        alanlar,
+        [
+            (k, false, false),
+            (Some(Tur::Sayi), true, false),
+            (Some(Tur::Secenek), true, true),
+            (k, false, false),
+            (k, false, false),
+            (k, false, false),
+        ]
+    );
+    c.kimlik_sutunu = None;
+    assert_eq!(Sablon::yapilandirmadan(&c, Alfa::A05).kimlik_sutunu, None);
 }
 
 #[test]
@@ -150,22 +334,51 @@ fn atanmadi_etiketi_reddedilir() {
 }
 
 #[test]
-#[ignore = "v0.3.1 Görev 2/4: sürüm 1 (role alanlı) sonuç dosyası çevirisi gelene kadar okunamaz"]
 fn v010_sonucu_sablon_olur() {
     let bayt = testdata("surumler/v0.1.0-ornek-kucuk-sonuc.xlsx");
     let s = sablon_oku(&bayt).unwrap();
-    assert_eq!(s, Sablon::yapilandirmadan(&kucuk_config()));
-    // Unused sütunlar dahil, dosya sırasıyla.
+    // Unused sütunlar dahil, dosya sırasıyla; türü bilinmeyenler `None`.
+    assert_eq!(s, v1_ornek_kucuk());
     assert_eq!(s.sutunlar.len(), 6);
+}
+
+/// Sürüm 1 sonuç xlsx'i Parametreler çevirisinden değil (o `unused`'ı `kullanilamaz` yapar),
+/// şablonun kendi sürüm 1 çevirisinden geçer: `unused` → tür "bilinmiyor" (spec §5).
+#[test]
+fn v030_sonuc_xlsx_sablon_olarak_okunur() {
+    for ad in [
+        "surumler/v0.2.0-ornek-kucuk-sonuc.xlsx",
+        "surumler/v0.3.0-ornek-kucuk-sonuc.xlsx",
+    ] {
+        let s = sablon_oku(&testdata(ad)).unwrap_or_else(|e| panic!("{ad}: {e}"));
+        assert_eq!(s, v1_ornek_kucuk(), "{ad}");
+        assert_eq!(s.sutunlar[3].tur, None, "{ad}: unused");
+        assert_eq!(s.kimlik_sutunu.as_deref(), Some("Kimlik"), "{ad}");
+    }
+}
+
+/// Sürüm 1 sonuç xlsx'inde iki `id`: şablon okunamaz (bugünkü kural sürer).
+#[test]
+fn v1_sonuc_xlsx_iki_kimlik_reddedilir() {
+    let b =
+        parametreleri_degistir_kaynak(testdata("surumler/v0.3.0-ornek-kucuk-sonuc.xlsx"), |d| {
+            d["config"]["columns"][1]["role"] = "id".into()
+        });
+    let e = sablon_oku(&b).unwrap_err();
+    assert_eq!(e.kod(), "SABLON_OKUNAMADI");
+    assert!(e.ayrinti().contains("Kimlik, Yaş"), "{}", e.ayrinti());
 }
 
 #[test]
 fn sonuc_xlsx_ten_okunur() {
     let b = testdata("ornek-kucuk.xlsx");
-    let c = kucuk_config();
+    let mut c = kucuk_config();
+    c.alfa = Alfa::A001;
     let (r, _) = atayici(&b, c.clone());
     let s = sablon_oku(&sonuc_yaz(&r).unwrap()).unwrap();
-    assert_eq!(s, Sablon::yapilandirmadan(&c));
+    // Sürüm 2: yapılandırmanın türü ve α'sı olduğu gibi geçer (`kullanilamaz` dahil).
+    assert_eq!(s, Sablon::yapilandirmadan(&c, Alfa::A001));
+    assert_eq!(s.sutunlar[3].tur, Some(Tur::Kullanilamaz));
     let t = sablon_yaz(&s).unwrap();
     for yasak in [
         "seed",
@@ -201,10 +414,14 @@ fn yeni_bicim_surumu() {
 /// Gerçek bir sonuç kitabının Parametreler JSON'unu değiştirip yalnızca
 /// Parametreler sayfası olan sentetik bir kitaba yeniden yazar.
 fn parametreleri_degistir(f: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
-    use calamine::{Reader, Xlsx, open_workbook_from_rs};
     let b = testdata("ornek-kucuk.xlsx");
     let (r, _) = atayici(&b, kucuk_config());
-    let bayt = sonuc_yaz(&r).unwrap();
+    parametreleri_degistir_kaynak(sonuc_yaz(&r).unwrap(), f)
+}
+
+/// `parametreleri_degistir`'in verilen sonuç kitabıyla çalışanı.
+fn parametreleri_degistir_kaynak(bayt: Vec<u8>, f: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
+    use calamine::{Reader, Xlsx, open_workbook_from_rs};
     let mut kaynak: Xlsx<_> = open_workbook_from_rs(std::io::Cursor::new(bayt)).unwrap();
     let a = kaynak.worksheet_range(SAYFA_PARAMETRELER).unwrap();
     let mut parcalar: Vec<(u32, String)> = a
@@ -262,8 +479,6 @@ fn sonuc_xlsx_yinelenen_baslik_reddedilir() {
 fn sonuc_xlsx_degistirilmeden_okunur() {
     // Yardımcının kendisi geçerli bir kitap üretir (negatif testler anlamlı).
     let b = parametreleri_degistir(|_| {});
-    assert_eq!(
-        sablon_oku(&b).unwrap(),
-        Sablon::yapilandirmadan(&kucuk_config())
-    );
+    let c = kucuk_config();
+    assert_eq!(sablon_oku(&b).unwrap(), Sablon::yapilandirmadan(&c, c.alfa));
 }

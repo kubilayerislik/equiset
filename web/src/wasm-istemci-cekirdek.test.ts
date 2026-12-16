@@ -551,7 +551,15 @@ test('son istek kazanır: aynı anda iki kalanKisi, ilk yanıt geç gelse de ça
 test('şablon istekleri JSON gidiş-dönüşü yapar', { timeout: 2000 }, async () => {
   const k = new SahteKanal();
   const i = await WasmIstemcisi.baslat(ac(k));
-  const sablon = { sablon_surumu: 1, sutunlar: [], p_a: '0.01', eksik: 'mean_indicator', grup_etiketleri: ['A', 'B'] } as never;
+  const sablon = {
+    sablon_surumu: 2,
+    kimlik_sutunu: null,
+    sutunlar: [],
+    p_a: '0.01',
+    alfa: '0.05',
+    eksik: 'mean_indicator',
+    grup_etiketleri: ['A', 'B'],
+  } as never;
   const y = i.sablonYaz(sablon);
   const m = sonMesaj(k) as unknown as { tur: string; sablon: string; id: number };
   assert.equal(m.tur, 'sablonYaz');

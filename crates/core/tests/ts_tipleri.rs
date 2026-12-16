@@ -5,8 +5,8 @@
 
 use equiset_core::apa::{ApaBicimi, ApaTablosu, GrafikDegeri};
 use equiset_core::{
-    AllocationConfig, BalanceReport, HATA_KODLARI, KalanKisi, KalanKisiIstegi, KriterOzeti, Sablon,
-    SablonEslesmesi, SheetSchema, Uyari,
+    AllocationConfig, BalanceReport, HATA_KODLARI, KalanKisi, KalanKisiIstegi, KriterOzeti, Role,
+    Sablon, SablonEslesmesi, SheetSchema, Uyari,
 };
 use std::path::PathBuf;
 use std::sync::Once;
@@ -66,6 +66,8 @@ fn uret() {
         ApaBicimi::export_all(&cfg).unwrap();
         ApaTablosu::export_all(&cfg).unwrap();
         GrafikDegeri::export_all(&cfg).unwrap();
+        // Şablon tipleri artık `Role` taşımıyor; arayüz eski rol modelini Görev 9'a kadar kullanır.
+        Role::export_all(&cfg).unwrap();
         std::fs::write(d.join("HataKodu.ts"), hata_kodu_ts()).unwrap();
         basliklari_ekle(&d);
     });

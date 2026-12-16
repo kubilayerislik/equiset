@@ -6,6 +6,7 @@ import type { ApaTablosu } from "../tipler/cekirdek/ApaTablosu.ts";
 import type { BalanceReport } from "../tipler/cekirdek/BalanceReport.ts";
 import type { GrafikDegeri } from "../tipler/cekirdek/GrafikDegeri.ts";
 import type { ColumnSchema } from "../tipler/cekirdek/ColumnSchema.ts";
+import type { EslesenSutun } from "../tipler/cekirdek/EslesenSutun.ts";
 import type { KalanKisi } from "../tipler/cekirdek/KalanKisi.ts";
 import type { KriterOzeti } from "../tipler/cekirdek/KriterOzeti.ts";
 import type { MissingMethod } from "../tipler/cekirdek/MissingMethod.ts";
@@ -220,25 +221,36 @@ function semadanKur(d: Durum, sema: SheetSchema): Durum {
   return { ...d, bilgiler: sema.columns.map(semadanBilgi), kimlik, kimlikSorusu: null };
 }
 
+/** Eşleşen sütunun v0.3.0 rol karşılığı (arayüz bu görevde eski rol modeliyle çalışır). */
+function eslesmeRolu(s: EslesenSutun, kimlik: number | null): Role {
+  if (s.index === kimlik) return "id";
+  if (!s.dengelensin) return "unused";
+  if (s.esit_dagit) return "stratum";
+  if (s.tur === "sayi") return "numeric";
+  if (s.tur === "secenek") return "categorical";
+  return "unused";
+}
+
 /** Şablon eşleşmesinden bilgiler, kimlik, kimlik sorusu ve Gruplar ön değerleri. */
 function eslesmedenKur(d: Durum, sema: SheetSchema, e: SablonEslesmesi): Durum {
   const bilgiler = sema.columns.map((c): BilgiAyari => {
     const s = e.sutunlar.find((x) => x.index === c.index);
     if (!s) return semadanBilgi(c);
+    const rol = eslesmeRolu(s, e.kimlik_sutunu);
     const durum = s.durum === "eslesen" ? "normal" : s.durum;
     return {
       index: c.index,
       baslik: c.header,
-      acik: s.rol !== "unused" && s.rol !== "id",
-      rol: s.rol === "id" || s.rol === "unused" ? acikRolu(onerilenRol(c)) : acikRolu(s.rol),
-      tabaka: s.rol === "stratum",
+      acik: rol !== "unused" && rol !== "id",
+      rol: rol === "id" || rol === "unused" ? acikRolu(onerilenRol(c)) : acikRolu(rol),
+      tabaka: rol === "stratum",
       ayirici: s.ondalik_ayirici,
       digerBirlestir: s.birlestirmeler.length > 0,
       durum,
       onaylandi: durum === "normal",
     };
   });
-  let kimlik = e.sutunlar.find((s) => s.rol === "id")?.index ?? null;
+  let kimlik = e.kimlik_sutunu;
   let kimlikSorusu: KimlikSorusu | null = null;
   const k = e.kimlik_cakismasi;
   if (k?.geri_cekildi) {

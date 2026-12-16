@@ -135,7 +135,8 @@ fn sablon_yaz_yapilandirmadan_gidis() {
     let metin = sablon_yaz_metni(&sablon_json).unwrap();
     assert!(metin.ends_with('\n'));
     let geri: Sablon = serde_json::from_str(&sablon_oku_json(metin.as_bytes()).unwrap()).unwrap();
-    assert_eq!(geri, Sablon::yapilandirmadan(&kucuk()));
+    let k = kucuk();
+    assert_eq!(geri, Sablon::yapilandirmadan(&k, k.alfa));
     assert_eq!(
         sablon_yapilandirmadan_json("{").unwrap_err().kod,
         "GECERSIZ_YAPILANDIRMA"
@@ -146,7 +147,7 @@ fn sablon_yaz_yapilandirmadan_gidis() {
 fn sablon_hata_kodlari() {
     assert_eq!(sablon_oku_json(b"{").unwrap_err().kod, "SABLON_OKUNAMADI");
     let sablon = sablon_yapilandirmadan_json(&serde_json::to_string(&kucuk()).unwrap()).unwrap();
-    let yeni = sablon.replace("\"sablon_surumu\":1", "\"sablon_surumu\":2");
+    let yeni = sablon.replace("\"sablon_surumu\":2", "\"sablon_surumu\":3");
     assert_ne!(yeni, sablon);
     assert_eq!(
         sablon_oku_json(yeni.as_bytes()).unwrap_err().kod,

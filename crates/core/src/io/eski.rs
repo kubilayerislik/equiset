@@ -9,6 +9,7 @@ use crate::config::{
     Tur,
 };
 use crate::error::CoreError;
+use crate::sablon::{SABLON_SURUMU, Sablon, SablonSutunu};
 
 /// Sürüm 1'in sütun rolü (`ColumnSpec.role`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -123,6 +124,100 @@ pub(crate) fn v1_yapilandirma(deger: serde_json::Value) -> Result<AllocationConf
         seed: v.seed,
         created_at_unix_ms: v.created_at_unix_ms,
     })
+}
+
+/// Sürüm 1 şablonunun sütunu (`SablonSutunu`, `rol` alanlı).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SablonSutunuV1 {
+    baslik: String,
+    rol: RolV1,
+    birlestirmeler: Vec<LevelMerge>,
+    ondalik_ayirici: OndalikAyirici,
+}
+
+/// Sürüm 1 şablonu (v0.2.0–v0.3.0 `sablon_yaz` çıktısı).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SablonV1 {
+    #[allow(dead_code)]
+    sablon_surumu: u32,
+    sutunlar: Vec<SablonSutunuV1>,
+    p_a: AcceptanceProb,
+    eksik: MissingMethod,
+    grup_etiketleri: (String, String),
+}
+
+fn sablon_okunamadi(m: impl std::fmt::Display) -> CoreError {
+    CoreError::SablonOkunamadi(m.to_string())
+}
+
+/// Sürüm 1 sütunlarından şablon: tür bilinmeyen (`unused`, kimlik) `None` kalır ve eşleştirmede
+/// dosyadan önerilir (spec §5); `id` → `kimlik_sutunu`; α = 0,05. Birden fazla `id` reddedilir.
+fn v1_sablon_kur(
+    sutunlar: Vec<SablonSutunuV1>,
+    p_a: AcceptanceProb,
+    eksik: MissingMethod,
+    grup_etiketleri: (String, String),
+) -> Result<Sablon, CoreError> {
+    let kimlikler: Vec<&str> = sutunlar
+        .iter()
+        .filter(|s| rol_cevir(s.rol).kimlik)
+        .map(|s| s.baslik.as_str())
+        .collect();
+    if kimlikler.len() > 1 {
+        return Err(sablon_okunamadi(format!(
+            "Şablonda birden fazla kimlik sütunu var: {}",
+            kimlikler.join(", ")
+        )));
+    }
+    let kimlik_sutunu = kimlikler.first().map(|s| s.to_string());
+    Ok(Sablon {
+        sablon_surumu: SABLON_SURUMU,
+        kimlik_sutunu,
+        sutunlar: sutunlar
+            .into_iter()
+            .map(|s| {
+                let r = rol_cevir(s.rol);
+                SablonSutunu {
+                    baslik: s.baslik,
+                    tur: r.tur,
+                    dengelensin: r.dengelensin,
+                    esit_dagit: r.esit_dagit,
+                    birlestirmeler: s.birlestirmeler,
+                    ondalik_ayirici: s.ondalik_ayirici,
+                }
+            })
+            .collect(),
+        p_a,
+        alfa: Alfa::A05,
+        eksik,
+        grup_etiketleri,
+    })
+}
+
+/// Sürüm 1 şablon JSON'u (`sablon_surumu: 1`).
+pub(crate) fn v1_sablon_json(deger: serde_json::Value) -> Result<Sablon, CoreError> {
+    let v: SablonV1 = serde_json::from_value(deger).map_err(sablon_okunamadi)?;
+    v1_sablon_kur(v.sutunlar, v.p_a, v.eksik, v.grup_etiketleri)
+}
+
+/// Sonuç xlsx'inin (Parametreler) sürüm 1 `config`'ini doğrudan şablona çevirir. Parametreler
+/// okuyucusunun çevirisinden (`v1_yapilandirma`, `unused` → `kullanilamaz`) geçmez: şablonda
+/// tür "bilinmiyor" kalır.
+pub(crate) fn v1_sablon(deger: serde_json::Value) -> Result<Sablon, CoreError> {
+    let v: YapilandirmaV1 = serde_json::from_value(deger).map_err(sablon_okunamadi)?;
+    let sutunlar = v
+        .columns
+        .into_iter()
+        .map(|s| SablonSutunuV1 {
+            baslik: s.header,
+            rol: s.role,
+            birlestirmeler: s.merges,
+            ondalik_ayirici: s.ondalik_ayirici,
+        })
+        .collect();
+    v1_sablon_kur(sutunlar, v.p_a, v.missing, v.group_labels)
 }
 
 #[cfg(test)]

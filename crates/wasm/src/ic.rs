@@ -92,9 +92,11 @@ pub fn sablon_yaz_metni(sablon_json: &str) -> Result<String, WasmHata> {
     Ok(sablon_yaz(&sablon_coz(sablon_json)?)?)
 }
 
-/// `AllocationConfig` JSON'undan `Sablon` JSON'u.
+/// `AllocationConfig` JSON'undan `Sablon` JSON'u; α yapılandırmanınki (açık α parametresi
+/// Görev 8'de gelir).
 pub fn sablon_yapilandirmadan_json(config_json: &str) -> Result<String, WasmHata> {
-    json(&Sablon::yapilandirmadan(&yapilandirma_coz(config_json)?))
+    let c = yapilandirma_coz(config_json)?;
+    json(&Sablon::yapilandirmadan(&c, c.alfa))
 }
 
 /// Yapılandırma JSON metnini çekirdeğin serde biçimiyle çözer. Çözümleme hatası (bozuk

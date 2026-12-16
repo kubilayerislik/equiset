@@ -134,20 +134,18 @@ test("merges: öneri ya da şablondaki birleştirmeler; Ayrı tut → boş", () 
       index: c.index,
       baslik: c.header,
       durum: "eslesen",
-      rol: c.kimlik_adayi
-        ? "id"
-        : c.tur === "sayi"
-          ? "numeric"
-          : c.tur === "secenek"
-            ? "categorical"
-            : "unused",
+      tur: c.tur,
+      dengelensin: !c.kimlik_adayi && c.tur !== "kullanilamaz",
+      esit_dagit: false,
       birlestirmeler: c.index === 4 ? [{ from: ["Ankara", "İstanbul"], to: "Büyük" }] : [],
       ondalik_ayirici: "otomatik",
     })),
     dosyada_olmayan: [],
     bulunamayan_duzeyler: [],
     kimlik_cakismasi: null,
+    kimlik_sutunu: sema.kimlik_onerisi,
     p_a: "0.001",
+    alfa: "0.05",
     eksik: "exclude_rows",
     grup_etiketleri: ["A", "B"],
   };

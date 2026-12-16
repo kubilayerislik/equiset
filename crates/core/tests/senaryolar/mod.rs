@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::{
-    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, EncodedColumn, Grup,
-    MissingMethod, Role, denge_raporu, parse_sheet,
+    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, ColumnSpec, EncodedColumn,
+    Grup, MissingMethod, Role, Tur, denge_raporu, parse_sheet,
 };
 
 #[path = "../ortak/mod.rs"]
@@ -167,6 +167,46 @@ pub fn seyrek_xlsx() -> Vec<u8> {
     wb.save_to_buffer().unwrap()
 }
 
+/// `denge_kapali` girdisi: 100 kişi. Sütunlar: Kimlik, Yas (dengelenen sayı, 6 eksik), Cins
+/// (dengelenen seçenek), Boy (kapalı sayı, 20 eksik), Bolge (kapalı seçenek, 3 düzey + 20 eksik),
+/// Ikili (kapalı seçenek, seyrek 2×2: Fisher), Not (metin, kullanılamaz).
+pub fn kapali_dogrulama_xlsx() -> Vec<u8> {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    for (j, b) in ["Kimlik", "Yas", "Cins", "Boy", "Bolge", "Ikili", "Not"]
+        .iter()
+        .enumerate()
+    {
+        ws.write_string(0, j as u16, *b).unwrap();
+    }
+    for i in 0..100u32 {
+        let r = i + 1;
+        ws.write_string(r, 0, format!("K{i:03}")).unwrap();
+        if i % 17 != 4 {
+            let x = 20.0 + f64::from((i * 7919) % 31) * 0.5 + f64::from(i % 3) * 0.25;
+            ws.write_number(r, 1, x).unwrap();
+        }
+        ws.write_string(r, 2, if (i * 7) % 5 < 2 { "K" } else { "E" })
+            .unwrap();
+        if i % 5 != 2 {
+            let x = 150.0 + f64::from((i * 37) % 41) * 0.75 + f64::from(i % 4) * 0.125;
+            ws.write_number(r, 3, x).unwrap();
+        }
+        if i % 5 != 3 {
+            ws.write_string(
+                r,
+                4,
+                ["Kuzey", "Güney", "Doğu"][((i * 13 + i / 4) % 3) as usize],
+            )
+            .unwrap();
+        }
+        ws.write_string(r, 5, if i % 16 == 5 { "B" } else { "A" })
+            .unwrap();
+        ws.write_string(r, 6, format!("not {i}")).unwrap();
+    }
+    wb.save_to_buffer().unwrap()
+}
+
 /// Dışarıda kalan (Atanmadı) kişiler `seyrek_xlsx` satır dizinleriyle; geri kalan kişiler sırayla
 /// Deney/Kontrol dönüşümlü. `z` düzeyli kişi (39) dışarıdadır: Dortlu'da toplamı 0 düzey düşer.
 const SEYREK_DISARI: [usize; 8] = [39, 3, 15, 7, 19, 11, 23, 5];
@@ -284,6 +324,38 @@ pub fn tumu() -> Vec<Sen> {
     let mut c = yapilandirma(&b, "Sheet1", &roller, 14, 14, TOHUM);
     c.missing = MissingMethod::ExcludeRows;
     ekle("denge_haric", &b, c, false, true);
+    // Kapalı bilgiler: Boy (sayı), Bolge ve Ikili (seçenek) dengelenmez ama APA tablosuna girer.
+    // ExcludeRows yalnızca dengelenen sütunlardaki (Yas) eksik kişileri düşürür; kapalılarda
+    // eksik kalır. Atama gerçek Allocator çıktısıdır (ham.csv grupları yazar).
+    let b = kapali_dogrulama_xlsx();
+    let sp = |index: u32, header: &str, tur: Tur, dengelensin: bool| ColumnSpec {
+        index,
+        header: header.into(),
+        tur,
+        dengelensin,
+        esit_dagit: false,
+        merges: vec![],
+        ondalik_ayirici: Default::default(),
+    };
+    let mut c = yapilandirma(
+        &b,
+        "Sheet1",
+        &[Id, Numeric, Categorical, Unused, Unused, Unused, Unused],
+        40,
+        40,
+        TOHUM,
+    );
+    c.columns = vec![
+        sp(0, "Kimlik", Tur::Kullanilamaz, false),
+        sp(1, "Yas", Tur::Sayi, true),
+        sp(2, "Cins", Tur::Secenek, true),
+        sp(3, "Boy", Tur::Sayi, false),
+        sp(4, "Bolge", Tur::Secenek, false),
+        sp(5, "Ikili", Tur::Secenek, false),
+        sp(6, "Not", Tur::Kullanilamaz, false),
+    ];
+    c.missing = MissingMethod::ExcludeRows;
+    ekle("denge_kapali", &b, c, false, false);
     v
 }
 

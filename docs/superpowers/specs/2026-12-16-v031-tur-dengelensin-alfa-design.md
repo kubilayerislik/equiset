@@ -1,0 +1,399 @@
+# v0.3.1 tasarımı: tür ile dengeleme ayrımı, α ve Karar sütunu, bütün değişkenler APA tablosunda
+
+Tarih: 16 Aralık 2026. Dal: `v031` (main'den). Kaynak istek: `docs/v031-istekler.md` §1–4.
+
+## 1. Amaç ve gerekçe
+
+Araştırmacı, atamada dengelemediği bilgileri de başlangıç özellikleri tablosunda raporlamak ister. Bugün
+bu mümkün değil: Bilgiler adımında anahtarı kapatılan bilginin rolü `unused` oluyor. Çekirdek yalnızca
+dengelenen bilgileri kodladığı için kapalı bilgi APA tablosuna girmiyor. Ayrıca rol alanı (`Role`) birbirinden bağımsız dört şeyi
+tek değerde taşıyor: tür (sayı/seçenek), dengelenip dengelenmeyeceği, eşit dağıtım (tabaka) ve kimlik.
+
+v0.3.1 bunları ayırır. APA tablosuna α'ya göre bir Karar sütunu ekler ve dengelenmeyen bilgileri de
+tabloya alır. Atama bundan etkilenmez: aynı girdi, aynı ayarlar ve aynı başlangıç sayısı v0.3.0 ile aynı
+grupları verir.
+
+**Yayım:** v0.3.1 pilot bitmeden yayımlanmaz. Uygulama birinci katmanla (§4–§9) başlar. İkinci katman (§10)
+pilot sonrası kesinleşir. Yayımlanırken kullanım kılavuzu yeni sürümün dosyasından yeniden üretilir
+(`docs/surum-yayimlama.md`).
+
+## 2. Hedefler, hedef dışı olanlar, başarısızlık sayılacaklar
+
+**Hedefler**
+- Yapılandırmada ve Parametreler'de tür, dengeleme, eşit dağıtım ve kimlik ayrı alanlarda tutulur.
+- APA tablosu kimlik dışındaki bütün sayı ve seçenek sütunlarını içerir. Dengelenmeyenler dipnotla işaretlenir.
+- APA tablosuna α'ya göre Karar sütunu gelir. α Sonuç ekranında seçilir.
+- v0.1.0, v0.2.0 ve v0.3.0'ın sonuç dosyaları ve şablonları okunmaya devam eder.
+
+**Hedef dışı**
+- Atama algoritmasında, dengeleme ölçütünde ve tabakalamada değişiklik yok.
+- Excel'deki Atama ve Denge raporu sayfaları ile denge grafiği değişmez. Grafik ve Denge raporu yalnızca
+  dengelenen bilgileri göstermeye devam eder.
+- İkinci katmandaki metinler (§10) bu turda kesinleşmez.
+
+**Başarısızlık sayılacaklar**
+- Aynı girdi, ayarlar ve başlangıç sayısıyla Atama sayfası, *M* ya da *a* v0.3.0'dan farklı çıkarsa.
+- α değişince grupların yeniden oluşturulması gerekirse ya da atama değişirse.
+- Eski bir sonuç dosyası ya da şablon okunamazsa ya da sessizce yanlış okunursa.
+- Kapalı bir bilgi dengeleme ölçütüne, "Gruplara alma" yöntemindeki eksik denetimine ya da Denge raporu
+  sayfasına sızarsa.
+
+## 3. Yaklaşımlar
+
+Üç yol değerlendirildi:
+
+- **A. Rolü bölmek (seçilen, sadeleştirilmiş).** Üst düzeyde `kimlik_sutunu`, sütun başına `tur`,
+  `dengelensin` ve `esit_dagit`. Kaydedilen yapı ekrandaki seçimlerle birebir örtüşür; eski rolün çevirisi
+  tek fonksiyonda toplanır. Bedeli: Parametreler JSON'unun alan adları değişir, okuyucunun sürüme göre
+  dallanması gerekir.
+- **B. `role` alanını koruyup yanına `dengelensin` eklemek.** En küçük değişiklik. Ancak `role` hem türü hem
+  kullanımı taşımayı sürdürür; `id`/`stratum`/`unused` ile `dengelensin` alanının anlamsız birleşimleri için
+  ayrı kurallar gerekir.
+- **C. Yeni rol değerleri** (`numeric_kapali` gibi). Değer sayısı katlanarak artar, tür yine ayrı değildir.
+
+Proje sahibi A'yı seçti ve bir sadeleştirme ekledi: kimlik ve tabaka bir `kullanim` alanında
+birleşmeyecek. Kimlik üst düzeyde tek alan olacak, tabaka ise sütun başına bir anahtar.
+
+## 4. Veri modeli
+
+### 4.1 Yapılandırma (`AllocationConfig`, Parametreler JSON'u)
+
+- `kimlik_sutunu`: tek bir sütunun `index` değeri ya da `null`. Ekrandaki "Kişileri tanıtan sütun"
+  seçimine karşılık gelir. Yapı gereği iki kimlik sütunu kaydedilemez.
+- `columns[]` öğesi (`ColumnSpec`):
+  - `index`, `header`, `merges`, `ondalik_ayirici`: bugünkü gibi.
+  - `tur`: `sayi | secenek | kullanilamaz`.
+  - `dengelensin`: `bool`.
+  - `esit_dagit`: `bool`.
+  - `role` kalkar.
+- `alfa`: `"0.05" | "0.01" | "0.001"`; `p_a` ile aynı biçimde metin anahtarlı bir enum. Atamayı etkilemez,
+  yalnızca APA tablolarını belirler (§6).
+- Kimlik sütunu `columns[]` içinde kalır ve sayfadaki sırası korunur. Türü `kullanilamaz` ya da önerilen
+  tür olabilir; kimlik olduğu için APA tablosuna girmez.
+
+**Doğrulama kuralları** (`AllocationConfig::dogrula`). İhlalde `GECERSIZ_YAPILANDIRMA` döner:
+- `esit_dagit` açıksa `tur = secenek` olmalı ve `dengelensin` açık olmalı.
+- `tur = kullanilamaz` ise `dengelensin` kapalı olmalı.
+- `kimlik_sutunu` olarak seçilen sütunda `dengelensin` ve `esit_dagit` kapalı olmalı.
+- `kimlik_sutunu`, `columns[]` içinde bulunan bir `index` olmalı.
+
+**Kodlama ve atama:** Çekirdek yalnızca `dengelensin = true` olan sütunları kodlar. Bunlar sayı ya da
+seçenek, `esit_dagit` açıksa tabaka olarak kodlanır. Bugünkü `Numeric`/`Categorical`/`Stratum` davranışı
+birebir aynen kalır. "Gruplara alma" (`ExcludeRows`) yönteminde eksik denetimi yalnızca dengelenen
+sütunlara bakar; kapalı bilgideki boş hücre kişiyi dışarıda bırakmaz. Bu bugünkü davranıştır ve korunur.
+
+**İç kullanım (uygulayıcıya bırakıldı):** `Role` enum'u çekirdek içinde kodlama için kalabilir ya da
+kaldırılabilir. Kalırsa yalnızca yeni alanlardan türetilir, serileştirilmez.
+
+### 4.2 Şablon (`Sablon`)
+
+- `sablon_surumu: 2`.
+- `kimlik_sutunu`: başlık metni ya da `null`.
+- `sutunlar[]`: `baslik`, `tur`, `dengelensin`, `esit_dagit`, `birlestirmeler`, `ondalik_ayirici`.
+  - Şablon modelinde `tur` "bilinmiyor" değerini alabilir (ör. `Option<Tur>`, JSON'da `null`). Yalnızca
+    eski şablon çevirisinden çıkar. Eşleştirmede türü yeni dosyadan önerilir. Önerilen tür `kullanilamaz`
+    da olabilir.
+- `p_a`, `eksik`, `grup_etiketleri`: bugünkü gibi.
+- `alfa`: son kullanılan α. Şablon içe aktarılınca Sonuç ekranındaki α'nın başlangıç değeri olur.
+- `kimlik_sutunu` eşleştirmesi bugünkü kimlik çakışması kurallarıyla aynı davranır (`sablon/eslestir.rs`,
+  `KimlikCakismasi`). Şablondaki kimlik başlığı dosyada bulunursa yeni dosyanın kimlik önerisi geri çekilir.
+- **Tür anlaşmazlıklarının eşleştirmede çözümü (benim kararım):**
+  - Şablonda tür "bilinmiyor" ya da `kullanilamaz` ise tür yeni dosyadan önerilir. Şablondaki
+    `kullanilamaz` eski dosyanın özelliğidir; yeni dosyada sütun kullanılabilir olabilir.
+  - Şablonda `sayi` ya da `secenek` varsa ve dosya da sütunu kullanılabilir buluyorsa şablonun türü geçerlidir.
+    Bugünkü kural sürer: şablon `sayi` derken dosya sayı bulmuyorsa sütun "gözden geçirin" işaretlenir
+    (`GozdenGecir`).
+  - Şablonda `sayi` ya da `secenek` varsa ama dosya `kullanilamaz` öneriyorsa (ör. sütun artık boş ya da
+    herkeste aynı), sütun `kullanilamaz` olur, `dengelensin` ve `esit_dagit` kapanır ve sütun "gözden
+    geçirin" işaretlenir. Doğrulama kuralı bozulmaz.
+- **`alfa` (benim kararım):** Şablon kaydedilirken Sonuç ekranında o an seçili olan α yazılır ("son
+  kullanılan α"). Şablon Sonuç ekranından önce kaydedilirse yapılandırmadaki α yazılır; bu varsayılan
+  olarak 0,05'tir.
+
+### 4.3 Sürümler
+
+- Sonuç dosyası biçimi: `BICIM_SURUMU` 1 → 2 (`io/sonuc.rs`).
+- Şablon biçimi: `SABLON_SURUMU` 1 → 2 (`sablon/mod.rs`).
+- Bu iki artış, α alanı ve rolün bölünmesi tek değişiklikte birleşir. Altın dosyalar tek seferde,
+  proje sahibinin onayıyla yenilenir (§8).
+- v0.3.0 bir v0.3.1 dosyasını açmaya çalışırsa mevcut `BICIM_SURUMU_YENI` / `SABLON_SURUMU_YENI`
+  iletilerini verir.
+
+## 5. Eski dosyaların okunması
+
+Sürüm 1 dosyalar (v0.1.0, v0.2.0, v0.3.0 sonuç dosyaları ve şablonları) **tek bir çeviri fonksiyonundan**
+geçer. Okuyucu `bicim_surumu` / `sablon_surumu` değerine bakıp sürüm 1 için eski yapıyı ayrıştırır, sonra
+çevirir:
+
+| Eski `role` | Yeni |
+|---|---|
+| `id` | `kimlik_sutunu` = bu sütun. Kendisi `dengelensin` kapalı, `esit_dagit` kapalı. |
+| `numeric` | `tur = sayi`, `dengelensin` açık |
+| `categorical` | `tur = secenek`, `dengelensin` açık |
+| `stratum` | `tur = secenek`, `dengelensin` açık, `esit_dagit` açık |
+| `unused` | `dengelensin` kapalı. Tür: şablonda "bilinmiyor" (eşleştirmede dosyadan önerilir); Parametreler okunurken `kullanilamaz` (aşağıya bakın) |
+
+- Eski dosyalarda `alfa` = 0,05.
+- Kimliğin tür değeri: şablonda "bilinmiyor", Parametreler okunurken `kullanilamaz`. Kimlik
+  hiçbir hesaba girmediği için sonucu etkilemez.
+- **Parametreler okunurken (Faz 4) `unused`:** önerinin dayanacağı bir dosya olmadığı için `tur = kullanilamaz`,
+  `dengelensin` kapalı olur. Analiz için anlam aynıdır, çünkü sütun o atamaya girmemişti.
+- **Sonuç xlsx'inden şablon okunurken:** `sablon_oku` bugün xlsx'i `parametreler_oku` ile okuyup
+  `Sablon::yapilandirmadan` ile şablona çeviriyor. Sürüm 1 xlsx'te bu yol `unused`'ı `kullanilamaz` yapardı ve
+  tür yeniden önerilmezdi. Bu yüzden şablon yolu, sürüm 1 için Parametreler sonucunu değil, eski yapıyı doğrudan
+  şablona çeviren kendi modunu kullanır: `unused` → tür "bilinmiyor". Sürüm 2 xlsx'te yapılandırmanın türü
+  şablona olduğu gibi geçer; `kullanilamaz` eşleştirmede yeniden önerilir (§4.2).
+- **Birden fazla `id` içeren eski şablon:** bugün `sablon_oku` bunu zaten reddediyor ("Şablonda birden
+  fazla kimlik sütunu var"). Bu kural sürüm 1 çevirisinde de korunur.
+
+**Fikstürler:** `testdata/surumler/README.md` her yayımlanan sürüm için bir fikstür ister; bugün yalnızca
+v0.1.0'ınki var. v0.2.0 ve v0.3.0 sonuç dosyaları kendi etiketlerinden (geçici `git worktree`) v0.1.0 ile
+aynı yöntemle üretilir ve README'ye kaynak, üretim ve SHA-256 bilgileriyle eklenir. Bunlara ek olarak her
+sürümün şablon JSON'u da konur (v0.2.0 ve v0.3.0 `sablon_yaz` çıktısı). Testler:
+- Üç sonuç fikstürü `parametreler_oku` ile okunur, beklenen çeviriyle karşılaştırılır.
+- v0.2.0 ve v0.3.0 sonuç xlsx'leri ve şablon JSON'ları `sablon_oku` ile okunur. `unused` sütunun türü
+  eşleştirmede dosyadan önerilir; önerinin `kullanilamaz` çıktığı bir durum da sınanır (tarih sütunu
+  ya da 20'den fazla farklı değerli metin).
+
+## 6. α ve Karar sütunu
+
+### 6.1 α seçimi
+
+- **Yeri:** Sonuç ekranındaki APA bölümü, tablonun üstünde. Bölümlü seçim: "0,05 · 0,01 · 0,001";
+  varsayılan 0,05. Gruplar adımında α yoktur (orada aynı üç sayıyı sunan *p*ₐ var; iki seçim karışır).
+- **Etkisi:** α yalnızca APA tablolarını (ekran, kopyalama, Excel'deki "APA Tablo" ve "APA Table"
+  sayfaları) değiştirir. Atama, *M*, *a*, Denge raporu ve grafik değişmez. α'yı değiştirmek grupların
+  yeniden oluşturulmasını gerektirmez, "aynı dosya, farklı başlangıç sayısı" uyarısını da tetiklemez.
+- **Excel:** İndirilen dosyanın APA sayfaları **indirme anındaki** α ile yazılır. Parametreler bu α'yı
+  `alfa` alanında kaydeder. Belirlenimcilik kuralı α'yı da kapsar: aynı girdi, ayarlar, başlangıç sayısı,
+  α ve sürüm bayt bayt aynı dosyayı verir.
+- **Şablon:** son kullanılan α saklanır (§4.2).
+- **Uygulama yolu (benim kararım, değiştirilebilir):** Bugün `finish()` sonuç dosyasını ve üç APA biçimini
+  bir kez üretiyor; atayıcı tüketiliyor (`crates/wasm/src/ic.rs`). Önerim, `finish()`'in üç α için üç
+  xlsx ve 3 α × 3 biçim APA tablosu döndürmesi. Ekran ve indirme seçili α'nınkini kullanır. Worker'da
+  durum tutulmaz, yeni mesaj gerekmez. Bedeli: bitişte iki fazladan `sonuc_yaz` çağrısı ve belleğe üç dosya.
+  1.000 kişilik dosyada süre ölçülüp kaydedilir. Yük kabul edilemezse alternatif şudur:
+  `AllocationResult` worker'da tutulur ve α değişince yalnızca APA sayfaları ile xlsx yeniden yazılır.
+- **Test:** Üç α ile üretilen üç dosyada Atama ve Denge raporu sayfaları aynıdır. Parametreler'de fark
+  yalnızca `alfa` alanındadır. Ayrıca tarayıcı ile yerel çekirdek arasındaki bayt eşitliği testi α = 0,01
+  ile de koşar.
+
+### 6.2 Karar sütunu
+
+- **Yeri:** Test ile *p* arasında.
+- **Başlık:** "Karar (*α* = .05)". Sayı, tablonun biçimine uyar: Türkçe virgüllüde ",05", Türkçe
+  noktalıda ve İngilizcede ".05" (İngilizce başlık metni §10'da).
+- **Hücre:** testin ve *p*'nin bulunduğu satırda dolu.
+  - *p* < α → "anlamlı" yer tutucusu; *p* ≥ α → "anlamlı değil" yer tutucusu.
+  - *p* tanımsızsa "—".
+  - Testi olmayan satırlar boş kalır: seçeneklerin düzey satırları ve "Eksik, *n* (%)" satırı (bugün bu
+    satırda *p* hücresi boş).
+  - Kesin ifade pilot sonrası (§10). Karşılaştırma yuvarlanmış *p* ile değil, ham *p* ile yapılır.
+    Ekranda ".050" görünüp karar "anlamlı" çıkabilir; testi yazılır.
+- **Çekirdek üretir:** Karar hücreleri de APA modelinin (`apa/tablo.rs`) parçasıdır. Excel yazıcısı ve
+  arayüz bu tek modeli çizer.
+
+## 7. Bütün değişkenler APA tablosunda
+
+### 7.1 Kapsam
+
+APA tablosuna giren sütunlar: kimlik sütunu olmayan ve `tur` değeri `sayi` ya da `secenek` olan her sütun.
+`dengelensin` açık ya da kapalı fark etmez. `tur = kullanilamaz` olan sütunlar, anahtarın durumundan
+bağımsız olarak girmez.
+
+**`kullanilamaz` önerisi** (`schema/suggest.rs`, bugün `Unused` önerilen dört durum): boş sütun (n = 0),
+herkeste aynı sütun (d = 1), tarih sütunu, 20'den fazla farklı değerli sütun. Dolayısıyla boş ve sabit
+sütunlar APA tablosuna girmez (`docs/v031-istekler.md` §3 ile uyumlu).
+
+**`kullanilamaz` önerilen sütunun açılması (proje sahibi kararı: B).**
+- Boş ve herkeste aynı sütunlar Bilgiler'de kilitlidir. Herkeste aynı sütunlar bugün de kilitli
+  (`sabitMi`); boş sütunlar da artık aynı şekilde kilitlenir.
+- Tarih ve 20'den fazla farklı değerli sütunlar açılabilir. Açıkken `tur = secenek` olur, kapatılınca
+  `kullanilamaz`'a döner. Bu sütunlar yalnızca dengelenirken APA tablosuna girer. Tür bilgisi, sütunun
+  şemadaki önerisinden (`suggested`) türetilir; ayrı bir alan gerekmez.
+- **Seçenek sayısı uyarısı:** Böyle bir sütun açıkken satırın altında seçenek sayısı ve bunun dengeyi
+  zayıflatabileceği görünür. Bugünkü `COK_DUZEYLI` uyarısı bunu karşılamıyor (kaynaktan doğrulandı):
+  - Yalnızca 20'den fazla farklı değeri olan, en az bir metin hücresi içeren ve her satırı farklı olmayan
+    (d < n) sütunlarda üretiliyor (`schema/suggest.rs:266-272`). Tarih sütunlarında, her satırı farklı
+    sütunlarda ve başında sıfır olan sayı sütunlarında hiç çıkmıyor.
+  - Çıktığı yerde anahtarın durumundan bağımsız, her zaman görünüyor (`Bilgiler.tsx`, `gosterilenUyarilar`).
+    Metni de dengeye etkiden söz etmiyor (`hatalar.ts`, `COK_DUZEYLI`).
+
+  Tasarım: `kullanilamaz` önerilen bir sütun (tarih ya da 20'den fazla farklı değerli) açıldığında satırın
+  altına bir bilgi satırı gelir. Satır seçenek sayısını (`ColumnSchema.distinct`, birleştirmelerden sonra
+  kalan sayı) ve dengeye etkisini söyler. Sütun kapalıyken bu satır görünmez. Açıkken aynı sütunun
+  `COK_DUZEYLI` uyarısı yinelenmez; kapalıyken bugünkü gibi görünür. Metin pilot sonrası (§10/9).
+  Her satırı farklı bir sütun (ör. ad soyad) açılırsa kukla sayısı 200 sınırını aşabilir; bugünkü
+  `MATRIS_COK_BUYUK` / sütun sınırı hatası geçerli kalır.
+
+**Kapalı sütunlarda okuma sorunları (benim kararım).** Kapalı bilgi atamayı hiçbir şekilde etkilememeli ve
+v0.3.0'da çalışan bir dosya v0.3.1'de de çalışmalı:
+- Kapalı bir `sayi` sütununda sayı olmayan hücreler eksik sayılır. Uyarı olarak bugünkü
+  `SAYI_OLMAYAN_DEGER` kullanılır; Uyarılar listesine girer.
+- Ondalık ayırıcısı belirsiz (`ONDALIK_AYIRICI_BELIRSIZ`) ya da çelişkili (`ONDALIK_AYIRICI_CELISKI`) kapalı
+  bir `sayi` sütunu atamayı durdurmaz. Bu sütun APA tablosuna girmez ve bunu söyleyen yeni bir uyarı eklenir.
+  Kullanıcı sütunun ondalık ayırıcısını Bilgiler'de seçerse tabloya girer. Bilgiler ekranındaki ondalık
+  sorusu bugün nasıl görünüyorsa öyle kalır; kapalı sütun için Devam'ı kilitlemez.
+
+**Veri özetleri ve okuma uyarıları (benim kararım).** `ozet.rs` `veri_ozetleri` ve `rerand.rs`
+`okuma_uyarilari` bugün `role != Unused` süzgecini kullanıyor; bu süzgece kimlik sütunu da giriyor. Yeni
+kural: "kullanılan sütun" = kimlik sütunu + APA tablosuna giren her sütun. APA sayıları kapalı sütunlara da
+dayandığı için bu sütunların özetleri de dosyada olmalı. Bu, Parametreler'deki `veri_ozeti_*` satırlarını
+ve toplam özeti v0.3.0'a göre değiştirir; §8'deki beklenen farklar listesine eklendi.
+
+### 7.2 Hesap
+
+- Kapalı bilgiler, dengelenen bilgilerle **aynı betimleyici fonksiyonlardan** geçer: `sayisal_ozet`,
+  `sayisal_karsilastir`, `duzey_satiri`, `kategorik_test`. Atama ölçütüne girmezler.
+- Rapor iki kısma ayrılır:
+  - Denge raporu (Excel sayfası, ekrandaki ayrıntılı tablo, grafik): yalnızca dengelenen bilgiler;
+    bugünkü gibi.
+  - APA tablosu: dengelenenler ile kapalı bilgiler birlikte.
+- Kapalı bilgilerin satırlarının nasıl tutulacağı (ayrı bir liste ya da satıra bir işaret) uygulayıcıya
+  bırakıldı. Tek koşul, Denge raporu sayfasının ve grafiğin değişmemesi.
+- **Permütasyon akışı:** Büyük seçenek tablolarında permütasyonlu test aynı üreteç akışından
+  (`Akis::Permutasyon`) çekiyor. Kapalı bilgilerin testleri, dengelenen bilgilerin hepsinden **sonra**
+  çekilir. Böylece dengelenen bilgilerin *p* değerleri v0.3.0 ile bit düzeyinde aynı kalır; bunun testi
+  yazılır.
+- **Seçeneklerin kodlanması:** Kapalı bir seçenek bilgisinin seçenekleri, birleştirmeler (`merges`) dahil,
+  dengelenen seçeneklerle aynı kuralla (`build_levels`) kurulur.
+- **Kapalı seçeneklerin "Diğer" birleştirmesi (benim kararım):** Bugün `web/src/model/yapilandirma.ts` kapalı
+  her sütun için `merges: []` yazıyor. Yeni kural: kapalı bir `secenek` sütununun birleştirmesi, kullanıcının
+  o sütundaki "Diğer" seçimine (`digerBirlestir`) göre yazılır. Varsayılan dosyanın önerisidir
+  (`rare_merge`). Bu seçim anahtar kapatıldığında korunur. Böylece bir bilgi APA tablosunda, anahtarı açık
+  ya da kapalı, aynı seçeneklerle görünür. "Diğer" denetimi bugün yalnızca açık bilgide çiziliyor; kapalı
+  bilgide görünmez bir öneriye dayanılması §10/7'deki ekran açıklamalarıyla birlikte pilot sonrası gözden
+  geçirilir.
+- **Satır sırası:** Bütün değişkenler sütunların dosyadaki sırasıyla gelir. Dengelenen bilgilerin bugünkü
+  sırası, tabakaların yeri dahil, değişmez; kapalılar dosyadaki yerlerine göre araya girer. Bugünkü
+  sıranın tam olarak ne olduğunu uygulayıcı `encode/matrix.rs` ve `apa/tablo.rs`'den doğrular. Kural
+  "dengelenenlerin göreli sırası değişmez".
+
+### 7.3 Eksik değerler (proje sahibi kararı: A, ekleriyle)
+
+Kapalı bilgilerde, dengelenen bilgilerde bugün geçerli olan kural aynen uygulanır. Bugünkü kural
+kaynaktan doğrulandı:
+
+- **Sayı:** *M* (*SD*) yalnızca dolu hücrelerden hesaplanır (`balance.rs`, `denge_raporu`). Altına girintili
+  bir "Eksik, *n* (%)" satırı **yalnızca o sütunda en az bir boş hücre varsa** eklenir. Dengelenen bilgide
+  bu, `matrix.rs:370` `has_missing` koşuludur. Satırın yüzde paydası gruptaki herkestir; satırın kendi 2×2
+  testi ve SMD'si vardır. APA tablosunda bu satırın Test, *p* ve Karar hücreleri boştur.
+- **Seçenek:** Boş hücre, sütunda varsa en sona "Eksik" adlı bir seçenek olarak eklenir (`encode/levels.rs:67`,
+  `DUZEY_EKSIK`, "Diğer" ve "Eksik" en sonda). Bu seçenek χ²/Fisher/permütasyon testine öteki seçeneklerle
+  birlikte girer (düzey sayısı *L*, "Eksik" dahil). Yüzdelerin paydası gruptaki herkestir, eksikler
+  dahil (`balance.rs`, `duzey_satiri`).
+- **Kapalı bilgilerde fark:** Dengelenen bilgide "Gruplara alma" yöntemi seçiliyse eksik kalmaz. Kapalı
+  bilgide iki yöntemde de eksik kalabilir; kural her iki yöntemde de aynıdır.
+- **Not satırı:** Tablodaki herhangi bir bilgide eksik varsa Not'a tek bir genel cümle eklenir: özetlerin
+  verisi olan kişilerle hesaplandığını söyler. Metin yer tutucudur (§10).
+
+### 7.4 Dipnot
+
+- Dengelemede kullanılmayan değişkenler, adlarının yanında üst simge "b" ile işaretlenir. Tabaka dipnotu
+  "a" olarak kalır. Tabaka dipnotu yoksa kapalı bilgilerin dipnotu yine "b" mi olsun yoksa "a"'ya mı
+  kaysın, uygulayıcının kararı. Önerim: harf sırası kesintisiz olsun, yani ilk görünen dipnot "a" olsun.
+- Dipnot metni yer tutucudur: "Bu değişkenler dengelemede kullanılmamıştır." / "These variables were not
+  used for balancing." (§10).
+- Satır dipnotu mu, ayrı bir blok mu: pilot sonrası (§10). Şimdilik satır dipnotu uygulanır.
+
+### 7.5 Not satırı
+
+- Bugünkü cümle (`tablo.rs:352`: "*p* değerleri betimleyicidir; denge için SMD'ye bakılmalıdır"), Karar
+  açıklaması (§2 istekleri) ve CONSORT cümlesi **tek cümlede birleşir**. Okur aynı uyarıyı üç kez
+  okumamalı. Metin pilot sonrası (§10). Şimdilik bugünkü cümle ile Karar cümlesinin yer tutucusu yan yana durur.
+- **İçerik şartı (proje sahibi):** Birleşik cümle şunları söylemeli:
+  - *p* değerleri betimleyicidir; denge SMD ile değerlendirilir. CONSORT, randomize çalışmalarda başlangıç
+    farklarına anlamlılık testi önermez.
+  - Dengelenen bilgilerde *p* değerleri tasarım gereği yüksektir (yeniden rastgeleleme dengeli atamaları
+    seçer).
+  - Dengelemede kullanılmayan bilgilerde öyle değildir: gruplar arasında gerçek bir fark olmasa da yaklaşık
+    α oranında "anlamlı" sonuç beklenir.
+
+## 8. Altın dosyalar, R doğrulaması, testler
+
+- **Altın dosyalar:** Tek seferde, proje sahibinin onayıyla yenilenir. Beklenen farklar:
+  - Parametreler JSON'u: `bicim_surumu`, sütun alanları, `kimlik_sutunu`, `alfa`; kapalı sütunlar eklendiği
+    için `veri_ozeti_*` satırları ve toplam özet; kapalı sütunların okuma uyarıları.
+  - APA sayfaları: Karar sütunu, kapalı bilgiler, Not ve dipnot.
+  - `xlsx_sha256`.
+
+  Atama ve Denge raporu sayfalarında, *M*'de ya da *a*'da fark çıkarsa dur ve proje sahibine bildir.
+- **R doğrulaması:** R betikleri Parametreler'i okumaz; `crates/core/examples/dogrulama_girdileri.rs`'nin
+  ürettiği CSV'leri okur. `denge.R`'ye kapalı bir sayı bilgisi ve kapalı bir seçenek bilgisi eklenir;
+  ikisinde de boş hücre olur. Böylece kapalı bilgilerin özetleri ve testleri R ile 1e-9 toleransla
+  doğrulanır. Girdiler değiştiği için CI'daki R işi tetiklenir.
+- **Parametreler'i ve rolü okuyan her yer güncellenir:**
+  - Çekirdek:
+    - Parametreler okuyucusu `io/parametreler.rs` `parametreler_oku`. Faz 4 de bunu kullanacak; Faz 4'ün
+      kendi okuyucusu henüz yok.
+    - `sablon/{mod,oku,eslestir}.rs`, `encode/matrix.rs`, `balance.rs`, `apa/tablo.rs`.
+    - `schema/suggest.rs` (öneri `tur` döndürür), `io/sonuc.rs`, `ozet.rs`, `rerand.rs`, `config.rs`, `lib.rs`.
+    - `examples/{dogrulama_girdileri,performans,yeniden_uret}.rs`.
+    - `crates/core/tests/` altındaki ilgili dosyalar ve `crates/wasm/tests/`.
+  - Arayüz:
+    - `web/src/model/{yapilandirma,durum,sonuc,sayi-olmayan}.ts`.
+    - Bilgiler, Dosya, Gruplar ve Sonuç ekranları.
+    - ts-rs ile üretilen tipler (`web/src/tipler/cekirdek/`, CI güncelliği denetliyor).
+    - `web/e2e/` testleri ve `web/kilavuz/` araçları.
+- **Arayüz eşlemesi:** Bilgiler adımındaki anahtar `dengelensin`'i, "türü değiştir" `tur`'u (sayi ↔ secenek),
+  "eşit dağıt" kutusu `esit_dagit`'i, "Kişileri tanıtan sütun" `kimlik_sutunu`'nu yazar. Ekranın görünüşü
+  bu turda değişmez; istisnalar boş sütunların kilitlenmesi ve çok seçenekli sütun bilgi satırıdır (§7.1).
+  Kapalı bir bilginin türü bundan sonra kaybolmaz: anahtarı kapatıp açmak türü korur. `kullanilamaz`
+  önerilen sütunlar bunun dışındadır, kapatılınca `kullanilamaz`'a dönerler.
+- **Yeni testler (özet):**
+  - Doğrulama kuralları.
+  - Eski çeviri tablosunun her satırı ve fikstürler.
+  - Kapalı bilgide boşluklu ve boşluksuz sayı ile seçenek (Eksik satırı ya da seçeneği yalnızca boşluk
+    varsa çıkar).
+  - "Gruplara alma" yönteminde kapalı bilgideki boşluk kişiyi dışarıda bırakmaz.
+  - `kullanilamaz` sütun anahtar açık olamaz ve tabloya girmez.
+  - Kimlik sütunu tabloya girmez.
+  - Karar sınırı (ham *p* ile).
+  - α'nın atamayı değiştirmediği.
+  - Dengelenen *p*'lerin v0.3.0 ile bit eşitliği.
+  - e2e: α değişince tablo ve indirilen dosyanın değişmesi, grupların değişmemesi.
+
+## 9. Kullanım kılavuzu ve yayım
+
+- v0.3.1 yayımlanırken kılavuz yeni sürümün dosyasından yeniden üretilir. `metinler.json`'daki SHA,
+  Release'teki SHA ile aynı olur (`docs/surum-yayimlama.md`).
+- Sonuç ekranındaki α seçimi ve Karar sütunu için kılavuza kısa bir bölüm eklenir. Metni ikinci katmanın
+  metinleri kesinleşince yazılır.
+
+## 10. Pilot sonrası kesinleşecekler (ikinci katman, yalnızca taslak)
+
+Bu maddeler pilot geri bildirimiyle kesinleşir. Uygulamada yer tutucu metinlerle başlanır; her yer tutucu
+tek bir sabitte durur ki sonradan tek yerden değişsin.
+
+1. **Karar hücresinin ifadesi.** Taslak: "Fark anlamlı değil" / "Fark anlamlı"; İngilizce "Not significant" /
+   "Significant". Başlığın İngilizcesi: "Decision (*α* = .05)".
+2. **Ort./SS mi, *M*/*SD* mi** (Türkçe tabloda).
+3. **",73" yazımı** (Türkçe virgüllü tabloda baştaki sıfırın atılması).
+4. **Birleşik Not cümlesi** (§7.5'teki içerik şartıyla).
+5. **Eksik veri Not cümlesi** (§7.3). Taslak: "Özetler, ilgili bilgisi olan katılımcılarla hesaplanmıştır."
+6. **Kapalı bilgilerin gösterimi:** her satırda "b" dipnotu mu, yoksa tablonun altında "Dengelemede
+   kullanılmayan değişkenler" ara başlığıyla ayrı bir blok mu? Kapalı bilgi çoksa ayrı blok daha kolay
+   okunur. Şimdilik dipnotlu hâl uygulanır. Dipnot metni de buraya bağlı.
+7. **Ekran içi açıklamalar** (`docs/v031-istekler.md` §4.1–4.4):
+   - Anahtarın görünür açıklaması (§4.1). Kapalı bilgilerin APA tablosuna "dengelemede kullanılmadı"
+     işaretiyle girdiği bu sürümle doğru olur; metin buna göre kesinleşir.
+   - "türü değiştir" açıklaması (§4.2).
+   - "Her seçeneği gruplara birebir eşit dağıt" açıklaması (§4.3).
+   - Okunabilirlik önerileri (§4.4).
+8. **"Her seçeneği gruplara birebir eşit dağıt" için yeni ifade.** v0.4.0'dan buraya çekildi
+   (`docs/v040-istekler.md` §3). Çekirdek her tabakayı grup büyüklükleriyle orantılı böler; aday ifade
+   "Bu bilgiye göre gruplara aynı oranda dağıt" ya da "Her seçeneği gruplara orantılı paylaştır".
+   `TABAKALAMA_KAPALI` gibi iletilerdeki "birebir eşit" ifadeleri de birlikte gözden geçirilir.
+   `docs/v040-istekler.md`'ye taşındığını gösteren bir not düşülür.
+9. **Çok seçenekli sütun açıldığında çıkan bilgi satırı** (§7.1). Taslak: "“{sütun}” {n} farklı seçenek
+   içeriyor. Bu kadar çok seçenek, öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri
+   birleştirmeyi düşünün." `COK_DUZEYLI` metni de birlikte gözden geçirilir.
+
+## 11. Uygulayıcıya bırakılanlar
+
+- `Role`'ün çekirdek içinde kalıp kalmayacağı (§4.1).
+- Kapalı bilgi satırlarının rapor modelinde nasıl tutulacağı, koşullarıyla (§7.2).
+- Tabaka dipnotu yokken kapalı dipnotun harfi (§7.4, önerim: kesintisiz harf sırası).
+- α için üç dosyayı önceden üretme ya da sonucu worker'da tutma (§6.1). Önerim önceden üretmek; süre
+  ölçümüne bağlı.
+

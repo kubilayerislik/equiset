@@ -353,6 +353,9 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
     ".050" yerine ".0496".
     - Dört ondalık da α'ya eşit görünüyorsa (*p* = 0,04996 → ".0500"), metin α'dan küçük görünene kadar
       ondalık artırılır; en çok 6 ondalık.
+    - **Son çare (proje sahibi):** Altı ondalıkta da metin α'ya eşit görünüyorsa *p*, APA'nın eşitsizlik
+      biçimiyle yazılır. Ham *p* < α ise `TrVirgul` "< ,05", `TrNokta` ve `En` "< .05" (α'nın metni,
+      seçili α'ya göre). Ör. *p* = 0,0499999 → "< .05".
     - Ters yön: ham *p* ≥ α iken yuvarlanmış *p*'nin α'dan küçük görünmesi. α'lar üç ondalıkta tam
       yazıldığı ve yarım değer sıfırdan uzağa yuvarlandığı için bu üç ondalıkta oluşmaz; ham *p* ≥ α'nın
       metni α'ya eşit ya da büyüktür, bu da "≥" ile tutarlıdır. Aynı kural yine de genel yazılır: metin,
@@ -386,8 +389,10 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
     - *p* = 0,04996 → ".04996".
     - *p* = 0,0096, α = .01 → ".0096".
     - α = .001, *p* = 0,00096 → "< .001".
-    - Ters yön için genel kural: üç α ve *p* ızgarası (0 … 0,06, 1e-5 adımlı) üzerinde *p* metninin sayı
-      değeri ile Karar hiçbir satırda çelişmez.
+    - *p* = 0,0499999, α = .05 → "< .05" (Türkçe virgüllüde "< ,05"); α = .01'de *p* = 0,0099999 → "< .01".
+    - Ters yön için genel kural: üç α ve *p* ızgarası (0 … 0,06, 1e-5 adımlı; ayrıca her α için α − 1e-7
+      ve α − 1e-9 noktaları) üzerinde *p* metninin sayı değeri ile Karar hiçbir satırda çelişmez. Metin
+      "< α" biçimindeyse ham *p* < α olmalıdır.
   - `karar_p_tanimsiz_tire` ve `karar_duzey_ve_gosterge_satirlarinda_bos`.
   - `kapali_bilgi_dosya_sirasinda_ve_dipnotlu`.
   - `tabaka_yokken_kapali_dipnot_a`.

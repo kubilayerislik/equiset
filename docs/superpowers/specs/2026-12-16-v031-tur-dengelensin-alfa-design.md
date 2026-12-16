@@ -191,7 +191,8 @@ sürümün şablon JSON'u da konur (v0.2.0 ve v0.3.0 `sablon_yaz` çıktısı). 
   - Kesin ifade pilot sonrası (§10). Karşılaştırma yuvarlanmış *p* ile değil, ham *p* ile yapılır.
   - **Tutarlılık (proje sahibi kararı):** Ham *p* α'dan küçükken üç ondalıklı *p* metni α'ya eşit
     görünüyorsa (ör. ",050"), o satırın *p*'si dört ondalıkla yazılır (",0496"). Gerekirse α'dan ayrışana
-    kadar ondalık artırılır, en çok 6. Ters yönde, yani ham *p* ≥ α iken metnin α'dan küçük görünmesinde
+    kadar ondalık artırılır, en çok 6. Altı ondalıkta da eşit görünüyorsa APA'nın eşitsizlik biçimi
+    kullanılır: ham *p* < α ise "< ,05" (İngilizcede ve Türkçe noktalıda "< .05"). Ters yönde, yani ham *p* ≥ α iken metnin α'dan küçük görünmesinde
     de aynı kural geçerlidir; üç ondalıkta bu durum oluşmaz, ama kural genel yazılır. Yalnızca APA
     tablosu etkilenir.
 - **Çekirdek üretir:** Karar hücreleri de APA modelinin (`apa/tablo.rs`) parçasıdır. Excel yazıcısı ve

@@ -230,10 +230,15 @@ sütunlar APA tablosuna girmez (`docs/v031-istekler.md` §3 ile uyumlu).
 v0.3.0'da çalışan bir dosya v0.3.1'de de çalışmalı:
 - Kapalı bir `sayi` sütununda sayı olmayan hücreler eksik sayılır. Uyarı olarak bugünkü
   `SAYI_OLMAYAN_DEGER` kullanılır; Uyarılar listesine girer.
-- Ondalık ayırıcısı belirsiz (`ONDALIK_AYIRICI_BELIRSIZ`) ya da çelişkili (`ONDALIK_AYIRICI_CELISKI`) kapalı
-  bir `sayi` sütunu atamayı durdurmaz. Bu sütun APA tablosuna girmez ve bunu söyleyen yeni bir uyarı eklenir.
-  Kullanıcı sütunun ondalık ayırıcısını Bilgiler'de seçerse tabloya girer. Bilgiler ekranındaki ondalık
-  sorusu bugün nasıl görünüyorsa öyle kalır; kapalı sütun için Devam'ı kilitlemez.
+- **Ondalık ayırıcısı belirsiz ya da çelişkili kapalı `sayi` sütunu (proje sahibi kararı).** Bu durumlar
+  `ONDALIK_AYIRICI_BELIRSIZ` ve `ONDALIK_AYIRICI_CELISKI` kodlarıyla gelir. Bilgiler'de satırın altında
+  açık sütundakiyle aynı denetim gösterilir: belirsizlikte ondalık sorusu (`AyiriciSorusu`), çelişkide hata
+  kutusu ve ayırıcı seçimi. Kullanıcı orada cevaplayabilir; bugün bu denetimler yalnızca açık sayı
+  sütununda çiziliyor (`Bilgiler.tsx`, `sayisalAcik`).
+  - Cevaplanırsa seçilen ayırıcı `ondalik_ayirici`'ye yazılır ve sütun APA tablosuna girer. Çelişkide
+    seçilen ayırıcıya uymayan hücreler sayı olmayan değer sayılır (eksik + `SAYI_OLMAYAN_DEGER`).
+  - Cevaplanmazsa sütun atamayı durdurmaz, APA tablosuna girmez ve bunu söyleyen yeni bir uyarı eklenir.
+  - Kapalı sütun için Devam kilitlenmez. Açık sütundaki bugünkü kilit kuralı değişmez.
 
 **Veri özetleri ve okuma uyarıları (benim kararım).** `ozet.rs` `veri_ozetleri` ve `rerand.rs`
 `okuma_uyarilari` bugün `role != Unused` süzgecini kullanıyor; bu süzgece kimlik sütunu da giriyor. Yeni
@@ -257,13 +262,17 @@ ve toplam özeti v0.3.0'a göre değiştirir; §8'deki beklenen farklar listesin
   yazılır.
 - **Seçeneklerin kodlanması:** Kapalı bir seçenek bilgisinin seçenekleri, birleştirmeler (`merges`) dahil,
   dengelenen seçeneklerle aynı kuralla (`build_levels`) kurulur.
-- **Kapalı seçeneklerin "Diğer" birleştirmesi (benim kararım):** Bugün `web/src/model/yapilandirma.ts` kapalı
-  her sütun için `merges: []` yazıyor. Yeni kural: kapalı bir `secenek` sütununun birleştirmesi, kullanıcının
-  o sütundaki "Diğer" seçimine (`digerBirlestir`) göre yazılır. Varsayılan dosyanın önerisidir
-  (`rare_merge`). Bu seçim anahtar kapatıldığında korunur. Böylece bir bilgi APA tablosunda, anahtarı açık
-  ya da kapalı, aynı seçeneklerle görünür. "Diğer" denetimi bugün yalnızca açık bilgide çiziliyor; kapalı
-  bilgide görünmez bir öneriye dayanılması §10/7'deki ekran açıklamalarıyla birlikte pilot sonrası gözden
-  geçirilir.
+- **Kapalı seçeneklerin "Diğer" birleştirmesi (proje sahibi kararı):** Kapalı bir `secenek` sütununda
+  varsayılan "birleştirme yok"tur; APA tablosu bütün seçenekleri gösterir. Gerekçe: birleştirme dengeleme
+  ölçütünün kararlılığı için gerekiyor; kapalı sütun ölçüte girmiyor; seyrek hücrelerde testler zaten
+  Fisher'a ya da permütasyona geçiyor.
+  - İstisna: kullanıcı sütun açıkken "Diğer" birleştirmesini **kendisi** seçtiyse bu seçim, anahtar
+    kapatılınca da korunur ve `merges`'e yazılır.
+  - Programın varsayılan önerisi (`rare_merge`, açılışta `digerBirlestir` olarak gelir) kendi seçim
+    sayılmaz. Arayüz durumu bu ikisini ayırmalıdır (ör. "kullanıcı dokundu" bilgisi).
+  - Şablondan gelen birleştirmeler kayıtlı bir seçimdir; kapalı sütunda da korunur.
+  - Bugün `web/src/model/yapilandirma.ts` kapalı her sütun için `merges: []` yazıyor; yalnızca yukarıdaki
+    istisna için değişir.
 - **Satır sırası:** Bütün değişkenler sütunların dosyadaki sırasıyla gelir. Dengelenen bilgilerin bugünkü
   sırası, tabakaların yeri dahil, değişmez; kapalılar dosyadaki yerlerine göre araya girer. Bugünkü
   sıranın tam olarak ne olduğunu uygulayıcı `encode/matrix.rs` ve `apa/tablo.rs`'den doğrular. Kural

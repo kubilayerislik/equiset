@@ -57,10 +57,10 @@ async function excelIndir(page: Page, info: TestInfo, ad: string, sure = 30_000)
   return { ad: d.suggestedFilename(), ozet: sha256(yol), yol };
 }
 
-/** Gelişmiş'te "Çok sıkı" hassasiyet ve verilen başlangıç sayısı. */
+/** Gelişmiş'te 0,001 hassasiyet ve verilen başlangıç sayısı. */
 async function gelismisAyarla(page: Page, tohum: string) {
   await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Çok sıkı' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,001', exact: true }).click();
   await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(tohum);
 }
 
@@ -137,7 +137,7 @@ test('çekim aşamasında iptal ≤ 500 ms (sayfa içi); aynı ayarlarla yeniden
   // (IPTAL_CEKIM) kabul edilir: iptal, Worker/WASM durumunda iz bırakmaz.
   await page.locator('summary', { hasText: 'Gelişmiş' }).click();
   await expect(
-    page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Çok sıkı' }),
+    page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,001', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('textbox', { name: 'Başlangıç sayısı' })).toHaveValue(tohum);
   const teknik = page.getByTestId('teknik-ozet');
@@ -199,7 +199,7 @@ test('aynı girdi ve aynı başlangıç sayısı: aynı sayfada iki koşu bayt b
   expect(ikinci.ad).toBe(ilk.ad);
   expect(ikinci.ozet).toBe(ilk.ozet);
 
-  // İndirilen sonuç dosyası uygulamada yeniden okunur: üç veri sayfası.
+  // İndirilen sonuç dosyası uygulamada yeniden okunur: beş sayfa (v0.3.0: APA Tablo ve APA Table sonda).
   await page.getByRole('button', { name: 'Yeni dosyayla başla' }).click();
   await expect(page).toHaveURL(/#adim-1$/);
   await page.getByTestId('dosya-girdi').setInputFiles(ilk.yol);
@@ -207,7 +207,13 @@ test('aynı girdi ve aynı başlangıç sayısı: aynı sayfada iki koşu bayt b
   await expect(kart).toContainText('Sayfa: Atama');
   await expect(page.getByTestId('dosya-hatasi')).toHaveCount(0);
   await kart.getByRole('button', { name: 'Sayfa değiştir' }).click();
-  await expect(kart.getByTestId('sayfa-secimi').locator('option')).toHaveText(['Atama', 'Denge raporu', 'Parametreler']);
+  await expect(kart.getByTestId('sayfa-secimi').locator('option')).toHaveText([
+    'Atama',
+    'Denge raporu',
+    'Parametreler',
+    'APA Tablo',
+    'APA Table',
+  ]);
   await expect(page.getByTestId('devam')).toBeEnabled();
 });
 

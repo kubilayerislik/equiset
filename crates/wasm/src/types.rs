@@ -60,6 +60,10 @@ pub struct SonucView {
     pub rapor: String,
     pub uyarilar: String,
     pub kriter: String,
+    /// `{ "tr_virgul": ApaTablosu, "tr_nokta": ApaTablosu, "en": ApaTablosu }` JSON'u.
+    pub apa: String,
+    /// `GrafikDegeri[]` JSON'u (rapor satırlarıyla aynı uzunluk ve sıra).
+    pub grafik: String,
 }
 
 /// Baytları `serialize_bytes` ile yazar (serde-wasm-bindgen'de `Uint8Array`).

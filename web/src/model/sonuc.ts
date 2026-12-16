@@ -6,7 +6,7 @@ import type { KriterOzeti } from "../tipler/cekirdek/KriterOzeti.ts";
 import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
-import { birlestirmeMetni } from "../hatalar.ts";
+import { birlestirmeMetni, GRAFIK_METINLERI } from "../hatalar.ts";
 
 /** |SMD| bu değerden küçük değilse "küçük fark" (çekirdekteki `SMD_ESIGI`). */
 const SMD_ESIGI = 0.1;
@@ -26,7 +26,11 @@ export type BilgiDurumu = {
 
 export type Hukum = { baslik: string; tur: "iyi" | "dikkat" | "notr"; alt: string | null };
 
-export type LoveSatiri = { etiket: string; smd: number | null; isaret: boolean };
+/** `sira`: raporun satır dizini; değer sütunları `grafik[sira]`'dan okunur. */
+export type LoveSatiri = { etiket: string; smd: number | null; isaret: boolean; sira: number };
+
+/** Başlık cümlesi için bir bilginin farkı: |SMD| ≥ 0,1 olan seçenekler ve eksik göstergesi. */
+export type FarkAyrintisi = { degisken: string; secenekler: string[]; gosterge: boolean };
 
 export type LoveGrup = {
   degisken: string;
@@ -36,6 +40,8 @@ export type LoveGrup = {
   duzeySayisi: number;
   /** En büyük |SMD|'li satırın (işaretli) SMD'si; hiçbiri tanımlı değilse `null`. */
   maxSmd: number | null;
+  /** O satırın rapor dizini (katlı satırın Fark değeri için); yoksa `null`. */
+  maxSira: number | null;
   satirlar: LoveSatiri[];
 };
 
@@ -217,8 +223,60 @@ export function hukum(durumlar: BilgiDurumu[], uyarilar: Uyari[], kriter: Kriter
   return { baslik: `▲ ${k} bilgide küçük fark var`, tur: "dikkat", alt: null };
 }
 
-function loveSatiri(etiket: string, s: RaporSatiri): LoveSatiri {
-  return { etiket, smd: s.smd, isaret: isaretli(s.smd) };
+/**
+ * Başlık cümlesi için farklı bilgilerin ayrıntısı, `durumlar` sırasıyla (yalnız "küçük fark"
+ * olanlar; liste `hukum`'un saydığı bilgilerdir). İki düzeyli bilgide grafikteki gibi yalnız ilk
+ * düzey yazılır (iki düzeyin |SMD|'si eşittir). Sayısal bilginin kendi satırı farklıysa ad tek
+ * başına yazılır; yalnız eksik göstergesi farklıysa "(eksik)".
+ */
+export function farkAyrintilari(rapor: BalanceReport, durumlar: BilgiDurumu[]): FarkAyrintisi[] {
+  return durumlar
+    .filter((d) => d.durum === "kucuk_fark")
+    .map((d) => {
+      const { kendi, gosterge } = satirlari(rapor, d.degisken);
+      const duzeyler = kendi.filter((s) => s.tur === "Duzey");
+      const gorulen = duzeyler.length === 2 ? duzeyler.slice(0, 1) : duzeyler;
+      const sayisalFark = kendi.some((s) => s.tur === "Sayisal" && isaretli(s.smd));
+      return {
+        degisken: d.degisken,
+        secenekler: gorulen.filter((s) => isaretli(s.smd)).map((s) => s.duzey ?? ""),
+        gosterge: !sayisalFark && gosterge.some((s) => isaretli(s.smd)),
+      };
+    });
+}
+
+function ogeMetni(a: FarkAyrintisi): string {
+  const M = GRAFIK_METINLERI;
+  const parcalar: string[] = [];
+  if (a.secenekler.length >= 3) parcalar.push(M.secenekSayisi(a.secenekler.length));
+  else parcalar.push(...a.secenekler);
+  if (a.gosterge) parcalar.push(M.eksik);
+  return parcalar.length === 0 ? a.degisken : `${a.degisken} (${parcalar.join(", ")})`;
+}
+
+/**
+ * Denge grafiğinin başlık cümlesi (v0.3.0 tasarım §6.1). Bilgi sayısı Sonuç kartının hükmüyle
+ * aynı listeden (`bilgiDurumlari`) sayılır. Karşılaştırma yokluğuna (ölçüt yok ya da r = 0)
+ * yalnız kartın hükmü karar verir: `hukumTuru` "notr" ⇔ karşılaştırma yok.
+ */
+export function grafikBasligi(
+  durumlar: BilgiDurumu[],
+  ayrinti: FarkAyrintisi[],
+  hukumTuru: Hukum["tur"],
+): string {
+  const M = GRAFIK_METINLERI;
+  if (hukumTuru === "notr") return M.karsilastirmaYok;
+  const farkli = durumlar.filter((d) => d.durum === "kucuk_fark");
+  if (farkli.length === 0) return M.hepsiYakin;
+  if (farkli.length >= 3) return M.cokFark(farkli.length);
+  const ogeler = farkli.map((d) =>
+    ogeMetni(ayrinti.find((a) => a.degisken === d.degisken) ?? { degisken: d.degisken, secenekler: [], gosterge: false }),
+  );
+  return M.disinda(ogeler.join(" ve "));
+}
+
+function loveSatiri(etiket: string, s: RaporSatiri, sira: number): LoveSatiri {
+  return { etiket, smd: s.smd, isaret: isaretli(s.smd), sira };
 }
 
 export function loveSatirlari(
@@ -226,6 +284,7 @@ export function loveSatirlari(
   config: AllocationConfig,
   sabit: ReadonlySet<string> = new Set(),
 ): LoveGrup[] {
+  const sira = (s: RaporSatiri) => rapor.satirlar.indexOf(s);
   const gruplar = dengelenenler(config)
     .filter((c) => !sabit.has(c.header))
     .map((c): LoveGrup => {
@@ -235,18 +294,20 @@ export function loveSatirlari(
       const satirlar: LoveSatiri[] = [];
       if (duzeyler.length === 2) {
         // Çekirdek iki düzeyin ikisini de yazar; |SMD|'leri eşittir, ilki gösterilir.
-        satirlar.push(loveSatiri(`${ad} · ${duzeyler[0].duzey ?? ""}`, duzeyler[0]));
+        satirlar.push(loveSatiri(`${ad} · ${duzeyler[0].duzey ?? ""}`, duzeyler[0], sira(duzeyler[0])));
       } else {
-        for (const s of kendi) satirlar.push(loveSatiri(s.tur === "Duzey" ? (s.duzey ?? "") : ad, s));
+        for (const s of kendi) satirlar.push(loveSatiri(s.tur === "Duzey" ? (s.duzey ?? "") : ad, s, sira(s)));
       }
-      for (const s of gosterge) satirlar.push(loveSatiri(`${ad} · eksik`, s));
+      for (const s of gosterge) satirlar.push(loveSatiri(`${ad} · eksik`, s, sira(s)));
       const tum = [...kendi, ...gosterge];
+      const en = enBuyuk(tum);
       return {
         degisken: ad,
         tabaka: c.role === "stratum",
         katli: duzeyler.length > KATLAMA_DUZEY && !tum.some((s) => isaretli(s.smd)),
         duzeySayisi: duzeyler.length,
-        maxSmd: enBuyuk(tum)?.smd ?? null,
+        maxSmd: en?.smd ?? null,
+        maxSira: en === null ? null : sira(en),
         satirlar,
       };
     });
@@ -276,11 +337,15 @@ export function eksenSiniri(gruplar: LoveGrup[]): number {
   return en <= 0.2 ? 0.2 : Math.ceil(en / 0.05 - 1e-9) * 0.05;
 }
 
-/** Eksen etiketi metni: gerçek değer; 0,1'in katıysa 1, değilse 2 ondalık (ör. "0,45"); 0 için "0". */
+/**
+ * Eksen etiketi metni, işaretsiz (grafik aynalı: iki yanda da sıfırdan uzaklık): |v|; 0,1'in
+ * katıysa 1, değilse 2 ondalık (ör. "0,45"); 0 için "0".
+ */
 export function eksenEtiketMetni(v: number): string {
   if (v === 0) return "0";
-  const onda = Math.abs(v * 10 - Math.round(v * 10)) < 1e-9 ? 1 : 2;
-  return sayiBicim(v, onda);
+  const m = Math.abs(v);
+  const onda = Math.abs(m * 10 - Math.round(m * 10)) < 1e-9 ? 1 : 2;
+  return sayiBicim(m, onda);
 }
 
 /**

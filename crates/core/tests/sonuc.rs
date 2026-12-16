@@ -1,11 +1,11 @@
-//! Sonuç çalışma kitabı: üç sayfa, Parametreler anahtarları, kayıpsız değerler (sentetik veri).
+//! Sonuç çalışma kitabı: beş sayfa, Parametreler anahtarları, kayıpsız değerler (sentetik veri).
 
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::MissingMethod::{self, MeanIndicator};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::io::sonuc::{
-    BICIM_SURUMU, JSON_HUCRE_SINIRI, SAYFA_ATAMA, SAYFA_DENGE, SAYFA_PARAMETRELER, sayi_metni,
-    sonuc_yaz,
+    BICIM_SURUMU, JSON_HUCRE_SINIRI, SAYFA_APA_EN, SAYFA_APA_TR, SAYFA_ATAMA, SAYFA_DENGE,
+    SAYFA_PARAMETRELER, sayi_metni, sonuc_yaz,
 };
 use equiset_core::{
     AcceptanceProb, AllocationConfig, AllocationResult, Allocator, Cell, ColumnSpec,
@@ -128,12 +128,18 @@ fn tohum_satiri_baslangic_sayisi() {
 }
 
 #[test]
-fn uc_sayfa_sirasiyla() {
+fn bes_sayfa_sirasiyla() {
     let bayt = sonuc_yaz(&kucuk(7)).unwrap();
     let wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(bayt)).unwrap();
     assert_eq!(
         wb.sheet_names(),
-        vec![SAYFA_ATAMA, SAYFA_DENGE, SAYFA_PARAMETRELER]
+        vec![
+            SAYFA_ATAMA,
+            SAYFA_DENGE,
+            SAYFA_PARAMETRELER,
+            SAYFA_APA_TR,
+            SAYFA_APA_EN
+        ]
     );
     assert_eq!(BICIM_SURUMU, 1);
 }

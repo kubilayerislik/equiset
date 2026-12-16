@@ -28,8 +28,8 @@ export const HATA_METINLERI: Record<HataKodu | WebKodu, string> = {
   BIRDEN_FAZLA_KIMLIK: 'Birden fazla sütun kimlik olarak seçilmiş. Yalnızca bir sütunu kimlik olarak bırakın.',
   GRUP_BUYUKLUGU_ASIMI: 'İki grubun toplamı gruplara alınabilecek kişi sayısını aşıyor. Grup büyüklüklerini azaltın.',
   GRUP_COK_KUCUK: 'Her grupta en az 2 kişi olmalı. Grup büyüklüklerini artırın.',
-  AZAMI_CEKIM_ASILDI: `${DENGE_BULUNAMADI} Denge hassasiyetini “Normal” yapın ya da dengelenecek bilgi sayısını azaltın.`,
-  KABUL_YOK: `${DENGE_BULUNAMADI} Denge hassasiyetini “Normal” yapıp yeniden deneyin.`,
+  AZAMI_CEKIM_ASILDI: `${DENGE_BULUNAMADI} Denge hassasiyetini “0,05” yapın ya da dengelenecek bilgi sayısını azaltın.`,
+  KABUL_YOK: `${DENGE_BULUNAMADI} Denge hassasiyetini “0,05” yapıp yeniden deneyin.`,
   GECERSIZ_YAPILANDIRMA: 'Ayarlardan biri geçersiz. Başlangıç sayısını ve diğer ayarları denetleyin.',
   ONDALIK_AYIRICI_CELISKI:
     'Bir sütunda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.',
@@ -184,6 +184,54 @@ export const SABIT_SUTUN_ACIKLAMASI = "Herkeste aynı değer var; dengelemeye ka
 
 /** Sonuç ekranında herkeste aynı değer olan bilginin durum etiketi (seçili kalmışsa). */
 export const HERKESTE_AYNI_ETIKETI = "— Herkeste aynı";
+
+/** Dosya ekranındaki örnek kart (v0.3.0, proje sahibi 14 Aralık 2026): yalnız dosya seçilmeden görünür. */
+export const ORNEK_METINLERI = {
+  baslik: 'Dosyanız şöyle görünmeli',
+  devami: '…',
+  kurallar: ['İlk satırda başlıklar', 'Her satırda bir kişi', 'Her sütunda bir bilgi'],
+  indir: 'Örnek dosyayı indir',
+  dosyaAdi: 'equiset-ornek.xlsx',
+} as const;
+
+/** Sonuç ekranındaki APA tablosu (v0.3.0 tasarım §5.5): düğme, dil seçenekleri ve kopyalama iletileri. */
+export const APA_METINLERI = {
+  dilGrubu: 'Tablo dili ve ondalık ayırıcı',
+  trVirgul: 'Türkçe, virgül',
+  trNokta: 'Türkçe, nokta',
+  en: 'English',
+  kopyala: 'Tabloyu kopyala',
+  kopyalandi: 'Tablo kopyalandı.',
+  /** Pano ve `execCommand` başarısızsa; tablo seçili kalır. */
+  secildi: (kisayol: string) => `Tablo seçildi; ${kisayol} ile kopyalayın.`,
+} as const;
+
+/**
+ * Denge grafiği (v0.3.0 tasarım §6): başlık cümlesi, yönerge, şerit, eksen ve yön yazıları.
+ * Grafik aynalıdır: SMD deney − kontrol; pozitif fark solda (deney), negatif sağda (kontrol).
+ */
+export const GRAFIK_METINLERI = {
+  hepsiYakin: 'Bütün bilgilerde iki grup birbirine çok yakın.',
+  disinda: (ogeler: string) => `${ogeler} dışında bütün bilgilerde iki grup birbirine çok yakın.`,
+  cokFark: (k: number) => `${k} bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.`,
+  karsilastirmaYok: 'Dengelenecek bilgi olmadığı için grafikte karşılaştırma yok.',
+  /** Üç ya da daha fazla farklı seçenek: "Eğitim (3 seçenek)". */
+  secenekSayisi: (n: number) => `${n} seçenek`,
+  eksik: 'eksik',
+  yonerge:
+    'Nokta ortadaki çizgiye ne kadar yakınsa iki grup o bilgide o kadar benzer. Gölgeli alan: ihmal edilebilir fark.',
+  serit: 'ihmal edilebilir fark (±0,1)',
+  eksenAdi: 'Standartlaştırılmış ortalama farkı',
+  yon: (grup: string) => `${grup} grubunda daha fazla`,
+  fark: 'Fark',
+  tabloBaglantisi: 'Aynı bilgiler aşağıdaki tabloda',
+  grafikAdi: 'Denge grafiği',
+  /** Satırın ekran okuyucu metni: "{ad}: fark {fark}, {deney} {değer}, {kontrol} {değer}". */
+  okunan: (ad: string, fark: string, degerler: [string, string, string, string] | null) =>
+    degerler === null
+      ? `${ad}: fark ${fark}`
+      : `${ad}: fark ${fark}, ${degerler[0]} ${degerler[1]}, ${degerler[2]} ${degerler[3]}`,
+} as const;
 
 /** Bilgi adsız `TABAKALAMA_KAPALI` metni. */
 export const TABAKALAMA_KAPALI_METNI = tabakalamaKapaliMetni();

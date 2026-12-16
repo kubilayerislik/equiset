@@ -1,6 +1,6 @@
 // Ortak e2e fikstürü: ağ yasağı (yönlendirici), CSP ihlalleri ve sayfa hataları.
 // Denetimler fikstürün sökülme aşamasında her test için çalışır; testler atlayamaz.
-import { test as temel, expect } from '@playwright/test';
+import { test as temel, expect, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -82,3 +82,33 @@ export const test = temel.extend<{ denetim: Denetim; beklenenCspIhlali: string |
 });
 
 export { expect };
+
+/**
+ * Geniş yazı tipi emülasyonu: Linux CI'daki yedek yazı tipleri macOS'tan geniştir; yerelde de
+ * taşmayı yakalamak için bütün yazıları geniş bir yazı tipine zorlar.
+ */
+export async function genisYaziTipi(page: Page) {
+  await page.addStyleTag({ content: '*{font-family: Verdana, "DejaVu Sans", sans-serif !important}' });
+}
+
+/** Sayfa genişliği ve sağ kenarı pencereyi aşan öğeler (hata iletisi için). */
+export async function tasmaOlc(page: Page) {
+  return page.evaluate(() => {
+    const pencere = window.innerWidth;
+    const tasanlar = [...document.querySelectorAll('body *')]
+      .filter((el) => el.getBoundingClientRect().right > pencere + 0.5 && el.getBoundingClientRect().width > 0)
+      // Kendi içinde kayan kaplar (overflow-x: auto/scroll) sayfa genişliğini etkilemez.
+      .filter((el) => {
+        for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+          if (/auto|scroll/.test(getComputedStyle(a).overflowX)) return false;
+        }
+        return true;
+      })
+      .slice(0, 12)
+      .map((el) => {
+        const k = el.getBoundingClientRect();
+        return `${el.tagName.toLowerCase()}[${el.getAttribute('data-testid') ?? ''}] sağ=${k.right.toFixed(1)} genişlik=${k.width.toFixed(1)} "${(el.textContent ?? '').slice(0, 20)}"`;
+      });
+    return { sayfa: document.documentElement.scrollWidth, pencere, tasanlar };
+  });
+}

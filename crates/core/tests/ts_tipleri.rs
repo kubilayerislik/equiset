@@ -3,6 +3,7 @@
 //! Üretilen dosyalar depodadır; CI yeniden üretip `git diff --exit-code` ile denetler.
 #![cfg(feature = "ts")]
 
+use equiset_core::apa::{ApaBicimi, ApaTablosu, GrafikDegeri};
 use equiset_core::{
     AllocationConfig, BalanceReport, HATA_KODLARI, KalanKisi, KalanKisiIstegi, KriterOzeti, Sablon,
     SablonEslesmesi, SheetSchema, Uyari,
@@ -62,6 +63,9 @@ fn uret() {
         KalanKisiIstegi::export_all(&cfg).unwrap();
         Sablon::export_all(&cfg).unwrap();
         SablonEslesmesi::export_all(&cfg).unwrap();
+        ApaBicimi::export_all(&cfg).unwrap();
+        ApaTablosu::export_all(&cfg).unwrap();
+        GrafikDegeri::export_all(&cfg).unwrap();
         std::fs::write(d.join("HataKodu.ts"), hata_kodu_ts()).unwrap();
         basliklari_ekle(&d);
     });
@@ -105,6 +109,11 @@ fn tipler_uretilir() {
         "EslesmeDurumu",
         "BulunamayanDuzey",
         "KimlikCakismasi",
+        "ApaBicimi",
+        "ApaTablosu",
+        "ApaSatiri",
+        "Parca",
+        "GrafikDegeri",
         "HataKodu",
     ] {
         assert!(!oku(&format!("{ad}.ts")).is_empty(), "{ad}");

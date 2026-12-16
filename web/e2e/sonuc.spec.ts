@@ -4,7 +4,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Dialog, Page } from '@playwright/test';
-import { test, expect, htmlYolu } from './yardimci';
+import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc } from './yardimci';
 import { xlsxDosyasi, type Hucre } from './xlsx-uret.ts';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
@@ -92,7 +92,14 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
   await expect(page.getByTestId('love-satiri').first()).toBeVisible();
   expect(await page.getByTestId('love-satiri').count()).toBeGreaterThan(0);
-  await expect(page.getByRole('img', { name: /^Yaş: SMD −?\d,\d{3}$/ })).toHaveCount(1);
+  await expect(
+    page.getByTestId('love-okunan').filter({ hasText: /^Yaş: fark −?\d,\d{3}, Deney \d+,\d{2}, Kontrol \d+,\d{2}$/ }),
+  ).toHaveCount(1);
+  // Ayrıntılı tablo: SMD ve p üç ondalık, p baştaki sıfırsız (çekirdeğin metni).
+  const yasSatiri = page.getByTestId('rapor-tablosu').locator('tbody tr').filter({ has: page.locator('td:first-child', { hasText: /^Yaş$/ }) });
+  await expect(yasSatiri.locator('td').nth(2)).toHaveText(/^\d+,\d{2} \(\d+,\d{2}\)$/);
+  await expect(yasSatiri.locator('td').nth(4)).toHaveText(/^(▲ )?−?\d,\d{3}$/);
+  await expect(yasSatiri.locator('td').nth(5)).toHaveText(/^(< ,001|1,000|,\d{3})$/);
   await expect(page.getByTestId('p-notu')).toHaveText(P_NOTU);
   await expect(page.getByTestId('teknik-ozet')).toContainText('başlangıç sayısı');
   await expect(page.getByTestId('rapor-tablosu').locator('tbody tr').first()).toBeVisible();
@@ -157,7 +164,7 @@ test('Oluşturuluyor: İptal ve tarayıcı geri Gruplar\'a döner, iş durur; so
   expect(yol && tohum, 'globalSetup iptal girdisini üretmeli').toBeTruthy();
   await gruplaraGec(page, yol!, false, 120_000);
   await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Çok sıkı' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,001', exact: true }).click();
   await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(tohum!);
 
   // 1) Kurulum aşamasında İptal düğmesi.
@@ -186,9 +193,9 @@ test('Oluşturuluyor: İptal ve tarayıcı geri Gruplar\'a döner, iş durur; so
   await page.goForward();
   await expect(page).toHaveURL(/#adim-3$/);
 
-  // 3) İş durdu: "Normal" hassasiyetle yeni atama tamamlanır.
+  // 3) İş durdu: 0,05 hassasiyetle yeni atama tamamlanır.
   await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Normal' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,05', exact: true }).click();
   await olustur(page);
 });
 
@@ -207,7 +214,7 @@ test('Love grafiği: 8\'den fazla seçenekli bilgi klavyeyle katlanır ve açıl
   await expect(dugme).toBeVisible();
   const hedef = page.locator(`[id="${await dugme.getAttribute('aria-controls')}"]`);
   await expect(hedef).toHaveCount(1);
-  const duzey = page.getByRole('img', { name: /^Bölüm, B1: SMD / });
+  const duzey = page.getByTestId('love-okunan').filter({ hasText: /^Bölüm, B1: fark / });
 
   const durum = async () => (await dugme.getAttribute('aria-expanded')) === 'true';
   const ilk = await durum();
@@ -221,7 +228,7 @@ test('Love grafiği: 8\'den fazla seçenekli bilgi klavyeyle katlanır ve açıl
       await expect(duzey).toBeVisible();
     } else {
       await expect(hedef).toBeHidden();
-      await expect(page.getByRole('img', { name: /^Bölüm: SMD / })).toBeVisible();
+      await expect(page.getByTestId('love-okunan').filter({ hasText: /^Bölüm: fark −?\d,\d{3}$/ })).toBeVisible();
     }
   }
 });
@@ -257,6 +264,10 @@ test('Love grafiği: eksen etiketleri 390 ve 1280 px genişlikte çakışmaz, me
   }
   expect(sonuc[390].eksen).toBeLessThan(sonuc[1280].eksen);
   expect(sonuc[390].sayi).toBeLessThanOrEqual(sonuc[1280].sayi);
+  // Aynalı eksen: etiketler işaretsiz ve sıfırın iki yanında simetrik (aynı metinler).
+  const metinler = await etiketler.allTextContents();
+  for (const m of metinler) expect(m).not.toMatch(/[−-]/);
+  expect(metinler).toEqual([...metinler].reverse());
 });
 
 /**
@@ -264,7 +275,7 @@ test('Love grafiği: eksen etiketleri 390 ve 1280 px genişlikte çakışmaz, me
  * olduğunda tek sayıdaki "Evet" iki gruba eşit bölünemez: en dengeli bölünme 3 / 2'dir
  * (%30 / %20), bu da başlangıç sayısından ve hassasiyetten bağımsız olarak Sigara'da
  * |SMD| ≥ 0,1 verir. Sayı sütunları kabul eşiğini genişletir (tek bilgiyle eşik, 3 / 2
- * bölünmenin bile altında kalır ve atama hiç kabul edilmez). "Normal" hassasiyet aramayı kısa
+ * bölünmenin bile altında kalır ve atama hiç kabul edilmez). 0,05 hassasiyet aramayı kısa
  * tutar. Başlangıç sayısı sabittir: hangi grubun fazla aldığı her çalışmada aynıdır.
  */
 function kucukFarkDosyasi(ad = 'kucuk-fark.xlsx') {
@@ -280,10 +291,10 @@ function kucukFarkDosyasi(ad = 'kucuk-fark.xlsx') {
 
 const KUCUK_FARK_TOHUMU = '20261211';
 
-/** Gruplar'da "Normal" hassasiyet ve sabit başlangıç sayısı. */
+/** Gruplar'da 0,05 hassasiyet ve sabit başlangıç sayısı. */
 async function normalVeSabitTohum(page: Page) {
   await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Normal' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,05', exact: true }).click();
   await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(KUCUK_FARK_TOHUMU);
 }
 
@@ -301,6 +312,137 @@ test('küçük fark: açıklama cümlesi ve öneri Sonuç ekranında görünür 
   await expect(cumle).toHaveText(
     '“Hayır” seçeneği Deney grubunda biraz daha fazla (%80 / %70). Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara birebir eşit dağıt” seçeneğini kullanın.',
   );
+});
+
+const UZUN_DENEY = 'İleri Düzey Müdahale Grubu';
+const UZUN_KONTROL = 'Bekleme Listesi ığüşöç';
+
+/** Grafiğin ölçüleri: sıfır çizgisi, satır işaretleri (SMD ile), şerit, gövde, yön yazıları. */
+const grafikOlc = (page: Page) =>
+  page.getByTestId('love-grafigi').evaluate((g) => {
+    const kutu = (e: Element | null) => {
+      const b = e!.getBoundingClientRect();
+      return { sol: b.left, sag: b.right, ust: b.top, alt: b.bottom, orta: (b.left + b.right) / 2 };
+    };
+    const satirlar = [...g.querySelectorAll('[data-testid="love-satiri"]')].filter(
+      (s) => (s as HTMLElement).offsetParent !== null,
+    );
+    return {
+      sifir: kutu(g.querySelector('[data-testid="love-sifir"]')),
+      serit: kutu(g.querySelector('[data-testid="love-serit"]')),
+      seritSayisi: g.querySelectorAll('[data-testid="love-serit"]').length,
+      svgSayisi: g.querySelectorAll('svg, rect').length,
+      ilkSatir: kutu(satirlar[0]),
+      sonSatir: kutu(satirlar[satirlar.length - 1]),
+      isaretler: [...g.querySelectorAll('[data-testid="love-isaret"]')]
+        .filter((e) => (e as HTMLElement).getClientRects().length > 0)
+        .map((e) => ({ smd: Number(e.getAttribute('data-smd')), x: kutu(e).orta })),
+      yonSol: kutu(g.querySelector('[data-testid="love-yon-sol"]')),
+      yonSag: kutu(g.querySelector('[data-testid="love-yon-sag"]')),
+      metin: (g as HTMLElement).innerText,
+    };
+  });
+
+test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön yazıları, sütunlar ve tek şerit', async ({ page }) => {
+  await gruplaraGec(page, kucukFarkDosyasi(), false);
+  await page.getByRole('textbox', { name: 'Birinci grubun adı' }).fill(UZUN_DENEY);
+  await page.getByRole('textbox', { name: 'İkinci grubun adı' }).fill(UZUN_KONTROL);
+  await normalVeSabitTohum(page);
+  await olustur(page);
+  const h1 = await page.getByRole('heading', { level: 1 }).textContent();
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+
+  // Başlık cümlesi kartla aynı bilgiyi söyler ve grafiğin erişilebilir açıklamasıdır.
+  const baslik = page.getByTestId('grafik-basligi');
+  await expect(baslik).toBeVisible();
+  // Sabit başlangıç sayısıyla Sigara ve üç sayı sütunu farklı: kartta 4, başlıkta 4 bilgi.
+  expect(h1).toBe('▲ 4 bilgide küçük fark var');
+  await expect(baslik).toHaveText('4 bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.');
+  const grafik = page.getByTestId('love-grafigi');
+  await expect(grafik).toHaveAttribute('aria-describedby', (await baslik.getAttribute('id'))!);
+  await expect(page.getByTestId('grafik-yonergesi')).toHaveText(
+    'Nokta ortadaki çizgiye ne kadar yakınsa iki grup o bilgide o kadar benzer. Gölgeli alan: ihmal edilebilir fark.',
+  );
+  await expect(page.getByTestId('love-serit-etiketi')).toHaveText('ihmal edilebilir fark (±0,1)');
+  await expect(page.getByTestId('love-eksen-adi')).toHaveText('Standartlaştırılmış ortalama farkı');
+
+  // Yön yazıları kullanıcının etiketleriyle, oksuz: solda deney, sağda kontrol.
+  await expect(page.getByTestId('love-yon-sol')).toHaveText(`${UZUN_DENEY} grubunda daha fazla`);
+  await expect(page.getByTestId('love-yon-sag')).toHaveText(`${UZUN_KONTROL} grubunda daha fazla`);
+  // Sütun başlıkları: Fark, deney, kontrol (oksuz).
+  await expect(page.getByTestId('love-sutun-basligi')).toHaveText(['Fark', UZUN_DENEY, UZUN_KONTROL]);
+
+  // Eksen etiketleri işaretsiz.
+  const etiketler = await page.getByTestId('love-etiketi').allTextContents();
+  expect(etiketler.length).toBeGreaterThanOrEqual(3);
+  for (const e of etiketler) expect(e).not.toMatch(/[−-]/);
+  expect(etiketler).toContain('0');
+
+  const o = await grafikOlc(page);
+  expect(o.metin).not.toMatch(/[←→]/);
+  // Sıfır çizgisi grafik sütununun ortasında (yön yazıları sütunu ikiye böler).
+  expect(Math.abs(o.sifir.orta - (o.yonSol.sol + o.yonSag.sag) / 2)).toBeLessThan(1);
+  expect(o.yonSol.orta).toBeLessThan(o.sifir.orta);
+  expect(o.yonSag.orta).toBeGreaterThan(o.sifir.orta);
+  // Tek şerit bütün satırları keser; satır başına gri çubuk (svg/rect) yok.
+  expect(o.seritSayisi).toBe(1);
+  expect(o.svgSayisi).toBe(0);
+  expect(o.serit.ust).toBeLessThanOrEqual(o.ilkSatir.ust + 0.5);
+  expect(o.serit.alt).toBeGreaterThanOrEqual(o.sonSatir.alt - 0.5);
+  expect(o.serit.sol).toBeLessThan(o.sifir.orta);
+  expect(o.serit.sag).toBeGreaterThan(o.sifir.orta);
+
+  // Proje sahibinin testi: pozitif SMD (deney − kontrol) sıfırın solunda, negatif sağında.
+  const pozitif = o.isaretler.filter((i) => i.smd > 0);
+  const negatif = o.isaretler.filter((i) => i.smd < 0);
+  expect(pozitif.length, JSON.stringify(o.isaretler)).toBeGreaterThan(0);
+  expect(negatif.length, JSON.stringify(o.isaretler)).toBeGreaterThan(0);
+  for (const i of pozitif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(o.sifir.orta - 1);
+  for (const i of negatif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(o.sifir.orta + 1);
+
+  // Sigara satırı: ▲ uyarı renginde; Fark metni çekirdeğin değeri (APA tablosundaki SMD ile aynı).
+  const sigara = page.getByTestId('love-satiri').filter({ hasText: 'Sigara · Hayır' });
+  const fark = sigara.getByTestId('love-fark');
+  await expect(fark).toHaveText(/^▲ −?\d,\d{3}$/);
+  await expect(fark).toHaveClass(/text-warning/);
+  await expect(sigara.getByTestId('love-isaret')).toHaveText('▲');
+  const farkMetni = (await fark.textContent())!.replace('▲ ', '');
+  const apaSatiri = page.getByTestId('apa-tablo').locator('tbody tr', { hasText: 'Hayır' });
+  await expect(apaSatiri.locator('td').filter({ hasText: new RegExp(`^${farkMetni}$`) })).toHaveCount(1);
+  await expect(sigara.getByTestId('love-okunan')).toHaveText(
+    new RegExp(`^Sigara · Hayır: fark ${farkMetni}, ${UZUN_DENEY} %\\d+,\\d, ${UZUN_KONTROL} %\\d+,\\d$`),
+  );
+
+  // Tabloya bağlantı adresi değiştirmez, tabloyu gösterir.
+  await page.getByRole('link', { name: 'Aynı bilgiler aşağıdaki tabloda' }).click();
+  await expect(page).toHaveURL(/#adim-5$/);
+  await expect(page.locator('#apa-tablosu')).toBeInViewport();
+  await expect(page.locator('#apa-tablosu-baslik')).toBeFocused();
+
+  // 390 px: yatay kaydırma yok, deney/kontrol sütunları gizli, Fark görünür.
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expect(page.getByTestId('love-sutun-basligi').nth(1)).toBeHidden();
+  await expect(page.getByTestId('love-sutun-basligi').first()).toBeVisible();
+  // Linux CI'daki geniş yedek yazı tiplerini emüle et; taşan öğeler hata iletisinde listelenir.
+  await genisYaziTipi(page);
+  await expect
+    .poll(async () => {
+      const t = await tasmaOlc(page);
+      return t.sayfa <= t.pencere ? 'taşma yok' : `sayfa ${t.sayfa} > ${t.pencere}; taşanlar:\n${t.tasanlar.join('\n')}`;
+    })
+    .toBe('taşma yok');
+  // Fark değeri kendi sütununa sığar (sütun taşarsa sayfa genişliği hemen etkilenmese de komşuya biner).
+  const farkTasmasi = await page.getByTestId('love-fark').evaluateAll((l) =>
+    l.map((e) => ({ metin: e.textContent, icerik: e.scrollWidth, sutun: e.clientWidth })).filter((x) => x.icerik > x.sutun),
+  );
+  expect(farkTasmasi, 'Fark sütunu içeriğe sığmalı').toEqual([]);
+  const dar = await grafikOlc(page);
+  const darPozitif = dar.isaretler.filter((x) => x.smd > 0);
+  const darNegatif = dar.isaretler.filter((x) => x.smd < 0);
+  expect(darPozitif.length, JSON.stringify(dar.isaretler)).toBeGreaterThan(0);
+  expect(darNegatif.length, JSON.stringify(dar.isaretler)).toBeGreaterThan(0);
+  for (const i of darPozitif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(dar.sifir.orta - 1);
+  for (const i of darNegatif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(dar.sifir.orta + 1);
 });
 
 test('Dosya ekranında indirilmemiş sonuç varken başka dosyaya geçmek onay ister', async ({ page }) => {

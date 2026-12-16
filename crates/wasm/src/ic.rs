@@ -1,6 +1,7 @@
 //! Bağlamaların JS'ten bağımsız iç işlevleri; `#[wasm_bindgen]` sarmalayıcıları yalnızca
 //! dönüştürür. Yerelde (`cargo test -p equiset-wasm`) sınanabilsin diye `pub`tur.
 
+use equiset_core::apa::{ApaBicimi, ApaTablosu, apa_tablosu, grafik_degerleri};
 use equiset_core::{
     AllocationConfig, Allocator, CoreError, KalanKisiIstegi, ParsedSheet, Sablon, SheetSchema,
     kalan_kisi, sablon_eslestir, sablon_oku, sablon_yaz, sonlu_denetle, sonuc_yaz,
@@ -8,6 +9,14 @@ use equiset_core::{
 use serde::Serialize;
 
 use crate::types::{IlerlemeView, SonucView, WasmHata};
+
+/// `SonucView.apa` JSON'u: üç biçimin tablo modeli.
+#[derive(Serialize)]
+struct ApaUcBicim {
+    tr_virgul: ApaTablosu,
+    tr_nokta: ApaTablosu,
+    en: ApaTablosu,
+}
 
 /// Atayıcı `finish` sonrası (ya da başka bir nedenle) kullanılamaz durumda.
 pub const GECERSIZ_DURUM: &str = "GECERSIZ_DURUM";
@@ -142,6 +151,12 @@ impl IcAtayici {
             rapor: json(&r.rapor)?,
             uyarilar: json(&r.uyarilar)?,
             kriter: json(&r.kriter)?,
+            apa: json(&ApaUcBicim {
+                tr_virgul: apa_tablosu(&r, ApaBicimi::TrVirgul),
+                tr_nokta: apa_tablosu(&r, ApaBicimi::TrNokta),
+                en: apa_tablosu(&r, ApaBicimi::En),
+            })?,
+            grafik: json(&grafik_degerleri(&r))?,
         })
     }
 }

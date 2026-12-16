@@ -51,18 +51,30 @@ test('canlı kişi sayısı: "Gruplara alma" seçilince 40 → 29 ve cümle; gru
   await expect(page.getByTestId('devam')).toBeEnabled();
 
   await gelismisAc(page);
-  // Hassasiyet: Sıkı ön seçili, açıklama tasarım §5.3 birebir.
+  // Hassasiyet (proje sahibi, 14 Aralık 2026): başlık "Denge hassasiyeti (pₐ)"; seçenekler yalnız
+  // sayısal değer; 0,01 ön seçili; açıklama seçilen değere göre.
+  await expect(page.getByTestId('hassasiyet-basligi')).toHaveText('Denge hassasiyeti (pₐ)');
   const hassasiyet = page.getByRole('group', { name: 'Denge hassasiyeti' });
-  await expect(hassasiyet.getByRole('button', { name: 'Sıkı', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('hassasiyet-aciklamasi')).toHaveText(
-    'Önerilen. Gruplar daha benzer olur; birkaç saniye sürebilir.',
-  );
-  await hassasiyet.getByRole('button', { name: 'Normal' }).click();
-  await expect(page.getByTestId('hassasiyet-aciklamasi')).toHaveText('Hızlı. Gruplar çoğu durumda yeterince benzer olur.');
-  await hassasiyet.getByRole('button', { name: 'Çok sıkı' }).click();
-  await expect(page.getByTestId('hassasiyet-aciklamasi')).toHaveText(
-    'Gruplar en benzer hâle gelir; büyük listelerde uzun sürebilir.',
-  );
+  await expect(hassasiyet.getByRole('button')).toHaveText(['0,05', '0,01', '0,001']);
+  await expect(hassasiyet.getByRole('button', { name: '0,01', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const aciklama = page.getByTestId('hassasiyet-aciklamasi');
+  await expect(aciklama).toHaveText("Rastgele atamaların en dengeli %1'i kadar dengeli bir atama aranır.");
+  await hassasiyet.getByRole('button', { name: '0,05', exact: true }).click();
+  await expect(aciklama).toHaveText("Rastgele atamaların en dengeli %5'i kadar dengeli bir atama aranır.");
+  await hassasiyet.getByRole('button', { name: '0,001', exact: true }).click();
+  await expect(aciklama).toHaveText("Rastgele atamaların en dengeli %0,1'i kadar dengeli bir atama aranır.");
+  // "Anlamlılık"/"anlamlı" Gruplar ekranında hiç geçmez (p_a tablodaki p değil).
+  expect(await page.locator('main').innerText()).not.toMatch(/anlaml/i);
+  // 390 px: hassasiyet denetimi taşmaz, sayfa yana kaymaz.
+  const eskiBoyut = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
+    .toBe(true);
+  const kutu = await hassasiyet.boundingBox();
+  expect(kutu!.x).toBeGreaterThanOrEqual(0);
+  expect(kutu!.x + kutu!.width).toBeLessThanOrEqual(390);
+  if (eskiBoyut) await page.setViewportSize(eskiBoyut);
 
   const alma = eksik(page).getByRole('button', { name: 'Gruplara alma' });
   // Klavyeyle (WebKit tıklamada düğmeye odak vermez).

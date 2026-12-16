@@ -4,6 +4,7 @@
 
 mod dosyalar;
 mod iptal;
+mod ornek;
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -33,7 +34,24 @@ pub fn beklenen_basliklar() -> Vec<(&'static str, Vec<&'static str>)> {
         .collect()
 }
 
-/// `hedef` dizinine 13 xlsx dosyasını ve `README.md`'yi yazar.
+/// Dosya adımındaki gömülü örnek dosyanın adı (arayüz indirirken de bu adı verir).
+pub const ORNEK_ADI: &str = "equiset-ornek.xlsx";
+
+/// Örnek dosyanın başlıkları ve ilk üç veri satırı (arayüzdeki örnek tablo).
+pub const ORNEK_SATIRLAR_ADI: &str = "equiset-ornek-satirlar.json";
+
+/// Örnek dosyanın baytları: sabit tohumdan, 55 uydurma veri satırı (Kimlik, Yaş, Cinsiyet,
+/// Öğrenim, İl). Aynı sürüm her çağrıda aynı baytı döner.
+pub fn ornek_dosya() -> Vec<u8> {
+    dosyalar::ornek_dosya().expect("örnek dosya yazılamadı")
+}
+
+/// `ORNEK_SATIRLAR_ADI` içeriği: başlıklar ve örnek dosyanın ilk üç veri satırı (metin).
+pub fn ornek_satirlar_json() -> String {
+    dosyalar::ornek_satirlar_json()
+}
+
+/// `hedef` dizinine 14 xlsx dosyasını, örnek tablonun JSON'unu ve `README.md`'yi yazar.
 /// Üretilen xlsx yollarını ad sırasıyla döner.
 pub fn uret(hedef: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
     std::fs::create_dir_all(hedef)?;
@@ -45,6 +63,7 @@ pub fn uret(hedef: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
         yollar.push(yol);
     }
     yollar.sort();
+    std::fs::write(hedef.join(ORNEK_SATIRLAR_ADI), ornek_satirlar_json())?;
     std::fs::write(hedef.join("README.md"), dosyalar::readme(&tanimlar))?;
     Ok(yollar)
 }

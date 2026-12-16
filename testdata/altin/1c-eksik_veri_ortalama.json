@@ -1,5 +1,217 @@
 {
   "sayfalar": {
+    "APA Table": [
+      [
+        "s:Table 1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Baseline Characteristics of the Deney and Kontrol Groups",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Deney",
+        "s:Kontrol",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Variable",
+        "s:(n = 8)",
+        "s:(n = 8)",
+        "s:Test",
+        "s:p",
+        "s:SMD"
+      ],
+      [
+        "s:Yaş, M (SD)",
+        "s:39.14 (12.29)",
+        "s:39.57 (13.70)",
+        "s:t(11.86) = −0.06",
+        "s:.952",
+        "s:−0.033"
+      ],
+      [
+        "s:Missing, n (%)",
+        "s:1 (12.5)",
+        "s:1 (12.5)",
+        "e:",
+        "e:",
+        "s:0.000"
+      ],
+      [
+        "s:Gelir, M (SD)",
+        "s:53,418.00 (24,598.74)",
+        "s:57,190.67 (21,347.35)",
+        "s:t(10.99) = −0.30",
+        "s:.773",
+        "s:−0.164"
+      ],
+      [
+        "s:Missing, n (%)",
+        "s:1 (12.5)",
+        "s:2 (25.0)",
+        "e:",
+        "e:",
+        "s:−0.324"
+      ],
+      [
+        "s:Cinsiyet",
+        "e:",
+        "e:",
+        "s:χ²(2), permutation",
+        "s:1.000",
+        "e:"
+      ],
+      [
+        "s:Erkek, n (%)",
+        "s:4 (50.0)",
+        "s:4 (50.0)",
+        "e:",
+        "e:",
+        "s:0.000"
+      ],
+      [
+        "s:Kadın, n (%)",
+        "s:3 (37.5)",
+        "s:3 (37.5)",
+        "e:",
+        "e:",
+        "s:0.000"
+      ],
+      [
+        "s:Missing, n (%)",
+        "s:1 (12.5)",
+        "s:1 (12.5)",
+        "e:",
+        "e:",
+        "s:0.000"
+      ],
+      [
+        "s:Note. SMD = standardized mean difference (Deney − Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. For larger tables, p values were computed with 10,000 permutations. Because groups were formed by rerandomization, p values are descriptive; balance should be judged by SMD. Participants not assigned to a group (n = 24) are not included in the table.",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ]
+    ],
+    "APA Tablo": [
+      [
+        "s:Tablo 1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Deney ve Kontrol Gruplarının Başlangıç Özellikleri",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Deney",
+        "s:Kontrol",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Değişken",
+        "s:(n = 8)",
+        "s:(n = 8)",
+        "s:Test",
+        "s:p",
+        "s:SMD"
+      ],
+      [
+        "s:Yaş, M (SD)",
+        "s:39,14 (12,29)",
+        "s:39,57 (13,70)",
+        "s:t(11,86) = −0,06",
+        "s:,952",
+        "s:−0,033"
+      ],
+      [
+        "s:Eksik, n (%)",
+        "s:1 (12,5)",
+        "s:1 (12,5)",
+        "e:",
+        "e:",
+        "s:0,000"
+      ],
+      [
+        "s:Gelir, M (SD)",
+        "s:53.418,00 (24.598,74)",
+        "s:57.190,67 (21.347,35)",
+        "s:t(10,99) = −0,30",
+        "s:,773",
+        "s:−0,164"
+      ],
+      [
+        "s:Eksik, n (%)",
+        "s:1 (12,5)",
+        "s:2 (25,0)",
+        "e:",
+        "e:",
+        "s:−0,324"
+      ],
+      [
+        "s:Cinsiyet",
+        "e:",
+        "e:",
+        "s:χ²(2), permütasyon",
+        "s:1,000",
+        "e:"
+      ],
+      [
+        "s:Erkek, n (%)",
+        "s:4 (50,0)",
+        "s:4 (50,0)",
+        "e:",
+        "e:",
+        "s:0,000"
+      ],
+      [
+        "s:Kadın, n (%)",
+        "s:3 (37,5)",
+        "s:3 (37,5)",
+        "e:",
+        "e:",
+        "s:0,000"
+      ],
+      [
+        "s:Eksik, n (%)",
+        "s:1 (12,5)",
+        "s:1 (12,5)",
+        "e:",
+        "e:",
+        "s:0,000"
+      ],
+      [
+        "s:Not. SMD = standartlaştırılmış ortalama farkı (Deney − Kontrol). SMD > 0: Deney grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Büyük tablolarda p değeri 10.000 permütasyonla hesaplanmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğundan p değerleri betimleyicidir; denge için SMD'ye bakılmalıdır. Gruplara alınmayan 24 kişi tabloya dahil değildir.",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ]
+    ],
     "Atama": "cf0ab7e6947a5111fbd4a1d3f517f1d19fac74f2f8ab85124ea96f45ae61a80d",
     "Denge raporu": [
       [
@@ -225,7 +437,7 @@
       [
         "s:arac_surumu",
         "s:Araç sürümü",
-        "s:0.2.0",
+        "s:0.3.0",
         "e:",
         "e:",
         "e:",
@@ -704,5 +916,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "b7c278a729ae4ee03a98c76981e300b08b7bb50b5a43850d0ae85b971c46f1f9"
+  "xlsx_sha256": "2812d1dfba31688de0d0bb9c166e1d68d7af2f3f5c9c0d02805a3d62f7a21ad5"
 }

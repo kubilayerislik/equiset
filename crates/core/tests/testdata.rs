@@ -44,7 +44,7 @@ fn ornek_kucuk_basliklar() {
 #[test]
 fn tum_testdata_okunur() {
     let dosyalar = xlsx_dosyalari();
-    assert_eq!(dosyalar.len(), 13);
+    assert_eq!(dosyalar.len(), 14);
     for f in dosyalar {
         inspect(&std::fs::read(&f).unwrap()).unwrap();
     }

@@ -21,7 +21,7 @@ type Durum = { ekran: string; tema: Tema; ihlal: number; belirsiz: number; belir
 
 /** Her kipin kayıtları ayrı tutulur: yeniden denemede çiftlenmez (kip başına test başında sıfırlanır). */
 const kayitlar = new Map<string, Durum[]>();
-const BEKLENEN_DURUM = 17;
+const BEKLENEN_DURUM = 18;
 /** Temaya göre gövde arka planı: iki temanın gerçekten farklı boyandığı kanıtlanır. */
 const govdeRenkleri: Partial<Record<Tema, string>> = {};
 const ihlalMetinleri: string[] = [];
@@ -194,6 +194,12 @@ for (const kip of KIPLER) {
       await expect(page.getByTestId('love-satiri').first()).toBeVisible();
       await expect(page.getByTestId('rapor-tablosu')).toBeVisible();
       await d('Sonuç: ayrıntılı rapor açık (Love grafiği, tablo)');
+      const apa = page.locator('#apa-tablosu');
+      await apa.scrollIntoViewIfNeeded();
+      await expect(apa.getByRole('heading', { name: 'APA tablosu' })).toBeVisible();
+      await expect(page.getByTestId('apa-tablo').locator('tbody tr').first()).toBeVisible();
+      await expect(page.getByTestId('love-grafigi')).toBeVisible();
+      await d('Sonuç: ayrıntılı rapor açık, APA tablosu');
 
       await page.getByRole('button', { name: 'Ayarlara dön' }).click();
       await adim(page, 3);
@@ -217,7 +223,7 @@ for (const kip of KIPLER) {
       await devam(page).click();
       await adim(page, 3);
       await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-      await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Normal' }).click();
+      await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,05', exact: true }).click();
       await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261211');
       await olustur(page);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(/küçük fark var$/);
@@ -243,7 +249,7 @@ for (const kip of KIPLER) {
       await page.getByRole('spinbutton', { name: 'Birinci grubun kişi sayısı' }).fill('5');
       await page.getByRole('spinbutton', { name: 'İkinci grubun kişi sayısı' }).fill('5');
       await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-      await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Normal' }).click();
+      await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,05', exact: true }).click();
       await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261212');
       await olustur(page);
       const kodSatiri = page.locator('[data-testid="durum-satiri"][data-baslik="Kod"]');
@@ -282,7 +288,7 @@ for (const kip of KIPLER) {
       await adim(page, 3);
       await expect(devam(page)).toBeEnabled({ timeout: 120_000 });
       await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-      await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Çok sıkı' }).click();
+      await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,001', exact: true }).click();
       await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(tohum!);
       await devam(page).click();
       await adim(page, 4);

@@ -1,0 +1,35 @@
+# v0.4.0 için istekler (pilot geri bildirimi)
+
+Kayıt tarihi: 14 Aralık 2026 · Durum: **v0.3.0 yayımlandıktan sonra tasarlanacak** (v0.3.0'ı etkilemez).
+
+## 1. Türkçe ve İngilizce arayüz (proje sahibinin çerçevesi)
+
+Amaç: yabancı akademisyenler de aracı kullanabilsin.
+
+- **Arayüz metinleri:** bütün metinler iki dilde.
+  - Dil seçimi ekranın köşesinde. İlk açılışta tarayıcının diline göre seçilir; seçim hatırlanır, depolama yoksa tarayıcı diline dönülür.
+  - `<html lang>` seçilen dile göre değişir.
+  - Her metin anahtarının iki dilde de karşılığı olduğunu bir test denetler.
+- **Ekrandaki sayılar** arayüz diline göre biçimlenir (çekirdeğin biçimleri).
+- **İki dilde olacak diğer şeyler:** varsayılan grup adları, ondalık sorusu, dosya adları, kılavuz ve katılımcı rehberi.
+- **Excel:**
+  - Makine için yazılan her şey dilden bağımsız kalır (ASCII anahtarlar, JSON).
+  - Sayfa adları, sütun başlıkları ve açıklamalar seçilen dilde.
+  - Dil yapılandırmaya ve Parametreler'e girer.
+  - Okuyucu (şablon ve Faz 4) sayfaları adıyla değil, Parametreler'deki sabit bir işaretle bulur; Türkçe ve İngilizce dosyalar birbirinin şablonu olarak okunabilir.
+  - APA sayfalarının ikisi de ("APA Tablo", "APA Table") her dilde dosyada kalır.
+- **Uçtan uca testler:** en azından ana akış ve kontrast denetimi iki dilde koşar.
+- **Faz 3 kapısına ölçüt:** İngilizce arayüz, Türkçe bilmeyen bir akademisyen tarafından yardımsız kullanıldı.
+
+## 2. Örnek tablo ve örnek dosyanın İngilizcesi
+
+v0.3.0'da eklenen Dosya adımındaki örnek tablo ve "Örnek dosyayı indir" metinleri İngilizceye çevrilir; İngilizce örnek dosya `equiset-sample.xlsx` (İngilizce başlık ve değerlerle, belirlenimci üretilir).
+
+## 3. "Birebir eşit dağıt" ifadeleri (proje sahibi, 14 Aralık 2026)
+
+Arayüzdeki "birebir eşit dağıt" ifadeleri (Bilgiler ekranındaki anahtar, `TABAKALAMA_KAPALI` metni, "Birebir eşit dağıtılan bilgiler" grubu, APA Not'undaki "Birebir eşit dağıtım yapılamadı." vb.) grup büyüklükleri farklıyken doğru değil: çekirdek her tabakayı grup büyüklükleriyle orantılı böler. Çeviri sırasında "Bu bilgiye göre gruplara aynı oranda dağıt" gibi bir ifadeyle birlikte gözden geçirilsin. (v0.3.0'da APA dipnotu bu doğru ifadeye geçirildi.)
+
+## Tasarım sırasında dikkat
+
+- Parametreler'e dil alanı girmesi altın dosyaların Parametreler dökümünü değiştirir; bu, bilinçli yenileme ve proje sahibinin onayı gerektirir (v0.3.0'daki "mevcut sayfalar değişmez" kuralı orada geçerliydi).
+- Sayfaları adla bulan mevcut okuyucu (`parametreler_oku`, şablon okuma, `crates/core/tests/altin.rs`) işaret tabanlı bulmaya taşınmalı; eski (v0.2.0, v0.3.0) dosyalar da okunabilmeli.

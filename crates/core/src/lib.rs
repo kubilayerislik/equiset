@@ -1,5 +1,6 @@
 //! Equiset çekirdeği: saf Rust, ağ ve dosya erişimi yok.
 
+pub mod apa;
 pub mod balance;
 pub mod cell;
 pub mod config;
@@ -67,6 +68,6 @@ mod tests {
 
     #[test]
     fn surum_cargo_ile_ayni() {
-        assert_eq!(VERSION, "0.2.0");
+        assert_eq!(VERSION, "0.3.0");
     }
 }

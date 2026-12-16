@@ -1,5 +1,6 @@
-//! Sonuç çalışma kitabı: Atama, Denge raporu ve Parametreler sayfaları.
+//! Sonuç çalışma kitabı: Atama, Denge raporu, Parametreler, APA Tablo ve APA Table sayfaları.
 
+use crate::apa::{ApaBicimi, ApaTablosu, Hucre, Parca, apa_tablosu};
 use crate::balance::{Ozet, TestTuru};
 use crate::encode::EncodedColumn;
 use crate::kriter::Grup;
@@ -7,7 +8,10 @@ use crate::rerand::AllocationResult;
 use crate::schema::iso_to_serial;
 use crate::sonlu_denetle;
 use crate::{Cell, CoreError, VERSION, tohum_metni};
-use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet, XlsxError};
+use rust_xlsxwriter::{
+    DocProperties, ExcelDateTime, Format, FormatAlign, FormatBorder, FormatScript, Workbook,
+    Worksheet, XlsxError,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -21,6 +25,10 @@ pub const NEDEN_SECILMEDI: &str = "Rastgele seçilmedi";
 pub const GRUP_ATANMADI: &str = "Atanmadı";
 pub const SAYFA_DENGE: &str = "Denge raporu";
 pub const SAYFA_PARAMETRELER: &str = "Parametreler";
+/// APA 7 tablosu, Türkçe (ondalık virgül).
+pub const SAYFA_APA_TR: &str = "APA Tablo";
+/// APA 7 tablosu, İngilizce (ondalık nokta).
+pub const SAYFA_APA_EN: &str = "APA Table";
 /// Sonuç dosyası biçim sürümü (Parametreler: `bicim_surumu`).
 pub const BICIM_SURUMU: u32 = 1;
 /// Bir JSON hücresinin en çok UTF-16 birimi; Excel sınırı 32.767 birimdir.
@@ -686,7 +694,196 @@ fn parametreler_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(),
     Ok(())
 }
 
-/// Sonuç çalışma kitabını üretir: `Atama`, `Denge raporu`, `Parametreler`.
+const APA_YAZI_TIPI: &str = "Times New Roman";
+const APA_PUNTO: f64 = 12.0;
+/// APA sayfalarının en küçük sütun genişlikleri (A: Değişken, B–F: değerler).
+const APA_SUTUN_GENISLIGI: [f64; 6] = [36.0, 18.0, 18.0, 18.0, 10.0, 10.0];
+/// APA sayfalarında bir sütunun en büyük genişliği.
+const APA_SUTUN_UST_SINIR: f64 = 60.0;
+/// Times New Roman 12'de karakter başına genişlik birimi (pay dahil) ve sabit kenar payı.
+const APA_KARAKTER_CARPANI: f64 = 1.2;
+const APA_KENAR_PAYI: f64 = 2.0;
+/// Girintili satır varsa A sütununa eklenen pay.
+const APA_GIRINTI_PAYI: f64 = 3.0;
+/// Times New Roman 12 için bir satırın yüksekliği (punto).
+const APA_SATIR_YUKSEKLIGI: f64 = 15.75;
+
+/// Kenarlık konumu: APA tablosunda yalnız üç yatay çizgi.
+#[derive(Clone, Copy, PartialEq)]
+enum Cizgi {
+    Yok,
+    Ust,
+    Alt,
+}
+
+fn apa_temel() -> Format {
+    Format::new()
+        .set_font_name(APA_YAZI_TIPI)
+        .set_font_size(APA_PUNTO)
+}
+
+/// Tablo gövdesi hücre biçimi: sütun 0 sola (girintiyle), diğerleri ortaya.
+fn apa_hucre_bicimi(sutun: u16, cizgi: Cizgi, girinti: bool) -> Format {
+    let mut f = apa_temel();
+    f = if sutun == 0 {
+        f.set_align(FormatAlign::Left)
+    } else {
+        f.set_align(FormatAlign::Center)
+    };
+    if girinti {
+        f = f.set_indent(1);
+    }
+    match cizgi {
+        Cizgi::Yok => f,
+        Cizgi::Ust => f.set_border_top(FormatBorder::Thin),
+        Cizgi::Alt => f.set_border_bottom(FormatBorder::Thin),
+    }
+}
+
+/// Parçanın yazı biçimini (italik, üst simge, kalın) biçime ekler.
+fn parca_bicimi(mut f: Format, p: &Parca, kalin: bool) -> Format {
+    if p.italik {
+        f = f.set_italic();
+    }
+    if p.ust_simge {
+        f = f.set_font_script(FormatScript::Superscript);
+    }
+    if kalin {
+        f = f.set_bold();
+    }
+    f
+}
+
+/// Model hücresini olduğu gibi yazar (sayılar yeniden biçimlenmez; hepsi metin hücresi).
+/// Tek parça düz metin hücresi, çok parça zengin metin olur; boş hücreye yalnız
+/// kenarlık gerekiyorsa biçimli boşluk yazılır.
+fn apa_hucresi_yaz(
+    ws: &mut Worksheet,
+    r: u32,
+    c: u16,
+    h: &Hucre,
+    bicim: &Format,
+    kalin: bool,
+    kenarlik: bool,
+) -> Result<(), CoreError> {
+    let parcalar: Vec<&Parca> = h.iter().filter(|p| !p.metin.is_empty()).collect();
+    match parcalar.as_slice() {
+        [] if kenarlik => ws.write_blank(r, c, bicim).map(|_| ()),
+        [] => Ok(()),
+        [p] => ws
+            .write_string_with_format(r, c, &p.metin, &parca_bicimi(bicim.clone(), p, kalin))
+            .map(|_| ()),
+        _ => {
+            let bicimler: Vec<Format> = parcalar
+                .iter()
+                .map(|p| parca_bicimi(apa_temel(), p, kalin))
+                .collect();
+            let dilimler: Vec<(&Format, &str)> = bicimler
+                .iter()
+                .zip(&parcalar)
+                .map(|(f, p)| (f, p.metin.as_str()))
+                .collect();
+            ws.write_rich_string_with_format(r, c, &dilimler, bicim)
+                .map(|_| ())
+        }
+    }
+    .map_err(yazilamadi)
+}
+
+fn apa_satiri_yaz(
+    ws: &mut Worksheet,
+    r: u32,
+    hucreler: &[Hucre; 6],
+    cizgi: Cizgi,
+    girinti: bool,
+) -> Result<(), CoreError> {
+    for (c, h) in (0u16..).zip(hucreler) {
+        let bicim = apa_hucre_bicimi(c, cizgi, girinti && c == 0);
+        apa_hucresi_yaz(ws, r, c, h, &bicim, false, cizgi != Cizgi::Yok)?;
+    }
+    Ok(())
+}
+
+/// Not ya da dipnot: A:F birleşik tek satır, metin kaydırmalı; satır yüksekliği metin
+/// uzunluğundan kestirilir (Excel birleşik hücrede yüksekliği kendisi ayarlamaz).
+fn apa_not_yaz(ws: &mut Worksheet, r: u32, h: &Hucre, toplam: f64) -> Result<(), CoreError> {
+    let bicim = apa_temel()
+        .set_align(FormatAlign::Left)
+        .set_align(FormatAlign::Top)
+        .set_text_wrap();
+    ws.merge_range(r, 0, r, 5, "", &bicim).map_err(yazilamadi)?;
+    apa_hucresi_yaz(ws, r, 0, h, &bicim, false, false)?;
+    let karakter = h.iter().map(|p| p.metin.chars().count()).sum::<usize>();
+    // Times New Roman 12'de bir genişlik birimine yaklaşık bir karakter sığar; pay bırakılır.
+    let satir_basina = ((toplam * 0.9) as usize).max(1);
+    let satir = karakter.div_ceil(satir_basina).max(1);
+    ws.set_row_height(r, APA_SATIR_YUKSEKLIGI * satir as f64)
+        .map_err(yazilamadi)?;
+    Ok(())
+}
+
+/// APA 7 tablosu sayfası: numara (kalın), başlık (italik), üst ve alt başlık, veri
+/// satırları, Not ve dipnotlar. Yalnız üç yatay çizgi: üst başlığın üstü, alt başlığın
+/// altı, son veri satırının altı.
+fn apa_sayfasi_yaz(
+    ws: &mut Worksheet,
+    result: &AllocationResult,
+    bicim: ApaBicimi,
+) -> Result<(), CoreError> {
+    let t = apa_tablosu(result, bicim);
+    let genislikler = apa_sutun_genislikleri(&t);
+    for (c, g) in (0u16..).zip(genislikler) {
+        ws.set_column_width(c, g).map_err(yazilamadi)?;
+    }
+    let toplam = genislikler.iter().sum::<f64>();
+    let sol = apa_temel().set_align(FormatAlign::Left);
+    apa_hucresi_yaz(ws, 0, 0, &t.numara, &sol, true, false)?;
+    apa_hucresi_yaz(ws, 1, 0, &t.baslik, &sol, false, false)?;
+    apa_satiri_yaz(ws, 2, &t.ust_baslik, Cizgi::Ust, false)?;
+    apa_satiri_yaz(ws, 3, &t.alt_baslik, Cizgi::Alt, false)?;
+    let mut r = 4u32;
+    for (i, s) in t.satirlar.iter().enumerate() {
+        let cizgi = if i + 1 == t.satirlar.len() {
+            Cizgi::Alt
+        } else {
+            Cizgi::Yok
+        };
+        apa_satiri_yaz(ws, r, &s.hucreler, cizgi, s.girinti)?;
+        r += 1;
+    }
+    apa_not_yaz(ws, r, &t.not, toplam)?;
+    for d in &t.dipnotlar {
+        r += 1;
+        apa_not_yaz(ws, r, d, toplam)?;
+    }
+    Ok(())
+}
+
+/// Sütun genişlikleri içerikten: başlık ve gövde satırlarındaki (Not ve dipnotlar
+/// birleşik olduğundan hariç) en uzun hücrenin karakter sayısı × 1,2 + 2; en az
+/// `APA_SUTUN_GENISLIGI`, en çok `APA_SUTUN_UST_SINIR`. Girintili satır varsa A'ya pay.
+fn apa_sutun_genislikleri(t: &ApaTablosu) -> [f64; 6] {
+    let mut en_uzun = [0usize; 6];
+    let satirlar = [&t.ust_baslik, &t.alt_baslik]
+        .into_iter()
+        .chain(t.satirlar.iter().map(|s| &s.hucreler));
+    for hucreler in satirlar {
+        for (m, h) in en_uzun.iter_mut().zip(hucreler) {
+            *m = (*m).max(h.iter().map(|p| p.metin.chars().count()).sum());
+        }
+    }
+    let girinti = t.satirlar.iter().any(|s| s.girinti);
+    std::array::from_fn(|c| {
+        let mut g = en_uzun[c] as f64 * APA_KARAKTER_CARPANI + APA_KENAR_PAYI;
+        if c == 0 && girinti {
+            g += APA_GIRINTI_PAYI;
+        }
+        g.max(APA_SUTUN_GENISLIGI[c]).min(APA_SUTUN_UST_SINIR)
+    })
+}
+
+/// Sonuç çalışma kitabını üretir: `Atama`, `Denge raporu`, `Parametreler`, `APA Tablo`,
+/// `APA Table`.
 /// Aynı sonuç aynı baytları verir; oluşturulma zamanı `created_at_unix_ms`'ten gelir.
 pub fn sonuc_yaz(result: &AllocationResult) -> Result<Vec<u8>, CoreError> {
     // Yazılan dosya kritiktir: serde_json NaN/∞'yi sessizce `null` yazardı. Yalnızca hesaplanan/
@@ -715,6 +912,12 @@ pub fn sonuc_yaz(result: &AllocationResult) -> Result<Vec<u8>, CoreError> {
     let ws = wb.add_worksheet();
     ws.set_name(SAYFA_PARAMETRELER).map_err(yazilamadi)?;
     parametreler_yaz(ws, result)?;
+    let ws = wb.add_worksheet();
+    ws.set_name(SAYFA_APA_TR).map_err(yazilamadi)?;
+    apa_sayfasi_yaz(ws, result, ApaBicimi::TrVirgul)?;
+    let ws = wb.add_worksheet();
+    ws.set_name(SAYFA_APA_EN).map_err(yazilamadi)?;
+    apa_sayfasi_yaz(ws, result, ApaBicimi::En)?;
 
     wb.save_to_buffer().map_err(yazilamadi)
 }

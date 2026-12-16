@@ -14,6 +14,8 @@ import {
   eksenSiniri,
   eksenEtiketleri,
   eksenEtiketMetni,
+  farkAyrintilari,
+  grafikBasligi,
   hukum,
   loveSatirlari,
   sayiBicim,
@@ -295,15 +297,18 @@ test("Love: katlama, 2 düzey, gösterge, sıralama, tabaka sonda", () => {
       ["İl", true, false, 0.9, 3],
     ],
   );
-  assert.deepEqual(g[1].satirlar, [{ etiket: "Cinsiyet · Erkek", smd: 0.08, isaret: false }]);
+  // `sira`: raporun (ve `grafik` dizisinin) satır dizini.
+  assert.deepEqual(g[1].satirlar, [{ etiket: "Cinsiyet · Erkek", smd: 0.08, isaret: false, sira: 21 }]);
   assert.deepEqual(
     g[0].satirlar.map((s) => s.etiket),
     ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9"],
   );
-  assert.deepEqual(g[0].satirlar[4], { etiket: "D5", smd: -0.13, isaret: true });
+  assert.deepEqual(g[0].satirlar[4], { etiket: "D5", smd: -0.13, isaret: true, sira: 16 });
+  assert.equal(g[0].maxSira, 16);
+  assert.equal(g[2].maxSira, 7);
   assert.deepEqual(g[3].satirlar, [
-    { etiket: "Yaş", smd: 0.01, isaret: false },
-    { etiket: "Yaş · eksik", smd: 0.02, isaret: false },
+    { etiket: "Yaş", smd: 0.01, isaret: false, sira: 23 },
+    { etiket: "Yaş · eksik", smd: 0.02, isaret: false, sira: 24 },
   ]);
   assert.deepEqual(
     g[4].satirlar.map((s) => s.etiket),
@@ -324,7 +329,7 @@ test("sayiBicim", () => {
 test("eksenSiniri: en az 0,2; aşan |SMD| 0,05 katına; negatif, null ve sonlu olmayan", () => {
   const g = (...smd: (number | null)[]) =>
     eksenSiniri([
-      { degisken: "A", tabaka: false, katli: false, duzeySayisi: 0, maxSmd: null, satirlar: smd.map((x) => ({ etiket: "A", smd: x, isaret: false })) },
+      { degisken: "A", tabaka: false, katli: false, duzeySayisi: 0, maxSmd: null, maxSira: null, satirlar: smd.map((x, sira) => ({ etiket: "A", smd: x, isaret: false, sira })) },
     ]);
   assert.equal(eksenSiniri([]), 0.2);
   assert.equal(g(0.2), 0.2);
@@ -502,14 +507,129 @@ test("eksenEtiketleri: üst kademeler 2 ve 5; aralık kuralı geniş eksende de 
   assert.deepEqual(eksenEtiketleri(0.2, 159), [-0.2, 0, 0.2]);
 });
 
-test("eksenEtiketMetni: etiket gerçek değeri gösterir (0,1'in katı değilse 2 ondalık)", () => {
+test("eksenEtiketMetni: işaretsiz mutlak değer (aynalı grafik); 0,1'in katı değilse 2 ondalık", () => {
   const metinler = (sinir: number, w: number) => eksenEtiketleri(sinir, w).map(eksenEtiketMetni);
-  assert.deepEqual(metinler(0.45, 150), ["−0,45", "0", "0,45"]);
-  assert.deepEqual(metinler(1.95, 150), ["−1,95", "0", "1,95"]);
-  // 0,35 @ 140 px: adım 0,2 yeter, uçlar etiketlenmez; yine de her etiket gerçek değerdir.
-  assert.deepEqual(metinler(0.35, 140), ["−0,2", "0", "0,2"]);
+  assert.deepEqual(metinler(0.2, 320), ["0,2", "0,1", "0", "0,1", "0,2"]);
+  // Uç etiket yedeği (−r, 0, r) de işaretsiz.
+  assert.deepEqual(metinler(0.45, 150), ["0,45", "0", "0,45"]);
+  assert.deepEqual(metinler(1.95, 150), ["1,95", "0", "1,95"]);
+  // 0,35 @ 140 px: adım 0,2 yeter, uçlar etiketlenmez.
+  assert.deepEqual(metinler(0.35, 140), ["0,2", "0", "0,2"]);
   assert.equal(eksenEtiketMetni(0.3), "0,3");
-  assert.equal(eksenEtiketMetni(-0.1), "−0,1");
+  assert.equal(eksenEtiketMetni(-0.1), "0,1");
   assert.equal(eksenEtiketMetni(2), "2,0");
   assert.equal(eksenEtiketMetni(0), "0");
+  for (const r of [0.2, 0.35, 0.75, 2.3, 4.5])
+    for (const w of [60, 140, 320, 1200])
+      for (const m of metinler(r, w)) assert.ok(!m.includes("−") && !m.includes("-"), `${r}@${w}: ${m}`);
+});
+
+const HEPSI = "Bütün bilgilerde iki grup birbirine çok yakın.";
+const KARSILASTIRMA_YOK = "Dengelenecek bilgi olmadığı için grafikte karşılaştırma yok.";
+
+test("grafikBasligi: beş metin ve öğe yazımı", () => {
+  const fark = (d: string) => durum(d, "kucuk_fark");
+  const a = (degisken: string, secenekler: string[] = [], gosterge = false) => ({ degisken, secenekler, gosterge });
+  assert.equal(grafikBasligi([durum("Yaş", "dengeli"), durum("İl", "dengeli", "etkin")], [], "iyi"), HEPSI);
+  assert.equal(
+    grafikBasligi([fark("Eğitim"), durum("Yaş", "dengeli")], [a("Eğitim", ["Lisans"])], "dikkat"),
+    "Eğitim (Lisans) dışında bütün bilgilerde iki grup birbirine çok yakın.",
+  );
+  assert.equal(
+    grafikBasligi([fark("Eğitim"), fark("Yaş")], [a("Eğitim", ["Lisans", "Doktora"]), a("Yaş")], "dikkat"),
+    "Eğitim (Lisans, Doktora) ve Yaş dışında bütün bilgilerde iki grup birbirine çok yakın.",
+  );
+  assert.equal(
+    grafikBasligi([fark("Eğitim"), fark("Yaş")], [a("Eğitim", ["A", "B", "C"]), a("Yaş", [], true)], "dikkat"),
+    "Eğitim (3 seçenek) ve Yaş (eksik) dışında bütün bilgilerde iki grup birbirine çok yakın.",
+  );
+  assert.equal(
+    grafikBasligi([fark("A"), fark("B"), fark("C"), durum("D", "dengeli")], [a("A"), a("B"), a("C")], "dikkat"),
+    "3 bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.",
+  );
+  // Kategorik seçenek ve eksik göstergesi birlikte.
+  assert.equal(
+    grafikBasligi([fark("Eğitim")], [a("Eğitim", ["Lisans"], true)], "dikkat"),
+    "Eğitim (Lisans, eksik) dışında bütün bilgilerde iki grup birbirine çok yakın.",
+  );
+  // Ölçüt yok ya da r = 0: yalnız kartın nötr hükmü karar verir.
+  assert.equal(grafikBasligi([durum("İl", "dengeli", "etkin")], [], "notr"), KARSILASTIRMA_YOK);
+  assert.equal(grafikBasligi([fark("Yaş")], [a("Yaş")], "notr"), KARSILASTIRMA_YOK);
+  assert.equal(grafikBasligi([], [], "notr"), KARSILASTIRMA_YOK);
+  // Çok uzun ve Türkçe karakterli adlar kısaltılmaz.
+  const uzun = "İleri Düzey Müdahale Öncesi Ölçüm (ığüşöç)";
+  assert.equal(
+    grafikBasligi([fark(uzun)], [a(uzun, ["Çok yüksek"])], "dikkat"),
+    `${uzun} (Çok yüksek) dışında bütün bilgilerde iki grup birbirine çok yakın.`,
+  );
+});
+
+test("farkAyrintilari: |SMD| ≥ 0,1 olan seçenekler ve gösterge; iki düzeyde yalnız grafikteki ilk düzey", () => {
+  const c = yapilandirma([
+    ["Eğitim", "categorical"],
+    ["Sigara", "categorical"],
+    ["Yaş", "numeric"],
+    ["Gelir", "numeric"],
+    ["Boy", "numeric"],
+  ]);
+  const r = rapor([
+    oranli("Eğitim", "Lise", "Duzey", 0.02),
+    oranli("Eğitim", "Lisans", "Duzey", 0.12),
+    oranli("Eğitim", "Doktora", "Duzey", -0.11),
+    oranli("Eksik: Eğitim", null, "Gosterge", 0.15),
+    oranli("Sigara", "Evet", "Duzey", -0.2),
+    oranli("Sigara", "Hayır", "Duzey", 0.2),
+    sayisal("Yaş", 0.01),
+    oranli("Eksik: Yaş", null, "Gosterge", 0.13),
+    sayisal("Gelir", -0.3),
+    oranli("Eksik: Gelir", null, "Gosterge", 0.13),
+    sayisal("Boy", 0.01),
+  ]);
+  const d = bilgiDurumlari(r, c, [], ADLAR);
+  assert.deepEqual(farkAyrintilari(r, d), [
+    { degisken: "Gelir", secenekler: [], gosterge: false },
+    { degisken: "Sigara", secenekler: ["Evet"], gosterge: false },
+    { degisken: "Eğitim", secenekler: ["Lisans", "Doktora"], gosterge: true },
+    { degisken: "Yaş", secenekler: [], gosterge: true },
+  ]);
+  assert.equal(grafikBasligi(d, farkAyrintilari(r, d), hukum(d, [], KRITER).tur), "4 bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.");
+});
+
+test("grafikBasligi ve Sonuç kartı aynı bilgi kümesine dayanır: kart 'iyi' ⇔ başlık 'Bütün bilgilerde…'", () => {
+  type Senaryo = { ad: string; sutunlar: [string, Role][]; satirlar: RaporSatiri[]; uyarilar?: Uyari[]; kriter?: KriterOzeti; sabit?: string[] };
+  const senaryolar: Senaryo[] = [
+    { ad: "dengeli", sutunlar: [["Yaş", "numeric"], ["Bölüm", "categorical"]], satirlar: [sayisal("Yaş", 0.02), oranli("Bölüm", "A", "Duzey", 0.05), oranli("Bölüm", "B", "Duzey", -0.05)] },
+    { ad: "bir sayısal fark", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", -0.12)] },
+    { ad: "gösterge farkı", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", 0.02), oranli("Eksik: Yaş", null, "Gosterge", 0.15)] },
+    { ad: "eşikte (0,1)", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", 0.1)] },
+    { ad: "eşiğin altında (0,0999)", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", -0.0999)] },
+    { ad: "tabakada büyük SMD sayılmaz", sutunlar: [["İl", "stratum"], ["Yaş", "numeric"]], satirlar: [oranli("İl", "A", "Duzey", 0.5), oranli("İl", "B", "Duzey", -0.5), sayisal("Yaş", 0.03)] },
+    { ad: "çökmüş tabaka", sutunlar: [["İl", "stratum"], ["Yaş", "numeric"]], satirlar: [oranli("İl", "A", "Duzey", 0.5), sayisal("Yaş", 0.03)], uyarilar: [{ kod: "TABAKALAMA_KAPALI" }] },
+    { ad: "herkeste aynı büyük SMD sayılmaz", sutunlar: [["Yaş", "numeric"], ["Şube", "categorical"]], satirlar: [sayisal("Yaş", 0.02), oranli("Şube", "A", "Duzey", 0.4)], sabit: ["Şube"] },
+    { ad: "iki bilgi", sutunlar: [["Yaş", "numeric"], ["Bölüm", "categorical"]], satirlar: [sayisal("Yaş", 0.2), oranli("Bölüm", "A", "Duzey", 0.11), oranli("Bölüm", "B", "Duzey", -0.11)] },
+    { ad: "üç bilgi", sutunlar: [["A", "numeric"], ["B", "numeric"], ["C", "numeric"]], satirlar: [sayisal("A", 0.2), sayisal("B", -0.2), sayisal("C", 0.15)] },
+    { ad: "ölçüt yok", sutunlar: [["İl", "stratum"]], satirlar: [oranli("İl", "A", "Duzey", 0)], uyarilar: [{ kod: "OLCUT_YOK" }] },
+    { ad: "r = 0", sutunlar: [["Şube", "categorical"]], satirlar: [oranli("Şube", "A", "Duzey", 0)], kriter: { ...KRITER, r: 0 }, sabit: ["Şube"] },
+    { ad: "SMD tanımsız", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", null)] },
+  ];
+  let iyi = 0;
+  let iyiDegil = 0;
+  for (const s of senaryolar) {
+    const c = yapilandirma(s.sutunlar);
+    const r = rapor(s.satirlar);
+    const u = s.uyarilar ?? [];
+    const d = bilgiDurumlari(r, c, u, ADLAR, new Set(s.sabit ?? []));
+    const h = hukum(d, u, s.kriter ?? KRITER);
+    const baslik = grafikBasligi(d, farkAyrintilari(r, d), h.tur);
+    assert.equal(h.tur === "iyi", baslik === HEPSI, `${s.ad}: kart ${h.tur}, başlık "${baslik}"`);
+    assert.equal(h.tur === "notr", baslik === KARSILASTIRMA_YOK, `${s.ad}: kart ${h.tur}, başlık "${baslik}"`);
+    // Farklı bilgi sayısı kartla aynı.
+    const k = d.filter((x) => x.durum === "kucuk_fark").length;
+    if (h.tur === "dikkat" && k >= 3) assert.equal(baslik, `${k} bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.`);
+    if (h.tur === "dikkat" && k < 3)
+      for (const x of d.filter((y) => y.durum === "kucuk_fark")) assert.ok(baslik.includes(x.degisken), `${s.ad}: ${x.degisken}`);
+    if (h.tur === "iyi") iyi++;
+    else iyiDegil++;
+  }
+  assert.ok(iyi >= 3 && iyiDegil >= 3);
 });

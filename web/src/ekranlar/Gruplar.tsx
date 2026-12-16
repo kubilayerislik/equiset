@@ -20,9 +20,11 @@ import { ISTEMCI_HATA_KODLARI, type WasmIstemciHatasi } from '../wasm-client';
 const SAYIM_GECIKMESI_MS = 150;
 
 const HASSASIYETLER: { deger: AcceptanceProb; ad: string; aciklama: string }[] = [
-  { deger: '0.05', ad: 'Normal', aciklama: 'Hızlı. Gruplar çoğu durumda yeterince benzer olur.' },
-  { deger: '0.01', ad: 'Sıkı', aciklama: 'Önerilen. Gruplar daha benzer olur; birkaç saniye sürebilir.' },
-  { deger: '0.001', ad: 'Çok sıkı', aciklama: 'Gruplar en benzer hâle gelir; büyük listelerde uzun sürebilir.' },
+  // Proje sahibi, 14 Aralık 2026: seçenek adı yalnızca sayısal değer (ondalık virgüllü);
+  // açıklama seçilen değere göre.
+  { deger: '0.05', ad: '0,05', aciklama: "Rastgele atamaların en dengeli %5'i kadar dengeli bir atama aranır." },
+  { deger: '0.01', ad: '0,01', aciklama: "Rastgele atamaların en dengeli %1'i kadar dengeli bir atama aranır." },
+  { deger: '0.001', ad: '0,001', aciklama: "Rastgele atamaların en dengeli %0,1'i kadar dengeli bir atama aranır." },
 ];
 
 const EKSIK_YONTEMLERI: { deger: MissingMethod; ad: string; aciklama: string }[] = [
@@ -292,7 +294,9 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
 
         <div className="mt-3 flex flex-col gap-5">
           <div>
-            <div className="mb-2 font-medium">Denge hassasiyeti</div>
+            <div data-testid="hassasiyet-basligi" className="mb-2 font-medium">
+              Denge hassasiyeti (p{'ₐ'})
+            </div>
             <Bolumlu
               etiket="Denge hassasiyeti"
               secenekler={HASSASIYETLER.map((h) => ({ deger: h.deger, icerik: h.ad }))}

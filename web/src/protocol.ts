@@ -20,7 +20,7 @@ export type Yanit =
   /** `atamaBaslat`ta `new Atayici` döndükten sonra, ilk dilimden önce. */
   | { tur: 'kurulumBitti'; id: number }
   | { tur: 'ilerleme'; id: number; cekim: number; enIyiM: number | null; kabul: boolean }
-  | { tur: 'atamaBitti'; id: number; xlsx: Uint8Array; rapor: string; uyarilar: string; kriter: string }
+  | { tur: 'atamaBitti'; id: number; xlsx: Uint8Array; rapor: string; uyarilar: string; kriter: string; apa: string; grafik: string }
   | { tur: 'iptalEdildi'; id: number }
   | { tur: 'hata'; id: number | null; kod: string; ayrinti: string }
   /** WASM tuzağı ya da biçimsiz istisna: Worker kendini kapatır; istemci WORKER_HATASI ile çöker. */

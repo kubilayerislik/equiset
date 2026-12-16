@@ -82,7 +82,7 @@ const SENARYOLAR: Senaryo[] = [
     sure: 120_000,
   },
   {
-    ad: 'tabakali-600, İl birebir eşit (Az kişili seçenekler), Sıkı',
+    ad: 'tabakali-600, İl birebir eşit (Az kişili seçenekler), hassasiyet 0,01',
     dosya: 'tabakali-600.xlsx',
     bilgiler: async (page) => {
       const il = satir(page, 'İl');
@@ -99,7 +99,7 @@ const SENARYOLAR: Senaryo[] = [
         await page.getByRole('spinbutton', { name: ad }).fill('50');
     },
     gelismis: async (page) => {
-      await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: 'Sıkı', exact: true }).click();
+      await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,01', exact: true }).click();
     },
     sonuc: async (page) => {
       await expect(page.locator('body')).toContainText(

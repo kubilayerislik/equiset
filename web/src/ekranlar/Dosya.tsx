@@ -8,6 +8,7 @@ import { yeniTohum } from '../model/tohum';
 import type { Sablon } from '../tipler/cekirdek/Sablon';
 import { AltCubuk } from '../ui/AltCubuk';
 import { HataKutusu } from '../ui/HataKutusu';
+import { OrnekKarti } from '../ui/OrnekKarti';
 import { YeniDosyaOnayi } from '../ui/YeniDosyaOnayi';
 import { ISTEMCI_HATA_KODLARI, type WasmIstemciHatasi } from '../wasm-client';
 
@@ -452,6 +453,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
           <HataKutusu tur="hata" {...hataGosterimi(hata.kod, hata.ayrinti)} />
         </div>
       )}
+      {!okunuyor && !kaynak && <OrnekKarti className="mt-5" />}
       <input
         ref={sablonGirdisi}
         data-testid="sablon-girdi"

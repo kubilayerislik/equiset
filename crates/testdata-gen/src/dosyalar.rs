@@ -1,4 +1,4 @@
-//! 13 test dosyasının tanımları ve yazıcıları.
+//! 14 test dosyasının tanımları ve yazıcıları.
 
 use std::error::Error;
 use std::path::Path;
@@ -7,9 +7,9 @@ use rand_chacha::ChaCha8Rng;
 use rand_chacha::rand_core::{Rng, SeedableRng};
 use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet};
 
-use crate::TOHUM;
+use crate::{ORNEK_ADI, ORNEK_SATIRLAR_ADI, TOHUM, ornek};
 
-type Sonuc<T = ()> = Result<T, Box<dyn Error>>;
+pub(crate) type Sonuc<T = ()> = Result<T, Box<dyn Error>>;
 type Yazici = fn(&mut Workbook, &mut ChaCha8Rng, &[&'static str]) -> Sonuc;
 
 pub struct Tanim {
@@ -164,17 +164,53 @@ pub fn tanimlar() -> Vec<Tanim> {
             ],
             tabakali_600,
         ),
+        t(
+            ORNEK_ADI,
+            ORNEK_DURUM,
+            ornek::BASLIKLAR.to_vec(),
+            ornek::yaz,
+        ),
     ]
 }
 
-pub fn yaz(t: &Tanim, sira: u64, yol: &Path) -> Sonuc {
+const ORNEK_DURUM: &str = "Dosya adımındaki örnek dosya (arayüze gömülü, \"Örnek dosyayı indir\"): 55 uydurma veri satırı; `Kimlik` K001–K055, `Yaş` sayısal (3 boş: 12., 29., 47. veri satırı), `Cinsiyet` (Kadın/Erkek), `Öğrenim` (Lise/Lisans/Yüksek lisans/Doktora; 2 boş: 20., 38. veri satırı), `İl` (5 il). Sayfa `Katılımcılar`.";
+
+/// Dosyanın sırası (1 tabanlı) `tanimlar()` içindeki konumudur; tohum `TOHUM ^ sira`.
+fn sira(ad: &str) -> u64 {
+    let i = tanimlar()
+        .iter()
+        .position(|t| t.ad == ad)
+        .expect("tanımlı dosya");
+    i as u64 + 1
+}
+
+/// Dosyanın baytları (yazım tarihi sabit; aynı tohum, aynı bayt).
+pub fn baytlar(t: &Tanim, sira: u64) -> Sonuc<Vec<u8>> {
     let mut wb = Workbook::new();
     let tarih = ExcelDateTime::from_ymd(2026, 1, 1)?.and_hms(0, 0, 0)?;
     wb.set_properties(&DocProperties::new().set_creation_datetime(&tarih));
     let mut rng = ChaCha8Rng::seed_from_u64(TOHUM ^ sira);
     (t.yazici)(&mut wb, &mut rng, &t.basliklar)?;
-    wb.save(yol)?;
+    Ok(wb.save_to_buffer()?)
+}
+
+pub fn yaz(t: &Tanim, sira: u64, yol: &Path) -> Sonuc {
+    std::fs::write(yol, baytlar(t, sira)?)?;
     Ok(())
+}
+
+pub fn ornek_dosya() -> Sonuc<Vec<u8>> {
+    let tanimlar = tanimlar();
+    let t = tanimlar
+        .iter()
+        .find(|t| t.ad == ORNEK_ADI)
+        .expect("örnek tanımlı");
+    baytlar(t, sira(ORNEK_ADI))
+}
+
+pub fn ornek_satirlar_json() -> String {
+    let mut rng = ChaCha8Rng::seed_from_u64(TOHUM ^ sira(ORNEK_ADI));
+    ornek::satirlar_json(&mut rng)
 }
 
 pub fn readme(tanimlar: &[Tanim]) -> String {
@@ -189,6 +225,9 @@ pub fn readme(tanimlar: &[Tanim]) -> String {
     for t in tanimlar {
         s.push_str(&format!("| `{}` | {} |\n", t.ad, t.durum));
     }
+    s.push_str(&format!(
+        "\nYan dosya: `{ORNEK_SATIRLAR_ADI}` — `{ORNEK_ADI}` dosyasının başlıkları ve ilk üç veri satırı; arayüz Dosya adımındaki örnek tabloyu derlemede buradan okur.\n"
+    ));
     s
 }
 

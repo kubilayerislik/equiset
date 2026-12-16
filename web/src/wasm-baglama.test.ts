@@ -54,6 +54,23 @@ test('step(0) enIyiM null, sonra sonlu sayı (WASM sınırı)', () => {
   }
 });
 
+test('finish: apa üç biçim, grafik rapor satırı sayısında (WASM sınırı)', () => {
+  initSync({ module: readFileSync(PAKET) });
+  const a = new Atayici(new Uint8Array(readFileSync(KUCUK)), YAPILANDIRMA);
+  try {
+    assert.equal(a.step(1_000_000).kabul, true);
+    const s = a.finish();
+    const apa = JSON.parse(s.apa) as Record<string, { satirlar: unknown[] }>;
+    assert.deepEqual(Object.keys(apa).sort(), ['en', 'tr_nokta', 'tr_virgul']);
+    for (const t of Object.values(apa)) assert.ok(t.satirlar.length > 0);
+    const rapor = JSON.parse(s.rapor) as { satirlar: unknown[] };
+    const grafik = JSON.parse(s.grafik) as unknown[];
+    assert.equal(grafik.length, rapor.satirlar.length);
+  } finally {
+    a.free();
+  }
+});
+
 test('SayfaAnalizi: sema analyzeSheet ile aynı, kalanKisi null yok (WASM sınırı)', () => {
   initSync({ module: readFileSync(PAKET) });
   const bayt = new Uint8Array(readFileSync(KUCUK));

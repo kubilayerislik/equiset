@@ -10,7 +10,7 @@ Formüllerde şu gösterim kullanılır: T deney grubu, C kontrol grubu, n_T ve 
 
 ## 1. Araç ne yapar, ne yapmaz
 
-**Ne yapar.** Equiset, katılımcı listesi içeren bir Excel dosyasını (xlsx, xls, xlsb ya da ods) deney ve kontrol grubuna ayırır. Ayırma tabakalı yeniden rastgeleleme ile yapılır: rastgele atamalar, önceden belirlenen bir denge ölçütünü sağlayan ilk atama bulunana kadar tekrarlanır. Sonuç üç sayfalı bir Excel dosyası olarak indirilir (Atama, Denge raporu, Parametreler). Deney bittikten sonra aynı dosyaya bir sonuç sütunu eklenerek analiz modunda randomizasyon testi yapılabilir (v1.1).
+**Ne yapar.** Equiset, katılımcı listesi içeren bir Excel dosyasını (xlsx, xls, xlsb ya da ods) deney ve kontrol grubuna ayırır. Ayırma tabakalı yeniden rastgeleleme ile yapılır: rastgele atamalar, önceden belirlenen bir denge ölçütünü sağlayan ilk atama bulunana kadar tekrarlanır. Sonuç beş sayfalı bir Excel dosyası olarak indirilir (Atama, Denge raporu, Parametreler, APA Tablo, APA Table). Deney bittikten sonra aynı dosyaya bir sonuç sütunu eklenerek analiz modunda randomizasyon testi yapılabilir (v1.1).
 
 **Verileriniz bilgisayarınızdan çıkmaz.** Equiset tek bir HTML dosyasıdır (`equiset-v<sürüm>.html`). Çift tıklanınca tarayıcıda internet olmadan açılır. Hiçbir ağ isteği yapmaz; dosyanız yalnızca tarayıcının belleğinde işlenir ve hiçbir yere gönderilmez.
 
@@ -262,7 +262,7 @@ Gerçek bir hata, atamanın içeriğine bakmadan tanımlanabilen bir sorundur: y
 
 ## 6. Sonuç dosyası ve Parametreler sayfası
 
-Her çalıştırma tek bir Excel dosyası üretir; dosyada üç sayfa vardır: **Atama**, **Denge raporu** ve **Parametreler**. Dosyayı açıp denetlemek için Excel yeterlidir; Equiset'e geri yüklemek gerekmez. Aynı girdi, aynı ayarlar, aynı başlangıç sayısı ve aynı Equiset sürümü her seferinde aynı dosyayı verir.
+Her çalıştırma tek bir Excel dosyası üretir; dosyada beş sayfa vardır: **Atama**, **Denge raporu**, **Parametreler**, **APA Tablo** ve **APA Table**. Dosyayı açıp denetlemek için Excel yeterlidir; Equiset'e geri yüklemek gerekmez. Aynı girdi, aynı ayarlar, aynı başlangıç sayısı ve aynı Equiset sürümü her seferinde aynı dosyayı verir.
 
 > **Önemli:** Sonuç dosyasını Excel'de açıp kaydetmeyin. Excel dosyayı yeniden yazar; metin olarak saklanan kritik değerleri (başlangıç sayısı, a, M, özetler) ve sayfaların biçimini değiştirebilir. Özgün dosyanın değiştirilmemiş bir kopyasını arşivleyin; incelemek ve düzenlemek için ayrı bir kopya kullanın. **Parametreler sayfası çalıştırmanın denetim kaydıdır**; arşivlenen dosyada olduğu gibi kalmalıdır.
 
@@ -324,6 +324,27 @@ Faz 1'de doldurulacak: eski bir atamayı yeniden üretmek için o atamayı üret
 
 Faz 1'de doldurulacak: her sürümle yayımlanan `equiset-v<sürüm>.html.sha256` özetiyle kendi kopyanızı doğrulama (Windows, macOS komutları); girdi dosyasının özetinin Parametreler sayfasındaki değerle karşılaştırılması.
 
+### 6.6 APA tablosu
+
+Sonuç dosyasında Parametreler sayfasından sonra iki sayfa daha bulunur: **APA Tablo** (Türkçe, ondalık virgül) ve **APA Table** (İngilizce, ondalık nokta). İkisi de APA 7 biçiminde bir denge tablosudur: yalnızca üç yatay çizgi, *M*, *SD*, *n*, *N*, *t* ve *p* simgeleri italik. Sonuç ekranındaki "Ayrıntılı denge raporu" bölümünde aynı tablo ekranda da görünür.
+
+- **Dil seçimi:** ekranda Türkçe virgül, Türkçe nokta ve English seçeneklerinden biri seçilir. Seçim yalnızca ekranı ve kopyalamayı etkiler; Excel dosyasındaki iki sayfa hep aynıdır.
+- **Tabloyu kopyala:** düğme tabloyu biçimiyle panoya alır; Word'e yapıştırınca italikler ve çizgiler korunur. Tarayıcı panoya yazmaya izin vermezse yedek yol çalışır: tablo seçilip tarayıcının kopyalama komutuyla kopyalanır; o da olmazsa tablo seçili bırakılır ve Ctrl+C / Cmd+C ile kopyalanabilir.
+- ***p* yazımı:** her zaman üç ondalık yazılır, 1'in altında baştaki sıfır yazılmaz (ör. ".049", ".735"). .001'in altı "< .001", üç ondalıkta 1'e yuvarlanan değer "1.000" yazılır (Türkçe virgüllü biçimde ",049", "< ,001", "1,000"). ".000" hiç yazılmaz; tanımsız değer "—" olur.
+- **SMD yazımı:** üç ondalık (ör. "0,049", "−0,074"); APA tablosunda, grafiğin Fark sütununda ve Sonuç ekranındaki ayrıntılı tabloda aynı metin görünür. *t*, χ², *M* ve *SD* iki ondalık, yüzdeler bir ondalık yazılır.
+- **Not satırı:** tablonun altında kısaltmaları ve testleri açıklar. "SMD > 0: {deney} grubunda daha yüksek" ifadesi SMD'nin her yerde deney eksi kontrol olarak hesaplandığını, işaretin çevrilmediğini söyler. Tabakalama etkinse bir tabaka dipnotu da eklenir: "Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir)."
+
+### 6.7 Denge grafiğini okumak
+
+Ayrıntılı denge raporundaki grafik kendi başına okunacak biçimde tasarlanmıştır.
+
+- **Başlık cümlesi:** grafiğin üstündeki cümle, Sonuç kartındaki hükümle aynıdır (ör. gruplar dengeli ya da küçük fark var).
+- **Orta çizgi ve nokta:** her satırdaki nokta SMD'yi gösterir. Nokta orta çizgiye yakınsa gruplar o değişkende benzerdir.
+- **Gölgeli şerit:** orta çizginin iki yanındaki ±0,1'lik şerit ihmal edilebilir fark bölgesidir; şeridin içindeki noktalar ihmal edilebilir fark demektir.
+- **Yön (aynalı grafik):** SMD deney eksi kontrol olduğundan pozitif değerler sola, negatif değerler sağa çizilir. Sol yarı "{deney} grubunda daha fazla", sağ yarı "{kontrol} grubunda daha fazla" anlamına gelir. Eksen etiketleri işaretsizdir.
+- **Değer sütunları:** satırın sağında Fark, deney ve kontrol değerleri APA tablosundaki sırayla yazılır.
+- **▲ işareti:** |SMD| ≥ 0,1 olan satırı gösterir. Bu işaret yalnızca bilgidir; yeniden çalıştırma gerekçesi olamaz (bkz. 5.1). ▲ işareti yuvarlanmamış değere göre konur; bu yüzden ▲'sız bir satırda fark '0,100' görünebilir.
+
 ---
 
 ## 7. Kullanım adımları
@@ -336,7 +357,11 @@ Faz 1'de doldurulacak: her sürümle yayımlanan `equiset-v<sürüm>.html.sha256
 4. **Oluşturuluyor** — Faz 1'de doldurulacak.
 5. **Sonuç** — Faz 1'de doldurulacak.
 
-Arayüzdeki adlar: p_a "Denge hassasiyeti" olarak seçilir (Normal = 0,05, Sıkı = 0,01, Çok sıkı = 0,001; Sıkı ön seçili); eksik veri yöntemi "Gruplara al" (eksiklik göstergesi, varsayılan) ya da "Gruplara alma" (eksik satırlar dışarıda kalır); tohum "Başlangıç sayısı"; tabakalama "Her seçeneği gruplara birebir eşit dağıt".
+**Dosya adımındaki örnek kart.** Dosya seçilmeden önce "Dosyanız şöyle görünmeli" başlıklı küçük bir örnek tablo görünür. Kart üç kuralı hatırlatır: ilk satırda başlıklar, her satırda bir kişi, her sütunda bir bilgi. "Örnek dosyayı indir" düğmesi aynı yapıda bir `equiset-ornek.xlsx` dosyası indirir (ağ isteği yapılmaz; dosya sayfanın içindedir). Örnek dosyadaki veriler uydurmadır; aracı denemek için kullanılabilir.
+
+Denge hassasiyeti: 0,05, 0,01 (varsayılan) ya da 0,001; bu değer çekimin kabul eşiğidir (p_a) ve tablodaki p değerleriyle karıştırılmamalıdır. Değer küçüldükçe gruplar birbirine daha çok benzer, atama daha uzun sürebilir. Ekranda başlık "Denge hassasiyeti (pₐ)" olarak yazılır; seçeneklerin altındaki açıklama seçilen değere göre değişir: 0,05 için "Rastgele atamaların en dengeli %5'i kadar dengeli bir atama aranır.", 0,01 için "%1'i", 0,001 için "%0,1'i".
+
+Arayüzdeki adlar: p_a "Denge hassasiyeti" olarak seçilir (seçenekler yalnızca sayısal değerle yazılır: 0,05, 0,01, 0,001; 0,01 ön seçili); eksik veri yöntemi "Gruplara al" (eksiklik göstergesi, varsayılan) ya da "Gruplara alma" (eksik satırlar dışarıda kalır); tohum "Başlangıç sayısı"; tabakalama "Her seçeneği gruplara birebir eşit dağıt".
 
 **Analiz modu** — Faz 1'de doldurulacak.
 

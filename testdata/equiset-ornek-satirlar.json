@@ -1,0 +1,8 @@
+{
+  "basliklar": ["Kimlik", "Yaş", "Cinsiyet", "Öğrenim", "İl"],
+  "satirlar": [
+    ["K001", "19", "Erkek", "Doktora", "Antalya"],
+    ["K002", "55", "Kadın", "Lise", "İstanbul"],
+    ["K003", "27", "Kadın", "Yüksek lisans", "Antalya"]
+  ]
+}

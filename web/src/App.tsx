@@ -12,6 +12,7 @@ import {
   indirilmemisSonucVar,
   izinliEnIleri,
   type Adim,
+  type ApaUcBicim,
   type Durum,
   type Eylem,
 } from './model/durum';
@@ -19,6 +20,7 @@ import { tarayiciGecmisiKur, type AdimGecmisi } from './model/gecmis';
 import { yeniTohum } from './model/tohum';
 import { yapilandirmaKur } from './model/yapilandirma';
 import type { BalanceReport } from './tipler/cekirdek/BalanceReport';
+import type { GrafikDegeri } from './tipler/cekirdek/GrafikDegeri';
 import type { KriterOzeti } from './tipler/cekirdek/KriterOzeti';
 import type { Uyari } from './tipler/cekirdek/Uyari';
 import { ISTEMCI_HATA_KODLARI, WasmIstemcisi, type WasmIstemciHatasi } from './wasm-client';
@@ -177,6 +179,8 @@ export function App() {
               rapor: JSON.parse(s.rapor) as BalanceReport,
               uyarilar: JSON.parse(s.uyarilar) as Uyari[],
               kriter: JSON.parse(s.kriter) as KriterOzeti,
+              apa: JSON.parse(s.apa) as ApaUcBicim,
+              grafik: JSON.parse(s.grafik) as GrafikDegeri[],
             };
           } catch (h) {
             bitmedi({ kod: 'IC_HATA', ayrinti: `Atama sonucu çözülemedi: ${String(h)}` });

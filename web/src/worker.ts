@@ -55,7 +55,16 @@ async function atamaYurut(id: number, dosya: ArrayBuffer, yapilandirma: string):
       gonder({ tur: 'iptalEdildi', id });
     } else {
       gonder(
-        { tur: 'atamaBitti', id, xlsx: sonuc.xlsx, rapor: sonuc.rapor, uyarilar: sonuc.uyarilar, kriter: sonuc.kriter },
+        {
+          tur: 'atamaBitti',
+          id,
+          xlsx: sonuc.xlsx,
+          rapor: sonuc.rapor,
+          uyarilar: sonuc.uyarilar,
+          kriter: sonuc.kriter,
+          apa: sonuc.apa,
+          grafik: sonuc.grafik,
+        },
         [sonuc.xlsx.buffer as ArrayBuffer],
       );
     }

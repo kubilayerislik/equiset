@@ -14,7 +14,7 @@
 
 - Hiçbir ağ isteği yok: görsel üreticisi mevcut fikstürü (`web/e2e/yardimci.ts` `test`) kullanır; PDF üreticisi `file:` dışındaki her isteği reddeder ve sayarsa durur. Betikler dosya indirmez.
 - Yayımlanan HTML yolu `EQUISET_HTML` ortam değişkeninden gelir (göreli ise depo köküne göre; varsayılan `web/dist-kilavuz/equiset-v0.3.0.html`); SHA-256'sı birebir `afcc95d3fa6dd3478e8805066734c069e212c6c29dfbf772e79502b4bc68dc69` olmalı, değilse üretici iki özeti de yazarak durur.
-- Veri: yalnızca `testdata/equiset-ornek.xlsx` ve ondan bellekte türetilen dört varyant (depoya xlsx eklenmez). Gerçek katılımcı verisi yok.
+- Veri: yalnızca `testdata/equiset-ornek.xlsx` ve ondan bellekte türetilen beş varyant (depoya xlsx eklenmez). Gerçek katılımcı verisi yok.
 - Görseller: Chromium, `viewport 1280×800`, `deviceScaleFactor: 2`, açık tema, `reducedMotion: 'reduce'`, `locale: 'tr-TR'`, `timezoneId: 'Europe/Istanbul'`, `page.clock.setFixedTime(new Date(2026, 11, 16, 12, 0, 0))`, Başlangıç sayısı `20261216`. Bölge görüntüsü (`locator.screenshot`), tüm sayfa değil.
 - Bütçe: görsel başına 300 KB, toplam 5 MB; aşım **uyarıdır** (çıkış kodu 0), konsola `BÜTÇE AŞIMI` satırıyla yazılır. Önce bölge daraltılır, yetmezse o görsel için ölçek 1,5.
 - Varyant görsellerinin altındaki not birebir: `Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.`
@@ -64,7 +64,7 @@
 - [ ] **Step 4:** `pnpm test:unit` PASS; `pnpm --filter @equiset/web exec tsc --noEmit` çıkış 0.
 - [ ] **Step 5:** Commit: `feat(kilavuz): etiket ve alıntı denetimi işlevleri`.
 
-### Görev 2: Örnek dosya okuyucu ve dört varyant
+### Görev 2: Örnek dosya okuyucu ve beş varyant
 
 **Files:**
 - Create: `web/kilavuz/xlsx-oku.ts`, `web/kilavuz/varyantlar.ts`
@@ -75,8 +75,9 @@
 - Produces:
   - `ilkSayfayiOku(xlsx: Buffer): Hucre[][]` — zip merkez dizini + `inflateRaw`; `xl/sharedStrings.xml`, ilk sayfa; `t="s"`, `t="inlineStr"`, `t="str"`, sayılar; boş hücre `null`; başlık satırı dahil.
   - `ORNEK_YOLU: string` (`testdata/equiset-ornek.xlsx`, mutlak).
-  - Dört varyant, her biri `{ name: string; mimeType: string; buffer: Buffer }` döner (Playwright `setInputFiles` biçimi). **Bütün değişiklikler yalnız `varyantlar.ts`'te, her biri yorumlu, sabit değerlerle:**
+  - Beş varyant, her biri `{ name: string; mimeType: string; buffer: Buffer }` döner (Playwright `setInputFiles` biçimi). **Bütün değişiklikler yalnız `varyantlar.ts`'te, her biri yorumlu, sabit değerlerle:**
     - `ondalikVaryanti()` — `equiset-ornek-ondalik.xlsx`: sona `Gelir` sütunu; satır `i` (0'dan) için metin `` `${12 + (i % 9)}.${String((i * 125) % 1000).padStart(3, '0')}` `` (hep 3 basamaklı tek ayırıcı → belirsiz).
+    - `turVaryanti()` — `equiset-ornek-tur.xlsx`: sona `Sınıf` sütunu; satır `i` (0'dan) için **sayı** (metin değil) `1 + (i % 4)` (sayıyla kodlanmış kategori; program "Sayı" önerir).
     - `digerVaryanti()` — `equiset-ornek-diger.xlsx`: `İl` sütununda veri satırı 1'i `Kars`, satır 2'yi `Artvin` yap (her biri tek kişi, %5 altı).
     - `sabitVaryanti()` — `equiset-ornek-sabit.xlsx`: sona `Şube` sütunu, her satırda `Merkez`.
     - `kimlikVaryanti()` — `equiset-ornek-kimlik.xlsx`: başa `Öğrenci No` sütunu (`1001 + i`), `Kimlik` sütunu kalır (şablonla kimlik çakışması sorusu için).
@@ -88,7 +89,7 @@
 - [ ] **Step 2:** `pnpm test:unit` → FAIL.
 - [ ] **Step 3:** İki modülü yaz.
 - [ ] **Step 4:** `pnpm test:unit` PASS; `tsc --noEmit` 0.
-- [ ] **Step 5:** Commit: `feat(kilavuz): örnek dosya okuyucu ve dört belirlenimci varyant`.
+- [ ] **Step 5:** Commit: `feat(kilavuz): örnek dosya okuyucu ve beş belirlenimci varyant`.
 
 ### Görev 3: Görsel üreticisi ve `metinler.json`
 
@@ -101,12 +102,12 @@
 - Üretilen (commit edilir): `docs/kullanim-kilavuzu/gorseller/*.png`, `docs/kullanim-kilavuzu/gorseller/metinler.json`
 
 **Interfaces:**
-- Consumes: Görev 1 `Metinler`; Görev 2 `ORNEK_YOLU` ve dört varyant; `test`, `expect` (`web/e2e/yardimci.ts`).
+- Consumes: Görev 1 `Metinler`; Görev 2 `ORNEK_YOLU` ve beş varyant; `test`, `expect` (`web/e2e/yardimci.ts`).
 - Produces:
   - `YAYIMLANAN_SHA256 = 'afcc95d3fa6dd3478e8805066734c069e212c6c29dfbf772e79502b4bc68dc69'`, `KILAVUZ_SURUMU = '0.3.0'` (`html.ts`)
   - `kilavuzHtml(ortam?: string): { url: string; sha256: string }` — yolu çözer, okur, SHA'yı denetler; uyuşmazsa `Error` iletisi beklenen ve bulunan özeti içerir; dosya yoksa yolu içeren hata.
   - `isaretKoy(page: Page, isaretler: { secici: string; numara: number }[]): Promise<void>` ve `isaretleriKaldir(page: Page): Promise<void>` — `document.createElement` + `element.style` ile mutlak konumlu daireler (zemin `--accent` değişkeninin hesaplanmış değeri, beyaz rakam, 24 px çap, `pointer-events: none`), `data-kilavuz-isaret` özniteliği; satır içi `<style>` bloğu yok.
-  - Görsel adları (dosya adları, `.png`): `dosya-ornek-karti`, `dosya-ekrani`, `dosya-yuklendi`, `bilgiler-liste`, `bilgiler-tur-degistir`, `bilgiler-esit-dagit`, `varyant-ondalik`, `varyant-diger`, `varyant-sabit`, `sablon-bandi`, `varyant-kimlik`, `gruplar-ekrani`, `gruplar-gelismis`, `sonuc-karti`, `sonuc-grafik`, `sonuc-apa`, `sonuc-teknik-ozet`. (`varyant-` öneki kılavuzdaki zorunlu notu tetikler.)
+  - Görsel adları (dosya adları, `.png`): `dosya-ornek-karti`, `dosya-ekrani`, `dosya-yuklendi`, `bilgiler-liste`, `bilgiler-esit-dagit`, `varyant-tur-once`, `varyant-tur-sonra`, `varyant-ondalik`, `varyant-diger`, `varyant-sabit`, `sablon-bandi`, `varyant-kimlik`, `gruplar-ekrani`, `gruplar-gelismis`, `sonuc-karti`, `sonuc-grafik`, `sonuc-apa`, `sonuc-teknik-ozet`. (`varyant-` öneki kılavuzdaki zorunlu notu tetikler.)
 
 - [ ] **Step 1: `html.test.ts`**
   - `doğru SHA kabul edilir`: geçici dosya içeriği `x`, beklenen SHA parametreyle verilebilir olsun: imza `kilavuzHtml(ortam?: string, beklenen = YAYIMLANAN_SHA256)`; dönen `url` `file://` ile başlar.
@@ -114,8 +115,8 @@
   - `dosya yoksa yol iletide`.
   - `göreli yol depo köküne göre çözülür`.
 - [ ] **Step 2:** FAIL → **Step 3:** `html.ts`, `isaret.ts`, yapılandırma (`testDir: './kilavuz'`, `testMatch: '**/*.gorsel.ts'`, `outputDir: './test-results/kilavuz'`, yalnız `chromium` projesi, `workers: 1`, `globalSetup` yok, Global Constraints'teki `use` değerleri, `acceptDownloads: true`) → **Step 4:** `pnpm test:unit` PASS.
-- [ ] **Step 5: `gorseller.gorsel.ts`'i yaz.** Tek bir `test` içinde, sırayla: Dosya (örnek kart; örnek dosya yüklenmiş kart) → Bilgiler (liste; "türü değiştir"; "Her seçeneği gruplara birebir eşit dağıt" — örnek dosyada `Cinsiyet` satırında işaretlenmiş hâli) → Gruplar (ana ekran; `Gelişmiş` açık, `0,01` seçili, Başlangıç sayısı `20261216`) → oluştur → Sonuç (kart ve bilgi durumları; "Ayrıntılı denge raporu" açık: grafik, APA tablosu, Teknik özet) → `Excel'i indir` ile sonuç dosyasını `test-results/kilavuz` altına kaydet → yeni sayfada şablon olarak bu sonuç dosyası + örnek dosya (`sablon-bandi`) → yeni sayfada şablon + `kimlikVaryanti()` (`kimlik-sorusu` görünür; `varyant-kimlik`) → yeni sayfalarda `ondalikVaryanti()` (`ayirici-sorusu`), `digerVaryanti()` (`diger-onerisi`), `sabitVaryanti()` (`sabit-aciklama`). Her görüntüden önce ilgili `data-testid` için `expect(...).toBeVisible()`; görüntü öncesi `isaretKoy`, sonrası `isaretleriKaldir`. Her ziyaret edilen ekran durumu için `metinler.json`'a `{ ad, metin }`: `document.body.innerText`, kapalı `<details>` geçici olarak açılarak (sonra eski hâline döner). Sonda `metinler.json` (`surum`, `html_sha256` = `kilavuzHtml().sha256`, `ekranlar`), her PNG'nin boyutu ve toplam konsola; Global Constraints'teki bütçe uyarısı. Oluşturuluyor ekranı görüntülenmez (kısa sürdüğü için belirlenimci yakalanamaz; kılavuz onu metinle anlatır).
-- [ ] **Step 6:** Önkoşul'daki dosyayla: `set -o pipefail; timeout 600 pnpm kilavuz:gorseller 2>&1 | tail -40; echo "exit=$?"` → çıkış 0, 17 PNG ve `metinler.json` yazıldı, ağ/CSP/sayfa hatası yok.
+- [ ] **Step 5: `gorseller.gorsel.ts`'i yaz.** Tek bir `test` içinde, sırayla: Dosya (örnek kart; örnek dosya yüklenmiş kart) → Bilgiler (liste; "Her seçeneği gruplara birebir eşit dağıt" — örnek dosyada `Cinsiyet` satırında işaretlenmiş hâli) → Gruplar (ana ekran; `Gelişmiş` açık, `0,01` seçili, Başlangıç sayısı `20261216`) → oluştur → Sonuç (kart ve bilgi durumları; "Ayrıntılı denge raporu" açık: grafik, APA tablosu, Teknik özet) → `Excel'i indir` ile sonuç dosyasını `test-results/kilavuz` altına kaydet → yeni sayfada şablon olarak bu sonuç dosyası + örnek dosya (`sablon-bandi`) → yeni sayfada şablon + `kimlikVaryanti()` (`kimlik-sorusu` görünür; `varyant-kimlik`) → yeni sayfalarda `turVaryanti()` (Bilgiler'de `Sınıf` satırı türü `Sayı` gösterirken `varyant-tur-once`; o satırda "türü değiştir" tıklanınca `4 seçenek` görünür, `varyant-tur-sonra`), `ondalikVaryanti()` (`ayirici-sorusu`), `digerVaryanti()` (`diger-onerisi`), `sabitVaryanti()` (`sabit-aciklama`). Her görüntüden önce ilgili `data-testid` için `expect(...).toBeVisible()`; görüntü öncesi `isaretKoy`, sonrası `isaretleriKaldir`. Her ziyaret edilen ekran durumu için `metinler.json`'a `{ ad, metin }`: `document.body.innerText`, kapalı `<details>` geçici olarak açılarak (sonra eski hâline döner). Sonda `metinler.json` (`surum`, `html_sha256` = `kilavuzHtml().sha256`, `ekranlar`), her PNG'nin boyutu ve toplam konsola; Global Constraints'teki bütçe uyarısı. Oluşturuluyor ekranı görüntülenmez (kısa sürdüğü için belirlenimci yakalanamaz; kılavuz onu metinle anlatır).
+- [ ] **Step 6:** Önkoşul'daki dosyayla: `set -o pipefail; timeout 600 pnpm kilavuz:gorseller 2>&1 | tail -40; echo "exit=$?"` → çıkış 0, 18 PNG ve `metinler.json` yazıldı, ağ/CSP/sayfa hatası yok.
 - [ ] **Step 7: Belirlenimcilik:** komutu ikinci kez çalıştır; `git status --porcelain docs/kullanim-kilavuzu/gorseller` boş (aynı makinede birebir aynı). Değilse nedeni bul ve düzelt (ör. imleç, odak halkası, animasyon).
 - [ ] **Step 8:** PNG'leri gözle aç (Read aracı); işaret numaralarını görsel başına not et (Görev 5 bu notu kullanır, raporda listele).
 - [ ] **Step 9:** Commit: `feat(kilavuz): görsel üreticisi; v0.3.0 görselleri ve metinler.json`.
@@ -157,9 +158,10 @@
   - `SHA ve sürüm kılavuzla aynı`: `kilavuzBasligiOku(md)` = `{ surum: metinler.surum, htmlSha256: metinler.html_sha256 }` ve `htmlSha256 === 'afcc95d3fa6dd3478e8805066734c069e212c6c29dfbf772e79502b4bc68dc69'`.
   - `görseller var, alt metinli ve artık görsel yok`: her `![alt](yol)` için dosya var ve `alt.trim().length >= 10`; `gorseller/*.png` kümesi = kılavuzda geçenler kümesi.
   - `varyant görsellerinin altında birebir not var`: `varyant-*.png` görselinden sonraki ilk boş olmayan satır `*Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*`.
+  - `türü değiştir Sınıf örneğiyle anlatılır`: kılavuz birebir şu cümleyi içerir: `Sınıf 1, 2, 3, 4 diye kodlanmışsa program bunu sayı sanır; bu sayılar bir miktar değil, sınıf adıdır; türü değiştirin.`
   - `ekran okuyucu etiketi kılavuzda geçmez`: `"Hangi bilgiler dengelensin?"` çıkarıldıktan sonra metinde `/dengelensin/` yok.
 - [ ] **Step 2:** FAIL (kılavuz yok).
-- [ ] **Step 3: Kılavuzu yaz** — spec §6 iskeleti (1–10), §6 "Anahtar" ve "Kapalı bir bilginin davranışı", üç kafa karışıklığı ayrı alt başlıklarda ve örnek dosyanın sütunlarıyla (`Yaş`, `Cinsiyet`, `Öğrenim`, `İl`): "Her seçeneği gruplara birebir eşit dağıt" etiketi aynen anılır, davranış "grup büyüklükleriyle orantılı; yuvarlama nedeniyle en fazla bir kişilik fark" olarak anlatılır. Dört varyant durumu metinde, iletileri `{{…}}` ile birebir alıntılanarak. Görsellerde işaretlenen öğeler metinde ① ② ③ ile, Görev 3'ün numaralarıyla. Oluşturuluyor görselsiz anlatılır. Excel'in beş sayfası (Atama, Denge raporu, Parametreler, APA Tablo, APA Table) ve sonuç dosyasının kişisel veri içerdiği, nasıl saklanacağı. Yöntem ayrıntısı yerine `docs/kilavuz.md` bölüm bağlantıları. İlk satır Global Constraints'teki yorum; ikinci satırda okura görünen "Bu kılavuz Equiset v0.3.0 (`equiset-v0.3.0.html`) içindir."
+- [ ] **Step 3: Kılavuzu yaz** — spec §6 iskeleti (1–10), §6 "Anahtar" ve "Kapalı bir bilginin davranışı", üç kafa karışıklığı ayrı alt başlıklarda ve örnek dosyanın sütunlarıyla (`Yaş`, `Cinsiyet`, `Öğrenim`, `İl`): "Her seçeneği gruplara birebir eşit dağıt" etiketi aynen anılır, davranış "grup büyüklükleriyle orantılı; yuvarlama nedeniyle en fazla bir kişilik fark" olarak anlatılır. "türü değiştir" `Sınıf` varyantıyla (`varyant-tur-once`, `varyant-tur-sonra`) ve yukarıdaki test cümlesiyle anlatılır. Diğer dört varyant durumu metinde, iletileri `{{…}}` ile birebir alıntılanarak. Görsellerde işaretlenen öğeler metinde ① ② ③ ile, Görev 3'ün numaralarıyla. Oluşturuluyor görselsiz anlatılır. Excel'in beş sayfası (Atama, Denge raporu, Parametreler, APA Tablo, APA Table) ve sonuç dosyasının kişisel veri içerdiği, nasıl saklanacağı. Yöntem ayrıntısı yerine `docs/kilavuz.md` bölüm bağlantıları. İlk satır Global Constraints'teki yorum; ikinci satırda okura görünen "Bu kılavuz Equiset v0.3.0 (`equiset-v0.3.0.html`) içindir."
 - [ ] **Step 4:** Her davranış iddiası için kaynak satırı: rapor dosyasına `| İddia | dosya:satır |` tablosu (`main` = `2c79358` satırlarıyla; hesap davranışı için çekirdeğe kadar). Kılavuza girmez.
 - [ ] **Step 5:** `docs/surum-yayimlama.md`: v0.2.0/v0.3.0'da izlenen sıra (CI yeşil → yapıtla elle denetim → birleştirme commit'i → açıklamalı etiket → etiketin R doğrulaması ve CI'ı → etiket yapıtının SHA'sı denetlenen dosyayla aynı → taslak Release → yayımlama → yayımlanan dosyanın yeniden indirilip SHA'sının denetlenmesi → birleşen dalın silinmesi) ve birebir şu madde: "Kullanım kılavuzu yeni sürümün dosyasından yeniden üretildi; metinler.json'daki SHA, Release'teki SHA ile aynı."
 - [ ] **Step 6:** README bağlantıları; `docs/v031-istekler.md` 4.2 ve 4.3.

@@ -123,7 +123,8 @@ Yayımlanacak dosyanın kendisiyle yapılır. Denetlenen dosya: `equiset-v0.3.0.
 | 5 | Excel'deki APA sayfaları: Not satırı kısa ve uzun hâlde (atanmayan kişi ve tabaka cümleleri birlikte) taşmadan görünüyor; hiçbir hücre kesilmiyor; Windows ve Mac Excel | geçti | geçti | geçti |  |
 | 6 | Denge grafiği iki temada okunuyor; solda deney, sağda kontrol; başlık cümlesi Sonuç kartıyla aynı şeyi söylüyor | geçti | geçti | geçti |  |
 | 7 | Grafiği eleştiren ekip arkadaşı yeni grafiğe bakınca grupların dengeli olup olmadığını anlıyor mu? | geçti | — | — |  |
-| 8 | Denetlenen ve yayımlanan dosyanın SHA-256'sı aynı | bekliyor | — | — | Etiket CI'ının yapıtıyla doğrulanır |
+| 8 | Denetlenen ve yayımlanan dosyanın SHA-256'sı aynı | geçti | — | — | Release'ten (https://github.com/kubilayerislik/equiset/releases/tag/v0.3.0) yeniden indirilen `equiset-v0.3.0.html`: SHA-256 `afcc95d3fa6dd3478e8805066734c069e212c6c29dfbf772e79502b4bc68dc69`; denetlenen dosyayla aynı (etiket `v0.3.0` = `fd1cfe7`, etiket CI yapıtı da aynı, 16 Aralık 2026) |
+| — | Edge'in denendiği sistem ve sürüm | — | — | *(proje sahibi yazacak: işletim sistemi ve Edge sürümü)* |  |
 
 ### Elle denetim: belirsiz düğümler (axe "incomplete")
 

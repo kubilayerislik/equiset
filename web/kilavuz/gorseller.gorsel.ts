@@ -28,7 +28,8 @@ const GORSEL_SAYISI = 18;
 /** playwright.kilavuz.config.ts'teki aygıt ölçeği (deviceScaleFactor). */
 const OLCEK = 2;
 /** turVaryanti()'nin eklediği sütun (varyantlar.ts). */
-const TUR_BASLIGI = 'Kardeş sayısı';
+const TUR_BASLIGI = 'Ön test';
+const TUR_SECENEK = '9 seçenek';
 const HUKUMLER = /^(● Gruplar dengeli|▲ Bir bilgide küçük fark var|▲ \d+ bilgide küçük fark var|● Gruplar oluşturuldu)$/;
 /** Ekran ve kart görüntülerinde kenar payı (CSS px): soldaki işaretler bu payın içine düşer. */
 const PAY = 36;
@@ -461,7 +462,7 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     await s.kapat();
   }
 
-  // --- Şablon + tür varyantı: yeni bilgi (Kardeş sayısı) "Yeni" rozeti ve "Onayla" ile -------------
+  // --- Şablon + tür varyantı: yeni bilgi (Ön test) "Yeni" rozeti ve "Onayla" ile -------------------
   {
     const s = await varyantBilgiler(context, html.url, turVaryanti(), sonucYolu);
     const bant = s.p.getByTestId('sablon-bandi');
@@ -506,19 +507,19 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     await s.kapat();
   }
 
-  // --- Tür varyantı: Kardeş sayısı (0–4), "türü değiştir"in öncesi ve sonrası ---------------------
-  // Bir miktar, ama yalnız 5 farklı değer var: v0.3.0 bunu "5 seçenek" (kategori) önerir (çekirdek:
-  // farklı değer > min(10, n/2) ise Sayı). "Önce" 5 seçenek, "türü değiştir"den sonra Sayı.
+  // --- Tür varyantı: Ön test (0–8 puan), "türü değiştir"in öncesi ve sonrası ----------------------
+  // Bir miktar, ama yalnız 9 farklı değer var: v0.3.0 bunu "9 seçenek" (kategori) önerir (çekirdek:
+  // farklı değer > min(10, n/2) ise Sayı). "Önce" 9 seçenek, "türü değiştir"den sonra Sayı.
   {
     const s = await varyantBilgiler(context, html.url, turVaryanti());
-    const kardes = satir(s.p, TUR_BASLIGI);
+    const onTest = satir(s.p, TUR_BASLIGI);
     const degistir = `${satirSecici(TUR_BASLIGI)} button:has-text("türü değiştir")`;
-    await expect(kardes).toContainText('5 seçenek');
+    await expect(onTest).toContainText(TUR_SECENEK);
     await metinKaydet(s.p, 'varyant-tur-once');
     await satirGoruntusu(s.p, 'varyant-tur-once', TUR_BASLIGI, [{ secici: degistir, numara: 1, yer: 'sag' }]);
-    await kardes.getByRole('button', { name: `${TUR_BASLIGI} türünü değiştir` }).click();
-    await expect(kardes).toContainText('Sayı');
-    await expect(kardes).not.toContainText('5 seçenek');
+    await onTest.getByRole('button', { name: `${TUR_BASLIGI} türünü değiştir` }).click();
+    await expect(onTest).toContainText('Sayı');
+    await expect(onTest).not.toContainText(TUR_SECENEK);
     await metinKaydet(s.p, 'varyant-tur-sonra');
     await satirGoruntusu(s.p, 'varyant-tur-sonra', TUR_BASLIGI, [{ secici: degistir, numara: 1, yer: 'sag' }]);
     await s.kapat();

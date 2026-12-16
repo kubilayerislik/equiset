@@ -32,12 +32,12 @@ export function ondalikVaryanti(): VaryantDosyasi {
 }
 
 /**
- * Kardeş sayısı sütunu: metin değil, 0-4 arası sayılar (satır i için i % 5); bir miktar.
- * Yalnız 5 farklı değer olduğu için (çekirdek: farklı değer > min(10, n/2) değilse ve ≤ 20 ise
- * kategori) program bunu "5 seçenek" olarak okur; kullanıcı "türü değiştir" ile "Sayı" yapar.
+ * Ön test sütunu: kısa bir testin 0-8 arası puanları (satır i için i % 9), metin değil sayı; bir
+ * miktar. Yalnız 9 farklı değer olduğu için (çekirdek: farklı değer > min(10, n/2) değilse ve
+ * ≤ 20 ise kategori) program bunu "9 seçenek" olarak okur; kullanıcı "türü değiştir" ile "Sayı" yapar.
  */
 export function turVaryanti(): VaryantDosyasi {
-  const t = sutunEkle(ornek(), 'Kardeş sayısı', (i) => i % 5);
+  const t = sutunEkle(ornek(), 'Ön test', (i) => i % 9);
   return xlsxDosyasi('equiset-ornek-tur.xlsx', t);
 }
 

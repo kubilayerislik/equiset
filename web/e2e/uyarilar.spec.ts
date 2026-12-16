@@ -76,10 +76,23 @@ const OLCUT_SON =
   'Seçtiğiniz bilgiler ya herkeste aynı ya da birebir eşit dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.';
 
 test('OLCUT_YOK: tabakasız', async ({ page }) => {
-  // Herkeste aynı sütun yalnız şablonla seçili kalabilir; dengelenecek başka bilgi yok.
+  // v0.3.1: herkeste aynı sütun şablonla da açık kalamaz (kullanılamaz, kilitli). Tek değer +
+  // boşlar olan tek bilgi "Gruplara alma" ile atananlarda herkeste aynı olur; dengelenecek
+  // başka bilgi yok.
   const s: Hucre[][] = [['Kimlik', 'Şube']];
-  for (let i = 0; i < 20; i++) s.push([kimlik(i), 'A']);
-  await sonucaGit(page, xlsxDosyasi('olcut-yok.xlsx', s), async () => {}, async () => {}, true);
+  for (let i = 0; i < 24; i++) s.push([kimlik(i), i % 3 === 0 ? null : 'A']);
+  await sonucaGit(
+    page,
+    xlsxDosyasi('olcut-yok.xlsx', s),
+    async (p) => {
+      await p.getByRole('switch', { name: 'Şube dengelensin' }).click();
+      await expect(p.getByRole('switch', { name: 'Şube dengelensin' })).toHaveAttribute('aria-checked', 'true');
+    },
+    async (p) => {
+      await p.locator('summary', { hasText: 'Gelişmiş' }).click();
+      await p.getByRole('group', { name: 'Bilgisi eksik kişiler' }).getByRole('button', { name: 'Gruplara alma' }).click();
+    },
+  );
   await raporuAc(page);
   await expect(page.getByTestId('uyari-listesi')).toContainText(
     `Dengelenecek bir bilgi kalmadığı için gruplar yalnızca rastgele oluşturuldu. ${OLCUT_SON}`,
@@ -145,15 +158,20 @@ test('BIRLESIK_HUCRE', async ({ page }) => {
   await goruntu(page, '5-birlesik-hucre');
 });
 
-test('herkeste aynı bilgi şablonla seçili kalırsa: "— Herkeste aynı", hüküm etkilenmez, Love satırı yok', async ({ page }) => {
+test('şablonun açık tuttuğu herkeste aynı bilgi: kapalı, kilitli, gözden geçirilip onaylanır; sonuçta yer almaz', async ({ page }) => {
+  // v0.3.1 (tasarım §4.2): şablon seçenek derken dosya kullanılamaz öneriyorsa sütun kullanılamaz,
+  // kapalı ve "gözden geçirin" olur. Sayım onu "yeni" diye anmaz.
   const s: Hucre[][] = [['Kimlik', 'Yaş', 'Şube']];
   for (let i = 0; i < 24; i++) s.push([kimlik(i), 18 + ((i * 7) % 40), 'A']);
   await sonucaGit(page, xlsxDosyasi('sabit-sablonlu.xlsx', s), async (p) => {
-    await expect(p.getByRole('switch', { name: 'Şube dengelensin' })).toHaveAttribute('aria-checked', 'true');
+    const sube = p.getByRole('switch', { name: 'Şube dengelensin' });
+    await expect(sube).toHaveAttribute('aria-checked', 'false');
+    await expect(sube).toBeDisabled();
+    await expect(satir(p, 'Şube').getByTestId('rozet')).toHaveText('Gözden geçirin');
+    await expect(p.getByTestId('devam-nedeni')).toHaveText('1 bilgiyi gözden geçirip onaylayın.');
     for (const b of await p.getByRole('button', { name: /^Onayla:/ }).all()) await b.click();
   }, async () => {}, true);
-  await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Şube"]')).toContainText('— Herkeste aynı');
-  await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Şube"]')).not.toContainText('Dengeli');
+  await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Şube"]')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('● Gruplar dengeli');
   await page.getByText('Ayrıntılı denge raporu').click();
   await expect(page.getByTestId('love-okunan').filter({ hasText: /^Yaş: fark / })).toHaveCount(1);

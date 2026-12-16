@@ -9,11 +9,14 @@ import {
   indirge,
   indirilmemisSonucVar,
   izinliEnIleri,
-  sabitMi,
+  cokSecenekBilgisi,
+  kilitNedeni,
   tekrarUyarisiMetni,
   type Durum,
   type Eylem,
 } from "./durum.ts";
+import { yapilandirmaKur } from "./yapilandirma.ts";
+import { COK_SECENEK_BILGISI } from "../metinler-v031.ts";
 import type { ColumnSchema } from "../tipler/cekirdek/ColumnSchema.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
@@ -122,15 +125,26 @@ test("varsayılanlar şemadan", () => {
   const d = oku();
   assert.equal(d.kimlik, 0);
   assert.deepEqual(
-    d.bilgiler.map((b) => [b.baslik, b.acik, b.rol, b.digerBirlestir, b.ayirici, b.durum, b.onaylandi]),
+    d.bilgiler.map((b) => [
+      b.baslik,
+      b.acik,
+      b.tur,
+      b.onerilenTur,
+      b.digerBirlestir,
+      b.digerKullanici,
+      b.ayirici,
+      b.durum,
+      b.onaylandi,
+    ]),
     [
-      ["Kimlik", false, "categorical", false, "otomatik", "normal", true],
-      ["Yaş", true, "numeric", false, "otomatik", "normal", true],
-      ["Cinsiyet", true, "categorical", false, "otomatik", "normal", true],
-      ["Not", false, "categorical", false, "otomatik", "normal", true],
-      ["Meslek", true, "categorical", true, "otomatik", "normal", true],
+      ["Kimlik", false, "secenek", "secenek", false, false, "otomatik", "normal", true],
+      ["Yaş", true, "sayi", "sayi", false, false, "otomatik", "normal", true],
+      ["Cinsiyet", true, "secenek", "secenek", false, false, "otomatik", "normal", true],
+      ["Not", false, "secenek", "kullanilamaz", false, false, "otomatik", "normal", true],
+      ["Meslek", true, "secenek", "secenek", true, false, "otomatik", "normal", true],
     ],
   );
+  assert.ok(d.bilgiler.every((b) => !("rol" in b)));
   assert.deepEqual(d.gruplar.adlar, ["Deney", "Kontrol"]);
   assert.equal(d.gruplar.n_t, 12);
   assert.equal(d.gruplar.n_c, 12);
@@ -177,8 +191,8 @@ test("herkeste aynı sütun kapalı başlar; bilgiAc ve Tümü onu açmaz", () =
   ]);
   let d = oku(ayni);
   assert.deepEqual(d.bilgiler.map((b) => b.acik), [false, true, false]);
-  assert.equal(sabitMi(d, 2), true);
-  assert.equal(sabitMi(d, 1), false);
+  assert.equal(kilitNedeni(d, 2), "sabit");
+  assert.equal(kilitNedeni(d, 1), null);
   d = indirge(d, { tur: "bilgiAc", index: 2 });
   assert.equal(d.bilgiler[2].acik, false);
   d = uygula(d, { tur: "tumunuAcKapa" }, { tur: "tumunuAcKapa" });
@@ -186,20 +200,220 @@ test("herkeste aynı sütun kapalı başlar; bilgiAc ve Tümü onu açmaz", () =
   assert.equal(d.bilgiler[1].acik, true);
 });
 
-test("bilgiAc/Kapa, tabaka, diğer, ayırıcı, rol", () => {
+test("bilgiAc/Kapa, tabaka, diğer, ayırıcı, tür", () => {
   let d = uygula(
     oku(),
     { tur: "bilgiKapa", index: 2 },
     { tur: "tabakaDegistir", index: 4, tabaka: true },
     { tur: "digerDegistir", index: 4, birlestir: false },
-    { tur: "rolDegistir", index: 1, rol: "categorical" },
+    { tur: "turDegistir", index: 1, yeniTur: "secenek" },
   );
   assert.equal(d.bilgiler[2].acik, false);
   assert.equal(d.bilgiler[4].tabaka, true);
   assert.equal(d.bilgiler[4].digerBirlestir, false);
-  assert.equal(d.bilgiler[1].rol, "categorical");
+  assert.equal(d.bilgiler[4].digerKullanici, true);
+  assert.equal(d.bilgiler[1].tur, "secenek");
   d = indirge(d, { tur: "bilgiAc", index: 2 });
   assert.equal(d.bilgiler[2].acik, true);
+});
+
+// --- Tür ve dengelensin (v0.3.1) ---
+
+const SIMDI = 1_700_000_000_000;
+const sutunAyari = (d: Durum, i: number) => {
+  const c = yapilandirmaKur(d, SIMDI).columns[i];
+  return [c.tur, c.dengelensin, c.esit_dagit];
+};
+
+test("kapali_bilgi_turunu_korur", () => {
+  // Sayı → kapat → aç → sayı; yapılandırmada kapalıyken de tür "sayi".
+  let d = indirge(oku(), { tur: "bilgiKapa", index: 1 });
+  assert.equal(d.bilgiler[1].tur, "sayi");
+  assert.deepEqual(sutunAyari(d, 1), ["sayi", false, false]);
+  d = indirge(d, { tur: "bilgiAc", index: 1 });
+  assert.equal(d.bilgiler[1].tur, "sayi");
+  assert.deepEqual(sutunAyari(d, 1), ["sayi", true, false]);
+  // Seçenek yapılan sayı da kapatılıp açılınca seçenek kalır.
+  d = uygula(d, { tur: "turDegistir", index: 1, yeniTur: "secenek" }, { tur: "bilgiKapa", index: 1 });
+  assert.deepEqual(sutunAyari(d, 1), ["secenek", false, false]);
+  d = indirge(d, { tur: "bilgiAc", index: 1 });
+  assert.deepEqual(sutunAyari(d, 1), ["secenek", true, false]);
+});
+
+test("kullanilamaz_onerilen_acilinca_secenek_kapatilinca_kullanilamaz", () => {
+  // Not: tarih ya da 20'den fazla farklı değer (önerilen kullanılamaz), kilitli değil.
+  let d = oku();
+  assert.equal(d.bilgiler[3].acik, false);
+  assert.deepEqual(sutunAyari(d, 3), ["kullanilamaz", false, false]);
+  d = indirge(d, { tur: "bilgiAc", index: 3 });
+  assert.equal(d.bilgiler[3].acik, true);
+  assert.equal(d.bilgiler[3].tur, "secenek");
+  assert.deepEqual(sutunAyari(d, 3), ["secenek", true, false]);
+  d = indirge(d, { tur: "tabakaDegistir", index: 3, tabaka: true });
+  assert.deepEqual(sutunAyari(d, 3), ["secenek", true, true]);
+  d = indirge(d, { tur: "bilgiKapa", index: 3 });
+  assert.deepEqual(sutunAyari(d, 3), ["kullanilamaz", false, false]);
+  // Tümü de açar ve kapatır.
+  d = indirge(d, { tur: "tumunuAcKapa" });
+  assert.deepEqual(sutunAyari(d, 3), ["secenek", true, true]);
+  d = indirge(d, { tur: "tumunuAcKapa" });
+  assert.deepEqual(sutunAyari(d, 3), ["kullanilamaz", false, false]);
+});
+
+const KILITLI = sema(
+  [
+    sutun(0, "Kimlik", { kimlik_adayi: true }),
+    sutun(1, "Yaş", { tur: "sayi" }),
+    sutun(2, "Boş", { tur: "kullanilamaz", distinct: 0, missing: 25 }),
+    sutun(3, "Şube", { tur: "kullanilamaz", distinct: 1 }),
+    // Tek dolu seçenek + boş hücreler: herkeste aynı sayılmaz, açılabilir.
+    sutun(4, "Gönüllü", { tur: "kullanilamaz", distinct: 1, missing: 5 }),
+  ],
+  25,
+);
+
+test("bos_ve_sabit_sutun_kilitli", () => {
+  let d = oku(KILITLI);
+  assert.deepEqual(
+    d.bilgiler.map((b) => kilitNedeni(d, b.index)),
+    [null, null, "bos", "sabit", null],
+  );
+  assert.deepEqual(d.bilgiler.map((b) => b.acik), [false, true, false, false, false]);
+  d = uygula(d, { tur: "bilgiAc", index: 2 }, { tur: "bilgiAc", index: 3 });
+  assert.deepEqual(d.bilgiler.map((b) => b.acik), [false, true, false, false, false]);
+  d = uygula(d, { tur: "tumunuAcKapa" });
+  assert.deepEqual(d.bilgiler.map((b) => b.acik), [false, true, false, false, true]);
+  d = uygula(d, { tur: "tumunuAcKapa" }, { tur: "tumunuAcKapa" });
+  assert.deepEqual(d.bilgiler.map((b) => b.acik), [false, true, false, false, true]);
+  // Kilitli sütunlar yapılandırmada kullanılamaz, kapalı.
+  assert.deepEqual(sutunAyari(d, 2), ["kullanilamaz", false, false]);
+  assert.deepEqual(sutunAyari(d, 3), ["kullanilamaz", false, false]);
+});
+
+test("kapali_secenek_varsayilan_birlestirme_yok", () => {
+  // Meslek: dosyanın "Diğer" önerisi açılışta seçili, ama kullanıcının seçimi değil.
+  let d = oku();
+  const merges = (x: Durum) => yapilandirmaKur(x, SIMDI).columns[4].merges;
+  assert.deepEqual(merges(d), [{ from: ["Pilot", "Avukat"], to: "Diğer" }]);
+  d = indirge(d, { tur: "bilgiKapa", index: 4 });
+  assert.equal(d.bilgiler[4].digerBirlestir, true);
+  assert.equal(d.bilgiler[4].digerKullanici, false);
+  assert.deepEqual(sutunAyari(d, 4), ["secenek", false, false]);
+  assert.deepEqual(merges(d), []);
+  // Yeniden açılınca öneri yine uygulanır.
+  d = indirge(d, { tur: "bilgiAc", index: 4 });
+  assert.deepEqual(merges(d), [{ from: ["Pilot", "Avukat"], to: "Diğer" }]);
+});
+
+test("kapali_secenek_kullanici_secimi_korunur", () => {
+  const merges = (x: Durum) => yapilandirmaKur(x, SIMDI).columns[4].merges;
+  // Kullanıcı açıkken "Ayrı tut" deyip yeniden "Birleştir" seçti: kendi seçimi, kapalıyken de yazılır.
+  let d = uygula(
+    oku(),
+    { tur: "digerDegistir", index: 4, birlestir: false },
+    { tur: "digerDegistir", index: 4, birlestir: true },
+    { tur: "bilgiKapa", index: 4 },
+  );
+  assert.equal(d.bilgiler[4].digerKullanici, true);
+  assert.deepEqual(merges(d), [{ from: ["Pilot", "Avukat"], to: "Diğer" }]);
+  // "Ayrı tut" seçimi de korunur.
+  d = uygula(oku(), { tur: "digerDegistir", index: 4, birlestir: false }, { tur: "bilgiKapa", index: 4 });
+  assert.deepEqual(merges(d), []);
+});
+
+test("sablondan_gelen_birlestirme_kapali_sutunda_korunur", () => {
+  const s = sema([
+    sutun(0, "Kimlik", { kimlik_adayi: true }),
+    sutun(1, "Meslek", {
+      levels: [["Öğretmen", 20], ["Pilot", 3], ["Avukat", 2]],
+      rare_merge: { from: ["Pilot", "Avukat"], to: "Diğer" },
+    }),
+  ]);
+  const birlesme = [{ from: ["Pilot", "Avukat"], to: "Serbest" }];
+  const e = eslesme({
+    sutunlar: [
+      { index: 0, baslik: "Kimlik", durum: "eslesen", ...alan("secenek", false), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      { index: 1, baslik: "Meslek", durum: "eslesen", ...alan("secenek", false), birlestirmeler: birlesme, ondalik_ayirici: "otomatik" },
+    ],
+  });
+  const d = indirge(oku(s), { tur: "sablonYuklendi", ad: "s.json", metin: "{}", eslesme: e });
+  assert.equal(d.bilgiler[1].acik, false);
+  assert.equal(d.bilgiler[1].digerKullanici, true);
+  const c = yapilandirmaKur(d, SIMDI).columns[1];
+  assert.deepEqual([c.tur, c.dengelensin, c.merges], ["secenek", false, birlesme]);
+});
+
+test("kimlik_dengelenmez_esit_dagitilmaz", () => {
+  // Açık, eşit dağıtılan bir seçenek kimlik yapılır: yapılandırmada kapalı ve eşit dağıtılmaz.
+  const d = uygula(
+    oku(),
+    { tur: "tabakaDegistir", index: 2, tabaka: true },
+    { tur: "kimlikSec", index: 2 },
+  );
+  const c = yapilandirmaKur(d, SIMDI);
+  assert.equal(c.kimlik_sutunu, 2);
+  assert.deepEqual(sutunAyari(d, 2), ["secenek", false, false]);
+  // Eski kimlik kapalı bilgi olarak türünü taşır.
+  assert.deepEqual(sutunAyari(d, 0), ["secenek", false, false]);
+  // Kimlik sütunu Bilgiler'den açılamaz.
+  const d2 = indirge(d, { tur: "bilgiAc", index: 2 });
+  assert.deepEqual(sutunAyari(d2, 2), ["secenek", false, false]);
+});
+
+test("çok seçenek bilgi satırı: kullanılamaz önerilen sütun açıkken, birleştirmelerden sonraki sayıyla", () => {
+  const s = sema([
+    sutun(0, "Kimlik", { kimlik_adayi: true }),
+    sutun(1, "Meslek", { tur: "kullanilamaz", distinct: 40 }),
+    sutun(2, "Şube", { tur: "kullanilamaz", distinct: 1 }),
+    sutun(3, "Cinsiyet"),
+    sutun(4, "Gönüllü", { tur: "kullanilamaz", distinct: 1, missing: 5 }),
+  ]);
+  let d = oku(s);
+  assert.equal(cokSecenekBilgisi(d, d.bilgiler[1]), null);
+  d = indirge(d, { tur: "bilgiAc", index: 1 });
+  assert.equal(cokSecenekBilgisi(d, d.bilgiler[1]), COK_SECENEK_BILGISI("Meslek", 40));
+  assert.equal(
+    COK_SECENEK_BILGISI("Meslek", 40),
+    "“Meslek” 40 farklı seçenek içeriyor. Bu kadar çok seçenek, öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirmeyi düşünün.",
+  );
+  // Önerisi seçenek olan sütunda ve tek değerli (boşlu) sütunda yok.
+  d = indirge(d, { tur: "bilgiAc", index: 4 });
+  assert.equal(cokSecenekBilgisi(d, d.bilgiler[3]), null);
+  assert.equal(cokSecenekBilgisi(d, d.bilgiler[4]), null);
+  // Şablondan gelen birleştirme sayıyı düşürür (40 − 3 + 1).
+  const e = eslesme({
+    sutunlar: s.columns.map((c) => ({
+      index: c.index,
+      baslik: c.header,
+      durum: "eslesen" as const,
+      ...alan(c.index === 1 ? "secenek" : c.tur, c.index === 1),
+      birlestirmeler: c.index === 1 ? [{ from: ["A", "B", "C"], to: "Diğer" }] : [],
+      ondalik_ayirici: "otomatik" as const,
+    })),
+  });
+  const d2 = indirge(oku(s), { tur: "sablonYuklendi", ad: "s.json", metin: "{}", eslesme: e });
+  assert.equal(cokSecenekBilgisi(d2, d2.bilgiler[1]), COK_SECENEK_BILGISI("Meslek", 38));
+});
+
+test("kapalı sayı sütununda ondalık belirsizliği ya da çelişkisi Devam'ı kilitlemez", () => {
+  let d = uygula(oku(ONDALIKLI), { tur: "bilgiKapa", index: 1 }, { tur: "bilgiKapa", index: 2 });
+  assert.equal(devamNedeni(d, 2), "En az bir bilgi seçin.");
+  d = uygula(d, { tur: "bilgiKapa", index: 0 }, { tur: "kimlikSec", index: null });
+  // Kimlik yok; kapalı sütunlarda ayırıcı seçilebilir ve yapılandırmaya yazılır.
+  d = uygula(
+    d,
+    { tur: "ayiriciSec", index: 1, ayirici: "virgul" },
+    { tur: "ayiriciSec", index: 2, ayirici: "nokta" },
+  );
+  const c = yapilandirmaKur(d, SIMDI).columns;
+  assert.deepEqual(
+    c.map((s) => [s.tur, s.dengelensin, s.ondalik_ayirici]),
+    [
+      ["secenek", false, "otomatik"],
+      ["sayi", false, "virgul"],
+      ["sayi", false, "nokta"],
+    ],
+  );
 });
 
 // --- Tekrar uyarısı ---
@@ -326,7 +540,7 @@ test("Adım 2: çelişkili açık sütun; kapatınca geçer", () => {
 test("Adım 2: belirsiz sütun kategorik açıksa engellemez", () => {
   const d = uygula(
     oku(ONDALIKLI),
-    { tur: "rolDegistir", index: 1, rol: "categorical" },
+    { tur: "turDegistir", index: 1, yeniTur: "secenek" },
     { tur: "bilgiKapa", index: 2 },
   );
   assert.equal(devamNedeni(d, 2), null);
@@ -373,12 +587,23 @@ test("şablon varsayılanları: durum, onay, ön değerler", () => {
   const d = sablonla(eslesme());
   assert.equal(d.kimlik, 0);
   assert.deepEqual(
-    d.bilgiler.map((b) => [b.baslik, b.durum, b.onaylandi, b.acik, b.rol]),
+    d.bilgiler.map((b) => [b.baslik, b.durum, b.onaylandi, b.acik, b.tur, b.tabaka]),
     [
-      ["Kimlik", "normal", true, false, "categorical"],
-      ["Yaş", "gozden_gecir", false, true, "numeric"],
-      ["Bölüm", "yeni", false, true, "categorical"],
-      ["Öğrenci No", "gozden_gecir", false, false, "categorical"],
+      ["Kimlik", "normal", true, false, "secenek", false],
+      ["Yaş", "gozden_gecir", false, true, "sayi", false],
+      ["Bölüm", "yeni", false, true, "secenek", false],
+      ["Öğrenci No", "gozden_gecir", false, false, "secenek", false],
+    ],
+  );
+  const c = yapilandirmaKur(d, SIMDI);
+  assert.equal(c.kimlik_sutunu, 0);
+  assert.deepEqual(
+    c.columns.map((s) => [s.tur, s.dengelensin, s.esit_dagit]),
+    [
+      ["secenek", false, false],
+      ["sayi", true, false],
+      ["secenek", true, false],
+      ["secenek", false, false],
     ],
   );
   assert.equal(d.gelismis.p_a, "0.05");
@@ -393,10 +618,34 @@ test("şablon varsayılanları: durum, onay, ön değerler", () => {
 
 test("Adım 2: onaylanmamış yeni/gözden geçir sütun", () => {
   let d = sablonla(eslesme());
-  assert.equal(devamNedeni(d, 2), "Yeni 3 bilgiyi onaylayın.");
-  d = uygula(d, { tur: "yeniOnayla", index: 1 }, { tur: "yeniOnayla", index: 2 });
+  // Gözden geçirilecek sütun varken sayım "yeni" demez (şablon bandının sözüyle).
+  assert.equal(devamNedeni(d, 2), "3 bilgiyi gözden geçirip onaylayın.");
+  d = uygula(d, { tur: "yeniOnayla", index: 1 }, { tur: "yeniOnayla", index: 3 });
   assert.equal(devamNedeni(d, 2), "Yeni 1 bilgiyi onaylayın.");
-  d = indirge(d, { tur: "yeniOnayla", index: 3 });
+  d = indirge(d, { tur: "yeniOnayla", index: 2 });
+  assert.equal(devamNedeni(d, 2), null);
+});
+
+test("şablon: dosyanın kullanılamaz önerdiği, gözden geçir işaretli kapalı sütun yeni sayılmaz", () => {
+  // Şablonda açık seçenek; dosyada herkeste aynı → çekirdek kullanılamaz + kapalı + gözden geçir.
+  const s = sema([
+    sutun(0, "Kimlik", { kimlik_adayi: true }),
+    sutun(1, "Yaş", { tur: "sayi" }),
+    sutun(2, "Şube", { tur: "kullanilamaz", distinct: 1 }),
+  ]);
+  const e = eslesme({
+    sutunlar: [
+      { index: 0, baslik: "Kimlik", durum: "eslesen", ...alan("secenek", false), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      { index: 1, baslik: "Yaş", durum: "eslesen", ...alan("sayi", true), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      { index: 2, baslik: "Şube", durum: "gozden_gecir", ...alan("kullanilamaz", false), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+    ],
+  });
+  let d = indirge(oku(s), { tur: "sablonYuklendi", ad: "s.json", metin: "{}", eslesme: e });
+  assert.equal(d.bilgiler[2].acik, false);
+  assert.equal(kilitNedeni(d, 2), "sabit");
+  assert.equal(devamNedeni(d, 2), "1 bilgiyi gözden geçirip onaylayın.");
+  assert.deepEqual(sutunAyari(d, 2), ["kullanilamaz", false, false]);
+  d = indirge(d, { tur: "yeniOnayla", index: 2 });
   assert.equal(devamNedeni(d, 2), null);
 });
 
@@ -451,11 +700,6 @@ test("kimlik çakışması geri çekilmediyse (şablonun kimliği dosyada yok) s
 test("Adım 2: açık bilgi yok", () => {
   const d = uygula(oku(), { tur: "tumunuAcKapa" }, { tur: "tumunuAcKapa" });
   assert.equal(devamNedeni(d, 2), "En az bir bilgi seçin.");
-});
-
-test("Adım 2: birden çok kimlik", () => {
-  const d = indirge(oku(), { tur: "rolDegistir", index: 2, rol: "id" });
-  assert.equal(devamNedeni(d, 2), "Yalnızca bir kişi tanıtan sütun seçin.");
 });
 
 test("Adım 2: kimlik yoksa engellemez", () => {
@@ -596,7 +840,7 @@ test("izinliEnIleri: Bilgiler'de engel varsa 2 (onay, kimlik sorusu, ayırıcı)
 
 test("devamNedeni(3): Bilgiler engeli önce gelir", () => {
   const d = uygula(sablonla(eslesme()), kalan(25));
-  assert.equal(devamNedeni(d, 3), "Yeni 3 bilgiyi onaylayın.");
+  assert.equal(devamNedeni(d, 3), "3 bilgiyi gözden geçirip onaylayın.");
   const s = uygula(onayli(sablonla(CAKISMALI)), kalan(25));
   assert.equal(devamNedeni(s, 3), "Kişileri tanıtan sütunu seçin.");
   // Kimlik değişince canlı sayım yenilenir.

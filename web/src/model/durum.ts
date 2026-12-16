@@ -11,13 +11,14 @@ import type { KalanKisi } from "../tipler/cekirdek/KalanKisi.ts";
 import type { KriterOzeti } from "../tipler/cekirdek/KriterOzeti.ts";
 import type { MissingMethod } from "../tipler/cekirdek/MissingMethod.ts";
 import type { OndalikAyirici } from "../tipler/cekirdek/OndalikAyirici.ts";
-import type { Role } from "../tipler/cekirdek/Role.ts";
 import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
+import type { Tur } from "../tipler/cekirdek/Tur.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
+import { COK_SECENEK_BILGISI } from "../metinler-v031.ts";
 import { tohumDenetle } from "./tohum.ts";
 import { sabitSutunlar } from "./sonuc.ts";
-import { kalanIstegi, sablondanUygula } from "./yapilandirma.ts";
+import { birlestirmeler, kalanIstegi, sablondanUygula, sutunTuru } from "./yapilandirma.ts";
 
 export type Adim = 1 | 2 | 3 | 4 | 5;
 
@@ -25,19 +26,30 @@ export type Adim = 1 | 2 | 3 | 4 | 5;
 export const TEKRAR_UYARISI =
   "Bu dosya için bu oturumda daha önce de gruplar oluşturdunuz. Her çalışma için tek bir sonuç kullanın; beğenileni seçmek sonuçları yanıltabilir.";
 
+/** Bilgiler ekranında seçilebilen tür ("türü değiştir"). */
+export type SecilenTur = Exclude<Tur, "kullanilamaz">;
+
 /**
- * Bir sütunun ayarı (sayfanın her sütunu için bir kayıt, sayfa sırasıyla).
- * `rol`, bilgi açıkken kullanılacak roldür; yapılandırmadaki rol: kimlik sütunu → `id`,
- * `acik=false` → `unused`, kategorik ve `tabaka` → `stratum`, aksi hâlde `rol`.
+ * Bir sütunun ayarı (sayfanın her sütunu için bir kayıt, sayfa sırasıyla). Yapılandırmaya
+ * eşlemesi `yapilandirma.ts`'tedir: `acik` → `dengelensin` (kimlik hariç), `tabaka` →
+ * `esit_dagit` (açık seçenekte), tür → `sutunTuru`.
  */
 export type BilgiAyari = {
   index: number;
   baslik: string;
   acik: boolean;
-  rol: Role;
+  /** Bilginin türü; kapatılınca korunur. Önerisi kullanılamaz olan sütunda `secenek` başlar. */
+  tur: SecilenTur;
+  /** Dosyanın önerdiği tür (şemadan); `kullanilamaz` ise sütun kapalıyken kullanılamaz yazılır. */
+  onerilenTur: Tur;
   tabaka: boolean;
   ayirici: OndalikAyirici;
   digerBirlestir: boolean;
+  /**
+   * "Diğer" birleştirmesi kullanıcının seçimi mi: kullanıcı "Diğer" denetimine dokunduysa ya da
+   * birleştirme şablondan geldiyse. Kapalı sütunda yalnızca bu durumda birleştirme yazılır.
+   */
+  digerKullanici: boolean;
   durum: "normal" | "yeni" | "gozden_gecir";
   onaylandi: boolean;
 };
@@ -118,7 +130,7 @@ export type Eylem =
   | { tur: "bilgiAc"; index: number }
   | { tur: "bilgiKapa"; index: number }
   | { tur: "tumunuAcKapa" }
-  | { tur: "rolDegistir"; index: number; rol: Role }
+  | { tur: "turDegistir"; index: number; yeniTur: SecilenTur }
   | { tur: "tabakaDegistir"; index: number; tabaka: boolean }
   | { tur: "ayiriciSec"; index: number; ayirici: OndalikAyirici }
   | { tur: "digerDegistir"; index: number; birlestir: boolean }
@@ -186,30 +198,23 @@ export function baslangicDurumu(tohum: string): Durum {
   };
 }
 
-/** Bilgi açılınca kullanılacak rol: kimlik ya da kullanılmayan önerilmiş sütun kategorik açılır. */
-function acikRolu(rol: Role): Role {
-  if (rol === "id" || rol === "unused" || rol === "stratum") return "categorical";
-  return rol;
-}
-
-/** Önerinin v0.3.0 rol karşılığı (arayüz bu görevde eski rol modeliyle çalışır). */
-function onerilenRol(c: ColumnSchema): Role {
-  if (c.kimlik_adayi) return "id";
-  if (c.tur === "sayi") return "numeric";
-  if (c.tur === "secenek") return "categorical";
-  return "unused";
+/** Açılınca kullanılacak tür: önerisi kullanılamaz olan sütun seçenek olarak açılır (§7.1). */
+function secilenTur(t: Tur): SecilenTur {
+  return t === "kullanilamaz" ? "secenek" : t;
 }
 
 function semadanBilgi(c: ColumnSchema): BilgiAyari {
-  const oneri = onerilenRol(c);
   return {
     index: c.index,
     baslik: c.header,
-    acik: oneri !== "unused" && oneri !== "id",
-    rol: acikRolu(oneri),
+    acik: c.tur !== "kullanilamaz" && !c.kimlik_adayi,
+    tur: secilenTur(c.tur),
+    onerilenTur: c.tur,
     tabaka: false,
     ayirici: "otomatik",
+    // Dosyanın önerisi açılışta seçili; kullanıcının seçimi sayılmaz.
     digerBirlestir: c.rare_merge !== null,
+    digerKullanici: false,
     durum: "normal",
     onaylandi: true,
   };
@@ -221,34 +226,33 @@ function semadanKur(d: Durum, sema: SheetSchema): Durum {
   return { ...d, bilgiler: sema.columns.map(semadanBilgi), kimlik, kimlikSorusu: null };
 }
 
-/** Eşleşen sütunun v0.3.0 rol karşılığı (arayüz bu görevde eski rol modeliyle çalışır). */
-function eslesmeRolu(s: EslesenSutun, kimlik: number | null): Role {
-  if (s.index === kimlik) return "id";
-  if (!s.dengelensin) return "unused";
-  if (s.esit_dagit) return "stratum";
-  if (s.tur === "sayi") return "numeric";
-  if (s.tur === "secenek") return "categorical";
-  return "unused";
+/**
+ * Eşleşen sütunun ayarı. Eşleşme doğrulama kurallarına uyar (çekirdek); yine de kimlik sütunu
+ * açılmaz. Şablondan gelen birleştirme kayıtlı bir seçimdir (kapalı sütunda da korunur).
+ */
+function eslesmedenBilgi(c: ColumnSchema, s: EslesenSutun, kimlik: number | null): BilgiAyari {
+  const durum = s.durum === "eslesen" ? "normal" : s.durum;
+  const birlesik = s.birlestirmeler.length > 0;
+  return {
+    index: c.index,
+    baslik: c.header,
+    acik: s.dengelensin && s.tur !== "kullanilamaz" && s.index !== kimlik,
+    tur: secilenTur(s.tur),
+    onerilenTur: c.tur,
+    tabaka: s.esit_dagit,
+    ayirici: s.ondalik_ayirici,
+    digerBirlestir: birlesik,
+    digerKullanici: birlesik,
+    durum,
+    onaylandi: durum === "normal",
+  };
 }
 
 /** Şablon eşleşmesinden bilgiler, kimlik, kimlik sorusu ve Gruplar ön değerleri. */
 function eslesmedenKur(d: Durum, sema: SheetSchema, e: SablonEslesmesi): Durum {
   const bilgiler = sema.columns.map((c): BilgiAyari => {
     const s = e.sutunlar.find((x) => x.index === c.index);
-    if (!s) return semadanBilgi(c);
-    const rol = eslesmeRolu(s, e.kimlik_sutunu);
-    const durum = s.durum === "eslesen" ? "normal" : s.durum;
-    return {
-      index: c.index,
-      baslik: c.header,
-      acik: rol !== "unused" && rol !== "id",
-      rol: rol === "id" || rol === "unused" ? acikRolu(onerilenRol(c)) : acikRolu(rol),
-      tabaka: rol === "stratum",
-      ayirici: s.ondalik_ayirici,
-      digerBirlestir: s.birlestirmeler.length > 0,
-      durum,
-      onaylandi: durum === "normal",
-    };
+    return s ? eslesmedenBilgi(c, s, e.kimlik_sutunu) : semadanBilgi(c);
   });
   let kimlik = e.kimlik_sutunu;
   let kimlikSorusu: KimlikSorusu | null = null;
@@ -286,19 +290,43 @@ function bilgiGuncelle(d: Durum, index: number, f: (b: BilgiAyari) => BilgiAyari
   return { ...d, bilgiler: d.bilgiler.map((b) => (b.index === index ? f(b) : b)) };
 }
 
-const ac = (b: BilgiAyari): BilgiAyari => ({ ...b, acik: true, rol: acikRolu(b.rol) });
+const ac = (b: BilgiAyari): BilgiAyari => ({ ...b, acik: true });
 const kapa = (b: BilgiAyari): BilgiAyari => ({ ...b, acik: false });
 
-/** Kimlik sütunu bilgi olarak açılamaz (iki rol taşımasın). */
+/** Kimlik sütunu bilgi olarak açılamaz (iki rol taşımasın); kilitli sütun da açılamaz. */
 function bilgiAcilabilir(d: Durum, index: number): boolean {
-  return index !== d.kimlik && !sabitMi(d, index);
+  return index !== d.kimlik && kilitNedeni(d, index) === null;
 }
 
-/** Herkeste aynı değer olan sütun (şema bayrağı): dengelemeye katılamaz, açılamaz. */
-export function sabitMi(d: Durum, index: number): boolean {
+/**
+ * Sütun Bilgiler'de kilitli mi, neden: hiç değeri olmayan sütun (`bos`) ya da herkeste aynı
+ * değer olan, boş hücresi de olmayan sütun (`sabit`). Kilitli sütun açılamaz ve kapalıyken
+ * kullanılamaz yazılır (önerisi kullanılamaz). Tek dolu seçenek + boş hücreler kilitli değildir.
+ */
+export function kilitNedeni(d: Durum, index: number): "bos" | "sabit" | null {
   const sema = d.dosya?.sema;
   const c = sema?.columns.find((x) => x.index === index);
-  return c !== undefined && sabitSutunlar(sema).has(c.header);
+  if (!sema || !c) return null;
+  if (c.missing >= sema.n_rows) return "bos";
+  return sabitSutunlar(sema).has(c.header) ? "sabit" : null;
+}
+
+/** Açık sütunun birleştirmelerden sonra kalan seçenek sayısı (her birleştirme tek seçenek olur). */
+function kalanSecenek(d: Durum, b: BilgiAyari, distinct: number): number {
+  return birlestirmeler(d, b).reduce((n, m) => n - (m.from.length - 1), distinct);
+}
+
+/**
+ * Önerisi kullanılamaz olan (tarih ya da 20'den fazla farklı değerli) ve kilitli olmayan sütun
+ * açıkken satırın altındaki bilgi (§7.1); yoksa `null`. Tek dolu seçenek + boş hücre olan sütun
+ * (önerisi kullanılamaz, d = 1) "çok seçenek" değildir, bilgi gösterilmez.
+ */
+export function cokSecenekBilgisi(d: Durum, b: BilgiAyari): string | null {
+  if (!b.acik || b.index === d.kimlik || b.onerilenTur !== "kullanilamaz" || b.tur !== "secenek") return null;
+  if (kilitNedeni(d, b.index) !== null) return null;
+  const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
+  if (!c || c.distinct <= 1) return null;
+  return COK_SECENEK_BILGISI(b.baslik, kalanSecenek(d, b, c.distinct));
 }
 
 function cekirdekIndirge(d: Durum, e: Eylem): Durum {
@@ -344,18 +372,14 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
         ),
       };
     }
-    case "rolDegistir":
-      return bilgiGuncelle(d, e.index, (b) => {
-        if (e.rol === "unused") return kapa(b);
-        if (e.rol === "stratum") return { ...b, rol: "categorical", tabaka: true };
-        return { ...b, rol: e.rol };
-      });
+    case "turDegistir":
+      return bilgiGuncelle(d, e.index, (b) => ({ ...b, tur: e.yeniTur }));
     case "tabakaDegistir":
       return bilgiGuncelle(d, e.index, (b) => ({ ...b, tabaka: e.tabaka }));
     case "ayiriciSec":
       return bilgiGuncelle(d, e.index, (b) => ({ ...b, ayirici: e.ayirici }));
     case "digerDegistir":
-      return bilgiGuncelle(d, e.index, (b) => ({ ...b, digerBirlestir: e.birlestir }));
+      return bilgiGuncelle(d, e.index, (b) => ({ ...b, digerBirlestir: e.birlestir, digerKullanici: true }));
     case "yeniOnayla":
       return bilgiGuncelle(d, e.index, (b) => ({ ...b, onaylandi: true }));
     case "kimlikSec": {
@@ -472,7 +496,16 @@ function celiskiliMi(c: ColumnSchema | undefined): boolean {
 
 /** Açık ve sayısal okunan bilgi (ondalık ayırıcı yalnız sayısal sütunda hata verir). */
 function sayisalAcik(d: Durum, b: BilgiAyari): boolean {
-  return b.acik && b.index !== d.kimlik && b.rol === "numeric";
+  return b.acik && b.index !== d.kimlik && b.tur === "sayi";
+}
+
+/**
+ * Ondalık denetimi (ayırıcı sorusu ya da çelişki) gösterilecek sütun: yapılandırmada türü sayı
+ * olan, kimlik olmayan sütun. Açıksa Devam'ı kilitler; kapalıysa kilitlemez (cevaplanmazsa
+ * sütun APA tablosuna girmez, §7.1).
+ */
+export function ondalikDenetimi(d: Durum, b: BilgiAyari): boolean {
+  return b.index !== d.kimlik && sutunTuru(b) === "sayi";
 }
 
 function bilgilerNedeni(d: Durum): string | null {
@@ -486,13 +519,17 @@ function bilgilerNedeni(d: Durum): string | null {
       return `${b.baslik} sütunundaki sayılar okunamıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.`;
   const soru = d.kimlikSorusu;
   const soruda = (i: number) => soru !== null && (i === soru.sablondakiIndex || i === soru.yeniIndex);
-  const onaysiz = d.bilgiler.filter((b) => !b.onaylandi && !soruda(b.index)).length;
-  if (onaysiz > 0) return `Yeni ${onaysiz} bilgiyi onaylayın.`;
+  const onaysizlar = d.bilgiler.filter((b) => !b.onaylandi && !soruda(b.index));
+  if (onaysizlar.length > 0) {
+    // Gözden geçirilecek (yeni olmayan) sütun varsa sayım "yeni" demez; şablon bandının sözü.
+    const gozden = onaysizlar.some((b) => b.durum === "gozden_gecir");
+    return gozden
+      ? `${onaysizlar.length} bilgiyi gözden geçirip onaylayın.`
+      : `Yeni ${onaysizlar.length} bilgiyi onaylayın.`;
+  }
   if (soru) return "Kişileri tanıtan sütunu seçin.";
   const aciklar = d.bilgiler.filter((b) => b.acik && b.index !== d.kimlik);
   if (aciklar.length === 0) return "En az bir bilgi seçin.";
-  const kimlikSayisi = (d.kimlik !== null ? 1 : 0) + aciklar.filter((b) => b.rol === "id").length;
-  if (kimlikSayisi > 1) return "Yalnızca bir kişi tanıtan sütun seçin.";
   return null;
 }
 

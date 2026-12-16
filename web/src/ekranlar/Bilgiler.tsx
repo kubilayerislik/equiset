@@ -2,8 +2,23 @@
 // tür, tabaka, ondalık ayırıcı sorusu, "Diğer" birleştirmesi, şablon eşleştirmesi ve kimlik sorusu.
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import type { EkranOzellikleri } from '../App';
-import { SABIT_SUTUN_ACIKLAMASI, hataGosterimi, uyariMetni, veListesi } from '../hatalar';
-import { devamNedeni, sabitMi, type BilgiAyari, type Durum, type Eylem } from '../model/durum';
+import {
+  BOS_SUTUN_ACIKLAMASI,
+  SABIT_SUTUN_ACIKLAMASI,
+  hataGosterimi,
+  kapaliCeliskiMetni,
+  uyariMetni,
+  veListesi,
+} from '../hatalar';
+import {
+  cokSecenekBilgisi,
+  devamNedeni,
+  kilitNedeni,
+  ondalikDenetimi,
+  type BilgiAyari,
+  type Durum,
+  type Eylem,
+} from '../model/durum';
 import { baslikSoruEki, ondalikSorusu, sayiOkunusu } from '../model/sayi-okunusu';
 import { sayiOlmayanUyarisi } from '../model/sayi-olmayan';
 import { digerBirlestirmeleri } from '../model/yapilandirma';
@@ -101,6 +116,38 @@ function AyiriciSorusu({ b, ornek, gonder }: { b: BilgiAyari; ornek: string | un
   );
 }
 
+/**
+ * Kapalı sayı sütununda ondalık ayırıcı çelişkisi: uyarı ve ayırıcı seçimi. Devam'ı kilitlemez;
+ * seçilirse sütun APA tablosuna girer, seçime uymayan sayılar boş sayılır (tasarım §7.1).
+ */
+function KapaliCeliski({ b, gonder }: { b: BilgiAyari; gonder: Gonder }) {
+  const secenekler: Secenek[] = [
+    { ayirici: 'nokta', metin: 'Nokta' },
+    { ayirici: 'virgul', metin: 'Virgül' },
+  ];
+  return (
+    <div data-testid="kapali-celiski" className="rounded-[14px] bg-warning-bg px-4 py-3.5 text-[15px] text-warning">
+      <p className="m-0">{kapaliCeliskiMetni(b.baslik)}</p>
+      <code data-testid="hata-kodu" className="mt-1 block select-text font-mono text-xs">
+        ONDALIK_AYIRICI_CELISKI
+      </code>
+      <div role="group" aria-label={`${b.baslik} ondalık ayırıcı`} className="mt-2.5 flex flex-wrap gap-2">
+        {secenekler.map((s) => (
+          <button
+            key={s.ayirici}
+            type="button"
+            aria-pressed={b.ayirici === s.ayirici}
+            className={secenekSinifi(b.ayirici === s.ayirici)}
+            onClick={() => gonder({ tur: 'ayiriciSec', index: b.index, ayirici: s.ayirici })}
+          >
+            {s.metin}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function DigerOnerisi({ durum, b, gonder }: { durum: Durum; b: BilgiAyari; gonder: Gonder }) {
   const birlestirmeler = digerBirlestirmeleri(durum, b.index);
   if (birlestirmeler.length === 0) return null;
@@ -139,28 +186,36 @@ function BilgiSatiri({
   /** Onay düğmesi kalkınca odak satırın anahtarına taşınır. */
   onOnayla: (index: number) => void;
 }) {
-  const kategorik = b.rol === 'categorical';
-  const sabit = sabitMi(durum, b.index);
+  const kategorik = b.tur === 'secenek';
+  const kilit = kilitNedeni(durum, b.index);
   // Kimlik sorusundaki iki sütun soruyla onaylanır; o sürede ayrıca onay istenmez.
   const soru = durum.kimlikSorusu;
   const onayBekliyor = !b.onaylandi && !(soru && (b.index === soru.sablondakiIndex || b.index === soru.yeniIndex));
-  const sayisalAcik = b.acik && b.rol === 'numeric';
+  // Ondalık denetimi sayı türündeki her sütunda (kapalıda da: APA tablosuna girer); yalnız
+  // açıkken Devam'ı kilitler.
+  const denetim = ondalikDenetimi(durum, b);
   const ondalik = sutun?.ondalik;
   const belirsiz = typeof ondalik === 'object' && 'Belirsiz' in ondalik ? ondalik.Belirsiz : null;
   const celiski = typeof ondalik === 'object' && 'Celiski' in ondalik ? ondalik.Celiski : null;
   const tur = kategorik ? `${sutun?.distinct ?? 0} seçenek` : 'Sayı';
   const diger = digerBirlestirmeleri(durum, b.index).length > 0;
-  // "Diğer" önerisi varken aynı seçenekleri anan nadir düzey uyarısı yinelenmez.
-  // Sayı olmayan değer uyarısı sütunun şimdiki rolüne göre sütun verisinden kurulur; şemadaki
-  // kopyası (yalnız önerilen rol sayısalsa gelir) yinelenmesin diye burada elenir.
+  const cokSecenek = cokSecenekBilgisi(durum, b);
+  // "Diğer" önerisi varken aynı seçenekleri anan nadir düzey uyarısı yinelenmez; çok seçenek
+  // bilgisi görünürken aynı sütunun çok düzeyli uyarısı da yinelenmez.
+  // Sayı olmayan değer uyarısı sütunun şimdiki türüne göre sütun verisinden kurulur; şemadaki
+  // kopyası (yalnız önerilen tür sayıysa gelir) yinelenmesin diye burada elenir.
   const sayiOlmayan = sayiOlmayanUyarisi(sutun, b);
   const gosterilenUyarilar = uyarilar.filter(
-    (u) => !(diger && u.kod === 'NADIR_DUZEY') && u.kod !== 'SAYI_OLMAYAN_DEGER',
+    (u) =>
+      !(diger && u.kod === 'NADIR_DUZEY') &&
+      !(cokSecenek && u.kod === 'COK_DUZEYLI') &&
+      u.kod !== 'SAYI_OLMAYAN_DEGER',
   );
 
   const altlar = [
-    sayisalAcik && belirsiz && <AyiriciSorusu key="ayirici" b={b} ornek={belirsiz.ornekler[0]} gonder={gonder} />,
-    sayisalAcik && celiski && (
+    denetim && belirsiz && <AyiriciSorusu key="ayirici" b={b} ornek={belirsiz.ornekler[0]} gonder={gonder} />,
+    denetim && !b.acik && celiski && <KapaliCeliski key="celiski" b={b} gonder={gonder} />,
+    denetim && b.acik && celiski && (
       <HataKutusu
         key="celiski"
         tur="hata"
@@ -171,6 +226,11 @@ function BilgiSatiri({
       />
     ),
     b.acik && kategorik && <DigerOnerisi key="diger" durum={durum} b={b} gonder={gonder} />,
+    cokSecenek && (
+      <p key="cok-secenek" data-testid="cok-secenek-bilgisi" className={`m-0 ${BILGI_KUTUSU}`}>
+        {cokSecenek}
+      </p>
+    ),
     sayiOlmayan && (
       <p key="sayi-olmayan" data-testid="sutun-uyarisi" className={`m-0 ${BILGI_KUTUSU}`}>
         {uyariMetni(sayiOlmayan.uyari, undefined, sayiOlmayan.ayrinti)}
@@ -202,7 +262,7 @@ function BilgiSatiri({
             type="button"
             aria-label={`${b.baslik} türünü değiştir`}
             className={`${BAG} text-sm`}
-            onClick={() => gonder({ tur: 'rolDegistir', index: b.index, rol: kategorik ? 'numeric' : 'categorical' })}
+            onClick={() => gonder({ tur: 'turDegistir', index: b.index, yeniTur: kategorik ? 'sayi' : 'secenek' })}
           >
             türü değiştir
           </button>
@@ -232,12 +292,16 @@ function BilgiSatiri({
           Onayla
         </button>
       )}
-      {sabit && <span id={`sabit-${b.index}`} data-testid="sabit-aciklama" className="text-sm text-ink-2">{SABIT_SUTUN_ACIKLAMASI}</span>}
+      {kilit && (
+        <span id={`sabit-${b.index}`} data-testid="sabit-aciklama" className="text-sm text-ink-2">
+          {kilit === 'bos' ? BOS_SUTUN_ACIKLAMASI : SABIT_SUTUN_ACIKLAMASI}
+        </span>
+      )}
       <Anahtar
         acik={b.acik}
         etiket={`${b.baslik} dengelensin`}
-        disabled={sabit && !b.acik}
-        aciklamaKimligi={sabit ? `sabit-${b.index}` : undefined}
+        disabled={kilit !== null && !b.acik}
+        aciklamaKimligi={kilit ? `sabit-${b.index}` : undefined}
         onDegis={(acik) => gonder({ tur: acik ? 'bilgiAc' : 'bilgiKapa', index: b.index })}
       />
       {altlar.length > 0 && <div className="flex basis-full flex-col gap-2">{altlar}</div>}
@@ -437,8 +501,8 @@ function KimlikSatiri({
 export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
   const sema = durum.dosya?.sema;
   const liste = durum.bilgiler.filter((b) => b.index !== durum.kimlik);
-  // Herkeste aynı sütunlar "Tümü"ne sayılmaz (açılamazlar).
-  const adaylar = liste.filter((b) => !sabitMi(durum, b.index));
+  // Kilitli (boş ya da herkeste aynı) sütunlar "Tümü"ne sayılmaz (açılamazlar).
+  const adaylar = liste.filter((b) => kilitNedeni(durum, b.index) === null);
   const acikSayisi = adaylar.filter((b) => b.acik).length;
   const hepsiAcik = adaylar.length > 0 && acikSayisi === adaylar.length;
   const tumuMetni = hepsiAcik

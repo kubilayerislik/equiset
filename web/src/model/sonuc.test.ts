@@ -4,7 +4,8 @@ import type { AllocationConfig } from "../tipler/cekirdek/AllocationConfig.ts";
 import type { BalanceReport } from "../tipler/cekirdek/BalanceReport.ts";
 import type { KriterOzeti } from "../tipler/cekirdek/KriterOzeti.ts";
 import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
-import type { Role } from "../tipler/cekirdek/Role.ts";
+/** Testlerin sütun kısaltması (v0.3.0 rol adları; çekirdekte artık serileştirilmiyor). */
+type Role = "id" | "unused" | "numeric" | "categorical" | "stratum";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import {
   bilgiDurumlari,

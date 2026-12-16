@@ -44,6 +44,16 @@ export function bilinmiyorDosyasi() {
   return xlsxDosyasi('bilinmiyor.xlsx', satirlar);
 }
 
+/**
+ * `Not`: hiç değer yok (şema `BOS_SUTUN`); `Gönüllü`: tek dolu seçenek ve boş hücreler (herkeste
+ * aynı sayılmaz, açılabilir).
+ */
+export function bosSutunluDosya() {
+  const satirlar: Hucre[][] = [['Kimlik', 'Yaş', 'Not', 'Gönüllü']];
+  for (let i = 0; i < 24; i++) satirlar.push([kimlik(i), 18 + ((i * 7) % 40), null, i % 3 === 0 ? null : 'Evet']);
+  return xlsxDosyasi('bos-sutunlu.xlsx', satirlar);
+}
+
 /** `Şube`: herkeste aynı değer (şema `SABIT_SUTUN`); v0.1.0 şablonu bu sütunu açık tutar. */
 export function sabitSutunluDosya() {
   const satirlar: Hucre[][] = [['Kimlik', 'Yaş', 'Şube']];

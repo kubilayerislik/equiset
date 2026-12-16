@@ -13,7 +13,6 @@ import { fileURLToPath } from 'node:url';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect, htmlYolu } from './yardimci';
 import type { AllocationConfig } from '../src/tipler/cekirdek/AllocationConfig.ts';
-import type { Role } from '../src/tipler/cekirdek/Role.ts';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const KOK = path.resolve(buDizin, '..', '..');
@@ -28,7 +27,12 @@ const sha256 = (yol: string) => createHash('sha256').update(readFileSync(yol)).d
 const satir = (page: Page, baslik: string) => page.locator(`[data-testid="bilgi-satiri"][data-baslik="${baslik}"]`);
 
 type Sutun = AllocationConfig['columns'][number];
-/** Rol kısaltması: kimlik ve kapalı bilgi kullanılamaz + kapalı; tabaka seçenek + eşit dağıt. */
+/** Sütun kısaltması (v0.3.0 rol adları; çekirdekte artık serileştirilmiyor). */
+type Role = 'id' | 'unused' | 'numeric' | 'categorical' | 'stratum';
+/**
+ * Rol kısaltması: kimlik ve kapalı bilgi kullanılamaz + kapalı (buradaki fikstürlerde kimlik ve
+ * kapalı sütunların önerisi kullanılamaz); tabaka seçenek + eşit dağıt.
+ */
 const ALANLAR: Record<Role, Pick<Sutun, 'tur' | 'dengelensin' | 'esit_dagit'>> = {
   id: { tur: 'kullanilamaz', dengelensin: false, esit_dagit: false },
   unused: { tur: 'kullanilamaz', dengelensin: false, esit_dagit: false },

@@ -4,7 +4,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { test, expect, htmlYolu } from './yardimci';
-import { belirsizDosya, bilinmiyorDosyasi, kimlikDosyasi, sabitSutunluDosya } from './fikstur/bilgiler.ts';
+import {
+  belirsizDosya,
+  bilinmiyorDosyasi,
+  bosSutunluDosya,
+  kimlikDosyasi,
+  sabitSutunluDosya,
+} from './fikstur/bilgiler.ts';
+import { COK_SECENEK_BILGISI } from '../src/metinler-v031.ts';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
@@ -82,6 +89,8 @@ test('belirsiz ayırıcı: soru ve okunuş düğmeleri; seçim sonrası çelişk
   await anahtar(page, 'Puan').click();
   await expect(anahtar(page, 'Puan')).toHaveAttribute('aria-checked', 'false');
   await expect(satir(page, 'Puan').getByTestId('hata-kutusu')).toHaveCount(0);
+  // Kapalı sayı sütununda çelişki kilitlemez; uyarı ve ayırıcı seçimi kalır (APA tablosu için).
+  await expect(satir(page, 'Puan').getByTestId('kapali-celiski')).toBeVisible();
   await expect(devam).toBeEnabled();
 
   // Türü değiştir: sayısal ↔ kategorik; kategorikte çelişki engel değildir.
@@ -230,7 +239,8 @@ test('şablonun kimliği dosyada yoksa yeni kimlik sütunu üst satırda onaylan
   await expect(page.getByTestId('sablon-bandi')).toHaveText(
     'Önceki ayarlar uygulandı. 1 bilgiyi gözden geçirip onaylayın. “Kimlik”, “Öğrenim düzeyi”, “İl” ve “Şube” bu dosyada yok, atlandı.',
   );
-  await expect(page.getByTestId('devam-nedeni')).toHaveText('Yeni 1 bilgiyi onaylayın.');
+  // Gözden geçirilecek sütun "yeni" diye sayılmaz (bandın sözüyle).
+  await expect(page.getByTestId('devam-nedeni')).toHaveText('1 bilgiyi gözden geçirip onaylayın.');
   await ust.getByRole('button', { name: 'Onayla: Öğrenci No' }).click();
   await expect(ust.getByRole('button', { name: /^Onayla/ })).toHaveCount(0);
   await expect(page.getByTestId('devam')).toBeEnabled();
@@ -380,4 +390,79 @@ test('herkeste aynı sütun: anahtar kapalı ve pasif, açıklama yazılı; Tüm
   await tumu(page).click();
   await expect(sabit).toHaveAttribute('aria-checked', 'false');
   await expect(anahtar(page, 'Yaş')).toHaveAttribute('aria-checked', 'true');
+});
+
+test('boş sütun kilitli; tek dolu seçenek + boş hücreli sütun açılabilir', async ({ page }) => {
+  await bilgilereGec(page, bosSutunluDosya());
+  const bos = anahtar(page, 'Not');
+  await expect(bos).toHaveAttribute('aria-checked', 'false');
+  await expect(bos).toBeDisabled();
+  await expect(satir(page, 'Not').getByTestId('sabit-aciklama')).toHaveText('Hiç değer yok; dengelemeye katılamaz.');
+  const gonullu = anahtar(page, 'Gönüllü');
+  await expect(gonullu).toHaveAttribute('aria-checked', 'false');
+  await expect(gonullu).toBeEnabled();
+  await gonullu.click();
+  await expect(gonullu).toHaveAttribute('aria-checked', 'true');
+  // Tek seçenekli sütun "çok seçenek" bilgisi almaz.
+  await expect(satir(page, 'Gönüllü').getByTestId('cok-secenek-bilgisi')).toHaveCount(0);
+  await expect(page.getByTestId('tumu-durumu')).toHaveText('Tümü açık');
+});
+
+test('tarih ve 20\'den fazla seçenekli sütun: açılınca seçenek sayısı bilgisi görünür, kapatılınca kaybolur', async ({ page }) => {
+  await bilgilereGec(page, testdata('eksik-veri.xlsx'));
+  const tarih = satir(page, 'Kayıt tarihi');
+  const bilgi = tarih.getByTestId('cok-secenek-bilgisi');
+  await expect(anahtar(page, 'Kayıt tarihi')).toHaveAttribute('aria-checked', 'false');
+  await expect(bilgi).toHaveCount(0);
+  await anahtar(page, 'Kayıt tarihi').click();
+  await expect(anahtar(page, 'Kayıt tarihi')).toHaveAttribute('aria-checked', 'true');
+  await expect(tarih).toContainText('40 seçenek');
+  await expect(bilgi).toHaveText(COK_SECENEK_BILGISI('Kayıt tarihi', 40));
+  await expect(page.getByTestId('devam')).toBeEnabled();
+  await anahtar(page, 'Kayıt tarihi').click();
+  await expect(bilgi).toHaveCount(0);
+
+  // Çok düzeyli uyarısı kapalıyken görünür; açıkken yerini bilgi satırı alır, yinelenmez.
+  await page.goto('about:blank');
+  await bilgilereGec(page, testdata('cok-duzeyli.xlsx'));
+  const meslek = satir(page, 'Meslek');
+  const uyari = '“Meslek” sütununda 40 farklı seçenek var.';
+  await expect(meslek).toContainText(uyari);
+  await expect(meslek.getByTestId('cok-secenek-bilgisi')).toHaveCount(0);
+  await anahtar(page, 'Meslek').click();
+  await expect(meslek.getByTestId('cok-secenek-bilgisi')).toHaveText(COK_SECENEK_BILGISI('Meslek', 40));
+  await expect(meslek).not.toContainText(uyari);
+  await anahtar(page, 'Meslek').click();
+  await expect(meslek.getByTestId('cok-secenek-bilgisi')).toHaveCount(0);
+  await expect(meslek).toContainText(uyari);
+});
+
+test('kapalı sayı sütununda ondalık sorusu cevaplanabilir; Devam etkin kalır', async ({ page }) => {
+  await bilgilereGec(page, belirsizDosya());
+  const devam = page.getByTestId('devam');
+  await anahtar(page, 'Puan').click();
+  await anahtar(page, 'Maaş').click();
+  await expect(anahtar(page, 'Maaş')).toHaveAttribute('aria-checked', 'false');
+  await expect(devam).toBeEnabled();
+  // Belirsizlik: aynı soru kapalı sütunda da; cevap Devam'ı etkilemez.
+  const soru = satir(page, 'Maaş').getByTestId('ayirici-sorusu');
+  await expect(soru).toContainText('Maaş sütununda 12.500 yazıyor. Bu 12 bin 500 mü, yoksa 12,5 mi?');
+  const ondalik = soru.getByRole('button', { name: '12,5' });
+  await ondalik.click();
+  await expect(ondalik).toHaveAttribute('aria-pressed', 'true');
+  await expect(devam).toBeEnabled();
+  // Çelişki: uyarı (hata değil) ve ayırıcı seçimi.
+  const celiski = satir(page, 'Puan').getByTestId('kapali-celiski');
+  await expect(celiski.locator('p')).toHaveText(
+    '“Puan” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor. Bu bilgi dengelenmiyor; APA tablosunda yer alması için ondalık ayırıcıyı seçin. Seçime uymayan sayılar boş sayılır.',
+  );
+  await expect(celiski).toHaveClass(/bg-warning-bg/);
+  const virgul = celiski.getByRole('button', { name: 'Virgül' });
+  await expect(virgul).toHaveAttribute('aria-pressed', 'false');
+  await virgul.click();
+  await expect(virgul).toHaveAttribute('aria-pressed', 'true');
+  await expect(celiski.getByRole('button', { name: 'Nokta' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(devam).toBeEnabled();
+  await devam.click();
+  await expect(page).toHaveURL(/#adim-3$/);
 });

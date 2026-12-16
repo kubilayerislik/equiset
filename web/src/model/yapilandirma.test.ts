@@ -90,7 +90,8 @@ test("yapilandirmaKur: çekirdek kabul eder (new Atayici) ve atama ilerler", () 
       ["kullanilamaz", false, false],
       ["sayi", true, false],
       ["secenek", true, false],
-      ["kullanilamaz", false, false],
+      // Kapalı bilgi türünü korur (APA tablosuna girer).
+      ["secenek", false, false],
       ["secenek", true, false],
       ["secenek", true, true],
     ],
@@ -166,6 +167,78 @@ test("merges: öneri ya da şablondaki birleştirmeler; Ayrı tut → boş", () 
   assert.equal(c.p_a, "0.001");
   assert.equal(c.missing, "exclude_rows");
   assert.deepEqual(c.group_labels, ["A", "B"]);
+});
+
+/** Atayıcı kurulumu `AllocationConfig::dogrula`'yı çalıştırır; ihlal GECERSIZ_YAPILANDIRMA atar. */
+function cekirdekDogrular(bayt: Uint8Array, d: Durum, ad: string) {
+  const c = yapilandirmaKur(d, SIMDI);
+  let a: Atayici | undefined;
+  try {
+    a = new Atayici(bayt, JSON.stringify(c));
+  } catch (e) {
+    const kod = (e as { kod?: string }).kod;
+    assert.notEqual(kod, "GECERSIZ_YAPILANDIRMA", `${ad}: ${JSON.stringify(e)}`);
+  } finally {
+    a?.free();
+  }
+}
+
+test("yapilandirma_dogrulama_kurallarina_uyar", () => {
+  initSync({ module: readFileSync(PAKET) });
+  // eksik-veri: kimlik, sayılar, seçenekler ve önerisi kullanılamaz olan bir tarih sütunu.
+  const bayt = new Uint8Array(readFileSync(new URL("../../../testdata/eksik-veri.xlsx", import.meta.url)));
+  const sema = JSON.parse(analyzeSheet(bayt, "Sheet1", 1)) as SheetSchema;
+  assert.ok(sema.columns.some((c) => c.tur === "kullanilamaz" && !c.kimlik_adayi));
+  const d = indirge(baslangicDurumu("42"), {
+    tur: "dosyaOkundu",
+    dosya: {
+      ad: "eksik-veri.xlsx",
+      baytlar: bayt.buffer as ArrayBuffer,
+      sayfa: "Sheet1",
+      baslikSatiri: 1,
+      sema,
+      girdiOzeti: girdiOzeti(bayt),
+    },
+  });
+  const n = d.bilgiler.length;
+  // Her sütunda her eylem dizisi: aç, kapat, tür değiştir, eşit dağıt, kimlik yap; birlikte ve
+  // ayrı ayrı. Her durumun yapılandırması çekirdek doğrulamasından geçmeli.
+  const diziler = (i: number): Eylem[][] => [
+    [{ tur: "bilgiAc", index: i }],
+    [{ tur: "bilgiKapa", index: i }],
+    [{ tur: "bilgiAc", index: i }, { tur: "tabakaDegistir", index: i, tabaka: true }],
+    [
+      { tur: "bilgiAc", index: i },
+      { tur: "tabakaDegistir", index: i, tabaka: true },
+      { tur: "turDegistir", index: i, yeniTur: "sayi" },
+    ],
+    [
+      { tur: "bilgiAc", index: i },
+      { tur: "tabakaDegistir", index: i, tabaka: true },
+      { tur: "bilgiKapa", index: i },
+    ],
+    [{ tur: "turDegistir", index: i, yeniTur: "secenek" }, { tur: "bilgiAc", index: i }],
+    [
+      { tur: "bilgiAc", index: i },
+      { tur: "tabakaDegistir", index: i, tabaka: true },
+      { tur: "kimlikSec", index: i },
+    ],
+    [{ tur: "kimlikSec", index: null }, { tur: "bilgiAc", index: i }, { tur: "tabakaDegistir", index: i, tabaka: true }],
+  ];
+  let sayi = 0;
+  for (let i = 0; i < n; i++)
+    for (const [k, dizi] of diziler(i).entries()) {
+      cekirdekDogrular(bayt, uygula(d, ...dizi), `sütun ${i}, dizi ${k}`);
+      // Hepsi açık ve eşit dağıtılan bir durumun üstüne de.
+      const hepsi = uygula(
+        d,
+        { tur: "tumunuAcKapa" },
+        ...d.bilgiler.map((b): Eylem => ({ tur: "tabakaDegistir", index: b.index, tabaka: true })),
+      );
+      cekirdekDogrular(bayt, uygula(hepsi, ...dizi), `hepsi açık; sütun ${i}, dizi ${k}`);
+      sayi += 2;
+    }
+  assert.ok(sayi >= 8 * n * 2);
 });
 
 test("ondalık ayırıcı seçimi yapılandırmaya geçer", () => {

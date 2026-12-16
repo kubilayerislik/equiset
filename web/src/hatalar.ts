@@ -182,6 +182,16 @@ export function tabakalamaKapaliMetni(bilgiler: string[] = []): string {
 /** Bilgiler ekranında herkeste aynı değer olan sütunun anahtarının yanındaki metin. */
 export const SABIT_SUTUN_ACIKLAMASI = "Herkeste aynı değer var; dengelemeye katılamaz.";
 
+/** Bilgiler ekranında hiç değeri olmayan sütunun anahtarının yanındaki metin. */
+export const BOS_SUTUN_ACIKLAMASI = "Hiç değer yok; dengelemeye katılamaz.";
+
+/**
+ * Bilgiler ekranında kapalı (dengelenmeyen) sayı sütununda ondalık ayırıcı çelişkisi: Devam'ı
+ * kilitlemez; ayırıcı seçilirse sütun APA tablosuna girer (tasarım §7.1).
+ */
+export const kapaliCeliskiMetni = (sutun: string) =>
+  `“${sutun}” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor. Bu bilgi dengelenmiyor; APA tablosunda yer alması için ondalık ayırıcıyı seçin. Seçime uymayan sayılar boş sayılır.`;
+
 /** Sonuç ekranında herkeste aynı değer olan bilginin durum etiketi (seçili kalmışsa). */
 export const HERKESTE_AYNI_ETIKETI = "— Herkeste aynı";
 

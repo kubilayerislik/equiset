@@ -50,3 +50,24 @@ Anahtarın görünür bir etiketi yok; "{başlık} dengelensin" yalnızca ekran 
   - "Bilgisi eksik kişiler: Gruplara alma" yönteminde, kapalı bir bilgideki boş hücre kişiyi dışarıda bırakmaz (eksik kontrolü yalnızca kodlanan sütunlara bakar).
   - Excel'in Atama sayfasında özgün sütun olarak, olduğu gibi durur; Parametreler'de rolüyle (`unused`) yazılır.
 - **Not:** Bu sürümdeki §3 ("bütün değişkenler APA tablosunda") uygulanırsa kapalı ama sayısal ya da kategorik türdeki bilgiler APA tablosuna "dengelemede kullanılmadı" dipnotuyla girer; açıklama metni o zaman buna göre yazılmalıdır.
+
+### 4.2 "türü değiştir" için kısa ekran içi açıklama (kılavuz çalışması, 16 Aralık 2026)
+
+Bağlantı yalnızca "Sayı · türü değiştir" ya da "9 seçenek · türü değiştir" olarak görünüyor; türün neyi değiştirdiği ve ne zaman değiştirilmesi gerektiği ekranda yazmıyor. Kılavuz bunu `Ön test` (0–8 puan, program "9 seçenek" önerir) ve okul kodu (program Sayı sanar) örnekleriyle anlatıyor.
+
+- **Öneri:** türün yanına küçük bir açıklama ya da bağlantıya basınca çıkan tek satır: "Sayı: ortalaması dengelenir (yaş, puan). Seçenek: her seçeneğin oranı dengelenir (cinsiyet, il, okul kodu)." İsteğe bağlı olarak, az farklı değerli bir sayı sütunu seçenek önerildiğinde satırda kısa bir ipucu: "Bu bir puan ya da miktarsa türünü Sayı yapın."
+- **Davranış (kaynaktan doğrulandı):** tür önerisi `crates/core/src/schema/suggest.rs:249-267`; bağlantı rolü sayısal ↔ kategorik çevirir (`web/src/ekranlar/Bilgiler.tsx:201-208`, `web/src/model/durum.ts:326-331`). Seçenekten Sayı'ya çevrilince "eşit dağıt" kutusu kalkar (kutu yalnız kategorik ve açık bilgide çizilir, `Bilgiler.tsx:209`).
+
+### 4.3 "Her seçeneği gruplara birebir eşit dağıt" için kısa ekran içi açıklama (kılavuz çalışması, 16 Aralık 2026)
+
+Etiket "birebir eşit" diyor; çekirdek ise her tabakayı grup büyüklükleriyle orantılı böler, yuvarlama nedeniyle en fazla bir kişilik fark kalabilir (`crates/core/src/strata.rs:62-86`, `:301-304`). Eşit olmayan gruplarda (ör. 30/20) "birebir eşit" ifadesi yanlış anlaşılır. Birden çok bilgide işaretlenince bilgilerin birleşimleri ayrı ayrı paylaştırıldığı ve az kişili birleşimlerin birleştirildiği de ekranda yazmıyor. Kılavuz etiketi aynen anıyor, davranışı doğru anlatıyor.
+
+- **Öneri:** kutunun altına tek satır: "Bu bilginin her seçeneği iki gruba, grup büyüklükleriyle orantılı paylaştırılır (en fazla bir kişilik fark)." Etiketin kendisi de değiştirilebilir: "Her seçeneği gruplara orantılı paylaştır". APA dipnotu zaten "grup büyüklükleriyle orantılı … en fazla bir kişilik fark" diyor (`crates/core/src/apa/tablo.rs:383` ve Türkçe karşılığı); ekran metni bununla uyumlu olur.
+- **Ek öneri:** kutu ikinci bir bilgide işaretlenince kısa bir bilgi satırı: "Birden çok bilgi işaretlenince bütün birleşimler ayrı ayrı paylaştırılır; az kişili olanlar birleştirilir."
+
+### 4.4 Okunabilirlik denetiminden iki metin önerisi (kılavuz çalışması, 16 Aralık 2026)
+
+Bağlamı olmayan bir okurun denetiminde (kılavuz PDF'i ve `equiset-v0.3.0.html` ile) iki metin takıldı. Kılavuz bu metinleri olduğu gibi anıyor; arayüz değişmedi.
+
+- **"Bu bilgisi boş olan kişiler …" (Sonuç kartı, eksik göstergesi farkı; `web/src/model/sonuc.ts:171`):** okur cümlenin dilbilgisine takıldı ("Bu bilginin"?). **Öneri:** bilginin adını kullanmak: "Yaşı boş olan kişiler Kontrol grubunda biraz daha fazla (%7 / %4)." Genel biçim için ek uyumu zor olduğundan: "“Yaş” bilgisi boş olan kişiler Kontrol grubunda biraz daha fazla (%7 / %4)."
+- **"Tümü açık" yazısı (Bilgiler, `web/src/ekranlar/Bilgiler.tsx:441-448`):** yazı üç biçim alıyor: "Tümü açık", "Tümü kapalı" ve kısmi durumda "3 / 4 açık". Okur kısmi biçimin anlamını (ve kimlik ile herkeste aynı sütunların sayılmadığını) açıklamasız buldu. **Öneri:** kısmi biçimi "4 bilgiden 3'ü açık" yapmak ya da üç durumda da aynı kalıbı kullanmak ("Açık: 3 / 4"; hepsi açıkken "Açık: 4 / 4").

@@ -168,6 +168,12 @@ fn yol(ad: &str) -> std::path::PathBuf {
         .join(format!("../../testdata/altin/1c-{ad}.json"))
 }
 
+/// v0.3.1 geçiş modu (plan `docs/superpowers/plans/2026-12-16-v031-tur-dengelensin-alfa.md`):
+/// sürüm (0.3.1-dev), Parametreler biçimi ve APA sayfaları değişirken altın dosyalar tek seferde,
+/// proje sahibinin onayıyla Görev 11'de yenilenir. O zamana kadar yalnızca Atama ve Denge raporu
+/// dökümleri denetlenir (atama değişmemeli); Görev 11'de `false` yapılır.
+const V031_GECIS: bool = true;
+
 fn dogrula(s: &Senaryo, gomulu: &str) {
     let yeni = uret(s);
     #[cfg(not(target_family = "wasm"))]
@@ -199,18 +205,26 @@ fn dogrula(s: &Senaryo, gomulu: &str) {
         "{}: altın dosya boş; EQUISET_ALTIN_GUNCELLE=1 ile üretin",
         s.ad
     );
-    for sayfa in [
-        SAYFA_ATAMA,
-        SAYFA_DENGE,
-        SAYFA_PARAMETRELER,
-        SAYFA_APA_TR,
-        SAYFA_APA_EN,
-    ] {
+    let sayfalar: &[&str] = if V031_GECIS {
+        &[SAYFA_ATAMA, SAYFA_DENGE]
+    } else {
+        &[
+            SAYFA_ATAMA,
+            SAYFA_DENGE,
+            SAYFA_PARAMETRELER,
+            SAYFA_APA_TR,
+            SAYFA_APA_EN,
+        ]
+    };
+    for &sayfa in sayfalar {
         assert_eq!(
             yeni["sayfalar"][sayfa], beklenen["sayfalar"][sayfa],
             "{}: '{}' sayfasının anlamsal dökümü altından farklı (bu bir hatadır)",
             s.ad, sayfa
         );
+    }
+    if V031_GECIS {
+        return;
     }
     assert_eq!(
         yeni["xlsx_sha256"], beklenen["xlsx_sha256"],

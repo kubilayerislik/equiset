@@ -64,3 +64,10 @@ Etiket "birebir eşit" diyor; çekirdek ise her tabakayı grup büyüklükleriyl
 
 - **Öneri:** kutunun altına tek satır: "Bu bilginin her seçeneği iki gruba, grup büyüklükleriyle orantılı paylaştırılır (en fazla bir kişilik fark)." Etiketin kendisi de değiştirilebilir: "Her seçeneği gruplara orantılı paylaştır". APA dipnotu zaten "grup büyüklükleriyle orantılı … en fazla bir kişilik fark" diyor (`crates/core/src/apa/tablo.rs:383` ve Türkçe karşılığı); ekran metni bununla uyumlu olur.
 - **Ek öneri:** kutu ikinci bir bilgide işaretlenince kısa bir bilgi satırı: "Birden çok bilgi işaretlenince bütün birleşimler ayrı ayrı paylaştırılır; az kişili olanlar birleştirilir."
+
+### 4.4 Okunabilirlik denetiminden iki metin önerisi (kılavuz çalışması, 16 Aralık 2026)
+
+Bağlamı olmayan bir okurun denetiminde (kılavuz PDF'i ve `equiset-v0.3.0.html` ile) iki metin takıldı. Kılavuz bu metinleri olduğu gibi anıyor; arayüz değişmedi.
+
+- **"Bu bilgisi boş olan kişiler …" (Sonuç kartı, eksik göstergesi farkı; `web/src/model/sonuc.ts:171`):** okur cümlenin dilbilgisine takıldı ("Bu bilginin"?). **Öneri:** bilginin adını kullanmak: "Yaşı boş olan kişiler Kontrol grubunda biraz daha fazla (%7 / %4)." Genel biçim için ek uyumu zor olduğundan: "“Yaş” bilgisi boş olan kişiler Kontrol grubunda biraz daha fazla (%7 / %4)."
+- **"Tümü açık" yazısı (Bilgiler, `web/src/ekranlar/Bilgiler.tsx:441-448`):** yazı üç biçim alıyor: "Tümü açık", "Tümü kapalı" ve kısmi durumda "3 / 4 açık". Okur kısmi biçimin anlamını (ve kimlik ile herkeste aynı sütunların sayılmadığını) açıklamasız buldu. **Öneri:** kısmi biçimi "4 bilgiden 3'ü açık" yapmak ya da üç durumda da aynı kalıbı kullanmak ("Açık: 3 / 4"; hepsi açıkken "Açık: 4 / 4").

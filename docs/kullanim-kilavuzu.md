@@ -5,7 +5,7 @@ Bu kılavuz Equiset v0.3.0 (`equiset-v0.3.0.html`) içindir.
 
 Bu kılavuz Equiset'i adım adım anlatır. Her adımda ekranın bir görüntüsü var. Görüntülerdeki mavi numaralar (① ② ③ …) metinde aynı numarayla anılır. Ekrandaki düğme ve başlık adları **kalın**, ekranda çıkan iletiler *tırnak içinde eğik* yazılmıştır.
 
-Yöntemin ayrıntıları (nasıl hesaplandığı, neden böyle yapıldığı) bu kılavuzda yok. Onlar için yöntem kılavuzuna bakın: [docs/kilavuz.md](kilavuz.md).
+Yöntemin ayrıntıları (nasıl hesaplandığı, neden böyle yapıldığı) bu kılavuzda yok. Onlar için yöntem kılavuzuna bakın: [docs/kilavuz.md](kilavuz.md). Bu PDF'i tek başına okuyorsanız yöntem kılavuzu Equiset'in kaynak deposunda, `docs/kilavuz.md` dosyasındadır (https://github.com/kubilayerislik/equiset/blob/main/docs/kilavuz.md). Bu kılavuzu izlemek için yöntem kılavuzunu okumanız gerekmez.
 
 ## 1. Equiset ne yapar?
 
@@ -23,7 +23,9 @@ Katılımcı listeniz bir Excel dosyasında olmalı. Üç kural var:
 
 Bir sütunun kişileri tanıtması iyi olur: öğrenci numarası ya da sizin verdiğiniz bir kod (örnekte Kimlik sütunu, K001, K002 gibi). Böyle bir sütun yoksa kişiler Excel'deki satır numarasıyla tanınır.
 
-İsterseniz önce örnek dosyayla deneyin. Dosya ekranındaki [[Örnek dosyayı indir]] bağlantısı `equiset-ornek.xlsx` dosyasını indirir. Örnek dosyada 55 kişi ve beş sütun var: Kimlik, Yaş, Cinsiyet, Öğrenim, İl. Bu kılavuzdaki görüntüler bu dosyayla alındı. Dosyadaki kişiler gerçek değildir.
+İsterseniz önce örnek dosyayla deneyin. Dosya ekranındaki [[Örnek dosyayı indir]] bağlantısı `equiset-ornek.xlsx` dosyasını indirir. Örnek dosyada 55 kişi ve beş sütun var: Kimlik, Yaş, Cinsiyet, Öğrenim, İl. Dosyadaki kişiler gerçek değildir. Yaş ve Öğrenim sütunlarında birkaç hücre bilerek boş bırakılmıştır (3 kişinin yaşı, 2 kişinin öğrenimi yok). Gerçek listelerde de böyle boşluklar olur. Programın boş hücreleri nasıl ele aldığını Gruplar adımındaki [[Bilgisi eksik kişiler]] ayarı belirler (bkz. 5.1).
+
+Bu kılavuzdaki görüntüler bu dosyayla alındı. Örnek atama [[Başlangıç sayısı]] olarak 20261216 yazılarak yapıldı. Program ise her açılışta kendiliğinden, uzun (en çok 20 basamaklı) rastgele bir başlangıç sayısı üretir. Bu yüzden siz aynı adımları izlediğinizde Sonuç ekranındaki sayılar kılavuzdakilerden farklı çıkar: örneğin başlık "2 bilgide küçük fark" diyebilir, ortalamalar başka olabilir. Bu normaldir, bir şeyin yanlış gittiği anlamına gelmez. Kılavuzdaki sonucun aynısını görmek isterseniz Gruplar adımında [[Gelişmiş]] bölümünü açıp [[Başlangıç sayısı]] alanına 20261216 yazın (bkz. 5.1).
 
 ![Dosya ekranındaki örnek kart: başlıklı örnek tablo, üç kural ve Örnek dosyayı indir bağlantısı](kullanim-kilavuzu/gorseller/dosya-ornek-karti.png)
 
@@ -31,7 +33,7 @@ Bir sütunun kişileri tanıtması iyi olur: öğrenci numarası ya da sizin ver
 
 ## 3. Adım 1 · Dosya
 
-Equiset'i açınca ilk ekran [[Katılımcı listenizi seçin]] başlıklı Dosya ekranıdır. Ekranın üstünde kaçıncı adımda olduğunuz yazar ({{Adım 1 / 5}}).
+Equiset'i açınca ilk ekran [[Katılımcı listenizi seçin]] başlıklı Dosya ekranıdır. Ekranın en üstünde beş küçük nokta ve kaçıncı adımda olduğunuz yazar ({{Adım 1 / 5}}). Her nokta bir adımdır (Dosya, Bilgiler, Gruplar, Oluşturuluyor, Sonuç); bulunduğunuz adımın noktası uzun ve mavidir. Yine en üstte güneş ve ay simgeli küçük bir düğme var: ekranı açık ya da koyu renklere çevirir. Bu seçim yalnızca görünüşü değiştirir; bu kılavuzdaki görüntüler açık renklerle alındı.
 
 ![Dosya ekranı: dosya bırakma alanı, örnek kart, önceki ayarları kullanma bağlantısı ve Devam düğmesi](kullanim-kilavuzu/gorseller/dosya-ekrani.png)
 
@@ -66,7 +68,7 @@ Ekranda neler var:
 - ② Satırın sağındaki anahtar: bu bilginin dengelenip dengelenmeyeceğini seçer.
 - ③ [[türü değiştir]]: programın bu sütunu nasıl okuduğunu değiştirir.
 - ④ [[Her seçeneği gruplara birebir eşit dağıt]]: yalnızca seçenekli bilgilerde çıkan bir kutu.
-- ⑤ [[Tümü açık]] ve yanındaki anahtar: bütün bilgileri bir seferde açar ya da kapatır. Yazı, kaç bilginin açık olduğunu gösterir (örneğin {{4 / 6 açık}}).
+- ⑤ [[Tümü açık]] ve yanındaki anahtar: bütün bilgileri bir seferde açar ya da kapatır. Yanındaki yazı kaç bilginin açık olduğunu gösterir: hepsi açıkken [[Tümü açık]], hepsi kapalıyken "Tümü kapalı", bir kısmı açıkken açık sayısı / toplam (örneğin {{4 / 6 açık}}). Kişileri tanıtan sütun ve herkeste aynı değeri olan sütunlar bu sayıya girmez.
 
 Bu adımda en çok karıştırılan üç şey anahtar, [[türü değiştir]] ve eşit dağıtma kutusudur. Aşağıda her birini örnek dosyanın sütunlarıyla anlatıyoruz.
 
@@ -112,6 +114,8 @@ Bu kopyada dosyaya bir Ön test sütunu eklendi (0 ile 8 arası puanlar). Progra
 Tür Sayı olunca eşit dağıtma kutusu kaybolur; bu kutu yalnızca seçenekli bilgilerde vardır.
 
 Tersi de olabilir: okul kodu gibi 10'dan fazla farklı sayı içeren bir sütunu program Sayı sanar. Bu sayılar bir miktar değil, ad olduğu için türünü seçeneğe çevirin.
+
+Yaş, puan ya da gelir gibi gerçek bir miktarı seçeneğe çevirmeyin. Program o zaman her farklı değeri ayrı bir seçenek sayar: örnek dosyada Yaş seçeneğe çevrilirse 30 seçenek çıkar ve eşit dağıtma kutusu belirir. Bu, dengelemeyi anlamsızlaştırır. Yanlışlıkla bastıysanız [[türü değiştir]] bağlantısına bir kez daha basın; tür Sayı'ya döner.
 
 Kısacası şunu sorun: "Bu sütunda 4, 2'nin iki katı mı?" Evetse (puan, yaş, gelir) tür Sayı olmalı. Hayırsa (okul kodu, il kodu, grup numarası) tür seçenek olmalı. Programın türü nasıl tahmin ettiği yöntem kılavuzunda anlatılır: [docs/kilavuz.md](kilavuz.md).
 
@@ -210,7 +214,7 @@ Başlığın altında kaç kişinin gruplara ayrılabileceği yazar: {{55 kişi 
 
 Hangisinin ne zaman uygun olduğu yöntem kılavuzunda (bölüm 4) anlatılır: [docs/kilavuz.md](kilavuz.md).
 
-③ [[Başlangıç sayısı]]: rastgele seçimin başladığı sayıdır. Program her açılışta kendiliğinden bir sayı üretir; bir şey yapmanız gerekmez. {{Aynı dosya, aynı ayarlar ve aynı sayı her zaman aynı grupları verir. Bu sayı Excel dosyasına yazılır.}} [[Kopyala]] sayıyı panoya alır. [[Yeni sayı]] yeni bir sayı üretir. Sayıyı yalnızca bir atamayı yeniden üretirken elle yazın (bkz. 8.1).
+③ [[Başlangıç sayısı]]: rastgele seçimin başladığı sayıdır. Program her açılışta kendiliğinden, uzun (en çok 20 basamaklı) rastgele bir sayı üretir; bir şey yapmanız gerekmez. Görüntüdeki 20261216 yalnızca bu kılavuzun örneği için elle yazıldı (bkz. 2. bölüm). {{Aynı dosya, aynı ayarlar ve aynı sayı her zaman aynı grupları verir. Bu sayı Excel dosyasına yazılır.}} [[Kopyala]] sayıyı panoya alır. [[Yeni sayı]] yeni bir sayı üretir. Sayıyı yalnızca bir atamayı yeniden üretirken elle yazın (bkz. 8.1).
 
 Bölümün altındaki [[Ayarları şablon olarak kaydet]] bağlantısı, bu ayarları bir dosyaya kaydeder (bkz. 8.2).
 
@@ -225,6 +229,8 @@ Bölümün altındaki [[Ayarları şablon olarak kaydet]] bağlantısı, bu ayar
 ### 6.2 Sonuç kartı
 
 Gruplar oluşunca Sonuç ekranı açılır.
+
+Bu bölümdeki görüntüler ve sayılar [[Başlangıç sayısı]] 20261216 ile yapılan örnek atamadandır. Kendi başlangıç sayınızla sizin sayılarınız farklı olacaktır; bu normaldir (bkz. 2. bölüm).
 
 ![Sonuç ekranı: hüküm başlığı, grup sayıları, Excel'i indir düğmesi, ayarları kaydetme bağlantısı, bilgi listesi ve Ayrıntılı denge raporu](kullanim-kilavuzu/gorseller/sonuc-karti.png)
 
@@ -302,7 +308,7 @@ Ayrıntılı denge raporunun en altında bir satırlık teknik özet var.
 
 ![Teknik özet satırı ve sonundaki başlangıç sayısı](kullanim-kilavuzu/gorseller/sonuc-teknik-ozet.png)
 
-Bu satırdaki değerler yöntemle ilgilidir; okumanız gerekmez. Önemli olan ① satırın sonundaki başlangıç sayısıdır (örnekte 20261216). Atamayı yeniden üretmek için bu sayı gerekir. Sayı Excel dosyasının Parametreler sayfasında da yazılıdır.
+Bu satırdaki değerler yöntemle ilgilidir; okumanız gerekmez, atlayabilirsiniz. Merak ederseniz kısaca: M, bulunan atamanın iki grup arasındaki toplam dengesizlik ölçüsüdür; eşik a, kabul edilecek en büyük dengesizliktir; pₐ, seçtiğiniz denge hassasiyetidir; çekim, programın kabul edilen atamayı bulana kadar denediği rastgele atama sayısıdır; r ve "nominal" yöntemin teknik ayrıntılarıdır. Hepsinin anlamı yöntem kılavuzunun 2. ve 6.2. bölümlerindedir ([docs/kilavuz.md](kilavuz.md)). Önemli olan ① satırın sonundaki başlangıç sayısıdır (örnekte 20261216). Atamayı yeniden üretmek için bu sayı gerekir. Sayı Excel dosyasının Parametreler sayfasında da yazılıdır.
 
 Atamayla ilgili uyarılar varsa (örneğin eşit dağıtım yapılamadıysa) teknik özetin altında bir uyarı listesi çıkar.
 

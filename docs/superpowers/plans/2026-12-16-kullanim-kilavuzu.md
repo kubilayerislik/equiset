@@ -35,7 +35,7 @@
 
 ---
 
-### Görev 1: İskelet ve saf denetim işlevleri
+### Task 1: İskelet ve saf denetim işlevleri
 
 **Files:**
 - Create: `web/kilavuz/denetim.ts`
@@ -64,7 +64,7 @@
 - [ ] **Step 4:** `pnpm test:unit` PASS; `pnpm --filter @equiset/web exec tsc --noEmit` çıkış 0.
 - [ ] **Step 5:** Commit: `feat(kilavuz): etiket ve alıntı denetimi işlevleri`.
 
-### Görev 2: Örnek dosya okuyucu ve beş varyant
+### Task 2: Örnek dosya okuyucu ve beş varyant
 
 **Files:**
 - Create: `web/kilavuz/xlsx-oku.ts`, `web/kilavuz/varyantlar.ts`
@@ -91,7 +91,7 @@
 - [ ] **Step 4:** `pnpm test:unit` PASS; `tsc --noEmit` 0.
 - [ ] **Step 5:** Commit: `feat(kilavuz): örnek dosya okuyucu ve beş belirlenimci varyant`.
 
-### Görev 3: Görsel üreticisi ve `metinler.json`
+### Task 3: Görsel üreticisi ve `metinler.json`
 
 **Önkoşul (denetleyici yapar, görevden önce):** yayımlanan dosya `web/dist-kilavuz/equiset-v0.3.0.html` konumundadır (Release'ten indirilmiş, SHA doğrulanmış).
 
@@ -121,7 +121,7 @@
 - [ ] **Step 8:** PNG'leri gözle aç (Read aracı); işaret numaralarını görsel başına not et (Görev 5 bu notu kullanır, raporda listele).
 - [ ] **Step 9:** Commit: `feat(kilavuz): görsel üreticisi; v0.3.0 görselleri ve metinler.json`.
 
-### Görev 4: PDF üreticisi
+### Task 4: PDF üreticisi
 
 **Files:**
 - Create: `web/kilavuz/md.ts`, `web/kilavuz/pdf.ts`
@@ -143,7 +143,7 @@
 - [ ] **Step 5:** Geçici bir deneme: `docs/kullanim-kilavuzu.md` henüz yoksa `pdf.ts`'in anlamlı hatayla (`kılavuz bulunamadı: <yol>`) çıkış 1 verdiğini doğrula; `pnpm build` ve `node scripts/check-dist.mjs` önceki gibi geçer (HTML değişmedi).
 - [ ] **Step 6:** Commit: `feat(kilavuz): Markdown'dan ağsız PDF üretimi (marked)`.
 
-### Görev 5: Kılavuz metni, gerçek dosya testleri ve belgeler
+### Task 5: Kılavuz metni, gerçek dosya testleri ve belgeler
 
 **Files:**
 - Create: `docs/kullanim-kilavuzu.md`, `docs/surum-yayimlama.md`

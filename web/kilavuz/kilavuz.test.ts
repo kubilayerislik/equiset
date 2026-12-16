@@ -10,12 +10,12 @@ import {
   kilavuzBasligiOku,
   type Metinler,
 } from './denetim.ts';
-import { DEPO_KOKU } from './html.ts';
+import { DEPO_KOKU, YAYIMLANAN_SHA256 } from './html.ts';
 
 const DOCS = path.join(DEPO_KOKU, 'docs');
 const KILAVUZ = path.join(DOCS, 'kullanim-kilavuzu.md');
 const GORSELLER = path.join(DOCS, 'kullanim-kilavuzu', 'gorseller');
-const SHA = 'afcc95d3fa6dd3478e8805066734c069e212c6c29dfbf772e79502b4bc68dc69';
+const SHA = YAYIMLANAN_SHA256;
 const VARYANT_NOTU = '*Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*';
 
 const md = (): string => readFileSync(KILAVUZ, 'utf8');

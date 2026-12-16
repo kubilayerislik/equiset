@@ -47,7 +47,11 @@ async function main(): Promise<number> {
   }
   const md = readFileSync(mdYolu, 'utf8');
   const { surum } = kilavuzBasligiOku(md);
-  const { govde, icindekiler } = mdHtml(md, path.dirname(mdYolu));
+  const { govde, icindekiler } = mdHtml(md, path.dirname(mdYolu), surum);
+  if (/href="file:/i.test(govde)) {
+    console.error('kılavuzda file: ile başlayan bağlantı var; PDF üretilmedi.');
+    return 1;
+  }
 
   const liste = icindekiler
     .map((o) => `<li class="d${o.duzey}"><a href="#${o.kimlik}">${kacis(o.metin)}</a></li>`)

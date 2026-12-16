@@ -44,9 +44,23 @@ function isaretUzantisi(ad: 'etiket' | 'alinti', ac: string, kes: RegExp) {
 
 const BASLIK_YORUMU = /^<!-- kilavuz:[^\n]*-->[ \t]*\r?\n?/;
 
+/**
+ * Göreli bağlantılar (docs/ dizinine göre) PDF'te çalışmaz; depodaki `v<surum>` etiketinin
+ * GitHub adresine çevrilir (#parça korunur). Mutlak (şemalı) bağlantılar ve #çapalar aynen kalır.
+ */
+export function baglantiHedefi(href: string, surum: string): string {
+  if (href.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(href)) return href;
+  const i = href.indexOf('#');
+  const yol = i < 0 ? href : href.slice(0, i);
+  const parca = i < 0 ? '' : href.slice(i);
+  const depoYolu = path.posix.normalize(path.posix.join('docs', yol));
+  return `https://github.com/kubilayerislik/equiset/blob/v${surum}/${depoYolu}${parca}`;
+}
+
 export function mdHtml(
   md: string,
   docsDizini: string,
+  surum: string,
 ): { govde: string; icindekiler: IcindekilerOgesi[] } {
   const icindekiler: IcindekilerOgesi[] = [];
   const kullanilan = new Map<string, number>();
@@ -69,6 +83,11 @@ export function mdHtml(
         const kimlik = n === 0 ? temel : `${temel}-${n + 1}`;
         icindekiler.push({ duzey: jeton.depth, metin: jeton.text, kimlik });
         return `<h${jeton.depth} id="${kimlik}">${ic}</h${jeton.depth}>\n`;
+      },
+      link(this, jeton: Tokens.Link): string {
+        const ic = this.parser.parseInline(jeton.tokens);
+        const baslik = jeton.title ? ` title="${kacis(jeton.title)}"` : '';
+        return `<a href="${kacis(baglantiHedefi(jeton.href, surum))}"${baslik}>${ic}</a>`;
       },
       image(jeton: Tokens.Image): string {
         const href = /^[a-z][a-z0-9+.-]*:/i.test(jeton.href)

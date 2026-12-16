@@ -543,10 +543,11 @@ fn kapali_secenek_tek_dolu_duzey_ve_bosluk_tabloda() {
         let bayt = dosya(&[("Yas", yas(n)), ("Cevap", cevap)]);
         let r = calistir(
             &bayt,
+            // Herkes atanır: iki düzey de atananlarda var, test tanımlı.
             yapilandirma(
                 &[("Yas", Tur::Sayi, true), ("Cevap", Tur::Secenek, false)],
-                10,
-                10,
+                15,
+                15,
                 MissingMethod::MeanIndicator,
             ),
         );
@@ -554,11 +555,38 @@ fn kapali_secenek_tek_dolu_duzey_ve_bosluk_tabloda() {
         assert_eq!(s.len(), 2, "{s:?}");
         assert_eq!(s[0].duzey.as_deref(), Some("Evet"));
         assert_eq!(s[1].duzey.as_deref(), Some("Eksik"));
-        // p tanımsızsa None; panik yok.
-        if let Some(p) = s[0].test.as_ref().and_then(|t| t.p) {
-            assert!((0.0..=1.0).contains(&p));
-        }
+        let p = s[0].test.as_ref().and_then(|t| t.p).expect("test tanımlı");
+        assert!((0.0..=1.0).contains(&p));
     }
+}
+
+#[test]
+fn kapali_secenek_atananlarda_tek_duzey_p_tanimsiz() {
+    // Tek "Evet" 8. satırda; o satırda dengelenen Yas boş, `ExcludeRows` onu dışarıda bırakır.
+    // Atananların hepsi "Eksik" düzeyinde: test tanımsız (None, tabloda "—"), panik yok.
+    let n = 30;
+    let mut y = yas(n);
+    y[7] = H::B;
+    let cevap: Vec<H> = (0..n)
+        .map(|i| if i == 7 { H::M("Evet") } else { H::B })
+        .collect();
+    let bayt = dosya(&[("Yas", y), ("Cevap", cevap)]);
+    let r = calistir(
+        &bayt,
+        yapilandirma(
+            &[("Yas", Tur::Sayi, true), ("Cevap", Tur::Secenek, false)],
+            14,
+            15,
+            MissingMethod::ExcludeRows,
+        ),
+    );
+    assert_eq!(r.kodlama.excluded, vec![7]);
+    let s = kapali(&r, "Cevap");
+    assert_eq!(s.len(), 1, "{s:?}");
+    assert_eq!(s[0].duzey.as_deref(), Some("Eksik"));
+    assert_eq!(oran(&s[0].deney), (14, 14));
+    assert_eq!(oran(&s[0].kontrol), (15, 15));
+    assert!(s[0].test.is_none(), "{:?}", s[0].test);
 }
 
 #[test]

@@ -27,7 +27,8 @@ function sutun(index: number, header: string, s: Partial<ColumnSchema> = {}): Co
   return {
     index,
     header,
-    suggested: "categorical",
+    tur: "secenek",
+    kimlik_adayi: false,
     missing: 0,
     distinct: 2,
     levels: [],
@@ -42,14 +43,20 @@ function sutun(index: number, header: string, s: Partial<ColumnSchema> = {}): Co
 }
 
 function sema(sutunlar: ColumnSchema[], n_rows = 25): SheetSchema {
-  return { headers: sutunlar.map((c) => c.header), n_rows, columns: sutunlar, warnings: [] };
+  return {
+    headers: sutunlar.map((c) => c.header),
+    n_rows,
+    kimlik_onerisi: sutunlar.find((c) => c.kimlik_adayi)?.index ?? null,
+    columns: sutunlar,
+    warnings: [],
+  };
 }
 
 const TEMEL = sema([
-  sutun(0, "Kimlik", { suggested: "id" }),
-  sutun(1, "Yaş", { suggested: "numeric" }),
+  sutun(0, "Kimlik", { kimlik_adayi: true }),
+  sutun(1, "Yaş", { tur: "sayi" }),
   sutun(2, "Cinsiyet", { levels: [["K", 13], ["E", 12]] }),
-  sutun(3, "Not", { suggested: "unused" }),
+  sutun(3, "Not", { tur: "kullanilamaz" }),
   sutun(4, "Meslek", {
     levels: [["Öğretmen", 20], ["Pilot", 1], ["Avukat", 1]],
     rare_merge: { from: ["Pilot", "Avukat"], to: "Diğer" },
@@ -57,10 +64,10 @@ const TEMEL = sema([
 ]);
 
 const ONDALIKLI = sema([
-  sutun(0, "Kimlik", { suggested: "id" }),
-  sutun(1, "Maaş", { suggested: "numeric", ondalik: { Belirsiz: { ornekler: ["12.500"] } } }),
+  sutun(0, "Kimlik", { kimlik_adayi: true }),
+  sutun(1, "Maaş", { tur: "sayi", ondalik: { Belirsiz: { ornekler: ["12.500"] } } }),
   sutun(2, "Gelir", {
-    suggested: "numeric",
+    tur: "sayi",
     ondalik: { Celiski: { nokta: ["3.5"], virgul: ["1.234,5"] } },
   }),
 ]);
@@ -162,9 +169,9 @@ test("tumunuAcKapa iki yönlü; kimlik sütununa dokunmaz", () => {
 
 test("herkeste aynı sütun kapalı başlar; bilgiAc ve Tümü onu açmaz", () => {
   const ayni = sema([
-    sutun(0, "Kimlik", { suggested: "id" }),
-    sutun(1, "Yaş", { suggested: "numeric" }),
-    sutun(2, "Şube", { suggested: "unused", distinct: 1 }),
+    sutun(0, "Kimlik", { kimlik_adayi: true }),
+    sutun(1, "Yaş", { tur: "sayi" }),
+    sutun(2, "Şube", { tur: "kullanilamaz", distinct: 1 }),
   ]);
   let d = oku(ayni);
   assert.deepEqual(d.bilgiler.map((b) => b.acik), [false, true, false]);
@@ -325,10 +332,10 @@ test("Adım 2: belirsiz sütun kategorik açıksa engellemez", () => {
 
 // Şablon: Kimlik eşleşir, Yaş gözden geçir, Bölüm yeni.
 const SABLONLU = sema([
-  sutun(0, "Kimlik", { suggested: "id" }),
-  sutun(1, "Yaş", { suggested: "categorical" }),
+  sutun(0, "Kimlik", { kimlik_adayi: true }),
+  sutun(1, "Yaş", { tur: "secenek" }),
   sutun(2, "Bölüm"),
-  sutun(3, "Öğrenci No", { suggested: "id" }),
+  sutun(3, "Öğrenci No", { kimlik_adayi: true }),
 ]);
 
 function eslesme(s: Partial<SablonEslesmesi> = {}): SablonEslesmesi {
@@ -450,8 +457,8 @@ test("Adım 2: kimlik yoksa engellemez", () => {
 
 test("Adım 2: öncelik sırası (ayırıcı → çelişki → onay)", () => {
   const s = sema([
-    sutun(0, "Gelir", { suggested: "numeric", ondalik: { Celiski: { nokta: ["3.5"], virgul: ["1.234,5"] } } }),
-    sutun(1, "Maaş", { suggested: "numeric", ondalik: { Belirsiz: { ornekler: ["12.500"] } } }),
+    sutun(0, "Gelir", { tur: "sayi", ondalik: { Celiski: { nokta: ["3.5"], virgul: ["1.234,5"] } } }),
+    sutun(1, "Maaş", { tur: "sayi", ondalik: { Belirsiz: { ornekler: ["12.500"] } } }),
   ]);
   const e = eslesme({
     sutunlar: [

@@ -2,7 +2,7 @@
 
 use equiset_core::{
     AcceptanceProb, Alfa, AllocationConfig, Allocator, ColumnSpec, MissingMethod, OndalikAyirici,
-    Role, Tur, analyze_sheet,
+    Tur, analyze_sheet,
 };
 use equiset_testdata_gen::{
     IPTAL_CEKIM, IPTAL_EN_AZ_CEKIM, IPTAL_KISI, IPTAL_SUTUN, T_IPTAL, uret_iptal_girdisi,
@@ -34,12 +34,8 @@ fn t_iptal_en_az_3000_cekim_gerektirir() {
     let sema = analyze_sheet(&bayt, "Veri", 1).unwrap();
     assert_eq!(sema.n_rows, IPTAL_KISI);
     assert_eq!(sema.columns.len(), usize::from(IPTAL_SUTUN) + 1);
-    assert_eq!(sema.columns[0].suggested, Role::Id);
-    assert!(
-        sema.columns[1..]
-            .iter()
-            .all(|c| c.suggested == Role::Numeric)
-    );
+    assert_eq!(sema.kimlik_onerisi, Some(0));
+    assert!(sema.columns[1..].iter().all(|c| c.tur == Tur::Sayi));
 
     let yarim = sema.n_rows / 2;
     let cfg = AllocationConfig {
@@ -52,7 +48,7 @@ fn t_iptal_en_az_3000_cekim_gerektirir() {
             .columns
             .iter()
             .map(|c| {
-                let sayi = c.suggested == Role::Numeric;
+                let sayi = c.tur == Tur::Sayi && !c.kimlik_adayi;
                 ColumnSpec {
                     index: c.index,
                     header: c.header.clone(),

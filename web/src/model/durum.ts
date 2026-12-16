@@ -191,13 +191,22 @@ function acikRolu(rol: Role): Role {
   return rol;
 }
 
+/** Önerinin v0.3.0 rol karşılığı (arayüz bu görevde eski rol modeliyle çalışır). */
+function onerilenRol(c: ColumnSchema): Role {
+  if (c.kimlik_adayi) return "id";
+  if (c.tur === "sayi") return "numeric";
+  if (c.tur === "secenek") return "categorical";
+  return "unused";
+}
+
 function semadanBilgi(c: ColumnSchema): BilgiAyari {
+  const oneri = onerilenRol(c);
   return {
     index: c.index,
     baslik: c.header,
-    acik: c.suggested !== "unused" && c.suggested !== "id",
-    rol: acikRolu(c.suggested),
-    tabaka: c.suggested === "stratum",
+    acik: oneri !== "unused" && oneri !== "id",
+    rol: acikRolu(oneri),
+    tabaka: false,
     ayirici: "otomatik",
     digerBirlestir: c.rare_merge !== null,
     durum: "normal",
@@ -207,7 +216,7 @@ function semadanBilgi(c: ColumnSchema): BilgiAyari {
 
 /** Şemadan bilgiler ve kimlik (şablonsuz varsayılanlar). */
 function semadanKur(d: Durum, sema: SheetSchema): Durum {
-  const kimlik = sema.columns.find((c) => c.suggested === "id")?.index ?? null;
+  const kimlik = sema.kimlik_onerisi;
   return { ...d, bilgiler: sema.columns.map(semadanBilgi), kimlik, kimlikSorusu: null };
 }
 
@@ -221,7 +230,7 @@ function eslesmedenKur(d: Durum, sema: SheetSchema, e: SablonEslesmesi): Durum {
       index: c.index,
       baslik: c.header,
       acik: s.rol !== "unused" && s.rol !== "id",
-      rol: s.rol === "id" || s.rol === "unused" ? acikRolu(c.suggested) : acikRolu(s.rol),
+      rol: s.rol === "id" || s.rol === "unused" ? acikRolu(onerilenRol(c)) : acikRolu(s.rol),
       tabaka: s.rol === "stratum",
       ayirici: s.ondalik_ayirici,
       digerBirlestir: s.birlestirmeler.length > 0,

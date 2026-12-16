@@ -4,7 +4,7 @@ mod ortak;
 
 use equiset_core::Role::{Id, Numeric, Unused};
 use equiset_core::{
-    AcceptanceProb, Alfa, AllocationConfig, Cell, MissingMethod, ParsedRow, ParsedSheet, Role,
+    AcceptanceProb, Alfa, AllocationConfig, Cell, MissingMethod, ParsedRow, ParsedSheet, Role, Tur,
     Uyari, encode, inspect, parse_sheet, suggest,
 };
 use ortak::{kimlik, sutunlar};
@@ -147,7 +147,7 @@ fn sayisal_onerilen_sutunda_liste_bos_ve_sema_uyarisi_yok() {
     let mut v: Vec<Cell> = (0..30).map(|i| Cell::Float(f64::from(i) * 1.5)).collect();
     v.push(Cell::Empty);
     let sema = suggest(&sayfa(v));
-    assert_eq!(sema.columns[1].suggested, Numeric);
+    assert_eq!(sema.columns[1].tur, Tur::Sayi);
     assert_eq!(sema.columns[1].sayi_olmayan_sayisi, 0);
     assert!(
         !sema

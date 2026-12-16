@@ -1,6 +1,6 @@
 //! xls, xlsb ve ods dosyalarının xlsx aslıyla eşdeğerliği.
 
-use equiset_core::{Role, Value, interpret, parse_sheet, suggest};
+use equiset_core::{Tur, Value, interpret, parse_sheet, suggest};
 use std::path::PathBuf;
 
 fn testdata_dizini() -> PathBuf {
@@ -32,8 +32,16 @@ fn bicimler_xlsx_ile_esdeger() {
                 let yi: Vec<Value> = y.cells.iter().map(interpret).collect();
                 assert_eq!(xi, yi, "{ad}.{uz} satır {}", y.excel_row);
             }
-            let ra: Vec<Role> = suggest(&asil).columns.iter().map(|c| c.suggested).collect();
-            let rb: Vec<Role> = suggest(&p).columns.iter().map(|c| c.suggested).collect();
+            let ra: Vec<(Tur, bool)> = suggest(&asil)
+                .columns
+                .iter()
+                .map(|c| (c.tur, c.kimlik_adayi))
+                .collect();
+            let rb: Vec<(Tur, bool)> = suggest(&p)
+                .columns
+                .iter()
+                .map(|c| (c.tur, c.kimlik_adayi))
+                .collect();
             assert_eq!(rb, ra, "{ad}.{uz}");
         }
     }

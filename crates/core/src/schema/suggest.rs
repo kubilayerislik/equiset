@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::cell::Cell;
-use crate::config::{LevelMerge, Role};
+use crate::config::{LevelMerge, Role, Tur};
 use crate::encode::{build_levels, level_key, rare_suggestion};
 use crate::error::CoreError;
 use crate::io::{ParsedSheet, parse_sheet};
@@ -18,6 +18,8 @@ use crate::uyari::{Uyari, YinelenenDeger};
 pub struct SheetSchema {
     pub headers: Vec<String>,
     pub n_rows: u32,
+    /// Bugün kimlik önerilen sütunun `index`i (en çok bir).
+    pub kimlik_onerisi: Option<u32>,
     pub columns: Vec<ColumnSchema>,
     pub warnings: Vec<Uyari>,
 }
@@ -28,7 +30,11 @@ pub struct SheetSchema {
 pub struct ColumnSchema {
     pub index: u32,
     pub header: String,
-    pub suggested: Role,
+    /// Önerilen tür. `Kullanilamaz`: n = 0, d = 1, tarih ya da 20'den fazla farklı değer.
+    /// Kimlik önerilen sütunda, kimlik olmasaydı alacağı tür.
+    pub tur: Tur,
+    /// Sütun kimlik olarak önerildi mi (`SheetSchema.kimlik_onerisi` ile aynı sütun).
+    pub kimlik_adayi: bool,
     pub missing: u32,
     pub distinct: u32,
     /// `build_levels` sırasıyla (eksik düzey hariç); sayısal önerilen sütunda boş.
@@ -202,6 +208,28 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             _ => false,
         });
         let id_adayi = id_turu && (baslik_kimlik_mi(header) || (j == 0 && d == n));
+        let sayisal_kural = hepsi_sayi
+            && !sayisal_values.iter().any(|v| {
+                matches!(
+                    v,
+                    Value::Number {
+                        leading_zero: true,
+                        ..
+                    }
+                )
+            })
+            && sayisal_d > 10.min(n / 2);
+        let tarih_var = values.iter().any(|v| matches!(v, Value::Date(_)));
+        // Kimlik olmasaydı sütunun alacağı tür (kimlik dalından sonraki kurallar).
+        let kimliksiz_tur = if n == 0 || d == 1 {
+            Tur::Kullanilamaz
+        } else if sayisal_kural {
+            Tur::Sayi
+        } else if tarih_var || d > 20 {
+            Tur::Kullanilamaz
+        } else {
+            Tur::Secenek
+        };
 
         if n == 0 {
             role = Role::Unused;
@@ -246,20 +274,9 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
                     warnings.push(Uyari::YinelenenKimlik { sutun, degerler });
                 }
             }
-        } else if hepsi_sayi
-            && !sayisal_values.iter().any(|v| {
-                matches!(
-                    v,
-                    Value::Number {
-                        leading_zero: true,
-                        ..
-                    }
-                )
-            })
-            && sayisal_d > 10.min(n / 2)
-        {
+        } else if sayisal_kural {
             role = Role::Numeric;
-        } else if values.iter().any(|v| matches!(v, Value::Date(_))) {
+        } else if tarih_var {
             role = Role::Unused;
         } else if d <= 20 {
             role = Role::Categorical;
@@ -300,7 +317,8 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
         columns.push(ColumnSchema {
             index: j as u32,
             header: header.clone(),
-            suggested: role,
+            tur: kimliksiz_tur,
+            kimlik_adayi: role == Role::Id,
             missing,
             distinct: d,
             levels,
@@ -313,9 +331,11 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
         });
     }
 
+    let kimlik_onerisi = columns.iter().find(|c| c.kimlik_adayi).map(|c| c.index);
     SheetSchema {
         headers: sheet.headers.clone(),
         n_rows,
+        kimlik_onerisi,
         columns,
         warnings,
     }

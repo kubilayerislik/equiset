@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Sablon, SablonSutunu};
 use crate::schema::{ColumnSchema, OndalikCikarim, SheetSchema};
-use crate::{AcceptanceProb, LevelMerge, MissingMethod, OndalikAyirici, Role};
+use crate::{AcceptanceProb, LevelMerge, MissingMethod, OndalikAyirici, Role, Tur};
 
 /// Bir dosya sütununun şablonla eşleşme durumu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,7 +106,7 @@ pub fn sablon_eslestir(s: &Sablon, sema: &SheetSchema) -> SablonEslesmesi {
                 index: cs.index,
                 baslik: baslik.clone(),
                 durum: EslesmeDurumu::Yeni,
-                rol: cs.suggested,
+                rol: onerilen_rol(cs),
                 birlestirmeler: cs.rare_merge.iter().cloned().collect(),
                 ondalik_ayirici: OndalikAyirici::Otomatik,
             }),
@@ -134,9 +134,21 @@ pub fn sablon_eslestir(s: &Sablon, sema: &SheetSchema) -> SablonEslesmesi {
     }
 }
 
+/// Şablon (v0.3.0 biçimi) için önerinin eski rol karşılığı; Görev 4'te şablon yeniden yazılır.
+fn onerilen_rol(cs: &ColumnSchema) -> Role {
+    if cs.kimlik_adayi {
+        return Role::Id;
+    }
+    match cs.tur {
+        Tur::Sayi => Role::Numeric,
+        Tur::Secenek => Role::Categorical,
+        Tur::Kullanilamaz => Role::Unused,
+    }
+}
+
 /// Eşleşen sütunun ayarları ve dosyada bulunmayan birleştirme düzeyleri.
 fn eslesen(cs: &ColumnSchema, baslik: &str, sc: &SablonSutunu) -> (EslesenSutun, Vec<String>) {
-    let durum = if sc.rol == Role::Numeric && cs.suggested != Role::Numeric {
+    let durum = if sc.rol == Role::Numeric && onerilen_rol(cs) != Role::Numeric {
         EslesmeDurumu::GozdenGecir
     } else {
         EslesmeDurumu::Eslesen

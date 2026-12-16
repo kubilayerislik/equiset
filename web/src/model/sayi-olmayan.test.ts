@@ -6,7 +6,8 @@ import type { ColumnSchema } from '../tipler/cekirdek/ColumnSchema';
 const sutun: ColumnSchema = {
   index: 1,
   header: 'gelir',
-  suggested: 'categorical',
+  tur: 'secenek',
+  kimlik_adayi: false,
   missing: 0,
   distinct: 5,
   levels: [],

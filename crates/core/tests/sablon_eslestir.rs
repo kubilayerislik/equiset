@@ -8,8 +8,8 @@ use equiset_core::config::birlestirmeleri_dogrula;
 use equiset_core::{
     AcceptanceProb, BulunamayanDuzey, Cell, ColumnSpec, EslesmeDurumu, KimlikCakismasi, LevelMerge,
     MissingMethod, OndalikAyirici, OndalikCikarim, ParsedRow, ParsedSheet, Role, SABLON_SURUMU,
-    Sablon, SablonEslesmesi, SablonSutunu, SheetSchema, analyze_sheet, kalan_kisi, sablon_eslestir,
-    sablon_oku, suggest,
+    Sablon, SablonEslesmesi, SablonSutunu, SheetSchema, Tur, analyze_sheet, kalan_kisi,
+    sablon_eslestir, sablon_oku, suggest,
 };
 use senaryolar::testdata;
 
@@ -96,7 +96,8 @@ fn uc_grup() {
     assert_eq!(bul(&e, "Yaş").rol, Numeric);
     let sube = bul(&e, "Şube");
     assert_eq!(sube.durum, EslesmeDurumu::Yeni);
-    assert_eq!(sube.rol, sm.columns[2].suggested);
+    assert_eq!(sm.columns[2].tur, Tur::Secenek);
+    assert!(!sm.columns[2].kimlik_adayi);
     assert_eq!(sube.rol, Categorical);
     assert_eq!(sube.ondalik_ayirici, OndalikAyirici::Otomatik);
     assert_eq!(e.dosyada_olmayan, ["Bölüm"]);
@@ -138,7 +139,7 @@ fn sayisal_artik_sayisal_degil() {
         &["Kimlik", "Yaş"],
         vec![kimlikler(20), dongu(&["genç", "yaşlı"], 20)],
     );
-    assert_eq!(sm.columns[1].suggested, Categorical);
+    assert_eq!(sm.columns[1].tur, Tur::Secenek);
     let s = sablon(vec![sutun("Kimlik", Id), sutun("Yaş", Numeric)]);
     let e = sablon_eslestir(&s, &sm);
     let yas = bul(&e, "Yaş");
@@ -349,9 +350,9 @@ fn kimlik_cakismasi_geri_cekilir() {
             yaslar(20),
         ],
     );
-    assert_eq!(
-        sm.columns[0].suggested, Id,
-        "önkoşul: Sıra no için öneri Id"
+    assert!(
+        sm.columns[0].kimlik_adayi,
+        "önkoşul: Sıra no için öneri kimlik"
     );
     let s = sablon(vec![sutun("Kimlik", Id), sutun("Yaş", Numeric)]);
     let e = sablon_eslestir(&s, &sm);
@@ -374,7 +375,7 @@ fn kimlik_cakismasi_geri_cekilir() {
 #[test]
 fn kimlik_cakismasi_sablon_kimligi_dosyada_yok() {
     let sm = sema(&["Sıra no", "Yaş"], vec![kimlikler(20), yaslar(20)]);
-    assert_eq!(sm.columns[0].suggested, Id);
+    assert!(sm.columns[0].kimlik_adayi);
     let s = sablon(vec![sutun("Kimlik", Id), sutun("Yaş", Numeric)]);
     let e = sablon_eslestir(&s, &sm);
     let yeni = bul(&e, "Sıra no");
@@ -397,7 +398,8 @@ fn kimlik_cakismasi_yoksa_kayit_yok() {
     let sm = sema(&["Sıra no", "Yaş"], vec![kimlikler(20), yaslar(20)]);
     let s = sablon(vec![sutun("Yaş", Numeric)]);
     let e = sablon_eslestir(&s, &sm);
-    assert_eq!(bul(&e, "Sıra no").rol, sm.columns[0].suggested);
+    assert!(sm.columns[0].kimlik_adayi);
+    assert_eq!(bul(&e, "Sıra no").rol, Id);
     assert_eq!(bul(&e, "Sıra no").durum, EslesmeDurumu::Yeni);
     assert_eq!(e.kimlik_cakismasi, None);
 }

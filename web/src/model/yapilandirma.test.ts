@@ -134,7 +134,13 @@ test("merges: öneri ya da şablondaki birleştirmeler; Ayrı tut → boş", () 
       index: c.index,
       baslik: c.header,
       durum: "eslesen",
-      rol: c.suggested,
+      rol: c.kimlik_adayi
+        ? "id"
+        : c.tur === "sayi"
+          ? "numeric"
+          : c.tur === "secenek"
+            ? "categorical"
+            : "unused",
       birlestirmeler: c.index === 4 ? [{ from: ["Ankara", "İstanbul"], to: "Büyük" }] : [],
       ondalik_ayirici: "otomatik",
     })),

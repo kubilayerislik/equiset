@@ -44,20 +44,28 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
   - Rust tarafı: `crates/core/src/apa/metinler.rs`.
   - Arayüz tarafı: `web/src/metinler-v031.ts`.
   - Yer tutucu metinler spec §10'daki taslaklardır.
-- Altın dosyalar yalnızca Görev 11'de, tek seferde ve proje sahibinin onayıyla yenilenir. O göreve kadar:
-  - `crates/core/tests/altin.rs` geçici olarak `#[ignore]` taşır.
-  - Atama ve Denge raporu dökümlerinin değişmediğini Görev 1'de eklenen sabitleme testi denetler.
+- Altın dosyalar yalnızca Görev 11'de, tek seferde ve proje sahibinin onayıyla yenilenir. O göreve kadar
+  "geçiş modu" açık kalır. Bu mod Görev 1'den önceki sürüm commit'inde eklendi:
+  - `crates/core/tests/altin.rs`'de `const V031_GECIS: bool = true`. Altın test yalnızca "Atama" ve
+    "Denge raporu" dökümlerini karşılaştırır; atama hiçbir görevde değişmemeli.
+  - `crates/wasm/tests/atayici.rs`'de aynı sabit. Altın `xlsx_sha256` karşılaştırması atlanır, doğrudan
+    çekirdek çıktısıyla bayt eşitliği sürer.
 - **Dalda test boşluğu olmaz.** Her görevin sonunda iki şey geçer:
-  - `cargo test --workspace --locked` (`altin` dışında).
-  - `pnpm -C web typecheck` ve `pnpm -C web test`.
+  - `cargo test --workspace --locked --no-fail-fast` (altın test geçiş modunda).
+  - `pnpm --filter @equiset/web exec tsc --noEmit` ve `pnpm test:unit`.
 
-  Çekirdek tipini değiştiren görev (1, 3, 4, 8) ts tiplerini yeniden üretir. Arayüzde de derlemeyi ve
-  bugünkü davranışı sürdürecek en küçük uyarlamayı yapar; yeni arayüz davranışı Görev 9–10'da gelir.
-  Komut adları `web/package.json`'dakilerdir; farklıysa oradakiler kullanılır.
+  Çekirdek tipini değiştiren görev (1, 3, 4, 8) ts tiplerini `pnpm tipler` ile yeniden üretir. Arayüzde de
+  derlemeyi ve bugünkü davranışı sürdürecek en küçük uyarlamayı yapar; yeni arayüz davranışı Görev 9–10'da
+  gelir. Tek HTML derlemesi `pnpm build` ile yapılır (check-dist dahil). e2e komutu:
+  `pnpm --filter @equiset/web exec playwright test <dosya> --project=chromium --project=webkit`.
+  Aşağıda `pnpm -C web …` yazan yerlerde bu komutlar kullanılır.
 - Komutlar `set -o pipefail` ile çalışır ve çıkış kodu açıkça yazdırılır.
 - Dosyalar düzenleme aracıyla değiştirilir; `sed` ve Python ile dosya yeniden yazılmaz.
 - Uygulayıcı alt ajan başlatmaz. Yerelde Firefox koşturulmaz.
-- Crate sürümü bu planda **artmaz** (0.3.0 kalır). v0.3.1 pilot sonrası yayımlanırken artar.
+- **Sürüm** Görev 1'den önce, ayrı bir commit'te `0.3.1-dev` yapıldı: üç crate, `web/package.json`,
+  `lib.rs` sürüm testi. Derleme çıktısı `equiset-v0.3.1-dev.html` olur; Parametreler'in `arac_surumu`
+  alanına `0.3.1-dev` yazılır. Yayımlanırken `0.3.1` olur. Kılavuz araçlarındaki `0.3.0`
+  (`web/kilavuz/`, yayımlanan dosyayı anlatır) değişmez.
 
 ## Review Focus
 
@@ -66,8 +74,9 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
    olan dosyayla atama tamamlanmalı. Test Görev 5'te.
 2. v0.3.0 sonuç xlsx'i şablon olarak içe aktarılırken `unused` bir tarih sütunu dosyadan yeniden
    önerilmeli: `kullanilamaz`, kapalı, hatasız. Test Görev 4'te.
-3. Kapalı bir seçenek sütununda yalnızca tek dolu seçenek varsa ya da sütunun tamamı boşsa APA satırları
-   "—" ile çıkmalı ve panik olmamalı. Test Görev 5'te.
+3. Kapalı bir seçenek sütununda yalnızca tek dolu seçenek ve boş hücreler varsa sütun sabit sayılmaz.
+   Tabloya girer ("Eksik" ayrı seçenek olur); *p* tanımsızsa "—" yazılır ve panik olmaz. Tamamen boş sütun
+   ise `kullanilamaz` olur ve tabloda yer almaz (§7.1). Testler Görev 5'te.
 4. Excel α = 0,05 ile indirildikten sonra α 0,01 yapılırsa, o α'nın dosyası indirilmediği için ayrılma
    uyarısı yeniden çıkmalı. Test Görev 10'da.
 5. Kimlik sütunu sayısal ve kapalı olsa da APA tablosuna girmemeli. Test Görev 6'da.
@@ -85,9 +94,7 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
   - Örnekler: `crates/core/examples/{dogrulama_girdileri,performans,yeniden_uret}.rs`.
   - Testler: `crates/core/tests/` altında `ColumnSpec`/`AllocationConfig` kuran bütün dosyalar
     (`senaryolar/mod.rs` dahil) ve `crates/wasm/tests/`.
-- Test:
-  - `crates/core/tests/yapilandirma.rs` (doğrulama kuralları).
-  - `crates/core/tests/atama_sabit.rs` (yeni).
+- Test: `crates/core/tests/yapilandirma.rs` (doğrulama kuralları).
 
 **Interfaces:**
 - Produces:
@@ -118,15 +125,10 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
     - `bilinmeyen_alan_reddedilir_role` (eski `role` alanı `deny_unknown_fields` ile reddedilir)
     - `alfa_varsayilan_005` (`Alfa::default() == Alfa::A05`)
   - Doğrulama ihlallerinin hepsi `CoreError::GecersizYapilandirma` döner.
-- [ ] **Step 2: Sabitleme testini yaz** (`tests/atama_sabit.rs`). Test adı:
-  `atama_ve_denge_raporu_dokumleri_v030_ile_ayni`.
-  - Kapsam: `testdata/altin/1c-*.json`'daki beş senaryo (`tests/altin.rs`'nin senaryo kurucuları yeni
-    modelle).
-  - Her senaryoda `sonuc_yaz` çıktısının "Atama" ve "Denge raporu" sayfa dökümleri, JSON'daki
-    `sayfalar["Atama"]` ve `sayfalar["Denge raporu"]` değerleriyle karşılaştırılır.
-  - Döküm fonksiyonu `tests/altin.rs`'dekiyle aynıdır; `tests/ortak/` altına taşınıp paylaşılır.
-- [ ] **Step 3: Testlerin düştüğünü gör.** `cargo test -p equiset-core --test yapilandirma --test atama_sabit`
-  derlenmez ya da FAIL verir.
+- [ ] **Step 2: (Kaldırıldı.)** Atama ve Denge raporu sabitlemesini altın testin geçiş modu yapıyor (Global
+  Constraints). `tests/altin.rs`'nin senaryo kurucuları yeni modele çevrilir; geçiş modu açık kalır.
+- [ ] **Step 3: Testlerin düştüğünü gör.** `cargo test -p equiset-core --test yapilandirma` derlenmez ya da
+  FAIL verir.
 - [ ] **Step 4: Modeli uygula.** Bütün `role` okumalarını `kodlama_rolu` ile değiştir.
   - Bugünkü süzgeçlerin anlamı korunur. `ozet.rs` ve `rerand.rs` `okuma_uyarilari` bu görevde "kimlik ya da
     dengelenen" sütunlara bakar; kural Görev 5'te değişir.
@@ -134,9 +136,9 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
     - `role: Id` → `kimlik_sutunu`;
     - `Stratum` → `secenek` + `dengelensin` + `esit_dagit`;
     - `Unused` → `kullanilamaz` + kapalı.
-- [ ] **Step 5: `tests/altin.rs`'ye `#[ignore = "v0.3.1: altın yenilemesi Görev 11'de"]` ekle.**
-- [ ] **Step 6: Testleri çalıştır.** `cargo test --workspace --locked` → `altin` dışında hepsi geçer.
-  `tekrar_uretim` ve `atama_sabit` de geçer.
+- [ ] **Step 5: (Kaldırıldı; geçiş modu sürüm commit'inde eklendi.)**
+- [ ] **Step 6: Testleri çalıştır.** `cargo test --workspace --locked --no-fail-fast` → hepsi geçer;
+  `altin` (geçiş modunda) ve `tekrar_uretim` dahil.
   - Ts tipleri yeniden üretilir.
   - `web/src/model/yapilandirma.ts` en küçük uyarlamayla yeni alanları yazar:
     - `acik` → `dengelensin`;
@@ -314,7 +316,10 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
     `KAPALI_SUTUN_ATLANDI` içerir.
   - `kapali_belirsiz_ondalik_secilince_tabloya_girer`. `ondalik_ayirici = Virgul` verilince `KAPALI_SUTUN_ATLANDI`
     yoktur ve satır vardır.
-  - **Review Focus 3:** `kapali_secenek_tek_duzey_ya_da_tamami_bos_panik_yok`.
+  - **Review Focus 3:**
+    - `kapali_secenek_tek_dolu_duzey_ve_bosluk_tabloda`. Satırlar vardır ("Eksik" dahil); *p* tanımsızsa
+      `None` olur ve panik olmaz.
+    - `tamami_bos_sutun_kullanilamaz_tabloda_yok`. Şemada `tur == Kullanilamaz`, `kapali_satirlar` içinde yok.
   - `veri_ozetleri_kapali_sutunlari_kapsar`.
   - `kullanilamaz_ve_kimlik_kapali_satirlara_girmez`.
 - [ ] **Step 2: Testlerin düştüğünü gör.** `cargo test -p equiset-core --test kapali` → FAIL.
@@ -343,6 +348,17 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
     - α yazımı: `TrVirgul` ",05"/",01"/",001"; `TrNokta` ve `En` ".05"/".01"/".001".
   - Karar hücresi: `p < α` → `KARAR_ANLAMLI_{TR,EN}`; `p ≥ α` → `KARAR_ANLAMSIZ_{TR,EN}`. Karşılaştırma ham
     *p* ile yapılır. *p* `None` ise `"—"`. Testi olmayan satırlarda boş.
+  - **Karar ile *p* metninin tutarlılığı (proje sahibi kararı).** Ham *p* < α iken üç ondalıklı *p* metni
+    α'nın metnine eşit görünüyorsa, o satırın *p*'si dört ondalıkla yazılır. Örnek: α = .05, *p* = 0,0496 →
+    ".050" yerine ".0496".
+    - Dört ondalık da α'ya eşit görünüyorsa (*p* = 0,04996 → ".0500"), metin α'dan küçük görünene kadar
+      ondalık artırılır; en çok 6 ondalık.
+    - Ters yön: ham *p* ≥ α iken yuvarlanmış *p*'nin α'dan küçük görünmesi. α'lar üç ondalıkta tam
+      yazıldığı ve yarım değer sıfırdan uzağa yuvarlandığı için bu üç ondalıkta oluşmaz; ham *p* ≥ α'nın
+      metni α'ya eşit ya da büyüktür, bu da "≥" ile tutarlıdır. Aynı kural yine de genel yazılır: metin,
+      ham *p*'nin α'ya göre tarafıyla çelişiyorsa ondalık artırılır.
+    - "< .001" kuralı bu durumlarda da korunur (α = .001'de *p* < .001 zaten "< .001" yazılır).
+    - Kural yalnızca APA tablosundaki *p* hücresini etkiler; Denge raporu sayfası değişmez.
   - `metinler.rs` sabitlerinin değerleri spec §10'daki taslaklardır:
     - `KARAR_ANLAMLI_TR = "Fark anlamlı"`, `KARAR_ANLAMSIZ_TR = "Fark anlamlı değil"`,
       `KARAR_ANLAMLI_EN = "Significant"`, `KARAR_ANLAMSIZ_EN = "Not significant"`.
@@ -363,8 +379,15 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
 
 - [ ] **Step 1: Testleri yaz.**
   - `karar_basligi_uc_bicimde` ("Karar (α = ,05)", "Karar (α = .05)", "Decision (α = .05)"; α italik).
-  - `karar_ham_p_ile_karsilastirilir`. *p* = 0,0504 iken α = .05 → "Fark anlamlı değil". *p* = 0,0496 →
-    "Fark anlamlı". Ekrandaki *p* metni ikisinde de ".050".
+  - `karar_ham_p_ile_karsilastirilir`. α = .05 için:
+    - *p* = 0,0504 → "Fark anlamlı değil", *p* metni ".050" (eşitlik "≥" ile tutarlı).
+    - *p* = 0,0496 → "Fark anlamlı", *p* metni ".0496" (Türkçe virgüllüde ",0496").
+  - `p_metni_karar_ile_tutarli`:
+    - *p* = 0,04996 → ".04996".
+    - *p* = 0,0096, α = .01 → ".0096".
+    - α = .001, *p* = 0,00096 → "< .001".
+    - Ters yön için genel kural: üç α ve *p* ızgarası (0 … 0,06, 1e-5 adımlı) üzerinde *p* metninin sayı
+      değeri ile Karar hiçbir satırda çelişmez.
   - `karar_p_tanimsiz_tire` ve `karar_duzey_ve_gosterge_satirlarinda_bos`.
   - `kapali_bilgi_dosya_sirasinda_ve_dipnotlu`.
   - `tabaka_yokken_kapali_dipnot_a`.
@@ -528,7 +551,10 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
 ### Task 11: Altın dosyaların yenilenmesi (proje sahibi onay kapısı)
 
 **Files:**
-- Modify: `crates/core/tests/altin.rs` (`#[ignore]` kalkar), `testdata/altin/1c-*.json`, `testdata/altin/README.md` (gerekirse).
+- Modify:
+  - `crates/core/tests/altin.rs` ve `crates/wasm/tests/atayici.rs`: `V031_GECIS = false`; sabit ve
+    dalları kaldırılır.
+  - `testdata/altin/1c-*.json`, `testdata/altin/README.md` (gerekirse).
 
 - [ ] **Step 1: Farkı üret, commit etme.**
   `EQUISET_ALTIN_GUNCELLE=1 EQUISET_ALTIN_ANLAMSAL=1 cargo test -p equiset-core --test altin`. Ardından

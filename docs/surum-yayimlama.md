@@ -6,6 +6,7 @@ v0.2.0 ve v0.3.0 yayımlanırken izlenen sıra. Her yeni sürümde maddeler sır
 
 - [ ] Sürüm dalının PR'ında CI yeşil (`ci.yml`: `pnpm ci:yerel`, üç tarayıcıda e2e).
 - [ ] Yapıtla elle denetim: PR'ın son push koşusunun CI yapıtı (`equiset-yapit`) indirilir; `equiset-v<sürüm>.html` dosyasının SHA-256'sı ve koşunun bağlantısı kayda yazılır. Elle denetim bu dosyanın kendisiyle Safari, Chrome ve Edge'de yapılır (v0.3.0 için `docs/faz2-kapi.md`, "v0.3.0 yayın öncesi elle denetim").
+
 ## Birleştirme ve etiket
 
 - [ ] PR `main`'e birleştirme commit'iyle birleştirilir.

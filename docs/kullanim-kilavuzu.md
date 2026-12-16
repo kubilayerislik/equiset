@@ -61,7 +61,7 @@ Bu adımın başlığı [[Hangi bilgiler dengelensin?]] sorusudur. Burada iki gr
 
 Ekranda neler var:
 
-- ① [[Kişileri tanıtan sütun: Kimlik · değiştir]]: program kişileri tanıtan sütunu kendisi bulur. Bu sütun dengelenmez; listede ayrı bir satır olarak görünmez. Yanlış sütun seçildiyse [[değiştir]] ile doğrusunu seçin. Listede "Yok" seçeneği de vardır; o zaman kişiler Excel satır numarasıyla tanınır.
+- ① [[Kişileri tanıtan sütun: Kimlik · değiştir]]: program kişileri tanıtan sütunu kendisi bulur. Bu sütun dengelenmez; listede ayrı bir satır olarak görünmez. Yanlış sütun seçildiyse [[değiştir]] ile doğrusunu seçin. [[değiştir]] ile açılan seçim listesinde "Yok" seçeneği de vardır; o zaman kişiler Excel satır numarasıyla tanınır.
 - Her sütun bir satırdır: önce sütunun adı (Yaş), altında türü (Sayı ya da kaç seçeneği olduğu, örneğin {{2 seçenek}}).
 - ② Satırın sağındaki anahtar: bu bilginin dengelenip dengelenmeyeceğini seçer.
 - ③ [[türü değiştir]]: programın bu sütunu nasıl okuduğunu değiştirir.
@@ -230,7 +230,7 @@ Gruplar oluşunca Sonuç ekranı açılır.
 
 ① Başlık, grupların ne kadar benzediğini tek cümleyle söyler:
 
-- Bütün açık bilgilerde iki grup birbirine çok yakınsa başlıkta yeşil bir ● ile grupların dengeli olduğu yazar.
+- Bütün açık bilgilerde iki grup birbirine çok yakınsa başlık yeşildir ve ● Gruplar dengeli yazar.
 - Bazı bilgilerde küçük bir fark varsa başlıkta turuncu bir ▲ ve kaç bilgide fark olduğu yazar. Bu örnekte: {{▲ 3 bilgide küçük fark var}}
 
 ② Grupların kişi sayıları: {{Deney 27 kişi · Kontrol 27 kişi · gruba alınmayan 1}}
@@ -241,19 +241,19 @@ Gruplar oluşunca Sonuç ekranı açılır.
 
 ⑤ Bilgi listesi: her açık bilgi için bir satır. Satırın sağındaki rozet o bilgideki durumu gösterir:
 
-- Yeşil ● rozeti: iki grup bu bilgide çok yakın.
-- [[▲ Küçük fark]]: iki grup arasında küçük bir fark var. Altında farkın ne olduğu yazar. Örneğin İl için: {{“Bursa” seçeneği Deney grubunda biraz daha fazla (%19 / %11).}} Yaş için fark, yaşı boş olan kişilerin oranındadır: {{Bu bilgisi boş olan kişiler Kontrol grubunda biraz daha fazla (%7 / %4).}}
+- ● Dengeli (yeşil rozet): iki grup bu bilgide çok yakın.
+- [[▲ Küçük fark]]: iki grup arasında küçük bir fark var. Altında bir cümle o bilgideki en büyük farkı anlatır. Örneğin İl için: {{“Bursa” seçeneği Deney grubunda biraz daha fazla (%19 / %11).}} Yaş için kartta şu yazar: {{Bu bilgisi boş olan kişiler Kontrol grubunda biraz daha fazla (%7 / %4).}} Bu, Yaş'taki en büyük farktır. Yaş ortalamasında da küçük bir fark var (44,08 ve 41,96); bunu grafikteki Yaş satırında görürsünüz (bkz. 6.4). Bir bilgideki bütün farkları görmek için grafiğe ya da tabloya bakın.
 - Eşit dağıtılan bilgilerde rozet yoktur; adın yanında {{birebir eşit dağıtıldı}} yazar (örnekte [[Cinsiyet · birebir eşit dağıtıldı]]).
 
 ⑥ [[Ayrıntılı denge raporu]]: grafik, APA tablosu, ayrıntılı tablo ve teknik özet. Tıklayınca açılır (aşağıda).
 
-Ekranın altında iki bağlantı daha var. [[Ayarlara dön]] Gruplar ekranına döner. [[Yeni dosyayla başla]] baştan başlar; sonucu indirmediyseniz önce sizi uyarır.
+Ekranın altında bir düğme ve bir bağlantı var. [[Ayarlara dön]] düğmesi Gruplar ekranına döner. [[Yeni dosyayla başla]] baştan başlar; sonucu indirmediyseniz önce sizi uyarır.
 
 ### 6.3 ▲ Küçük fark ne demek, ne yapmalı?
 
 Örnek atamada üç bilgide küçük fark çıktı: İl, Öğrenim ve Yaş. Bu, programın başarısız olduğu anlamına gelmez.
 
-"Küçük fark", iki grup arasındaki standartlaştırılmış farkın 0,1 ya da daha büyük olduğu demektir. 0,1'in altındaki farklar ihmal edilebilir sayılır. Rastgele atamada küçük farklar her zaman çıkabilir. Özellikle kişi az, seçenek çoksa (örnekte 54 kişi, beş il) bir iki kişinin yer değiştirmesi bile oranı birkaç puan oynatır. Program, seçtiğiniz denge hassasiyetiyle kabul edilen bir atama bulmuştur; ▲ işareti yalnızca bilgi verir.
+"Küçük fark", iki grup arasındaki standartlaştırılmış farkın, artı ya da eksi yönde, 0,1 ya da daha büyük olduğu demektir (örneğin 0,210 da −0,170 da küçük farktır). İki yönde de 0,1'in altında kalan farklar ihmal edilebilir sayılır. Rastgele atamada küçük farklar her zaman çıkabilir. Özellikle kişi az, seçenek çoksa (örnekte 54 kişi, beş il) bir iki kişinin yer değiştirmesi bile oranı birkaç puan oynatır. Program, seçtiğiniz denge hassasiyetiyle kabul edilen bir atama bulmuştur; ▲ işareti yalnızca bilgi verir.
 
 Ekran da bunu söyler: {{Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara birebir eşit dağıt” seçeneğini kullanın.}}
 
@@ -380,7 +380,7 @@ Bilgiler ekranında ayarlar sütun adlarına göre uygulanır ve listenin üstü
 
 **Grup adıyla ilgili bir hata var.** Grup adları boş olamaz, birbirinin aynı olamaz ve "Atanmadı" olamaz. Alanın altındaki yazı hangisi olduğunu söyler.
 
-**Kişi sayısıyla ilgili bir hata var.** Her grupta en az 2 kişi olmalı ve iki grubun toplamı gruplara ayrılabilecek kişi sayısını geçmemeli. [[Gruplara alma]] seçiliyse bilgisi eksik kişiler bu sayıdan düşer; [[Eşit böl]] düğmesi sayıları buna göre yeniden kurar.
+**Kişi sayısıyla ilgili bir hata var.** Her grupta en az 2 kişi olmalı ve iki grubun toplamı gruplara ayrılabilecek kişi sayısını geçmemeli. [[Gruplara alma]] seçiliyse bilgisi eksik kişiler bu sayıdan düşer; sayıları yeniden eşit bölmek için [[Eşit böl]] düğmesine basın.
 
 **Birebir eşit dağıtım yapılamadı diyor.** Eşit dağıtmak istediğiniz bilgide bazı seçenekler çok az kişide olduğu için kişiler gruplara seçenek seçenek bölünemedi. Bilgi yine de diğerleriyle birlikte dengelendi. Birebir eşitlik gerekiyorsa az kişili seçenekleri dosyada birleştirin ya da kutuyu daha az bilgide işaretleyin (bkz. 4.3).
 

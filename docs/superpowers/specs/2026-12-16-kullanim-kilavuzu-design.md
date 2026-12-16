@@ -118,7 +118,7 @@ Bitince bağlamı olmayan bir alt ajana yalnızca PDF ve araç (`equiset-v0.3.0.
 
 ### Proje sahibinin kararları (16 Aralık 2026)
 
-10. **Örnek dosyanın üretmediği durumlar** — beşinci olarak sayıyla kodlanmış kategori ("türü değiştir"; proje sahibi, 16 Aralık 2026: `Sınıf` sütunu, satır `i` için `1 + (i % 4)`, sayı olarak) — ve şu dört durum (ondalık ayırıcı sorusu, "Diğer" birleştirme önerisi, herkeste aynı değerli sütun, kimlik sorusu) **örnek dosyanın bellekte değiştirilmiş kopyalarıyla** gösterilir (seçenek A):
+10. **Örnek dosyanın üretmediği durumlar** — beşinci olarak sayıyla kodlanmış kategori ("türü değiştir"; proje sahibi, 16 Aralık 2026: `Sınıf` sütunu, satır `i` için `1 + (i % 12)`, sayı olarak; 1–4 ile program zaten "4 seçenek" önerdiği için 12 koda çıkarıldı, 16 Aralık 2026) — ve şu dört durum (ondalık ayırıcı sorusu, "Diğer" birleştirme önerisi, herkeste aynı değerli sütun, kimlik sorusu) **örnek dosyanın bellekte değiştirilmiş kopyalarıyla** gösterilir (seçenek A):
     - Değişiklikler betikte **tek bir yerde**, yorumlarıyla tanımlanır ve belirlenimcidir (sabit değerler, rastgelelik yok). Varyantlar yalnızca bellekte üretilir; depoya xlsx eklenmez.
     - Bu görsellerin altındaki not birebir: "Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası."
     - Bu dört durum metinde de anlatılır; ekrandaki ileti **birebir** alıntılanır ve etiket testi bunları da denetler (aşağıdaki 12. madde).

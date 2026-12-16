@@ -58,11 +58,12 @@ test('APA tablosu: varsayılan Türkçe virgül; English ve Türkçe nokta biçi
   // Tabaka değişkeni üst simgeli; dipnot altta.
   await expect(tablo.locator('tbody sup')).toHaveText(['a']);
   await expect(tablo).toContainText('Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir).');
-  const pVirgul = await sutun(page, 4);
+  // Sütunlar: Değişken, deney, kontrol, Test, Karar, p, SMD.
+  const pVirgul = await sutun(page, 5);
   expect(pVirgul.length).toBeGreaterThan(0);
   // p ve SMD üç ondalık (proje sahibinin kararı, 14 Aralık 2026).
   for (const p of pVirgul) expect(p).toMatch(/^(< ,001|1,000|,\d{3}|—)$/);
-  const smdVirgul = await sutun(page, 5);
+  const smdVirgul = await sutun(page, 6);
   for (const s of smdVirgul) expect(s).toMatch(/^(−?\d+,\d{3}|—)$/);
   // Ayrıntılı tablo çekirdeğin metinlerini yazar: p ve SMD APA tablosundakilerle aynı.
   const ayrinti = page.getByTestId('rapor-tablosu');
@@ -76,14 +77,14 @@ test('APA tablosu: varsayılan Türkçe virgül; English ve Türkçe nokta biçi
   await expect(dil(page, 'English')).toHaveAttribute('aria-pressed', 'true');
   await expect(tablo.locator('thead')).toContainText('Variable');
   await expect(tablo).toContainText('Table 1');
-  const pEn = await sutun(page, 4);
+  const pEn = await sutun(page, 5);
   for (const p of pEn) expect(p).toMatch(/^(< \.001|1\.000|\.\d{3}|—)$/);
-  for (const s of await sutun(page, 5)) expect(s).toMatch(/^(−?\d+\.\d{3}|—)$/);
+  for (const s of await sutun(page, 6)) expect(s).toMatch(/^(−?\d+\.\d{3}|—)$/);
 
   await dil(page, 'Türkçe, nokta').click();
   await expect(tablo.locator('thead')).toContainText('Değişken');
-  for (const p of await sutun(page, 4)) expect(p).toMatch(/^(< \.001|1\.000|\.\d{3}|—)$/);
-  for (const s of await sutun(page, 5)) expect(s).toMatch(/^(−?\d+\.\d{3}|—)$/);
+  for (const p of await sutun(page, 5)) expect(p).toMatch(/^(< \.001|1\.000|\.\d{3}|—)$/);
+  for (const s of await sutun(page, 6)) expect(s).toMatch(/^(−?\d+\.\d{3}|—)$/);
 
   // Seçim oturum içinde kalır: rapor kapatılıp açılınca da "Türkçe, nokta".
   await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();

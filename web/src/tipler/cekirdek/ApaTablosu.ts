@@ -18,11 +18,11 @@ baslik: Array<Parca>,
 /**
  * Grup adları satırı.
  */
-ust_baslik: [Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>], 
+ust_baslik: [Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>], 
 /**
  * Sütun adları ve grup büyüklükleri satırı.
  */
-alt_baslik: [Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>], satirlar: Array<ApaSatiri>, 
+alt_baslik: [Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>], satirlar: Array<ApaSatiri>, 
 /**
  * "Not." satırı.
  */

@@ -45,7 +45,7 @@ pub use io::{
 pub use kalan::{KalanKisi, KalanKisiIstegi, kalan_kisi};
 pub use kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE, Grup, Kriter, KriterOzeti};
 pub use ozet::{SutunOzeti, VeriOzetleri, girdi_ozeti, veri_ozetleri};
-pub use rerand::{AZAMI_CEKIM, Allocation, AllocationResult, Allocator, Progress};
+pub use rerand::{AZAMI_CEKIM, Allocation, AllocationResult, Allocator, Progress, alfa_ile};
 pub use sablon::{
     BulunamayanDuzey, EslesenSutun, EslesmeDurumu, KimlikCakismasi, SABLON_SURUMU, Sablon,
     SablonEslesmesi, SablonSutunu, sablon_eslestir, sablon_oku, sablon_yaz,

@@ -11,7 +11,7 @@ use crate::balance::{
     BalanceReport, RaporSatiri, betimleyicileri_temizle, denge_raporu_akisla, kapali_raporu,
     permutasyon_uretec, satirlari_temizle,
 };
-use crate::config::{AllocationConfig, Role};
+use crate::config::{Alfa, AllocationConfig, Role};
 use crate::encode::matrix::kullanilan_sutun;
 use crate::encode::{EncodedColumn, EncodedMatrix, encode};
 use crate::error::CoreError;
@@ -65,6 +65,14 @@ pub struct AllocationResult {
     /// APA tablosuna dengelenmeden giren (kapalı) bilgilerin satırları, sütunların dosya
     /// sırasıyla; satır biçimi `rapor.satirlar` ile aynı. Denge raporu sayfasına ve grafiğe girmez.
     pub kapali_satirlar: Vec<RaporSatiri>,
+}
+
+/// `config.alfa`'sı `alfa` olan kopya (tasarım §6.1). α yalnızca APA tablolarını değiştirir;
+/// atama, denge raporu ve kapalı satırlar aynı kalır, yeniden hesaplanmaz.
+pub fn alfa_ile(r: &AllocationResult, alfa: Alfa) -> AllocationResult {
+    let mut k = r.clone();
+    k.config.alfa = alfa;
+    k
 }
 
 /// `ParsedSheet.warnings`'i sonuç dosyası için hazırlar: kullanılan sütunlara (ve sütunsuz

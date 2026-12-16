@@ -1,6 +1,6 @@
 //! Sonuç çalışma kitabı: Atama, Denge raporu, Parametreler, APA Tablo ve APA Table sayfaları.
 
-use crate::apa::{ApaBicimi, ApaTablosu, Hucre, Parca, apa_tablosu};
+use crate::apa::{APA_SUTUN_SAYISI, ApaBicimi, ApaTablosu, Hucre, Parca, apa_tablosu};
 use crate::balance::{Ozet, TestTuru};
 use crate::encode::EncodedColumn;
 use crate::kriter::Grup;
@@ -697,8 +697,11 @@ fn parametreler_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(),
 
 const APA_YAZI_TIPI: &str = "Times New Roman";
 const APA_PUNTO: f64 = 12.0;
-/// APA sayfalarının en küçük sütun genişlikleri (A: Değişken, B–F: değerler).
-const APA_SUTUN_GENISLIGI: [f64; 6] = [36.0, 18.0, 18.0, 18.0, 10.0, 10.0];
+/// APA sayfalarının en küçük sütun genişlikleri (A: Değişken, B–G: deney, kontrol, Test, Karar,
+/// *p*, SMD).
+const APA_SUTUN_GENISLIGI: [f64; APA_SUTUN_SAYISI] = [36.0, 18.0, 18.0, 18.0, 18.0, 10.0, 10.0];
+/// Not ve dipnotların birleştirildiği son sütun (0 tabanlı; G).
+const APA_SON_SUTUN: u16 = APA_SUTUN_SAYISI as u16 - 1;
 /// APA sayfalarında bir sütunun en büyük genişliği.
 const APA_SUTUN_UST_SINIR: f64 = 60.0;
 /// Times New Roman 12'de karakter başına genişlik birimi (pay dahil) ve sabit kenar payı.
@@ -794,7 +797,7 @@ fn apa_hucresi_yaz(
 fn apa_satiri_yaz(
     ws: &mut Worksheet,
     r: u32,
-    hucreler: &[Hucre; 6],
+    hucreler: &[Hucre; APA_SUTUN_SAYISI],
     cizgi: Cizgi,
     girinti: bool,
 ) -> Result<(), CoreError> {
@@ -805,14 +808,15 @@ fn apa_satiri_yaz(
     Ok(())
 }
 
-/// Not ya da dipnot: A:F birleşik tek satır, metin kaydırmalı; satır yüksekliği metin
+/// Not ya da dipnot: A:G birleşik tek satır, metin kaydırmalı; satır yüksekliği metin
 /// uzunluğundan kestirilir (Excel birleşik hücrede yüksekliği kendisi ayarlamaz).
 fn apa_not_yaz(ws: &mut Worksheet, r: u32, h: &Hucre, toplam: f64) -> Result<(), CoreError> {
     let bicim = apa_temel()
         .set_align(FormatAlign::Left)
         .set_align(FormatAlign::Top)
         .set_text_wrap();
-    ws.merge_range(r, 0, r, 5, "", &bicim).map_err(yazilamadi)?;
+    ws.merge_range(r, 0, r, APA_SON_SUTUN, "", &bicim)
+        .map_err(yazilamadi)?;
     apa_hucresi_yaz(ws, r, 0, h, &bicim, false, false)?;
     let karakter = h.iter().map(|p| p.metin.chars().count()).sum::<usize>();
     // Times New Roman 12'de bir genişlik birimine yaklaşık bir karakter sığar; pay bırakılır.
@@ -863,8 +867,8 @@ fn apa_sayfasi_yaz(
 /// Sütun genişlikleri içerikten: başlık ve gövde satırlarındaki (Not ve dipnotlar
 /// birleşik olduğundan hariç) en uzun hücrenin karakter sayısı × 1,2 + 2; en az
 /// `APA_SUTUN_GENISLIGI`, en çok `APA_SUTUN_UST_SINIR`. Girintili satır varsa A'ya pay.
-fn apa_sutun_genislikleri(t: &ApaTablosu) -> [f64; 6] {
-    let mut en_uzun = [0usize; 6];
+fn apa_sutun_genislikleri(t: &ApaTablosu) -> [f64; APA_SUTUN_SAYISI] {
+    let mut en_uzun = [0usize; APA_SUTUN_SAYISI];
     let satirlar = [&t.ust_baslik, &t.alt_baslik]
         .into_iter()
         .chain(t.satirlar.iter().map(|s| &s.hucreler));

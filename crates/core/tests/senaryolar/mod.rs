@@ -287,6 +287,95 @@ pub fn tumu() -> Vec<Sen> {
     v
 }
 
+/// Kapalı bilgili APA senaryosunun seçenekleri.
+#[derive(Clone, Copy, Default)]
+pub struct KapaliSecenek {
+    /// `Il` eşit dağıtılır (tabaka); değilse dengelenen düz seçenek.
+    pub tabaka: bool,
+    /// Kapalı `Boy`'da boş hücreler.
+    pub bos_boy: bool,
+    /// Kapalı `Bolge`'de boş hücreler ("Eksik" seçeneği).
+    pub bos_bolge: bool,
+    /// Kimlik sütununun türü `sayi` (kapalı); değilse `kullanilamaz`.
+    pub kimlik_sayi: bool,
+    pub missing: MissingMethod,
+}
+
+/// Kapalı bilgili APA senaryosu (60 kişi, 25/25; sayfa `S`). Sütunlar dosya sırasıyla:
+/// Kimlik (sayı), Il (dengelenen), Boy (kapalı sayı), Yas (dengelenen sayı), Bolge (kapalı
+/// seçenek), Not (metin, kullanılamaz), Puan (sayı, kullanılamaz), Cinsiyet (dengelenen).
+pub fn kapali_senaryo(s: KapaliSecenek) -> AllocationResult {
+    use equiset_core::Tur;
+    let n = 60u32;
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet().set_name("S").unwrap();
+    let basliklar = [
+        "Kimlik", "Il", "Boy", "Yas", "Bolge", "Not", "Puan", "Cinsiyet",
+    ];
+    for (j, b) in basliklar.iter().enumerate() {
+        ws.write_string(0, j as u16, *b).unwrap();
+    }
+    for i in 0..n {
+        let r = i + 1;
+        ws.write_number(r, 0, f64::from(i + 1)).unwrap();
+        ws.write_string(r, 1, ["A", "B"][(i % 2) as usize]).unwrap();
+        if !(s.bos_boy && i % 7 == 0) {
+            ws.write_number(r, 2, 150.0 + f64::from((i * 37) % 41) + 0.5)
+                .unwrap();
+        }
+        ws.write_number(r, 3, 20.0 + f64::from((i * 7919) % 31))
+            .unwrap();
+        if !(s.bos_bolge && i % 9 == 0) {
+            ws.write_string(r, 4, ["Kuzey", "Güney", "Doğu"][((i * 13) % 3) as usize])
+                .unwrap();
+        }
+        ws.write_string(r, 5, format!("not {i}")).unwrap();
+        ws.write_number(r, 6, f64::from((i * 11) % 17)).unwrap();
+        ws.write_string(r, 7, if (i * 7) % 5 < 2 { "K" } else { "E" })
+            .unwrap();
+    }
+    let bayt = wb.save_to_buffer().unwrap();
+    let sp = |index: u32, tur: Tur, dengelensin: bool, esit_dagit: bool| equiset_core::ColumnSpec {
+        index,
+        header: basliklar[index as usize].into(),
+        tur,
+        dengelensin,
+        esit_dagit,
+        merges: vec![],
+        ondalik_ayirici: Default::default(),
+    };
+    let kimlik_turu = if s.kimlik_sayi {
+        Tur::Sayi
+    } else {
+        Tur::Kullanilamaz
+    };
+    let c = AllocationConfig {
+        input_name: "kapali.xlsx".into(),
+        sheet: "S".into(),
+        header_row: 1,
+        kimlik_sutunu: Some(0),
+        columns: vec![
+            sp(0, kimlik_turu, false, false),
+            sp(1, Tur::Secenek, true, s.tabaka),
+            sp(2, Tur::Sayi, false, false),
+            sp(3, Tur::Sayi, true, false),
+            sp(4, Tur::Secenek, false, false),
+            sp(5, Tur::Kullanilamaz, false, false),
+            sp(6, Tur::Kullanilamaz, false, false),
+            sp(7, Tur::Secenek, true, false),
+        ],
+        n_t: 25,
+        n_c: 25,
+        group_labels: ("Deney".into(), "Kontrol".into()),
+        p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
+        missing: s.missing,
+        seed: 20_261_217,
+        created_at_unix_ms: 0,
+    };
+    atayici(&bayt, c).0
+}
+
 /// Altın `cokme` senaryosu (A 29 / B 1: küçük tabaka çöker): donmuş girdi
 /// `testdata/altin/cokme-girdi.xlsx`; yapılandırma `tests/altin.rs` ile aynıdır.
 pub fn cokme() -> AllocationResult {

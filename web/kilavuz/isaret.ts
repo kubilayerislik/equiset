@@ -4,7 +4,8 @@
 import type { Page } from '@playwright/test';
 
 /**
- * `secici`: Playwright seçicisi (CSS ya da `text=`, `internal:` vb.); ilk eşleşen öğe işaretlenir.
+ * `secici`: Playwright seçicisi (CSS ya da `role=`, `:has-text`, `>> nth=` vb.); tam bir öğeyle
+ * eşleşmelidir, değilse hata (sessizce ilki seçilmez).
  * `yer`: dairenin öğeye göre yeri; varsayılan `sol-ust` (merkez öğenin sol üst köşesinde). `sol` ve
  * `sag` öğenin yanında, dikeyde ortada; `ust` öğenin sol başının hemen üstünde. Bunlar öğeyle örtüşmez.
  */
@@ -14,7 +15,11 @@ const CAP = 24;
 
 export async function isaretKoy(page: Page, isaretler: Isaret[]): Promise<void> {
   for (const i of isaretler) {
-    const hedef = page.locator(i.secici).first();
+    const hedef = page.locator(i.secici);
+    const adet = await hedef.count();
+    if (adet !== 1) {
+      throw new Error(`işaret ${i.numara}: seçici tam bir öğe bulmalı, ${adet} buldu: ${i.secici}`);
+    }
     const kutu = await hedef.boundingBox();
     if (!kutu) throw new Error(`işaret ${i.numara}: öğe görünür değil: ${i.secici}`);
     let x: number;

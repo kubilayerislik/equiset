@@ -1,7 +1,7 @@
 // Kılavuzun anlattığı yayımlanan HTML: yolu çözer, okur ve SHA-256'sını Release'teki değerle karşılaştırır.
 // Dosya ağdan indirilmez; yol `EQUISET_HTML` ortam değişkeninden gelir (göreli ise depo köküne göre).
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -24,6 +24,11 @@ export function kilavuzHtml(
   if (!existsSync(yol)) {
     throw new Error(
       `Yayımlanan HTML bulunamadı: ${yol}. v${KILAVUZ_SURUMU} Release'indeki dosyayı bu yola koyun ya da EQUISET_HTML ile yolunu verin.`,
+    );
+  }
+  if (!statSync(yol).isFile()) {
+    throw new Error(
+      `Yayımlanan HTML yolu bir dosya değil (dizin olabilir): ${yol}. EQUISET_HTML equiset-v${KILAVUZ_SURUMU}.html dosyasının kendisini göstermeli.`,
     );
   }
   const sha256 = createHash('sha256').update(readFileSync(yol)).digest('hex');

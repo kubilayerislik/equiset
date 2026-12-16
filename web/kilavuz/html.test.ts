@@ -55,6 +55,18 @@ test('dosya yoksa yol iletide', () => {
   );
 });
 
+test('yol bir dizinse yol iletide, EISDIR değil', () => {
+  const dizin = mkdtempSync(path.join(tmpdir(), 'kilavuz-html-dizin-'));
+  try {
+    assert.throws(
+      () => kilavuzHtml(dizin, X_SHA),
+      (e: Error) => e.message.includes(dizin) && e.message.includes('dizin') && !e.message.includes('EISDIR'),
+    );
+  } finally {
+    rmSync(dizin, { recursive: true, force: true });
+  }
+});
+
 test('göreli yol depo köküne göre çözülür', () => {
   const goreli = 'testdata/equiset-ornek.xlsx';
   const kok = fileURLToPath(new URL('../../', import.meta.url));

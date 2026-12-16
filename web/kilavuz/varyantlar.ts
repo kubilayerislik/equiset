@@ -32,11 +32,12 @@ export function ondalikVaryanti(): VaryantDosyasi {
 }
 
 /**
- * Sınıf sütunu: metin değil, 1-4 arası sayılar; sayıyla kodlanmış kategori.
- * Program bu sütun için "Sayı" türünü önerir, kullanıcı türü değiştirebilir.
+ * Kardeş sayısı sütunu: metin değil, 0-4 arası sayılar (satır i için i % 5); bir miktar.
+ * Yalnız 5 farklı değer olduğu için (çekirdek: farklı değer > min(10, n/2) değilse ve ≤ 20 ise
+ * kategori) program bunu "5 seçenek" olarak okur; kullanıcı "türü değiştir" ile "Sayı" yapar.
  */
 export function turVaryanti(): VaryantDosyasi {
-  const t = sutunEkle(ornek(), 'Sınıf', (i) => 1 + (i % 4));
+  const t = sutunEkle(ornek(), 'Kardeş sayısı', (i) => i % 5);
   return xlsxDosyasi('equiset-ornek-tur.xlsx', t);
 }
 

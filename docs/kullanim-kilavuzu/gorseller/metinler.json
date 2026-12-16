@@ -43,16 +43,20 @@
       "metin": "Equiset\nAdım 2 / 5\nHangi bilgiler dengelensin?\n\nAçık olan bilgiler iki grupta benzer olacak şekilde dağıtılır.\n\nÖnceki ayarlar uygulandı.\nKişileri tanıtan sütun: Kimlik · değiştir\nTümü açık\nYaş\nSayı · türü değiştir\nCinsiyet\n2 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nÖğrenim\n4 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nİl\n5 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nGeri\nDevam"
     },
     {
+      "ad": "sablon-onayla",
+      "metin": "Equiset\nAdım 2 / 5\nHangi bilgiler dengelensin?\n\nAçık olan bilgiler iki grupta benzer olacak şekilde dağıtılır.\n\nÖnceki ayarlar uygulandı. Bu dosyada 1 yeni bilgi var; gözden geçirip onaylayın.\nKişileri tanıtan sütun: Kimlik · değiştir\nTümü açık\nYaş\nSayı · türü değiştir\nCinsiyet\n2 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nÖğrenim\n4 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nİl\n5 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nKardeş sayısıYeni\n5 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nOnayla\nGeri\nYeni 1 bilgiyi onaylayın.\nDevam"
+    },
+    {
       "ad": "varyant-kimlik",
       "metin": "Equiset\nAdım 2 / 5\nHangi bilgiler dengelensin?\n\nAçık olan bilgiler iki grupta benzer olacak şekilde dağıtılır.\n\nÖnceki ayarlar uygulandı.\n\nKişileri tanıtan sütun hangisi: “Kimlik” mi, “Öğrenci No” mu?\n\nKimlik\nÖğrenci No\n4 / 6 açık\nÖğrenci No\n55 seçenek · türü değiştir\nKimlik\n55 seçenek · türü değiştir\nYaş\nSayı · türü değiştir\nCinsiyet\n2 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nÖğrenim\n4 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nİl\n5 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nGeri\nKişileri tanıtan sütunu seçin.\nDevam"
     },
     {
       "ad": "varyant-tur-once",
-      "metin": "Equiset\nAdım 2 / 5\nHangi bilgiler dengelensin?\n\nAçık olan bilgiler iki grupta benzer olacak şekilde dağıtılır.\n\nKişileri tanıtan sütun: Kimlik · değiştir\nTümü açık\nYaş\nSayı · türü değiştir\nCinsiyet\n2 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nÖğrenim\n4 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nİl\n5 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nSınıf\n4 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nGeri\nDevam"
+      "metin": "Equiset\nAdım 2 / 5\nHangi bilgiler dengelensin?\n\nAçık olan bilgiler iki grupta benzer olacak şekilde dağıtılır.\n\nKişileri tanıtan sütun: Kimlik · değiştir\nTümü açık\nYaş\nSayı · türü değiştir\nCinsiyet\n2 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nÖğrenim\n4 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nİl\n5 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nKardeş sayısı\n5 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nGeri\nDevam"
     },
     {
       "ad": "varyant-tur-sonra",
-      "metin": "Equiset\nAdım 2 / 5\nHangi bilgiler dengelensin?\n\nAçık olan bilgiler iki grupta benzer olacak şekilde dağıtılır.\n\nKişileri tanıtan sütun: Kimlik · değiştir\nTümü açık\nYaş\nSayı · türü değiştir\nCinsiyet\n2 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nÖğrenim\n4 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nİl\n5 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nSınıf\nSayı · türü değiştir\nGeri\nDevam"
+      "metin": "Equiset\nAdım 2 / 5\nHangi bilgiler dengelensin?\n\nAçık olan bilgiler iki grupta benzer olacak şekilde dağıtılır.\n\nKişileri tanıtan sütun: Kimlik · değiştir\nTümü açık\nYaş\nSayı · türü değiştir\nCinsiyet\n2 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nÖğrenim\n4 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nİl\n5 seçenek · türü değiştir\n\nHer seçeneği gruplara birebir eşit dağıt\nKardeş sayısı\nSayı · türü değiştir\nGeri\nDevam"
     },
     {
       "ad": "varyant-ondalik",

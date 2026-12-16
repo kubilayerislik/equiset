@@ -45,8 +45,10 @@ test('varyantlar yalnız tanımlı değişikliği yapar', () => {
 
   const tur = ilkSayfayiOku(turVaryanti().buffer);
   assert.deepEqual(ilkBes(tur), ornek);
-  assert.equal(tur[0]![5], 'Sınıf');
-  for (let i = 0; i < veri; i++) assert.strictEqual(tur[i + 1]![5], 1 + (i % 4));
+  assert.equal(tur[0]![5], 'Kardeş sayısı');
+  for (let i = 0; i < veri; i++) assert.strictEqual(tur[i + 1]![5], i % 5);
+  // 5 farklı değer: çekirdeğin "Sayı" eşiğinin (farklı değer > min(10, n/2)) altında → "5 seçenek".
+  assert.equal(new Set(tur.slice(1).map((s) => s[5])).size, 5);
 
   const diger = ilkSayfayiOku(digerVaryanti().buffer);
   assert.equal(diger.length, ornek.length);

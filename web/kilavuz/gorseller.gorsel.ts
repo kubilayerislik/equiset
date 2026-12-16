@@ -2,7 +2,7 @@
 // dosyasıyla, örnek dosya ve ondan bellekte türetilen beş varyantla akışı yürütür; ilgili bölgelerin
 // görüntüsünü numaralı işaretlerle alır, ziyaret edilen her ekran durumunun görünür metnini yazar.
 // Çalıştırma: `pnpm kilavuz:gorseller` (yalnız Chromium; bkz. playwright.kilavuz.config.ts).
-import { mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect } from '../e2e/yardimci.ts';
@@ -25,6 +25,10 @@ const TOHUM = '20261216';
 const GORSEL_SINIRI = 300 * 1024;
 const TOPLAM_SINIR = 5 * 1024 * 1024;
 const GORSEL_SAYISI = 18;
+/** playwright.kilavuz.config.ts'teki aygıt ölçeği (deviceScaleFactor). */
+const OLCEK = 2;
+/** turVaryanti()'nin eklediği sütun (varyantlar.ts). */
+const TUR_BASLIGI = 'Kardeş sayısı';
 const HUKUMLER = /^(● Gruplar dengeli|▲ Bir bilgide küçük fark var|▲ \d+ bilgide küçük fark var|● Gruplar oluşturuldu)$/;
 /** Ekran ve kart görüntülerinde kenar payı (CSS px): soldaki işaretler bu payın içine düşer. */
 const PAY = 36;
@@ -88,41 +92,94 @@ async function belgeKutusu(page: Page, o: Locator) {
 /**
  * Bölge görüntüsü: `kirp` yoksa `bolge.screenshot()`; varsa (işaretler bölge kenarının dışına
  * düştüğünde) öğelerin birleşik kutusu paylı kırpılır. İşaretler yalnız bu sırada sayfadadır.
+ * `yedekOlcek`: görüntü tam ölçekte (2) bütçeyi aşarsa yalnız o görüntü bu ölçekle yeniden alınır
+ * (tasarım §10.3: önce bölge daraltılır, yetmezse ölçek 1,5).
  */
-async function goruntu(page: Page, ad: string, bolge: Locator, isaretler: Isaret[], kirp?: Kirp) {
+async function goruntu(
+  page: Page,
+  ad: string,
+  bolge: Locator,
+  isaretler: Isaret[],
+  kirp?: Kirp,
+  yedekOlcek?: number,
+) {
   await expect(bolge).toBeVisible();
   await bolge.scrollIntoViewIfNeeded();
   await duraganYap(page);
   await isaretKoy(page, isaretler);
   const yol = path.join(CIKTI, `${ad}.png`);
-  if (kirp) {
-    let x1 = Infinity;
-    let y1 = Infinity;
-    let x2 = -Infinity;
-    let y2 = -Infinity;
-    for (const o of kirp.ogeler) {
-      const k = await belgeKutusu(page, o);
-      x1 = Math.min(x1, k.x1);
-      y1 = Math.min(y1, k.y1);
-      x2 = Math.max(x2, k.x2);
-      y2 = Math.max(y2, k.y2);
-    }
-    for (const o of kirp.yatay ?? []) {
-      const k = await belgeKutusu(page, o);
-      x1 = Math.min(x1, k.x1);
-      x2 = Math.max(x2, k.x2);
-    }
-    const px = typeof kirp.pay === 'number' ? kirp.pay : kirp.pay.x;
-    const py = typeof kirp.pay === 'number' ? kirp.pay : kirp.pay.y;
-    const x = Math.floor(Math.max(0, x1 - px));
-    const y = Math.floor(Math.max(0, y1 - py));
-    const clip = { x, y, width: Math.ceil(x2 + px) - x, height: Math.ceil(y2 + py) - y };
+  if (yedekOlcek !== undefined && !kirp) throw new Error(`${ad}: yedek ölçek yalnız kırpılan bölgede`);
+  const clip = kirp ? await kirpKutusu(page, kirp) : undefined;
+  if (clip) {
     await page.screenshot({ path: yol, clip, fullPage: true, animations: 'disabled', caret: 'hide' });
   } else {
     await bolge.screenshot({ path: yol, animations: 'disabled', caret: 'hide' });
   }
+  const cssGenislik = clip ? clip.width : (await bolge.boundingBox())!.width;
+  olcekDenetle(yol, ad, cssGenislik, OLCEK);
+  if (yedekOlcek !== undefined && clip && statSync(yol).size > GORSEL_SINIRI) {
+    const tam = (statSync(yol).size / 1024).toFixed(1);
+    await olcekliCek(page, yol, clip, yedekOlcek);
+    olcekDenetle(yol, ad, clip.width, yedekOlcek);
+    console.log(`${ad}.png: ölçek ${OLCEK} ile ${tam} KB > 300 KB; ölçek ${yedekOlcek} ile yeniden alındı`);
+  }
   await isaretleriKaldir(page);
   boyutlar.push({ ad, bayt: statSync(yol).size });
+}
+
+type Kutu = { x: number; y: number; width: number; height: number };
+
+/**
+ * Bölgeyi `olcek` piksel yoğunluğunda yazar (yalnız Chromium; CDP `Page.captureScreenshot`).
+ * Sayfanın düzeni ve aygıt ölçeği (2) değişmez; CDP'de `clip.scale` CSS pikseli başına çıktı
+ * pikselidir (bu Chromium'da aygıt ölçeğiyle çarpılmadığı ölçülerek denetlenir: `olcekDenetle`).
+ * (Aygıt ölçeğini CDP ile değiştirmek işe yaramaz: Playwright'ın tam sayfa görüntüsü kendi
+ * ölçeğini yeniden uygular.)
+ */
+async function olcekliCek(page: Page, yol: string, clip: Kutu, olcek: number) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { data } = await cdp.send('Page.captureScreenshot', {
+      format: 'png',
+      clip: { ...clip, scale: olcek },
+      captureBeyondViewport: true,
+      fromSurface: true,
+    });
+    writeFileSync(yol, Buffer.from(data, 'base64'));
+  } finally {
+    await cdp.detach();
+  }
+}
+
+/** PNG'nin piksel genişliği (IHDR), beklenen ölçekle (yuvarlama payı 2 piksel) uyuşmalı. */
+function olcekDenetle(yol: string, ad: string, cssGenislik: number, olcek: number) {
+  const piksel = readFileSync(yol).readUInt32BE(16);
+  expect(Math.abs(piksel - cssGenislik * olcek), `${ad}: ${piksel} px, ölçek ${olcek} bekleniyordu`).toBeLessThanOrEqual(2);
+}
+
+/** Öğelerin birleşik belge kutusu, paylı ve tam piksele yuvarlanmış. */
+async function kirpKutusu(page: Page, kirp: Kirp): Promise<Kutu> {
+  let x1 = Infinity;
+  let y1 = Infinity;
+  let x2 = -Infinity;
+  let y2 = -Infinity;
+  for (const o of kirp.ogeler) {
+    const k = await belgeKutusu(page, o);
+    x1 = Math.min(x1, k.x1);
+    y1 = Math.min(y1, k.y1);
+    x2 = Math.max(x2, k.x2);
+    y2 = Math.max(y2, k.y2);
+  }
+  for (const o of kirp.yatay ?? []) {
+    const k = await belgeKutusu(page, o);
+    x1 = Math.min(x1, k.x1);
+    x2 = Math.max(x2, k.x2);
+  }
+  const px = typeof kirp.pay === 'number' ? kirp.pay : kirp.pay.x;
+  const py = typeof kirp.pay === 'number' ? kirp.pay : kirp.pay.y;
+  const x = Math.floor(Math.max(0, x1 - px));
+  const y = Math.floor(Math.max(0, y1 - py));
+  return { x, y, width: Math.ceil(x2 + px) - x, height: Math.ceil(y2 + py) - y };
 }
 
 /** Ekran görüntüsü: başlıktan alt çubuğa (Devam) kadar, paylı. */
@@ -331,7 +388,7 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
       { secici: tid('grup-sayilari'), numara: 2, yer: 'sol' },
       { secici: 'role=button[name="Excel\'i indir"]', numara: 3, yer: 'sol' },
       { secici: 'role=button[name="Bu ayarları sonraki çalışma için kaydet"]', numara: 4, yer: 'sol' },
-      { secici: tid('durum-satiri'), numara: 5, yer: 'sol' },
+      { secici: `${tid('durum-satiri')} >> nth=0`, numara: 5, yer: 'sol' },
       { secici: 'summary:has-text("Ayrıntılı denge raporu")', numara: 6, yer: 'sol' },
     ],
     { ogeler: [page.getByRole('heading', { level: 1 }), ayarlaraDon, yeniDosya], pay: PAY },
@@ -347,8 +404,9 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     grafikKabi,
     [
       { secici: tid('grafik-basligi'), numara: 1, yer: 'sol' },
-      { secici: tid('love-serit-etiketi'), numara: 2, yer: 'sol' },
-      { secici: tid('love-satiri'), numara: 3, yer: 'sol' },
+      // Etiket tam genişlikte bir kutu (metin ortada); işaret gölgeli şeridin kendisine konur.
+      { secici: tid('love-serit'), numara: 2, yer: 'sol' },
+      { secici: `${tid('love-satiri')} >> nth=0`, numara: 3, yer: 'sol' },
       { secici: `${tid('love-sutun-basligi')}:has-text("Fark")`, numara: 4, yer: 'sag' },
       { secici: tid('love-yon-sol'), numara: 5, yer: 'sol' },
     ],
@@ -357,7 +415,8 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
 
   const apa = page.locator('#apa-tablosu');
   await expect(page.getByTestId('apa-tablo')).toBeVisible();
-  // Bütçe için bölge daraltıldı: tablonun altındaki dipnot (Not.) görüntüye girmez.
+  // Tablo dipnotuyla (Not.) birlikte; tam ölçekte bütçeyi aşarsa yalnız bu görsel 1,5 ölçekle alınır.
+  await expect(page.getByTestId('apa-kaydirma')).toContainText('Not.');
   await goruntu(
     page,
     'sonuc-apa',
@@ -367,7 +426,8 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
       { secici: '#apa-tablosu button:has-text("Tabloyu kopyala")', numara: 2, yer: 'sag' },
       { secici: tid('apa-tablo'), numara: 3, yer: 'sol' },
     ],
-    { ogeler: [apa.locator('h2'), page.getByTestId('apa-tablo')], yatay: [page.getByTestId('apa-kaydirma')], pay: DAR_PAY },
+    { ogeler: [apa], pay: DAR_PAY },
+    1.5,
   );
 
   const teknik = page.getByTestId('teknik-ozet');
@@ -396,13 +456,34 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     await dosyaYukle(s.p, ORNEK_YOLU, sonucYolu);
     await metinKaydet(s.p, 'sablon-dosya');
     await bilgilereGec(s.p);
+    await expect(s.p.getByTestId('sablon-bandi')).toBeVisible();
+    await metinKaydet(s.p, 'sablon-bilgiler');
+    await s.kapat();
+  }
+
+  // --- Şablon + tür varyantı: yeni bilgi (Kardeş sayısı) "Yeni" rozeti ve "Onayla" ile -------------
+  {
+    const s = await varyantBilgiler(context, html.url, turVaryanti(), sonucYolu);
     const bant = s.p.getByTestId('sablon-bandi');
     await expect(bant).toBeVisible();
-    await metinKaydet(s.p, 'sablon-bilgiler');
-    await goruntu(s.p, 'sablon-bandi', bant, [{ secici: tid('sablon-bandi'), numara: 1, yer: 'sol' }], {
-      ogeler: [s.p.getByRole('heading', { level: 1 }), bant, s.p.getByTestId('bilgi-listesi').locator('..')],
-      pay: PAY,
-    });
+    const onayla = satir(s.p, TUR_BASLIGI).getByRole('button', { name: `Onayla: ${TUR_BASLIGI}` });
+    await expect(onayla).toBeVisible();
+    await expect(satir(s.p, TUR_BASLIGI).getByTestId('rozet')).toHaveText('Yeni');
+    await metinKaydet(s.p, 'sablon-onayla');
+    await goruntu(
+      s.p,
+      'sablon-bandi',
+      bant,
+      [
+        { secici: tid('sablon-bandi'), numara: 1, yer: 'sol' },
+        { secici: `${satirSecici(TUR_BASLIGI)} ${tid('rozet')}`, numara: 2, yer: 'sag' },
+        { secici: `role=button[name="Onayla: ${TUR_BASLIGI}"]`, numara: 3, yer: 'sol' },
+      ],
+      {
+        ogeler: [s.p.getByRole('heading', { level: 1 }), bant, s.p.getByTestId('bilgi-listesi').locator('..')],
+        pay: PAY,
+      },
+    );
     await s.kapat();
   }
 
@@ -425,21 +506,21 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     await s.kapat();
   }
 
-  // --- Tür varyantı: Sınıf (1–4 sayıyla kodlanmış), "türü değiştir"in öncesi ve sonrası -----------
-  // v0.3.0 dört farklı sayılı sütunu kategori önerir (çekirdek: farklı değer > min(10, n/2) ise
-  // Sayı); bu yüzden "önce" 4 seçenek, "sonra" Sayı gösterir.
+  // --- Tür varyantı: Kardeş sayısı (0–4), "türü değiştir"in öncesi ve sonrası ---------------------
+  // Bir miktar, ama yalnız 5 farklı değer var: v0.3.0 bunu "5 seçenek" (kategori) önerir (çekirdek:
+  // farklı değer > min(10, n/2) ise Sayı). "Önce" 5 seçenek, "türü değiştir"den sonra Sayı.
   {
     const s = await varyantBilgiler(context, html.url, turVaryanti());
-    const sinif = satir(s.p, 'Sınıf');
-    const degistir = `${satirSecici('Sınıf')} button:has-text("türü değiştir")`;
-    await expect(sinif).toContainText('4 seçenek');
+    const kardes = satir(s.p, TUR_BASLIGI);
+    const degistir = `${satirSecici(TUR_BASLIGI)} button:has-text("türü değiştir")`;
+    await expect(kardes).toContainText('5 seçenek');
     await metinKaydet(s.p, 'varyant-tur-once');
-    await satirGoruntusu(s.p, 'varyant-tur-once', 'Sınıf', [{ secici: degistir, numara: 1, yer: 'sag' }]);
-    await sinif.getByRole('button', { name: 'Sınıf türünü değiştir' }).click();
-    await expect(sinif).toContainText('Sayı');
-    await expect(sinif).not.toContainText('4 seçenek');
+    await satirGoruntusu(s.p, 'varyant-tur-once', TUR_BASLIGI, [{ secici: degistir, numara: 1, yer: 'sag' }]);
+    await kardes.getByRole('button', { name: `${TUR_BASLIGI} türünü değiştir` }).click();
+    await expect(kardes).toContainText('Sayı');
+    await expect(kardes).not.toContainText('5 seçenek');
     await metinKaydet(s.p, 'varyant-tur-sonra');
-    await satirGoruntusu(s.p, 'varyant-tur-sonra', 'Sınıf', [{ secici: degistir, numara: 1, yer: 'sag' }]);
+    await satirGoruntusu(s.p, 'varyant-tur-sonra', TUR_BASLIGI, [{ secici: degistir, numara: 1, yer: 'sag' }]);
     await s.kapat();
   }
 

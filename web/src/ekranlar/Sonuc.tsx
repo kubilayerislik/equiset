@@ -159,7 +159,8 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   async function sablonKaydet() {
     setSablonHatasi(null);
     try {
-      const sablon = await istemci.sablonYapilandirmadan(yapilandirma);
+      // α seçimi Görev 10'da gelir; o zamana dek indirilen dosyanınki (0,05).
+      const sablon = await istemci.sablonYapilandirmadan(yapilandirma, '0.05');
       const metin = await istemci.sablonYaz(sablon);
       indir(new TextEncoder().encode(metin), sablonDosyaAdi(yapilandirma.input_name), 'application/json');
     } catch (e) {

@@ -3,14 +3,15 @@
 
 use equiset_core::apa::{ApaBicimi, ApaTablosu, apa_tablosu, grafik_degerleri};
 use equiset_core::{
-    AllocationConfig, Allocator, CoreError, KalanKisiIstegi, ParsedSheet, Sablon, SheetSchema,
-    kalan_kisi, sablon_eslestir, sablon_oku, sablon_yaz, sonlu_denetle, sonuc_yaz,
+    Alfa, AllocationConfig, AllocationResult, Allocator, CoreError, KalanKisiIstegi, ParsedSheet,
+    Sablon, SheetSchema, alfa_ile, kalan_kisi, sablon_eslestir, sablon_oku, sablon_yaz,
+    sonlu_denetle, sonuc_yaz,
 };
 use serde::Serialize;
 
-use crate::types::{IlerlemeView, SonucView, WasmHata};
+use crate::types::{IlerlemeView, SonucAlfaView, SonucView, WasmHata};
 
-/// `SonucView.apa` JSON'u: üç biçimin tablo modeli.
+/// `SonucAlfaView.apa` JSON'u: üç biçimin tablo modeli.
 #[derive(Serialize)]
 struct ApaUcBicim {
     tr_virgul: ApaTablosu,
@@ -92,11 +93,11 @@ pub fn sablon_yaz_metni(sablon_json: &str) -> Result<String, WasmHata> {
     Ok(sablon_yaz(&sablon_coz(sablon_json)?)?)
 }
 
-/// `AllocationConfig` JSON'undan `Sablon` JSON'u; α yapılandırmanınki (açık α parametresi
-/// Görev 8'de gelir).
-pub fn sablon_yapilandirmadan_json(config_json: &str) -> Result<String, WasmHata> {
+/// `AllocationConfig` JSON'undan `Sablon` JSON'u. `alfa` (`"0.05" | "0.01" | "0.001"`)
+/// şablona yazılacak α'dır, yapılandırmanınki değil: Sonuç ekranında seçili α (§6.1, §4.2).
+pub fn sablon_yapilandirmadan_json(config_json: &str, alfa: &str) -> Result<String, WasmHata> {
     let c = yapilandirma_coz(config_json)?;
-    json(&Sablon::yapilandirmadan(&c, c.alfa))
+    json(&Sablon::yapilandirmadan(&c, alfa_coz(alfa)?))
 }
 
 /// Yapılandırma JSON metnini çekirdeğin serde biçimiyle çözer. Çözümleme hatası (bozuk
@@ -148,17 +149,46 @@ impl IcAtayici {
         }
         let a = self.a.take().ok_or_else(gecersiz_durum)?;
         let r = a.finish()?;
+        // α yalnızca sonuç dosyasını ve APA tablolarını değiştirir; üç α önceden üretilir,
+        // ekran ve indirme seçili α'nınkini kullanır (tasarım §6.1).
+        let sonuclar = Alfa::HEPSI
+            .into_iter()
+            .map(|alfa| alfa_sonucu(&alfa_ile(&r, alfa)))
+            .collect::<Result<_, _>>()?;
         Ok(SonucView {
-            xlsx: sonuc_yaz(&r)?,
             rapor: json(&r.rapor)?,
             uyarilar: json(&r.uyarilar)?,
             kriter: json(&r.kriter)?,
-            apa: json(&ApaUcBicim {
-                tr_virgul: apa_tablosu(&r, ApaBicimi::TrVirgul),
-                tr_nokta: apa_tablosu(&r, ApaBicimi::TrNokta),
-                en: apa_tablosu(&r, ApaBicimi::En),
-            })?,
             grafik: json(&grafik_degerleri(&r))?,
+            sonuclar,
         })
     }
+}
+
+/// `r.config.alfa` ile yazılmış sonuç dosyası ve üç APA biçimi.
+fn alfa_sonucu(r: &AllocationResult) -> Result<SonucAlfaView, WasmHata> {
+    Ok(SonucAlfaView {
+        alfa: alfa_metni(r.config.alfa),
+        xlsx: sonuc_yaz(r)?,
+        apa: json(&ApaUcBicim {
+            tr_virgul: apa_tablosu(r, ApaBicimi::TrVirgul),
+            tr_nokta: apa_tablosu(r, ApaBicimi::TrNokta),
+            en: apa_tablosu(r, ApaBicimi::En),
+        })?,
+    })
+}
+
+/// α'nın yapılandırmadaki serde yazımı (`"0.05"` gibi).
+fn alfa_metni(alfa: Alfa) -> String {
+    match serde_json::to_value(alfa) {
+        Ok(serde_json::Value::String(s)) => s,
+        // `Alfa` birim varyantlı bir enum; serde yazımı her zaman metindir.
+        d => unreachable!("Alfa metin olarak yazılmalı: {d:?}"),
+    }
+}
+
+/// `"0.05" | "0.01" | "0.001"` metnini çözer; başka her metin `GECERSIZ_YAPILANDIRMA` olur.
+fn alfa_coz(alfa: &str) -> Result<Alfa, WasmHata> {
+    serde_json::from_value(serde_json::Value::String(alfa.into()))
+        .map_err(|e| WasmHata::from(CoreError::GecersizYapilandirma(format!("alfa: {e}"))))
 }

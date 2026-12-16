@@ -175,18 +175,22 @@ export function App() {
           // Worker yanıtı çözülemezse iş hata olarak biter (Oluşturuluyor'da takılı kalınmasın).
           let cozulmus;
           try {
+            // α seçimi Görev 10'da gelir; o zamana dek ekran, kopyalama ve indirme α = 0,05'inkini kullanır.
+            const a05 = s.sonuclar.find((o) => o.alfa === '0.05');
+            if (!a05) throw new Error('α = 0,05 sonucu yok');
             cozulmus = {
               rapor: JSON.parse(s.rapor) as BalanceReport,
               uyarilar: JSON.parse(s.uyarilar) as Uyari[],
               kriter: JSON.parse(s.kriter) as KriterOzeti,
-              apa: JSON.parse(s.apa) as ApaUcBicim,
+              apa: JSON.parse(a05.apa) as ApaUcBicim,
               grafik: JSON.parse(s.grafik) as GrafikDegeri[],
+              xlsx: a05.xlsx,
             };
           } catch (h) {
             bitmedi({ kod: 'IC_HATA', ayrinti: `Atama sonucu çözülemedi: ${String(h)}` });
             return;
           }
-          gonder({ tur: 'calismaBitti', ...cozulmus, xlsx: s.xlsx, yapilandirma });
+          gonder({ tur: 'calismaBitti', ...cozulmus, yapilandirma });
           if (adimRef.current === 4) git(5, true);
         },
         (h: unknown) => bitmedi(hataNesnesi(h)),

@@ -210,7 +210,8 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
       // Şablon kişi sayılarını ve başlangıç sayısını taşımaz (tasarım §6.1); geçersiz olsalar
       // bile şablon kaydedilebilsin diye yerlerine yansız değerler konur.
       const yapilandirma = { ...yapilandirmaKur(durum, 0), n_t: 0, n_c: 0, seed: '0' };
-      const sablon = await istemci.sablonYapilandirmadan(yapilandirma);
+      // Gruplar adımında α yok (§6.1); Sonuç'taki α seçimi Görev 10'da gelir.
+      const sablon = await istemci.sablonYapilandirmadan(yapilandirma, '0.05');
       const metin = await istemci.sablonYaz(sablon);
       indir(new TextEncoder().encode(metin), sablonDosyaAdi(dosya.ad), 'application/json');
     } catch (h) {

@@ -104,7 +104,7 @@ fn kalan_kisi_bilinmeyen_alan() {
 fn girdi_ozeti_parametrelerle_ayni() {
     let mut a = atayici_yeni(KUCUK, &serde_json::to_string(&kucuk()).unwrap()).unwrap();
     assert!(a.step(u32::MAX).unwrap().kabul);
-    let xlsx = a.finish().unwrap().xlsx;
+    let xlsx = a.finish().unwrap().sonuclar.swap_remove(0).xlsx;
     let p = equiset_core::parametreler_oku(&xlsx).unwrap();
     let ozet = girdi_ozeti_metni(KUCUK);
     assert_eq!(ozet.len(), 64);
@@ -116,8 +116,13 @@ fn girdi_ozeti_parametrelerle_ayni() {
 fn sablon_xlsx_gidis() {
     let mut a = atayici_yeni(KUCUK, &serde_json::to_string(&kucuk()).unwrap()).unwrap();
     assert!(a.step(u32::MAX).unwrap().kabul);
-    let xlsx = a.finish().unwrap().xlsx;
-    let sablon_json = sablon_oku_json(&xlsx).unwrap();
+    let sonuclar = a.finish().unwrap().sonuclar;
+    // Sonuç dosyasından okunan şablon o dosyanın α'sını taşır.
+    for (o, alfa) in sonuclar.iter().zip(Alfa::HEPSI) {
+        let sablon: Sablon = serde_json::from_str(&sablon_oku_json(&o.xlsx).unwrap()).unwrap();
+        assert_eq!(sablon.alfa, alfa);
+    }
+    let sablon_json = sablon_oku_json(&sonuclar[0].xlsx).unwrap();
     let sablon: Sablon = serde_json::from_str(&sablon_json).unwrap();
     assert_eq!(sablon.sutunlar.len(), 6);
     let s = IcSayfaAnalizi::yeni(KUCUK, SAYFA, 1).unwrap();
@@ -131,22 +136,36 @@ fn sablon_xlsx_gidis() {
 #[test]
 fn sablon_yaz_yapilandirmadan_gidis() {
     let c = serde_json::to_string(&kucuk()).unwrap();
-    let sablon_json = sablon_yapilandirmadan_json(&c).unwrap();
-    let metin = sablon_yaz_metni(&sablon_json).unwrap();
-    assert!(metin.ends_with('\n'));
-    let geri: Sablon = serde_json::from_str(&sablon_oku_json(metin.as_bytes()).unwrap()).unwrap();
     let k = kucuk();
-    assert_eq!(geri, Sablon::yapilandirmadan(&k, k.alfa));
+    // Şablona yapılandırmanınki değil, parametre olarak verilen α (seçili α) yazılır.
+    for alfa in Alfa::HEPSI {
+        let metin_alfa = serde_json::to_value(alfa).unwrap();
+        let sablon_json = sablon_yapilandirmadan_json(&c, metin_alfa.as_str().unwrap()).unwrap();
+        let metin = sablon_yaz_metni(&sablon_json).unwrap();
+        assert!(metin.ends_with('\n'));
+        let geri: Sablon =
+            serde_json::from_str(&sablon_oku_json(metin.as_bytes()).unwrap()).unwrap();
+        assert_eq!(geri, Sablon::yapilandirmadan(&k, alfa));
+        assert_eq!(geri.alfa, alfa);
+    }
     assert_eq!(
-        sablon_yapilandirmadan_json("{").unwrap_err().kod,
+        sablon_yapilandirmadan_json("{", "0.05").unwrap_err().kod,
         "GECERSIZ_YAPILANDIRMA"
     );
+    for gecersiz in ["0.02", "0,05", "", "0.050"] {
+        assert_eq!(
+            sablon_yapilandirmadan_json(&c, gecersiz).unwrap_err().kod,
+            "GECERSIZ_YAPILANDIRMA",
+            "{gecersiz:?}"
+        );
+    }
 }
 
 #[test]
 fn sablon_hata_kodlari() {
     assert_eq!(sablon_oku_json(b"{").unwrap_err().kod, "SABLON_OKUNAMADI");
-    let sablon = sablon_yapilandirmadan_json(&serde_json::to_string(&kucuk()).unwrap()).unwrap();
+    let sablon =
+        sablon_yapilandirmadan_json(&serde_json::to_string(&kucuk()).unwrap(), "0.05").unwrap();
     let yeni = sablon.replace("\"sablon_surumu\":2", "\"sablon_surumu\":3");
     assert_ne!(yeni, sablon);
     assert_eq!(

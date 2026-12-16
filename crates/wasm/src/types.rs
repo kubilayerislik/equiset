@@ -50,20 +50,32 @@ pub struct IlerlemeView {
 
 /// `Atayici.finish` sonucu. Metin alanları çekirdek tiplerinin `serde_json` yazımıdır:
 /// `rapor` → `BalanceReport`, `uyarilar` → `Uyari[]`, `kriter` → `KriterOzeti`
-/// (TS tipleri `web/src/tipler/cekirdek/`).
+/// (TS tipleri `web/src/tipler/cekirdek/`). α'ya bağlı olanlar (sonuç dosyası ve APA
+/// tabloları) `sonuclar`da, her α için bir öğe (tasarım §6.1).
 #[derive(Debug, Clone, PartialEq, Tsify, Serialize)]
 pub struct SonucView {
-    /// Sonuç çalışma kitabı; JS'te `Uint8Array`.
-    #[serde(serialize_with = "bayt_yaz")]
-    #[tsify(type = "Uint8Array")]
-    pub xlsx: Vec<u8>,
+    /// Yalnızca dengelenen bilgilerin satırları (grafik ve ayrıntılı tablo için).
     pub rapor: String,
     pub uyarilar: String,
     pub kriter: String,
-    /// `{ "tr_virgul": ApaTablosu, "tr_nokta": ApaTablosu, "en": ApaTablosu }` JSON'u.
-    pub apa: String,
     /// `GrafikDegeri[]` JSON'u (rapor satırlarıyla aynı uzunluk ve sıra).
     pub grafik: String,
+    /// `Alfa::HEPSI` sırasıyla: 0.05, 0.01, 0.001.
+    pub sonuclar: Vec<SonucAlfaView>,
+}
+
+/// Bir α için sonuç dosyası ve APA tabloları.
+#[derive(Debug, Clone, PartialEq, Tsify, Serialize)]
+pub struct SonucAlfaView {
+    /// `"0.05" | "0.01" | "0.001"` (yapılandırmadaki `alfa` yazımı).
+    #[tsify(type = "\"0.05\" | \"0.01\" | \"0.001\"")]
+    pub alfa: String,
+    /// Bu α ile yazılmış sonuç çalışma kitabı; JS'te `Uint8Array`.
+    #[serde(serialize_with = "bayt_yaz")]
+    #[tsify(type = "Uint8Array")]
+    pub xlsx: Vec<u8>,
+    /// `{ "tr_virgul": ApaTablosu, "tr_nokta": ApaTablosu, "en": ApaTablosu }` JSON'u.
+    pub apa: String,
 }
 
 /// Baytları `serialize_bytes` ile yazar (serde-wasm-bindgen'de `Uint8Array`).

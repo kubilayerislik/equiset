@@ -5,12 +5,14 @@ import assert from 'node:assert/strict';
 import {
   WasmIstemcisi,
   ISTEMCI_HATA_KODLARI as K,
+  atamaBittiYaniti,
   isciHataYaniti,
   type IsciKanali,
   type WasmIstemciHatasi,
 } from './wasm-istemci-cekirdek.ts';
 import { base64Coz } from './wasm-baytlari.ts';
 import type { Istek, Yanit } from './protocol';
+import type { AllocationConfig } from './tipler/cekirdek/AllocationConfig';
 
 class SahteKanal implements IsciKanali {
   gonderilenler: Istek[] = [];
@@ -238,7 +240,44 @@ test('kuyruk_bosaltmada_gonderim_hatasi_digerlerini_etkilemez', { timeout: 2000 
 
 // --- Görev 3: atama, ilerleme, iptal ---
 
-const SONUC = () => ({ xlsx: new Uint8Array([1, 2]), rapor: 'r', uyarilar: 'u', kriter: 'k', apa: 'a', grafik: 'g' });
+const SONUC = () => ({
+  rapor: 'r',
+  uyarilar: 'u',
+  kriter: 'k',
+  grafik: 'g',
+  sonuclar: [
+    { alfa: '0.05' as const, xlsx: new Uint8Array([1, 2]), apa: 'a05' },
+    { alfa: '0.01' as const, xlsx: new Uint8Array([3]), apa: 'a01' },
+    { alfa: '0.001' as const, xlsx: new Uint8Array([4, 5, 6]), apa: 'a001' },
+  ],
+});
+
+test('atamaBittiYaniti: üç xlsx tamponu aktarılır, sıra korunur', () => {
+  const s = SONUC();
+  const tamponlar = s.sonuclar.map((o) => o.xlsx.buffer);
+  const [y, aktar] = atamaBittiYaniti(7, s);
+  assert.deepEqual(y, { tur: 'atamaBitti', id: 7, ...SONUC() });
+  assert.equal(aktar.length, 3);
+  tamponlar.forEach((t, i) => assert.equal(aktar[i], t));
+  assert.equal(new Set(aktar).size, 3);
+  // Aktarım listesi gerçekten geçerli: structuredClone tamponları ayırır.
+  const kopya = structuredClone(y, { transfer: aktar });
+  assert.deepEqual(
+    kopya.tur === 'atamaBitti' && kopya.sonuclar.map((o) => [...o.xlsx]),
+    [[1, 2], [3], [4, 5, 6]],
+  );
+  assert.ok(tamponlar.every((t) => t.byteLength === 0));
+});
+
+test('sablonYapilandirmadan: alfa istekte gider', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s = i.sablonYapilandirmadan({ x: 1 } as unknown as AllocationConfig, '0.01');
+  const m = k.gonderilenler.at(-1) as Extract<Istek, { tur: 'sablonYapilandirmadan' }>;
+  assert.deepEqual(m, { tur: 'sablonYapilandirmadan', id: m.id, yapilandirma: '{"x":1}', alfa: '0.01' });
+  k.ilet({ tur: 'sonuc', id: m.id, veri: '{"alfa":"0.01"}' });
+  assert.deepEqual(await s, { alfa: '0.01' });
+});
 const atamaMesajlari = (k: SahteKanal) => k.gonderilenler.filter((m) => m.tur === 'atamaBaslat');
 
 test('ilerleme_cagrilir_ve_sonuc_cozulur', { timeout: 2000 }, async () => {

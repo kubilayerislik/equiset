@@ -8,7 +8,9 @@
 pub mod ic;
 mod types;
 
-pub use types::{CellView, IlerlemeView, InspectResult, SheetView, SonucView, WasmHata};
+pub use types::{
+    CellView, IlerlemeView, InspectResult, SheetView, SonucAlfaView, SonucView, WasmHata,
+};
 
 use tsify::Ts;
 use wasm_bindgen::prelude::*;
@@ -110,10 +112,11 @@ pub fn sablon_yaz(sablon_json: &str) -> Result<String, JsValue> {
     ic::sablon_yaz_metni(sablon_json).map_err(hata_degeri)
 }
 
-/// `AllocationConfig` JSON'undan `Sablon` JSON'u.
+/// `AllocationConfig` JSON'undan `Sablon` JSON'u; `alfa` (`"0.05" | "0.01" | "0.001"`)
+/// şablona yazılacak α'dır. Geçersiz α `GECERSIZ_YAPILANDIRMA` atar.
 #[wasm_bindgen(js_name = sablonYapilandirmadan)]
-pub fn sablon_yapilandirmadan(config_json: &str) -> Result<String, JsValue> {
-    ic::sablon_yapilandirmadan_json(config_json).map_err(hata_degeri)
+pub fn sablon_yapilandirmadan(config_json: &str, alfa: &str) -> Result<String, JsValue> {
+    ic::sablon_yapilandirmadan_json(config_json, alfa).map_err(hata_degeri)
 }
 
 /// Adım adım atayıcı. `finish`ten sonra `step`/`kriter`/`finish` `GECERSIZ_DURUM` atar;
@@ -143,7 +146,7 @@ impl Atayici {
         self.ic.kriter().map_err(hata_degeri)
     }
 
-    /// Sonuç xlsx'i ve JSON metinleri.
+    /// JSON metinleri ve her α için sonuç xlsx'i ile APA tabloları.
     pub fn finish(&mut self) -> Result<Ts<SonucView>, JsValue> {
         ts(&self.ic.finish().map_err(hata_degeri)?)
     }

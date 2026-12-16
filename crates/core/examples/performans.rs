@@ -6,9 +6,11 @@
 
 use std::time::Instant;
 
+use equiset_core::apa::{ApaBicimi, apa_tablosu};
 use equiset_core::config::LevelMerge;
 use equiset_core::{
-    AcceptanceProb, Alfa, AllocationConfig, Allocator, ColumnSpec, CoreError, MissingMethod, Tur,
+    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, ColumnSpec, CoreError,
+    MissingMethod, Tur, alfa_ile,
 };
 use rust_xlsxwriter::Workbook;
 
@@ -247,6 +249,31 @@ fn seyrek_yapilandirma(diger: bool, p_a: AcceptanceProb, tohum: u64) -> Allocati
     }
 }
 
+/// Bir α için bitiş işi (WASM `finish`teki gibi): sonuç dosyası ve üç APA biçimi.
+fn alfa_bitisi(r: &AllocationResult) -> usize {
+    let bayt = std::hint::black_box(equiset_core::io::sonuc::sonuc_yaz(r).expect("sonuc_yaz"));
+    for b in [ApaBicimi::TrVirgul, ApaBicimi::TrNokta, ApaBicimi::En] {
+        std::hint::black_box(apa_tablosu(r, b));
+    }
+    bayt.len()
+}
+
+/// Tasarım §6.1: tek dosyalı bitiş (yapılandırmanın α'sı) ile üç α'lı bitiş
+/// (`alfa_ile` + sonuç dosyası + APA, her α için). Döner: (bir_s, uc_s).
+fn uc_alfa_bitisi(tohum: u64) -> (f64, f64) {
+    let mut a = Allocator::new(GIRDI, yapilandirma(false, AcceptanceProb::P05, tohum)).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    let r = a.finish().unwrap();
+    let t = Instant::now();
+    assert!(alfa_bitisi(&r) > 0);
+    let bir = saniye(t);
+    let t = Instant::now();
+    for alfa in Alfa::HEPSI {
+        assert!(alfa_bitisi(&alfa_ile(&r, alfa)) > 0);
+    }
+    (bir, saniye(t))
+}
+
 /// Sıralayarak medyan ve en büyük değer.
 fn medyan_en_kotu(mut v: Vec<f64>) -> (f64, f64) {
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
@@ -310,6 +337,20 @@ fn main() {
             }
         }
     }
+    // Üç α'lı bitiş (tasarım §6.1): 1.000 kişi × 15 değişken, tabakasız, p_a = 0,05.
+    println!("# uc_alfa_bitisi: tohum,bir_alfa_s,uc_alfa_s,oran");
+    let (mut bir_v, mut uc_v) = (Vec::new(), Vec::new());
+    for tohum in 1..=5u64 {
+        let (bir, uc) = uc_alfa_bitisi(tohum);
+        println!("uc_alfa_bitisi,{tohum},{bir:.4},{uc:.4},{:.2}", uc / bir);
+        bir_v.push(bir);
+        uc_v.push(uc);
+    }
+    let (bm, bw) = medyan_en_kotu(bir_v);
+    let (um, uw) = medyan_en_kotu(uc_v);
+    println!(
+        "uc_alfa_bitisi,ozet,bir_alfa_s medyan {bm:.4} en_kotu {bw:.4},uc_alfa_s medyan {um:.4} en_kotu {uw:.4}"
+    );
     println!("# özet: yapi,p_a,alan,medyan,en_kotu");
     for (yad, pad, k) in &ozet {
         let alanlar: [(&str, Vec<f64>); 6] = [

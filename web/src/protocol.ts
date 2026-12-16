@@ -1,5 +1,6 @@
 // Ana sayfa <-> Worker mesaj protokolü (ayrılmış birleşim).
-import type { InspectResult } from './generated/wasm-pkg/equiset_wasm';
+import type { InspectResult, SonucAlfaView } from './generated/wasm-pkg/equiset_wasm';
+import type { Alfa } from './tipler/cekirdek/Alfa';
 
 export type Istek =
   | { tur: 'baslat'; wasm: ArrayBuffer }
@@ -9,7 +10,8 @@ export type Istek =
   | { tur: 'sablonEslestir'; id: number; sablon: string }
   | { tur: 'sablonOku'; id: number; dosya: ArrayBuffer }
   | { tur: 'sablonYaz'; id: number; sablon: string }
-  | { tur: 'sablonYapilandirmadan'; id: number; yapilandirma: string }
+  /** `alfa`: şablona yazılacak α (Sonuç ekranında seçili α). */
+  | { tur: 'sablonYapilandirmadan'; id: number; yapilandirma: string; alfa: Alfa }
   | { tur: 'atamaBaslat'; id: number; dosya: ArrayBuffer; yapilandirma: string }
   | { tur: 'iptal'; id: number };
 
@@ -20,7 +22,8 @@ export type Yanit =
   /** `atamaBaslat`ta `new Atayici` döndükten sonra, ilk dilimden önce. */
   | { tur: 'kurulumBitti'; id: number }
   | { tur: 'ilerleme'; id: number; cekim: number; enIyiM: number | null; kabul: boolean }
-  | { tur: 'atamaBitti'; id: number; xlsx: Uint8Array; rapor: string; uyarilar: string; kriter: string; apa: string; grafik: string }
+  /** `sonuclar`: her α için sonuç dosyası ve APA tabloları (0.05, 0.01, 0.001); üç xlsx tamponu aktarılır. */
+  | { tur: 'atamaBitti'; id: number; rapor: string; uyarilar: string; kriter: string; grafik: string; sonuclar: SonucAlfaView[] }
   | { tur: 'iptalEdildi'; id: number }
   | { tur: 'hata'; id: number | null; kod: string; ayrinti: string }
   /** WASM tuzağı ya da biçimsiz istisna: Worker kendini kapatır; istemci WORKER_HATASI ile çöker. */

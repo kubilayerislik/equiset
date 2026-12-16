@@ -26,6 +26,15 @@ Durum: **v0.3.0 yayımlandıktan sonra** tasarlanıp uygulanacak. v0.3.0'ı etki
 - **İşaretleme:** dengelemede kullanılmayan değişkenler bir dipnotla gösterilir.
 - **Değişmeyenler:** grafik ile mevcut üç sayfa (Atama, Denge raporu, Parametreler; Parametreler'e eklenecek α alanı hariç).
 
+### Tasarımda çözülecek (proje sahibi, 15 Aralık 2026)
+
+Bu bölüm §4.1 ile çelişiyor: Bilgiler adımında anahtarı kapatılan bilginin rolü "kullanılmayacak" (`unused`) olur; yukarıdaki kural da "kullanılmayacak" rolündekileri APA tablosunun dışında bırakır. Böylece kapalı bilgiler yine tabloya girmez. Oysa istek, 2. adımda dengelemeye seçilmeyen bilgilerin de tabloya girmesidir. Şimdi uygulanmaz; v0.3.1 tasarımında çözülür:
+
+- **Önerilen çözüm:** tür (sayısal / kategorik) ile "dengelensin" (açık / kapalı) yapılandırmada ve Parametreler'de ayrı alanlar olur. APA tablosu türü sayısal ya da kategorik olan her bilgiyi alır, anahtar kapalı olsa da. Dışarıda kalanlar: kimlik sütunu ile herkeste aynı (sabit) ya da kullanılamayan sütunlar.
+- **Tek sürüm artışı:** bu değişiklik ve §1'deki α alanı aynı `sablon_surumu` artışında birleşir; altın dosyalar tek seferde, proje sahibinin onayıyla yenilenir.
+- **Eski şablonlar:** v0.2.0 ve v0.3.0 şablonları okunabilmeli. `unused` rolü "tür bilinmiyor, kapalı" diye okunur ve tür dosyadan yeniden önerilir.
+- **Açık soru:** kapalı bir bilgide eksik değer varsa kişi atamadan çıkarılmaz (eksik kontrolü yalnızca dengelenen bilgilere bakar). APA tablosunda bu bilginin *n*'si nasıl gösterilecek?
+
 ## 4. Arayüz metinleri ve ekran içi açıklamalar (kılavuz çalışmasından)
 
 Kararı proje sahibi verir; kılavuz çalışması arayüz metinlerini değiştirmez, yalnızca öneri yazar.
@@ -34,7 +43,7 @@ Kararı proje sahibi verir; kılavuz çalışması arayüz metinlerini değişti
 
 Anahtarın görünür bir etiketi yok; "{başlık} dengelensin" yalnızca ekran okuyucuya gidiyor. Pilot kullanıcıların kafa karışıklığının kaynağı büyük ölçüde bu.
 
-- **Öneri:** "Hangi bilgiler dengelensin?" başlığının altına tek satır: "Açık bilgiler iki grup arasında dengelenir; kapalı bilgiler atamada kullanılmaz, yalnızca Excel'de olduğu gibi kalır." Ya da anahtarın yanında kısa bir etiket ("dengelenir" / "kullanılmaz").
+- **Öneri:** "Hangi bilgiler dengelensin?" başlığının altına tek satır: "Açık bilgiler iki grup arasında dengelenir; kapalı bilgiler atamada kullanılmaz." Ya da anahtarın yanında kısa bir etiket ("dengelenir" / "kullanılmaz"). Kapalı bilgilerin sonuç dosyasında ve APA tablosunda ne olduğu, §3'teki "Tasarımda çözülecek" kararına göre ayrıca yazılır: v0.3.0'da yalnızca Excel'deki Atama sayfasında olduğu gibi kalırlar; §3 uygulanınca APA tablosunda da "dengelemede kullanılmadı" dipnotuyla yer alırlar. Açıklama metni v0.3.1 tasarımında buna göre kesinleşir.
 - **Kapalı bir bilginin bugünkü davranışı (kaynaktan doğrulandı):**
   - Rolü "kullanılmayacak" olur (`web/src/model/yapilandirma.ts:12`, `acik=false` → `unused`).
   - Çekirdek yalnızca sayısal, kategorik ve tabaka rolündeki sütunları kodlar (`crates/core/src/encode/matrix.rs`, `ham_sutunlar`, ≈ satır 185). Bu yüzden kapalı bilgi dengeleme ölçütüne, denge raporuna (Excel "Denge raporu" sayfası), APA tablosuna ve denge grafiğine girmez.

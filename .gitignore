@@ -6,3 +6,5 @@ web/src/generated/
 web/test-results/
 web/playwright-report/
 .superpowers/
+# Excel'in açık dosya için oluşturduğu kilit dosyaları
+~$*

@@ -6,7 +6,7 @@ mod senaryolar;
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
 use equiset_core::io::sonuc::{JSON_HUCRE_SINIRI, SAYFA_PARAMETRELER, sonuc_yaz};
 use equiset_core::{
-    AcceptanceProb, AllocationResult, CoreError, MissingMethod, SonucParametreleri,
+    AcceptanceProb, Alfa, AllocationResult, CoreError, MissingMethod, SonucParametreleri, Tur,
     parametreler_oku,
 };
 use rust_xlsxwriter::Workbook;
@@ -67,28 +67,90 @@ fn sonuc_gidis_donus() {
     }
 }
 
+/// Yayımlanan sürümlerin `ornek_kucuk` sonuç fikstürleri ve etiketlerindeki altın `xlsx_sha256`.
+const FIKSTURLER: [(&str, &str); 3] = [
+    (
+        "surumler/v0.1.0-ornek-kucuk-sonuc.xlsx",
+        "9419eb0e4e939e3c7b29256b408e2dc2d5ab59f8befd5acd54b45cc8d3f426ff",
+    ),
+    (
+        "surumler/v0.2.0-ornek-kucuk-sonuc.xlsx",
+        "c62a7643f933633ee11c88626b9f6703dc07cfe4f746ca3f2c23e5200ff7d27d",
+    ),
+    (
+        "surumler/v0.3.0-ornek-kucuk-sonuc.xlsx",
+        "cbf105783fa93aa1a4169fb9d7a789609f9848add3f495a038a0f2621470a92d",
+    ),
+];
+
+/// Sürüm 1 (`role` alanlı) dosyalar tek çeviriden geçer (spec §5): kimlik → `kimlik_sutunu`,
+/// `numeric` → sayı + açık, `categorical` → seçenek + açık, `unused` → kullanılamaz + kapalı,
+/// α = 0,05.
 #[test]
-#[ignore = "v0.3.1 Görev 2: sürüm 1 (role alanlı) Parametreler çevirisi gelene kadar okunamaz"]
-fn v010_dosyasi_okunur() {
-    let p = parametreler_oku(&testdata("surumler/v0.1.0-ornek-kucuk-sonuc.xlsx")).unwrap();
-    assert_eq!(p.bicim_surumu, 1);
-    // v0.1.0 altın senaryosu `ornek_kucuk` (tohum 1, n_t = n_c = 10, %5, ortalama + gösterge).
+fn v010_v020_v030_fikstur_okunur() {
+    // Altın senaryo `ornek_kucuk` (tohum 1, n_t = n_c = 10, %5, ortalama + gösterge).
     let mut beklenen = ornek_kucuk().config;
     beklenen.input_name = "altin.xlsx".into();
-    assert_eq!(p.config, beklenen);
+    for (ad, _) in FIKSTURLER {
+        let p = parametreler_oku(&testdata(ad)).unwrap_or_else(|e| panic!("{ad}: {e}"));
+        assert_eq!(p.bicim_surumu, 1, "{ad}");
+        let c = &p.config;
+        assert_eq!(c.kimlik_sutunu, Some(0), "{ad}");
+        assert_eq!(c.alfa, Alfa::A05, "{ad}");
+        let alanlar: Vec<(Tur, bool, bool)> = c
+            .columns
+            .iter()
+            .map(|s| (s.tur, s.dengelensin, s.esit_dagit))
+            .collect();
+        assert_eq!(
+            alanlar,
+            [
+                (Tur::Kullanilamaz, false, false), // id
+                (Tur::Sayi, true, false),          // numeric
+                (Tur::Secenek, true, false),       // categorical
+                (Tur::Kullanilamaz, false, false), // unused
+                (Tur::Kullanilamaz, false, false),
+                (Tur::Kullanilamaz, false, false),
+            ],
+            "{ad}"
+        );
+        assert_eq!(*c, beklenen, "{ad}");
+        c.dogrula().unwrap_or_else(|e| panic!("{ad}: {e}"));
+        // Sürüm 1'in kodlama dökümü (`degiskenler`) rol alanıyla olduğu gibi okunur.
+        assert_eq!(p.degiskenler.len(), 2, "{ad}");
+    }
 }
 
-/// Fikstürün baytları donmuştur (v0.1.0 etiketindeki altın `xlsx_sha256`).
+/// Fikstürlerin baytları donmuştur (her etiketteki altın `xlsx_sha256`).
 #[test]
-fn v010_fiksturu_donmus() {
-    let b = testdata("surumler/v0.1.0-ornek-kucuk-sonuc.xlsx");
-    let ozet: String = Sha256::digest(&b)
-        .iter()
-        .map(|x| format!("{x:02x}"))
-        .collect();
-    assert_eq!(
-        ozet,
-        "9419eb0e4e939e3c7b29256b408e2dc2d5ab59f8befd5acd54b45cc8d3f426ff"
+fn fiksturler_donmus() {
+    for (ad, beklenen) in FIKSTURLER {
+        let ozet: String = Sha256::digest(testdata(ad))
+            .iter()
+            .map(|x| format!("{x:02x}"))
+            .collect();
+        assert_eq!(ozet, beklenen, "{ad}");
+    }
+}
+
+/// Elle kurulmuş sürüm 1 JSON'u: iki `id` sütunu `kimlik_sutunu`'na sığmaz, reddedilir.
+#[test]
+fn v1_iki_kimlik_reddedilir() {
+    let sutun = |i: u32, ad: &str, rol: &str| {
+        format!(r#"{{"index":{i},"header":"{ad}","role":"{rol}","merges":[]}}"#)
+    };
+    let json = format!(
+        r#"{{"bicim_surumu":1,"config":{{"input_name":"x.xlsx","sheet":"S","header_row":1,"columns":[{},{},{}],"n_t":2,"n_c":2,"group_labels":["Deney","Kontrol"],"p_a":"0.05","missing":"mean_indicator","seed":"1","created_at_unix_ms":0}}}}"#,
+        sutun(0, "No", "id"),
+        sutun(1, "Okul no", "id"),
+        sutun(2, "Yaş", "numeric"),
+    );
+    let e = parametreler_oku(&kitap(&[("yapilandirma_json_1", &json)])).unwrap_err();
+    assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI");
+    let m = e.ayrinti();
+    assert!(
+        m.contains("birden fazla kimlik") && m.contains("No") && m.contains("Okul no"),
+        "{m}"
     );
 }
 

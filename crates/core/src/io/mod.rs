@@ -1,5 +1,6 @@
 //! Girdi/çıktı: okuma (`read`, `parse`) ve sonuç dosyası (`sonuc`).
 
+pub(crate) mod eski;
 pub mod parametreler;
 pub mod parse;
 pub mod read;

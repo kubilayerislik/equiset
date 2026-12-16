@@ -6,6 +6,7 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::io::Cursor;
 
+use crate::io::eski::v1_yapilandirma;
 use crate::io::sonuc::{AtamaSutunlari, BICIM_SURUMU, SAYFA_PARAMETRELER};
 use crate::{
     Allocation, AllocationConfig, CoreError, KriterOzeti, StrataPlan, Uyari, VariableEncoding,
@@ -76,7 +77,7 @@ pub fn parametreler_oku(xlsx: &[u8]) -> Result<SonucParametreleri, CoreError> {
     }
     let tam: String = parcalar.into_values().collect();
 
-    let deger: serde_json::Value = serde_json::from_str(&tam).map_err(okunamadi)?;
+    let mut deger: serde_json::Value = serde_json::from_str(&tam).map_err(okunamadi)?;
     let surum = deger
         .get("bicim_surumu")
         .and_then(serde_json::Value::as_u64)
@@ -86,6 +87,16 @@ pub fn parametreler_oku(xlsx: &[u8]) -> Result<SonucParametreleri, CoreError> {
             surum: u32::try_from(surum).unwrap_or(u32::MAX),
             desteklenen: BICIM_SURUMU,
         });
+    }
+    if surum == 1 {
+        // Sürüm 1 (`role` alanlı) yapılandırma tek çeviriden geçer (spec §5); diğer alanlar
+        // bugünkü tiplerle okunur.
+        let eski = deger
+            .get_mut("config")
+            .map(serde_json::Value::take)
+            .ok_or_else(|| okunamadi("config yok"))?;
+        let config = v1_yapilandirma(eski)?;
+        deger["config"] = serde_json::to_value(config).map_err(okunamadi)?;
     }
     serde_json::from_value(deger).map_err(okunamadi)
 }

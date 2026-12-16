@@ -43,7 +43,9 @@ Karar 1 ölçütü ve sayısal işlevler R ile çapraz denetlenir; beklenen değ
 
 ## Belgeler
 
-- [docs/kilavuz.md](docs/kilavuz.md): kullanıcı kılavuzu (§6.1–6.3: sonuç dosyası, Denge raporu, Parametreler)
+- [docs/kullanim-kilavuzu.md](docs/kullanim-kilavuzu.md): ekran görüntülü kullanım kılavuzu (v0.3.0); PDF'i `pnpm kilavuz:pdf` üretir
+- [docs/kilavuz.md](docs/kilavuz.md): yöntem kılavuzu (§6.1–6.3: sonuç dosyası, Denge raporu, Parametreler)
+- [docs/surum-yayimlama.md](docs/surum-yayimlama.md): sürüm yayımlama kontrol listesi
 - [docs/superpowers/specs/2026-12-10-faz1-cekirdek-design.md](docs/superpowers/specs/2026-12-10-faz1-cekirdek-design.md): Faz 1 çekirdek tasarımı
 - [docs/faz1-kapi.md](docs/faz1-kapi.md): Faz 1 çıkış kapısı (durum ve kanıtlar)
 - [docs/faz1-performans.md](docs/faz1-performans.md): 1.000 × 15 performans ölçümü

@@ -1,0 +1,27 @@
+# Sürüm yayımlama kontrol listesi
+
+v0.2.0 ve v0.3.0 yayımlanırken izlenen sıra. Her yeni sürümde maddeler sırayla işaretlenir; bir madde kalırsa sonrakilere geçilmez.
+
+## Yayımlamadan önce
+
+- [ ] Sürüm dalının PR'ında CI yeşil (`ci.yml`: `pnpm ci:yerel`, üç tarayıcıda e2e).
+- [ ] Yapıtla elle denetim: PR'ın son push koşusunun CI yapıtı (`equiset-yapit`) indirilir; `equiset-v<sürüm>.html` dosyasının SHA-256'sı ve koşunun bağlantısı kayda yazılır. Elle denetim bu dosyanın kendisiyle Safari, Chrome ve Edge'de yapılır (v0.3.0 için `docs/faz2-kapi.md`, "v0.3.0 yayın öncesi elle denetim").
+## Birleştirme ve etiket
+
+- [ ] PR `main`'e birleştirme commit'iyle birleştirilir.
+- [ ] Birleştirme commit'ine açıklamalı etiket konur: `git tag -a v<sürüm> -m "Equiset v<sürüm> — <kısa özet>"`, ardından `git push origin v<sürüm>`.
+- [ ] Etiketin R doğrulaması (`dogrulama.yml`, `v*` etiketlerinde koşar) ve CI'ı yeşil.
+- [ ] Etiketin CI yapıtındaki `equiset-v<sürüm>.html` dosyasının SHA-256'sı, elle denetlenen dosyanınkiyle aynı.
+
+## Release
+
+- [ ] Taslak Release açılır: etiket `v<sürüm>`, elle denetlenen `equiset-v<sürüm>.html` (ve yapıttaki `.html.sha256`), sürüm notu.
+- [ ] Release yayımlanır.
+- [ ] Yayımlanan `equiset-v<sürüm>.html` Release'ten yeniden indirilir (`gh release download v<sürüm> -p 'equiset-v<sürüm>.html' -D <geçici klasör>`); SHA-256'sı denetlenen dosyanınkiyle aynı. Sonuç kayda yazılır.
+- [ ] Kullanım kılavuzu yeni sürümün dosyasından yeniden üretildi; metinler.json'daki SHA, Release'teki SHA ile aynı.
+  - Görseller ve `metinler.json`: `EQUISET_HTML=<yeniden indirilen dosya> pnpm kilavuz:gorseller`; kılavuzun ilk iki satırı, `web/kilavuz/html.ts` içindeki `YAYIMLANAN_SHA256` ve `KILAVUZ_SURUMU`, `web/kilavuz/kilavuz.test.ts` içindeki `SHA` yeni sürüme göre güncellenir; kılavuzun metni yeni sürümün ekranlarına göre gözden geçirilir; `pnpm test:unit` yeşil.
+  - PDF: `pnpm kilavuz:pdf` (`web/dist-kilavuz/equiset-kullanim-kilavuzu-v<sürüm>.pdf`); PDF Release'e eklenir, SHA-256'sı sürüm notuna yazılır.
+
+## Sonra
+
+- [ ] Birleşen dal yerelde ve GitHub'da silinir (yalnızca `main`'e tamamen birleşmişse).

@@ -7,6 +7,7 @@
     "build": "pnpm wasm && pnpm --filter @equiset/web build && node scripts/check-dist.mjs",
     "test:e2e": "pnpm --filter @equiset/web exec playwright test",
     "test:unit": "pnpm --filter @equiset/web test:unit",
+    "kilavuz:gorseller": "pnpm --filter @equiset/web exec playwright test -c playwright.kilavuz.config.ts",
     "tipler": "cargo test -p equiset-core --features ts --test ts_tipleri --locked",
     "ci:yerel": "bash scripts/ci-yerel.sh"
   }

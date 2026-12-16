@@ -1,7 +1,7 @@
 //! Tohum metin serileştirmesi testleri.
 
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Cell, CoreError, MissingMethod, inspect, tohum_coz,
+    AcceptanceProb, Alfa, AllocationConfig, Cell, CoreError, MissingMethod, inspect, tohum_coz,
     tohum_metni,
 };
 use rust_xlsxwriter::Workbook;
@@ -11,11 +11,13 @@ fn yapilandirma(seed: u64) -> AllocationConfig {
         input_name: "a.xlsx".into(),
         sheet: "S".into(),
         header_row: 1,
+        kimlik_sutunu: None,
         columns: vec![],
         n_t: 2,
         n_c: 2,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed,
         created_at_unix_ms: 0,

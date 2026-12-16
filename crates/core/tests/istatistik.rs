@@ -1,11 +1,14 @@
 //! İstatistiksel testler: M'nin χ²(r) uyumu (KS) ve kabul oranı. Sentetik veri, sabit tohum.
 
+mod ortak;
+
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::math::ki_kare_dagilim;
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Allocator, Cell, ColumnSpec, MissingMethod, ParsedRow,
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, Cell, ColumnSpec, MissingMethod, ParsedRow,
     ParsedSheet, Role, kalan_kisi, parse_sheet,
 };
+use ortak::{kimlik, sutun, sutunlar};
 use std::path::PathBuf;
 
 const TOHUM: u64 = 20_261_210;
@@ -32,23 +35,13 @@ fn kur(
         input_name: "istatistik.xlsx".into(),
         sheet: "Sheet1".into(),
         header_row: 1,
-        columns: p
-            .headers
-            .iter()
-            .zip(roller)
-            .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: *r,
-                merges: vec![],
-                ondalik_ayirici: Default::default(),
-            })
-            .collect(),
+        kimlik_sutunu: kimlik(roller),
+        columns: sutunlar(&p.headers, roller),
         n_t,
         n_c,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,
@@ -227,13 +220,7 @@ fn kalan_kisi_suresi() {
         .headers
         .iter()
         .enumerate()
-        .map(|(i, h)| ColumnSpec {
-            index: i as u32,
-            header: h.clone(),
-            role: Numeric,
-            merges: vec![],
-            ondalik_ayirici: Default::default(),
-        })
+        .map(|(i, h)| sutun(i as u32, h.clone(), Numeric))
         .collect();
     let baslangic = std::time::Instant::now();
     let k = kalan_kisi(&sayfa, &sutunlar, MissingMethod::ExcludeRows).unwrap();

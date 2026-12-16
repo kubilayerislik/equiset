@@ -1,12 +1,16 @@
 //! `Atayici` ve `analyzeSheet` bağlamalarının JS dışı iç işlevleri (yerel rlib testi).
 
+#[path = "../../core/tests/ortak/mod.rs"]
+mod ortak;
+
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Allocator, ColumnSpec, MissingMethod, OndalikAyirici,
-    SheetSchema, analyze_sheet, parse_sheet, sonuc_yaz,
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, MissingMethod, SheetSchema, analyze_sheet,
+    parse_sheet, sonuc_yaz,
 };
 use equiset_wasm::ic::{IcAtayici, analiz_json, atayici_yeni};
+use ortak::{kimlik, sutunlar};
 use sha2::{Digest, Sha256};
 use std::io::Cursor;
 
@@ -22,23 +26,13 @@ fn ornek_kucuk() -> AllocationConfig {
         input_name: "altin.xlsx".into(),
         sheet: SAYFA.into(),
         header_row: 1,
-        columns: p
-            .headers
-            .iter()
-            .zip(roller)
-            .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: r,
-                merges: vec![],
-                ondalik_ayirici: OndalikAyirici::Otomatik,
-            })
-            .collect(),
+        kimlik_sutunu: kimlik(&roller),
+        columns: sutunlar(&p.headers, &roller),
         n_t: 10,
         n_c: 10,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: 1,
         created_at_unix_ms: 1_700_000_000_000,

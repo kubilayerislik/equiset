@@ -30,7 +30,8 @@ pub const SAYFA_APA_TR: &str = "APA Tablo";
 /// APA 7 tablosu, İngilizce (ondalık nokta).
 pub const SAYFA_APA_EN: &str = "APA Table";
 /// Sonuç dosyası biçim sürümü (Parametreler: `bicim_surumu`).
-pub const BICIM_SURUMU: u32 = 1;
+/// 2 (v0.3.1): sütunda `role` yerine `tur`/`dengelensin`/`esit_dagit`; `kimlik_sutunu`, `alfa`.
+pub const BICIM_SURUMU: u32 = 2;
 /// Bir JSON hücresinin en çok UTF-16 birimi; Excel sınırı 32.767 birimdir.
 pub const JSON_HUCRE_SINIRI: usize = 30_000;
 const YOK: &str = "—";

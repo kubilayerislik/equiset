@@ -72,14 +72,15 @@ impl RawColumn {
 
 /// Bir sütunun ondalık ayırıcısını çözer (encode ve veri özetleri ortak kullanır).
 ///
-/// Sayısal sütunda belirsizlik ve çelişki hatadır. Kategorik ve tabaka sütununda
-/// hata verilmez: belirsiz metin olduğu gibi düzey metni kalır.
+/// Sayısal sütunda (`rol == Numeric`) belirsizlik ve çelişki hatadır. Kategorik ve tabaka
+/// sütununda hata verilmez: belirsiz metin olduğu gibi düzey metni kalır.
 pub(crate) fn sutun_ayiricisi(
     sheet: &ParsedSheet,
     spec: &crate::config::ColumnSpec,
+    rol: Role,
     ci: usize,
 ) -> Result<Option<Ayirici>, CoreError> {
-    let sayisal = spec.role == Role::Numeric;
+    let sayisal = rol == Role::Numeric;
     match spec.ondalik_ayirici {
         OndalikAyirici::Nokta => return Ok(Some(Ayirici::Nokta)),
         OndalikAyirici::Virgul => return Ok(Some(Ayirici::Virgul)),
@@ -123,8 +124,8 @@ fn sinir_denetle(n: usize, k: usize) -> Result<(), CoreError> {
     Ok(())
 }
 
-/// Sütun yapılandırmasının sayfayla eşleşmesi ve tek kimlik denetimi
-/// (`encode` ve `kalan_kisi` ortak kullanır).
+/// Sütun yapılandırmasının sayfayla eşleşmesi (`encode` ve `kalan_kisi` ortak kullanır).
+/// Kimlik tek bir `kimlik_sutunu` alanıdır; iki kimlik yapı gereği kurulamaz.
 pub(crate) fn sutunlari_denetle(
     sheet: &ParsedSheet,
     columns: &[ColumnSpec],
@@ -151,15 +152,6 @@ pub(crate) fn sutunlari_denetle(
             });
         }
     }
-    // 2. Kimlik.
-    let ids: Vec<String> = columns
-        .iter()
-        .filter(|c| c.role == Role::Id)
-        .map(|c| c.header.clone())
-        .collect();
-    if ids.len() > 1 {
-        return Err(CoreError::BirdenFazlaKimlik { sutunlar: ids });
-    }
     Ok(())
 }
 
@@ -171,25 +163,28 @@ pub(crate) struct HamSutunlar {
     pub(crate) uyarilar: Vec<Uyari>,
 }
 
-/// Rolü sayısal, kategorik ya da tabaka olan sütunların ham değerlerini çıkarır
-/// (ondalık ayırıcı denetimi dahil; `encode` ve `kalan_kisi` ortak kullanır).
+/// Kodlama rolü sayısal, kategorik ya da tabaka olan (dengelenen) sütunların ham değerlerini
+/// çıkarır (ondalık ayırıcı denetimi dahil; `encode` ve `kalan_kisi` ortak kullanır).
+/// `kimlik`: yapılandırmanın kimlik sütunu.
 pub(crate) fn ham_sutunlar(
     sheet: &ParsedSheet,
     columns: &[ColumnSpec],
+    kimlik: Option<u32>,
 ) -> Result<HamSutunlar, CoreError> {
     let mut warnings: Vec<Uyari> = Vec::new();
     let n_rows = sheet.rows.len();
-    let balance: Vec<usize> = columns
+    let roller: Vec<Role> = columns.iter().map(|c| c.rol(kimlik)).collect();
+    let balance: Vec<usize> = roller
         .iter()
         .enumerate()
-        .filter(|(_, c)| matches!(c.role, Role::Numeric | Role::Categorical | Role::Stratum))
+        .filter(|(_, r)| matches!(r, Role::Numeric | Role::Categorical | Role::Stratum))
         .map(|(i, _)| i)
         .collect();
 
     // 4. Ondalık ayırıcı (sütun sırasıyla, ilk hatalı sütun).
     let mut ayiricilar: Vec<Option<Ayirici>> = Vec::with_capacity(balance.len());
     for &ci in &balance {
-        ayiricilar.push(sutun_ayiricisi(sheet, &columns[ci], ci)?);
+        ayiricilar.push(sutun_ayiricisi(sheet, &columns[ci], roller[ci], ci)?);
     }
 
     // Ham sütunlar.
@@ -206,7 +201,7 @@ pub(crate) fn ham_sutunlar(
                     .map_or(Value::Missing, |c| interpret_with(c, ayirici))
             })
             .collect();
-        if spec.role == Role::Numeric {
+        if roller[ci] == Role::Numeric {
             let mut bad: Vec<u32> = Vec::new();
             let mut col = Vec::with_capacity(n_rows);
             for (r, v) in values.iter().enumerate() {
@@ -276,7 +271,7 @@ pub fn encode(
         raws,
         denge: balance,
         uyarilar: mut warnings,
-    } = ham_sutunlar(sheet, &config.columns)?;
+    } = ham_sutunlar(sheet, &config.columns, config.kimlik_sutunu)?;
 
     // Eksik sayıları (çıkarmadan önce) ve dışarıda bırakma.
     let missing_counts: Vec<u32> = raws
@@ -323,7 +318,7 @@ pub fn encode(
         let mut var = VariableEncoding {
             source,
             header: spec.header.clone(),
-            role: spec.role,
+            role: config.kodlama_rolu(spec),
             levels: Vec::new(),
             imputed_mean: None,
             missing: missing_counts[b],
@@ -415,7 +410,7 @@ pub fn encode(
                             .collect(),
                     );
                 }
-                if spec.role == Role::Stratum {
+                if var.role == Role::Stratum {
                     strata_columns.push(source);
                     for (i, a) in table.assignment.iter().enumerate() {
                         // Eksik düzey varsa atanmıştır; ExcludeRows'ta eksik kalmaz.

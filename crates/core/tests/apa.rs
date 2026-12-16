@@ -300,7 +300,7 @@ fn tabakali_600_etkin() {
         .config
         .columns
         .iter()
-        .find(|c| c.role == Role::Stratum)
+        .find(|c| r.config.kodlama_rolu(c) == Role::Stratum)
         .unwrap()
         .header
         .clone();

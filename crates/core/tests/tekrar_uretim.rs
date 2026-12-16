@@ -2,10 +2,13 @@
 //! Girdiler ve altın dosya derleme zamanında gömülür (wasm'da dosya sistemi gerekmez).
 //! Yerelde `EQUISET_ALTIN_GUNCELLE=1` altın dosyayı yeniden yazar.
 
+mod ortak;
+
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Allocator, ColumnSpec, Grup, MissingMethod, Role, parse_sheet,
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, Grup, MissingMethod, Role, parse_sheet,
 };
+use ortak::{kimlik, sutunlar};
 use serde_json::{Value, json};
 
 const TABAKALI: &[u8] = include_bytes!("../../../testdata/tabakali-600.xlsx");
@@ -27,23 +30,13 @@ fn calistir(
         input_name: "tekrar.xlsx".into(),
         sheet: sayfa.into(),
         header_row: 1,
-        columns: p
-            .headers
-            .iter()
-            .zip(roller)
-            .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: *r,
-                merges: vec![],
-                ondalik_ayirici: Default::default(),
-            })
-            .collect(),
+        kimlik_sutunu: kimlik(roller),
+        columns: sutunlar(&p.headers, roller),
         n_t,
         n_c,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,

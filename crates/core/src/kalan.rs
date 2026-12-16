@@ -26,16 +26,17 @@ pub struct KalanKisi {
     pub eksik_nedeniyle: u32,
 }
 
-/// `encode`'un kişi seçimiyle aynı kuralı uygular: yalnızca rolü sayısal, kategorik ya da
-/// tabaka olan sütunlar sayılır; `MeanIndicator`'da herkes kalır. Sütun/başlık uyuşmazlığı,
-/// birden fazla kimlik ve ondalık ayırıcı hataları `encode` ile aynıdır.
+/// `encode`'un kişi seçimiyle aynı kuralı uygular: yalnızca dengelenen sütunlar sayılır;
+/// `MeanIndicator`'da herkes kalır. Sütun/başlık uyuşmazlığı ve ondalık ayırıcı hataları
+/// `encode` ile aynıdır. İstek kimlik sütununu taşımaz: kimlik sütunu dengelenmediği için
+/// (yapılandırma kuralı) sayıma girmez.
 pub fn kalan_kisi(
     sheet: &ParsedSheet,
     columns: &[ColumnSpec],
     missing: MissingMethod,
 ) -> Result<KalanKisi, CoreError> {
     sutunlari_denetle(sheet, columns)?;
-    let ham = ham_sutunlar(sheet, columns)?;
+    let ham = ham_sutunlar(sheet, columns, None)?;
     let (kisiler, disarida) = kisileri_ayir(&ham.raws, sheet.rows.len(), missing);
     Ok(KalanKisi {
         kalan: kisiler.len() as u32,

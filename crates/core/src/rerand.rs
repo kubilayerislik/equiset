@@ -79,7 +79,7 @@ fn okuma_uyarilari(sayfa: &ParsedSheet, config: &AllocationConfig) -> Vec<Uyari>
         config
             .columns
             .iter()
-            .any(|c| c.header == ad && c.role == Role::Unused)
+            .any(|c| c.header == ad && config.kodlama_rolu(c) == Role::Unused)
     };
     let mut cikti = Vec::new();
     let mut ozet_sayisi = 0u32;

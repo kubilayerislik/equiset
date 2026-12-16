@@ -1,10 +1,13 @@
 //! Girdi ve veri özetleri (sentetik veri).
 
+mod ortak;
+
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Allocator, Cell, ColumnSpec, MissingMethod, ParsedRow,
-    ParsedSheet, Role, girdi_ozeti, parse_sheet, veri_ozetleri,
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, Cell, MissingMethod, ParsedRow, ParsedSheet,
+    Role, girdi_ozeti, parse_sheet, veri_ozetleri,
 };
+use ortak::{kimlik, sutun, sutunlar};
 use sha2::{Digest, Sha256};
 
 fn sha(metin: &str) -> String {
@@ -33,22 +36,18 @@ fn cfg(basliklar: &[&str], roller: &[Role]) -> AllocationConfig {
         input_name: "t.xlsx".into(),
         sheet: "S".into(),
         header_row: 1,
+        kimlik_sutunu: kimlik(roller),
         columns: basliklar
             .iter()
             .zip(roller)
             .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.to_string(),
-                role: *r,
-                merges: vec![],
-                ondalik_ayirici: Default::default(),
-            })
+            .map(|(i, (h, r))| sutun(i as u32, *h, *r))
             .collect(),
         n_t: 2,
         n_c: 2,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: 1,
         created_at_unix_ms: 0,
@@ -124,19 +123,8 @@ fn allocation_result_alanlari() {
     let roller = [Id, Numeric, Categorical, Unused, Unused, Unused];
     let mut c = cfg(&[], &[]);
     c.sheet = "Katılımcılar".into();
-    c.columns = p
-        .headers
-        .iter()
-        .zip(roller)
-        .enumerate()
-        .map(|(i, (h, r))| ColumnSpec {
-            index: i as u32,
-            header: h.clone(),
-            role: r,
-            merges: vec![],
-            ondalik_ayirici: Default::default(),
-        })
-        .collect();
+    c.kimlik_sutunu = kimlik(&roller);
+    c.columns = sutunlar(&p.headers, &roller);
     c.n_t = 10;
     c.n_c = 10;
     let mut a = Allocator::new(&bayt, c).unwrap();

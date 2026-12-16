@@ -1,11 +1,14 @@
 //! `encode` özellik testleri (sentetik veri, proptest).
 
+mod ortak;
+
 use equiset_core::MissingMethod::{ExcludeRows, MeanIndicator};
 use equiset_core::Role::{Categorical, Id, Numeric};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Cell, ColumnSpec, EncodedColumn, MissingMethod, ParsedRow,
+    AcceptanceProb, Alfa, AllocationConfig, Cell, EncodedColumn, MissingMethod, ParsedRow,
     ParsedSheet, Role, encode,
 };
+use ortak::sutun;
 use proptest::prelude::*;
 
 /// (sayısal sütunlar, kategorik sütunlar), satır öncelikli üretilir.
@@ -53,28 +56,27 @@ fn yapilandirma_2_2(s: &ParsedSheet, missing: MissingMethod) -> AllocationConfig
         input_name: "test.xlsx".into(),
         sheet: "Sheet1".into(),
         header_row: 1,
+        kimlik_sutunu: Some(0),
         columns: s
             .headers
             .iter()
             .enumerate()
-            .map(|(i, h)| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: if i == 0 {
+            .map(|(i, h)| {
+                let rol = if i == 0 {
                     Id
                 } else if i <= ns {
                     Numeric
                 } else {
                     Categorical
-                },
-                merges: vec![],
-                ondalik_ayirici: Default::default(),
+                };
+                sutun(i as u32, h.clone(), rol)
             })
             .collect(),
         n_t: 2,
         n_c: 2,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing,
         seed: 1,
         created_at_unix_ms: 0,

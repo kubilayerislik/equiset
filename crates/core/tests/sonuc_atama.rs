@@ -1,5 +1,7 @@
 //! Atama sayfası ve gidiş-dönüş testleri (sentetik veri).
 
+mod ortak;
+
 use equiset_core::MissingMethod::{ExcludeRows, MeanIndicator};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::io::sonuc::{
@@ -7,9 +9,10 @@ use equiset_core::io::sonuc::{
     SUTUN_SATIR_NO, SUTUN_TABAKA, atama_sayfasi_bayt,
 };
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, AllocationResult, Allocator, Cell, ColumnSpec, MissingMethod,
-    OndalikAyirici, Role, encode, interpret_with, parse_sheet, tabakalari_kur,
+    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, Cell, ColumnSpec,
+    MissingMethod, OndalikAyirici, Role, Tur, encode, interpret_with, parse_sheet, tabakalari_kur,
 };
+use ortak::{kimlik, sutun};
 use rust_xlsxwriter::Workbook;
 use std::path::PathBuf;
 
@@ -34,27 +37,26 @@ fn yapilandirma(
         input_name: "test.xlsx".into(),
         sheet: sayfa.into(),
         header_row: baslik_satiri,
+        kimlik_sutunu: kimlik(roller),
         columns: p
             .headers
             .iter()
             .zip(roller)
             .enumerate()
             .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: *r,
-                merges: vec![],
                 ondalik_ayirici: if *r == Numeric {
                     ondalik
                 } else {
                     OndalikAyirici::Otomatik
                 },
+                ..sutun(i as u32, h.clone(), *r)
             })
             .collect(),
         n_t,
         n_c,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing,
         seed: 7,
         created_at_unix_ms: 0,
@@ -79,13 +81,7 @@ fn gidis_donus(ad: &str, r: &AllocationResult) -> Vec<(String, String)> {
     let mut c2 = r.config.clone();
     c2.header_row = 1;
     for (i, h) in p2.headers.iter().enumerate().skip(n) {
-        c2.columns.push(ColumnSpec {
-            index: i as u32,
-            header: h.clone(),
-            role: Unused,
-            merges: vec![],
-            ondalik_ayirici: OndalikAyirici::Otomatik,
-        });
+        c2.columns.push(sutun(i as u32, h.clone(), Unused));
     }
     let (m2, _) = encode(&p2, &c2).unwrap();
     let m1 = &r.kodlama;
@@ -208,7 +204,7 @@ fn gidis_donus_testdata() {
             .columns
             .into_iter()
             .map(|mut s| {
-                if s.role == Numeric {
+                if s.dengelensin && s.tur == Tur::Sayi {
                     s.ondalik_ayirici = OndalikAyirici::Virgul;
                 }
                 s

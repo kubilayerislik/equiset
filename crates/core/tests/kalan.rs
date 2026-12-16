@@ -5,24 +5,10 @@ mod senaryolar;
 use equiset_core::MissingMethod::{ExcludeRows, MeanIndicator};
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
 use equiset_core::{
-    Cell, ColumnSpec, CoreError, OndalikAyirici, ParsedRow, ParsedSheet, Role, encode, kalan_kisi,
+    Cell, CoreError, OndalikAyirici, ParsedRow, ParsedSheet, Role, Tur, encode, kalan_kisi,
     parse_sheet,
 };
-
-fn sutunlar(basliklar: &[String], roller: &[Role]) -> Vec<ColumnSpec> {
-    basliklar
-        .iter()
-        .zip(roller)
-        .enumerate()
-        .map(|(i, (h, r))| ColumnSpec {
-            index: i as u32,
-            header: h.clone(),
-            role: *r,
-            merges: vec![],
-            ondalik_ayirici: Default::default(),
-        })
-        .collect()
-}
+use senaryolar::sutunlar;
 
 fn metin(s: &str) -> Cell {
     Cell::String(s.into())
@@ -112,7 +98,8 @@ fn kapali_sutun_sayilmaz() {
     let mut kol = sutunlar(&p.headers, &[Id, Numeric]);
     let k = kalan_kisi(&p, &kol, ExcludeRows).unwrap();
     assert_eq!((k.kalan, k.eksik_nedeniyle), (3, 1));
-    kol[1].role = Unused;
+    // Kapalı sayı sütunu: türü kalır, dengelenmez.
+    kol[1].dengelensin = false;
     let k = kalan_kisi(&p, &kol, ExcludeRows).unwrap();
     assert_eq!((k.kalan, k.eksik_nedeniyle), (4, 0));
 }
@@ -128,7 +115,7 @@ fn rol_yorumu_degistirir() {
     let mut kol = sutunlar(&p.headers, &[Id, Numeric]);
     let k = kalan_kisi(&p, &kol, ExcludeRows).unwrap();
     assert_eq!((k.kalan, k.eksik_nedeniyle), (3, 1));
-    kol[1].role = Categorical;
+    kol[1].tur = Tur::Secenek;
     let k = kalan_kisi(&p, &kol, ExcludeRows).unwrap();
     assert_eq!((k.kalan, k.eksik_nedeniyle), (4, 0));
 }
@@ -167,7 +154,7 @@ fn secilen_ayirici_ile_sayar() {
 }
 
 #[test]
-fn baslik_uyusmazligi_ve_birden_fazla_kimlik() {
+fn baslik_uyusmazligi() {
     let p = sayfa(vec![Cell::Float(1.0), Cell::Float(2.0)]);
     let mut kol = sutunlar(&p.headers, &[Id, Numeric]);
     kol[1].header = "Başka".into();
@@ -180,10 +167,5 @@ fn baslik_uyusmazligi_ve_birden_fazla_kimlik() {
     assert!(matches!(
         kalan_kisi(&p, &kol, ExcludeRows),
         Err(CoreError::SutunYapilandirmasiUyumsuz { .. })
-    ));
-    let kol = sutunlar(&p.headers, &[Id, Id]);
-    assert!(matches!(
-        kalan_kisi(&p, &kol, ExcludeRows),
-        Err(CoreError::BirdenFazlaKimlik { .. })
     ));
 }

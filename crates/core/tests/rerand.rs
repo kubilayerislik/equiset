@@ -1,10 +1,13 @@
 //! `Allocator` testleri (sentetik veri).
 
+mod ortak;
+
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::{
-    AZAMI_CEKIM, AcceptanceProb, AllocationConfig, AllocationResult, Allocator, ColumnSpec,
-    CoreError, Grup, Kriter, MissingMethod, Role, parse_sheet,
+    AZAMI_CEKIM, AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, CoreError,
+    Grup, Kriter, MissingMethod, Role, parse_sheet,
 };
+use ortak::{kimlik, sutunlar};
 use proptest::prelude::*;
 use rust_xlsxwriter::Workbook;
 use std::path::PathBuf;
@@ -29,23 +32,13 @@ fn yapilandirma(
         input_name: "test.xlsx".into(),
         sheet: sayfa.into(),
         header_row: 1,
-        columns: p
-            .headers
-            .iter()
-            .zip(roller)
-            .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: *r,
-                merges: vec![],
-                ondalik_ayirici: Default::default(),
-            })
-            .collect(),
+        kimlik_sutunu: kimlik(roller),
+        columns: sutunlar(&p.headers, roller),
         n_t,
         n_c,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,

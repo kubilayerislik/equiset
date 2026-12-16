@@ -6,9 +6,14 @@ use std::path::PathBuf;
 
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, AllocationResult, Allocator, ColumnSpec, EncodedColumn, Grup,
+    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, EncodedColumn, Grup,
     MissingMethod, Role, denge_raporu, parse_sheet,
 };
+
+#[path = "../ortak/mod.rs"]
+mod ortak;
+#[allow(unused_imports)]
+pub use ortak::{kimlik, sutun, sutunlar};
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::{Rng, SeedableRng};
 use rust_xlsxwriter::Workbook;
@@ -35,23 +40,13 @@ pub fn yapilandirma(
         input_name: "dogrulama.xlsx".into(),
         sheet: sayfa.into(),
         header_row: 1,
-        columns: p
-            .headers
-            .iter()
-            .zip(roller)
-            .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: *r,
-                merges: vec![],
-                ondalik_ayirici: Default::default(),
-            })
-            .collect(),
+        kimlik_sutunu: kimlik(roller),
+        columns: sutunlar(&p.headers, roller),
         n_t,
         n_c,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,

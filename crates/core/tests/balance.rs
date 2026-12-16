@@ -1,10 +1,13 @@
 //! Denge raporu testleri (sentetik veri).
 
+mod ortak;
+
 use equiset_core::Role::{Categorical, Id, Numeric};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, AllocationResult, Allocator, ColumnSpec, Grup, MissingMethod,
-    Ozet, PERMUTASYON_SAYISI, RaporSatiri, Role, SatirTuru, TestTuru, denge_raporu, smd_isaretli,
+    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, Grup, MissingMethod, Ozet,
+    PERMUTASYON_SAYISI, RaporSatiri, Role, SatirTuru, TestTuru, denge_raporu, smd_isaretli,
 };
+use ortak::sutun;
 use rust_xlsxwriter::Workbook;
 use statrs::distribution::{ContinuousCDF, StudentsT};
 
@@ -54,20 +57,16 @@ fn kur(sutunlar: Vec<(&str, Role, S)>, gruplar: &str, tohum: u64) -> AllocationR
         input_name: "t.xlsx".into(),
         sheet: "S".into(),
         header_row: 1,
+        kimlik_sutunu: Some(0),
         columns: spec
             .into_iter()
-            .map(|(index, header, role)| ColumnSpec {
-                index,
-                header,
-                role,
-                merges: vec![],
-                ondalik_ayirici: Default::default(),
-            })
+            .map(|(index, header, rol)| sutun(index, header, rol))
             .collect(),
         n_t: 2,
         n_c: 2,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,

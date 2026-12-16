@@ -433,7 +433,8 @@ pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreErro
             .ok_or_else(|| CoreError::IcHata("denge: değişken sütunu yapılandırmada yok".into()))?;
         let spec = &result.config.columns[ci];
         if var.role == Role::Numeric {
-            let ayirici = crate::encode::matrix::sutun_ayiricisi(&result.sayfa, spec, ci)?;
+            let ayirici =
+                crate::encode::matrix::sutun_ayiricisi(&result.sayfa, spec, var.role, ci)?;
             let gozlem: Vec<Option<f64>> = secili
                 .iter()
                 .map(|&i| {

@@ -63,9 +63,14 @@ pub fn veri_ozetleri(
     config: &AllocationConfig,
 ) -> Result<VeriOzetleri, CoreError> {
     let mut sutunlar = Vec::new();
-    for spec in config.columns.iter().filter(|c| c.role != Role::Unused) {
+    // Kimlik ve dengelenen sütunlar.
+    for spec in config.columns.iter() {
+        let rol = config.kodlama_rolu(spec);
+        if rol == Role::Unused {
+            continue;
+        }
         let ci = spec.index as usize;
-        let ayirici = sutun_ayiricisi(sayfa, spec, ci)?;
+        let ayirici = sutun_ayiricisi(sayfa, spec, rol, ci)?;
         let metin = sayfa
             .rows
             .iter()

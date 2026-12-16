@@ -111,9 +111,7 @@ function isaretli(smd: number | null): boolean {
 
 /** Dengelenen bilgiler (sayısal, kategorik, tabaka), yapılandırma sırasıyla. */
 function dengelenenler(config: AllocationConfig): ColumnSpec[] {
-  return config.columns.filter(
-    (c) => c.role === "numeric" || c.role === "categorical" || c.role === "stratum",
-  );
+  return config.columns.filter((c) => c.dengelensin);
 }
 
 /** Bir bilginin rapor satırları: kendi satırları ve eksik göstergesi ("Eksik: <ad>"). */
@@ -188,7 +186,7 @@ export function bilgiDurumlari(
     const { kendi, gosterge } = satirlari(rapor, c.header);
     const en = enBuyuk([...kendi, ...gosterge]);
     const ayni = sabit.has(c.header);
-    const tabakaMi = c.role === "stratum" && !ayni;
+    const tabakaMi = c.esit_dagit && !ayni;
     const fark = !ayni && !tabakaMi && en !== null && isaretli(en.smd);
     const d: BilgiDurumu = {
       degisken: c.header,
@@ -303,7 +301,7 @@ export function loveSatirlari(
       const en = enBuyuk(tum);
       return {
         degisken: ad,
-        tabaka: c.role === "stratum",
+        tabaka: c.esit_dagit,
         katli: duzeyler.length > KATLAMA_DUZEY && !tum.some((s) => isaretli(s.smd)),
         duzeySayisi: duzeyler.length,
         maxSmd: en?.smd ?? null,

@@ -1,10 +1,13 @@
 //! `tabakalari_kur` testleri (sentetik veri).
 
+mod ortak;
+
 use equiset_core::Role::{Id, Numeric, Stratum, Unused};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Cell, ColumnSpec, EncodedMatrix, MissingMethod, ParsedRow,
+    AcceptanceProb, Alfa, AllocationConfig, Cell, EncodedMatrix, MissingMethod, ParsedRow,
     ParsedSheet, Role, StrataPlan, Uyari, VariableEncoding, encode, parse_sheet, tabakalari_kur,
 };
+use ortak::{kimlik, sutunlar};
 use proptest::prelude::*;
 use std::path::PathBuf;
 
@@ -18,23 +21,13 @@ fn yapilandirma(p: &ParsedSheet, roller: &[Role], n_t: u32, n_c: u32) -> Allocat
         input_name: "test.xlsx".into(),
         sheet: "Sheet1".into(),
         header_row: 1,
-        columns: p
-            .headers
-            .iter()
-            .zip(roller)
-            .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: *r,
-                merges: vec![],
-                ondalik_ayirici: Default::default(),
-            })
-            .collect(),
+        kimlik_sutunu: kimlik(roller),
+        columns: sutunlar(&p.headers, roller),
         n_t,
         n_c,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: 1,
         created_at_unix_ms: 0,

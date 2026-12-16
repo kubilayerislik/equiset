@@ -83,6 +83,8 @@ fn tipler_uretilir() {
         "ColumnSpec",
         "LevelMerge",
         "Role",
+        "Tur",
+        "Alfa",
         "OndalikAyirici",
         "AcceptanceProb",
         "MissingMethod",

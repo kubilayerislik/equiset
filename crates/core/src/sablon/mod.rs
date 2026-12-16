@@ -53,7 +53,7 @@ impl Sablon {
                 .iter()
                 .map(|s| SablonSutunu {
                     baslik: s.header.clone(),
-                    rol: s.role,
+                    rol: c.kodlama_rolu(s),
                     birlestirmeler: s.merges.clone(),
                     ondalik_ayirici: s.ondalik_ayirici,
                 })

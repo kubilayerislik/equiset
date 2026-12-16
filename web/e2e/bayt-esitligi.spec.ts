@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect, htmlYolu } from './yardimci';
 import type { AllocationConfig } from '../src/tipler/cekirdek/AllocationConfig.ts';
+import type { Role } from '../src/tipler/cekirdek/Role.ts';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const KOK = path.resolve(buDizin, '..', '..');
@@ -27,10 +28,18 @@ const sha256 = (yol: string) => createHash('sha256').update(readFileSync(yol)).d
 const satir = (page: Page, baslik: string) => page.locator(`[data-testid="bilgi-satiri"][data-baslik="${baslik}"]`);
 
 type Sutun = AllocationConfig['columns'][number];
-const sutun = (index: number, header: string, role: Sutun['role'], merges: Sutun['merges'] = []): Sutun => ({
+/** Rol kısaltması: kimlik ve kapalı bilgi kullanılamaz + kapalı; tabaka seçenek + eşit dağıt. */
+const ALANLAR: Record<Role, Pick<Sutun, 'tur' | 'dengelensin' | 'esit_dagit'>> = {
+  id: { tur: 'kullanilamaz', dengelensin: false, esit_dagit: false },
+  unused: { tur: 'kullanilamaz', dengelensin: false, esit_dagit: false },
+  numeric: { tur: 'sayi', dengelensin: true, esit_dagit: false },
+  categorical: { tur: 'secenek', dengelensin: true, esit_dagit: false },
+  stratum: { tur: 'secenek', dengelensin: true, esit_dagit: true },
+};
+const sutun = (index: number, header: string, rol: Role, merges: Sutun['merges'] = []): Sutun => ({
   index,
   header,
-  role,
+  ...ALANLAR[rol],
   merges,
   ondalik_ayirici: 'otomatik',
 });
@@ -53,6 +62,9 @@ type Senaryo = {
 
 const ortak = {
   header_row: 1,
+  // Üç senaryoda da kimlik ilk sütun.
+  kimlik_sutunu: 0,
+  alfa: '0.05' as const,
   group_labels: ['Deney', 'Kontrol'] as [string, string],
   seed: TOHUM,
   created_at_unix_ms: SABIT_SAAT,

@@ -26,15 +26,20 @@ const ADLAR: [string, string] = ["Deney", "Kontrol"];
 const SABIT =
   "Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara birebir eşit dağıt” seçeneğini kullanın.";
 
+/** Rol kısaltmasıyla yapılandırma: kimlik ve kapalı bilgi kullanılamaz + kapalı; tabaka eşit dağıtılır. */
 function yapilandirma(sutunlar: [string, Role][]): AllocationConfig {
+  const kimlik = sutunlar.findIndex(([, rol]) => rol === "id");
   return {
     input_name: "deneme.xlsx",
     sheet: "Sayfa1",
     header_row: 1,
-    columns: sutunlar.map(([header, role], index) => ({
+    kimlik_sutunu: kimlik === -1 ? null : kimlik,
+    columns: sutunlar.map(([header, rol], index) => ({
       index,
       header,
-      role,
+      tur: rol === "numeric" ? "sayi" : rol === "categorical" || rol === "stratum" ? "secenek" : "kullanilamaz",
+      dengelensin: rol === "numeric" || rol === "categorical" || rol === "stratum",
+      esit_dagit: rol === "stratum",
       merges: [],
       ondalik_ayirici: "otomatik",
     })),
@@ -42,6 +47,7 @@ function yapilandirma(sutunlar: [string, Role][]): AllocationConfig {
     n_c: 10,
     group_labels: ADLAR,
     p_a: "0.01",
+    alfa: "0.05",
     missing: "mean_indicator",
     seed: "1",
     created_at_unix_ms: 0,

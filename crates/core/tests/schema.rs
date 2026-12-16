@@ -278,7 +278,9 @@ mod ondalik {
 
     #[test]
     fn kategorik_belirsiz_duzeyler_ham_metin_kalir() {
-        use equiset_core::{AcceptanceProb, AllocationConfig, ColumnSpec, MissingMethod, encode};
+        use equiset_core::{
+            AcceptanceProb, Alfa, AllocationConfig, ColumnSpec, MissingMethod, Tur, encode,
+        };
         let mut h = Vec::new();
         for i in 0..30 {
             h.push(s(if i % 2 == 0 { "1.100" } else { "2.200" }));
@@ -305,10 +307,13 @@ mod ondalik {
             input_name: "t.xlsx".into(),
             sheet: "S".into(),
             header_row: 1,
+            kimlik_sutunu: None,
             columns: vec![ColumnSpec {
                 index: 0,
                 header: "Kod".into(),
-                role: Role::Categorical,
+                tur: Tur::Secenek,
+                dengelensin: true,
+                esit_dagit: false,
                 merges: vec![m],
                 ondalik_ayirici: Default::default(),
             }],
@@ -316,6 +321,7 @@ mod ondalik {
             n_c: 2,
             group_labels: ("Deney".into(), "Kontrol".into()),
             p_a: AcceptanceProb::P05,
+            alfa: Alfa::A05,
             missing: MissingMethod::MeanIndicator,
             seed: 1,
             created_at_unix_ms: 0,

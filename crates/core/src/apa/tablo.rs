@@ -156,7 +156,7 @@ fn tabaka_durumu(r: &AllocationResult) -> (Vec<&str>, bool, bool) {
         .config
         .columns
         .iter()
-        .filter(|c| c.role == Role::Stratum)
+        .filter(|c| r.config.kodlama_rolu(c) == Role::Stratum)
         .map(|c| c.header.as_str())
         .collect();
     let kapali = r.uyarilar.contains(&Uyari::TabakalamaKapali);

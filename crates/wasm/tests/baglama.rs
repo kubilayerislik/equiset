@@ -1,14 +1,18 @@
 //! `SayfaAnalizi`, `girdiOzeti` ve şablon bağlamalarının JS dışı iç işlevleri (yerel rlib testi).
 
+#[path = "../../core/tests/ortak/mod.rs"]
+mod ortak;
+
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, ColumnSpec, EslesmeDurumu, KalanKisi, MissingMethod,
-    OndalikAyirici, Sablon, SablonEslesmesi, encode, parse_sheet,
+    AcceptanceProb, Alfa, AllocationConfig, ColumnSpec, EslesmeDurumu, KalanKisi, MissingMethod,
+    Sablon, SablonEslesmesi, encode, parse_sheet,
 };
 use equiset_wasm::ic::{
     IcSayfaAnalizi, analiz_json, atayici_yeni, girdi_ozeti_metni, sablon_oku_json,
     sablon_yapilandirmadan_json, sablon_yaz_metni,
 };
+use ortak::kimlik;
 
 const KUCUK: &[u8] = include_bytes!("../../../testdata/ornek-kucuk.xlsx");
 const EKSIK: &[u8] = include_bytes!("../../../testdata/eksik-veri.xlsx");
@@ -16,18 +20,7 @@ const SAYFA: &str = "Katılımcılar";
 
 fn sutunlar(b: &[u8], sayfa: &str, roller: &[equiset_core::Role]) -> Vec<ColumnSpec> {
     let p = parse_sheet(b, sayfa, 1).unwrap();
-    p.headers
-        .iter()
-        .zip(roller)
-        .enumerate()
-        .map(|(i, (h, r))| ColumnSpec {
-            index: i as u32,
-            header: h.clone(),
-            role: *r,
-            merges: vec![],
-            ondalik_ayirici: OndalikAyirici::Otomatik,
-        })
-        .collect()
+    ortak::sutunlar(&p.headers, roller)
 }
 
 fn yapilandirma(
@@ -40,11 +33,13 @@ fn yapilandirma(
         input_name: "altin.xlsx".into(),
         sheet: sayfa.into(),
         header_row: 1,
+        kimlik_sutunu: kimlik(roller),
         columns: sutunlar(b, sayfa, roller),
         n_t: 10,
         n_c: 10,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing: eksik,
         seed: 1,
         created_at_unix_ms: 1_700_000_000_000,

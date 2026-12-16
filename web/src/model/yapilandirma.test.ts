@@ -46,18 +46,28 @@ test("yapilandirmaKur: ornek-kucuk varsayılanları", () => {
     input_name: "ornek-kucuk.xlsx",
     sheet: "Katılımcılar",
     header_row: 1,
+    kimlik_sutunu: 0,
     columns: [
-      ["Kimlik", "id"],
-      ["Yaş", "numeric"],
-      ["Cinsiyet", "categorical"],
-      ["Öğrenim düzeyi", "categorical"],
-      ["İl", "categorical"],
-      ["Şube", "categorical"],
-    ].map(([header, role], index) => ({ index, header, role, merges: [], ondalik_ayirici: "otomatik" })),
+      ["Kimlik", "kullanilamaz", false],
+      ["Yaş", "sayi", true],
+      ["Cinsiyet", "secenek", true],
+      ["Öğrenim düzeyi", "secenek", true],
+      ["İl", "secenek", true],
+      ["Şube", "secenek", true],
+    ].map(([header, tur, dengelensin], index) => ({
+      index,
+      header,
+      tur,
+      dengelensin,
+      esit_dagit: false,
+      merges: [],
+      ondalik_ayirici: "otomatik",
+    })),
     n_t: 12,
     n_c: 12,
     group_labels: ["Deney", "Kontrol"],
     p_a: "0.01",
+    alfa: "0.05",
     missing: "mean_indicator",
     seed: "42",
     created_at_unix_ms: SIMDI,
@@ -73,9 +83,17 @@ test("yapilandirmaKur: çekirdek kabul eder (new Atayici) ve atama ilerler", () 
     { tur: "grupAdi", grup: 0, ad: "Uygulama" },
   );
   const c = yapilandirmaKur(d2, SIMDI);
+  assert.equal(c.kimlik_sutunu, 0);
   assert.deepEqual(
-    c.columns.map((s) => s.role),
-    ["id", "numeric", "categorical", "unused", "categorical", "stratum"],
+    c.columns.map((s) => [s.tur, s.dengelensin, s.esit_dagit]),
+    [
+      ["kullanilamaz", false, false],
+      ["sayi", true, false],
+      ["secenek", true, false],
+      ["kullanilamaz", false, false],
+      ["secenek", true, false],
+      ["secenek", true, true],
+    ],
   );
   const a = new Atayici(bayt, JSON.stringify(c));
   try {

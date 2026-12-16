@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use equiset_core::config::LevelMerge;
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Allocator, ColumnSpec, CoreError, MissingMethod, Role,
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, ColumnSpec, CoreError, MissingMethod, Tur,
 };
 use rust_xlsxwriter::Workbook;
 
@@ -16,24 +16,18 @@ const GIRDI: &[u8] = include_bytes!("../../../testdata/buyuk-1000.xlsx");
 
 /// Başlık sırası: Kimlik, Ad, Yaş, Boy, Kilo, Puan 1..6, Cinsiyet, Öğrenim düzeyi, İl, Şube.
 fn yapilandirma(tabakali: bool, p_a: AcceptanceProb, tohum: u64) -> AllocationConfig {
-    use Role::{Categorical, Id, Numeric, Stratum, Unused};
-    let il = if tabakali { Stratum } else { Categorical };
-    let roller = [
-        Id,
-        Unused,
-        Numeric,
-        Numeric,
-        Numeric,
-        Numeric,
-        Numeric,
-        Numeric,
-        Numeric,
-        Numeric,
-        Numeric,
-        Categorical,
-        Categorical,
-        il,
-        Categorical,
+    // (tür, dengelensin, eşit dağıt); Kimlik ayrıca `kimlik_sutunu`.
+    let kapali = (Tur::Kullanilamaz, false, false);
+    let sayi = (Tur::Sayi, true, false);
+    let secenek = (Tur::Secenek, true, false);
+    let il = if tabakali {
+        (Tur::Secenek, true, true)
+    } else {
+        secenek
+    };
+    let alanlar = [
+        kapali, kapali, sayi, sayi, sayi, sayi, sayi, sayi, sayi, sayi, sayi, secenek, secenek, il,
+        secenek,
     ];
     let basliklar = [
         "Kimlik",
@@ -56,14 +50,17 @@ fn yapilandirma(tabakali: bool, p_a: AcceptanceProb, tohum: u64) -> AllocationCo
         input_name: "buyuk-1000.xlsx".into(),
         sheet: "Sheet1".into(),
         header_row: 1,
+        kimlik_sutunu: Some(0),
         columns: basliklar
             .iter()
-            .zip(roller)
+            .zip(alanlar)
             .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
+            .map(|(i, (h, (tur, dengelensin, esit_dagit)))| ColumnSpec {
                 index: i as u32,
                 header: (*h).into(),
-                role: r,
+                tur,
+                dengelensin,
+                esit_dagit,
                 merges: vec![],
                 ondalik_ayirici: Default::default(),
             })
@@ -72,6 +69,7 @@ fn yapilandirma(tabakali: bool, p_a: AcceptanceProb, tohum: u64) -> AllocationCo
         n_c: 300,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,
@@ -203,19 +201,21 @@ fn seyrek_girdi() -> Vec<u8> {
 /// Seyrek senaryo: `diger` açıksa 35 seyrek düzey her sütunda "Diğer"e birleştirilir.
 fn seyrek_yapilandirma(diger: bool, p_a: AcceptanceProb, tohum: u64) -> AllocationConfig {
     let mut columns = Vec::new();
-    let mut ekle = |header: String, role: Role, merges: Vec<LevelMerge>| {
+    let mut ekle = |header: String, tur: Tur, merges: Vec<LevelMerge>| {
         columns.push(ColumnSpec {
             index: columns.len() as u32,
             header,
-            role,
+            tur,
+            dengelensin: tur != Tur::Kullanilamaz,
+            esit_dagit: false,
             merges,
             ondalik_ayirici: Default::default(),
         });
     };
-    ekle("Kimlik".into(), Role::Id, vec![]);
-    ekle("Ad".into(), Role::Unused, vec![]);
+    ekle("Kimlik".into(), Tur::Kullanilamaz, vec![]);
+    ekle("Ad".into(), Tur::Kullanilamaz, vec![]);
     for j in 0..SEYREK_SAYISAL {
-        ekle(format!("Sayı {}", j + 1), Role::Numeric, vec![]);
+        ekle(format!("Sayı {}", j + 1), Tur::Sayi, vec![]);
     }
     for j in 0..SEYREK_KATEGORIK {
         let merges = if diger {
@@ -228,17 +228,19 @@ fn seyrek_yapilandirma(diger: bool, p_a: AcceptanceProb, tohum: u64) -> Allocati
         } else {
             vec![]
         };
-        ekle(format!("Kategori {}", j + 1), Role::Categorical, merges);
+        ekle(format!("Kategori {}", j + 1), Tur::Secenek, merges);
     }
     AllocationConfig {
         input_name: "seyrek-1000.xlsx".into(),
         sheet: "Sheet1".into(),
         header_row: 1,
+        kimlik_sutunu: Some(0),
         columns,
         n_t: 300,
         n_c: 300,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,

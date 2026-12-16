@@ -14,15 +14,17 @@
 //! Yenileme kuralı için `testdata/altin/README.md`. Yerelde `EQUISET_ALTIN_GUNCELLE=1`
 //! yazar; anlamsal döküm değişmişse ayrıca `EQUISET_ALTIN_ANLAMSAL=1` gerekir.
 
+mod ortak;
+
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::io::sonuc::{
     SAYFA_APA_EN, SAYFA_APA_TR, SAYFA_ATAMA, SAYFA_DENGE, SAYFA_PARAMETRELER, sonuc_yaz,
 };
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Allocator, ColumnSpec, MissingMethod, OndalikAyirici, Role,
-    parse_sheet,
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, MissingMethod, Role, parse_sheet,
 };
+use ortak::{kimlik, sutunlar};
 use rust_xlsxwriter::{DocProperties, ExcelDateTime, Workbook};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -121,23 +123,13 @@ fn uret(s: &Senaryo) -> Value {
         input_name: "altin.xlsx".into(),
         sheet: s.sayfa.into(),
         header_row: 1,
-        columns: p
-            .headers
-            .iter()
-            .zip(&s.roller)
-            .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: *r,
-                merges: vec![],
-                ondalik_ayirici: OndalikAyirici::Otomatik,
-            })
-            .collect(),
+        kimlik_sutunu: kimlik(&s.roller),
+        columns: sutunlar(&p.headers, &s.roller),
         n_t: s.n_t,
         n_c: s.n_c,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: s.p_a,
+        alfa: Alfa::A05,
         missing: s.eksik,
         seed: s.tohum,
         created_at_unix_ms: 1_700_000_000_000,

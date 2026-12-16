@@ -30,6 +30,24 @@ function birlestirmeler(d: Durum, b: BilgiAyari, r: Role): LevelMerge[] {
   return digerBirlestirmeleri(d, b.index);
 }
 
+/**
+ * Rolün çekirdek alanları: kimlik ve kapalı bilgi kullanılamaz + kapalı; açık bilgi rolünün
+ * türüyle dengelenir, tabaka eşit dağıtılır.
+ */
+function alanlar(r: Role): Pick<ColumnSpec, "tur" | "dengelensin" | "esit_dagit"> {
+  switch (r) {
+    case "numeric":
+      return { tur: "sayi", dengelensin: true, esit_dagit: false };
+    case "categorical":
+      return { tur: "secenek", dengelensin: true, esit_dagit: false };
+    case "stratum":
+      return { tur: "secenek", dengelensin: true, esit_dagit: true };
+    case "id":
+    case "unused":
+      return { tur: "kullanilamaz", dengelensin: false, esit_dagit: false };
+  }
+}
+
 /** Sayfanın bütün sütunları, sayfa sırasıyla. */
 function sutunlar(d: Durum): ColumnSpec[] {
   return d.bilgiler.map((b) => {
@@ -37,7 +55,7 @@ function sutunlar(d: Durum): ColumnSpec[] {
     return {
       index: b.index,
       header: b.baslik,
-      role: r,
+      ...alanlar(r),
       merges: birlestirmeler(d, b, r),
       ondalik_ayirici: b.ayirici,
     };
@@ -51,11 +69,13 @@ export function yapilandirmaKur(d: Durum, simdiMs: number): AllocationConfig {
     input_name: d.dosya.ad,
     sheet: d.dosya.sayfa,
     header_row: d.dosya.baslikSatiri,
+    kimlik_sutunu: d.kimlik,
     columns: sutunlar(d),
     n_t: d.gruplar.n_t,
     n_c: d.gruplar.n_c,
     group_labels: [d.gruplar.adlar[0], d.gruplar.adlar[1]],
     p_a: d.gelismis.p_a,
+    alfa: "0.05",
     missing: d.gelismis.eksik,
     seed: d.gelismis.tohum,
     created_at_unix_ms: simdiMs,

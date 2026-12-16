@@ -27,8 +27,8 @@ pub use balance::{
 };
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
 pub use config::{
-    AcceptanceProb, AllocationConfig, CREATED_AT_ARALIGI, ColumnSpec, GRUP_ETIKETI_SINIRI,
-    LevelMerge, MissingMethod, OndalikAyirici, Role, VARSAYILAN_ETIKETLER, etiketleri_dogrula,
+    AcceptanceProb, Alfa, AllocationConfig, CREATED_AT_ARALIGI, ColumnSpec, GRUP_ETIKETI_SINIRI,
+    LevelMerge, MissingMethod, OndalikAyirici, Role, Tur, VARSAYILAN_ETIKETLER, etiketleri_dogrula,
 };
 pub use encode::{
     DUZEY_DIGER, DUZEY_EKSIK, EncodedColumn, EncodedMatrix, LevelTable, VariableEncoding,

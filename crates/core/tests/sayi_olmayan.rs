@@ -1,10 +1,13 @@
 //! Okuma sırasında sayı olmayan değerler (`ColumnSchema::sayi_olmayan_satirlar`), sentetik veri.
 
+mod ortak;
+
 use equiset_core::Role::{Id, Numeric, Unused};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Cell, ColumnSpec, MissingMethod, ParsedRow, ParsedSheet,
-    Role, Uyari, encode, inspect, parse_sheet, suggest,
+    AcceptanceProb, Alfa, AllocationConfig, Cell, MissingMethod, ParsedRow, ParsedSheet, Role,
+    Uyari, encode, inspect, parse_sheet, suggest,
 };
+use ortak::{kimlik, sutunlar};
 use std::path::PathBuf;
 
 fn s(t: &str) -> Cell {
@@ -32,23 +35,13 @@ fn yapilandirma(p: &ParsedSheet, roller: &[Role]) -> AllocationConfig {
         input_name: "test.xlsx".into(),
         sheet: "Sheet1".into(),
         header_row: 1,
-        columns: p
-            .headers
-            .iter()
-            .zip(roller)
-            .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: *r,
-                merges: vec![],
-                ondalik_ayirici: Default::default(),
-            })
-            .collect(),
+        kimlik_sutunu: kimlik(roller),
+        columns: sutunlar(&p.headers, roller),
         n_t: 2,
         n_c: 2,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: 1,
         created_at_unix_ms: 0,

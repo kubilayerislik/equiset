@@ -7,8 +7,12 @@ use rand_chacha::ChaCha20Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-use crate::balance::{BalanceReport, betimleyicileri_temizle, denge_raporu};
+use crate::balance::{
+    BalanceReport, RaporSatiri, betimleyicileri_temizle, denge_raporu_akisla, kapali_raporu,
+    permutasyon_uretec, satirlari_temizle,
+};
 use crate::config::{AllocationConfig, Role};
+use crate::encode::matrix::kullanilan_sutun;
 use crate::encode::{EncodedColumn, EncodedMatrix, encode};
 use crate::error::CoreError;
 use crate::io::{ParsedSheet, parse_sheet};
@@ -56,13 +60,20 @@ pub struct AllocationResult {
     /// Girdi dosyası baytlarının SHA-256'sı (hex, küçük harf).
     pub girdi_sha256: String,
     pub veri_ozetleri: VeriOzetleri,
-    /// Denge raporu (yalnızca Deney ve Kontrol).
+    /// Denge raporu (yalnızca Deney ve Kontrol; yalnızca dengelenen bilgiler).
     pub rapor: BalanceReport,
+    /// APA tablosuna dengelenmeden giren (kapalı) bilgilerin satırları, sütunların dosya
+    /// sırasıyla; satır biçimi `rapor.satirlar` ile aynı. Denge raporu sayfasına ve grafiğe girmez.
+    pub kapali_satirlar: Vec<RaporSatiri>,
 }
 
 /// `ParsedSheet.warnings`'i sonuç dosyası için hazırlar: kullanılan sütunlara (ve sütunsuz
-/// olanlara) ait uyarılar kendi sıralarıyla tam kalır; rolü `Unused` olan sütunlara ait olanlar
+/// olanlara) ait uyarılar kendi sıralarıyla tam kalır; kullanılmayan sütunlara ait olanlar
 /// listenin sonunda tek bir `KullanilmayanSutunUyarilari` satırında sayılır (hiç yoksa eklenmez).
+///
+/// Kullanılan sütun (`kullanilan_sutun`, veri özetleriyle aynı kural): kimlik + APA tablosuna
+/// giren her sütun, dengelenen ya da kapalı. Ondalık ayırıcısı belirsiz/çelişkili olduğu için
+/// atlanan kapalı sayı sütunu APA'ya girmez, kullanılmayan sayılır.
 ///
 /// Sütun atfı kuralı (yalnızca `parse_sheet`'in gerçekten ürettiği uyarılar):
 /// - `HataliHucre { sutun }`: başlık metniyle eşlenir (başlıklar `parse_sheet`'te benzersizdir).
@@ -74,13 +85,17 @@ pub struct AllocationResult {
 /// - `BirlesikHucre`, `BosSatir`: sütunu yoktur, her zaman tam yazılır.
 ///
 /// Config'te yer almayan başlık "kullanılan" sayılır (tam yazılır).
-fn okuma_uyarilari(sayfa: &ParsedSheet, config: &AllocationConfig) -> Vec<Uyari> {
-    let kullanilmayan = |ad: &str| {
-        config
-            .columns
-            .iter()
-            .any(|c| c.header == ad && config.kodlama_rolu(c) == Role::Unused)
-    };
+fn okuma_uyarilari(
+    sayfa: &ParsedSheet,
+    config: &AllocationConfig,
+) -> Result<Vec<Uyari>, CoreError> {
+    let mut kullanilmayanlar: BTreeSet<&str> = BTreeSet::new();
+    for (ci, c) in config.columns.iter().enumerate() {
+        if kullanilan_sutun(sayfa, config, c, ci)?.is_none() {
+            kullanilmayanlar.insert(c.header.as_str());
+        }
+    }
+    let kullanilmayan = |ad: &str| kullanilmayanlar.contains(ad);
     let mut cikti = Vec::new();
     let mut ozet_sayisi = 0u32;
     let mut ozet_sutunlar: BTreeSet<String> = BTreeSet::new();
@@ -110,7 +125,7 @@ fn okuma_uyarilari(sayfa: &ParsedSheet, config: &AllocationConfig) -> Vec<Uyari>
             sutun_sayisi: ozet_sutunlar.len() as u32,
         });
     }
-    cikti
+    Ok(cikti)
 }
 
 /// Adım adım çalışan atayıcı.
@@ -256,14 +271,21 @@ impl Allocator {
             girdi_sha256: self.girdi_sha256,
             veri_ozetleri: self.veri_ozetleri,
             rapor: BalanceReport::bos(),
+            kapali_satirlar: Vec::new(),
         };
         // Karar 3: okuma uyarıları (kullanılmayan sütunlarınki özetlenmiş) kodlama/atama
         // uyarılarından önce gelir; sonuç dosyası atamanın denetim kaydıdır.
-        let mut tum = okuma_uyarilari(&sonuc.sayfa, &sonuc.config);
+        let mut tum = okuma_uyarilari(&sonuc.sayfa, &sonuc.config)?;
         tum.append(&mut sonuc.uyarilar);
         sonuc.uyarilar = tum;
-        sonuc.rapor = denge_raporu(&sonuc)?;
+        // Kapalı satırların permütasyonları, dengelenenlerin hepsinden sonra aynı akıştan çeker.
+        let mut akis = permutasyon_uretec(&sonuc);
+        sonuc.rapor = denge_raporu_akisla(&sonuc, &mut akis)?;
         betimleyicileri_temizle(&mut sonuc.rapor, &mut sonuc.uyarilar)?;
+        let (mut kapali, kapali_uyarilari) = kapali_raporu(&sonuc, &mut akis)?;
+        sonuc.uyarilar.extend(kapali_uyarilari);
+        satirlari_temizle(&mut kapali, &mut sonuc.uyarilar)?;
+        sonuc.kapali_satirlar = kapali;
         // Kritik değerler (M, a, ölçüt özeti, atama, genel satır) sonlu olmak zorundadır.
         sonlu_denetle(&sonuc.kriter).map_err(|e| CoreError::IcHata(format!("kriter: {e}")))?;
         sonlu_denetle(&sonuc.atama).map_err(|e| CoreError::IcHata(format!("atama: {e}")))?;

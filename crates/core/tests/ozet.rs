@@ -113,6 +113,40 @@ fn kullanilmayan_sutun_ozete_girmez() {
 }
 
 #[test]
+fn kapali_sutun_ozete_girer_kullanilamaz_ve_atlanan_girmez() {
+    let b = ["Sayi", "Kat", "Belirsiz", "Bos"];
+    let s = sayfa(
+        &b,
+        vec![
+            vec![Cell::Float(1.5), Cell::Empty],
+            vec![Cell::String("a".into()), Cell::String("012".into())],
+            vec![Cell::String("12.500".into()), Cell::Float(2.0)],
+            vec![Cell::Empty, Cell::Empty],
+        ],
+    );
+    let mut c = cfg(&b, &[Unused, Unused, Unused, Unused]);
+    c.columns[0].tur = equiset_core::Tur::Sayi;
+    c.columns[1].tur = equiset_core::Tur::Secenek;
+    // Kapalı sayı, ondalık ayırıcısı belirsiz ve seçilmemiş: APA'ya girmez, özete de girmez.
+    c.columns[2].tur = equiset_core::Tur::Sayi;
+    let o = veri_ozetleri(&s, &c).unwrap();
+    let h1 = sha("N:3ff8000000000000:0\nM");
+    let h2 = sha("T:1:a\nN:4028000000000000:1");
+    let basliklar: Vec<&str> = o.sutunlar.iter().map(|x| x.baslik.as_str()).collect();
+    assert_eq!(basliklar, ["Sayi", "Kat"]);
+    assert_eq!(o.sutunlar[0].sha256, h1);
+    assert_eq!(o.sutunlar[1].sha256, h2);
+    // Ayırıcı seçilince girer.
+    c.columns[2].ondalik_ayirici = equiset_core::OndalikAyirici::Virgul;
+    let o = veri_ozetleri(&s, &c).unwrap();
+    assert_eq!(o.sutunlar.len(), 3);
+    assert_eq!(
+        o.sutunlar[2].sha256,
+        sha("N:40c86a0000000000:0\nN:4000000000000000:0")
+    );
+}
+
+#[test]
 fn allocation_result_alanlari() {
     let bayt = std::fs::read(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))

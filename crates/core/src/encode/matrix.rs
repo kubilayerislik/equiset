@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::levels::{build_levels, level_key};
 use crate::config::{
-    AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role,
+    AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role, Tur,
 };
 use crate::error::CoreError;
 use crate::io::ParsedSheet;
@@ -155,6 +155,102 @@ pub(crate) fn sutunlari_denetle(
     Ok(())
 }
 
+/// Tek sütunun bütün satırlardaki ham (yorumlanmış) değerleri. `rol == Numeric` ise sayı olmayan
+/// (metin, DOĞRU/YANLIŞ) hücreler eksik sayılır ve `SayiOlmayanDeger` uyarısı döner; değilse
+/// değerler düzey anahtarıdır. Dengelenen ve kapalı sütunlar ortak kullanır.
+pub(crate) fn ham_sutun(
+    sheet: &ParsedSheet,
+    spec: &ColumnSpec,
+    ci: usize,
+    rol: Role,
+    ayirici: Option<Ayirici>,
+) -> (RawColumn, Option<Uyari>) {
+    let values = sheet.rows.iter().map(|r| {
+        r.cells
+            .get(ci)
+            .map_or(Value::Missing, |c| interpret_with(c, ayirici))
+    });
+    if rol != Role::Numeric {
+        return (
+            RawColumn::Categorical(values.map(|v| level_key(&v)).collect()),
+            None,
+        );
+    }
+    let mut bad: Vec<u32> = Vec::new();
+    let mut col = Vec::with_capacity(sheet.rows.len());
+    for (r, v) in values.enumerate() {
+        col.push(match v {
+            Value::Number { value, .. } => Some(value),
+            Value::Date(s) => Some(s),
+            Value::Missing => None,
+            Value::Text(_) | Value::Bool(_) => {
+                bad.push(sheet.rows[r].excel_row);
+                None
+            }
+        });
+    }
+    let uyari = (!bad.is_empty()).then(|| Uyari::SayiOlmayanDeger {
+        sutun: spec.header.clone(),
+        satirlar: bad,
+    });
+    (RawColumn::Numeric(col), uyari)
+}
+
+/// Kapalı bir sütunun (kimlik değil, dengelenmiyor, türü sayı ya da seçenek: APA tablosuna
+/// dengelenmeden giren sütun) okunuşu.
+pub(crate) enum KapaliOkuma {
+    /// Okunur: kodlama rolü gibi kullanılacak rol (`Numeric` ya da `Categorical`) ve ayırıcı.
+    Oku { rol: Role, ayirici: Option<Ayirici> },
+    /// Sayı sütununun ondalık ayırıcısı belirsiz ya da çelişkili ve seçilmemiş: APA tablosuna
+    /// girmez (`KapaliSutunAtlandi`); atamayı durdurmaz.
+    Atla,
+}
+
+/// Sütun kapalıysa okunuşu, değilse (kimlik, dengelenen ya da kullanılamaz) `None`.
+/// Ayırıcı, dengelenen sütundaki kuralla çözülür; sayıdaki belirsizlik/çelişki burada hata değil
+/// `Atla`dır.
+pub(crate) fn kapali_okuma(
+    sheet: &ParsedSheet,
+    config: &AllocationConfig,
+    spec: &ColumnSpec,
+    ci: usize,
+) -> Result<Option<KapaliOkuma>, CoreError> {
+    if config.kodlama_rolu(spec) != Role::Unused {
+        return Ok(None);
+    }
+    let rol = match spec.tur {
+        Tur::Sayi => Role::Numeric,
+        Tur::Secenek => Role::Categorical,
+        Tur::Kullanilamaz => return Ok(None),
+    };
+    match sutun_ayiricisi(sheet, spec, rol, ci) {
+        Ok(ayirici) => Ok(Some(KapaliOkuma::Oku { rol, ayirici })),
+        Err(CoreError::OndalikAyiriciBelirsiz { .. } | CoreError::OndalikAyiriciCeliski { .. }) => {
+            Ok(Some(KapaliOkuma::Atla))
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// Sütun "kullanılan" mı: kimlik, dengelenen ya da APA tablosuna giren kapalı sütun. Veri
+/// özetleri ve okuma uyarılarının özetlenmesi bu kuralı kullanır. Dönüş: kullanılıyorsa
+/// değerlerin okunduğu ondalık ayırıcı.
+pub(crate) fn kullanilan_sutun(
+    sheet: &ParsedSheet,
+    config: &AllocationConfig,
+    spec: &ColumnSpec,
+    ci: usize,
+) -> Result<Option<Option<Ayirici>>, CoreError> {
+    let rol = config.kodlama_rolu(spec);
+    if rol != Role::Unused {
+        return sutun_ayiricisi(sheet, spec, rol, ci).map(Some);
+    }
+    Ok(match kapali_okuma(sheet, config, spec, ci)? {
+        Some(KapaliOkuma::Oku { ayirici, .. }) => Some(ayirici),
+        Some(KapaliOkuma::Atla) | None => None,
+    })
+}
+
 /// Ham sütunlar: denge sütunlarının yorumlanmış değerleri ve ilgili uyarılar.
 pub(crate) struct HamSutunlar {
     pub(crate) raws: Vec<RawColumn>,
@@ -172,7 +268,6 @@ pub(crate) fn ham_sutunlar(
     kimlik: Option<u32>,
 ) -> Result<HamSutunlar, CoreError> {
     let mut warnings: Vec<Uyari> = Vec::new();
-    let n_rows = sheet.rows.len();
     let roller: Vec<Role> = columns.iter().map(|c| c.rol(kimlik)).collect();
     let balance: Vec<usize> = roller
         .iter()
@@ -190,43 +285,9 @@ pub(crate) fn ham_sutunlar(
     // Ham sütunlar.
     let mut raws: Vec<RawColumn> = Vec::with_capacity(balance.len());
     for (b, &ci) in balance.iter().enumerate() {
-        let spec = &columns[ci];
-        let ayirici = ayiricilar[b];
-        let values: Vec<Value> = sheet
-            .rows
-            .iter()
-            .map(|r| {
-                r.cells
-                    .get(ci)
-                    .map_or(Value::Missing, |c| interpret_with(c, ayirici))
-            })
-            .collect();
-        if roller[ci] == Role::Numeric {
-            let mut bad: Vec<u32> = Vec::new();
-            let mut col = Vec::with_capacity(n_rows);
-            for (r, v) in values.iter().enumerate() {
-                col.push(match v {
-                    Value::Number { value, .. } => Some(*value),
-                    Value::Date(s) => Some(*s),
-                    Value::Missing => None,
-                    Value::Text(_) | Value::Bool(_) => {
-                        bad.push(sheet.rows[r].excel_row);
-                        None
-                    }
-                });
-            }
-            if !bad.is_empty() {
-                warnings.push(Uyari::SayiOlmayanDeger {
-                    sutun: spec.header.clone(),
-                    satirlar: bad,
-                });
-            }
-            raws.push(RawColumn::Numeric(col));
-        } else {
-            raws.push(RawColumn::Categorical(
-                values.iter().map(level_key).collect(),
-            ));
-        }
+        let (ham, uyari) = ham_sutun(sheet, &columns[ci], ci, roller[ci], ayiricilar[b]);
+        warnings.extend(uyari);
+        raws.push(ham);
     }
 
     Ok(HamSutunlar {

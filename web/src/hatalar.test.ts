@@ -53,6 +53,7 @@ const ORNEK_UYARILAR = {
   RANK_DUSUK: { kod: 'RANK_DUSUK', k_etkin_denge: 5, r_denge: 4 },
   SONLU_OLMAYAN_ISTATISTIK: { kod: 'SONLU_OLMAYAN_ISTATISTIK', degisken: 'Yaş', alan: 'smd' },
   KULLANILMAYAN_SUTUN_UYARILARI: { kod: 'KULLANILMAYAN_SUTUN_UYARILARI', uyari_sayisi: 7, sutun_sayisi: 2 },
+  KAPALI_SUTUN_ATLANDI: { kod: 'KAPALI_SUTUN_ATLANDI', sutun: 'Kilo' },
 } satisfies { [K in Uyari['kod']]: Extract<Uyari, { kod: K }> };
 
 test('HataKodu.ts\'teki ve ISTEMCI_HATA_KODLARI\'ndaki her kodun boş olmayan metni var', () => {
@@ -168,6 +169,10 @@ test('uyarı örnek metinleri', () => {
     '“Yaş” için bir istatistik hesaplanamadı ve “—” gösterildi.',
   );
   assert.ok(uyariMetni(ORNEK_UYARILAR.EKSIK_NEDENIYLE_DISARIDA, ['Deney', 'Kontrol']).includes('“Deney”'));
+  assert.equal(
+    uyariMetni(ORNEK_UYARILAR.KAPALI_SUTUN_ATLANDI),
+    '“Kilo” sütununun ondalık ayırıcısı belirlenemediği için bu sütun APA tablosuna alınmadı. Bilgiler adımında ayırıcıyı seçerseniz tabloya girer.',
+  );
 });
 
 test('uzun satır listeleri kısaltılır', () => {

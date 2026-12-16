@@ -2,8 +2,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::Role;
-use crate::encode::EncodedColumn;
+use rand_chacha::ChaCha20Rng;
+
+use crate::config::{LevelMerge, Role};
+use crate::encode::matrix::{KapaliOkuma, RawColumn, ham_sutun, kapali_okuma};
+use crate::encode::{EncodedColumn, build_levels};
 use crate::error::CoreError;
 use crate::kriter::Grup;
 use crate::math::{hipergeometrik_olasilik, ki_kare_ust, t_iki_yonlu_p};
@@ -392,17 +395,13 @@ fn kategorik_test(
     })
 }
 
-/// Kabul edilen atama için denge raporunu hesaplar.
-pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreError> {
-    let kod = &result.kodlama;
-    let n_kisi = kod.persons.len();
-    if result.atama.gruplar.len() != n_kisi {
+/// Deney ve Kontrol kişileri (kişi sırasıyla): `persons` dizini ve etiket (true = Deney).
+fn deney_kontrol(result: &AllocationResult) -> Result<(Vec<usize>, Vec<bool>), CoreError> {
+    if result.atama.gruplar.len() != result.kodlama.persons.len() {
         return Err(CoreError::IcHata(
             "denge: grup sayısı kişi sayısı değil".into(),
         ));
     }
-    let k = kod.k as usize;
-    // T ve C kişileri (kişi sırasıyla): kişi dizini ve etiket.
     let mut secili: Vec<usize> = Vec::new();
     let mut etiket: Vec<bool> = Vec::new();
     for (i, g) in result.atama.gruplar.iter().enumerate() {
@@ -418,10 +417,117 @@ pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreErro
             Grup::Atanmadi => {}
         }
     }
+    Ok((secili, etiket))
+}
+
+/// Sayı bilgisinin satırları: `Sayisal` ve (`gostergeli` ise) `Gosterge`. `gozlem`: seçili
+/// kişilerin gözlenen değerleri (eksik `None`). Gösterge testi `rng`den çekebilir.
+fn sayisal_satirlar(
+    baslik: &str,
+    gozlem: &[Option<f64>],
+    etiket: &[bool],
+    gostergeli: bool,
+    rng: &mut ChaCha20Rng,
+    satirlar: &mut Vec<RaporSatiri>,
+) {
+    let (mut vt, mut vc) = (Vec::new(), Vec::new());
+    let (mut et, mut ec) = (0u32, 0u32);
+    for (j, g) in gozlem.iter().enumerate() {
+        match (g, etiket[j]) {
+            (Some(x), true) => vt.push(*x),
+            (Some(x), false) => vc.push(*x),
+            (None, true) => et += 1,
+            (None, false) => ec += 1,
+        }
+    }
+    let (ot, oc) = (sayisal_ozet(&vt), sayisal_ozet(&vc));
+    let (smd, test) = sayisal_karsilastir(ot, oc);
+    satirlar.push(RaporSatiri {
+        degisken: baslik.to_string(),
+        duzey: None,
+        tur: SatirTuru::Sayisal,
+        deney: Ozet::Sayisal {
+            n: ot.0,
+            ortalama: ot.1,
+            ss: ot.2,
+        },
+        kontrol: Ozet::Sayisal {
+            n: oc.0,
+            ortalama: oc.1,
+            ss: oc.2,
+        },
+        smd,
+        smd_isareti: smd_isaretli(smd),
+        test: Some(test),
+        eksik_t: et,
+        eksik_c: ec,
+    });
+    if gostergeli {
+        let duzey: Vec<usize> = gozlem.iter().map(|g| usize::from(g.is_none())).collect();
+        let mut s = duzey_satiri(
+            format!("Eksik: {baslik}"),
+            None,
+            SatirTuru::Gosterge,
+            1,
+            &duzey,
+            etiket,
+        );
+        s.test = kategorik_test(&duzey, 2, etiket, rng);
+        satirlar.push(s);
+    }
+}
+
+/// Seçenek bilgisinin düzey satırları; test ilk düzey satırında. `duzey[j]`: seçili kişinin
+/// `duzeyler` dizini.
+fn secenek_satirlari(
+    baslik: &str,
+    duzeyler: &[String],
+    duzey: &[usize],
+    etiket: &[bool],
+    rng: &mut ChaCha20Rng,
+    satirlar: &mut Vec<RaporSatiri>,
+) {
+    let l = duzeyler.len();
+    let mut ilk = true;
+    for (d, ad) in duzeyler.iter().enumerate() {
+        let mut s = duzey_satiri(
+            baslik.to_string(),
+            Some(ad.clone()),
+            SatirTuru::Duzey,
+            d,
+            duzey,
+            etiket,
+        );
+        if ilk {
+            s.test = kategorik_test(duzey, l, etiket, rng);
+            ilk = false;
+        }
+        satirlar.push(s);
+    }
+}
+
+/// Kabul edilen atama için denge raporunu hesaplar (yalnızca dengelenen bilgiler).
+pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreError> {
+    let mut rng = permutasyon_uretec(result);
+    denge_raporu_akisla(result, &mut rng)
+}
+
+/// Denge raporunun ve kapalı satırların permütasyon testlerinin ortak üreteci.
+pub(crate) fn permutasyon_uretec(result: &AllocationResult) -> ChaCha20Rng {
+    uretec(result.config.seed, Akis::Permutasyon)
+}
+
+/// `denge_raporu`; permütasyon testleri `rng`den çeker. Kapalı satırlar (`kapali_raporu`) aynı
+/// üretecin devamıyla, bundan sonra hesaplanır: dengelenenlerin p değerleri değişmez.
+pub(crate) fn denge_raporu_akisla(
+    result: &AllocationResult,
+    rng: &mut ChaCha20Rng,
+) -> Result<BalanceReport, CoreError> {
+    let kod = &result.kodlama;
+    let k = kod.k as usize;
+    let (secili, etiket) = deney_kontrol(result)?;
     let n_t = etiket.iter().filter(|&&e| e).count() as u32;
     let n_c = etiket.len() as u32 - n_t;
-    let etiket = etiket;
-    let mut rng = uretec(result.config.seed, Akis::Permutasyon);
     let mut satirlar: Vec<RaporSatiri> = Vec::new();
 
     for var in &kod.variables {
@@ -446,54 +552,17 @@ pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreErro
                     }
                 })
                 .collect();
-            let (mut vt, mut vc) = (Vec::new(), Vec::new());
-            let (mut et, mut ec) = (0u32, 0u32);
-            for (j, g) in gozlem.iter().enumerate() {
-                match (g, etiket[j]) {
-                    (Some(x), true) => vt.push(*x),
-                    (Some(x), false) => vc.push(*x),
-                    (None, true) => et += 1,
-                    (None, false) => ec += 1,
-                }
-            }
-            let (ot, oc) = (sayisal_ozet(&vt), sayisal_ozet(&vc));
-            let (smd, test) = sayisal_karsilastir(ot, oc);
-            satirlar.push(RaporSatiri {
-                degisken: var.header.clone(),
-                duzey: None,
-                tur: SatirTuru::Sayisal,
-                deney: Ozet::Sayisal {
-                    n: ot.0,
-                    ortalama: ot.1,
-                    ss: ot.2,
-                },
-                kontrol: Ozet::Sayisal {
-                    n: oc.0,
-                    ortalama: oc.1,
-                    ss: oc.2,
-                },
-                smd,
-                smd_isareti: smd_isaretli(smd),
-                test: Some(test),
-                eksik_t: et,
-                eksik_c: ec,
-            });
             let gostergeli = kod.columns.iter().any(
                 |c| matches!(c, EncodedColumn::MissingIndicator { source } if *source == var.source),
             );
-            if gostergeli {
-                let duzey: Vec<usize> = gozlem.iter().map(|g| usize::from(g.is_none())).collect();
-                let mut s = duzey_satiri(
-                    format!("Eksik: {}", var.header),
-                    None,
-                    SatirTuru::Gosterge,
-                    1,
-                    &duzey,
-                    &etiket,
-                );
-                s.test = kategorik_test(&duzey, 2, &etiket, &mut rng);
-                satirlar.push(s);
-            }
+            sayisal_satirlar(
+                &var.header,
+                &gozlem,
+                &etiket,
+                gostergeli,
+                rng,
+                &mut satirlar,
+            );
         } else {
             // Kategorik/tabaka: düzey kukla sütunlardan.
             let kukla: Vec<usize> = kod
@@ -503,7 +572,6 @@ pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreErro
                 .filter(|(_, c)| matches!(c, EncodedColumn::Dummy { source, .. } if *source == var.source))
                 .map(|(j, _)| j)
                 .collect();
-            let l = var.levels.len();
             let duzey: Vec<usize> = secili
                 .iter()
                 .map(|&i| {
@@ -513,22 +581,14 @@ pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreErro
                         .map_or(0, |p| p + 1)
                 })
                 .collect();
-            let mut ilk = true;
-            for (d, ad) in var.levels.iter().enumerate() {
-                let mut s = duzey_satiri(
-                    var.header.clone(),
-                    Some(ad.clone()),
-                    SatirTuru::Duzey,
-                    d,
-                    &duzey,
-                    &etiket,
-                );
-                if ilk {
-                    s.test = kategorik_test(&duzey, l, &etiket, &mut rng);
-                    ilk = false;
-                }
-                satirlar.push(s);
-            }
+            secenek_satirlari(
+                &var.header,
+                &var.levels,
+                &duzey,
+                &etiket,
+                rng,
+                &mut satirlar,
+            );
         }
     }
     Ok(BalanceReport {
@@ -546,6 +606,99 @@ pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreErro
     })
 }
 
+/// Kapalı bilgilerin (APA tablosuna dengelenmeden giren sütunların) satırları, sütunların dosya
+/// sırasıyla. Satır biçimi ve betimleyiciler denge raporuyla aynıdır (§7.2, §7.3):
+/// - Sayı: sayı olmayan hücreler eksik sayılır (`SayiOlmayanDeger`); uygun kişilerde en az bir
+///   eksik varsa (iki eksik yönteminde de) `Gosterge` satırı eklenir.
+/// - Seçenek: düzeyler `build_levels(…, merges, true)` ile; eksik "Eksik" düzeyi olur ve teste girer.
+/// - Ondalık ayırıcısı belirsiz/çelişkili ve seçilmemiş sayı sütunu atlanır (`KapaliSutunAtlandi`).
+///
+/// `rng`, `denge_raporu_akisla`'nın kullandığı üretecin devamıdır (kapalıların permütasyonları
+/// dengelenenlerin hepsinden sonra çeker). Satırlar `satirlari_temizle`'den geçirilmelidir.
+pub(crate) fn kapali_raporu(
+    result: &AllocationResult,
+    rng: &mut ChaCha20Rng,
+) -> Result<(Vec<RaporSatiri>, Vec<Uyari>), CoreError> {
+    let kod = &result.kodlama;
+    let (secili, etiket) = deney_kontrol(result)?;
+    let mut satirlar: Vec<RaporSatiri> = Vec::new();
+    let mut uyarilar: Vec<Uyari> = Vec::new();
+    for (ci, spec) in result.config.columns.iter().enumerate() {
+        let (rol, ayirici) = match kapali_okuma(&result.sayfa, &result.config, spec, ci)? {
+            None => continue,
+            Some(KapaliOkuma::Atla) => {
+                uyarilar.push(Uyari::KapaliSutunAtlandi {
+                    sutun: spec.header.clone(),
+                });
+                continue;
+            }
+            Some(KapaliOkuma::Oku { rol, ayirici }) => (rol, ayirici),
+        };
+        let (ham, uyari) = ham_sutun(&result.sayfa, spec, ci, rol, ayirici);
+        uyarilar.extend(uyari);
+        match ham {
+            RawColumn::Numeric(col) => {
+                let gozlem: Vec<Option<f64>> = secili
+                    .iter()
+                    .map(|&i| col[kod.persons[i] as usize])
+                    .collect();
+                let gostergeli = kod.persons.iter().any(|&p| col[p as usize].is_none());
+                sayisal_satirlar(
+                    &spec.header,
+                    &gozlem,
+                    &etiket,
+                    gostergeli,
+                    rng,
+                    &mut satirlar,
+                );
+            }
+            RawColumn::Categorical(col) => {
+                let keys: Vec<Option<String>> = kod
+                    .persons
+                    .iter()
+                    .map(|&p| col[p as usize].clone())
+                    .collect();
+                // Uygun kişilerde bulunmayan birleştirme kaynakları atlanır: kapalı bilgi atamayı
+                // durdurmamalı.
+                let merges: Vec<LevelMerge> = spec
+                    .merges
+                    .iter()
+                    .filter_map(|m| {
+                        let from: Vec<String> = m
+                            .from
+                            .iter()
+                            .filter(|f| keys.iter().any(|k| k.as_deref() == Some(f.as_str())))
+                            .cloned()
+                            .collect();
+                        (!from.is_empty()).then(|| LevelMerge {
+                            from,
+                            to: m.to.clone(),
+                        })
+                    })
+                    .collect();
+                let tablo = build_levels(&keys, &merges, true)?;
+                let duzey: Vec<usize> = secili
+                    .iter()
+                    .map(|&i| {
+                        tablo.assignment[i].map(|a| a as usize).ok_or_else(|| {
+                            CoreError::IcHata("kapalı: düzeyi atanmamış kişi".into())
+                        })
+                    })
+                    .collect::<Result<_, _>>()?;
+                secenek_satirlari(
+                    &spec.header,
+                    &tablo.order,
+                    &duzey,
+                    &etiket,
+                    rng,
+                    &mut satirlar,
+                );
+            }
+        }
+    }
+    Ok((satirlar, uyarilar))
+}
+
 /// Rapordaki betimleyici istatistikleri (SMD, t, df, p, ortalama, SS, oran) sonluluk açısından
 /// temizler. Hata ayıklama derlemesinde (`debug_assertions`) beklenmedik NaN/±∞ `IC_HATA` verir;
 /// sürüm derlemesinde değer `None` ("—") olur ve `SONLU_OLMAYAN_ISTATISTIK` uyarısı eklenir.
@@ -553,16 +706,24 @@ pub(crate) fn betimleyicileri_temizle(
     rapor: &mut BalanceReport,
     uyarilar: &mut Vec<Uyari>,
 ) -> Result<(), CoreError> {
-    temizle_ic(rapor, uyarilar, cfg!(debug_assertions))
+    satirlari_temizle(&mut rapor.satirlar, uyarilar)
+}
+
+/// `betimleyicileri_temizle`'nin satır listesi için olanı (kapalı satırlar).
+pub(crate) fn satirlari_temizle(
+    satirlar: &mut [RaporSatiri],
+    uyarilar: &mut Vec<Uyari>,
+) -> Result<(), CoreError> {
+    temizle_ic(satirlar, uyarilar, cfg!(debug_assertions))
 }
 
 /// `kati`: sonlu olmayan değerde hata ver; değilse `None` yap ve uyar.
 fn temizle_ic(
-    rapor: &mut BalanceReport,
+    satirlar: &mut [RaporSatiri],
     uyarilar: &mut Vec<Uyari>,
     kati: bool,
 ) -> Result<(), CoreError> {
-    for (i, satir) in rapor.satirlar.iter_mut().enumerate() {
+    for (i, satir) in satirlar.iter_mut().enumerate() {
         let degisken = satir.degisken.clone();
         let mut kontrol = |alan: &str, yol: &str, x: &mut Option<f64>| -> Result<(), CoreError> {
             if x.is_some_and(|v| !v.is_finite()) {
@@ -669,7 +830,7 @@ mod tests {
     fn kati_modda_ic_hata() {
         let mut r = rapor(satir(Some(f64::NAN), Some(0.5)));
         let mut u = Vec::new();
-        let e = temizle_ic(&mut r, &mut u, true).unwrap_err();
+        let e = temizle_ic(&mut r.satirlar, &mut u, true).unwrap_err();
         assert_eq!(e.kod(), "IC_HATA");
         assert!(u.is_empty());
     }
@@ -679,7 +840,7 @@ mod tests {
         let mut r = rapor(satir(Some(f64::NAN), Some(f64::INFINITY)));
         r.satirlar[0].smd_isareti = true;
         let mut u = Vec::new();
-        temizle_ic(&mut r, &mut u, false).unwrap();
+        temizle_ic(&mut r.satirlar, &mut u, false).unwrap();
         let s = &r.satirlar[0];
         assert_eq!(s.smd, None);
         assert!(!s.smd_isareti, "smd temizlenince işaret de kalkmalı");
@@ -714,7 +875,7 @@ mod tests {
         let mut r = rapor(satir(Some(0.2), Some(0.5)));
         let ilk = r.clone();
         let mut u = Vec::new();
-        temizle_ic(&mut r, &mut u, true).unwrap();
+        temizle_ic(&mut r.satirlar, &mut u, true).unwrap();
         assert_eq!(r, ilk);
         assert!(u.is_empty());
     }

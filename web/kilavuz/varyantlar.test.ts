@@ -1,0 +1,73 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { ilkSayfayiOku } from './xlsx-oku.ts';
+import {
+  ORNEK_YOLU,
+  ondalikVaryanti,
+  turVaryanti,
+  digerVaryanti,
+  sabitVaryanti,
+  kimlikVaryanti,
+} from './varyantlar.ts';
+
+const VARYANTLAR = [
+  ['equiset-ornek-ondalik.xlsx', ondalikVaryanti],
+  ['equiset-ornek-tur.xlsx', turVaryanti],
+  ['equiset-ornek-diger.xlsx', digerVaryanti],
+  ['equiset-ornek-sabit.xlsx', sabitVaryanti],
+  ['equiset-ornek-kimlik.xlsx', kimlikVaryanti],
+] as const;
+
+const ornek = ilkSayfayiOku(readFileSync(ORNEK_YOLU));
+const veri = ornek.length - 1;
+
+test('varyantlar belirlenimci', () => {
+  for (const [ad, f] of VARYANTLAR) {
+    const a = f();
+    const b = f();
+    assert.equal(a.name, ad);
+    assert.match(a.mimeType, /spreadsheetml\.sheet$/);
+    assert.deepEqual(a.buffer, b.buffer);
+  }
+});
+
+test('varyantlar yalnız tanımlı değişikliği yapar', () => {
+  const ilkBes = (t: ReturnType<typeof ilkSayfayiOku>) => t.map((s) => s.slice(0, 5));
+
+  const ond = ilkSayfayiOku(ondalikVaryanti().buffer);
+  assert.deepEqual(ilkBes(ond), ornek);
+  assert.equal(ond[0]![5], 'Gelir');
+  for (let i = 0; i < veri; i++) {
+    assert.equal(ond[i + 1]![5], `${12 + (i % 9)}.${String((i * 125) % 1000).padStart(3, '0')}`);
+    assert.equal(ond[i + 1]!.length, 6);
+  }
+
+  const tur = ilkSayfayiOku(turVaryanti().buffer);
+  assert.deepEqual(ilkBes(tur), ornek);
+  assert.equal(tur[0]![5], 'Sınıf');
+  for (let i = 0; i < veri; i++) assert.strictEqual(tur[i + 1]![5], 1 + (i % 4));
+
+  const diger = ilkSayfayiOku(digerVaryanti().buffer);
+  assert.equal(diger.length, ornek.length);
+  const farklar: string[] = [];
+  ornek.forEach((s, r) =>
+    s.forEach((h, c) => {
+      if (diger[r]![c] !== h) farklar.push(`${r},${c}`);
+    }),
+  );
+  assert.deepEqual(farklar, ['2,4', '3,4']);
+  assert.equal(diger[2]![4], 'Kars');
+  assert.equal(diger[3]![4], 'Artvin');
+
+  const sabit = ilkSayfayiOku(sabitVaryanti().buffer);
+  assert.deepEqual(ilkBes(sabit), ornek);
+  assert.equal(sabit[0]![5], 'Şube');
+  for (let i = 1; i <= veri; i++) assert.equal(sabit[i]![5], 'Merkez');
+
+  const kimlik = ilkSayfayiOku(kimlikVaryanti().buffer);
+  assert.equal(kimlik[0]![0], 'Öğrenci No');
+  assert.deepEqual(kimlik.map((s) => s.slice(1)), ornek);
+  for (let i = 0; i < veri; i++) assert.strictEqual(kimlik[i + 1]![0], 1001 + i);
+  assert.equal(kimlik[0]![1], 'Kimlik');
+});

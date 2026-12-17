@@ -618,3 +618,23 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
   üretim süresi ve PDF'i değişmez (aynı SHA-256).
 - [ ] **Step 4: Gerçek kılavuzla dene** (geçici kopyada satır ekleyerek), iletinin önerdiği düzeltmeyi uygula ve
   üretimin geçtiğini göster. Commit.
+
+### Task 14: Kılavuzun v0.3.1 için yeniden üretilmesi (spec §9; Görev 13'ten sonra)
+
+Ön koşul: kılavuz metni için pilot sonrası kesinleşecek maddeler (spec §10) karara bağlanmış olmalı; ilk dört
+madde bunu beklemeden yapılabilir.
+
+Proje sahibinin düzeltme listesi (17 Aralık 2026):
+
+- [ ] **Kontrol listesi kutusu.** 13.–14. sayfalarda arka arkaya iki ÖNEMLİ kutusu duruyor. Kontrol listesi
+  ayrı bir kutu türü olur: başlığı "KONTROL LİSTESİ", maddeleri işaretlenebilir kutucuklu (☐); yazdırınca da
+  işaretlenebilir. Maddelerin metni değişmez. Test: kutu türü, başlık ve her maddede bir kutucuk.
+- [ ] **6.4'te işaret sırası.** Metinde ⑤, ④'ten önce geliyor. Görseldeki ve metindeki 4 ile 5'in yeri
+  değiştirilir; metinde işaretler ilk geçişlerinde artan sırada olur. 6.4'teki ①②③ sırası da denetlenir (bugün ③,
+  ②'den önce geçiyor) ve sonucu bildirilir.
+- [ ] **SSS başlığı.** "Sık sorulan sorular / ve sorun giderme" biçiminde dengeli kırılır ("…ve sorun / giderme"
+  değil). İçindekiler, kısım sayfası ve üst bilgi tek satır kalır.
+- [ ] **Listeden sonraki paragraf.** Listeden sonra gelen paragrafın üstünde paragraf aralığı olur (4. bölüm,
+  "Bu adımda en çok karıştırılan…"). Kural bütün kılavuza uygulanır.
+- [ ] **Sonra:** kılavuz v0.3.1 dosyasından yeniden üretilir; bütün sayfalar denetlenir (bölüm içinde üçte birden
+  büyük boşluk yok, başlık + giriş + görsel aynı sayfada), iki derlemenin SHA-256'sı aynı.

@@ -91,11 +91,13 @@
   grid(columns: (1.35em, 1fr), column-gutter: 0.35em,
     align(center, text(fill: renk.vurgu, "•")), govde))
 
-// Ekran iletisi {{…}}: tırnak içinde eğik. İleti zaten tırnakla başlıyorsa açılış, tırnakla
-// bitiyorsa kapanış tırnağı eklenmez (iç içe ““ ya da ”” çıkmasın).
+// Ekran iletisi {{…}}: tırnak içinde eğik. İleti tırnakla başlıyorsa dış tırnak hiç eklenmez
+// (kendi tırnakları ve eğik yazı onu ileti olarak gösterir); yalnızca tırnakla bitiyorsa kapanış
+// tırnağı eklenmez (iç içe ““ ya da ”” çıkmasın).
 #let ileti(s) = {
-  let ac = not (s.starts-with("“") or s.starts-with("\""))
-  let kapa = not (s.ends-with("”") or s.ends-with("\""))
+  let tirnakli-baslar = s.starts-with("“") or s.starts-with("\"")
+  let ac = not tirnakli-baslar
+  let kapa = not (tirnakli-baslar or s.ends-with("”") or s.ends-with("\""))
   text(style: "italic", (if ac { "“" } else { "" }) + s + (if kapa { "”" } else { "" }))
 }
 

@@ -754,11 +754,12 @@ test('sekil_kayan: sığmayan şekil üçte birden büyük boşluk bırakmaz; a�
   assert.ok(kayanBuyuk > 0 && tasindi > kayanBuyuk, `test iki durumu da ölçmeli: taşınan ${tasindi}, kayan ${kayanBuyuk}`);
 });
 
-test('ileti_ic_tirnak: tırnakla başlayan ya da biten iletiye ikinci tırnak eklenmez', () => {
+test('ileti_ic_tirnak: tırnakla başlayan iletiye dış tırnak eklenmez; tırnakla bitene kapanış eklenmez', () => {
   const metinler = duzMetinler(cevir(
     '## 1. A\n\n{{“Şube” sütununda değer var.}}\n\n{{Bitti “x”}}\n\n{{Düz ileti.}}\n\n{{"Bursa" seçeneği}}\n',
   ));
-  for (const beklenen of ['“Şube” sütununda değer var.”', '“Bitti “x”', '“Düz ileti.”', '"Bursa" seçeneği”']) {
+  // Tırnakla başlayan: dış tırnak yok. Yalnızca tırnakla biten: açılış var, kapanış yok. Hiçbiri: “…”.
+  for (const beklenen of ['“Şube” sütununda değer var.', '“Bitti “x”', '“Düz ileti.”', '"Bursa" seçeneği']) {
     assert.ok(metinler.includes(beklenen), `${beklenen} yok: ${JSON.stringify(metinler)}`);
   }
 });

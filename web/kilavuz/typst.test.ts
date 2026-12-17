@@ -646,9 +646,20 @@ test('gercek_kilavuz_derlenir: docs/kullanim-kilavuzu.md ve örnek md çevrilip 
   derle(mdTypst(ORNEK_MD, SECENEK));
 });
 
-test('bolum_sonu_yalniz_kalmaz: 5.2 en az 6 punto; kontrol listesi ve 4. bölümün son paragrafı sayfada tek başına değil', () => {
+test('elle_secilen_genislikler: 5.2 (%74) ve 6.1 (%91) içindeki 14 px yazı en az 6 punto basılır', () => {
   const typ = mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK);
-  assert.match(typ, /#sekil\("[^"]+gruplar-gelismis\.png", "5\.2", "[^"]+", genis: 74%,/);
+  for (const [dosya, no, oran] of [['gruplar-gelismis', '5.2', 74], ['sonuc-karti', '6.1', 91]] as const) {
+    assert.ok(typ.includes(`${dosya}.png", "${no}", `), `Şekil ${no} ${dosya} değil`);
+    assert.equal(new RegExp(`${dosya}\\.png", "[^"]+", "[^"]+", genis: (\\d+)%,`).exec(typ)?.[1], String(oran));
+    // PNG'nin gerçek genişliği (IHDR), aygıt ölçeği 2 ile CSS pikseline çevrilir; karttaki iç pay iki yanda 7 pt.
+    const cssGenislik = readFileSync(path.join(DOCS, 'kullanim-kilavuzu', 'gorseller', `${dosya}.png`)).readUInt32BE(16) / 2;
+    const punto = (14 / cssGenislik) * ((oran / 100) * 156 * (72 / 25.4) - 14);
+    assert.ok(punto >= 6, `Şekil ${no}: 14 px yazı ${punto} punto (görsel ${cssGenislik} css px)`);
+  }
+});
+
+test('bolum_sonu_yalniz_kalmaz: kontrol listesi ve 4. bölümün son paragrafı sayfada tek başına değil', () => {
+  const typ = mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK);
   let isaretli = typ;
   const isaretle = (metin: string, ad: string): void => {
     assert.equal(isaretli.split(metin).length, 2, `kılavuzda tam bir kez geçmeli: ${metin}`);
@@ -658,12 +669,10 @@ test('bolum_sonu_yalniz_kalmaz: 5.2 en az 6 punto; kontrol listesi ve 4. bölüm
   isaretle('Grupları oluşturmadan önce kontrol edin', 'kontrol');
   isaretle('Bilgileri seçtikten sonra #etiket', 'son4');
   isaretle('Bu kopyada önceki çalışmada olmayan', 'onceki4');
-  const [kapanis, kontrol, son4, onceki4, yazi] = derle<number[]>(isaretli, '',
-    '(..(<kapanis>, <kontrol>, <son4>, <onceki4>).map(e => query(e).first().location().page()), ' +
-      '14 / 727 * (74% * 156mm - 14pt).pt())') ?? [];
+  const [kapanis, kontrol, son4, onceki4] = derle<number[]>(isaretli, '',
+    '(<kapanis>, <kontrol>, <son4>, <onceki4>).map(e => query(e).first().location().page())') ?? [];
   assert.equal(kapanis, kontrol, 'kontrol listesi kendi sayfasında yalnız kaldı');
   assert.equal(son4, onceki4, '4. bölümün son paragrafı kendi sayfasında yalnız kaldı');
-  assert.ok((yazi ?? 0) >= 6, `14 px yazı ${yazi} punto`);
   // Kayan şekil, ardından gelen açıklamaları (ör. 6.1'in ④–⑥'sı) şeklin önüne geçirebilir.
   assert.deepEqual(derle(typ, '', 'query(<sekil-kayan>).map(m => m.value)'), [], 'kılavuzda kayan şekil var');
 });

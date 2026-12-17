@@ -19,7 +19,7 @@ import {
   turVaryanti,
   type VaryantDosyasi,
 } from './varyantlar.ts';
-import { kullanilmayanIzinler, yerlesimKarsilastir, type Oge } from './yerlesim.ts';
+import { duraganOlc, kullanilmayanIzinler, pencereDenetle, yerlesimKarsilastir, type Olcum } from './yerlesim.ts';
 
 const CIKTI = path.join(DEPO_KOKU, 'docs', 'kullanim-kilavuzu', 'gorseller');
 const SAAT = new Date(2026, 11, 16, 12, 0, 0);
@@ -148,26 +148,24 @@ async function pencereyiDaralt(page: Page, ad: string, kirp?: Kirp) {
   if (pencere === undefined) throw new Error(`${ad}: pencere genişliği tanımlı değil (PENCERELER)`);
   if (pencere === TAM_PENCERE) return;
   if (!kirp) throw new Error(`${ad}: dar pencere yalnız kırpılan bölgede`);
-  const genis = await yerlesimOlc(page, kirp, ad);
+  const olc = async (beklenen: number): Promise<Olcum> => {
+    pencereDenetle(ad, await page.evaluate(() => window.innerWidth), beklenen);
+    return duraganOlc(ad, () => yerlesimOlc(page, kirp, ad), () => page.waitForTimeout(100));
+  };
+  const genis = await olc(TAM_PENCERE);
   await page.setViewportSize({ width: pencere, height: PENCERE_YUKSEKLIGI });
-  // Yeniden dizilim (ör. genişliğine göre çizilen grafik) bitene kadar: art arda iki ölçüm aynı olmalı.
-  let dar = await yerlesimOlc(page, kirp, ad);
-  await expect(async () => {
-    const onceki = dar;
-    dar = await yerlesimOlc(page, kirp, ad);
-    expect(dar).toEqual(onceki);
-  }).toPass({ timeout: 5_000 });
+  const dar = await olc(pencere);
   const izin = KIRILMA_IZINLERI.includes(ad);
   const { paragrafFarki } = yerlesimKarsilastir(ad, genis, dar, izin);
   karsilastirilan.push(ad);
   const not = izin ? ` (izinli: paragraf içi satır kırılması, ${paragrafFarki} paragraf)` : '';
-  console.log(`${ad}: ${pencere} px, yerleşim aynı${not}; ${genis.length} öğe`);
+  console.log(`${ad}: ${pencere} px, yerleşim aynı${not}; ${genis.ogeler.length} öğe`);
 }
 
-/** Kırpılan bölgedeki görünür öğeler, belge sırasıyla (yerlesim.ts). */
-async function yerlesimOlc(page: Page, kirp: Kirp, ad: string): Promise<Oge[]> {
+/** Kırpılan bölge ve içindeki görünür öğeler, belge sırasıyla (yerlesim.ts). */
+async function yerlesimOlc(page: Page, kirp: Kirp, ad: string): Promise<Olcum> {
   const { kutu } = await kirpKutusu(page, kirp, ad);
-  return page.evaluate((k) => {
+  const ogeler = await page.evaluate((k) => {
     const DENETIM = 'button, input, select, textarea, a, [role="switch"]';
     type Satir = { metin: string; x1: number; y1: number; x2: number; y2: number };
     // Metin düğümlerinin ekrandaki satırları: harf harf ölçülür, dikeyde yarıdan çok kayan harf yeni satırdır.
@@ -193,18 +191,25 @@ async function yerlesimOlc(page: Page, kirp: Kirp, ad: string): Promise<Oge[]> {
       }
       return s.map((x) => ({ ...x, metin: x.metin.replace(/\s+/g, ' ').trim() }));
     };
-    const sonuc: { tur: string; satirlar: string[]; paragraf: boolean; x1: number; y1: number; x2: number; y2: number }[] = [];
-    const ekle = (tur: string, metinler: string[], paragraf: boolean, b: { x1: number; y1: number; x2: number; y2: number }) => {
-      const o = {
-        tur, satirlar: metinler, paragraf,
-        x1: b.x1 + window.scrollX, y1: b.y1 + window.scrollY, x2: b.x2 + window.scrollX, y2: b.y2 + window.scrollY,
-      };
+    type Sinir = { x1: number; y1: number; x2: number; y2: number };
+    const sonuc: (Sinir & { tur: string; satirlar: string[]; paragraf: boolean; tam: Sinir })[] = [];
+    const belgede = (b: Sinir): Sinir => ({
+      x1: b.x1 + window.scrollX, y1: b.y1 + window.scrollY, x2: b.x2 + window.scrollX, y2: b.y2 + window.scrollY,
+    });
+    // `b`: ilk satırın (denetim ve resimde öğenin) kutusu; `tam`: metnin bütün satırlarının kutusu.
+    const ekle = (tur: string, metinler: string[], paragraf: boolean, b: Sinir, tam = b) => {
+      const o = { tur, satirlar: metinler, paragraf, ...belgede(b), tam: belgede(tam) };
       const [mx, my] = [(o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2];
       if (mx >= k.x && mx <= k.x + k.width && my >= k.y && my <= k.y + k.height) sonuc.push(o);
     };
     const metinEkle = (dugumler: Node[], paragraf: boolean) => {
       const s = satirlar(dugumler);
-      if (s[0]) ekle('metin', s.map((x) => x.metin), paragraf, s[0]);
+      if (!s[0]) return;
+      const tam = {
+        x1: Math.min(...s.map((x) => x.x1)), y1: Math.min(...s.map((x) => x.y1)),
+        x2: Math.max(...s.map((x) => x.x2)), y2: Math.max(...s.map((x) => x.y2)),
+      };
+      ekle('metin', s.map((x) => x.metin), paragraf, s[0], tam);
     };
     const gez = (el: Element) => {
       if (!el.checkVisibility()) return;
@@ -238,6 +243,7 @@ async function yerlesimOlc(page: Page, kirp: Kirp, ad: string): Promise<Oge[]> {
     gez(document.body);
     return sonuc;
   }, kutu);
+  return { bolge: { x1: kutu.x, x2: kutu.x + kutu.width }, ogeler };
 }
 
 /**

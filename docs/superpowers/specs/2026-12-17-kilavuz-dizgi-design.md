@@ -147,6 +147,10 @@ Baskıdaki yazı büyüsün diye görsellerin çoğu dar pencerede (900–1020 p
 karşılaştırır (`yerlesim.ts`): öğe kümesi, sıra, satır ve sütun yerleri ile satır kırılmaları aynı olmalı,
 değilse durur. Tek izin (onaylı): `sonuc-karti`'nde paragraf içi satır kırılması serbest.
 
+İşaret daireleri baskıda bütün görsellerde 9 puntodur (`isaret.ts`, `ISARET_CAPI`). CSS boyu, görselin
+şablondaki baskı genişliğinden ve kırpımın genişliğinden hesaplanır. Üretici, alınan PNG'deki çapı ölçer
+(±%2); çap tutmazsa ya da bir işaret metnin üzerine gelirse durur.
+
 ## Bitiş
 
 - Bütün sayfalar Read ile denetlenir.

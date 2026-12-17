@@ -74,6 +74,15 @@ export function typstDegerlendir(giris: string, ifade: string): unknown {
   return JSON.parse(stdout) as unknown;
 }
 
+/**
+ * Bir görselin baskıdaki genişliği (pt); şablondaki `sekil-gorsel-genisligi`nden okunur.
+ * `genis`: `#sekil`in Typst değeri ("true", "false" ya da "90%"; typst.ts, sekilGenisi).
+ */
+export function sekilBaskiGenisligi(genis: string): number {
+  const ifade = `{ import "/${path.relative(DEPO_KOKU, SABLON).split(path.sep).join('/')}": sekil-gorsel-genisligi; sekil-gorsel-genisligi(${genis}).pt() }`;
+  return typstDegerlendir(SABLON, ifade) as number;
+}
+
 function ortakArgumanlar(): string[] {
   return ['--root', DEPO_KOKU, '--ignore-system-fonts', '--font-path', YAZITIPLERI];
 }

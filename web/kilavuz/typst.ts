@@ -35,6 +35,12 @@ const SEKIL_ORANLARI = new Map([
   ['sonuc-karti.png', 91],
 ]);
 
+/** Şablondaki `#sekil`in `genis` değeri: elle seçilen oran ("90%") ya da piksel genişliğine göre "true"/"false". */
+export function sekilGenisi(dosya: string, piksel: number): string {
+  const oran = SEKIL_ORANLARI.get(dosya);
+  return oran === undefined ? String(piksel >= GENIS_ESIGI) : `${oran}%`;
+}
+
 type Kisim = { no: string; ad: string; tanitim: string | null; bolumler: number[] };
 const KISIMLAR: Kisim[] = [
   { no: 'I', ad: 'Başlarken', tanitim: "Equiset'in ne yaptığı ve katılımcı listenizin nasıl hazırlanacağı.", bolumler: [1, 2] },
@@ -566,7 +572,6 @@ class Cevirici {
     const mutlak = path.resolve(this.secenek.docsDizini, decodeURI(g.href));
     const goreli = path.relative(this.secenek.depoKoku, mutlak);
     if (goreli.startsWith('..') || path.isAbsolute(goreli)) throw new Error(`görsel depo dışında: ${g.href}`);
-    const genis = pngGenisligi(mutlak) >= GENIS_ESIGI;
     this.bolum.sekil += 1;
     const no = `${this.bolum.gorunen}.${this.bolum.sekil}`;
 
@@ -601,8 +606,7 @@ class Cevirici {
     }
 
     const yol = `/${goreli.split(path.sep).join('/')}`;
-    const oran = SEKIL_ORANLARI.get(path.basename(mutlak));
-    const ekler = [`genis: ${oran === undefined ? genis : `${oran}%`}`];
+    const ekler = [`genis: ${sekilGenisi(path.basename(mutlak), pngGenisligi(mutlak))}`];
     if (degistirilmis) ekler.push('degistirilmis: true');
     ekler.push(`alt-metni: ${dizgi(g.text)}`);
     if (aciklama.length > 0) ekler.push(`aciklama: [\n${aciklama.join('\n')}]`);

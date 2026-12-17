@@ -180,11 +180,16 @@
 // Şekil kartı; alt yazı "Şekil 4.1 — Adım 2: Bilgiler ekranı". `yol` depo köküne göre mutlak
 // (/docs/kullanim-kilavuzu/gorseller/…). `genis: false` tek satırlık görüntüler içindir (%64);
 // `genis` bir oransa (ör. 52%) kart metin genişliğinin o kadarıdır.
+#let _sekil-orani(genis) = if type(genis) == ratio { genis } else if genis { 100% } else { 64% }
+#let _sekil-payi = 7pt
+// Görselin baskıdaki genişliği: kart eksi iki yandaki iç pay. Görsel üreticisi işaret dairelerinin
+// boyunu bundan hesaplar (typst-derle.ts, sekilBaskiGenisligi).
+#let sekil-gorsel-genisligi(genis) = sayfa-duzeni.metin-genisligi * _sekil-orani(genis) - 2 * _sekil-payi
 // `alt-metni`: Markdown'daki görsel alt metni; PDF'te görselin alternatif metni olur.
 #let _sekil-karti(yol, no, alt, genis, degistirilmis, alt-metni) = block(
   width: 100%, breakable: false, above: 1.2em, below: 1.2em,
   align(center, block(
-    width: if type(genis) == ratio { genis } else if genis { 100% } else { 64% }, stroke: 0.5pt + renk.cizgi-koyu, radius: 5pt, inset: 7pt, fill: white,
+    width: _sekil-orani(genis), stroke: 0.5pt + renk.cizgi-koyu, radius: 5pt, inset: _sekil-payi, fill: white,
     {
       block(radius: 2pt, clip: true, stroke: 0.4pt + renk.cizgi, below: 6pt, width: 100%,
         image(yol, width: 100%, alt: alt-metni))

@@ -8,6 +8,7 @@ import { DEPO_KOKU } from './html.ts';
 import {
   SABLON,
   TYPST_SURUMU,
+  sekilBaskiGenisligi,
   surumUygun,
   typstDerle,
   typstSorgula,
@@ -154,7 +155,24 @@ test('kisim_tanitim_kesme: kısım tanıtımında düz kesme işareti tipografik
   assert.deepEqual(sonuc.map((p) => p.deger), ['Equiset’in']);
 });
 
-test('buyuk_turkce: buyuk ve ilk-buyuk Türkçe büyük harf verir', () => {
+test('sekil_gorsel_genisligi: hesaplanan baskı genişliği, görselin şekil kartında dizildiği genişliktir', () => {
+  const genisler = ['true', 'false', '90%', '52%'];
+  const sonuc = problar('genislik', [
+    '#import "/web/kilavuz/sablon/kilavuz.typ": *',
+    '#show image: it => layout(s => [#metadata((ad: "gorsel", deger: repr(s.width.pt()))) <prob>#it])',
+    '#show: kilavuz',
+    ...genisler.map((g) =>
+      `#_sekil-karti("/docs/kullanim-kilavuzu/gorseller/varyant-tur-once.png", "1.1", "A", ${g}, false, none)`),
+    '',
+  ]).map((p) => Number(p.deger));
+  assert.equal(sonuc.length, genisler.length);
+  genisler.forEach((g, i) => {
+    const beklenen = sekilBaskiGenisligi(g);
+    assert.ok(Math.abs((sonuc[i] as number) - beklenen) < 0.01, `genis: ${g}: dizilen ${sonuc[i]} pt, hesaplanan ${beklenen} pt`);
+  });
+});
+
+test('buyuk_turkce:buyuk ve ilk-buyuk Türkçe büyük harf verir', () => {
   const ust = path.join(DEPO_KOKU, 'web', 'dist-kilavuz');
   mkdirSync(ust, { recursive: true });
   const dizin = mkdtempSync(path.join(ust, 'sablon-test-'));

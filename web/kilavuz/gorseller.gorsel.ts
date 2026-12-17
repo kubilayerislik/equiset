@@ -8,8 +8,19 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect } from '../e2e/yardimci.ts';
 import type { Metinler } from './denetim.ts';
 import { DEPO_KOKU, KILAVUZ_SURUMU, kilavuzHtml } from './html.ts';
-import { isaretKoy, isaretleriKaldir, type Isaret } from './isaret.ts';
+import {
+  capDenetle,
+  daireCapi,
+  isaretKoy,
+  isaretOlculeri,
+  isaretleriKaldir,
+  metinKutulari,
+  ortulenMetinler,
+  type Isaret,
+} from './isaret.ts';
 import { kenarDenetle, pngCoz, renkOku } from './kenar.ts';
+import { sekilBaskiGenisligi } from './typst-derle.ts';
+import { sekilGenisi } from './typst.ts';
 import {
   ORNEK_YOLU,
   digerVaryanti,
@@ -68,8 +79,8 @@ const HUKUMLER = /^(● Gruplar dengeli|▲ Bir bilgide küçük fark var|▲ \d
 /** Ekran ve kart görüntülerinde kenar payı (CSS px): soldaki işaretler bu payın içine düşer. */
 const PAY = 36;
 /**
- * Bilgi satırı görüntülerinde: yatayda işaret yeri (çember ve halkası 30 px), sağ sütundaki satırda
- * sol sütun (32 px aralık) görüntüye girmesin diye 31; dikeyde satırın kendisi.
+ * Bilgi satırı görüntülerinde: yatayda işaret yeri; sağ sütundaki satırda sol sütun (32 px aralık)
+ * görüntüye girmesin diye 31; dikeyde satırın kendisi.
  */
 const SATIR_PAYI = { x: 31, y: 0 };
 /** Komşu metne yakın bölgelerde: yatayda işaret yeri, dikeyde komşunun yarım kalmaması için az. */
@@ -94,7 +105,7 @@ type Kirp = {
   sayfa?: boolean;
 };
 /** Öğe görüntüsü (nesne payı, sayfa bileşimi değil): kart sınırına kıstırılır, kenarı denetlenir. */
-const kartaKirpilirMi = (kirp?: Kirp): kirp is Kirp => kirp !== undefined && typeof kirp.pay !== 'number' && !kirp.sayfa;
+const kartaKirpilirMi = (kirp: Kirp): boolean => typeof kirp.pay !== 'number' && !kirp.sayfa;
 
 const ekranlar: Metinler['ekranlar'] = [];
 const boyutlar: { ad: string; bayt: number }[] = [];
@@ -143,11 +154,10 @@ async function belgeKutusu(page: Page, o: Locator) {
  * Pencereyi görselin genişliğine (PENCERELER) getirir. 1280'den darsa kırpılan bölgenin yerleşimi iki
  * genişlikte ölçülür ve karşılaştırılır; izinsiz fark üreticiyi durdurur.
  */
-async function pencereyiDaralt(page: Page, ad: string, kirp?: Kirp) {
+async function pencereyiDaralt(page: Page, ad: string, kirp: Kirp) {
   const pencere = PENCERELER[ad];
   if (pencere === undefined) throw new Error(`${ad}: pencere genişliği tanımlı değil (PENCERELER)`);
   if (pencere === TAM_PENCERE) return;
-  if (!kirp) throw new Error(`${ad}: dar pencere yalnız kırpılan bölgede`);
   const olc = async (beklenen: number): Promise<Olcum> => {
     pencereDenetle(ad, await page.evaluate(() => window.innerWidth), beklenen);
     return duraganOlc(ad, () => yerlesimOlc(page, kirp, ad), () => page.waitForTimeout(100));
@@ -247,8 +257,8 @@ async function yerlesimOlc(page: Page, kirp: Kirp, ad: string): Promise<Olcum> {
 }
 
 /**
- * Bölge görüntüsü: `kirp` yoksa `bolge.screenshot()`; varsa (işaretler bölge kenarının dışına
- * düştüğünde) öğelerin birleşik kutusu paylı kırpılır. İşaretler yalnız bu sırada sayfadadır.
+ * Bölge görüntüsü: `kirp`teki öğelerin birleşik kutusu paylı kırpılır. İşaretler yalnız bu sırada
+ * sayfadadır; baskıdaki çapları bütün görsellerde ISARET_CAPI'dir ve hiçbiri metnin üzerine gelmez.
  * Pencere görsele göre daraltılır ve görüntüden sonra 1280'e döner.
  * `yedekOlcek`: görüntü tam ölçekte (2) bütçeyi aşarsa yalnız o görüntü bu ölçekle yeniden alınır
  * (tasarım §10.3: önce bölge daraltılır, yetmezse ölçek 1,5).
@@ -258,49 +268,65 @@ async function goruntu(
   ad: string,
   bolge: Locator,
   isaretler: Isaret[],
-  kirp?: Kirp,
+  kirp: Kirp,
   yedekOlcek?: number,
 ) {
   await expect(bolge).toBeVisible();
   await duraganYap(page);
   await pencereyiDaralt(page, ad, kirp);
   await bolge.scrollIntoViewIfNeeded();
+  // Kırpım işaretlerden bağımsızdır: önce ölçülür, işaretlerin CSS boyu baskı ölçeğinden hesaplanır,
+  // işaretler konduktan sonra kırpımın değişmediği denetlenir.
+  const { kutu: clip, kose } = await kirpKutusu(page, kirp, ad);
+  const baskiGenisligi = (png: number) => sekilBaskiGenisligi(sekilGenisi(`${ad}.png`, png));
+  const olcu = isaretOlculeri(baskiGenisligi(clip.width * OLCEK), clip.width);
   // Kart sınırına kıstırılan görüntülerde soldaki işaretler kartın sol kenarının içinde kalır.
-  const kartSoli = kartaKirpilirMi(kirp) ? (await kartKutusu(kirp.ogeler[0], ad)).x1 : undefined;
-  await isaretKoy(page, isaretler, kartSoli);
+  const kartaKirpilir = kartaKirpilirMi(kirp);
+  const kartSoli = kartaKirpilir ? (await kartKutusu(kirp.ogeler[0], ad)).x1 : undefined;
+  const yerler = await isaretKoy(page, isaretler, olcu, kartSoli);
+  expect((await kirpKutusu(page, kirp, ad)).kutu, `${ad}: kırpım işaretlerle değişti`).toEqual(clip);
+  const metinler = await metinKutulari(page);
+  for (const i of yerler) {
+    const ortulen = ortulenMetinler({ x: i.x, y: i.y, r: olcu.cap / 2 + olcu.hale }, metinler);
+    if (ortulen.length > 0) throw new Error(`${ad}: işaret ${i.numara} metnin üzerine geliyor: ${ortulen.join(' | ')}`);
+  }
   const yol = path.join(CIKTI, `${ad}.png`);
-  if (yedekOlcek !== undefined && !kirp) throw new Error(`${ad}: yedek ölçek yalnız kırpılan bölgede`);
-  const kirpildi = kirp ? await kirpKutusu(page, kirp, ad) : undefined;
-  const clip = kirpildi?.kutu;
-  const enKucuk = clip ? await enKucukYazi(page, clip) : '?';
+  const enKucuk = await enKucukYazi(page, clip);
   // Ekran görüntülerinde (sayısal pay) kenardaki gri, uygulamanın gerçek sayfa zeminidir; kart
   // sınırına kıstırılan öğe görüntülerinde (nesne payı) kenarda sayfa zemini kalmamalı.
-  const kartaKirpilir = kartaKirpilirMi(kirp);
-  if (clip) {
-    await page.screenshot({ path: yol, clip, fullPage: true, animations: 'disabled', caret: 'hide' });
-  } else {
-    await bolge.screenshot({ path: yol, animations: 'disabled', caret: 'hide' });
-  }
-  const cssGenislik = clip ? clip.width : (await bolge.boundingBox())!.width;
-  olcekDenetle(yol, ad, cssGenislik, OLCEK);
-  if (yedekOlcek !== undefined && clip && statSync(yol).size > GORSEL_SINIRI) {
+  await page.screenshot({ path: yol, clip, fullPage: true, animations: 'disabled', caret: 'hide' });
+  olcekDenetle(yol, ad, clip.width, OLCEK);
+  if (yedekOlcek !== undefined && statSync(yol).size > GORSEL_SINIRI) {
     const tam = (statSync(yol).size / 1024).toFixed(1);
     await olcekliCek(page, yol, clip, yedekOlcek);
     olcekDenetle(yol, ad, clip.width, yedekOlcek);
     console.log(`${ad}.png: ölçek ${OLCEK} ile ${tam} KB > 300 KB; ölçek ${yedekOlcek} ile yeniden alındı`);
   }
+  const tema = (ad: string) =>
+    page.evaluate((a) => getComputedStyle(document.documentElement).getPropertyValue(a), ad).then(renkOku);
+  const png = pngCoz(readFileSync(yol));
+  const olcek = png.genislik / clip.width;
   if (kartaKirpilir) {
-    const zemin = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'));
     // Yuvarlak kart köşelerinde zemin görünür: köşe payı = kart yarıçapı (css px) x ölçek.
-    const png = pngCoz(readFileSync(yol));
-    const olcek = png.genislik / clip!.width;
-    const sayilar = kenarDenetle(ad, png, renkOku(zemin), Math.ceil(kirpildi!.kose * olcek));
+    const sayilar = kenarDenetle(ad, png, await tema('--bg'), Math.ceil(kose * olcek));
     console.log(`${ad}: kenar zemin pikseli ${JSON.stringify(sayilar)}`);
   }
+  // Dairelerin gerçek çapı alınan PNG'de ölçülür ve baskı ölçüsüne çevrilir.
+  const vurgu = await tema('--accent');
+  const baski = baskiGenisligi(png.genislik);
+  const caplar = yerler.map((i) => {
+    const merkez = { x: (i.x - clip.x) * olcek, y: (i.y - clip.y) * olcek };
+    const basilan = (daireCapi(png, merkez, (olcu.cap / 2 + olcu.hale * 0.75) * olcek, vurgu) * baski) / png.genislik;
+    capDenetle(ad, i.numara, basilan);
+    return basilan.toFixed(2);
+  });
+  console.log(
+    `${ad}: işaret ${olcu.cap.toFixed(2)} css px, ölçek ${(baski / clip.width).toFixed(4)} pt/px, baskıda ${caplar.join(', ')} pt`,
+  );
   await isaretleriKaldir(page);
   if (PENCERELER[ad] !== TAM_PENCERE) await page.setViewportSize({ width: TAM_PENCERE, height: PENCERE_YUKSEKLIGI });
   console.log(
-    `${ad}: kırpım ${cssGenislik} x ${clip?.height ?? '?'} css px, pencere ${PENCERELER[ad]}, en küçük yazı ${enKucuk}`,
+    `${ad}: kırpım ${clip.width} x ${clip.height} css px, pencere ${PENCERELER[ad]}, en küçük yazı ${enKucuk}`,
   );
   boyutlar.push({ ad, bayt: statSync(yol).size });
 }

@@ -384,7 +384,7 @@
 })
 
 // Künye: kapağın arkası; sayfanın altında kısa, olgusal bilgiler.
-#let kunye(surum, tarih, depo, yontem-url) = page(header: none, footer: none, numbering: none, {
+#let kunye(surum, tarih, baski, depo, yontem-url) = page(header: none, footer: none, numbering: none, {
   v(1fr)
   set par(justify: false, spacing: 0.6em)
   set text(font: sans, size: 8pt, fill: renk.murekkep-2, hyphenate: false)
@@ -394,6 +394,7 @@
   v(2mm)
   satir("Sürüm", surum)
   satir("Tarih", tarih)
+  satir("Bu baskı", baski)
   satir("Kaynak depo", link(depo, text(fill: renk.vurgu, depo)))
   satir("Yöntem kılavuzu", link(yontem-url, text(fill: renk.vurgu, yontem-url)))
   satir("Yazı tipleri", "Inter 4.1 ve Libertinus Serif, SIL Open Font License 1.1")
@@ -525,8 +526,9 @@
 
 // ---- Belge ayarı ----
 
-#let kilavuz(govde) = {
-  set document(title: "Equiset kullanım kılavuzu", author: "Equiset", date: datetime(year: 2026, month: 12, day: 16))
+// `tarih`: PDF'in belge tarihi; typst.ts'teki BASKI_TARIHI'den gelir. Verilmezse tarih yazılmaz (saat okunmaz).
+#let kilavuz(tarih: none, govde) = {
+  set document(title: "Equiset kullanım kılavuzu", author: "Equiset", date: tarih)
   // Heceleme kuralı öğe türüne göre: gövde paragrafı ve madde metninde açık (buradaki varsayılan);
   // başlık, kısım tanıtımı, şekil alt yazısı, kutu başlığı, içindekiler, üst/alt bilgi, kapak, künye,
   // SSS soru ve grup adları ile sözlük terim ve tanımlarında ilgili işlev kapatır (sablon.test.ts denetler).

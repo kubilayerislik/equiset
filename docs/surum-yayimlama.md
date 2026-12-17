@@ -22,10 +22,10 @@ v0.2.0 ve v0.3.0 yayımlanırken izlenen sıra. Her yeni sürümde maddeler sır
 - [ ] Kullanım kılavuzu yeni sürümün dosyasından yeniden üretildi; metinler.json'daki SHA, Release'teki SHA ile aynı.
   - Görseller ve `metinler.json`: `EQUISET_HTML=<yeniden indirilen dosya> pnpm kilavuz:gorseller`; kılavuzun ilk iki satırı, `web/kilavuz/html.ts` içindeki `YAYIMLANAN_SHA256` ve `KILAVUZ_SURUMU`, `web/kilavuz/kilavuz.test.ts` içindeki `SHA` yeni sürüme göre güncellenir; kılavuzun metni yeni sürümün ekranlarına göre gözden geçirilir; `pnpm test:unit` yeşil.
   - Dizginin sürüme bağlı değerleri de güncellenir:
-    - `web/kilavuz/typst.ts` içindeki `TARIH` (kapak ve künyedeki ay ve yıl);
-    - `web/kilavuz/sablon/kilavuz.typ` içindeki `set document(date: …)` (PDF'in tarihi; `TARIH` ile aynı ay);
+    - `web/kilavuz/typst.ts` içindeki `BASKI_TARIHI` (tarihin tek kaynağı: kapak ve künyedeki ay ve yıl, künyedeki "Bu baskı" satırı ve PDF'in belge tarihi bundan türer) ile `web/kilavuz/typst.test.ts` içinde beklenen tarihler;
     - `web/kilavuz/typst.test.ts` içindeki sabit `0.3.0` değerleri (`SECENEK`, `YONTEM` ve beklenen çıktılar) ile `web/kilavuz/html.test.ts` içindeki sürüm. CI yalnızca `KILAVUZ_SURUMU` etiketini getirir; eski sürümde kalan test CI'da etiketi bulamaz.
   - PDF: `pnpm kilavuz:pdf` (`web/dist-kilavuz/equiset-kullanim-kilavuzu-v<sürüm>.pdf`); PDF Release'e eklenir, SHA-256'sı sürüm notuna yazılır.
+- [ ] Kılavuz bir sürüm içinde yeniden basılırsa künyedeki baskı tarihi güncellenir, Release'teki PDF değiştirilir ve katılımcılara bildirilir. Baskı tarihi: `web/kilavuz/typst.ts` içindeki `BASKI_TARIHI`.
 
 ## Sonra
 

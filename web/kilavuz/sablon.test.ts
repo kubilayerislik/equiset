@@ -63,7 +63,7 @@ test('heceleme_ogeye_gore: başlık, alt yazı, tanıtım, içindekiler, kutu ba
         '#show regex("(KP|AC)[A-Z]+|NOT"): it => context [#metadata((ad: it.text, deger: repr(text.hyphenate))) <prob>]',
         '#show: kilavuz',
         '#kapak("KPKAPAK", "KPKAPAK")',
-        '#kunye("KPKUNYE", "KPKUNYE", "https://example.org", "https://example.org/y")',
+        '#kunye("KPKUNYE", "KPKUNYE", "KPKUNYE", "https://example.org", "https://example.org/y")',
         '#icindekiler()',
         '#giris("KPGIRIS")[ACGIRIS gövde]',
         '#bolum(none, "KPHIZLI")',

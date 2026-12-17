@@ -7,12 +7,18 @@ import path from 'node:path';
 import { Marked, type Token, type Tokens, type TokenizerExtension } from 'marked';
 import { BASLIK_YORUMU, CAPA_YORUMU, baglantiHedefi, isaretUzantilari, type IsaretJetonu } from './md.ts';
 
-export type Secenek = { docsDizini: string; surum: string; depoKoku: string };
+export type Tarih = { yil: number; ay: number; gun: number };
+/** `baskiTarihi` verilmezse BASKI_TARIHI. */
+export type Secenek = { docsDizini: string; surum: string; depoKoku: string; baskiTarihi?: Tarih | undefined };
 export type YontemBasligi = { numara: string | null; metin: string };
 
 const DEPO_URL = 'https://github.com/kubilayerislik/equiset';
-/** Kapak ve künyedeki tarih (şablondaki `set document(date: 2026-12-16)` ile aynı ay). */
-const TARIH = 'Aralık 2026';
+/**
+ * Kılavuzun baskı tarihi; tarihin tek kaynağı (saat okunmaz). Kapak ve künyedeki ay, künyedeki "Bu baskı"
+ * satırı ve PDF'in belge tarihi bundan türer. Kılavuz yeniden basılınca güncellenir (docs/surum-yayimlama.md).
+ */
+export const BASKI_TARIHI: Tarih = { yil: 2026, ay: 12, gun: 17 };
+const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const VARYANT_NOTU = 'Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.';
 /** Bu piksel genişliğinden dar görseller (tek satırlık görüntüler) dar şekil olur. */
 const GENIS_ESIGI = 1400;
@@ -362,12 +368,17 @@ class Cevirici {
 
     const yontemUrl = `${DEPO_URL}/blob/v${this.secenek.surum}/docs/kilavuz.md`;
     const surum = dizgi(this.secenek.surum);
+    const { yil, ay, gun } = this.secenek.baskiTarihi ?? BASKI_TARIHI;
+    if (new Date(Date.UTC(yil, ay - 1, gun)).getUTCMonth() !== ay - 1) {
+      throw new Error(`geçersiz baskı tarihi: ${yil}-${ay}-${gun}`);
+    }
+    const ayYil = `${AYLAR[ay - 1]} ${yil}`;
     const bas = [
       '#import "/web/kilavuz/sablon/kilavuz.typ": *',
-      '#show: kilavuz',
+      `#show: kilavuz.with(tarih: datetime(year: ${yil}, month: ${ay}, day: ${gun}))`,
       '',
-      `#kapak(${surum}, ${dizgi(TARIH)})`,
-      `#kunye(${surum}, ${dizgi(TARIH)}, ${dizgi(DEPO_URL)}, ${dizgi(yontemUrl)})`,
+      `#kapak(${surum}, ${dizgi(ayYil)})`,
+      `#kunye(${surum}, ${dizgi(ayYil)}, ${dizgi(`${gun} ${ayYil}`)}, ${dizgi(DEPO_URL)}, ${dizgi(yontemUrl)})`,
     ];
     // Giriş içindekilerden sonra ilk gövde sayfasını açar; Hızlı başlangıç aynı sayfada sürer.
     bas.push('#icindekiler()');

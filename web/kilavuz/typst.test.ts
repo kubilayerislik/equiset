@@ -6,7 +6,7 @@ import path from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { DEPO_KOKU } from './html.ts';
 import { typstDegerlendir, typstDerle } from './typst-derle.ts';
-import { githubCapasi, kilavuzBasliklari, mdTypst } from './typst.ts';
+import { BASKI_TARIHI, githubCapasi, kilavuzBasliklari, mdTypst } from './typst.ts';
 
 const DOCS = path.join(DEPO_KOKU, 'docs');
 const SECENEK = { docsDizini: DOCS, surum: '0.3.0', depoKoku: DEPO_KOKU };
@@ -37,9 +37,9 @@ const pdfDerle = (typ: string): Buffer =>
     return readFileSync(pdf);
   });
 
-/** Çıktıyı geçici bir dizinde derler; `ek` show kuralları `#show: kilavuz`tan önce eklenir. */
+/** Çıktıyı geçici bir dizinde derler; `ek` show kuralları `#show: kilavuz…`dan önce eklenir. */
 function derle<T>(typ: string, ek = '', ifade?: string): T | undefined {
-  const tam = typ.replace('#show: kilavuz\n', `${ek}\n#show: kilavuz\n`);
+  const tam = typ.replace(/^#show: kilavuz/m, (m) => `${ek}\n${m}`);
   if (ifade) return gecici(tam, (giris) => typstDegerlendir(giris, ifade) as T);
   pdfDerle(tam);
   return undefined;
@@ -496,8 +496,8 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
   const typ = cevir(md);
   const satirlar = typ.split('\n');
   assert.equal(satirlar[0], '#import "/web/kilavuz/sablon/kilavuz.typ": *');
-  assert.equal(satirlar[1], '#show: kilavuz');
-  const sira = ['#kapak("0.3.0", "Aralık 2026")', '#kunye("0.3.0", "Aralık 2026", "https://github.com/kubilayerislik/equiset", "' + YONTEM + '")',
+  assert.equal(satirlar[1], '#show: kilavuz.with(tarih: datetime(year: 2026, month: 12, day: 17))');
+  const sira = ['#kapak("0.3.0", "Aralık 2026")', '#kunye("0.3.0", "Aralık 2026", "17 Aralık 2026", "https://github.com/kubilayerislik/equiset", "' + YONTEM + '")',
     '#icindekiler()', '#giris("Equiset kullanım kılavuzu")[', '#bolum(none, "Hızlı başlangıç")', '#kisim("I", ', '#bolum(1, '];
   let onceki = -1;
   for (const parca of sira) {
@@ -510,6 +510,29 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
   assert.ok(typ.includes('Bu kılavuz Equiset v0\\.3\\.0 (#kod("equiset-v0.3.0.html");) içindir.'), typ);
   assert.throws(() => cevir('## 1. A\n\n## Numarasız sonra\n'), /numarasız/);
   derle(typ);
+});
+
+test('baski_tarihi_tek_sabit: kapaktaki ay, künyedeki baskı tarihi ve PDF tarihi aynı sabitten gelir', () => {
+  const md = '## 1. A\n\nx\n';
+  assert.deepEqual(BASKI_TARIHI, { yil: 2026, ay: 12, gun: 17 });
+  const durumlar = [
+    { tarih: undefined, ayYil: 'Aralık 2026', tam: '17 Aralık 2026', pdf: '20261217' },
+    { tarih: { yil: 2027, ay: 2, gun: 5 }, ayYil: 'Şubat 2027', tam: '5 Şubat 2027', pdf: '20270205' },
+  ];
+  for (const { tarih, ayYil, tam, pdf } of durumlar) {
+    const typ = mdTypst(md, { ...SECENEK, baskiTarihi: tarih });
+    // Dizilen metinler: kapak 1. sayfa, künye 2. sayfa.
+    const metinler = derle<[string, number][]>(typ, '#show regex("([0-9]+ )?\\p{L}+ 20[0-9]{2}"): it => [#metadata(it.text)<tarih>#it]',
+      'query(<tarih>).map(m => (m.value, m.location().page()))');
+    assert.deepEqual(metinler, [[ayYil, 1], [ayYil, 2], [tam, 2]]);
+    const bayt = pdfDerle(typ).toString('latin1');
+    assert.deepEqual([...bayt.matchAll(/\/(?:ModDate|CreationDate)\(D:(\d{8})/g)].map((m) => m[1]), [pdf, pdf]);
+  }
+  for (const tarih of [{ yil: 2026, ay: 13, gun: 1 }, { yil: 2026, ay: 2, gun: 30 }]) {
+    assert.throws(() => mdTypst(md, { ...SECENEK, baskiTarihi: tarih }), /geçersiz baskı tarihi/);
+  }
+  // Şablonda tarihin ikinci bir kopyası yok.
+  assert.doesNotMatch(readFileSync(path.join(DEPO_KOKU, 'web/kilavuz/sablon/kilavuz.typ'), 'utf8'), /datetime\(|20\d\d/);
 });
 
 // ---- Uçtan uca ----

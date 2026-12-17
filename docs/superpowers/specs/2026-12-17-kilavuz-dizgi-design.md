@@ -29,7 +29,8 @@ alınır; renkleri, kapağı, bölüm çerçevesi ve görselleri kopyalanmaz.
   - SSS konu başlıkları;
   - 4.2'deki tür önerisi cümlesinin onaylı düzeltmesi;
   - giriş cümlesi (onaylı): "Ekrandaki düğme ve başlık adları çerçeve içinde (örneğin [[Devam]]), ekranda çıkan
-    iletiler *tırnak içinde eğik* yazılmıştır."
+    iletiler *tırnak içinde eğik* yazılmıştır.";
+  - künyede yeni satır (onaylı): "Bu baskı: 17 Aralık 2026".
 - `[[…]]` / `{{…}}` denetimi, `metinler.json` testi ve SHA kuralları aynen geçerli. Yeni metinlerdeki
   etiketler de teste girer.
 - Ağ isteği yok. Hazır Typst şablonu ya da Typst Universe paketi yok.
@@ -48,6 +49,8 @@ typst compile --root <depo> --ignore-system-fonts --font-path docs/kullanim-kila
 ```
 
 `set document(date: …)` sabittir: aynı girdiden bayt bayt aynı PDF çıkar. Bu, iki üretimle sınanır.
+Tarihin tek kaynağı `typst.ts`'teki `BASKI_TARIHI`'dir (17 Aralık 2026): belge tarihi, kapak ve künyedeki
+ay ve künyedeki "Bu baskı" satırı ondan türer; saat okunmaz.
 
 ## Görünüm kararları (örnek sayfalarla onaylandı)
 

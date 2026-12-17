@@ -19,13 +19,46 @@ import {
   turVaryanti,
   type VaryantDosyasi,
 } from './varyantlar.ts';
+import { kullanilmayanIzinler, yerlesimKarsilastir, type Oge } from './yerlesim.ts';
 
 const CIKTI = path.join(DEPO_KOKU, 'docs', 'kullanim-kilavuzu', 'gorseller');
 const SAAT = new Date(2026, 11, 16, 12, 0, 0);
 const TOHUM = '20261216';
 const GORSEL_SINIRI = 300 * 1024;
 const TOPLAM_SINIR = 5 * 1024 * 1024;
-const GORSEL_SAYISI = 18;
+/** Akışın yürüdüğü ve yerleşimin karşılaştırıldığı pencere (playwright.kilavuz.config.ts). */
+const TAM_PENCERE = 1280;
+const PENCERE_YUKSEKLIGI = 800;
+/**
+ * Her görselin alındığı pencere genişliği (CSS px). Dar pencerede yazı baskıda büyür; yerleşim 1280 px ile
+ * aynı kalmalıdır (yerlesim.ts denetler, farklıysa üretici durur). 1280'de kalanlar: yazısı zaten yeterince
+ * büyük olan ya da daha dar pencerede satırı kırılan görseller ve sağ boşluğu kırpılan gruplar-gelismis.
+ */
+const PENCERELER: Record<string, number> = {
+  'dosya-ekrani': 900,
+  'dosya-ornek-karti': 900,
+  'dosya-yuklendi': 900,
+  'bilgiler-liste': 900,
+  'bilgiler-esit-dagit': TAM_PENCERE,
+  'gruplar-ekrani': 900,
+  'gruplar-gelismis': TAM_PENCERE,
+  'sonuc-karti': 900,
+  // 900'de iki yön yazısı yeniden kırılır.
+  'sonuc-grafik': 940,
+  'sonuc-apa': TAM_PENCERE,
+  'sonuc-teknik-ozet': 900,
+  // Daha darında Onayla alt satıra iner.
+  'sablon-bandi': 1020,
+  'varyant-kimlik': 900,
+  'varyant-tur-once': TAM_PENCERE,
+  'varyant-tur-sonra': TAM_PENCERE,
+  'varyant-ondalik': TAM_PENCERE,
+  'varyant-diger': TAM_PENCERE,
+  'varyant-sabit': TAM_PENCERE,
+};
+/** Proje sahibinin onayladığı izin: "paragraf içi satır kırılması serbest" (öğeler, sıra, satır ve sütunlar yine aynı). */
+const KIRILMA_IZINLERI = ['sonuc-karti'];
+const GORSEL_SAYISI = Object.keys(PENCERELER).length;
 /** playwright.kilavuz.config.ts'teki aygıt ölçeği (deviceScaleFactor). */
 const OLCEK = 2;
 /** turVaryanti()'nin eklediği sütun (varyantlar.ts). */
@@ -65,6 +98,8 @@ const kartaKirpilirMi = (kirp?: Kirp): kirp is Kirp => kirp !== undefined && typ
 
 const ekranlar: Metinler['ekranlar'] = [];
 const boyutlar: { ad: string; bayt: number }[] = [];
+/** 1280 px ile karşılaştırılan (dar pencerede alınan) görseller. */
+const karsilastirilan: string[] = [];
 
 const tid = (ad: string) => `[data-testid="${ad}"]`;
 const satirSecici = (baslik: string) => `[data-testid="bilgi-satiri"][data-baslik="${baslik}"]`;
@@ -105,8 +140,110 @@ async function belgeKutusu(page: Page, o: Locator) {
 }
 
 /**
+ * Pencereyi görselin genişliğine (PENCERELER) getirir. 1280'den darsa kırpılan bölgenin yerleşimi iki
+ * genişlikte ölçülür ve karşılaştırılır; izinsiz fark üreticiyi durdurur.
+ */
+async function pencereyiDaralt(page: Page, ad: string, kirp?: Kirp) {
+  const pencere = PENCERELER[ad];
+  if (pencere === undefined) throw new Error(`${ad}: pencere genişliği tanımlı değil (PENCERELER)`);
+  if (pencere === TAM_PENCERE) return;
+  if (!kirp) throw new Error(`${ad}: dar pencere yalnız kırpılan bölgede`);
+  const genis = await yerlesimOlc(page, kirp, ad);
+  await page.setViewportSize({ width: pencere, height: PENCERE_YUKSEKLIGI });
+  // Yeniden dizilim (ör. genişliğine göre çizilen grafik) bitene kadar: art arda iki ölçüm aynı olmalı.
+  let dar = await yerlesimOlc(page, kirp, ad);
+  await expect(async () => {
+    const onceki = dar;
+    dar = await yerlesimOlc(page, kirp, ad);
+    expect(dar).toEqual(onceki);
+  }).toPass({ timeout: 5_000 });
+  const izin = KIRILMA_IZINLERI.includes(ad);
+  const { paragrafFarki } = yerlesimKarsilastir(ad, genis, dar, izin);
+  karsilastirilan.push(ad);
+  const not = izin ? ` (izinli: paragraf içi satır kırılması, ${paragrafFarki} paragraf)` : '';
+  console.log(`${ad}: ${pencere} px, yerleşim aynı${not}; ${genis.length} öğe`);
+}
+
+/** Kırpılan bölgedeki görünür öğeler, belge sırasıyla (yerlesim.ts). */
+async function yerlesimOlc(page: Page, kirp: Kirp, ad: string): Promise<Oge[]> {
+  const { kutu } = await kirpKutusu(page, kirp, ad);
+  return page.evaluate((k) => {
+    const DENETIM = 'button, input, select, textarea, a, [role="switch"]';
+    type Satir = { metin: string; x1: number; y1: number; x2: number; y2: number };
+    // Metin düğümlerinin ekrandaki satırları: harf harf ölçülür, dikeyde yarıdan çok kayan harf yeni satırdır.
+    const satirlar = (dugumler: Node[]): Satir[] => {
+      const s: Satir[] = [];
+      const r = document.createRange();
+      for (const d of dugumler) {
+        const t = d.textContent ?? '';
+        for (let i = 0; i < t.length; i++) {
+          r.setStart(d, i);
+          r.setEnd(d, i + 1);
+          const b = r.getBoundingClientRect();
+          const son = s.at(-1);
+          if (b.width === 0 || b.height === 0 || /\s/.test(t[i] as string)) {
+            if (son) son.metin += ' ';
+          } else if (son && Math.abs(b.top + b.bottom - son.y1 - son.y2) < b.height) {
+            son.metin += t[i];
+            son.x2 = Math.max(son.x2, b.right);
+          } else {
+            s.push({ metin: t[i] as string, x1: b.left, y1: b.top, x2: b.right, y2: b.bottom });
+          }
+        }
+      }
+      return s.map((x) => ({ ...x, metin: x.metin.replace(/\s+/g, ' ').trim() }));
+    };
+    const sonuc: { tur: string; satirlar: string[]; paragraf: boolean; x1: number; y1: number; x2: number; y2: number }[] = [];
+    const ekle = (tur: string, metinler: string[], paragraf: boolean, b: { x1: number; y1: number; x2: number; y2: number }) => {
+      const o = {
+        tur, satirlar: metinler, paragraf,
+        x1: b.x1 + window.scrollX, y1: b.y1 + window.scrollY, x2: b.x2 + window.scrollX, y2: b.y2 + window.scrollY,
+      };
+      const [mx, my] = [(o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2];
+      if (mx >= k.x && mx <= k.x + k.width && my >= k.y && my <= k.y + k.height) sonuc.push(o);
+    };
+    const metinEkle = (dugumler: Node[], paragraf: boolean) => {
+      const s = satirlar(dugumler);
+      if (s[0]) ekle('metin', s.map((x) => x.metin), paragraf, s[0]);
+    };
+    const gez = (el: Element) => {
+      if (!el.checkVisibility()) return;
+      const svgResmi = el.tagName.toLowerCase() === 'svg' && !el.querySelector('text');
+      if (el.matches(DENETIM) || el.tagName === 'IMG' || svgResmi) {
+        const b = el.getBoundingClientRect();
+        const deger = el instanceof HTMLInputElement ? (el.type === 'checkbox' ? String(el.checked) : el.value) : '';
+        const tur = el.getAttribute('role') ?? el.tagName.toLowerCase();
+        if (b.width > 0 && b.height > 0) ekle(tur, [deger], false, { x1: b.left, y1: b.top, x2: b.right, y2: b.bottom });
+        if (svgResmi) return;
+      }
+      if (el.tagName === 'P' && !el.querySelector(DENETIM)) {
+        const dugumler: Node[] = [];
+        const g = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        while (g.nextNode()) dugumler.push(g.currentNode);
+        metinEkle(dugumler, true);
+        return;
+      }
+      // Art arda gelen metin düğümleri (React'in böldüğü tek metin) tek öğedir.
+      let biriken: Node[] = [];
+      for (const c of [...el.childNodes, null]) {
+        if (c?.nodeType === Node.TEXT_NODE) {
+          biriken.push(c);
+          continue;
+        }
+        if (biriken.length > 0) metinEkle(biriken, false);
+        biriken = [];
+        if (c instanceof Element) gez(c);
+      }
+    };
+    gez(document.body);
+    return sonuc;
+  }, kutu);
+}
+
+/**
  * Bölge görüntüsü: `kirp` yoksa `bolge.screenshot()`; varsa (işaretler bölge kenarının dışına
  * düştüğünde) öğelerin birleşik kutusu paylı kırpılır. İşaretler yalnız bu sırada sayfadadır.
+ * Pencere görsele göre daraltılır ve görüntüden sonra 1280'e döner.
  * `yedekOlcek`: görüntü tam ölçekte (2) bütçeyi aşarsa yalnız o görüntü bu ölçekle yeniden alınır
  * (tasarım §10.3: önce bölge daraltılır, yetmezse ölçek 1,5).
  */
@@ -119,8 +256,9 @@ async function goruntu(
   yedekOlcek?: number,
 ) {
   await expect(bolge).toBeVisible();
-  await bolge.scrollIntoViewIfNeeded();
   await duraganYap(page);
+  await pencereyiDaralt(page, ad, kirp);
+  await bolge.scrollIntoViewIfNeeded();
   // Kart sınırına kıstırılan görüntülerde soldaki işaretler kartın sol kenarının içinde kalır.
   const kartSoli = kartaKirpilirMi(kirp) ? (await kartKutusu(kirp.ogeler[0], ad)).x1 : undefined;
   await isaretKoy(page, isaretler, kartSoli);
@@ -153,6 +291,8 @@ async function goruntu(
     console.log(`${ad}: kenar zemin pikseli ${JSON.stringify(sayilar)}`);
   }
   await isaretleriKaldir(page);
+  if (PENCERELER[ad] !== TAM_PENCERE) await page.setViewportSize({ width: TAM_PENCERE, height: PENCERE_YUKSEKLIGI });
+  console.log(`${ad}: kırpım ${cssGenislik} x ${clip?.height ?? '?'} css px, pencere ${PENCERELER[ad]}`);
   boyutlar.push({ ad, bayt: statSync(yol).size });
 }
 
@@ -699,4 +839,5 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
   console.log(`toplam ${boyutlar.length} görsel, ${(toplam / 1024).toFixed(1)} KB`);
   if (toplam > TOPLAM_SINIR) console.log(`BÜTÇE AŞIMI: toplam ${(toplam / 1024).toFixed(1)} KB > 5 MB`);
   expect(boyutlar.length).toBe(GORSEL_SAYISI);
+  expect(kullanilmayanIzinler(KIRILMA_IZINLERI, karsilastirilan), 'karşılaştırılmayan görsele verilmiş kırılma izni').toEqual([]);
 });

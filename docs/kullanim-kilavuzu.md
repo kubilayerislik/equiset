@@ -240,7 +240,7 @@ Bölümün altındaki [[Ayarları şablon olarak kaydet]] bağlantısı, bu ayar
 > - **Açık bilgiler:** yalnızca sonucu etkileyebileceğini düşündüğünüz bilgiler açık olsun. Gereğinden çok bilgi açmak dengeyi zorlaştırır (bkz. 4.1).
 > - **Türler:** puan, yaş, gelir gibi miktarlar Sayı, okul kodu gibi adlar seçenek olmalı. Yanlışsa [[türü değiştir]] ile düzeltin (bkz. 4.2).
 > - **Eşit dağıtma kutuları:** [[Her seçeneği gruplara birebir eşit dağıt]] kutusunu yalnızca en önemli bir ya da iki bilgide işaretleyin (bkz. 4.3).
-> - **Grup büyüklükleri:** her grubun kişi sayısı çalışmanızın planına uysun. Toplam, gruplara ayrılabilecek kişi sayısından azsa kalan kişiler rastgele dışarıda kalır (bkz. 7. bölüm).
+> - **Grup büyüklükleri:** her grupta en az 2 kişi olmalı; iki grubun toplamı gruplara ayrılabilecek kişi sayısını geçemez. Kişi sayısı tekse [[Eşit böl]] bir kişiyi hiçbir gruba almaz (bkz. 5. bölüm).
 > - **Denge hassasiyeti:** bir bilgide daha sıkı denge istiyorsanız bunu şimdi kararlaştırın. Değer küçüldükçe gruplar birbirine daha çok benzer, ama grupları oluşturmak daha uzun sürebilir (bkz. 5.1 ve 6.3).
 
 ## 6. Adım 4–5 · Oluşturuluyor ve Sonuç

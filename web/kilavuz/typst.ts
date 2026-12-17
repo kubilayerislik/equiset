@@ -16,6 +16,11 @@ const TARIH = 'Aralık 2026';
 const VARYANT_NOTU = 'Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.';
 /** Bu piksel genişliğinden dar görseller (tek satırlık görüntüler) dar şekil olur. */
 const GENIS_ESIGI = 1400;
+/**
+ * Geniş piksel boyuna karşın içeriği dar olan görseller (ör. Gelişmiş bölümü: ayarlar solda, sağ yarı
+ * boş) dar şekil olarak dizilir; böylece 5.1 ile ardından gelen kontrol listesi aynı sayfaya sığar.
+ */
+const DAR_SEKILLER = new Set(['gruplar-gelismis.png']);
 
 type Kisim = { no: string; ad: string; tanitim: string | null; bolumler: number[] };
 const KISIMLAR: Kisim[] = [
@@ -312,11 +317,13 @@ class Cevirici {
       `#kapak(${surum}, ${dizgi(TARIH)})`,
       `#kunye(${surum}, ${dizgi(TARIH)}, ${dizgi(DEPO_URL)}, ${dizgi(yontemUrl)})`,
     ];
+    // Giriş içindekilerden sonra ilk gövde sayfasını açar; Hızlı başlangıç aynı sayfada sürer.
+    bas.push('#icindekiler()');
     if (giris.length > 0) {
       if (girisBasligi === null) throw new Error('ilk bölümden önce metin var ama # başlık yok');
       bas.push(`#giris(${dizgi(girisBasligi)})[\n${giris.join('\n')}]`);
     }
-    bas.push('#icindekiler()', '');
+    bas.push('');
     return `${bas.join('\n')}\n${govde.join('\n')}`;
   }
 
@@ -351,7 +358,10 @@ class Cevirici {
         const p = j as Tokens.Paragraph;
         const gorsel = tekGorsel(p);
         if (gorsel) return this.sekil(gorsel, jetonlar, i);
-        return { cikti: `${basKacis(this.satirIci(p.tokens))}\n`, atla: 0 };
+        const metin = basKacis(this.satirIci(p.tokens));
+        // "…:" ile biten ve ardından liste ya da şekil gelen paragraf sayfa sonunda tek kalmasın.
+        if (onCumleMi(p, jetonlar, i)) return { cikti: `#on-cumle[${metin}]\n`, atla: 0 };
+        return { cikti: `${metin}\n`, atla: 0 };
       }
       case 'text': {
         const t = j as Tokens.Text;
@@ -403,10 +413,28 @@ class Cevirici {
         atla = k - i;
       }
     }
+    // Şeklin hemen ardından gelen işaret açıklamaları (① … paragrafları, işaretli maddeler ve "…:"
+    // paragrafının listesi) şekille bir birim olur: şekil sonraki sayfaya kayarsa onlar da kayar.
+    const aciklama: string[] = [];
+    for (let k = i + atla; ; ) {
+      const s = sonrakiIndis(jetonlar, k);
+      const sonrakiJeton = jetonlar[s];
+      const onceki = jetonlar[k];
+      const listeOnCumleden =
+        aciklama.length > 0 && sonrakiJeton?.type === 'list' && onceki?.type === 'paragraph' &&
+        (onceki as Tokens.Paragraph).text.trimEnd().endsWith(':');
+      if (!sonrakiJeton || !(isaretAciklamasiMi(sonrakiJeton) || listeOnCumleden)) break;
+      const { cikti, atla: ic } = this.blok(jetonlar, s);
+      if (cikti !== null) aciklama.push(cikti);
+      k = s + ic;
+      atla = k - i;
+    }
+
     const yol = `/${goreli.split(path.sep).join('/')}`;
-    const ekler = [`genis: ${genis}`];
+    const ekler = [`genis: ${genis && !DAR_SEKILLER.has(path.basename(mutlak))}`];
     if (degistirilmis) ekler.push('degistirilmis: true');
     ekler.push(`alt-metni: ${dizgi(g.text)}`);
+    if (aciklama.length > 0) ekler.push(`aciklama: [\n${aciklama.join('\n')}]`);
     return { cikti: `#sekil(${dizgi(yol)}, ${dizgi(no)}, ${dizgi(g.title)}, ${ekler.join(', ')})\n`, atla };
   }
 
@@ -634,6 +662,35 @@ function solBosluguAt(jetonlar: Token[]): Token[] {
   return metin === '' ? kalan : [{ ...ilk, text: metin, raw: metin } as Token, ...kalan];
 }
 
+/** Boşluk jetonlarını atlayarak `i`'den sonraki ilk jetonun indisi. */
+function sonrakiIndis(jetonlar: Token[], i: number): number {
+  let k = i + 1;
+  while (jetonlar[k]?.type === 'space') k++;
+  return k;
+}
+
+function sonrakiBlok(jetonlar: Token[], i: number): Token | undefined {
+  return jetonlar[sonrakiIndis(jetonlar, i)];
+}
+
+/** ① ile başlayan paragraf ya da en az bir maddesi ① ile başlayan madde işaretli liste. */
+function isaretAciklamasiMi(j: Token): boolean {
+  const ilkIsaret = (jetonlar: Token[] | undefined): boolean =>
+    (jetonlar ?? []).find((t) => !(t.type === 'text' && t.raw.trim() === ''))?.type === 'isaret';
+  if (j.type === 'paragraph') return ilkIsaret((j as Tokens.Paragraph).tokens);
+  if (j.type === 'list' && !(j as Tokens.List).ordered) {
+    return (j as Tokens.List).items.some((m) => ilkIsaret(satirIciJetonlari(m.tokens)));
+  }
+  return false;
+}
+
+/** İki noktayla biten paragraf ve hemen ardından liste ya da (tek görselli paragraf) şekil. */
+function onCumleMi(p: Tokens.Paragraph, jetonlar: Token[], i: number): boolean {
+  if (!p.text.trimEnd().endsWith(':')) return false;
+  const sonraki = sonrakiBlok(jetonlar, i);
+  return sonraki?.type === 'list' || (sonraki?.type === 'paragraph' && tekGorsel(sonraki as Tokens.Paragraph) !== undefined);
+}
+
 function soruMu(j: Token): boolean {
   return j.type === 'paragraph' && (j as Tokens.Paragraph).tokens[0]?.type === 'strong';
 }
@@ -657,8 +714,8 @@ function pngGenisligi(yol: string): number {
 
 /**
  * Kılavuz Markdown'unu şablonu kullanan bir Typst belgesine çevirir: içe aktarma ve `#show: kilavuz`,
- * kapak, künye, giriş (ilk bölümden önceki metin), içindekiler, hızlı başlangıç (1. bölümden önceki
- * numarasız ##), kısımlar ve bölümler.
+ * kapak, künye, içindekiler, giriş (ilk bölümden önceki metin) ve aynı sayfada hızlı başlangıç
+ * (1. bölümden önceki numarasız ##), kısımlar ve bölümler.
  */
 export function mdTypst(md: string, secenek: Secenek): string {
   return new Cevirici(secenek).cevir(md);

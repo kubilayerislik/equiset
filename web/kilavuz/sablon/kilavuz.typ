@@ -18,6 +18,17 @@
   mor: rgb("#8250DF"), mor-zemin: rgb("#F3EEFC"),
 )
 
+// A4 sayfa ve kenar boşlukları; şekil yerleşimi metin alanını bunlardan hesaplar.
+#let sayfa-duzeni = {
+  let kenar = (left: 32mm, right: 22mm, top: 26mm, bottom: 22mm)
+  (
+    kenar: kenar,
+    metin-genisligi: 210mm - kenar.left - kenar.right,
+    metin-alti: 297mm - kenar.bottom,
+    metin-yuksekligi: 297mm - kenar.top - kenar.bottom,
+  )
+}
+
 #let serif = "Libertinus Serif"
 #let sans = "Inter"
 
@@ -69,13 +80,24 @@
   grid(columns: (1.35em, 1fr), column-gutter: 0.35em,
     box(height: 0.75em, place(left + horizon, dy: 0.02em, isaret-daire(n))), govde))
 
+// İki noktayla biten ve ardından liste ya da şekil gelen paragraf (ör. "… şöyle söyler:"): sayfanın
+// sonunda tek kalmaz, sonraki bloğun en az ilk parçasıyla aynı sayfada durur. Aralık gövde
+// paragraflarınınkiyle aynıdır.
+#let paragraf-araligi = 0.95em
+#let on-cumle(govde) = block(sticky: true, above: paragraf-araligi, below: paragraf-araligi, govde)
+
 // İşaretli maddelerle aynı listedeki düz madde: aynı hizada, dairenin yerinde madde noktası.
 #let madde(govde) = block(above: 0.55em, below: 0.55em,
   grid(columns: (1.35em, 1fr), column-gutter: 0.35em,
     align(center, text(fill: renk.vurgu, "•")), govde))
 
-// Ekran iletisi {{…}}: tırnak içinde eğik.
-#let ileti(s) = text(style: "italic")[“#s”]
+// Ekran iletisi {{…}}: tırnak içinde eğik. İleti zaten tırnakla başlıyorsa açılış, tırnakla
+// bitiyorsa kapanış tırnağı eklenmez (iç içe ““ ya da ”” çıkmasın).
+#let ileti(s) = {
+  let ac = not (s.starts-with("“") or s.starts-with("\""))
+  let kapa = not (s.ends-with("”") or s.ends-with("\""))
+  text(style: "italic", (if ac { "“" } else { "" }) + s + (if kapa { "”" } else { "" }))
+}
 
 // Çapraz gönderme: `metin` olduğu gibi yazılır ("bkz. 4.2"), ardına hedefin sayfası eklenir
 // ("bkz. 4.2, s. 12"); tümü tıklanabilir. Hedef yoksa derleme durur.
@@ -149,7 +171,7 @@
 // Şekil kartı; alt yazı "Şekil 4.1 — Adım 2: Bilgiler ekranı". `yol` depo köküne göre mutlak
 // (/docs/kullanim-kilavuzu/gorseller/…). `genis: false` tek satırlık görüntüler içindir (%66).
 // `alt-metni`: Markdown'daki görsel alt metni; PDF'te görselin alternatif metni olur.
-#let sekil(yol, no, alt, genis: true, degistirilmis: false, alt-metni: none) = block(
+#let _sekil-karti(yol, no, alt, genis, degistirilmis, alt-metni) = block(
   width: 100%, breakable: false, above: 1.2em, below: 1.2em,
   align(center, block(
     width: if genis { 100% } else { 66% }, stroke: 0.5pt + renk.cizgi-koyu, radius: 5pt, inset: 7pt, fill: white,
@@ -166,6 +188,40 @@
     },
   )),
 )
+
+// Şekil ve işaret açıklamaları (`aciklama`: şeklin hemen ardından gelen ①… paragrafları/maddeleri).
+// Yerleşim kuralı: şekil kalan alana sığmıyorsa ve onu sonraki sayfaya itmek metin alanının üçte
+// birinden büyük bir boşluk bırakacaksa, şekil açıklamalarıyla birlikte sonraki sayfanın üstüne
+// kayan öğe olur; boşluğu sonraki metin doldurur. Önceki bir şekil henüz yerleşmemişse (sonraki
+// sayfada bekliyorsa) bu şekil de kayar; böylece şekil numaralarının sırası bozulmaz. Açıklamalar
+// her durumda kendi şeklinin ardında kalır.
+// Konum şeklin önüne bırakılan işaretten (<sekil-oncesi>) okunur: bağlamın kendi konumu, sığmayan
+// kart sonraki sayfaya geçince oranın başı olurdu.
+#let _sekil-yerlesimi(yol, no, alt, genis, degistirilmis, alt-metni, aciklama) = context {
+  let kart = _sekil-karti(yol, no, alt, genis, degistirilmis, alt-metni)
+  let konum = query(selector(<sekil-oncesi>).before(here())).last().location().position()
+  let kalan = sayfa-duzeni.metin-alti - konum.y
+  let kart-boyu = measure(block(width: sayfa-duzeni.metin-genisligi, kart)).height + 1.2em.to-absolute()
+  let birim-boyu = measure(block(width: sayfa-duzeni.metin-genisligi, { kart; aciklama })).height
+  let bekleyen = query(selector(<sekil-kayan>).before(here()))
+  let onceki-bekliyor = bekleyen.len() > 0 and bekleyen.last().location().page() > konum.page
+  let bosluk-buyuk = kart-boyu > kalan and kalan > sayfa-duzeni.metin-yuksekligi / 3
+  if (onceki-bekliyor or bosluk-buyuk) and birim-boyu < sayfa-duzeni.metin-yuksekligi * 0.9 {
+    place(top, float: true, clearance: 1.2em, block(width: 100%, {
+      [#metadata(no) <sekil-kayan>]
+      kart
+      aciklama
+    }))
+  } else {
+    kart
+    aciklama
+  }
+}
+#let sekil(yol, no, alt, genis: true, degistirilmis: false, alt-metni: none, aciklama: none) = {
+  // place: işaret akışta yer kaplamaz ve sonraki karta bağlanmaz; önceki metnin bittiği yerde kalır.
+  place([#metadata(no) <sekil-oncesi>])
+  _sekil-yerlesimi(yol, no, alt, genis, degistirilmis, alt-metni, aciklama)
+}
 
 // Vurgu çubuğu: içindekiler, kısım ve bölüm açılışlarında başlığın altında.
 #let _cubuk() = rect(width: 28mm, height: 3pt, fill: renk.vurgu, radius: 1.5pt)
@@ -185,8 +241,21 @@
 
 // Bölüm ya da ek açılışı (yeni sayfada): üstte etiket ("BÖLÜM 4 · ADIM 2", ekte "EK A"), iri başlık,
 // altında kısa vurgu çubuğu ve sol kenar boşluğunda dikey numara şeridi. `no: none` numarasız
-// bölüm içindir (ör. Hızlı başlangıç): şerit ve "Bölüm" etiketi çıkmaz.
+// bölüm içindir (ör. Hızlı başlangıç): yeni sayfa açmaz, girişin ardından aynı sayfada orta boy bir
+// başlıkla başlar; şerit ve "Bölüm" etiketi çıkmaz. İçindekilere yine bölüm olarak girer.
+#let _bolum-sayfada(ad) = {
+  _baslik("bolum", none, ad)
+  block(above: 9mm, below: 5mm, sticky: true, {
+    set par(justify: false)
+    set text(hyphenate: false)
+    _yer-imi(2, ad)
+    text(font: sans, weight: "bold", size: 17pt, fill: renk.murekkep, ad)
+    v(1mm)
+    _cubuk()
+  })
+}
 #let bolum(no, ad, ust: none) = {
+  if no == none { return _bolum-sayfada(ad) }
   pagebreak(weak: true)
   set par(justify: false)
   set text(hyphenate: false)
@@ -316,19 +385,22 @@
 })
 
 // Giriş: Markdown'da ilk bölümden önceki metin (kılavuzun başlığı ve giriş paragrafları).
-// İçindekilerden önce, üst ve alt bilgisiz bir ön kısım sayfası; içindekilere girmez.
-#let giris(baslik, govde) = page(header: none, footer: none, {
+// İçindekilerden sonraki ilk gövde sayfasını açar (üst bilgisiz, sayfa numarası altta); numarasız
+// bölüm (Hızlı başlangıç) aynı sayfada ardından gelir. Girişin kendisi içindekilere girmez.
+#let giris(baslik, govde) = {
+  pagebreak(weak: true)
+  [#metadata("acilis") <acilis>]
   {
     set par(justify: false)
     set text(hyphenate: false)
-    v(10mm)
+    v(6mm)
     text(font: sans, weight: "bold", size: 26pt, fill: renk.murekkep, baslik)
     v(1mm)
     _cubuk()
     v(6mm)
   }
   govde
-})
+}
 
 // ---- Tablo ----
 
@@ -367,7 +439,11 @@
   v(-4mm)
   text(font: sans, weight: "semibold", size: 9pt, tracking: 2pt, fill: renk.murekkep-2, buyuk("Kısım"))
   v(1mm)
-  text(font: sans, weight: "bold", size: 30pt, fill: renk.murekkep, ad)
+  // Ad sağdaki gri şeride taşmasın: beyaz alanda kalır, gerekirse satır kırılır (heceleme kapalı).
+  block(width: 100mm, {
+    set par(leading: 0.3em)
+    text(font: sans, weight: "bold", size: 30pt, fill: renk.murekkep, ad)
+  })
   v(1mm)
   _cubuk()
   if tanitim != none {
@@ -431,12 +507,12 @@
   // başlık, kısım tanıtımı, şekil alt yazısı, kutu başlığı, içindekiler, üst/alt bilgi, kapak, künye,
   // SSS soru ve grup adları ile sözlük terimlerinde ilgili işlev kapatır (sablon.test.ts denetler).
   set text(font: serif, size: 10.8pt, lang: "tr", fill: renk.murekkep, hyphenate: true)
-  set par(justify: true, leading: 0.62em, spacing: 0.95em)
+  set par(justify: true, leading: 0.62em, spacing: paragraf-araligi)
   set list(marker: text(fill: renk.vurgu, "•"), indent: 2pt, body-indent: 6pt)
   show strong: set text(font: sans, weight: "semibold", size: 0.92em)
   set page(
     paper: "a4",
-    margin: (left: 32mm, right: 22mm, top: 26mm, bottom: 22mm),
+    margin: sayfa-duzeni.kenar,
     header: context {
       let p = here().page()
       let acilis = query(<acilis>).any(m => m.location().page() == p)

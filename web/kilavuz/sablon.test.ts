@@ -64,8 +64,9 @@ test('heceleme_ogeye_gore: başlık, alt yazı, tanıtım, içindekiler, kutu ba
         '#show: kilavuz',
         '#kapak("KPKAPAK", "KPKAPAK")',
         '#kunye("KPKUNYE", "KPKUNYE", "https://example.org", "https://example.org/y")',
-        '#giris("KPGIRIS")[ACGIRIS gövde]',
         '#icindekiler()',
+        '#giris("KPGIRIS")[ACGIRIS gövde]',
+        '#bolum(none, "KPHIZLI")',
         '#kisim("I", "KPKISIM", "KPTANITIM")',
         '#bolum(1, "KPBOLUM", ust: "KPUST")',
         'ACPARAGRAF gövde.',
@@ -92,7 +93,7 @@ test('heceleme_ogeye_gore: başlık, alt yazı, tanıtım, içindekiler, kutu ba
       sayim.set(value.ad, [...(sayim.get(value.ad) ?? []), value.deger]);
     }
     const kapali = ['KPKAPAK', 'KPKUNYE', 'KPKISIM', 'KPTANITIM', 'KPBOLUM', 'KPUST', 'KPSEKIL', 'KPKUTU',
-      'NOT', 'KPALT', 'KPSSS', 'KPSORU', 'KPTERIM', 'KPGIRIS', 'KPTABLO', 'KPTABLOB'];
+      'NOT', 'KPALT', 'KPSSS', 'KPSORU', 'KPTERIM', 'KPGIRIS', 'KPHIZLI', 'KPTABLO', 'KPTABLOB'];
     const acik = ['ACPARAGRAF', 'ACMADDE', 'ACISARETLI', 'ACKUTU', 'ACCEVAP', 'ACTANIM', 'ACSAYFA',
       'ACGIRIS', 'ACDUZMADDE', 'ACHUCRE', 'ACHUCREB'];
     for (const ad of kapali) {

@@ -459,7 +459,7 @@ test('bkz_yontem_baglantisi: "bkz." ardından gelen yöntem kılavuzu bağlantı
 
 // ---- Belge düzeni ----
 
-test('belge_duzeni: içe aktarma, kapak, künye, giriş, içindekiler, hızlı başlangıç, kısım I sırası', () => {
+test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı başlangıç, kısım I sırası', () => {
   const md = [
     '<!-- kilavuz: surum=0.3.0 html_sha256=' + 'a'.repeat(64) + ' -->',
     'Bu kılavuz Equiset v0.3.0 (`equiset-v0.3.0.html`) içindir.',
@@ -483,7 +483,7 @@ test('belge_duzeni: içe aktarma, kapak, künye, giriş, içindekiler, hızlı b
   assert.equal(satirlar[0], '#import "/web/kilavuz/sablon/kilavuz.typ": *');
   assert.equal(satirlar[1], '#show: kilavuz');
   const sira = ['#kapak("0.3.0", "Aralık 2026")', '#kunye("0.3.0", "Aralık 2026", "https://github.com/kubilayerislik/equiset", "' + YONTEM + '")',
-    '#giris("Equiset kullanım kılavuzu")[', '#icindekiler()', '#bolum(none, "Hızlı başlangıç")', '#kisim("I", ', '#bolum(1, '];
+    '#icindekiler()', '#giris("Equiset kullanım kılavuzu")[', '#bolum(none, "Hızlı başlangıç")', '#kisim("I", ', '#bolum(1, '];
   let onceki = -1;
   for (const parca of sira) {
     const i = typ.indexOf(parca);
@@ -665,4 +665,100 @@ test('etiket_satir_yuksekligi: uzun etiket satır sonuna gelse de satır aralı�
     if (once && sonra && (once.y !== sonra.y || once.sayfa !== sonra.sayfa)) satirSonunda++;
   }
   assert.ok(satirSonunda > 0, 'hiçbir varyantta etiket satır sonuna denk gelmedi; test bir şey ölçmedi');
+});
+
+// ---- Yerleşim kuralları (sayfa denetimi) ----
+
+/** `show regex` ile her işaret sözcüğünün (ad, sayfa, y) konumu; `kesme` paragrafları sayfa sonu olur. */
+function konumlar(md: string, desen: string): { ad: string; sayfa: number; y: number }[] {
+  const typ = cevir(md).replace(/^SAYFAKES\n/gm, '#pagebreak()\n');
+  const olcum = derle<[string, number, number][]>(
+    typ,
+    `#show regex("${desen}"): it => [#it#metadata(it.text) <olcu>]`,
+    'query(<olcu>).map(m => (m.value, m.location().page(), m.location().position().y.pt()))',
+  ) ?? [];
+  return olcum.map(([ad, sayfa, y]) => ({ ad, sayfa, y }));
+}
+
+test('on_cumle_yapiskan: "…:" ile biten paragraf ardından gelen liste ya da şekille aynı sayfada kalır', () => {
+  // Çevirici: yalnızca iki noktayla biten ve ardından liste ya da şekil gelen paragraf.
+  assert.ok(cevir('## 1. A\n\nŞunları söyler:\n\n- bir\n- iki\n').includes('#on-cumle[Şunları söyler:]'));
+  assert.ok(cevir(`## 1. A\n\nŞöyle görünür:\n\n![a](${G}dosya-ekrani.png "Ekran")\n`).includes('#on-cumle[Şöyle görünür:]'));
+  assert.ok(!cevir('## 1. A\n\nŞunları söyler:\n\nBir paragraf.\n').includes('#on-cumle'));
+  assert.ok(!cevir('## 1. A\n\nBir cümle.\n\n- bir\n').includes('#on-cumle'));
+  // Derleme: dolgu satırı sayısı değişen varyantlarda giriş cümlesi bir yerde sayfa sonuna denk gelir.
+  const harfler = 'abcdefghijklmnopqrstuvwxyz';
+  const parcalar: string[] = ['## 1. Deneme', ''];
+  for (let v = 0; v < 26; v++) {
+    const h = harfler[v] as string;
+    for (let k = 0; k < 20 + v; k++) parcalar.push(`Dolgu${h} satırı.`, '');
+    parcalar.push(`Girisi${h} şöyle söyler:`, '', `- Maddesi${h} bir.`, `- İkinci madde.`, '', 'SAYFAKES', '');
+  }
+  const olcum = konumlar(parcalar.join('\n'), '(Girisi|Maddesi)[a-z]');
+  let sayfaBasinda = 0;
+  for (const h of harfler) {
+    const giris = olcum.find((o) => o.ad === `Girisi${h}`);
+    const madde = olcum.find((o) => o.ad === `Maddesi${h}`);
+    assert.ok(giris && madde, `${h}: ölçüm eksik`);
+    assert.equal(giris.sayfa, madde.sayfa, `${h}: giriş cümlesi s. ${giris.sayfa}, ilk madde s. ${madde.sayfa}`);
+    if (giris.y < 120) sayfaBasinda++;
+  }
+  assert.ok(sayfaBasinda > 0, 'hiçbir varyantta giriş cümlesi sayfa sonuna denk gelmedi; test bir şey ölçmedi');
+});
+
+test('sekil_kayan: sığmayan şekil üçte birden büyük boşluk bırakmaz; açıklama şeklin ardında, sıra korunur', () => {
+  const METIN_ALTI = (297 - 22) * (72 / 25.4);
+  const METIN_YUKSEKLIGI = (297 - 26 - 22) * (72 / 25.4);
+  const harfler = 'abcdefghijklmnopqrst';
+  const parcalar: string[] = ['## 1. Deneme', ''];
+  for (let v = 0; v < harfler.length; v++) {
+    const h = harfler[v] as string;
+    for (let k = 0; k < 2 + v * 2; k++) parcalar.push(`Dolgu${h} satırı.`, '');
+    parcalar.push(`![Büyük](${G}dosya-ekrani.png "Büyük ${h}")`, '', `① Acikla${h} işaret.`, '');
+    for (let k = 0; k < 14; k++) parcalar.push(`Sonra${h} metin satırı.`, '');
+    parcalar.push(`![Küçük](${G}varyant-tur-sonra.png "Küçük ${h}")`, '', 'SAYFAKES', '');
+  }
+  const md = parcalar.join('\n');
+  const typ = cevir(md);
+  // Çevirici: ① açıklaması şeklin birimine girer.
+  assert.match(typ, /#sekil\("[^"]+dosya-ekrani\.png", "1\.1", "Büyük a",[^\n]*aciklama: \[\n#isaret\(1\); Acikla/);
+  const olcum = konumlar(md, '(Dolgu|Acikla|Sonra)[a-t]');
+  const gorseller = (derle<[number, number][]>(
+    typ.replace(/^SAYFAKES\n/gm, '#pagebreak()\n'), '',
+    'query(image).map(i => (i.location().page(), i.location().position().y.pt()))',
+  ) ?? []).map(([sayfa, y]) => ({ sayfa, y }));
+  const kayan = derle<string[]>(typ.replace(/^SAYFAKES\n/gm, '#pagebreak()\n'), '', 'query(<sekil-kayan>).map(m => m.value)') ?? [];
+  assert.equal(gorseller.length, harfler.length * 2);
+  let tasindi = 0;
+  for (let v = 0; v < harfler.length; v++) {
+    const h = harfler[v] as string;
+    const buyuk = gorseller[2 * v] as { sayfa: number; y: number };
+    const kucuk = gorseller[2 * v + 1] as { sayfa: number; y: number };
+    const aciklama = olcum.find((o) => o.ad === `Acikla${h}`);
+    assert.ok(aciklama, `${h}: açıklama ölçülmedi`);
+    // Açıklama kendi şeklinin ardında; küçük şekil büyükten sonra.
+    assert.ok(aciklama.sayfa > buyuk.sayfa || (aciklama.sayfa === buyuk.sayfa && aciklama.y > buyuk.y),
+      `${h}: açıklama şekilden önce`);
+    assert.ok(kucuk.sayfa > buyuk.sayfa || (kucuk.sayfa === buyuk.sayfa && kucuk.y > buyuk.y), `${h}: şekil sırası bozuk`);
+    // Şekil sonraki sayfaya geçtiyse önceki sayfada üçte birden büyük boşluk kalmaz.
+    const dolguSayfasi = Math.max(...olcum.filter((o) => o.ad === `Dolgu${h}`).map((o) => o.sayfa));
+    if (buyuk.sayfa > dolguSayfasi) {
+      tasindi++;
+      const enAlt = Math.max(...olcum.filter((o) => o.sayfa === dolguSayfasi).map((o) => o.y));
+      assert.ok(METIN_ALTI - enAlt <= METIN_YUKSEKLIGI / 3 + 15,
+        `${h}: s. ${dolguSayfasi} altında ${(METIN_ALTI - enAlt).toFixed(0)}pt boşluk`);
+    }
+  }
+  // Hem kayan öğe olan hem de (boşluk küçük olduğundan) yalnızca sonraki sayfaya geçen şekil ölçülmeli.
+  const kayanBuyuk = kayan.filter((no) => Number(no.split('.')[1]) % 2 === 1).length;
+  assert.ok(kayanBuyuk > 0 && tasindi > kayanBuyuk, `test iki durumu da ölçmeli: taşınan ${tasindi}, kayan ${kayanBuyuk}`);
+});
+
+test('ileti_ic_tirnak: tırnakla başlayan ya da biten iletiye ikinci tırnak eklenmez', () => {
+  const metinler = duzMetinler(cevir(
+    '## 1. A\n\n{{“Şube” sütununda değer var.}}\n\n{{Bitti “x”}}\n\n{{Düz ileti.}}\n\n{{"Bursa" seçeneği}}\n',
+  ));
+  for (const beklenen of ['“Şube” sütununda değer var.”', '“Bitti “x”', '“Düz ileti.”', '"Bursa" seçeneği”']) {
+    assert.ok(metinler.includes(beklenen), `${beklenen} yok: ${JSON.stringify(metinler)}`);
+  }
 });

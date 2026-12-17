@@ -5,7 +5,17 @@ Bu kılavuz Equiset v0.3.0 (`equiset-v0.3.0.html`) içindir.
 
 Bu kılavuz Equiset'i adım adım anlatır. Her adımda ekranın bir görüntüsü var. Görüntülerdeki mavi numaralar (① ② ③ …) metinde aynı numarayla anılır. Ekrandaki düğme ve başlık adları **kalın**, ekranda çıkan iletiler *tırnak içinde eğik* yazılmıştır.
 
-Yöntemin ayrıntıları (nasıl hesaplandığı, neden böyle yapıldığı) bu kılavuzda yok. Onlar için yöntem kılavuzuna bakın: [docs/kilavuz.md](kilavuz.md). Bu PDF'i tek başına okuyorsanız yöntem kılavuzu Equiset'in kaynak deposunda, `docs/kilavuz.md` dosyasındadır (https://github.com/kubilayerislik/equiset/blob/v0.3.0/docs/kilavuz.md). Bu kılavuzu izlemek için yöntem kılavuzunu okumanız gerekmez.
+Yöntemin ayrıntıları (nasıl hesaplandığı, neden böyle yapıldığı) bu kılavuzda yok. Onlar için yöntem kılavuzuna bakın: [docs/kilavuz.md](kilavuz.md). Bu PDF'i tek başına okuyorsanız yöntem kılavuzu Equiset'in kaynak deposunda, `docs/kilavuz.md` dosyasındadır. Bu kılavuzu izlemek için yöntem kılavuzunu okumanız gerekmez.
+
+## Hızlı başlangıç
+
+Equiset'i ilk kez kullanıyorsanız şu beş adımı izleyin. Her adımın ayrıntısı kendi bölümündedir.
+
+1. **Dosya:** Katılımcı listenizin bulunduğu Excel dosyasını kesikli çizgili alana bırakın ya da alana tıklayıp seçin. Kişi sayısını kendi listenizle karşılaştırın, sonra [[Devam]] düğmesine basın (bkz. 3. bölüm).
+2. **Bilgiler:** [[Hangi bilgiler dengelensin?]] ekranında iki grupta benzer olmasını istediğiniz bilgilerin anahtarını açık bırakın, diğerlerini kapatın. Her bilginin türünü denetleyin; yanlışsa [[türü değiştir]] ile düzeltin (bkz. 4. bölüm).
+3. **Gruplar:** Grupların adlarını ve kişi sayılarını girin. Kişileri iki gruba eşit bölmek için [[Eşit böl]] düğmesine basabilirsiniz (bkz. 5. bölüm).
+4. **Grupları oluştur:** Ayarlarınızdan emin olunca [[Grupları oluştur]] düğmesine basın. Her çalışma için grupları bir kez oluşturun (bkz. 6.3).
+5. **Sonuç:** Sonuç ekranında grupların ne kadar benzediğini okuyun ve [[Excel'i indir]] ile sonuç dosyasını indirin. Sayfayı kapatınca sonuç kaybolur (bkz. 6.2).
 
 ## 1. Equiset ne yapar?
 
@@ -25,9 +35,10 @@ Bir sütunun kişileri tanıtması iyi olur: öğrenci numarası ya da sizin ver
 
 İsterseniz önce örnek dosyayla deneyin. Dosya ekranındaki [[Örnek dosyayı indir]] bağlantısı `equiset-ornek.xlsx` dosyasını indirir. Örnek dosyada 55 kişi ve beş sütun var: Kimlik, Yaş, Cinsiyet, Öğrenim, İl. Dosyadaki kişiler gerçek değildir. Yaş ve Öğrenim sütunlarında birkaç hücre bilerek boş bırakılmıştır (3 kişinin yaşı, 2 kişinin öğrenimi yok). Gerçek listelerde de böyle boşluklar olur. Programın boş hücreleri nasıl ele aldığını Gruplar adımındaki [[Bilgisi eksik kişiler]] ayarı belirler (bkz. 5.1).
 
-Bu kılavuzdaki görüntüler bu dosyayla alındı. Örnek atama [[Başlangıç sayısı]] olarak 20261216 yazılarak yapıldı. Program ise her açılışta kendiliğinden, uzun (en çok 20 basamaklı) rastgele bir başlangıç sayısı üretir. Bu yüzden siz aynı adımları izlediğinizde Sonuç ekranındaki sayılar kılavuzdakilerden farklı çıkar: örneğin başlık "2 bilgide küçük fark" diyebilir, ortalamalar başka olabilir. Bu normaldir, bir şeyin yanlış gittiği anlamına gelmez. Kılavuzdaki sonucun aynısını görmek isterseniz Gruplar adımında [[Gelişmiş]] bölümünü açıp [[Başlangıç sayısı]] alanına 20261216 yazın (bkz. 5.1).
+> [!TIP]
+> Bu kılavuzdaki görüntüler bu dosyayla alındı. Örnek atama [[Başlangıç sayısı]] olarak 20261216 yazılarak yapıldı. Program ise her açılışta kendiliğinden, uzun (en çok 20 basamaklı) rastgele bir başlangıç sayısı üretir. Bu yüzden siz aynı adımları izlediğinizde Sonuç ekranındaki sayılar kılavuzdakilerden farklı çıkar: örneğin başlık "2 bilgide küçük fark" diyebilir, ortalamalar başka olabilir. Bu normaldir, bir şeyin yanlış gittiği anlamına gelmez. Kılavuzdaki sonucun aynısını görmek isterseniz Gruplar adımında [[Gelişmiş]] bölümünü açıp [[Başlangıç sayısı]] alanına 20261216 yazın (bkz. 5.1).
 
-![Dosya ekranındaki örnek kart: başlıklı örnek tablo, üç kural ve Örnek dosyayı indir bağlantısı](kullanim-kilavuzu/gorseller/dosya-ornek-karti.png)
+![Dosya ekranındaki örnek kart: başlıklı örnek tablo, üç kural ve Örnek dosyayı indir bağlantısı](kullanim-kilavuzu/gorseller/dosya-ornek-karti.png "Adım 1: Dosya ekranındaki örnek kart")
 
 ① Dosyanızın nasıl görünmesi gerektiğini gösteren örnek tablo. ② Yukarıdaki üç kural. ③ [[Örnek dosyayı indir]].
 
@@ -35,7 +46,7 @@ Bu kılavuzdaki görüntüler bu dosyayla alındı. Örnek atama [[Başlangıç 
 
 Equiset'i açınca ilk ekran [[Katılımcı listenizi seçin]] başlıklı Dosya ekranıdır. Ekranın en üstünde beş küçük nokta ve kaçıncı adımda olduğunuz yazar ({{Adım 1 / 5}}). Her nokta bir adımdır (Dosya, Bilgiler, Gruplar, Oluşturuluyor, Sonuç); bulunduğunuz adımın noktası uzun ve mavidir. Yine en üstte güneş ve ay simgeli küçük bir düğme var: ekranı açık ya da koyu renklere çevirir. Bu seçim yalnızca görünüşü değiştirir; bu kılavuzdaki görüntüler açık renklerle alındı.
 
-![Dosya ekranı: dosya bırakma alanı, örnek kart, önceki ayarları kullanma bağlantısı ve Devam düğmesi](kullanim-kilavuzu/gorseller/dosya-ekrani.png)
+![Dosya ekranı: dosya bırakma alanı, örnek kart, önceki ayarları kullanma bağlantısı ve Devam düğmesi](kullanim-kilavuzu/gorseller/dosya-ekrani.png "Adım 1: Dosya ekranı")
 
 - ① Dosyanızı kesikli çizgili alana sürükleyip bırakın ya da alana tıklayıp dosyayı seçin. Excel dosyaları (xlsx, xls, xlsb) ve ods dosyaları okunur. Alanın altındaki {{Dosya bilgisayarınızdan çıkmaz.}} cümlesi, dosyanın hiçbir yere gönderilmediğini hatırlatır.
 - ② [[Dosyanız şöyle görünmeli]] kartı, dosya seçilene kadar görünür.
@@ -44,7 +55,7 @@ Equiset'i açınca ilk ekran [[Katılımcı listenizi seçin]] başlıklı Dosya
 
 Dosya okununca ekran şöyle görünür:
 
-![Dosya yüklendikten sonra: dosya kartı, Başka dosya bağlantısı, başlık satırını değiştirme bağlantısı ve etkin Devam düğmesi](kullanim-kilavuzu/gorseller/dosya-yuklendi.png)
+![Dosya yüklendikten sonra: dosya kartı, Başka dosya bağlantısı, başlık satırını değiştirme bağlantısı ve etkin Devam düğmesi](kullanim-kilavuzu/gorseller/dosya-yuklendi.png "Adım 1: Dosya okunduktan sonra")
 
 ① Dosya kartı: dosyanın adı, kişi ve sütun sayısı ({{55 kişi · 5 bilgi}}), okunan sayfa ve başlık satırı. Program her sütunu bir "bilgi" olarak sayar; kişileri tanıtan sütun da bu sayıya girer.
 
@@ -59,7 +70,7 @@ Kişi sayısını kendi listenizle karşılaştırın. Tutmuyorsa sayfa ya da ba
 
 Bu adımın başlığı [[Hangi bilgiler dengelensin?]] sorusudur. Burada iki grupta hangi bilgilerin benzer olacağını seçersiniz. Başlığın altındaki cümle bunu özetler: {{Açık olan bilgiler iki grupta benzer olacak şekilde dağıtılır.}}
 
-![Bilgiler ekranı: kişileri tanıtan sütun, her bilginin satırı, sağdaki anahtarlar, türü değiştir bağlantıları ve eşit dağıtma kutuları](kullanim-kilavuzu/gorseller/bilgiler-liste.png)
+![Bilgiler ekranı: kişileri tanıtan sütun, her bilginin satırı, sağdaki anahtarlar, türü değiştir bağlantıları ve eşit dağıtma kutuları](kullanim-kilavuzu/gorseller/bilgiler-liste.png "Adım 2: Bilgiler ekranı")
 
 Ekranda neler var:
 
@@ -101,13 +112,13 @@ Tahmin yanlışsa [[türü değiştir]] bağlantısına basın. Tür Sayı ise s
 
 Kısa bir ön testin 0–8 arası puanları az sayıda farklı değer olduğu için program bu sütunu seçenek sanabilir. Puan bir miktardır; türünü Sayı yapın. Böylece gruplar arasında ortalaması dengelenir.
 
-![Ön test satırı: tür olarak 9 seçenek görünüyor, yanında türü değiştir bağlantısı](kullanim-kilavuzu/gorseller/varyant-tur-once.png)
+![Ön test satırı: tür olarak 9 seçenek görünüyor, yanında türü değiştir bağlantısı](kullanim-kilavuzu/gorseller/varyant-tur-once.png "Adım 2: Ön test sütunu, türü değiştirilmeden önce")
 
 *Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*
 
 Bu kopyada dosyaya bir Ön test sütunu eklendi (0 ile 8 arası puanlar). Program onu [[9 seçenek]] diye okudu. ① [[türü değiştir]] bağlantısına basınca tür [[Sayı]] olur:
 
-![Aynı Ön test satırı, türü değiştir bağlantısına basıldıktan sonra: tür artık Sayı](kullanim-kilavuzu/gorseller/varyant-tur-sonra.png)
+![Aynı Ön test satırı, türü değiştir bağlantısına basıldıktan sonra: tür artık Sayı](kullanim-kilavuzu/gorseller/varyant-tur-sonra.png "Adım 2: Ön test sütunu, türü Sayı yapıldıktan sonra")
 
 *Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*
 
@@ -115,15 +126,19 @@ Tür Sayı olunca eşit dağıtma kutusu kaybolur; bu kutu yalnızca seçenekli 
 
 Tersi de olabilir: okul kodu gibi 10'dan fazla farklı sayı içeren bir sütunu program Sayı sanar. Bu sayılar bir miktar değil, ad olduğu için türünü seçeneğe çevirin.
 
-Yaş, puan ya da gelir gibi gerçek bir miktarı seçeneğe çevirmeyin. Program o zaman her farklı değeri ayrı bir seçenek sayar: örnek dosyada Yaş seçeneğe çevrilirse 30 seçenek çıkar ve eşit dağıtma kutusu belirir. Bu, dengelemeyi anlamsızlaştırır. Yanlışlıkla bastıysanız [[türü değiştir]] bağlantısına bir kez daha basın; tür Sayı'ya döner.
+> [!WARNING]
+> Yaş, puan ya da gelir gibi gerçek bir miktarı seçeneğe çevirmeyin. Program o zaman her farklı değeri ayrı bir seçenek sayar: örnek dosyada Yaş seçeneğe çevrilirse 30 seçenek çıkar ve eşit dağıtma kutusu belirir. Bu, dengelemeyi anlamsızlaştırır. Yanlışlıkla bastıysanız [[türü değiştir]] bağlantısına bir kez daha basın; tür Sayı'ya döner.
 
-Kısacası şunu sorun: "Bu sütunda 4, 2'nin iki katı mı?" Evetse (puan, yaş, gelir) tür Sayı olmalı. Hayırsa (okul kodu, il kodu, grup numarası) tür seçenek olmalı. Programın türü nasıl tahmin ettiği yöntem kılavuzunda anlatılır: [docs/kilavuz.md](kilavuz.md).
+> [!TIP]
+> Kısacası şunu sorun: "Bu sütunda 4, 2'nin iki katı mı?" Evetse (puan, yaş, gelir) tür Sayı olmalı. Hayırsa (okul kodu, il kodu, grup numarası) tür seçenek olmalı.
+
+Program, yalnızca sayı içeren ve 10'dan fazla farklı değeri olan sütunları Sayı, daha az farklı değeri olanları seçenek olarak tahmin eder. Listede 20'den az dolu hücre varsa sınır, dolu hücre sayısının yarısıdır. Başında sıfır olan sayılar (ör. 007) seçenek sayılır.
 
 ### 4.3 Her seçeneği gruplara birebir eşit dağıt
 
 Bu kutu yalnızca açık ve seçenekli bilgilerde çıkar (örnekte Cinsiyet, Öğrenim ve İl). Kutuyu işaretlerseniz o bilginin her seçeneğindeki kişiler iki gruba ayrı ayrı paylaştırılır.
 
-![Cinsiyet satırında Her seçeneği gruplara birebir eşit dağıt kutusu işaretli](kullanim-kilavuzu/gorseller/bilgiler-esit-dagit.png)
+![Cinsiyet satırında Her seçeneği gruplara birebir eşit dağıt kutusu işaretli](kullanim-kilavuzu/gorseller/bilgiler-esit-dagit.png "Adım 2: Eşit dağıtma kutusu işaretli")
 
 ① Bu görüntüde kutu Cinsiyet için işaretlendi. Bu kılavuzdaki örnek atama bu ayarla yapıldı.
 
@@ -135,7 +150,7 @@ Bu kutu yalnızca açık ve seçenekli bilgilerde çıkar (örnekte Cinsiyet, Ö
 
 **Ne zaman işaretlenmemeli?** Seçenekleri çok ya da seçeneklerinde az kişi olan bilgilerde. Kutuyu birden çok bilgide işaretlerseniz program bu bilgilerin bütün birleşimlerini ayrı ayrı paylaştırır (örneğin Cinsiyet ve İl birlikte 2 × 5 = 10 küçük öbek). Öbeklerde az kişi kalırsa program az kişili olanları birleştirir ve bunu Sonuç ekranında yazar. Hiçbir öbek yeterince büyük değilse eşit dağıtım yapılamaz; bilgi yine de diğerleriyle birlikte dengelenir ve Sonuç ekranı bunu bir uyarıyla bildirir. Bu yüzden kutuyu en önemli bir ya da iki bilgi için kullanın.
 
-Sonuç ekranında eşit dağıtılan bilgilerin yanında {{birebir eşit dağıtıldı}} yazar. Bunların ayrıntısı için bkz. yöntem kılavuzu, bölüm 2.6: [docs/kilavuz.md](kilavuz.md).
+Sonuç ekranında eşit dağıtılan bilgilerin yanında {{birebir eşit dağıtıldı}} yazar. Bunların ayrıntısı için bkz. [docs/kilavuz.md](kilavuz.md#26-tabakalama-ve-orantılı-paylaştırma).
 
 ### 4.4 Bu adımda çıkabilecek diğer durumlar
 
@@ -143,7 +158,7 @@ Sonuç ekranında eşit dağıtılan bilgilerin yanında {{birebir eşit dağıt
 
 **Ondalık ayırıcı sorusu.** Bir sütundaki sayılarda nokta ya da virgül iki anlama gelebiliyorsa program sorar. Örneğin Türkçede 12.000 "on iki bin" demektir; İngilizcede "on iki" demektir.
 
-![Gelir satırında ondalık ayırıcı sorusu: 12 bin ve 12 düğmeleri](kullanim-kilavuzu/gorseller/varyant-ondalik.png)
+![Gelir satırında ondalık ayırıcı sorusu: 12 bin ve 12 düğmeleri](kullanim-kilavuzu/gorseller/varyant-ondalik.png "Adım 2: Ondalık ayırıcı sorusu")
 
 *Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*
 
@@ -153,7 +168,7 @@ Bir sütunda bazı sayılar nokta, bazıları virgül kullanıyorsa program soru
 
 **"Diğer" önerisi.** Seçenekli bir bilgide çok az kişide görülen seçenekler varsa program onları "Diğer" adıyla bir araya getirmeyi önerir.
 
-![İl satırında Diğer önerisi: az görülen iki seçenek birlikte ele alınacak, yanında Ayrı tut bağlantısı](kullanim-kilavuzu/gorseller/varyant-diger.png)
+![İl satırında Diğer önerisi: az görülen iki seçenek birlikte ele alınacak, yanında Ayrı tut bağlantısı](kullanim-kilavuzu/gorseller/varyant-diger.png "Adım 2: “Diğer” önerisi")
 
 *Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*
 
@@ -161,7 +176,7 @@ Bir sütunda bazı sayılar nokta, bazıları virgül kullanıyorsa program soru
 
 **Herkeste aynı değeri olan sütun.** Bir sütunda herkesin değeri aynıysa o bilgi iki grubu ayırt etmez; dengelenecek bir şey yoktur.
 
-![Şube satırı: anahtar kapalı ve soluk, yanında açıklama ve altında bilgi kutusu](kullanim-kilavuzu/gorseller/varyant-sabit.png)
+![Şube satırı: anahtar kapalı ve soluk, yanında açıklama ve altında bilgi kutusu](kullanim-kilavuzu/gorseller/varyant-sabit.png "Adım 2: Herkeste aynı değeri olan sütun")
 
 *Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*
 
@@ -169,7 +184,7 @@ Bu kopyaya herkeste aynı değeri olan bir Şube sütunu eklendi. ① Satırda {
 
 **Kişileri tanıtan sütun sorusu.** Önceki bir çalışmanın ayarlarını kullanırken (bkz. 8.2) yeni dosyada kişileri tanıtabilecek ikinci bir sütun varsa program hangisini kullanacağınızı sorar.
 
-![Kişileri tanıtan sütun sorusu: Kimlik ve Öğrenci No düğmeleri](kullanim-kilavuzu/gorseller/varyant-kimlik.png)
+![Kişileri tanıtan sütun sorusu: Kimlik ve Öğrenci No düğmeleri](kullanim-kilavuzu/gorseller/varyant-kimlik.png "Adım 2: Kişileri tanıtan sütun sorusu")
 
 *Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*
 
@@ -177,7 +192,7 @@ Bu kopyaya bir Öğrenci No sütunu eklendi. ① Soru: {{Kişileri tanıtan süt
 
 **Önceki ayarlarla gelen yeni bilgi ve Onayla.** Önceki bir çalışmanın ayarlarını kullandığınızda program ayarları sütun adlarına göre eşleştirir. Listenin üstünde {{Önceki ayarlar uygulandı.}} bandı çıkar. Dosyada önceki çalışmada olmayan bir sütun varsa sizden onay ister.
 
-![Önceki ayarlar uygulandı bandı, Ön test satırında Yeni rozeti ve Onayla düğmesi](kullanim-kilavuzu/gorseller/sablon-bandi.png)
+![Önceki ayarlar uygulandı bandı, Ön test satırında Yeni rozeti ve Onayla düğmesi](kullanim-kilavuzu/gorseller/sablon-bandi.png "Adım 2: Önceki ayarlar uygulandı bandı")
 
 *Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*
 
@@ -189,7 +204,7 @@ Bilgileri seçtikten sonra [[Devam]] düğmesine basın. Geri dönüp değiştir
 
 Bu adımda grupların adlarını ve büyüklüklerini belirlersiniz.
 
-![Gruplar ekranı: iki grubun adı ve kişi sayısı, Eşit böl düğmesi, Gelişmiş bölümü ve Grupları oluştur düğmesi](kullanim-kilavuzu/gorseller/gruplar-ekrani.png)
+![Gruplar ekranı: iki grubun adı ve kişi sayısı, Eşit böl düğmesi, Gelişmiş bölümü ve Grupları oluştur düğmesi](kullanim-kilavuzu/gorseller/gruplar-ekrani.png "Adım 3: Gruplar ekranı")
 
 Başlığın altında kaç kişinin gruplara ayrılabileceği yazar: {{55 kişi gruplara ayrılabilir.}}
 
@@ -199,24 +214,34 @@ Başlığın altında kaç kişinin gruplara ayrılabileceği yazar: {{55 kişi 
 - ④ [[Gelişmiş]]: üç ek ayar (aşağıda). Varsayılanlar çoğu çalışma için uygundur.
 - ⑤ [[Grupları oluştur]]: grupları oluşturmaya başlar.
 
-**Önemli:** Grupları oluşturmadan önce ayarlarınızdan emin olun. Her çalışma için grupları bir kez oluşturun ve çıkan sonucu kullanın (bkz. 6.3).
+> [!IMPORTANT]
+> Grupları oluşturmadan önce ayarlarınızdan emin olun. Her çalışma için grupları bir kez oluşturun ve çıkan sonucu kullanın (bkz. 6.3).
 
 ### 5.1 Gelişmiş
 
-![Gelişmiş bölümü açık: denge hassasiyeti, bilgisi eksik kişiler ve başlangıç sayısı](kullanim-kilavuzu/gorseller/gruplar-gelismis.png)
+![Gelişmiş bölümü açık: denge hassasiyeti, bilgisi eksik kişiler ve başlangıç sayısı](kullanim-kilavuzu/gorseller/gruplar-gelismis.png "Adım 3: Gelişmiş bölümü")
 
-① [[Denge hassasiyeti (pₐ)]]: grupların ne kadar benzer olacağını seçer. Üç seçenek var: [[0,05]], [[0,01]] (varsayılan) ve [[0,001]]. Seçeneklerin altındaki açıklama seçtiğiniz değere göre değişir. 0,01 için: {{Rastgele atamaların en dengeli %1'i kadar dengeli bir atama aranır.}} Değer küçüldükçe gruplar birbirine daha çok benzer, ama grupları oluşturmak daha uzun sürebilir. Bu değeri sonuç tablosundaki p değerleriyle karıştırmayın; ikisi ayrı şeylerdir. Ayrıntı: yöntem kılavuzu, bölüm 3 ([docs/kilavuz.md](kilavuz.md)).
+① [[Denge hassasiyeti (pₐ)]]: grupların ne kadar benzer olacağını seçer. Üç seçenek var: [[0,05]], [[0,01]] (varsayılan) ve [[0,001]]. Seçeneklerin altındaki açıklama seçtiğiniz değere göre değişir. 0,01 için: {{Rastgele atamaların en dengeli %1'i kadar dengeli bir atama aranır.}} Değer küçüldükçe gruplar birbirine daha çok benzer, ama grupları oluşturmak daha uzun sürebilir. Bu değeri sonuç tablosundaki p değerleriyle karıştırmayın; ikisi ayrı şeylerdir. Ayrıntı: [docs/kilavuz.md](kilavuz.md#3-p_a-seçimi).
 
 ② [[Bilgisi eksik kişiler]]: açık bilgilerden birinde boş hücresi olan kişilere ne olacağını seçer.
 
 - [[Gruplara al]] (varsayılan): herkes gruplara alınabilir. {{Eksik sayılar ortalamayla tamamlanır; eksik seçenekler “Eksik” olarak ayrı tutulur. Herkes gruplara alınabilir.}} Boş hücreler yalnızca hesapta doldurulur; Excel'deki değerler değişmez.
 - [[Gruplara alma]]: açık bilgilerinden birinde boş hücresi olan kişiler hiçbir gruba alınmaz. Excel'de bu kişilerin grubu "Atanmadı" olur. Bu seçenekte ekranın üstündeki kişi sayısı azalır ve kaç kişinin bu nedenle dışarıda kalacağı yazar.
 
-Hangisinin ne zaman uygun olduğu yöntem kılavuzunda (bölüm 4) anlatılır: [docs/kilavuz.md](kilavuz.md).
+Hangisinin ne zaman uygun olduğu yöntem kılavuzunda anlatılır: [docs/kilavuz.md](kilavuz.md#4-eksik-veri-yöntemleri).
 
 ③ [[Başlangıç sayısı]]: rastgele seçimin başladığı sayıdır. Program her açılışta kendiliğinden, uzun (en çok 20 basamaklı) rastgele bir sayı üretir; bir şey yapmanız gerekmez. Görüntüdeki 20261216 yalnızca bu kılavuzun örneği için elle yazıldı (bkz. 2. bölüm). {{Aynı dosya, aynı ayarlar ve aynı sayı her zaman aynı grupları verir. Bu sayı Excel dosyasına yazılır.}} [[Kopyala]] sayıyı panoya alır. [[Yeni sayı]] yeni bir sayı üretir. Sayıyı yalnızca bir atamayı yeniden üretirken elle yazın (bkz. 8.1).
 
 Bölümün altındaki [[Ayarları şablon olarak kaydet]] bağlantısı, bu ayarları bir dosyaya kaydeder (bkz. 8.2).
+
+> [!IMPORTANT]
+> **Grupları oluşturmadan önce kontrol edin**
+>
+> - **Açık bilgiler:** yalnızca sonucu etkileyebileceğini düşündüğünüz bilgiler açık olsun. Gereğinden çok bilgi açmak dengeyi zorlaştırır (bkz. 4.1).
+> - **Türler:** puan, yaş, gelir gibi miktarlar Sayı, okul kodu gibi adlar seçenek olmalı. Yanlışsa [[türü değiştir]] ile düzeltin (bkz. 4.2).
+> - **Eşit dağıtma kutuları:** [[Her seçeneği gruplara birebir eşit dağıt]] kutusunu yalnızca en önemli bir ya da iki bilgide işaretleyin (bkz. 4.3).
+> - **Grup büyüklükleri:** her grubun kişi sayısı çalışmanızın planına uysun. Toplam, gruplara ayrılabilecek kişi sayısından azsa kalan kişiler rastgele dışarıda kalır (bkz. 7. bölüm).
+> - **Denge hassasiyeti:** bir bilgide daha sıkı denge istiyorsanız bunu şimdi kararlaştırın. Değer küçüldükçe gruplar birbirine daha çok benzer, ama grupları oluşturmak daha uzun sürebilir (bkz. 5.1 ve 6.3).
 
 ## 6. Adım 4–5 · Oluşturuluyor ve Sonuç
 
@@ -232,7 +257,7 @@ Gruplar oluşunca Sonuç ekranı açılır.
 
 Bu bölümdeki görüntüler ve sayılar [[Başlangıç sayısı]] 20261216 ile yapılan örnek atamadandır. Kendi başlangıç sayınızla sizin sayılarınız farklı olacaktır; bu normaldir (bkz. 2. bölüm).
 
-![Sonuç ekranı: hüküm başlığı, grup sayıları, Excel'i indir düğmesi, ayarları kaydetme bağlantısı, bilgi listesi ve Ayrıntılı denge raporu](kullanim-kilavuzu/gorseller/sonuc-karti.png)
+![Sonuç ekranı: hüküm başlığı, grup sayıları, Excel'i indir düğmesi, ayarları kaydetme bağlantısı, bilgi listesi ve Ayrıntılı denge raporu](kullanim-kilavuzu/gorseller/sonuc-karti.png "Adım 5: Sonuç ekranı")
 
 ① Başlık, grupların ne kadar benzediğini tek cümleyle söyler:
 
@@ -241,7 +266,10 @@ Bu bölümdeki görüntüler ve sayılar [[Başlangıç sayısı]] 20261216 ile 
 
 ② Grupların kişi sayıları: {{Deney 27 kişi · Kontrol 27 kişi · gruba alınmayan 1}}
 
-③ [[Excel'i indir]]: sonuç dosyasını indirir (bkz. 7. bölüm). İndirince düğmenin altında {{İndirildi.}} yazar. **Sonuç dosyasını mutlaka indirin;** sayfayı kapatınca sonuç kaybolur.
+③ [[Excel'i indir]]: sonuç dosyasını indirir (bkz. 7. bölüm). İndirince düğmenin altında {{İndirildi.}} yazar.
+
+> [!WARNING]
+> **Sonuç dosyasını mutlaka indirin;** sayfayı kapatınca sonuç kaybolur.
 
 ④ [[Bu ayarları sonraki çalışma için kaydet]]: ayarları bir dosyaya kaydeder (bkz. 8.2).
 
@@ -265,14 +293,14 @@ Ekran da bunu söyler: {{Bu küçük fark çoğu çalışma için sorun değildi
 
 Ne yapmalısınız?
 
-- **Bu çalışma için:** sonucu olduğu gibi kullanın. Sonucu beğenmediğiniz için grupları yeniden oluşturmayın; [[Yeni sayı]] ile "daha iyi" bir sonuç aramayın. Bunu yapmak, rastgele atamanın sağladığı güvenceyi bozar (ayrıntı: yöntem kılavuzu, bölüm 5.1, [docs/kilavuz.md](kilavuz.md)). Gerçek bir hata yaptıysanız (yanlış dosya, yanlış sütun türü, yanlış grup büyüklüğü), hatayı düzeltip bir kez daha oluşturabilirsiniz; ne yaptığınızı ve nedenini raporunuza yazın.
+- **Bu çalışma için:** sonucu olduğu gibi kullanın. Sonucu beğenmediğiniz için grupları yeniden oluşturmayın; [[Yeni sayı]] ile "daha iyi" bir sonuç aramayın. Bunu yapmak, rastgele atamanın sağladığı güvenceyi bozar (ayrıntı: [docs/kilavuz.md](kilavuz.md#51-kural-ve-gerekçesi)). Gerçek bir hata yaptıysanız (yanlış dosya, yanlış sütun türü, yanlış grup büyüklüğü), hatayı düzeltip bir kez daha oluşturabilirsiniz; ne yaptığınızı ve nedenini raporunuza yazın.
 - **Sonraki çalışma için:** bir bilgide daha sıkı denge istiyorsanız bunu grupları oluşturmadan önce kararlaştırın. Seçenekli bir bilgiyse eşit dağıtma kutusunu işaretleyin (bkz. 4.3). Ya da daha küçük bir denge hassasiyeti seçin (bkz. 5.1).
 
 ### 6.4 Denge grafiğini okumak
 
 [[Ayrıntılı denge raporu]] açılınca önce grafik görünür.
 
-![Denge grafiği: her bilgi ve seçenek için iki grubun farkını gösteren noktalar ve üçgenler, gölgeli şerit, Fark, Deney ve Kontrol sütunları](kullanim-kilavuzu/gorseller/sonuc-grafik.png)
+![Denge grafiği: her bilgi ve seçenek için iki grubun farkını gösteren noktalar ve üçgenler, gölgeli şerit, Fark, Deney ve Kontrol sütunları](kullanim-kilavuzu/gorseller/sonuc-grafik.png "Adım 5: Denge grafiği")
 
 ① Grafiğin başlığı Sonuç kartındaki hükümle aynı şeyi söyler: {{3 bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.}} Altındaki cümle grafiğin nasıl okunacağını özetler: {{Nokta ortadaki çizgiye ne kadar yakınsa iki grup o bilgide o kadar benzer. Gölgeli alan: ihmal edilebilir fark.}}
 
@@ -284,13 +312,13 @@ Ne yapmalısınız?
 - Yaş · eksik satırı, yaşı boş olan kişilerin oranını karşılaştırır.
 - Eşit dağıtılan bilgiler en altta ayrı bir başlık altında görünür ([[BİREBİR EŞİT DAĞITILAN BİLGİLER]]).
 
-Grafiğin altındaki [[Aynı bilgiler aşağıdaki tabloda]] bağlantısı, aynı sayıların tablo hâline götürür. Grafiğin ayrıntılı okunuşu: yöntem kılavuzu, bölüm 6.7 ([docs/kilavuz.md](kilavuz.md)).
+Grafiğin altındaki [[Aynı bilgiler aşağıdaki tabloda]] bağlantısı, aynı sayıların tablo hâline götürür. Grafiğin ayrıntılı okunuşu: [docs/kilavuz.md](kilavuz.md#67-denge-grafiğini-okumak).
 
 ### 6.5 APA tablosu ve kopyalama
 
 Grafiğin altında, makalenize koyabileceğiniz APA 7 biçiminde bir tablo var.
 
-![APA tablosu: dil seçimi, Tabloyu kopyala düğmesi ve Tablo 1 başlıklı tablo ile notu](kullanim-kilavuzu/gorseller/sonuc-apa.png)
+![APA tablosu: dil seçimi, Tabloyu kopyala düğmesi ve Tablo 1 başlıklı tablo ile notu](kullanim-kilavuzu/gorseller/sonuc-apa.png "Adım 5: APA tablosu")
 
 ① Tablonun dilini ve ondalık ayırıcısını seçin: [[Türkçe, virgül]], [[Türkçe, nokta]] ya da [[English]]. Bu seçim yalnızca ekrandaki tabloyu ve kopyalanan tabloyu değiştirir.
 
@@ -298,7 +326,7 @@ Grafiğin altında, makalenize koyabileceğiniz APA 7 biçiminde bir tablo var.
 
 ③ Tablo: her bilgi için iki grubun değerleri, test, *p* ve SMD (standartlaştırılmış fark). Tablonun altındaki not, kısaltmaları ve testleri açıklar. Eşit dağıtılan bilgilerin yanında küçük bir "a" vardır; dipnotu bu bilgilerin grup büyüklükleriyle orantılı dağıtıldığını söyler.
 
-Tablodaki *p* değerlerine göre "gruplar eşit" ya da "değil" diye karar vermeyin. Ekrandaki not bunu söyler: {{p-değerleri yalnızca betimleyicidir}}. Dengeyi SMD sütununa bakarak değerlendirin. Ayrıntı: yöntem kılavuzu, bölüm 2.7, 2.8 ve 6.6 ([docs/kilavuz.md](kilavuz.md)).
+Tablodaki *p* değerlerine göre "gruplar eşit" ya da "değil" diye karar vermeyin. Ekrandaki not bunu söyler: {{p-değerleri yalnızca betimleyicidir}}. Dengeyi SMD sütununa bakarak değerlendirin. Ayrıntı: [docs/kilavuz.md](kilavuz.md#27-standartlaştırılmış-ortalama-farkı-smd-ve-01-eşiği), [docs/kilavuz.md](kilavuz.md#28-p-değerinin-denge-raporundaki-ikincil-rolü) ve [docs/kilavuz.md](kilavuz.md#62-denge-raporu-sayfası).
 
 APA tablosunun altında aynı sayıları içeren ayrıntılı bir tablo ([[Tablo]]) daha var; her satırda bilgi, seçenek, iki grubun değeri, SMD, *p* ve kullanılan test yazar.
 
@@ -306,9 +334,9 @@ APA tablosunun altında aynı sayıları içeren ayrıntılı bir tablo ([[Tablo
 
 Ayrıntılı denge raporunun en altında bir satırlık teknik özet var.
 
-![Teknik özet satırı ve sonundaki başlangıç sayısı](kullanim-kilavuzu/gorseller/sonuc-teknik-ozet.png)
+![Teknik özet satırı ve sonundaki başlangıç sayısı](kullanim-kilavuzu/gorseller/sonuc-teknik-ozet.png "Adım 5: Teknik özet satırı")
 
-Bu satırdaki değerler yöntemle ilgilidir; okumanız gerekmez, atlayabilirsiniz. Merak ederseniz kısaca: M, bulunan atamanın iki grup arasındaki toplam dengesizlik ölçüsüdür; eşik a, kabul edilecek en büyük dengesizliktir; pₐ, seçtiğiniz denge hassasiyetidir; çekim, programın kabul edilen atamayı bulana kadar denediği rastgele atama sayısıdır; r ve "nominal" yöntemin teknik ayrıntılarıdır. Hepsinin anlamı yöntem kılavuzunun 2. ve 6.2. bölümlerindedir ([docs/kilavuz.md](kilavuz.md)). Önemli olan ① satırın sonundaki başlangıç sayısıdır (örnekte 20261216). Atamayı yeniden üretmek için bu sayı gerekir. Sayı Excel dosyasının Parametreler sayfasında da yazılıdır.
+Bu satırdaki değerler yöntemle ilgilidir; okumanız gerekmez, atlayabilirsiniz. Merak ederseniz kısaca: M, bulunan atamanın iki grup arasındaki toplam dengesizlik ölçüsüdür; eşik a, kabul edilecek en büyük dengesizliktir; pₐ, seçtiğiniz denge hassasiyetidir; çekim, programın kabul edilen atamayı bulana kadar denediği rastgele atama sayısıdır; r ve "nominal" yöntemin teknik ayrıntılarıdır. Hepsinin anlamı şu bölümlerdedir: M ve r için [docs/kilavuz.md](kilavuz.md#23-mahalanobis-uzaklığı); eşik a için [docs/kilavuz.md](kilavuz.md#24-mnin-dağılımı-ve-eşik-a); pₐ için [docs/kilavuz.md](kilavuz.md#25-kabul-olasılığı-p_a); çekim için [docs/kilavuz.md](kilavuz.md#22-yeniden-rastgeleleme); "nominal" için [docs/kilavuz.md](kilavuz.md#62-denge-raporu-sayfası). Önemli olan ① satırın sonundaki başlangıç sayısıdır (örnekte 20261216). Atamayı yeniden üretmek için bu sayı gerekir. Sayı Excel dosyasının Parametreler sayfasında da yazılıdır.
 
 Atamayla ilgili uyarılar varsa (örneğin eşit dağıtım yapılamadıysa) teknik özetin altında bir uyarı listesi çıkar.
 
@@ -324,14 +352,15 @@ Atamayla ilgili uyarılar varsa (örneğin eşit dağıtım yapılamadıysa) tek
 | **APA Tablo** | APA tablosu, Türkçe, ondalık virgül. |
 | **APA Table** | APA tablosu, İngilizce, ondalık nokta. |
 
-Atanmama nedeni iki türlüdür: "Eksik veri" ([[Gruplara alma]] seçiliyken açık bir bilgisi boş olan kişi) ya da "Rastgele seçilmedi" (grup büyüklüklerinin toplamı kişi sayısından az olduğu için rastgele dışarıda kalan kişi). Sayfaların ayrıntılı anlatımı: yöntem kılavuzu, bölüm 6 ([docs/kilavuz.md](kilavuz.md)).
+Atanmama nedeni iki türlüdür: "Eksik veri" ([[Gruplara alma]] seçiliyken açık bir bilgisi boş olan kişi) ya da "Rastgele seçilmedi" (grup büyüklüklerinin toplamı kişi sayısından az olduğu için rastgele dışarıda kalan kişi). Sayfaların ayrıntılı anlatımı: [docs/kilavuz.md](kilavuz.md#6-sonuç-dosyası-ve-parametreler-sayfası).
 
-**Sonuç dosyası kişisel veri içerir.** Atama sayfası katılımcı listenizin tamamını içerir: dosyanızdaki adlar, numaralar ve diğer bilgiler. Bu dosyayı katılımcı listeniz kadar özenle saklayın:
-
-- Kurumunuzun ve etik kurulunuzun veri saklama kurallarına uyun.
-- Dosyayı şifreli bir klasörde ya da kurumun izin verdiği güvenli bir yerde tutun. Şifrelenmemiş e-postayla göndermeyin; herkese açık paylaşım klasörlerine koymayın.
-- Yayımlayacağınız ya da paylaşacağınız tablolar için yalnızca APA sayfalarını ya da ekrandan kopyaladığınız tabloyu kullanın; bunlarda kişi bilgisi yoktur.
-- İndirdiğiniz dosyanın değiştirilmemiş bir kopyasını arşivleyin. Bu kopyayı Excel'de açıp kaydetmeyin: Excel dosyayı yeniden yazar ve Parametreler sayfasındaki bazı değerleri bozabilir. İncelemek ve çalışmak için ayrı bir kopya kullanın.
+> [!WARNING]
+> **Sonuç dosyası kişisel veri içerir.** Atama sayfası katılımcı listenizin tamamını içerir: dosyanızdaki adlar, numaralar ve diğer bilgiler. Bu dosyayı katılımcı listeniz kadar özenle saklayın:
+>
+> - Kurumunuzun ve etik kurulunuzun veri saklama kurallarına uyun.
+> - Dosyayı şifreli bir klasörde ya da kurumun izin verdiği güvenli bir yerde tutun. Şifrelenmemiş e-postayla göndermeyin; herkese açık paylaşım klasörlerine koymayın.
+> - Yayımlayacağınız ya da paylaşacağınız tablolar için yalnızca APA sayfalarını ya da ekrandan kopyaladığınız tabloyu kullanın; bunlarda kişi bilgisi yoktur.
+> - İndirdiğiniz dosyanın değiştirilmemiş bir kopyasını arşivleyin. Bu kopyayı Excel'de açıp kaydetmeyin: Excel dosyayı yeniden yazar ve Parametreler sayfasındaki bazı değerleri bozabilir. İncelemek ve çalışmak için ayrı bir kopya kullanın.
 
 Ayar dosyası (bkz. 8.2) kişilerin satırlarını içermez. İçinde yalnızca sütun adları, ayarlar, grup adları ve birleştirilen seçeneklerin adları vardır.
 
@@ -366,11 +395,15 @@ Bilgiler ekranında ayarlar sütun adlarına göre uygulanır ve listenin üstü
 
 ## 9. Sık sorulan sorular ve sorun giderme
 
-**Devam düğmesi soluk, basamıyorum.** Düğmenin solundaki yazı nedenini söyler. Örneğin Bilgiler adımında bir soru yanıtlanmamıştır, bir yeni bilgi onaylanmamıştır ya da hiçbir bilgi açık değildir. Gruplar adımında bir grup adı ya da kişi sayısı geçersizdir; alanın altında ne olduğu yazar.
+### Dosya
 
 **Dosya okunamadı diyor.** Dosya bozuk olabilir ya da gerçek bir Excel dosyası olmayabilir (örneğin uzantısı değiştirilmiş bir metin dosyası). Dosyayı Excel'de açın, "Farklı kaydet" ile xlsx olarak kaydedin ve yeniden seçin.
 
 **Dosya boş diyor ya da kişi sayısı yanlış.** Yanlış sayfa okunmuş olabilir; dosyada birden çok sayfa varsa sayfa adının yanındaki [[değiştir]] ile doğru sayfayı seçin. Başlıklar ilk satırda değilse başlık satırını değiştirin (bkz. 3. bölüm). Tamamen boş satırlar sayılmaz.
+
+### Bilgiler
+
+**Devam düğmesi soluk, basamıyorum.** Düğmenin solundaki yazı nedenini söyler. Örneğin Bilgiler adımında bir soru yanıtlanmamıştır, bir yeni bilgi onaylanmamıştır ya da hiçbir bilgi açık değildir. Gruplar adımında bir grup adı ya da kişi sayısı geçersizdir; alanın altında ne olduğu yazar.
 
 **Bir sütun kapalı geliyor.** Program bazı sütunları kendiliğinden kapalı getirir: kişileri tanıtan sütunu, tarih sütunlarını, herkeste aynı değeri olan sütunları ve çok sayıda farklı yazı değeri olan sütunları (örneğin ad soyad). Dengelemek istediğiniz bir bilgi kapalıysa anahtarını açın ve türünü denetleyin.
 
@@ -382,6 +415,8 @@ Bilgiler ekranında ayarlar sütun adlarına göre uygulanır ve listenin üstü
 
 **Sayı olmayan değerlerin boş sayılacağını söylüyor.** Sayı türündeki bir sütunda "yok", "-" gibi yazılar var. Bu hücreler boş sayılır. Gerçekten bir yazıysa düzeltin; boş anlamına geliyorsa bir şey yapmanız gerekmez.
 
+### Gruplar ve sonuç
+
 **Yeterince dengeli gruplar bulunamadı diyor.** Program seçtiğiniz denge hassasiyetiyle bir atama bulamadı. [[Gelişmiş]] bölümünde denge hassasiyetini [[0,05]] yapın ya da daha az bilgiyi açık bırakın, sonra yeniden deneyin.
 
 **Grup adıyla ilgili bir hata var.** Grup adları boş olamaz, birbirinin aynı olamaz ve "Atanmadı" olamaz. Alanın altındaki yazı hangisi olduğunu söyler.
@@ -390,9 +425,13 @@ Bilgiler ekranında ayarlar sütun adlarına göre uygulanır ve listenin üstü
 
 **Birebir eşit dağıtım yapılamadı diyor.** Eşit dağıtmak istediğiniz bilgide bazı seçenekler çok az kişide olduğu için kişiler gruplara seçenek seçenek bölünemedi. Bilgi yine de diğerleriyle birlikte dengelendi. Birebir eşitlik gerekiyorsa az kişili seçenekleri dosyada birleştirin ya da kutuyu daha az bilgide işaretleyin (bkz. 4.3).
 
+### Kayıt ve gizlilik
+
 **Dosyam internete gidiyor mu?** Hayır. Equiset hiçbir ağ isteği yapmaz. Dosyanız bilgisayarınızda okunur, sonuç bilgisayarınızda üretilir.
 
 **Sonucu indirmeden sayfayı kapattım.** Sonuç kaybolur. Aynı dosya, aynı ayarlar ve aynı başlangıç sayısıyla aynı atamayı yeniden üretebilirsiniz (bkz. 8.1). Başlangıç sayısını bilmiyorsanız yeni bir atama yapmanız gerekir; bunu raporunuza yazın.
+
+### Hata iletileri
 
 **Ekranda bir hata kodu var (büyük harfli, örneğin IC_HATA).** Sayfayı yenileyip yeniden deneyin. Sorun sürerse kodu ve iletiyi not edip bildirin.
 

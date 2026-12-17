@@ -106,9 +106,13 @@ const BKZ_BAS = /^[Bb]kz\.\s+(\d+)(?:\.(\d+)(?!\d|\.\d)|\.\s+bölüm(?![\p{L}\p{
 /** "bkz. 4.2 ve 4.3", "bkz. 4.2, 4.3": sonraki her alt bölüm numarası da ayrı bir göndermedir. */
 const BKZ_DEVAM = /^(\s*,\s*|\s+ve\s+)(\d+)\.(\d+)(?!\d|\.\d)/u;
 const BKZ_TIRNAK = /^,\s+(?:"[^"\n]+"|“[^”\n]+”)/u;
-/** Rakamla devam etmeyen tek izinli biçim; Görev 3 bunları bağlantıya çevirir. */
-const BKZ_YONTEM = /^[Bb]kz\.\s+yöntem kılavuzu/u;
-const BICIM = '"bkz. 4.2", "bkz. 4.2 ve 4.3", "bkz. 2. bölüm", "bkz. 4.4, "…"" ya da "bkz. yöntem kılavuzu"';
+/**
+ * Rakamla devam etmeyen izinli biçimler: düz metin "bkz. yöntem kılavuzu" ve ardından yöntem kılavuzu
+ * bağlantısı gelen "bkz. [docs/kilavuz.md](kilavuz.md#…)" ("bkz. Yöntem kılavuzu, §N" olarak dizilir).
+ */
+const BKZ_YONTEM = /^[Bb]kz\.\s+(?:yöntem kılavuzu|\[docs\/kilavuz\.md\]\(kilavuz\.md[#)])/u;
+const BICIM =
+  '"bkz. 4.2", "bkz. 4.2 ve 4.3", "bkz. 2. bölüm", "bkz. 4.4, "…"", "bkz. yöntem kılavuzu" ya da "bkz. [docs/kilavuz.md](kilavuz.md#…)"';
 
 const bkzUzantisi: TokenizerExtension = {
   name: 'bkz',

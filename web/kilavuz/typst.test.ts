@@ -447,6 +447,16 @@ test('yontem_capali_ve_capasiz: çapa v0.3.0 başlığından numara alır; çapa
   assert.throws(() => cevir('## 4. B\n\n[yöntem kılavuzu](kilavuz.md)\n'), /\[docs\/kilavuz\.md\]/);
 });
 
+test('bkz_yontem_baglantisi: "bkz." ardından gelen yöntem kılavuzu bağlantısı "bkz. Yöntem kılavuzu, §N" olur', () => {
+  const md = '## 4. B\n\nAyrıntısı için bkz. [docs/kilavuz.md](kilavuz.md#26-tabakalama-ve-orantılı-paylaştırma).\n';
+  const typ = cevir(md);
+  assert.ok(typ.includes(`bkz. #yontem("2.6", "${YONTEM}#26-tabakalama-ve-orant%C4%B1l%C4%B1-payla%C5%9Ft%C4%B1rma");`), typ);
+  const metinler = duzMetinler(typ);
+  assert.ok(metinler.some((m) => m.includes('Ayrıntısı için bkz. Yöntem kılavuzu, §2.6.')), JSON.stringify(metinler));
+  // Başka bir bağlantı "bkz."ten sonra gönderme sayılmaz.
+  assert.throws(() => cevir('## 4. B\n\nbkz. [şuraya](https://example.org).\n'), /tanınmayan gönderme/);
+});
+
 // ---- Belge düzeni ----
 
 test('belge_duzeni: içe aktarma, kapak, künye, giriş, içindekiler, hızlı başlangıç, kısım I sırası', () => {
@@ -592,19 +602,10 @@ Yeniden denemek yapılmamalıdır (bkz. 6.3).
 - **Dengelemek:** iki grubu bir bilgide birbirine benzetmek.
 `;
 
-test('gercek_kilavuz_derlenir: docs/kullanim-kilavuzu.md (Görev 3 öncesi: örnek md) derlenir', (t) => {
+test('gercek_kilavuz_derlenir: docs/kullanim-kilavuzu.md ve örnek md çevrilip derlenir', () => {
   const gercek = readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8');
-  let typ: string;
-  try {
-    typ = mdTypst(gercek, SECENEK);
-  } catch (hata: unknown) {
-    const ileti = hata instanceof Error ? hata.message : String(hata);
-    // Görev 3'e kadar beklenen tek neden: görsel başlıkları henüz yok.
-    assert.match(ileti, /görsel başlığı \(alt yazı\) yok/, ileti);
-    t.diagnostic(`gerçek kılavuz henüz çevrilemiyor (Görev 3 bekleniyor): ${ileti}`);
-    typ = mdTypst(ORNEK_MD, SECENEK);
-  }
-  derle(typ);
+  derle(mdTypst(gercek, SECENEK));
+  derle(mdTypst(ORNEK_MD, SECENEK));
 });
 
 // ---- Satır yüksekliği ----

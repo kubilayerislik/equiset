@@ -167,7 +167,16 @@ sürümün şablon JSON'u da konur (v0.2.0 ve v0.3.0 `sablon_yaz` çıktısı). 
 - **Excel:** İndirilen dosyanın APA sayfaları **indirme anındaki** α ile yazılır. Parametreler bu α'yı
   `alfa` alanında kaydeder. Belirlenimcilik kuralı α'yı da kapsar: aynı girdi, ayarlar, başlangıç sayısı,
   α ve sürüm bayt bayt aynı dosyayı verir.
-- **Şablon:** son kullanılan α saklanır (§4.2).
+- **Dosya adı (proje sahibi, 17 Aralık 2026):** α 0,05 değilse Excel dosyasının adına ek konur; ekte virgül değil
+  nokta kullanılır.
+  - 0,05 → `equiset-sonuc-<dosya>-<tarih>.xlsx` (bugünkü ad, değişmez);
+  - 0,01 → `equiset-sonuc-<dosya>-<tarih>-alfa-0.01.xlsx`;
+  - 0,001 → `equiset-sonuc-<dosya>-<tarih>-alfa-0.001.xlsx`.
+
+  Adı tek bir işlev üretir; ekranda gösterilen ad da oradan gelir. Şablonun (JSON) adı değişmez.
+- **Şablon:** son kullanılan α saklanır (§4.2). Aynı dosyayla çalışırken seçilen α, gruplar yeniden
+  oluşturulunca ve sayfa ya da başlık satırı değişince korunur; şablon yüklenince şablonun α'sı geçerli olur; yeni
+  dosya 0,05 ile başlar (Görev 10'da uygulandı).
 - **Uygulama yolu (benim kararım, değiştirilebilir):** Bugün `finish()` sonuç dosyasını ve üç APA biçimini
   bir kez üretiyor; atayıcı tüketiliyor (`crates/wasm/src/ic.rs`). Önerim, `finish()`'in üç α için üç
   xlsx ve 3 α × 3 biçim APA tablosu döndürmesi. Ekran ve indirme seçili α'nınkini kullanır. Worker'da

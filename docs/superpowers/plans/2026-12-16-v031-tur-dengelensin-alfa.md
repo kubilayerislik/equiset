@@ -534,7 +534,7 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
     `metinler-v031.ts`'te `ALFA_ETIKETI = "Anlamlılık düzeyi (α)"`; yer tutucudur.
   - Ekrandaki tablo, "Tabloyu kopyala" ve indirme seçili α'nın `SonucAlfaView`'unu kullanır.
   - α değişimi "aynı dosya, farklı başlangıç sayısı" uyarısını tetiklemez ve grupları yeniden oluşturmaz.
-  - Şablon kaydı (Gruplar ve Sonuç) `sablon_yaz`'a, varsa `d.sonuc.alfa`'yı, yoksa `"0.05"`'i geçer.
+  - Şablon kaydı: Sonuç `d.sonuc.alfa`'yı, Gruplar son seçilen ya da şablondan gelen α'yı (`d.sonAlfa`) yazar.
 - Consumes: `SonucAlfaView` (Task 8), `metinler-v031.ts` (Task 9).
 
 - [ ] **Step 1: Testleri yaz.**
@@ -642,5 +642,42 @@ Proje sahibinin düzeltme listesi (17 Aralık 2026):
   değil). İçindekiler, kısım sayfası ve üst bilgi tek satır kalır.
 - [ ] **Listeden sonraki paragraf.** Listeden sonra gelen paragrafın üstünde paragraf aralığı olur (4. bölüm,
   "Bu adımda en çok karıştırılan…"). Kural bütün kılavuza uygulanır.
+- [ ] **Dosya adı cümlesi.** 7. bölümdeki ad örneğine eklenir: "APA tablosu için 0,05 dışında bir anlamlılık düzeyi
+  seçtiyseniz adın sonuna bu da eklenir, örneğin `-alfa-0.01`." Bu bir öneridir; kesin metin proje sahibinin
+  onayına sunulur.
 - [ ] **Sonra:** kılavuz v0.3.1 dosyasından yeniden üretilir; bütün sayfalar denetlenir (bölüm içinde üçte birden
   büyük boşluk yok, başlık + giriş + görsel aynı sayfada), iki derlemenin SHA-256'sı aynı.
+
+### Task 15: Excel dosya adında α (spec §6.1; Görev 12'den hemen sonra, Görev 11'den önce)
+
+**Files:**
+- Modify: `web/src/model/dosya-adi.ts` ve testi, adı gösteren ya da kullanan ekranlar, `docs/kilavuz.md`.
+- Test: `web/src/model/dosya-adi.test.ts`, `web/e2e/sonuc.spec.ts`.
+
+**Interfaces:**
+- Produces: `sonucDosyaAdi(girdiAdi, createdAtMs, alfa)`. Adı yalnızca bu işlev üretir; ekrandaki ad da onu kullanır.
+
+- [ ] **Step 1: Başarısız testler.**
+  - Birim: 0,05'te ad bugünküyle aynı; 0,01 → `-alfa-0.01.xlsx`, 0,001 → `-alfa-0.001.xlsx`; kısaltılan ya da
+    temizlenen adlarda da ek korunur.
+  - e2e: üç α'da inen dosyanın adı; 0,01'den 0,05'e dönünce ek yok; ekli adla inen dosya ayar kaynağı olarak
+    yüklenir ve α'sı gelir.
+- [ ] **Step 2: Uygula.** Şablonun (JSON) adı değişmez. Kullanım kılavuzu burada değişmez (Görev 14).
+- [ ] **Step 3: `docs/kilavuz.md`'ye kuralı yaz.**
+- [ ] **Step 4: Testler (Chromium + WebKit) ve commit.**
+
+## Sürüm öncesi elle denetim
+
+- [ ] Windows: indirilmemiş bir sonuç varken Dosya adımındaki sayfa listesini açıp Enter ile başka bir sayfa seç;
+  "yeni dosyaya geçilsin mi?" sorusu açık kalmalı. (Otomatik test sistem listesine ulaşamıyor.)
+
+## Sonraki belge PR'ına kalanlar
+
+- CLAUDE.md'ye iki kalıcı kural (proje sahibi, 17 Aralık 2026):
+  - main'e birleştirme ya da push, etiket ve Release işlemleri için açık onay. İstek tek mesajda: ne yapılacak,
+    commit ya da SHA, CI durumu, komutlar. "Evet" denmeden işlem yapılmaz.
+  - Onaylanan her karar aynı turda plana ya da spec'e yazılır ve commit edilir; yalnızca oturum belleğinde kalmaz.
+- Kılavuz dizgisi (PR #12'nin gözden geçirmesinden):
+  - başlık, giriş ve görsel birlikte bir sayfadan uzunsa başlık yine yalnız kalabiliyor;
+  - liste içindeki görselin girişi tam metin genişliğinde ölçülüyor;
+  - `web/kilavuz/isaret.ts`'te eksik bir boşluk; iki noktayla biten üç satırlık giriş için test yok.

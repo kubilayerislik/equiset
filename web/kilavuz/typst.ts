@@ -82,7 +82,9 @@ export function kilavuzBasliklari(md: string): Map<string, YontemBasligi> {
 // ---- Satır içi uzantılar: ①–⑳ ve "bkz." göndermeleri ----
 
 type IsaretNoJetonu = Tokens.Generic & { type: 'isaret'; raw: string; n: number };
-type BkzJetonu = Tokens.Generic & { type: 'bkz'; raw: string; bolum: string; alt: string | null };
+/** Bir göndermenin tek hedefi: `ayirici` önceki hedeften ayıran metin (" ve ", ", "), `metin` bağlantı metni. */
+type BkzParcasi = { ayirici: string; metin: string; bolum: string; alt: string | null };
+type BkzJetonu = Tokens.Generic & { type: 'bkz'; raw: string; parcalar: BkzParcasi[] };
 
 const isaretUzantisi: TokenizerExtension = {
   name: 'isaret',
@@ -99,24 +101,45 @@ const isaretUzantisi: TokenizerExtension = {
 };
 
 // "bkz." ile numara arasında satır sonu da olabilir (Markdown'da yumuşak satır sonu); büyük B de tanınır.
-const BKZ = /^[Bb]kz\.\s+(\d+)(?:\.(\d+)(?![.\d])|\.\s+bölüm(?![\p{L}\p{N}]))(?:,\s+(?:"[^"\n]+"|“[^”\n]+”))?/u;
+// Alt bölüm numarası cümle sonu noktasıyla bitebilir ("bkz. 4.2."), ama "4.2.1" ya da "4.21" değil.
+const BKZ_BAS = /^[Bb]kz\.\s+(\d+)(?:\.(\d+)(?!\d|\.\d)|\.\s+bölüm(?![\p{L}\p{N}]))/u;
+/** "bkz. 4.2 ve 4.3", "bkz. 4.2, 4.3": sonraki her alt bölüm numarası da ayrı bir göndermedir. */
+const BKZ_DEVAM = /^(\s*,\s*|\s+ve\s+)(\d+)\.(\d+)(?!\d|\.\d)/u;
+const BKZ_TIRNAK = /^,\s+(?:"[^"\n]+"|“[^”\n]+”)/u;
+/** Rakamla devam etmeyen tek izinli biçim; Görev 3 bunları bağlantıya çevirir. */
+const BKZ_YONTEM = /^[Bb]kz\.\s+yöntem kılavuzu/u;
+const BICIM = '"bkz. 4.2", "bkz. 4.2 ve 4.3", "bkz. 2. bölüm", "bkz. 4.4, "…"" ya da "bkz. yöntem kılavuzu"';
 
 const bkzUzantisi: TokenizerExtension = {
   name: 'bkz',
   level: 'inline',
   start(src: string): number | undefined {
-    const i = src.search(/[Bb]kz\.\s+\d/);
+    const i = src.search(/[Bb]kz\./);
     return i < 0 ? undefined : i;
   },
   tokenizer(src: string): BkzJetonu | undefined {
-    if (!/^[Bb]kz\.\s+\d/.test(src)) return undefined;
-    const m = BKZ.exec(src);
-    if (!m) {
-      throw new Error(
-        `tanınmayan gönderme: "${src.slice(0, 24)}…" (biçim: "bkz. 4.2", "bkz. 2. bölüm" ya da "bkz. 4.4, "…"")`,
-      );
+    if (!/^[Bb]kz\./.test(src) || BKZ_YONTEM.test(src)) return undefined;
+    const m = BKZ_BAS.exec(src);
+    if (!m) throw new Error(`tanınmayan gönderme: "${src.slice(0, 24)}…" (biçim: ${BICIM})`);
+    const parcalar: BkzParcasi[] = [{ ayirici: '', metin: m[0], bolum: m[1] as string, alt: m[2] ?? null }];
+    let uzunluk = m[0].length;
+    if (m[2] !== undefined) {
+      for (let d = BKZ_DEVAM.exec(src.slice(uzunluk)); d; d = BKZ_DEVAM.exec(src.slice(uzunluk))) {
+        parcalar.push({ ayirici: d[1] as string, metin: `${d[2]}.${d[3]}`, bolum: d[2] as string, alt: d[3] as string });
+        uzunluk += d[0].length;
+      }
     }
-    return { type: 'bkz', raw: m[0], bolum: m[1] as string, alt: m[2] ?? null };
+    const tirnak = BKZ_TIRNAK.exec(src.slice(uzunluk));
+    if (tirnak) {
+      (parcalar.at(-1) as BkzParcasi).metin += tirnak[0];
+      uzunluk += tirnak[0].length;
+    }
+    // Tanınan biçimin ardından bir numara daha geliyorsa ("bkz. 2. bölüm ve 3. bölüm") sessizce düz
+    // metin kalmasın.
+    if (/^(?:\s*,\s*|\s+ve\s+)\d/u.test(src.slice(uzunluk))) {
+      throw new Error(`tanınmayan gönderme: "${src.slice(0, 40)}…" (biçim: ${BICIM})`);
+    }
+    return { type: 'bkz', raw: src.slice(0, uzunluk), parcalar };
   },
 };
 
@@ -136,10 +159,17 @@ function dizgi(s: string): string {
  * kendiliğinden bağlantı olmasın). Tırnaklar kaçmaz: Typst onları dile göre akıllı tırnağa çevirir.
  */
 function metinKacis(s: string): string {
-  return s.replace(/\r?\n/g, ' ').replace(/[\\#*_`$@<>[\]~=\-+/]/g, '\\$&');
+  return (
+    s
+      .replace(/\r?\n/g, ' ')
+      .replace(/[\\#*_`$@<>[\]~=\-+/]/g, '\\$&')
+      // Rakamdan sonraki nokta her yerde kaçar: kalın, eğik ya da bağlantı içeriği "1. adım" ile
+      // başlasa da Typst onu numaralı liste sanmaz.
+      .replace(/(\d)\./g, '$1\\.')
+  );
 }
 
-/** Satır başındaki "1." numaralı liste sanılmasın. */
+/** Satır başındaki "1." numaralı liste sanılmasın (metinKacis'ten geçmeyen parçalar için de). */
 function basKacis(s: string): string {
   return s.replace(/^(\d+)\./, '$1\\.');
 }
@@ -442,6 +472,11 @@ class Cevirici {
 
   private sozluk(l: Tokens.List): string {
     const satirlar = l.items.map((m) => {
+      // sozluk() her terime tek bir tanım satırı ayırır; ikinci paragraf ya da iç liste kaybolmasın.
+      const bloklar = m.tokens.filter((t) => t.type !== 'space');
+      if (bloklar.length > 1) {
+        throw new Error(`sözlük maddesinde tek paragraf olmalı (ikinci blok kaybolurdu): ${m.raw.trim().slice(0, 60)}`);
+      }
       const ic = satirIciJetonlari(m.tokens) as Token[];
       const [kalin, ...kalan] = ic;
       const terim = duzMetin((kalin as Tokens.Strong).tokens).replace(/:\s*$/, '');
@@ -512,20 +547,32 @@ class Cevirici {
     return s;
   }
 
+  /** Her hedef ayrı bağlantı olur ("bkz. 4.2 ve 4.3" → iki bağlantı); aradaki metin aynen kalır. */
   private bkz(j: BkzJetonu): string {
-    const anahtar = j.alt === null ? j.bolum : `${j.bolum}.${j.alt}`;
-    const hedef = this.hedefler.get(anahtar);
-    if (hedef === undefined) {
-      const ad = j.alt === null ? `${j.bolum}. bölüm` : anahtar;
-      throw new Error(`gönderilen bölüm yok: "${j.raw}" (${ad} kılavuzda bulunamadı)`);
-    }
-    // Metin aynı kalır; tırnaklar Typst'te akıllı tırnağa döner, şablon ", s. N" ekler.
-    return `#bkz(label(${dizgi(`bolum-${hedef}`)}))[${metinKacis(j.raw)}];`;
+    return j.parcalar
+      .map((p) => {
+        const anahtar = p.alt === null ? p.bolum : `${p.bolum}.${p.alt}`;
+        const hedef = this.hedefler.get(anahtar);
+        if (hedef === undefined) {
+          const ad = p.alt === null ? `${p.bolum}. bölüm` : anahtar;
+          throw new Error(`gönderilen bölüm yok: "${j.raw}" (${ad} kılavuzda bulunamadı)`);
+        }
+        // Metin aynı kalır; tırnaklar Typst'te akıllı tırnağa döner, şablon ", s. N" ekler.
+        return `${metinKacis(p.ayirici)}#bkz(label(${dizgi(`bolum-${hedef}`)}))[${metinKacis(p.metin)}];`;
+      })
+      .join('');
   }
 
   private baglanti(l: Tokens.Link): string {
     const yontem = /^kilavuz\.md(?:#(.+))?$/.exec(l.href);
     const temel = `${DEPO_URL}/blob/v${this.secenek.surum}/docs/kilavuz.md`;
+    if (l.href.startsWith('kilavuz.md')) {
+      // Bağlantı metni yerine "Yöntem kılavuzu, §N" yazılır; başka bir metin sessizce kaybolmasın.
+      const metin = duzMetin(l.tokens);
+      if (!yontem || metin !== 'docs/kilavuz.md') {
+        throw new Error(`yöntem kılavuzu bağlantısı "[docs/kilavuz.md](kilavuz.md#<çapa>)" biçiminde olmalı: ${l.raw}`);
+      }
+    }
     if (yontem) {
       if (yontem[1] === undefined) return `#yontem(none, ${dizgi(temel)});`;
       const capa = decodeURIComponent(yontem[1]);

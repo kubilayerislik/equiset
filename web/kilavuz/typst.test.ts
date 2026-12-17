@@ -159,13 +159,14 @@ const GONDERME_MD = [
 
 test('bkz_bicimleri: alt bölüm, "N. bölüm", tırnaklı ek ve ek bölüm tıklanabilir (Review Focus 3)', () => {
   const typ = cevir(GONDERME_MD);
-  assert.ok(typ.includes('#bkz(label("bolum-5.1"))[bkz. 5.1];'), typ);
+  // Rakamdan sonraki nokta Typst'te kaçar (metinKacis); dizgide görünen metin aynıdır.
+  assert.ok(typ.includes('#bkz(label("bolum-5.1"))[bkz. 5\\.1];'), typ);
   assert.ok(
-    typ.includes('#bkz(label("bolum-4.4"))[bkz. 4.4, "Önceki ayarlarla gelen yeni bilgi ve Onayla"];'),
+    typ.includes('#bkz(label("bolum-4.4"))[bkz. 4\\.4, "Önceki ayarlarla gelen yeni bilgi ve Onayla"];'),
     typ,
   );
-  assert.ok(typ.includes('#bkz(label("bolum-2"))[bkz. 2. bölüm];'), typ);
-  assert.ok(typ.includes('#bkz(label("bolum-A"))[bkz. 9. bölüm];'), typ);
+  assert.ok(typ.includes('#bkz(label("bolum-2"))[bkz. 2\\. bölüm];'), typ);
+  assert.ok(typ.includes('#bkz(label("bolum-A"))[bkz. 9\\. bölüm];'), typ);
   // Şablon hedefi doğrular: derleme hedefleri bulur ve sayfa numarasını ekler.
   const baglantilar = baglantiMetinleri(typ).filter((m) => m.startsWith('bkz.'));
   assert.equal(baglantilar.length, 4, JSON.stringify(baglantilar));
@@ -175,6 +176,23 @@ test('bkz_bicimleri: alt bölüm, "N. bölüm", tırnaklı ek ve ek bölüm tık
   assert.match(baglantilar[3] ?? '', /^bkz\. 9\. bölüm, s\. \d+$/);
 });
 
+test('bkz_cumle_sonu_ve_coklu: "bkz. 4.4." çalışır; "bkz. 4.4 ve 5.1" ile "bkz. 4.4, 5.1" her numarayı bağlar', () => {
+  const typ = cevir(`${GONDERME_MD}\nCümle sonu bkz. 4.4. Çoklu (bkz. 4.4 ve 5.1) ve (bkz. 5.1, 4.4).\n`);
+  assert.ok(
+    typ.includes(
+      'Cümle sonu #bkz(label("bolum-4.4"))[bkz. 4\\.4];. Çoklu (#bkz(label("bolum-4.4"))[bkz. 4\\.4]; ve #bkz(label("bolum-5.1"))[5\\.1];)',
+    ),
+    typ,
+  );
+  assert.ok(typ.includes('(#bkz(label("bolum-5.1"))[bkz. 5\\.1];, #bkz(label("bolum-4.4"))[4\\.4];).'), typ);
+  // Son beş bağlantı yeni paragraftakiler (öncekiler içindekiler ve GONDERME_MD'nin göndermeleri).
+  const baglantilar = baglantiMetinleri(typ);
+  assert.deepEqual(
+    baglantilar.slice(-5).map((m) => m.replace(/, s\. \d+$/, '')),
+    ['bkz. 4.4', 'bkz. 4.4', '5.1', 'bkz. 5.1', '4.4'],
+  );
+});
+
 test('bilinmeyen_bkz_hata: hedefi olmayan ya da tanınmayan gönderme çeviriyi durdurur', () => {
   assert.throws(() => cevir(`${GONDERME_MD}\nSonra (bkz. 4.9).\n`), /4\.9/);
   assert.throws(() => cevir(`${GONDERME_MD}\nSonra (bkz. 3. bölüm).\n`), /3\. bölüm/);
@@ -182,6 +200,13 @@ test('bilinmeyen_bkz_hata: hedefi olmayan ya da tanınmayan gönderme çeviriyi 
   // Satır sonuyla bölünmüş ya da büyük harfle başlayan gönderme de denetlenir.
   assert.throws(() => cevir(`${GONDERME_MD}\nSonra (bkz.\n4.9).\n`), /4\.9/);
   assert.throws(() => cevir(`${GONDERME_MD}\nBkz. 4.9.\n`), /4\.9/);
+  // Çoklu göndermedeki her hedef denetlenir; bağlanamayan çoklu biçim hata verir.
+  assert.throws(() => cevir(`${GONDERME_MD}\n(bkz. 4.4 ve 4.9)\n`), /4\.9/);
+  assert.throws(() => cevir(`${GONDERME_MD}\n(bkz. 2. bölüm ve 9. bölüm)\n`), /tanınmayan gönderme/);
+  // Rakamsız "bkz." yalnızca "bkz. yöntem kılavuzu" biçiminde düz metin kalabilir.
+  assert.throws(() => cevir(`${GONDERME_MD}\n(bkz. Gelişmiş bölümü)\n`), /tanınmayan gönderme.*Gelişmiş/);
+  assert.throws(() => cevir(`${GONDERME_MD}\n(bkz. yukarıda)\n`), /tanınmayan gönderme/);
+  assert.ok(cevir(`${GONDERME_MD}\nAyrıntı için bkz. yöntem kılavuzu, bölüm 2.6.\n`).includes('bkz. yöntem kılavuzu, bölüm 2\\.6\\.'));
 });
 
 // ---- Uyarı kutuları ----
@@ -352,6 +377,24 @@ test('sss_sorulari: Ek A\'da kalın başlayan paragraf soru olur, sonraki blokla
   derle(typ);
 });
 
+test('sozluk_tek_paragraf: ikinci paragrafı ya da iç listesi olan sözlük maddesi hata verir', () => {
+  const bas = '## 10. Kısa sözlük\n\n- **Bilgi:** bir sütun.\n';
+  assert.throws(() => cevir(`${bas}- **Sayı:** bir miktar.\n\n  İkinci paragraf.\n`), /sözlük maddesinde tek paragraf/);
+  assert.throws(() => cevir(`${bas}- **Sayı:** bir miktar.\n  - iç madde\n`), /sözlük maddesinde tek paragraf/);
+});
+
+test('rakam_nokta_liste_olmaz: kalın, eğik, üstü çizili ve bağlantı "N." ile başlasa da numaralı liste çıkmaz', () => {
+  const md = '## 1. Deneme\n\n**1. adım** metin ve *2. eğik* sonra ~~3. çizik~~ ve [4. bağlantı](https://example.org) son.\n';
+  const typ = cevir(md);
+  const enumlar = derle<number>(typ, '#show enum: it => [#metadata(none) <enum>#it]', 'query(<enum>).len()');
+  assert.equal(enumlar, 0, typ);
+  const metinler = duzMetinler(typ);
+  assert.ok(
+    metinler.includes('1. adım metin ve 2. eğik sonra 3. çizik ve 4. bağlantı son.'),
+    JSON.stringify(metinler),
+  );
+});
+
 test('sozluk_iki_sutun_terimleri: Ek B listesi sozluk olur; tanımın ilk harfi dizgide büyür', () => {
   const md = [
     '## 10. Kısa sözlük',
@@ -399,6 +442,9 @@ test('yontem_capali_ve_capasiz: çapa v0.3.0 başlığından numara alır; çapa
     JSON.stringify(metinler),
   );
   assert.throws(() => cevir('## 4. B\n\n[docs/kilavuz.md](kilavuz.md#yok-boyle-bir-baslik)\n'), /yok-boyle-bir-baslik/);
+  // Bağlantı metni yerine "Yöntem kılavuzu, §N" yazıldığından başka bir metin kabul edilmez.
+  assert.throws(() => cevir('## 4. B\n\n[tabakalama](kilavuz.md#26-tabakalama-ve-orantılı-paylaştırma)\n'), /\[docs\/kilavuz\.md\]/);
+  assert.throws(() => cevir('## 4. B\n\n[yöntem kılavuzu](kilavuz.md)\n'), /\[docs\/kilavuz\.md\]/);
 });
 
 // ---- Belge düzeni ----
@@ -436,7 +482,7 @@ test('belge_duzeni: içe aktarma, kapak, künye, giriş, içindekiler, hızlı b
   }
   assert.ok(typ.includes('#enum(tight: true, start: 1, [Dosyayı seçin: #etiket("Devam");.], [Bilgileri seçin.])'), typ);
   assert.doesNotMatch(typ, /kilavuz: surum/);
-  assert.ok(typ.includes('Bu kılavuz Equiset v0.3.0 (#raw("equiset-v0.3.0.html");) içindir.'), typ);
+  assert.ok(typ.includes('Bu kılavuz Equiset v0\\.3\\.0 (#raw("equiset-v0.3.0.html");) içindir.'), typ);
   assert.throws(() => cevir('## 1. A\n\n## Numarasız sonra\n'), /numarasız/);
   derle(typ);
 });

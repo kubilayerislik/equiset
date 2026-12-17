@@ -64,6 +64,7 @@ test('heceleme_ogeye_gore: başlık, alt yazı, tanıtım, içindekiler, kutu ba
         '#show: kilavuz',
         '#kapak("KPKAPAK", "KPKAPAK")',
         '#kunye("KPKUNYE", "KPKUNYE", "https://example.org", "https://example.org/y")',
+        '#giris("KPGIRIS")[ACGIRIS gövde]',
         '#icindekiler()',
         '#kisim("I", "KPKISIM", "KPTANITIM")',
         '#bolum(1, "KPBOLUM", ust: "KPUST")',
@@ -72,6 +73,8 @@ test('heceleme_ogeye_gore: başlık, alt yazı, tanıtım, içindekiler, kutu ba
         '- ACMADDE madde',
         '',
         '#isaretli-madde(1)[ACISARETLI madde]',
+        '#madde[ACDUZMADDE madde]',
+        '#tablo((auto, 1fr), ([KPTABLO], [KPTABLOB]), [ACHUCRE], [ACHUCREB])',
         '#sekil("/docs/kullanim-kilavuzu/gorseller/varyant-tur-once.png", "1.1", "KPSEKIL")',
         '#kutu("not", baslik: "KPKUTU")[ACKUTU gövde]',
         '#altbolum("1.1", "KPALT")',
@@ -89,8 +92,9 @@ test('heceleme_ogeye_gore: başlık, alt yazı, tanıtım, içindekiler, kutu ba
       sayim.set(value.ad, [...(sayim.get(value.ad) ?? []), value.deger]);
     }
     const kapali = ['KPKAPAK', 'KPKUNYE', 'KPKISIM', 'KPTANITIM', 'KPBOLUM', 'KPUST', 'KPSEKIL', 'KPKUTU',
-      'NOT', 'KPALT', 'KPSSS', 'KPSORU', 'KPTERIM'];
-    const acik = ['ACPARAGRAF', 'ACMADDE', 'ACISARETLI', 'ACKUTU', 'ACCEVAP', 'ACTANIM', 'ACSAYFA'];
+      'NOT', 'KPALT', 'KPSSS', 'KPSORU', 'KPTERIM', 'KPGIRIS', 'KPTABLO', 'KPTABLOB'];
+    const acik = ['ACPARAGRAF', 'ACMADDE', 'ACISARETLI', 'ACKUTU', 'ACCEVAP', 'ACTANIM', 'ACSAYFA',
+      'ACGIRIS', 'ACDUZMADDE', 'ACHUCRE', 'ACHUCREB'];
     for (const ad of kapali) {
       const degerler = sayim.get(ad) ?? [];
       assert.ok(degerler.length > 0, `${ad} ölçülmedi`);

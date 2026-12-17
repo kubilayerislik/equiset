@@ -69,6 +69,11 @@
   grid(columns: (1.35em, 1fr), column-gutter: 0.35em,
     box(height: 0.75em, place(left + horizon, dy: 0.02em, isaret-daire(n))), govde))
 
+// İşaretli maddelerle aynı listedeki düz madde: aynı hizada, dairenin yerinde madde noktası.
+#let madde(govde) = block(above: 0.55em, below: 0.55em,
+  grid(columns: (1.35em, 1fr), column-gutter: 0.35em,
+    align(center, text(fill: renk.vurgu, "•")), govde))
+
 // Ekran iletisi {{…}}: tırnak içinde eğik.
 #let ileti(s) = text(style: "italic")[“#s”]
 
@@ -81,8 +86,10 @@
   link(hedef-etiket, text(fill: renk.vurgu)[#metin, s. #_sayfa-no(bulunan.first().location())])
 }
 
-// Yöntem kılavuzu göndermesi: "Yöntem kılavuzu, §2.6", GitHub adresine tıklanır.
-#let yontem(bolum, url) = link(url, text(fill: renk.vurgu)[Yöntem kılavuzu, §#bolum])
+// Yöntem kılavuzu göndermesi: "Yöntem kılavuzu, §2.6", GitHub adresine tıklanır. Çapasız
+// göndermede (`bolum: none`) yalnızca "Yöntem kılavuzu" yazar.
+#let yontem(bolum, url) = link(url, text(fill: renk.vurgu,
+  if bolum == none [Yöntem kılavuzu] else [Yöntem kılavuzu, §#bolum]))
 
 // ---- Bloklar ----
 
@@ -141,13 +148,14 @@
 
 // Şekil kartı; alt yazı "Şekil 4.1 — Adım 2: Bilgiler ekranı". `yol` depo köküne göre mutlak
 // (/docs/kullanim-kilavuzu/gorseller/…). `genis: false` tek satırlık görüntüler içindir (%66).
-#let sekil(yol, no, alt, genis: true, degistirilmis: false) = block(
+// `alt-metni`: Markdown'daki görsel alt metni; PDF'te görselin alternatif metni olur.
+#let sekil(yol, no, alt, genis: true, degistirilmis: false, alt-metni: none) = block(
   width: 100%, breakable: false, above: 1.2em, below: 1.2em,
   align(center, block(
     width: if genis { 100% } else { 66% }, stroke: 0.5pt + renk.cizgi-koyu, radius: 5pt, inset: 7pt, fill: white,
     {
       block(radius: 2pt, clip: true, stroke: 0.4pt + renk.cizgi, below: 6pt, width: 100%,
-        image(yol, width: 100%))
+        image(yol, width: 100%, alt: alt-metni))
       set par(justify: false)
       set text(font: sans, size: 7.8pt, fill: renk.murekkep-2, hyphenate: false)
       align(center)[
@@ -305,6 +313,38 @@
   satir("Kaynak depo", link(depo, text(fill: renk.vurgu, depo)))
   satir("Yöntem kılavuzu", link(yontem-url, text(fill: renk.vurgu, yontem-url)))
   satir("Yazı tipleri", "Inter 4.1 ve Libertinus Serif, SIL Open Font License 1.1")
+})
+
+// Giriş: Markdown'da ilk bölümden önceki metin (kılavuzun başlığı ve giriş paragrafları).
+// İçindekilerden önce, üst ve alt bilgisiz bir ön kısım sayfası; içindekilere girmez.
+#let giris(baslik, govde) = page(header: none, footer: none, {
+  {
+    set par(justify: false)
+    set text(hyphenate: false)
+    v(10mm)
+    text(font: sans, weight: "bold", size: 26pt, fill: renk.murekkep, baslik)
+    v(1mm)
+    _cubuk()
+    v(6mm)
+  }
+  govde
+})
+
+// ---- Tablo ----
+
+// Gövde tablosu: yalnızca yatay çizgiler; başlık satırı Inter. `genislikler`: sütun genişlikleri.
+#let tablo(genislikler, basliklar, ..hucreler) = block(width: 100%, above: 1.2em, below: 1.2em, {
+  set par(justify: false)
+  let satir-sayisi = calc.ceil(hucreler.pos().len() / genislikler.len()) + 1
+  table(
+    columns: genislikler, inset: (x: 5pt, y: 5pt), align: left + top,
+    stroke: (_, y) => (
+      top: if y == 0 { 0.8pt + renk.murekkep } else if y == 1 { 0.5pt + renk.murekkep } else { 0.4pt + renk.cizgi },
+      bottom: if y == satir-sayisi - 1 { 0.8pt + renk.murekkep } else { none },
+    ),
+    table.header(..basliklar.map(b => text(font: sans, weight: "semibold", size: 8.6pt, hyphenate: false, b))),
+    ..hucreler.pos().map(h => text(size: 9.8pt, h)),
+  )
 })
 
 // ---- Kısım açılışı ----

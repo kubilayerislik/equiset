@@ -65,9 +65,13 @@ export function typstDerle(giris: string, cikis: string): void {
  * ayarlarıyla). 0.15'te `typst query` eskidiği için `typst eval … --in` kullanılır.
  */
 export function typstSorgula(giris: string, etiket: string): unknown[] {
-  const ifade = `query(${etiket}).map(it => it.value)`;
+  return typstDegerlendir(giris, `query(${etiket}).map(it => it.value)`) as unknown[];
+}
+
+/** `giris` belgesinin bağlamında Typst `ifade`sini değerlendirir; sonucu JSON olarak döndürür. */
+export function typstDegerlendir(giris: string, ifade: string): unknown {
   const { stdout } = calistir(['eval', ...ortakArgumanlar(), '--in', giris, ifade]);
-  return JSON.parse(stdout) as unknown[];
+  return JSON.parse(stdout) as unknown;
 }
 
 function ortakArgumanlar(): string[] {

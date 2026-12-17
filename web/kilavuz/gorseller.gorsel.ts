@@ -108,6 +108,15 @@ async function goruntu(
   await bolge.scrollIntoViewIfNeeded();
   await duraganYap(page);
   await isaretKoy(page, isaretler);
+  // Kırpım payında (işaretlerin düştüğü yer) sayfa zemini görünmesin: yakalama süresince `--bg`
+  // kart yüzeyinin rengine çekilir; kartın kendisi ve içeriği etkilenmez.
+  const zemin = await page.evaluate(() => {
+    const r = document.documentElement;
+    const bg = getComputedStyle(r).getPropertyValue('--bg').trim();
+    const yuzey = getComputedStyle(r).getPropertyValue('--surface').trim();
+    r.style.setProperty('--bg', yuzey);
+    return bg;
+  });
   const yol = path.join(CIKTI, `${ad}.png`);
   if (yedekOlcek !== undefined && !kirp) throw new Error(`${ad}: yedek ölçek yalnız kırpılan bölgede`);
   const clip = kirp ? await kirpKutusu(page, kirp) : undefined;
@@ -124,8 +133,43 @@ async function goruntu(
     olcekDenetle(yol, ad, clip.width, yedekOlcek);
     console.log(`${ad}.png: ölçek ${OLCEK} ile ${tam} KB > 300 KB; ölçek ${yedekOlcek} ile yeniden alındı`);
   }
+  await page.evaluate(() => document.documentElement.style.removeProperty('--bg'));
+  await kenarDenetle(page, yol, ad, zemin);
   await isaretleriKaldir(page);
   boyutlar.push({ ad, bayt: statSync(yol).size });
+}
+
+/**
+ * Görüntünün dört kenar satır/sütununda sayfa zemini (`--bg`) renginde piksel olmamalı. PNG tarayıcıda
+ * çözülür (Node'da PNG çözücü yok).
+ */
+async function kenarDenetle(page: Page, yol: string, ad: string, zemin: string) {
+  const b64 = readFileSync(yol).toString('base64');
+  const sayi = await page.evaluate(
+    async ({ b64, zemin }) => {
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const bmp = await createImageBitmap(new Blob([bin], { type: 'image/png' }));
+      const cv = new OffscreenCanvas(bmp.width, bmp.height);
+      const cx = cv.getContext('2d')!;
+      cx.drawImage(bmp, 0, 0);
+      const h = zemin.replace('#', '');
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const bl = parseInt(h.slice(4, 6), 16);
+      const { data, width, height } = cx.getImageData(0, 0, bmp.width, bmp.height);
+      let n = 0;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if (y !== 0 && y !== height - 1 && x !== 0 && x !== width - 1) continue;
+          const i = (y * width + x) * 4;
+          if (data[i] === r && data[i + 1] === g && data[i + 2] === bl) n++;
+        }
+      }
+      return n;
+    },
+    { b64, zemin },
+  );
+  expect(sayi, `${ad}: kenarda ${sayi} piksel sayfa zemini (${zemin}) renginde`).toBe(0);
 }
 
 type Kutu = { x: number; y: number; width: number; height: number };

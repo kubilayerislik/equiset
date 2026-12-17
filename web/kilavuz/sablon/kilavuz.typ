@@ -383,8 +383,8 @@
   })
 })
 
-// Künye: kapağın arkası; sayfanın altında kısa, olgusal bilgiler.
-#let kunye(surum, tarih, baski, depo, yontem-url) = page(header: none, footer: none, numbering: none, {
+// Künye: kapağın arkası; sayfanın altında kısa, olgusal bilgiler, en altta telif ve lisans cümlesi.
+#let kunye(surum, tarih, baski, depo, yontem-url, lisans) = page(header: none, footer: none, numbering: none, {
   v(1fr)
   set par(justify: false, spacing: 0.6em)
   set text(font: sans, size: 8pt, fill: renk.murekkep-2, hyphenate: false)
@@ -398,6 +398,8 @@
   satir("Kaynak depo", link(depo, text(fill: renk.vurgu, depo)))
   satir("Yöntem kılavuzu", link(yontem-url, text(fill: renk.vurgu, yontem-url)))
   satir("Yazı tipleri", "Inter 4.1 ve Libertinus Serif, SIL Open Font License 1.1")
+  v(2mm)
+  lisans
 })
 
 // Giriş: Markdown'da ilk bölümden önceki metin (kılavuzun başlığı ve giriş paragrafları).

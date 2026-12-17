@@ -19,7 +19,10 @@ const DEPO_URL = 'https://github.com/kubilayerislik/equiset';
  */
 export const BASKI_TARIHI: Tarih = { yil: 2026, ay: 12, gun: 17 };
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-const VARYANT_NOTU = 'Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.';
+/** Künyedeki telif ve lisans cümlesi (LICENSE, docs/LICENSE); yılı telif yılıdır, baskı tarihinden türemez. */
+const LISANS_CUMLESI =
+  '© 2026 Kubilay Erişlik. Bu kılavuz CC BY 4.0 lisansıyla paylaşılmıştır. Equiset MIT lisanslıdır.';
+const VARYANT_NOTU ='Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.';
 /** Bu piksel genişliğinden dar görseller (tek satırlık görüntüler) dar şekil olur. */
 const GENIS_ESIGI = 1400;
 /**
@@ -378,7 +381,7 @@ class Cevirici {
       `#show: kilavuz.with(tarih: datetime(year: ${yil}, month: ${ay}, day: ${gun}))`,
       '',
       `#kapak(${surum}, ${dizgi(ayYil)})`,
-      `#kunye(${surum}, ${dizgi(ayYil)}, ${dizgi(`${gun} ${ayYil}`)}, ${dizgi(DEPO_URL)}, ${dizgi(yontemUrl)})`,
+      `#kunye(${surum}, ${dizgi(ayYil)}, ${dizgi(`${gun} ${ayYil}`)}, ${dizgi(DEPO_URL)}, ${dizgi(yontemUrl)}, ${dizgi(LISANS_CUMLESI)})`,
     ];
     // Giriş içindekilerden sonra ilk gövde sayfasını açar; Hızlı başlangıç aynı sayfada sürer.
     bas.push('#icindekiler()');

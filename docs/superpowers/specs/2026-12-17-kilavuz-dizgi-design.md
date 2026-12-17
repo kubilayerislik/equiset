@@ -30,7 +30,9 @@ alınır; renkleri, kapağı, bölüm çerçevesi ve görselleri kopyalanmaz.
   - 4.2'deki tür önerisi cümlesinin onaylı düzeltmesi;
   - giriş cümlesi (onaylı): "Ekrandaki düğme ve başlık adları çerçeve içinde (örneğin [[Devam]]), ekranda çıkan
     iletiler *tırnak içinde eğik* yazılmıştır.";
-  - künyede yeni satır (onaylı): "Bu baskı: 17 Aralık 2026".
+  - künyede yeni satır (onaylı): "Bu baskı: 17 Aralık 2026";
+  - künyede telif ve lisans cümlesi (onaylı): "© 2026 Kubilay Erişlik. Bu kılavuz CC BY 4.0 lisansıyla
+    paylaşılmıştır. Equiset MIT lisanslıdır."
 - `[[…]]` / `{{…}}` denetimi, `metinler.json` testi ve SHA kuralları aynen geçerli. Yeni metinlerdeki
   etiketler de teste girer.
 - Ağ isteği yok. Hazır Typst şablonu ya da Typst Universe paketi yok.

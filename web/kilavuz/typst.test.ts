@@ -1,6 +1,7 @@
 // Markdown → Typst çevirici (typst.ts) testleri. Derleme testleri Typst 0.15.1 ister (sablon.test.ts gibi).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { inflateSync } from 'node:zlib';
@@ -497,7 +498,7 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
   const satirlar = typ.split('\n');
   assert.equal(satirlar[0], '#import "/web/kilavuz/sablon/kilavuz.typ": *');
   assert.equal(satirlar[1], '#show: kilavuz.with(tarih: datetime(year: 2026, month: 12, day: 17))');
-  const sira = ['#kapak("0.3.0", "Aralık 2026")', '#kunye("0.3.0", "Aralık 2026", "17 Aralık 2026", "https://github.com/kubilayerislik/equiset", "' + YONTEM + '")',
+  const sira = ['#kapak("0.3.0", "Aralık 2026")', '#kunye("0.3.0", "Aralık 2026", "17 Aralık 2026", "https://github.com/kubilayerislik/equiset", "' + YONTEM + '", "© 2026 ',
     '#icindekiler()', '#giris("Equiset kullanım kılavuzu")[', '#bolum(none, "Hızlı başlangıç")', '#kisim("I", ', '#bolum(1, '];
   let onceki = -1;
   for (const parca of sira) {
@@ -1091,44 +1092,130 @@ test('gercek_gondermeler: kılavuzdaki her gönderme hedefinin gerçek sayfasın
   assert.equal(g.filter((x) => x.etiket.startsWith('konu-')).length, 1);
 });
 
-// ---- PDF'te dakika işareti (′) ----
+// ---- PDF metni ve dakika işareti (′) ----
 
-/** PDF'in açılmış akışlarındaki ToUnicode eşlemelerinin hedef karakterleri (bfchar ve bfrange). */
-function toUnicodeKarakterleri(pdf: Buffer): Set<string> {
-  const sonuc = new Set<string>();
-  const utf16 = (hex: string): string => Buffer.from(hex, 'hex').swap16().toString('utf16le');
+/** `bas`tan sonraki ilk akışın açılmış içeriği. */
+function pdfAkisi(pdf: Buffer, bas: number): string {
+  const m = /stream\r?\n/g;
   const ham = pdf.toString('latin1');
-  for (const m of ham.matchAll(/stream\r?\n/g)) {
-    if (ham.slice((m.index ?? 0) - 3, m.index) === 'end') continue;
-    const bas = (m.index ?? 0) + m[0].length;
-    const govde = pdf.subarray(bas, ham.indexOf('endstream', bas));
-    let metin: string;
-    try {
-      metin = inflateSync(govde).toString('latin1');
-    } catch {
-      metin = govde.toString('latin1');
+  m.lastIndex = bas;
+  m.exec(ham);
+  const govde = pdf.subarray(m.lastIndex, ham.indexOf('endstream', m.lastIndex));
+  try {
+    return inflateSync(govde).toString('latin1');
+  } catch {
+    return govde.toString('latin1');
+  }
+}
+
+/** Bir ToUnicode akışındaki glif kodu → metin eşlemesi (bfchar ve bfrange); başka akışta boş. */
+function toUnicodeEslemesi(metin: string): Map<number, string> {
+  const sonuc = new Map<number, string>();
+  const utf16 = (hex: string): string => Buffer.from(hex, 'hex').swap16().toString('utf16le');
+  for (const b of metin.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+    for (const [, kod, hedef] of (b[1] ?? '').matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+      sonuc.set(parseInt(kod as string, 16), utf16(hedef as string));
     }
-    for (const b of metin.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
-      for (const [, hedef] of (b[1] ?? '').matchAll(/<[0-9A-Fa-f]+>\s*<([0-9A-Fa-f]+)>/g)) {
-        for (const k of utf16(hedef as string)) sonuc.add(k);
+  }
+  for (const b of metin.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+    for (const [, ilk, son, tek, dizi] of (b[1] ?? '').matchAll(
+      /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<([0-9A-Fa-f]+)>|\[([^\]]*)\])/g)) {
+      const bas = parseInt(ilk as string, 16);
+      if (dizi !== undefined) {
+        [...dizi.matchAll(/<([0-9A-Fa-f]+)>/g)].forEach(([, h], i) => sonuc.set(bas + i, utf16(h as string)));
+        continue;
       }
-    }
-    for (const b of metin.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
-      for (const [, ilk, son, tek, dizi] of (b[1] ?? '').matchAll(
-        /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<([0-9A-Fa-f]+)>|\[([^\]]*)\])/g)) {
-        if (dizi !== undefined) {
-          for (const [, h] of dizi.matchAll(/<([0-9A-Fa-f]+)>/g)) for (const k of utf16(h as string)) sonuc.add(k);
-          continue;
-        }
-        const taban = utf16(tek as string);
-        const adet = parseInt(son as string, 16) - parseInt(ilk as string, 16);
-        for (const k of taban) sonuc.add(k);
-        for (let i = 1; i <= adet; i++) sonuc.add(String.fromCodePoint((taban.codePointAt(taban.length - 1) ?? 0) + i));
+      const taban = utf16(tek as string);
+      const sonKod = taban.codePointAt(taban.length - 1) ?? 0;
+      for (let i = 0; i <= parseInt(son as string, 16) - bas; i++) {
+        sonuc.set(bas + i, taban.slice(0, -1) + String.fromCodePoint(sonKod + i));
       }
     }
   }
   return sonuc;
 }
+
+/** PDF'in bütün ToUnicode eşlemelerindeki karakterler. */
+function toUnicodeKarakterleri(pdf: Buffer): Set<string> {
+  const sonuc = new Set<string>();
+  for (const m of pdf.toString('latin1').matchAll(/(?<!end)stream\r?\n/g)) {
+    for (const metin of toUnicodeEslemesi(pdfAkisi(pdf, m.index)).values()) for (const k of metin) sonuc.add(k);
+  }
+  return sonuc;
+}
+
+/** PDF'in `sayfa`. sayfasındaki metin (dizilen parçalar boşlukla birleşik; Typst'in yazdığı yapıya göre). */
+function pdfSayfaMetni(pdf: Buffer, sayfa: number): string {
+  const ham = pdf.toString('latin1');
+  const nesneYeri = (no: string): number => {
+    const m = new RegExp(`(?:^|\\n)${no} 0 obj\\b`).exec(ham);
+    assert.ok(m, `PDF nesnesi yok: ${no}`);
+    return m.index;
+  };
+  const nesne = (no: string): string => ham.slice(nesneYeri(no), ham.indexOf('endobj', nesneYeri(no)));
+  const al = (metin: string, desen: RegExp): string => {
+    const deger = desen.exec(metin)?.[1];
+    assert.ok(deger !== undefined, `PDF'te bulunamadı: ${desen}`);
+    return deger;
+  };
+  const sayfaNolari = [...al(ham, /\/Type\s*\/Pages\b[^>]*?\/Kids\s*\[([^\]]*)\]/).matchAll(/(\d+) 0 R/g)].map((m) => m[1] as string);
+  const s = nesne(sayfaNolari[sayfa - 1] as string);
+  const kaynak = nesne(al(s, /\/Resources (\d+) 0 R/));
+  const yazilar = new Map([...al(kaynak, /\/Font\s*<<([^>]*)>>/).matchAll(/\/(\w+) (\d+) 0 R/g)].map(([, ad, no]) =>
+    [ad, toUnicodeEslemesi(pdfAkisi(pdf, nesneYeri(al(nesne(no as string), /\/ToUnicode (\d+) 0 R/))))] as const));
+  const KACIS: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' };
+  const parcalar: string[] = [];
+  let esleme = new Map<number, string>();
+  let bayt = '';
+  const icerik = pdfAkisi(pdf, nesneYeri(al(s, /\/Contents (\d+) 0 R/)));
+  // Yazı tipi seçimi (/f1 8 Tf) ve dizilen metin ([(…)-7.8(…)]TJ): kodlar iki baytlıktır. Dizgide eşli
+  // ayraçlar kaçışsız yazılabilir; bu yüzden dizgi karakter karakter okunur.
+  for (let i = 0; i < icerik.length; i++) {
+    const yazi = icerik[i] === '/' ? /^\/(\w+) [\d.]+ Tf/.exec(icerik.slice(i, i + 40)) : null;
+    if (yazi) {
+      esleme = yazilar.get(yazi[1] as string) ?? new Map();
+    } else if (icerik[i] === '(') {
+      for (let derinlik = 1; ; ) {
+        const k = icerik[++i] as string;
+        if (k === '(') derinlik++;
+        if (k === ')' && --derinlik === 0) break;
+        if (k !== '\\') {
+          bayt += k;
+          continue;
+        }
+        const sekizli = /^[0-7]{1,3}/.exec(icerik.slice(i + 1, i + 4))?.[0];
+        bayt += sekizli ? String.fromCharCode(parseInt(sekizli, 8)) : (KACIS[icerik[i + 1] as string] ?? icerik[i + 1]);
+        i += sekizli?.length ?? 1;
+      }
+    } else if (icerik.startsWith('TJ', i)) {
+      let cikan = '';
+      for (let k = 0; k + 1 < bayt.length; k += 2) cikan += esleme.get(bayt.charCodeAt(k) * 256 + bayt.charCodeAt(k + 1)) ?? '';
+      parcalar.push(cikan);
+      bayt = '';
+    }
+  }
+  return parcalar.join(' ').replace(/\s+/g, ' ');
+}
+
+test('kunye_lisans: künyede telif ve lisans cümlesi PDF metninde geçer, yazı tiplerinin OFL satırı kalır', () => {
+  const metin = pdfSayfaMetni(pdfDerle(cevir('## 1. A\n\nx\n')), 2);
+  assert.ok(metin.includes('SIL Open Font License 1.1'), metin);
+  assert.ok(metin.includes('© 2026 Kubilay Erişlik. Bu kılavuz CC BY 4.0 lisansıyla paylaşılmıştır. Equiset MIT lisanslıdır.'), metin);
+});
+
+test('lisans_dosyalari: kökte MIT, docs/ altında CC BY 4.0 metni; README ikisine ve OFL dosyasına bağlantı verir', () => {
+  const oku = (yol: string): string => readFileSync(path.join(DEPO_KOKU, yol), 'utf8');
+  assert.match(oku('LICENSE'), /^MIT License\n\nCopyright \(c\) 2026 Kubilay Erişlik\n/);
+  // creativecommons.org'daki resmî metin, bayt bayt.
+  assert.equal(createHash('sha256').update(readFileSync(path.join(DOCS, 'LICENSE'))).digest('hex'),
+    '9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411');
+  const bolum = /\n## Lisans\n([\s\S]*?)(?=\n## |$)/.exec(oku('README.md'))?.[1] ?? '';
+  for (const yol of ['LICENSE', 'docs/LICENSE', 'docs/kullanim-kilavuzu/yazitipleri/OFL.txt']) {
+    assert.ok(bolum.includes(`](${yol})`), `README Lisans bölümünde bağlantı yok: ${yol}`);
+    oku(yol);
+  }
+  assert.ok(bolum.includes('© 2026 Kubilay Erişlik'), bolum);
+});
 
 test('pdf_dakika_isareti_yok: gerçek kılavuzun PDF\'inde ′ (U+2032) yok; kuralsız 10\'dan yakalanır', () => {
   const gercek = toUnicodeKarakterleri(pdfDerle(mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK)));

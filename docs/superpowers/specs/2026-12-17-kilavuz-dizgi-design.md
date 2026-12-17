@@ -78,7 +78,8 @@ typst compile --root <depo> --ignore-system-fonts --font-path docs/kullanim-kila
 - **Şekiller:**
   - İnce çerçeveli, yuvarlak köşeli kart; alt yazı "Şekil 4.1 — Adım 2: Bilgiler ekranı". Numara bölüm
     başına sayılır.
-  - Tek satırlık görüntüler dar (%66), ekran görüntüleri geniş.
+  - Tek satırlık görüntüler dar (%64), ekran görüntüleri geniş; Şekil 5.2 %74 (en küçük yazı 6 punto).
+  - Bölümü bitiren uyarı kutusu, önündeki paragrafla aynı sayfada kalır.
   - Varyant görsellerinde "Değiştirilmiş örnek dosya" etiketi olur; Markdown'daki eğik not satırı bu
     etikete dönüşür.
 - **Uyarı kutuları:**
@@ -132,6 +133,11 @@ typst compile --root <depo> --ignore-system-fonts --font-path docs/kullanim-kila
 
 Görseller yayımlanan v0.3.0 dosyasından (SHA afcc95d3…) yeniden üretilir. Kırpım kart sınırına göre
 yapılır; soldaki gri şerit kalkar. `metinler.json` aynı kurallarla yeniden yazılır.
+
+Baskıdaki yazı büyüsün diye görsellerin çoğu dar pencerede (900–1020 px) alınır; genişlikler
+`gorseller.gorsel.ts`'te görsel başına yazılıdır. Üretici her dar görselin yerleşimini 1280 px ile
+karşılaştırır (`yerlesim.ts`): öğe kümesi, sıra, satır ve sütun yerleri ile satır kırılmaları aynı olmalı,
+değilse durur. Tek izin (onaylı): `sonuc-karti`'nde paragraf içi satır kırılması serbest.
 
 ## Bitiş
 

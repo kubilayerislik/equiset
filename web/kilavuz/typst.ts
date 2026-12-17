@@ -17,10 +17,14 @@ const VARYANT_NOTU = 'Örnek dosyanın bu durumu göstermek için değiştirilmi
 /** Bu piksel genişliğinden dar görseller (tek satırlık görüntüler) dar şekil olur. */
 const GENIS_ESIGI = 1400;
 /**
- * Baskı genişliği (metin genişliğinin yüzdesi) elle seçilen görseller. Gelişmiş bölümü: 5.1 ile
- * ardından gelen kontrol listesinin aynı sayfaya sığdığı en büyük genişlik.
+ * Baskı genişliği (metin genişliğinin yüzdesi) elle seçilen görseller. Gelişmiş bölümü: 14 px'lik
+ * yazının 6 puntoyla basıldığı en küçük genişlik. Sonuç kartı: 6.2'nin girişiyle aynı sayfaya sığar ve
+ * 14 px'lik yazı yine 6 puntodur.
  */
-const SEKIL_ORANLARI = new Map([['gruplar-gelismis.png', 52]]);
+const SEKIL_ORANLARI = new Map([
+  ['gruplar-gelismis.png', 74],
+  ['sonuc-karti.png', 91],
+]);
 
 type Kisim = { no: string; ad: string; tanitim: string | null; bolumler: number[] };
 const KISIMLAR: Kisim[] = [
@@ -511,7 +515,8 @@ class Cevirici {
         if (gorsel) return this.sekil(gorsel, jetonlar, i);
         const metin = this.konuIsareti(p) + basKacis(this.satirIci(p.tokens));
         // "…:" ile biten ve ardından liste ya da şekil gelen paragraf sayfa sonunda tek kalmasın.
-        if (onCumleMi(p, jetonlar, i)) return { cikti: `#on-cumle[${metin}]\n`, atla: 0 };
+        // Bölümü bitiren uyarı kutusu da sonraki sayfada tek başına kalmasın.
+        if (onCumleMi(p, jetonlar, i) || sonKutuyaBagliMi(jetonlar, i)) return { cikti: `#on-cumle[${metin}]\n`, atla: 0 };
         return { cikti: `${metin}\n`, atla: 0 };
       }
       case 'text': {
@@ -876,6 +881,17 @@ function onCumleMi(p: Tokens.Paragraph, jetonlar: Token[], i: number): boolean {
   if (!p.text.trimEnd().endsWith(':')) return false;
   const sonraki = sonrakiBlok(jetonlar, i);
   return sonraki?.type === 'list' || (sonraki?.type === 'paragraph' && tekGorsel(sonraki as Tokens.Paragraph) !== undefined);
+}
+
+/**
+ * `i`'deki paragrafın hemen ardından bölümün son bloğu olan uyarı kutusu mu geliyor? Yalnızca bir
+ * paragraf bağlanır: daha çoğu önceki sayfada üçte birden büyük boşluk bırakabilir (5.1'de bırakır).
+ */
+function sonKutuyaBagliMi(jetonlar: Token[], i: number): boolean {
+  const k = sonrakiIndis(jetonlar, i);
+  if (jetonlar[k]?.type !== 'blockquote') return false;
+  const son = sonrakiBlok(jetonlar, k);
+  return son === undefined || (son.type === 'heading' && (son as Tokens.Heading).depth <= 2);
 }
 
 /** Kalın girişle başlayan paragraf (SSS sorusu ya da "**Konu.** …"). */

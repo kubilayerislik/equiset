@@ -266,6 +266,7 @@ async function goruntu(
   if (yedekOlcek !== undefined && !kirp) throw new Error(`${ad}: yedek ölçek yalnız kırpılan bölgede`);
   const kirpildi = kirp ? await kirpKutusu(page, kirp, ad) : undefined;
   const clip = kirpildi?.kutu;
+  const enKucuk = clip ? await enKucukYazi(page, clip) : '?';
   // Ekran görüntülerinde (sayısal pay) kenardaki gri, uygulamanın gerçek sayfa zeminidir; kart
   // sınırına kıstırılan öğe görüntülerinde (nesne payı) kenarda sayfa zemini kalmamalı.
   const kartaKirpilir = kartaKirpilirMi(kirp);
@@ -292,11 +293,38 @@ async function goruntu(
   }
   await isaretleriKaldir(page);
   if (PENCERELER[ad] !== TAM_PENCERE) await page.setViewportSize({ width: TAM_PENCERE, height: PENCERE_YUKSEKLIGI });
-  console.log(`${ad}: kırpım ${cssGenislik} x ${clip?.height ?? '?'} css px, pencere ${PENCERELER[ad]}`);
+  console.log(
+    `${ad}: kırpım ${cssGenislik} x ${clip?.height ?? '?'} css px, pencere ${PENCERELER[ad]}, en küçük yazı ${enKucuk}`,
+  );
   boyutlar.push({ ad, bayt: statSync(yol).size });
 }
 
 type Kutu = { x: number; y: number; width: number; height: number };
+
+/**
+ * Bölgedeki en küçük yazı boyu (CSS px) ve metni; baskıdaki punto bundan hesaplanır. İşaretler ve üst/alt
+ * simgeler (`<sup>`, `<sub>`) sayılmaz.
+ */
+async function enKucukYazi(page: Page, kutu: Kutu): Promise<string> {
+  return page.evaluate((k) => {
+    let boy = Infinity;
+    let metin = '';
+    const r = document.createRange();
+    const g = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (g.nextNode()) {
+      const p = g.currentNode.parentElement;
+      const t = g.currentNode.textContent?.trim();
+      if (!p || !t || !p.checkVisibility() || p.closest('sup, sub, [data-kilavuz-isaret]')) continue;
+      r.selectNodeContents(g.currentNode);
+      const b = r.getBoundingClientRect();
+      const [x, y] = [(b.left + b.right) / 2 + window.scrollX, (b.top + b.bottom) / 2 + window.scrollY];
+      if (b.width < 2 || x < k.x || x > k.x + k.width || y < k.y || y > k.y + k.height) continue;
+      const px = parseFloat(getComputedStyle(p).fontSize);
+      if (px < boy) [boy, metin] = [px, t.slice(0, 30)];
+    }
+    return `${boy} px ("${metin}")`;
+  }, kutu);
+}
 
 /**
  * Bölgeyi `olcek` piksel yoğunluğunda yazar (yalnız Chromium; CDP `Page.captureScreenshot`).
@@ -655,7 +683,9 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
       { secici: `${tid('durum-satiri')} >> nth=0`, numara: 5, yer: 'sol' },
       { secici: 'summary:has-text("Ayrıntılı denge raporu")', numara: 6, yer: 'sol' },
     ],
-    { ogeler: [page.getByRole('heading', { level: 1 }), ayarlaraDon, yeniDosya], pay: PAY },
+    // Üstte ve altta az sayfa zemini: şekil, yazısı 6 puntonun altına inmeden 6.2'nin girişiyle aynı sayfaya
+    // sığar (sığmazsa sonraki sayfaya kayar ve ④–⑥ açıklamaları şeklin önüne geçer).
+    { ogeler: [page.getByRole('heading', { level: 1 }), ayarlaraDon, yeniDosya], pay: { x: PAY, y: 8 }, sayfa: true },
   );
 
   await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();

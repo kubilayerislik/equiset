@@ -623,14 +623,31 @@ test('gercek_kilavuz_derlenir: docs/kullanim-kilavuzu.md ve örnek md çevrilip 
   derle(mdTypst(ORNEK_MD, SECENEK));
 });
 
-test('gelismis_ve_kontrol_listesi_ayni_sayfada: 5.2 elle seçilen oranda; 5.1 ile kontrol kutusu bölünmez', () => {
+test('bolum_sonu_yalniz_kalmaz: 5.2 en az 6 punto; kontrol listesi ve 4. bölümün son paragrafı sayfada tek başına değil', () => {
   const typ = mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK);
-  assert.match(typ, /#sekil\("[^"]+gruplar-gelismis\.png", "5\.2", "[^"]+", genis: 52%,/);
-  const kutu = '#kutu("onemli", baslik: [';
-  assert.equal(typ.split(kutu).length, 2, 'başlıklı tek Önemli kutusu kontrol listesi olmalı');
-  const sayfalar = derle<number[]>(typ.replace(kutu, `${kutu}#metadata(none)<kontrol>;`), '',
-    '(query(label("bolum-5.1")).first(), query(<kontrol>).first()).map(m => m.location().page())') ?? [];
-  assert.equal(sayfalar[0], sayfalar[1], '5.1 başlığı ile kontrol listesi ayrı sayfalarda');
+  assert.match(typ, /#sekil\("[^"]+gruplar-gelismis\.png", "5\.2", "[^"]+", genis: 74%,/);
+  let isaretli = typ;
+  const isaretle = (metin: string, ad: string): void => {
+    assert.equal(isaretli.split(metin).length, 2, `kılavuzda tam bir kez geçmeli: ${metin}`);
+    isaretli = isaretli.replace(metin, `#metadata(none)<${ad}>;${metin}`);
+  };
+  isaretle('Bölümün altındaki #etiket', 'kapanis');
+  isaretle('Grupları oluşturmadan önce kontrol edin', 'kontrol');
+  isaretle('Bilgileri seçtikten sonra #etiket', 'son4');
+  isaretle('Bu kopyada önceki çalışmada olmayan', 'onceki4');
+  const [kapanis, kontrol, son4, onceki4, yazi] = derle<number[]>(isaretli, '',
+    '(..(<kapanis>, <kontrol>, <son4>, <onceki4>).map(e => query(e).first().location().page()), ' +
+      '14 / 727 * (74% * 156mm - 14pt).pt())') ?? [];
+  assert.equal(kapanis, kontrol, 'kontrol listesi kendi sayfasında yalnız kaldı');
+  assert.equal(son4, onceki4, '4. bölümün son paragrafı kendi sayfasında yalnız kaldı');
+  assert.ok((yazi ?? 0) >= 6, `14 px yazı ${yazi} punto`);
+  // Kayan şekil, ardından gelen açıklamaları (ör. 6.1'in ④–⑥'sı) şeklin önüne geçirebilir.
+  assert.deepEqual(derle(typ, '', 'query(<sekil-kayan>).map(m => m.value)'), [], 'kılavuzda kayan şekil var');
+});
+
+test('son_kutu_oncesi: bölümü bitiren kutunun önündeki paragraf kutuya bağlanır; bölüm ortasındaki kutununki bağlanmaz', () => {
+  const son = cevir('## 1. A\n\nBir.\n\nİki.\n\n> [!NOTE]\n> Kutu.\n\n## 2. B\n\nÜç.\n\n> [!NOTE]\n> Orta.\n\nDört.\n\n> [!TIP]\n> Belge sonu.\n');
+  assert.deepEqual(son.match(/#on-cumle\[.*\]/g), ['#on-cumle[İki.]', '#on-cumle[Dört.]']);
 });
 
 // ---- Satır yüksekliği ----

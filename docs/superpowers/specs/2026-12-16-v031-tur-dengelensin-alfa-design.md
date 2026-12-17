@@ -427,13 +427,25 @@ Yayımlanan v0.3.0 HTML'inde düz metin aramasında böyle bir bildirim bulunama
   bağlantısıyla gösterilir.
 - Aynı metin Release'e ayrı bir dosya olarak eklenir.
 - Bildirimler bağımlılıklardan otomatik üretilir; CI'da eksik bildirim varsa derleme durur.
+- Aynı lisans metnini taşıyan paketler gruplanır: her lisans metni bir kez yazılır, altında onu kullanan
+  paketler listelenir. Pakete özgü telif satırları ayrı kalır.
+- HTML boyutundaki artış ve `check-dist` bütçesine göre durum raporlanır (uyarı 4 MiB, sınır 5 MiB).
+- Lisans metni HTML'e düz veri olarak gömülür; CSS'e ya da kaynak gibi yorumlanabilecek bir öğeye girmez.
+  Penceredeki adresler tıklanabilir bağlantı değildir, düz metin kalır. `check-dist`'in dış kaynak denetimi
+  değiştirilmeden geçer.
 
 Tasarım önerileri (uygulayıcıyı bağlar; proje sahibi değiştirebilir):
 
 - **Kapsam:** WASM'a derlenen crate'ler (`wasm32-unknown-unknown`, yalnızca normal bağımlılıklar; tam
   küme `Cargo.lock`'tan), Rust standart kitaplığı ve arayüz paketine gerçekten giren npm paketleri (derleyicinin
-  modül listesinden, `package.json`'dan değil). Yalnızca geliştirmede kullanılan paketler girmez.
-- **İçerik:** paket adı, sürüm, lisans ve paketin kendi lisans dosyasının metni. Aynı metinler bir kez yazılır.
+  modül listesinden, `package.json`'dan değil). Derleme aracı olup çıktısı HTML'e giren paketler de kapsamdadır:
+  Tailwind CSS (temel stiller), wasm-bindgen'in ürettiği JS, derleyicinin eklediği yardımcı kod. Çıktısı
+  HTML'e girmeyen geliştirme paketleri girmez.
+- **İçerik:** paket adı, sürüm, lisans ve paketin kendi lisans dosyasının metni; Apache-2.0 paketlerinde varsa
+  `NOTICE` dosyası da. Gruplamada yalnızca telif satırları ve boşluk/satır sonu farkları ayrılır; metni başka
+  bir yerde farklı olan lisans ayrı grup olur, farkı sessizce silinmez.
+- **Gömme:** metin betik içinde bir dize olarak durur ve ekrana metin düğümü olarak yazılır (`innerHTML` yok).
+  İçinde `</script>`, `<link` ya da `<style` geçse de HTML bozulmaz ve `check-dist` yanlış alarm vermez.
   Seçenekli lisanslarda (ör. "MIT OR Apache-2.0") MIT varsa MIT seçilir. Lisans metinleri çevrilmez;
   ekranın Türkçe bir başlığı ve bir açıklama cümlesi olur.
 - **Eksik bildirim:** paketin lisans dosyası yoksa ya da lisansı izinli listede değilse üretim, paketin adını

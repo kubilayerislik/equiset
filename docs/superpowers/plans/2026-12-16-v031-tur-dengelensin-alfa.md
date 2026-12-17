@@ -589,11 +589,15 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
 
 - [ ] **Step 1: Başarısız testler.** Lisans dosyası olmayan paket, izinli listede olmayan lisans ve
   kullanılmayan elle kayıt üretimi paketin adıyla durdurur; iki üretim bayt bayt aynıdır; geliştirme paketleri
-  (ör. `axe-core`, `nalgebra`) metinde yoktur; `react` ve `calamine` vardır.
+  (ör. `axe-core`, `nalgebra`) metinde yoktur; `react`, `calamine` ve `tailwindcss` vardır. Aynı metinli iki
+  paket tek grupta, kendi telif satırlarıyla yer alır; bir sözcüğü farklı metin ayrı grup olur. İçinde
+  `</script>`, `<link href="https://…">` ve `<style>` geçen bir lisans metni sayfada aynen görünür ve
+  `check-dist` denetiminden geçer.
 - [ ] **Step 2: Üretici.** Kapsam ve içerik spec §12'deki gibi; ağ isteği yok.
 - [ ] **Step 3: Arayüz.** "Lisanslar" bağlantısı her ekrandan açılır, klavyeyle kullanılır ve kapanınca odak
   bağlantıya döner; kullanıcının seçimleri kaybolmaz. e2e: file:// altında açılır, içindeki metin ayrı dosyayla
-  aynıdır, ağ isteği yoktur, axe denetimi geçer.
+  aynıdır, pencerede `a[href]` yoktur (adresler düz metin), ağ isteği yoktur, axe denetimi geçer.
 - [ ] **Step 4: CI ve yayım.** Dosya `equiset-yapit`'a girer; eksik bildirimde `pnpm ci:yerel` durur (bir paketin
   bildirimi geçici olarak çıkarılıp gösterilir). Yayım listesine ekleme ve SHA-256 denetimi adımı yazılır.
-- [ ] **Step 5: HTML boyutunun artışını ölç ve rapora yaz. Commit.**
+- [ ] **Step 5: Boyut.** `scripts/check-dist.mjs` değiştirilmeden geçer. HTML'in önceki ve sonraki boyutu,
+  artış ve bütçeye göre durum (uyarı 4 MiB, sınır 5 MiB) rapora yazılır. Commit.

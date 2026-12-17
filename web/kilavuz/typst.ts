@@ -17,10 +17,10 @@ const VARYANT_NOTU = 'Örnek dosyanın bu durumu göstermek için değiştirilmi
 /** Bu piksel genişliğinden dar görseller (tek satırlık görüntüler) dar şekil olur. */
 const GENIS_ESIGI = 1400;
 /**
- * Geniş piksel boyuna karşın içeriği dar olan görseller (ör. Gelişmiş bölümü: ayarlar solda, sağ yarı
- * boş) dar şekil olarak dizilir; böylece 5.1 ile ardından gelen kontrol listesi aynı sayfaya sığar.
+ * Baskı genişliği (metin genişliğinin yüzdesi) elle seçilen görseller. Gelişmiş bölümü: 5.1 ile
+ * ardından gelen kontrol listesinin aynı sayfaya sığdığı en büyük genişlik.
  */
-const DAR_SEKILLER = new Set(['gruplar-gelismis.png']);
+const SEKIL_ORANLARI = new Map([['gruplar-gelismis.png', 52]]);
 
 type Kisim = { no: string; ad: string; tanitim: string | null; bolumler: number[] };
 const KISIMLAR: Kisim[] = [
@@ -494,7 +494,8 @@ class Cevirici {
     }
 
     const yol = `/${goreli.split(path.sep).join('/')}`;
-    const ekler = [`genis: ${genis && !DAR_SEKILLER.has(path.basename(mutlak))}`];
+    const oran = SEKIL_ORANLARI.get(path.basename(mutlak));
+    const ekler = [`genis: ${oran === undefined ? genis : `${oran}%`}`];
     if (degistirilmis) ekler.push('degistirilmis: true');
     ekler.push(`alt-metni: ${dizgi(g.text)}`);
     if (aciklama.length > 0) ekler.push(`aciklama: [\n${aciklama.join('\n')}]`);

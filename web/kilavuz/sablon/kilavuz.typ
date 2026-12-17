@@ -177,12 +177,13 @@
 }
 
 // Şekil kartı; alt yazı "Şekil 4.1 — Adım 2: Bilgiler ekranı". `yol` depo köküne göre mutlak
-// (/docs/kullanim-kilavuzu/gorseller/…). `genis: false` tek satırlık görüntüler içindir (%66).
+// (/docs/kullanim-kilavuzu/gorseller/…). `genis: false` tek satırlık görüntüler içindir (%66);
+// `genis` bir oransa (ör. 52%) kart metin genişliğinin o kadarıdır.
 // `alt-metni`: Markdown'daki görsel alt metni; PDF'te görselin alternatif metni olur.
 #let _sekil-karti(yol, no, alt, genis, degistirilmis, alt-metni) = block(
   width: 100%, breakable: false, above: 1.2em, below: 1.2em,
   align(center, block(
-    width: if genis { 100% } else { 66% }, stroke: 0.5pt + renk.cizgi-koyu, radius: 5pt, inset: 7pt, fill: white,
+    width: if type(genis) == ratio { genis } else if genis { 100% } else { 66% }, stroke: 0.5pt + renk.cizgi-koyu, radius: 5pt, inset: 7pt, fill: white,
     {
       block(radius: 2pt, clip: true, stroke: 0.4pt + renk.cizgi, below: 6pt, width: 100%,
         image(yol, width: 100%, alt: alt-metni))

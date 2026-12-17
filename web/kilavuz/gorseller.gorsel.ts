@@ -52,6 +52,11 @@ type Kirp = {
   ogeler: Locator[];
   yatay?: Locator[];
   pay: Pay;
+  /**
+   * Kart görüntüsünde sağdaki boş alan alınmaz: kırpımın sağ kenarı, içeriğin (metin satırları, düğmeler,
+   * alanlar) en sağ noktası + kartın kendi iç dolgusu olur; kenar yine kart yüzeyidir.
+   */
+  sagBosluguKirp?: boolean;
   /** Öğe sayfa zemini üzerinde (kart içinde değil) duran bir bileşimse: kart sınırına kıstırma ve kenar denetimi yok. */
   sayfa?: boolean;
 };
@@ -215,6 +220,12 @@ async function kirpKutusu(page: Page, kirp: Kirp, ad: string): Promise<{ kutu: K
         throw new Error(`${ad}: kırpılan öğe kartın dışına taşıyor`);
       }
     }
+    if (kirp.sagBosluguKirp) {
+      if (kart.sagDolgu <= 0) throw new Error(`${ad}: kartın sağ iç dolgusu ölçülemedi`);
+      const icerikSagi = Math.max(...(await Promise.all(kirp.ogeler.map(icerikSagKenari))));
+      kart.x2 = Math.min(kart.x2, icerikSagi + kart.sagDolgu);
+      console.log(`${ad}: içeriğin sağ kenarı ${icerikSagi.toFixed(1)}, kart dolgusu ${kart.sagDolgu} css px`);
+    }
     // İşaret daireleri kartın içinde kalmalı (beyaz halka kart yüzeyinde görünmez, sayılmaz); yoksa
     // kırpım genişletilmez, hata verilir.
     const isaretler = await page.evaluate(() =>
@@ -249,9 +260,23 @@ async function kirpKutusu(page: Page, kirp: Kirp, ad: string): Promise<{ kutu: K
   return { kutu: { x, y, width: sag - x, height: alt - y }, kose };
 }
 
+/** Öğedeki görünür içeriğin (metin satırları, düğmeler, alanlar) en sağ belge x'i; blok kutuları sayılmaz. */
+async function icerikSagKenari(oge: Locator): Promise<number> {
+  return oge.evaluate((el) => {
+    const kutular: DOMRect[] = [...el.querySelectorAll('button, input')].map((d) => d.getBoundingClientRect());
+    const gezgin = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (gezgin.nextNode()) {
+      const aralik = document.createRange();
+      aralik.selectNodeContents(gezgin.currentNode);
+      kutular.push(...aralik.getClientRects());
+    }
+    return Math.max(...kutular.filter((k) => k.width > 0 && k.height > 0).map((k) => k.right)) + window.scrollX;
+  });
+}
+
 /**
  * Öğeyi içeren kart: en yakın atadan, hesaplanmış arka planı `--surface` rengi olan (donuk) kap.
- * Bulunamazsa hata verir; kart kutusu ve köşe yarıçapı (css px) döner.
+ * Bulunamazsa hata verir; kart kutusu, köşe yarıçapı ve sağ iç dolgusu (css px) döner.
  */
 async function kartKutusu(oge: Locator, ad: string) {
   const bulgu = await oge.evaluate((el) => {
@@ -271,6 +296,7 @@ async function kartKutusu(oge: Locator, ad: string) {
           x2: r.right + window.scrollX,
           y2: r.bottom + window.scrollY,
           kose: Math.max(parseFloat(cs.borderTopLeftRadius) || 0, parseFloat(cs.borderTopRightRadius) || 0),
+          sagDolgu: parseFloat(cs.paddingRight) || 0,
         };
       }
     }
@@ -465,7 +491,7 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
       { secici: 'role=group[name="Bilgisi eksik kişiler"]', numara: 2, yer: 'sol' },
       { secici: 'role=textbox[name="Başlangıç sayısı"]', numara: 3, yer: 'sol' },
     ],
-    { ogeler: [gelismis], pay: DAR_PAY },
+    { ogeler: [gelismis], pay: DAR_PAY, sagBosluguKirp: true },
   );
 
   // --- Adım 4–5 · Oluşturuluyor ve Sonuç --------------------------------------------------------

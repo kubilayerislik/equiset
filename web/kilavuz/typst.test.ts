@@ -608,6 +608,16 @@ test('gercek_kilavuz_derlenir: docs/kullanim-kilavuzu.md ve örnek md çevrilip 
   derle(mdTypst(ORNEK_MD, SECENEK));
 });
 
+test('gelismis_ve_kontrol_listesi_ayni_sayfada: 5.2 elle seçilen oranda; 5.1 ile kontrol kutusu bölünmez', () => {
+  const typ = mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK);
+  assert.match(typ, /#sekil\("[^"]+gruplar-gelismis\.png", "5\.2", "[^"]+", genis: 52%,/);
+  const kutu = '#kutu("onemli", baslik: [';
+  assert.equal(typ.split(kutu).length, 2, 'başlıklı tek Önemli kutusu kontrol listesi olmalı');
+  const sayfalar = derle<number[]>(typ.replace(kutu, `${kutu}#metadata(none)<kontrol>;`), '',
+    '(query(label("bolum-5.1")).first(), query(<kontrol>).first()).map(m => m.location().page())') ?? [];
+  assert.equal(sayfalar[0], sayfalar[1], '5.1 başlığı ile kontrol listesi ayrı sayfalarda');
+});
+
 // ---- Satır yüksekliği ----
 
 test('etiket_satir_yuksekligi: uzun etiket satır sonuna gelse de satır aralığı değişmez (Review Focus 1)', () => {

@@ -9,6 +9,7 @@ import { test, expect } from '../e2e/yardimci.ts';
 import type { Metinler } from './denetim.ts';
 import { DEPO_KOKU, KILAVUZ_SURUMU, kilavuzHtml } from './html.ts';
 import { isaretKoy, isaretleriKaldir, type Isaret } from './isaret.ts';
+import { kenarDenetle, pngCoz, renkOku } from './kenar.ts';
 import {
   ORNEK_YOLU,
   digerVaryanti,
@@ -47,7 +48,15 @@ type Pay = number | { x: number; y: number };
  * Kırpma: `ogeler`in birleşik kutusu, `pay` kadar genişletilmiş. `yatay` öğeleri yalnız genişliğe
  * katılır (ör. tablonun çerçevesi, alttaki dipnot alınmadan).
  */
-type Kirp = { ogeler: Locator[]; yatay?: Locator[]; pay: Pay };
+type Kirp = {
+  ogeler: Locator[];
+  yatay?: Locator[];
+  pay: Pay;
+  /** Öğe sayfa zemini üzerinde (kart içinde değil) duran bir bileşimse: kart sınırına kıstırma ve kenar denetimi yok. */
+  sayfa?: boolean;
+};
+/** Öğe görüntüsü (nesne payı, sayfa bileşimi değil): kart sınırına kıstırılır, kenarı denetlenir. */
+const kartaKirpilirMi = (kirp?: Kirp): kirp is Kirp => kirp !== undefined && typeof kirp.pay !== 'number' && !kirp.sayfa;
 
 const ekranlar: Metinler['ekranlar'] = [];
 const boyutlar: { ad: string; bayt: number }[] = [];
@@ -107,19 +116,16 @@ async function goruntu(
   await expect(bolge).toBeVisible();
   await bolge.scrollIntoViewIfNeeded();
   await duraganYap(page);
-  await isaretKoy(page, isaretler);
-  // Kırpım payında (işaretlerin düştüğü yer) sayfa zemini görünmesin: yakalama süresince `--bg`
-  // kart yüzeyinin rengine çekilir; kartın kendisi ve içeriği etkilenmez.
-  const zemin = await page.evaluate(() => {
-    const r = document.documentElement;
-    const bg = getComputedStyle(r).getPropertyValue('--bg').trim();
-    const yuzey = getComputedStyle(r).getPropertyValue('--surface').trim();
-    r.style.setProperty('--bg', yuzey);
-    return bg;
-  });
+  // Kart sınırına kıstırılan görüntülerde soldaki işaretler kartın sol kenarının içinde kalır.
+  const kartSoli = kartaKirpilirMi(kirp) ? (await kartKutusu(kirp.ogeler[0], ad)).x1 : undefined;
+  await isaretKoy(page, isaretler, kartSoli);
   const yol = path.join(CIKTI, `${ad}.png`);
   if (yedekOlcek !== undefined && !kirp) throw new Error(`${ad}: yedek ölçek yalnız kırpılan bölgede`);
-  const clip = kirp ? await kirpKutusu(page, kirp) : undefined;
+  const kirpildi = kirp ? await kirpKutusu(page, kirp, ad) : undefined;
+  const clip = kirpildi?.kutu;
+  // Ekran görüntülerinde (sayısal pay) kenardaki gri, uygulamanın gerçek sayfa zeminidir; kart
+  // sınırına kıstırılan öğe görüntülerinde (nesne payı) kenarda sayfa zemini kalmamalı.
+  const kartaKirpilir = kartaKirpilirMi(kirp);
   if (clip) {
     await page.screenshot({ path: yol, clip, fullPage: true, animations: 'disabled', caret: 'hide' });
   } else {
@@ -133,43 +139,16 @@ async function goruntu(
     olcekDenetle(yol, ad, clip.width, yedekOlcek);
     console.log(`${ad}.png: ölçek ${OLCEK} ile ${tam} KB > 300 KB; ölçek ${yedekOlcek} ile yeniden alındı`);
   }
-  await page.evaluate(() => document.documentElement.style.removeProperty('--bg'));
-  await kenarDenetle(page, yol, ad, zemin);
+  if (kartaKirpilir) {
+    const zemin = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'));
+    // Yuvarlak kart köşelerinde zemin görünür: köşe payı = kart yarıçapı (css px) x ölçek.
+    const png = pngCoz(readFileSync(yol));
+    const olcek = png.genislik / clip!.width;
+    const sayilar = kenarDenetle(ad, png, renkOku(zemin), Math.ceil(kirpildi!.kose * olcek));
+    console.log(`${ad}: kenar zemin pikseli ${JSON.stringify(sayilar)}`);
+  }
   await isaretleriKaldir(page);
   boyutlar.push({ ad, bayt: statSync(yol).size });
-}
-
-/**
- * Görüntünün dört kenar satır/sütununda sayfa zemini (`--bg`) renginde piksel olmamalı. PNG tarayıcıda
- * çözülür (Node'da PNG çözücü yok).
- */
-async function kenarDenetle(page: Page, yol: string, ad: string, zemin: string) {
-  const b64 = readFileSync(yol).toString('base64');
-  const sayi = await page.evaluate(
-    async ({ b64, zemin }) => {
-      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-      const bmp = await createImageBitmap(new Blob([bin], { type: 'image/png' }));
-      const cv = new OffscreenCanvas(bmp.width, bmp.height);
-      const cx = cv.getContext('2d')!;
-      cx.drawImage(bmp, 0, 0);
-      const h = zemin.replace('#', '');
-      const r = parseInt(h.slice(0, 2), 16);
-      const g = parseInt(h.slice(2, 4), 16);
-      const bl = parseInt(h.slice(4, 6), 16);
-      const { data, width, height } = cx.getImageData(0, 0, bmp.width, bmp.height);
-      let n = 0;
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          if (y !== 0 && y !== height - 1 && x !== 0 && x !== width - 1) continue;
-          const i = (y * width + x) * 4;
-          if (data[i] === r && data[i + 1] === g && data[i + 2] === bl) n++;
-        }
-      }
-      return n;
-    },
-    { b64, zemin },
-  );
-  expect(sayi, `${ad}: kenarda ${sayi} piksel sayfa zemini (${zemin}) renginde`).toBe(0);
 }
 
 type Kutu = { x: number; y: number; width: number; height: number };
@@ -203,7 +182,7 @@ function olcekDenetle(yol: string, ad: string, cssGenislik: number, olcek: numbe
 }
 
 /** Öğelerin birleşik belge kutusu, paylı ve tam piksele yuvarlanmış. */
-async function kirpKutusu(page: Page, kirp: Kirp): Promise<Kutu> {
+async function kirpKutusu(page: Page, kirp: Kirp, ad: string): Promise<{ kutu: Kutu; kose: number }> {
   let x1 = Infinity;
   let y1 = Infinity;
   let x2 = -Infinity;
@@ -222,9 +201,83 @@ async function kirpKutusu(page: Page, kirp: Kirp): Promise<Kutu> {
   }
   const px = typeof kirp.pay === 'number' ? kirp.pay : kirp.pay.x;
   const py = typeof kirp.pay === 'number' ? kirp.pay : kirp.pay.y;
-  const x = Math.floor(Math.max(0, x1 - px));
-  const y = Math.floor(Math.max(0, y1 - py));
-  return { x, y, width: Math.ceil(x2 + px) - x, height: Math.ceil(y2 + py) - y };
+  let cx1 = Math.max(0, x1 - px);
+  let cy1 = Math.max(0, y1 - py);
+  let cx2 = x2 + px;
+  let cy2 = y2 + py;
+  let kose = 0;
+  if (kartaKirpilirMi(kirp)) {
+    // Öğe görüntüsü: kırpım, öğeyi içeren kartın (yüzey rengi dolgulu kap) sınırına kıstırılır.
+    const kart = await kartKutusu(kirp.ogeler[0], ad);
+    for (const o of kirp.ogeler) {
+      const k = await belgeKutusu(page, o);
+      if (k.x1 < kart.x1 - 0.5 || k.y1 < kart.y1 - 0.5 || k.x2 > kart.x2 + 0.5 || k.y2 > kart.y2 + 0.5) {
+        throw new Error(`${ad}: kırpılan öğe kartın dışına taşıyor`);
+      }
+    }
+    // İşaret daireleri kartın içinde kalmalı (beyaz halka kart yüzeyinde görünmez, sayılmaz); yoksa
+    // kırpım genişletilmez, hata verilir.
+    const isaretler = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-kilavuz-isaret]')].map((d) => {
+        const r = d.getBoundingClientRect();
+        return {
+          numara: d.getAttribute('data-kilavuz-isaret'),
+          x1: r.left + window.scrollX,
+          y1: r.top + window.scrollY,
+          x2: r.right + window.scrollX,
+          y2: r.bottom + window.scrollY,
+        };
+      }),
+    );
+    for (const i of isaretler) {
+      if (i.x1 < kart.x1 - 0.5 || i.y1 < kart.y1 - 0.5 || i.x2 > kart.x2 + 0.5 || i.y2 > kart.y2 + 0.5) {
+        throw new Error(`${ad}: işaret ${i.numara} kartın dışına düşüyor (kart ${JSON.stringify(kart)}, işaret ${JSON.stringify(i)})`);
+      }
+    }
+    cx1 = Math.max(cx1, kart.x1);
+    cy1 = Math.max(cy1, kart.y1);
+    cx2 = Math.min(cx2, kart.x2);
+    cy2 = Math.min(cy2, kart.y2);
+    kose = kart.kose;
+  }
+  // Kart sınırı kesirli olabilir: içe doğru yuvarlanır, kenarda kart dışı piksel kalmaz.
+  const aralik = kartaKirpilirMi(kirp);
+  const x = aralik ? Math.ceil(cx1) : Math.floor(cx1);
+  const y = aralik ? Math.ceil(cy1) : Math.floor(cy1);
+  const sag = aralik ? Math.floor(cx2) : Math.ceil(cx2);
+  const alt = aralik ? Math.floor(cy2) : Math.ceil(cy2);
+  return { kutu: { x, y, width: sag - x, height: alt - y }, kose };
+}
+
+/**
+ * Öğeyi içeren kart: en yakın atadan, hesaplanmış arka planı `--surface` rengi olan (donuk) kap.
+ * Bulunamazsa hata verir; kart kutusu ve köşe yarıçapı (css px) döner.
+ */
+async function kartKutusu(oge: Locator, ad: string) {
+  const bulgu = await oge.evaluate((el) => {
+    const hex = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+    const probe = document.createElement('div');
+    probe.style.color = hex;
+    document.body.appendChild(probe);
+    const yuzey = getComputedStyle(probe).color;
+    probe.remove();
+    for (let a: Element | null = el; a; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.backgroundColor === yuzey) {
+        const r = a.getBoundingClientRect();
+        return {
+          x1: r.left + window.scrollX,
+          y1: r.top + window.scrollY,
+          x2: r.right + window.scrollX,
+          y2: r.bottom + window.scrollY,
+          kose: Math.max(parseFloat(cs.borderTopLeftRadius) || 0, parseFloat(cs.borderTopRightRadius) || 0),
+        };
+      }
+    }
+    return null;
+  });
+  if (!bulgu) throw new Error(`${ad}: öğeyi içeren yüzey rengi dolgulu kart bulunamadı`);
+  return bulgu;
 }
 
 /** Ekran görüntüsü: başlıktan alt çubuğa (Devam) kadar, paylı. */
@@ -546,7 +599,8 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
         { secici: tid('kimlik-sorusu'), numara: 1, yer: 'sol' },
         { secici: `${tid('kimlik-sorusu')} button:has-text("Öğrenci No")`, numara: 2, yer: 'sag' },
       ],
-      { ogeler: [s.p.getByTestId('sablon-bandi'), soru], pay: DAR_PAY },
+      // Bant sayfa zemininde, soru kartta: sayfa bileşimi (ekran görüntüleri gibi), karta kıstırılmaz.
+      { ogeler: [s.p.getByTestId('sablon-bandi'), soru], pay: DAR_PAY, sayfa: true },
     );
     await s.kapat();
   }

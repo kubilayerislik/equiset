@@ -12,8 +12,17 @@ import type { Page } from '@playwright/test';
 export type Isaret = { secici: string; numara: number; yer?: 'sol-ust' | 'sol' | 'sag' | 'ust' };
 
 const CAP = 24;
+/**
+ * Kart sınırına kırpılan görüntülerde daire (`enSol`): kartın sol dolgusu (22 px) içine sığması için
+ * 20 px; böylece dairenin sağ kenarı karttaki metne değmez.
+ */
+const KART_CAP = 20;
 
-export async function isaretKoy(page: Page, isaretler: Isaret[]): Promise<void> {
+/**
+ * `enSol`: verilirse daire hiçbir zaman bu belge x'inin soluna taşmaz (kart sınırına kırpılan
+ * görüntülerde dairenin kartın içinde kalması için); gerekirse daire öğeye doğru kayar.
+ */
+export async function isaretKoy(page: Page, isaretler: Isaret[], enSol?: number): Promise<void> {
   for (const i of isaretler) {
     const hedef = page.locator(i.secici);
     const adet = await hedef.count();
@@ -41,6 +50,11 @@ export async function isaretKoy(page: Page, isaretler: Isaret[]): Promise<void> 
         x = kutu.x;
         y = kutu.y;
     }
+    if (enSol !== undefined) {
+      const kayma = await page.evaluate(() => window.scrollX);
+      x = Math.max(x, enSol - kayma + KART_CAP / 2);
+    }
+    const cap = enSol !== undefined ? KART_CAP : CAP;
     await page.evaluate(
       ({ numara, x, y, cap }) => {
         const d = document.createElement('div');
@@ -58,7 +72,7 @@ export async function isaretKoy(page: Page, isaretler: Isaret[]): Promise<void> 
         s.background = renk;
         s.color = '#FFFFFF';
         s.boxShadow = '0 0 0 2px #FFFFFF';
-        s.font = `700 13px/${cap}px -apple-system, system-ui, sans-serif`;
+        s.font = `700 ${cap < 24 ? 12 : 13}px/${cap}px -apple-system, system-ui, sans-serif`;
         s.textAlign = 'center';
         s.pointerEvents = 'none';
         s.zIndex = '2147483647';
@@ -67,7 +81,7 @@ export async function isaretKoy(page: Page, isaretler: Isaret[]): Promise<void> 
         s.boxSizing = 'border-box';
         document.body.appendChild(d);
       },
-      { numara: i.numara, x, y, cap: CAP },
+      { numara: i.numara, x, y, cap },
     );
   }
 }

@@ -274,8 +274,11 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
   }
 
   function satirTusu(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') satirOnayla(e.currentTarget.value);
-    else if (e.key === 'Escape') setSatirAcik(false);
+    if (e.key === 'Enter') {
+      // Aynı basışın `keypress`'i, açılan sorunun odağı alan "Vazgeç" düğmesine gidip onu tıklamasın.
+      e.preventDefault();
+      satirOnayla(e.currentTarget.value);
+    } else if (e.key === 'Escape') setSatirAcik(false);
   }
 
   const dosya = durum.dosya;

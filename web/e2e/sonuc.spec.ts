@@ -566,10 +566,8 @@ test('α: aynı dosyanın başlık satırı değişince korunur; yeni dosyada (s
       beklenen: '0.01',
       degistir: async () => {
         await kart.getByRole('button', { name: 'Başlık satırı değiştir' }).click();
-        const alan = kart.getByTestId('baslik-satiri');
-        await alan.fill('2');
-        // Enter değil, alandan çıkma: Enter'ın aynı basışı açılan sorunun odaklı "Vazgeç"ini de tetikliyor.
-        await alan.blur();
+        await kart.getByTestId('baslik-satiri').fill('2');
+        await page.keyboard.press('Enter');
         await gec();
         await expect(kart).toContainText('Başlık satırı: 2');
       },

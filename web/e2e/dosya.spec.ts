@@ -363,3 +363,86 @@ test('alan dışına bırakılan dosyayı tarayıcı açmaz; kartın üstüne b�
   await expect(page.getByTestId('dosya-hatasi').locator('code')).toHaveText('OKUNAMADI');
   expect(page.url()).toBe(adres);
 });
+
+/** Dosyayla önerilen ayarlarda atama yapar, indirmeden tarayıcı geriyle Dosya'ya döner. */
+async function indirilmemisSonuclaDosyaya(page: import('@playwright/test').Page, dosya: string) {
+  await ac(page);
+  await page.getByTestId('dosya-girdi').setInputFiles(dosya);
+  for (const n of [2, 3, 5]) {
+    await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(new RegExp(`#adim-${n}$`), { timeout: 60_000 });
+  }
+  for (const n of [3, 2, 1]) {
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`#adim-${n}$`));
+  }
+}
+
+test('indirilmemiş sonuç varken başlık satırı Enter ile değişir: soru açık kalır; Vazgeç satırı ve sonucu korur, onay uygular', async ({ page }) => {
+  await indirilmemisSonuclaDosyaya(page, testdata('ornek-kucuk.xlsx'));
+  const kart = page.getByTestId('dosya-karti');
+  const onay = page.getByTestId('yeni-dosya-onayi');
+  const vazgec = onay.getByRole('button', { name: 'Vazgeç' });
+  const satirDegistir = kart.getByRole('button', { name: 'Başlık satırı değiştir' });
+  const enterIle2 = async () => {
+    await satirDegistir.click();
+    await kart.getByTestId('baslik-satiri').fill('2');
+    await page.keyboard.press('Enter');
+  };
+
+  // Soruyu açan Enter basışı, odağı alan "Vazgeç"i tetiklemez.
+  await enterIle2();
+  await expect(vazgec).toBeFocused();
+  await expect(onay).toBeVisible();
+  await expect(kart).toContainText('Başlık satırı: 1');
+
+  // Vazgeç (yeni bir Enter basışıyla): satır ve sonuç korunur.
+  await page.keyboard.press('Enter');
+  await expect(onay).toHaveCount(0);
+  await expect(satirDegistir).toBeFocused();
+  await expect(kart).toContainText('Başlık satırı: 1');
+  await expect(kart).toContainText('25 kişi');
+  for (const n of [2, 3, 5]) {
+    await page.goForward();
+    await expect(page).toHaveURL(new RegExp(`#adim-${n}$`));
+  }
+  await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 12 kişi · Kontrol 12 kişi · gruba alınmayan 1');
+  for (const n of [3, 2, 1]) {
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`#adim-${n}$`));
+  }
+
+  // Onaylanınca yeni satır uygulanır.
+  await enterIle2();
+  await onay.getByRole('button', { name: 'Yeni dosyaya geç' }).click();
+  await expect(onay).toHaveCount(0);
+  await expect(kart).toContainText('Başlık satırı: 2');
+  await expect(kart).toContainText('24 kişi');
+});
+
+test('indirilmemiş sonuç varken soruyu açan öteki tuş basışları da soruyu kapatmaz: sayfa seçimi ve "Başka dosya"', async ({ page }) => {
+  await indirilmemisSonuclaDosyaya(page, SURUM_SONUCU);
+  const kart = page.getByTestId('dosya-karti');
+  const onay = page.getByTestId('yeni-dosya-onayi');
+  const vazgec = onay.getByRole('button', { name: 'Vazgeç' });
+
+  // Kapalı listede harf yazmak o harfle başlayan sayfayı ("Denge raporu") seçer.
+  await kart.getByRole('button', { name: 'Sayfa değiştir' }).click();
+  await kart.getByTestId('sayfa-secimi').focus();
+  await page.keyboard.press('d');
+  await expect(vazgec).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(onay).toHaveCount(0);
+  await expect(kart).toContainText('Sayfa: Atama');
+
+  const baska = kart.getByRole('button', { name: 'Başka dosya' });
+  for (const tus of ['Enter', 'Space']) {
+    await baska.focus();
+    await page.keyboard.press(tus);
+    await expect(vazgec).toBeFocused();
+    await page.keyboard.press(tus);
+    await expect(onay).toHaveCount(0);
+    await expect(baska).toBeFocused();
+  }
+});

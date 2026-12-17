@@ -601,3 +601,20 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
   bildirimi geçici olarak çıkarılıp gösterilir). Yayım listesine ekleme ve SHA-256 denetimi adımı yazılır.
 - [ ] **Step 5: Boyut.** `scripts/check-dist.mjs` değiştirilmeden geçer. HTML'in önceki ve sonraki boyutu,
   artış ve bütçeye göre durum (uyarı 4 MiB, sınır 5 MiB) rapora yazılır. Commit.
+
+### Task 13: "Sayfa düzeni kararlı değil" iletisi (spec §9; kılavuz yeniden üretilmeden önce)
+
+Ön koşul: PR #12 main'e birleşmiş ve main `v031` dalına alınmış olmalı; kılavuz dizgisinin kodu oradan gelir.
+
+**Files:**
+- Modify: `web/kilavuz/typst-derle.ts` ve testleri; gerekirse `web/kilavuz/pdf.ts`.
+
+- [ ] **Step 1: Yinelenebilir örnek.** PR #12'nin gözden geçirmesinde gerçek kılavuzun bir bölümünün başına 2 ya da
+  16 satır eklenince yerleşim kararlı olmadı. Böyle bir durumu küçük, sentetik bir belgeyle yeniden üret.
+- [ ] **Step 2: Başarısız testler.** Kararsız belgede hata iletisi doğru bölümü ya da sayfayı, yapılacak işi ve
+  Typst'in özgün uyarısını içerir; kararsızlık başka bir bölüme taşınınca iletideki yer de değişir. Kararlı belge
+  iletisiz derlenir.
+- [ ] **Step 3: Yeri bul, iletiyi yaz.** Yer ölçümle bulunur; yöntem uygulayıcıya bırakılır. Kararlı belgenin
+  üretim süresi ve PDF'i değişmez (aynı SHA-256).
+- [ ] **Step 4: Gerçek kılavuzla dene** (geçici kopyada satır ekleyerek), iletinin önerdiği düzeltmeyi uygula ve
+  üretimin geçtiğini göster. Commit.

@@ -377,6 +377,14 @@ kaynaktan doğrulandı:
   Release'teki SHA ile aynı olur (`docs/surum-yayimlama.md`).
 - Sonuç ekranındaki α seçimi ve Karar sütunu için kılavuza kısa bir bölüm eklenir. Metni ikinci katmanın
   metinleri kesinleşince yazılır.
+- **"Sayfa düzeni kararlı değil" iletisi (proje sahibi isteği, 17 Aralık 2026).** Kılavuz yeniden üretilirken
+  Typst yerleşimi kararlı hâle getiremezse üretim zaten durur (`web/kilavuz/typst-derle.ts`), ama ileti yalnızca
+  Typst'in uyarısını yineler. İleti Türkçe olur ve şunları söyler:
+  - kararsızlığın hangi bölümde ya da sayfada olduğu;
+  - ne yapılacağı: ör. ilgili paragrafı kısaltmak ya da görselin genişliğini değiştirmek.
+  Yer ölçümle bulunur, tahmin edilmez; tek bir yere indirilemiyorsa ileti bulunan en dar aralığı verir ve
+  bunun bir aralık olduğunu söyler. Typst'in özgün uyarısı iletinin sonunda kalır. Bu iş sürüm yayımlanmadan,
+  kılavuzun yeniden üretilmesinden önce biter.
 
 ## 10. Pilot sonrası kesinleşecekler (ikinci katman, yalnızca taslak)
 

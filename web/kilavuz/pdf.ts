@@ -1,42 +1,26 @@
-// Kılavuzu (docs/kullanim-kilavuzu.md) ağsız bir PDF'e çevirir: Markdown → HTML → Chromium yazdırma.
+// Kılavuzu (docs/kullanim-kilavuzu.md) Typst ile belirlenimci, ağsız bir PDF'e dizer.
 // Kullanım: node kilavuz/pdf.ts [kilavuz.md yolu]   (yol verilmezse docs/kullanim-kilavuzu.md)
-// Görseller yerel file:// yolundan yüklenir; file: dışındaki her istek reddedilir ve sayılır.
+// Sıra: Typst sürümü denetlenir → Markdown typst.ts ile Typst'e çevrilir → gövde
+// web/dist-kilavuz/kilavuz-govde.typ'ye yazılır → iki kez derlenir; iki PDF'in SHA-256'sı aynı değilse
+// çıkış 1. Yazı tipleri yalnız docs/kullanim-kilavuzu/yazitipleri'den.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { chromium } from '@playwright/test';
 import { kilavuzBasligiOku } from './denetim.ts';
 import { DEPO_KOKU } from './html.ts';
-import { mdHtml } from './md.ts';
+import { typstDerle, typstSurumunuDenetle } from './typst-derle.ts';
+import { mdTypst } from './typst.ts';
 
-const CSS = `
-@page { size: A4; margin: 18mm; }
-html { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11pt; line-height: 1.5; color: #111; }
-body { margin: 0; }
-h1, h2, h3, h4 { break-after: avoid; line-height: 1.25; }
-h1 { font-size: 22pt; }
-h2 { font-size: 16pt; margin-top: 1.6em; }
-h3 { font-size: 13pt; }
-img { max-width: 100%; height: auto; break-inside: avoid; }
-figure, table, pre, blockquote { break-inside: avoid; }
-table { border-collapse: collapse; }
-th, td { border: 1px solid #999; padding: 3pt 6pt; }
-code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10pt; }
-pre { background: #f3f3f3; padding: 6pt; white-space: pre-wrap; }
-.etiket { font-weight: 700; }
-.alinti { font-style: italic; }
-nav.icindekiler { break-after: page; }
-nav.icindekiler h2 { margin-top: 0; }
-nav.icindekiler ol { list-style: none; padding-left: 0; }
-nav.icindekiler li.d3 { margin-left: 1.2em; }
-nav.icindekiler a { color: inherit; text-decoration: none; }
-`;
-
-function kacis(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** Ağ isteğine ya da yerel dosya bağlantısına yol açabilecek kaynakları reddeder. */
+function kaynakDenetle(kaynak: string): string | undefined {
+  if (/#import\s+"@/.test(kaynak)) return 'gövdede Typst paketi (#import "@…") var; ağ isteği gerektirir.';
+  if (/"file:/i.test(kaynak)) return 'gövdede file: ile başlayan bağlantı var.';
+  return undefined;
 }
 
-async function main(): Promise<number> {
+const sha256 = (yol: string): string => createHash('sha256').update(readFileSync(yol)).digest('hex');
+
+function main(): number {
   const arg = process.argv[2];
   const mdYolu = arg
     ? path.resolve(process.cwd(), arg)
@@ -47,63 +31,47 @@ async function main(): Promise<number> {
   }
   const md = readFileSync(mdYolu, 'utf8');
   const { surum } = kilavuzBasligiOku(md);
-  const { govde, icindekiler } = mdHtml(md, path.dirname(mdYolu), surum);
-  if (/href="file:/i.test(govde)) {
-    console.error('kılavuzda file: ile başlayan bağlantı var; PDF üretilmedi.');
+  typstSurumunuDenetle();
+
+  let govde: string;
+  try {
+    govde = mdTypst(md, { docsDizini: path.dirname(mdYolu), surum, depoKoku: DEPO_KOKU });
+  } catch (hata: unknown) {
+    const ileti = hata instanceof Error ? hata.message : String(hata);
+    console.error(`${path.relative(DEPO_KOKU, mdYolu)} Typst'e çevrilemedi: ${ileti}\nPDF üretilmedi.`);
     return 1;
   }
-
-  const liste = icindekiler
-    .map((o) => `<li class="d${o.duzey}"><a href="#${o.kimlik}">${kacis(o.metin)}</a></li>`)
-    .join('\n');
-  const html = `<!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><title>Equiset kullanım kılavuzu v${surum}</title>
-<style>${CSS}</style></head><body>
-<nav class="icindekiler"><h2>İçindekiler</h2><ol>
-${liste}
-</ol></nav>
-${govde}
-</body></html>
-`;
+  const sorun = kaynakDenetle(govde);
+  if (sorun) {
+    console.error(`${sorun} PDF üretilmedi.`);
+    return 1;
+  }
 
   const cikti = path.join(DEPO_KOKU, 'web', 'dist-kilavuz');
   mkdirSync(cikti, { recursive: true });
-  const htmlYolu = path.join(cikti, 'kilavuz.html');
+  const govdeYolu = path.join(cikti, 'kilavuz-govde.typ');
   const pdfYolu = path.join(cikti, `equiset-kullanim-kilavuzu-v${surum}.pdf`);
-  writeFileSync(htmlYolu, html);
+  const ikinciYol = path.join(cikti, `equiset-kullanim-kilavuzu-v${surum}.ikinci.pdf`);
+  writeFileSync(govdeYolu, govde);
 
-  let reddedilen = 0;
-  const tarayici = await chromium.launch();
-  try {
-    const sayfa = await tarayici.newPage();
-    await sayfa.route('**/*', async (rota) => {
-      if (rota.request().url().startsWith('file:')) {
-        await rota.continue();
-      } else {
-        reddedilen += 1;
-        console.error(`reddedilen ağ isteği: ${rota.request().url()}`);
-        await rota.abort();
-      }
-    });
-    await sayfa.goto(`file://${htmlYolu}`, { waitUntil: 'load' });
-    await sayfa.pdf({ format: 'A4', printBackground: true, path: pdfYolu });
-  } finally {
-    await tarayici.close();
-  }
-
-  if (reddedilen > 0) {
-    console.error(`${reddedilen} ağ isteği reddedildi; PDF güvenilmez.`);
+  typstDerle(govdeYolu, pdfYolu);
+  typstDerle(govdeYolu, ikinciYol);
+  const birinci = sha256(pdfYolu);
+  const ikinci = sha256(ikinciYol);
+  rmSync(ikinciYol);
+  if (birinci !== ikinci) {
+    // Belirlenimci olmayan bir PDF yayın yolunda kalmasın.
+    rmSync(pdfYolu);
+    console.error(`iki derleme farklı PDF verdi (belirlenimci değil): ${birinci} / ${ikinci}`);
     return 1;
   }
-  const sha = createHash('sha256').update(readFileSync(pdfYolu)).digest('hex');
-  console.log(`${pdfYolu}\nSHA-256: ${sha}`);
+  console.log(`${pdfYolu}\nSHA-256: ${birinci}`);
   return 0;
 }
 
-main().then(
-  (kod) => process.exit(kod),
-  (hata: unknown) => {
-    console.error(hata instanceof Error ? hata.message : String(hata));
-    process.exit(1);
-  },
-);
+try {
+  process.exit(main());
+} catch (hata: unknown) {
+  console.error(hata instanceof Error ? hata.message : String(hata));
+  process.exit(1);
+}

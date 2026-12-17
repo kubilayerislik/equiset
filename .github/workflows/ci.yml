@@ -39,6 +39,21 @@ jobs:
           tar -xzf "$arsiv" -C "$RUNNER_TEMP/binaryen" --strip-components=1
           echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"
 
+      # Kullanım kılavuzu şablon testleri (pnpm test:unit) Typst 0.15.1 gerektirir.
+      - name: Typst
+        run: |
+          set -euo pipefail
+          arsiv="typst-x86_64-unknown-linux-musl.tar.xz"
+          url="https://github.com/typst/typst/releases/download/${TYPST_VERSION}/${arsiv}"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o "$arsiv" "$url"
+          # Bütünlük: açmadan önce tools.env'deki TYPST_SHA256 ile karşılaştır.
+          echo "${TYPST_SHA256}  ${arsiv}" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/typst"
+          tar -xJf "$arsiv" -C "$RUNNER_TEMP/typst" --strip-components=1
+          "$RUNNER_TEMP/typst/typst" --version
+          echo "$RUNNER_TEMP/typst" >> "$GITHUB_PATH"
+
       # Node 26'da Corepack yoktur; pnpm sürümü package.json'daki packageManager alanından gelir.
       - uses: pnpm/action-setup@v6
 
@@ -62,6 +77,17 @@ jobs:
 
       - name: Playwright tarayıcıları
         run: pnpm --filter @equiset/web exec playwright install --with-deps chromium firefox webkit
+
+      # checkout sığ ve etiketsizdir; kılavuz testleri yöntem kılavuzunu (docs/kilavuz.md) kılavuzun
+      # anlattığı sürümün etiketinden okur. Sürüm web/kilavuz/html.ts'teki KILAVUZ_SURUMU'ndan gelir.
+      - name: Kılavuz sürümünün etiketi
+        run: |
+          set -euo pipefail
+          S="$(node --input-type=module -e "import { KILAVUZ_SURUMU } from './web/kilavuz/html.ts'; console.log(KILAVUZ_SURUMU)")" \
+            || { echo "::error::KILAVUZ_SURUMU web/kilavuz/html.ts'ten okunamadı"; exit 1; }
+          [[ "$S" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || { echo "::error::KILAVUZ_SURUMU sürüm biçiminde değil: '$S'"; exit 1; }
+          git fetch --no-tags --depth=1 origin "refs/tags/v${S}:refs/tags/v${S}"
 
       # Yerel betikle aynı adımlar (e2e: üç proje, tek koşucuda sırayla). Betik, üretilen TS
       # tiplerini (`pnpm tipler`) yeniden üretir ve `git diff --exit-code -- web/src/tipler/cekirdek`

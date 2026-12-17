@@ -71,3 +71,15 @@ Bağlamı olmayan bir okurun denetiminde (kılavuz PDF'i ve `equiset-v0.3.0.html
 
 - **"Bu bilgisi boş olan kişiler …" (Sonuç kartı, eksik göstergesi farkı; `web/src/model/sonuc.ts:171`):** okur cümlenin dilbilgisine takıldı ("Bu bilginin"?). **Öneri:** bilginin adını kullanmak: "Yaşı boş olan kişiler Kontrol grubunda biraz daha fazla (%7 / %4)." Genel biçim için ek uyumu zor olduğundan: "“Yaş” bilgisi boş olan kişiler Kontrol grubunda biraz daha fazla (%7 / %4)."
 - **"Tümü açık" yazısı (Bilgiler, `web/src/ekranlar/Bilgiler.tsx:441-448`):** yazı üç biçim alıyor: "Tümü açık", "Tümü kapalı" ve kısmi durumda "3 / 4 açık". Okur kısmi biçimin anlamını (ve kimlik ile herkeste aynı sütunların sayılmadığını) açıklamasız buldu. **Öneri:** kısmi biçimi "4 bilgiden 3'ü açık" yapmak ya da üç durumda da aynı kalıbı kullanmak ("Açık: 3 / 4"; hepsi açıkken "Açık: 4 / 4").
+
+## 5. Sonraki sürüm ve pilot sonrası notları (kılavuz dizgisi çalışmasından, 17 Aralık 2026)
+
+### 5.1 Yöntem kılavuzu tür önerisi kuralını anlatmalı (v0.3.1)
+
+v0.3.0'ın yöntem kılavuzunda (`docs/kilavuz.md`) programın sütun türünü nasıl önerdiği anlatılmıyor. Kullanım kılavuzu 4.2 bu yüzden artık yöntem kılavuzuna göndermiyor; kuralı kısaca kendisi veriyor (proje sahibinin onaylı metni). v0.3.1'in yöntem kılavuzu kuralı anlatmalı; kullanım kılavuzu o zaman oraya gönderebilir.
+
+- **Kural (v0.3.0, `crates/core/src/schema/suggest.rs`, tür önerisi):** bütün dolu hücreleri sayı olan, başında sıfır olan sayı (ör. 007) içermeyen ve farklı değer sayısı min(10, dolu hücre sayısı / 2)'den büyük olan sütun Sayı'dır. Diğer sütunlar 20 ya da daha az farklı değerliyse seçenek olur. Tarih içeren sütunlar ve 20'den fazla farklı değerli metin sütunları kullanılamaz (kapalı gelir).
+
+### 5.2 Tek değerli ve boş hücreli sütunlar APA tablosunda (pilot sonrası, proje sahibi)
+
+Tek değerli ve boş hücreli sütunlar gerçek dosyalarda çoğu zaman ikili bir bilgiyi kodlar (ör. bursu olanlara "Evet", olmayanlara boş). Dengeleme doğru çalışıyor, ama APA tablosu boş hücreleri "Eksik, n (%)" diye raporluyor; oysa bunlar "Hayır" yanıtları. Seçenekler: Bilgiler'de böyle sütunlar için "boş hücreler: eksik / ayrı bir seçenek (ör. Hayır)" seçimi, ya da yalnızca kılavuzda ve ekranda bir uyarı. Pilottan sonra karar verilecek.

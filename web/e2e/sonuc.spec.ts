@@ -1,6 +1,7 @@
 // Oluşturuluyor ve Sonuç ekranları (tasarım §5.4, §5.5, §5.5.1): hüküm, indirme adı, tabaka
 // satırı, Ayrıntılı denge raporu, ayrılma uyarısı, "Yeni dosyayla başla" onayı, tekrar uyarısı,
 // Oluşturuluyor'da İptal ve tarayıcı geri.
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Dialog, Page } from '@playwright/test';
@@ -120,6 +121,53 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   const ihlaller = await page.evaluate(() => window.__cspIhlalleri ?? []);
   expect(ihlaller).toEqual([]);
   expect(await ayrilmaDiyalogu(page)).toBe(false);
+});
+
+test('α: değişince tekrar uyarısı çıkmaz, indirilmeyen α için ayrılma uyarısı yeniden çıkar; şablon seçili α\'yı taşır', async ({ page }) => {
+  await gruplaraGec(page, TABAKALI, false);
+  await olustur(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  const alfa = (ad: string) =>
+    page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: ad, exact: true });
+  const indir = async () => {
+    const indirme = page.waitForEvent('download');
+    await page.getByRole('button', { name: "Excel'i indir" }).click();
+    return readFileSync(await (await indirme).path());
+  };
+  const sablonAlfasi = async (dugme: string) => {
+    const indirme = page.waitForEvent('download');
+    await page.getByRole('button', { name: dugme }).click();
+    return (JSON.parse(readFileSync(await (await indirme).path(), 'utf8')) as { alfa: string }).alfa;
+  };
+  const bildirim = page.getByText('İndirildi.', { exact: true });
+
+  expect(await ayrilmaEngelli(page)).toBe(true);
+  const dosya05 = await indir();
+  await expect(bildirim).toBeVisible();
+  await expect.poll(() => ayrilmaEngelli(page)).toBe(false);
+
+  // 0,01'in dosyası indirilmedi: uyarı yeniden çıkar; gruplar yeniden oluşturulmaz.
+  await alfa('0,01').click();
+  await expect(page).toHaveURL(/#adim-5$/);
+  await expect(page.getByTestId('tekrar-uyarisi')).toHaveCount(0);
+  await expect(bildirim).toHaveCount(0);
+  await expect.poll(() => ayrilmaEngelli(page)).toBe(true);
+  // İndirilmiş α'ya dönünce uyarı yok.
+  await alfa('0,05').click();
+  await expect.poll(() => ayrilmaEngelli(page)).toBe(false);
+  await alfa('0,01').click();
+  const dosya01 = await indir();
+  expect(dosya01.equals(dosya05)).toBe(false);
+  await expect.poll(() => ayrilmaEngelli(page)).toBe(false);
+
+  // Şablon: Sonuç'ta ve Gruplar'a dönünce seçili α.
+  expect(await sablonAlfasi('Bu ayarları sonraki çalışma için kaydet')).toBe('0.01');
+  await page.getByRole('button', { name: 'Ayarlara dön' }).click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+  expect(await sablonAlfasi('Ayarları şablon olarak kaydet')).toBe('0.01');
+  // α değişimi yeni bir atama sayılmaz (Gruplar'da da tekrar uyarısı yok).
+  await expect(page.getByText(TEKRAR_UYARISI)).toHaveCount(0);
 });
 
 test('tekrar uyarısı: aynı dosyayla ikinci atama; "Yeni dosyayla başla" indirilmemişse onay ister', async ({ page }) => {

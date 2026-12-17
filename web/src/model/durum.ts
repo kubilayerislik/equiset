@@ -1,6 +1,7 @@
 // Uygulama durumu ve saf indirgeyici. Rastgelelik ve zaman eylem yüküyle gelir (`yeniTohum`,
 // `sifirla`, `baslangicDurumu` tohumu çağırandan alır); `indirge` aynı girdiye aynı sonucu verir.
 import type { AcceptanceProb } from "../tipler/cekirdek/AcceptanceProb.ts";
+import type { Alfa } from "../tipler/cekirdek/Alfa.ts";
 import type { AllocationConfig } from "../tipler/cekirdek/AllocationConfig.ts";
 import type { ApaTablosu } from "../tipler/cekirdek/ApaTablosu.ts";
 import type { BalanceReport } from "../tipler/cekirdek/BalanceReport.ts";
@@ -85,18 +86,25 @@ export type Calisma =
 /** Çekirdeğin ürettiği üç APA tablosu biçimi. */
 export type ApaUcBicim = { tr_virgul: ApaTablosu; tr_nokta: ApaTablosu; en: ApaTablosu };
 
+/** Bir α'nın sonucu: APA tablosu modeli üç biçimde ve o α ile yazılmış sonuç dosyası. */
+export type AlfaSonucu = { apa: ApaUcBicim; xlsx: Uint8Array };
+
+const VARSAYILAN_ALFA: Alfa = "0.05";
+
 export type SonucBilgisi = {
   rapor: BalanceReport;
   uyarilar: Uyari[];
   kriter: KriterOzeti;
-  /** APA tablosu modeli, üç biçimde (ekran dili ve ondalık ayırıcıya göre seçilir). */
-  apa: ApaUcBicim;
+  /** Her α'nın APA tabloları ve dosyası; ekran, kopyalama ve indirme `alfa`'nınkini kullanır. */
+  sonuclar: Record<Alfa, AlfaSonucu>;
   /** Denge grafiğinin değer sütunları (rapor satırlarıyla aynı sıra). */
   grafik: GrafikDegeri[];
-  xlsx: Uint8Array;
-  /** Bu sonucu üreten yapılandırma (dosya adı tarihi, grup adları, hüküm). */
+  /** Bu sonucu üreten yapılandırma (dosya adı tarihi, grup adları, hüküm). α'sı seçimi izlemez. */
   yapilandirma: AllocationConfig;
-  indirildi: boolean;
+  /** Sonuç ekranında seçili α; atamayı etkilemez (v0.3.1 §6.1). */
+  alfa: Alfa;
+  /** Excel dosyası indirilen α'lar. */
+  indirilenler: Alfa[];
 };
 
 export type Durum = {
@@ -152,13 +160,15 @@ export type Eylem =
       rapor: BalanceReport;
       uyarilar: Uyari[];
       kriter: KriterOzeti;
-      apa: ApaUcBicim;
+      sonuclar: Record<Alfa, AlfaSonucu>;
       grafik: GrafikDegeri[];
-      xlsx: Uint8Array;
       yapilandirma: AllocationConfig;
     }
   | { tur: "calismaIptal" }
   | { tur: "calismaHata"; kod: string; ayrinti: string }
+  /** Sonuç ekranında α seçimi; gruplar yeniden oluşturulmaz. */
+  | { tur: "alfaSec"; alfa: Alfa }
+  /** Seçili α'nın dosyası indirildi. */
   | { tur: "indirildi" }
   | { tur: "sifirla"; tohum: string };
 
@@ -171,12 +181,22 @@ export function calismaSuruyor(d: Durum): boolean {
   return d.calisma.tur === "kurulum" || d.calisma.tur === "cekim";
 }
 
+/** Seçili α'nın dosyası indirildi mi. */
+export function seciliIndirildi(s: SonucBilgisi): boolean {
+  return s.indirilenler.includes(s.alfa);
+}
+
 /**
- * İndirilmemiş bir sonuç var mı: sayfadan ayrılırken tarayıcı uyarısı, yeni dosyaya geçerken
- * uygulama içi onay (tasarım §5.5).
+ * İndirilmemiş bir sonuç var mı (seçili α'ya göre): sayfadan ayrılırken tarayıcı uyarısı, yeni
+ * dosyaya geçerken uygulama içi onay (tasarım §5.5; v0.3.1 §6.1).
  */
 export function indirilmemisSonucVar(d: Durum): boolean {
-  return d.sonuc !== null && !d.sonuc.indirildi;
+  return d.sonuc !== null && !seciliIndirildi(d.sonuc);
+}
+
+/** Şablona yazılacak α: Sonuç ekranında seçili olan; sonuç yoksa varsayılan. */
+export function sablonAlfasi(d: Durum): Alfa {
+  return d.sonuc?.alfa ?? VARSAYILAN_ALFA;
 }
 
 /** `tohum`: çağıranın `yeniTohum()` ile ürettiği ilk başlangıç sayısı. */
@@ -451,11 +471,11 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
           rapor: e.rapor,
           uyarilar: e.uyarilar,
           kriter: e.kriter,
-          apa: e.apa,
+          sonuclar: e.sonuclar,
           grafik: e.grafik,
-          xlsx: e.xlsx,
           yapilandirma: e.yapilandirma,
-          indirildi: false,
+          alfa: d.sablon?.eslesme?.alfa ?? VARSAYILAN_ALFA,
+          indirilenler: [],
         },
         oturumOzetleri,
         tekrarUyarisi: ozet !== undefined && d.oturumOzetleri.has(ozet),
@@ -465,8 +485,13 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
       return { ...d, calisma: { tur: "iptal" } };
     case "calismaHata":
       return { ...d, calisma: { tur: "hata", kod: e.kod, ayrinti: e.ayrinti } };
-    case "indirildi":
-      return d.sonuc ? { ...d, sonuc: { ...d.sonuc, indirildi: true } } : d;
+    case "alfaSec":
+      return d.sonuc ? { ...d, sonuc: { ...d.sonuc, alfa: e.alfa } } : d;
+    case "indirildi": {
+      const s = d.sonuc;
+      if (!s || seciliIndirildi(s)) return d;
+      return { ...d, sonuc: { ...s, indirilenler: [...s.indirilenler, s.alfa] } };
+    }
     case "sifirla":
       // "Yeni dosyayla başla": oturumun atama özetleri korunur.
       return { ...baslangicDurumu(e.tohum), oturumOzetleri: d.oturumOzetleri };

@@ -96,6 +96,59 @@ test('APA tablosu: varsayılan Türkçe virgül; English ve Türkçe nokta biçi
   await expect(page.locator('main .bg-accent')).toHaveCount(1);
 });
 
+const alfa = (page: Page, ad: string) =>
+  page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: ad, exact: true });
+
+/** Karar sütununun başlığı (Değişken, deney, kontrol, Test, Karar, …). */
+const kararBasligi = (page: Page) => page.locator('#apa-tablosu thead tr').nth(1).locator('th').nth(4);
+
+test('α seçimi: Karar başlığı ve kopyalanan tablo değişir; ayrıntılı tablo, grafik ve grup sayıları değişmez', async ({
+  page,
+  context,
+}, testInfo) => {
+  const chromium = testInfo.project.name === 'chromium';
+  if (chromium) await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await sonucaGec(page);
+  await expect(alfa(page, '0,05')).toHaveAttribute('aria-pressed', 'true');
+  await expect(kararBasligi(page)).toHaveText('Karar (α = ,05)');
+
+  const degismeyen = async () => ({
+    sayilar: await page.getByTestId('grup-sayilari').innerText(),
+    rapor: await page.getByTestId('rapor-tablosu').innerText(),
+    grafik: await page.getByTestId('love-grafigi').innerText(),
+    isaretler: await page.getByTestId('love-isaret').evaluateAll((l) => l.map((e) => e.getAttribute('data-smd'))),
+    ozet: await page.getByTestId('teknik-ozet').innerText(),
+    smd: await sutun(page, 6),
+  });
+  const once = await degismeyen();
+  for (const [ad, yazim] of [
+    ['0,01', '01'],
+    ['0,001', '001'],
+  ]) {
+    await alfa(page, ad).click();
+    await expect(alfa(page, ad)).toHaveAttribute('aria-pressed', 'true');
+    await expect(alfa(page, '0,05')).toHaveAttribute('aria-pressed', 'false');
+    await expect(kararBasligi(page)).toHaveText(`Karar (α = ,${yazim})`);
+    expect(await degismeyen()).toEqual(once);
+  }
+
+  // Dil seçimi α'yı korur; kopyalanan tablo seçili α'nınkidir.
+  await alfa(page, '0,01').click();
+  await dil(page, 'English').click();
+  await expect(kararBasligi(page)).toHaveText('Decision (α = .01)');
+  await dil(page, 'Türkçe, virgül').click();
+  await page.getByRole('button', { name: 'Tabloyu kopyala' }).click();
+  const ileti = page.getByTestId('kopyala-iletisi');
+  await expect(ileti).not.toHaveText('');
+  if (chromium) {
+    const metin = await page.evaluate(() => navigator.clipboard.readText());
+    expect(metin).toContain('Karar (α = ,01)');
+  }
+  // α değişince eski tablonun kopyalama iletisi kalkar.
+  await alfa(page, '0,05').click();
+  await expect(ileti).toHaveText('');
+});
+
 test('Tabloyu kopyala: pano HTML ve düz metin alır (Chromium); diğer motorlarda başarı ya da yedek ileti', async ({
   page,
   context,

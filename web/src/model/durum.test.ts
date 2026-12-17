@@ -11,7 +11,9 @@ import {
   izinliEnIleri,
   cokSecenekBilgisi,
   kilitNedeni,
+  sablonAlfasi,
   tekrarUyarisiMetni,
+  type AlfaSonucu,
   type Durum,
   type Eylem,
 } from "./durum.ts";
@@ -94,8 +96,12 @@ function oku(s: SheetSchema = TEMEL, ozet = "a".repeat(64), d: Durum = baslangic
 const uygula = (d: Durum, ...eylemler: Eylem[]): Durum => eylemler.reduce(indirge, d);
 const kalan = (n: number): Eylem => ({ tur: "kalanGeldi", kalan: { kalan: n, eksik_nedeniyle: 0 } });
 
-const TABLO = { satirlar: [] } as unknown as ApaTablosu;
-const APA = { tr_virgul: TABLO, tr_nokta: TABLO, en: TABLO };
+/** α başına ayırt edilebilir sahte sonuç (dosya baytı ve tablo). */
+function alfaSonucu(n: number): AlfaSonucu {
+  const tablo = { satirlar: [], sira: n } as unknown as ApaTablosu;
+  return { apa: { tr_virgul: tablo, tr_nokta: tablo, en: tablo }, xlsx: new Uint8Array([n]) };
+}
+const SONUCLAR = { "0.05": alfaSonucu(1), "0.01": alfaSonucu(2), "0.001": alfaSonucu(3) };
 const GRAFIK: GrafikDegeri[] = [
   { fark: "0,100", kontrol: "1,00", deney: "1,10", p: ",049", deney_ozet: "1,10 (0,50)", kontrol_ozet: "1,00 (0,40)" },
 ];
@@ -106,16 +112,15 @@ function bitti(d: Durum): Durum {
     rapor: { genel: { m: 0, a: null, r: 0, k: 0, p_a: 0.01, cekim: 1, n_t: 2, n_c: 2 }, satirlar: [] },
     uyarilar: [],
     kriter: { k: 0, k_etkin: 0, r: 0, k_etkin_denge: 0, r_denge: 0, sabit_sutunlar: [], a: null, p_a: 0.01 },
-    xlsx: new Uint8Array([1]),
-    apa: APA,
+    sonuclar: SONUCLAR,
     grafik: GRAFIK,
     yapilandirma: {} as AllocationConfig,
   });
 }
 
-test("calismaBitti: apa ve grafik sonuca geçer", () => {
+test("calismaBitti: üç α'nın sonuçları ve grafik sonuca geçer", () => {
   const d = bitti(oku());
-  assert.equal(d.sonuc?.apa, APA);
+  assert.equal(d.sonuc?.sonuclar, SONUCLAR);
   assert.equal(d.sonuc?.grafik, GRAFIK);
 });
 
@@ -494,9 +499,50 @@ test("çalışma geçişleri ve indirildi", () => {
   assert.deepEqual(d.calisma, { tur: "hata", kod: "KABUL_YOK", ayrinti: "" });
   d = bitti(d);
   assert.equal(d.calisma.tur, "bitti");
-  assert.equal(d.sonuc?.indirildi, false);
+  assert.deepEqual(d.sonuc?.indirilenler, []);
   d = indirge(d, { tur: "indirildi" });
-  assert.equal(d.sonuc?.indirildi, true);
+  assert.deepEqual(d.sonuc?.indirilenler, ["0.05"]);
+  // Aynı α'nın yeniden indirilmesi listeyi uzatmaz.
+  assert.deepEqual(indirge(d, { tur: "indirildi" }).sonuc?.indirilenler, ["0.05"]);
+});
+
+// --- α seçimi (v0.3.1 §6.1) ---
+
+test("alfa_degisince_indirme_uyarisi_yeniden_cikar", () => {
+  let d = uygula(bitti(oku()), { tur: "indirildi" });
+  assert.equal(indirilmemisSonucVar(d), false);
+  d = indirge(d, { tur: "alfaSec", alfa: "0.01" });
+  assert.equal(indirilmemisSonucVar(d), true, "0,01'in dosyası indirilmedi");
+  // İndirilmiş α'ya dönünce uyarı yok; öteki α indirilince onda da yok.
+  assert.equal(indirilmemisSonucVar(indirge(d, { tur: "alfaSec", alfa: "0.05" })), false);
+  d = indirge(d, { tur: "indirildi" });
+  assert.deepEqual(d.sonuc?.indirilenler, ["0.05", "0.01"]);
+  assert.equal(indirilmemisSonucVar(d), false);
+  assert.equal(indirilmemisSonucVar(indirge(d, { tur: "alfaSec", alfa: "0.001" })), true);
+  // Yeni atamanın hiçbir dosyası indirilmiş sayılmaz.
+  assert.deepEqual(bitti(d).sonuc?.indirilenler, []);
+  assert.equal(indirilmemisSonucVar(bitti(d)), true);
+});
+
+test("alfa_varsayilan_sablondan", () => {
+  assert.equal(bitti(oku()).sonuc?.alfa, "0.05");
+  assert.equal(bitti(sablonla(eslesme({ alfa: "0.001" }))).sonuc?.alfa, "0.001");
+  const kaldirildi = indirge(sablonla(eslesme({ alfa: "0.001" })), { tur: "sablonKaldir" });
+  assert.equal(bitti(kaldirildi).sonuc?.alfa, "0.05");
+});
+
+test("alfaSec: yalnızca seçili α değişir; tekrar uyarısı çıkmaz, sonuç yokken etkisiz", () => {
+  const d = uygula(oku(), kalan(25));
+  assert.equal(indirge(d, { tur: "alfaSec", alfa: "0.01" }), d);
+  const s = bitti(d);
+  const y = indirge(s, { tur: "alfaSec", alfa: "0.01" });
+  assert.equal(y.tekrarUyarisi, false);
+  assert.deepEqual(y, { ...s, sonuc: { ...s.sonuc, alfa: "0.01" } });
+});
+
+test("sablonAlfasi: sonuç varsa seçili α, yoksa 0,05", () => {
+  assert.equal(sablonAlfasi(oku()), "0.05");
+  assert.equal(sablonAlfasi(indirge(bitti(oku()), { tur: "alfaSec", alfa: "0.001" })), "0.001");
 });
 
 test("izinliEnIleri", () => {

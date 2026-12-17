@@ -66,7 +66,7 @@ type Senaryo = {
 
 const ortak = {
   header_row: 1,
-  // Üç senaryoda da kimlik ilk sütun.
+  // Bütün senaryolarda kimlik ilk sütun.
   kimlik_sutunu: 0,
   alfa: '0.05' as const,
   group_labels: ['Deney', 'Kontrol'] as [string, string],
@@ -74,28 +74,43 @@ const ortak = {
   created_at_unix_ms: SABIT_SAAT,
 };
 
+const ORNEK_KUCUK: Senaryo = {
+  ad: 'ornek-kucuk, önerilen ayarlar',
+  dosya: 'ornek-kucuk.xlsx',
+  beklenen: {
+    ...ortak,
+    input_name: 'ornek-kucuk.xlsx',
+    sheet: 'Katılımcılar',
+    columns: [
+      sutun(0, 'Kimlik', 'id'),
+      sutun(1, 'Yaş', 'numeric'),
+      sutun(2, 'Cinsiyet', 'categorical'),
+      sutun(3, 'Öğrenim düzeyi', 'categorical'),
+      sutun(4, 'İl', 'categorical'),
+      sutun(5, 'Şube', 'categorical'),
+    ],
+    n_t: 12,
+    n_c: 12,
+    p_a: '0.01',
+    missing: 'mean_indicator',
+  },
+  sure: 120_000,
+};
+
 const SENARYOLAR: Senaryo[] = [
+  ORNEK_KUCUK,
   {
-    ad: 'ornek-kucuk, önerilen ayarlar',
-    dosya: 'ornek-kucuk.xlsx',
-    beklenen: {
-      ...ortak,
-      input_name: 'ornek-kucuk.xlsx',
-      sheet: 'Katılımcılar',
-      columns: [
-        sutun(0, 'Kimlik', 'id'),
-        sutun(1, 'Yaş', 'numeric'),
-        sutun(2, 'Cinsiyet', 'categorical'),
-        sutun(3, 'Öğrenim düzeyi', 'categorical'),
-        sutun(4, 'İl', 'categorical'),
-        sutun(5, 'Şube', 'categorical'),
-      ],
-      n_t: 12,
-      n_c: 12,
-      p_a: '0.01',
-      missing: 'mean_indicator',
+    // Aynı senaryo, Sonuç ekranında seçilen α ile (v0.3.1 §6.1): yerel çekirdek atamayı baştan
+    // `alfa = 0.01` yapılandırmasıyla koşar; tarayıcı aynı atamanın α = 0,01 kopyasını yazar.
+    ...ORNEK_KUCUK,
+    ad: 'ornek-kucuk, α = 0,01',
+    sonuc: async (page) => {
+      await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+      const a01 = page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: '0,01', exact: true });
+      await a01.click();
+      await expect(a01).toHaveAttribute('aria-pressed', 'true');
     },
-    sure: 120_000,
+    beklenen: { ...ORNEK_KUCUK.beklenen, alfa: '0.01' },
   },
   {
     ad: 'tabakali-600, İl birebir eşit (Az kişili seçenekler), hassasiyet 0,01',

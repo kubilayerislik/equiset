@@ -8,7 +8,7 @@ import type { EkranOzellikleri } from '../App';
 import { HERKESTE_AYNI_ETIKETI, tabakalamaKapaliMetni, hataGosterimi, hataNesnesi, uyariMetni } from '../hatalar';
 import { indir } from '../indir';
 import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
-import { indirilmemisSonucVar, tekrarUyarisiMetni } from '../model/durum';
+import { indirilmemisSonucVar, sablonAlfasi, seciliIndirildi, tekrarUyarisiMetni } from '../model/durum';
 import { bilgiDurumlari, ekranUyarilari, farkAyrintilari, grafikBasligi, hukum, loveSatirlari, sabitAtananlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
 import { yeniTohum } from '../model/tohum';
 import type { GrafikDegeri } from '../tipler/cekirdek/GrafikDegeri';
@@ -137,6 +137,8 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   if (!sonuc) return null;
 
   const { rapor, uyarilar, kriter, yapilandirma } = sonuc;
+  /** Seçili α'nın tablosu ve dosyası. */
+  const secili = sonuc.sonuclar[sonuc.alfa];
   const adlar = yapilandirma.group_labels;
   const baglam = {
     tabakaSutunlari: yapilandirma.columns.filter((c) => c.esit_dagit).map((c) => c.header),
@@ -152,15 +154,14 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   const disarida = Math.max(0, toplam - n_t - n_c);
 
   function excelIndir() {
-    indir(sonuc!.xlsx, sonucDosyaAdi(yapilandirma.input_name, yapilandirma.created_at_unix_ms));
+    indir(secili.xlsx, sonucDosyaAdi(yapilandirma.input_name, yapilandirma.created_at_unix_ms));
     gonder({ tur: 'indirildi' });
   }
 
   async function sablonKaydet() {
     setSablonHatasi(null);
     try {
-      // α seçimi Görev 10'da gelir; o zamana dek indirilen dosyanınki (0,05).
-      const sablon = await istemci.sablonYapilandirmadan(yapilandirma, '0.05');
+      const sablon = await istemci.sablonYapilandirmadan(yapilandirma, sablonAlfasi(durum));
       const metin = await istemci.sablonYaz(sablon);
       indir(new TextEncoder().encode(metin), sablonDosyaAdi(yapilandirma.input_name), 'application/json');
     } catch (e) {
@@ -210,7 +211,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
           Excel'i indir
         </button>
         <p className={`m-0 mt-2 min-h-5 ${KUCUK}`} aria-live="polite">
-          {sonuc.indirildi ? 'İndirildi.' : ''}
+          {seciliIndirildi(sonuc) ? 'İndirildi.' : ''}
         </p>
         <button type="button" className={`${BAG} mt-1 text-sm`} onClick={() => void sablonKaydet()}>
           Bu ayarları sonraki çalışma için kaydet
@@ -249,7 +250,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
             adlar={adlar}
             baslik={grafikBasligi(durumlar, farkAyrintilari(rapor, durumlar), h.tur)}
           />
-          <ApaTablosu apa={sonuc.apa} />
+          <ApaTablosu apa={secili.apa} alfa={sonuc.alfa} onAlfa={(alfa) => gonder({ tur: 'alfaSec', alfa })} />
           <h2 className="m-0 mt-2 text-base font-semibold">Tablo</h2>
           <RaporTablosu satirlar={rapor.satirlar} grafik={sonuc.grafik} adlar={adlar} />
           <p data-testid="p-notu" className={`m-0 ${KUCUK}`}>

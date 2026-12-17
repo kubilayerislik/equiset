@@ -1,5 +1,7 @@
 # v0.3.1 için istekler (proje sahibi, 14 Aralık 2026)
 
+Tasarım: docs/superpowers/specs/2026-12-16-v031-tur-dengelensin-alfa-design.md
+
 Durum: **v0.3.0 yayımlandıktan sonra** tasarlanıp uygulanacak. v0.3.0'ı etkilemez.
 
 ## 1. APA tablosu için anlamlılık düzeyi (α)

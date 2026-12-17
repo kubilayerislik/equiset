@@ -244,7 +244,7 @@ Denge raporunda |SMD| ≥ 0,1 ile işaretlenmiş bir değişken görmek de yenid
 
 ### 5.2 Ayarları çalıştırmadan önce sabitleyin
 
-Çalıştırmadan önce şunları yazılı olarak sabitleyin: girdi dosyası, sütun türleri (hangi sütunların denge değişkeni, hangilerinin tabaka olduğu), grup büyüklükleri, p_a, eksik veri yöntemi ve nadir düzey birleştirmeleri. Equiset ayarları JSON şablonu olarak kaydetmeye izin verir; bu şablon sabitlenen ayarların kaydı olarak saklanabilir.
+Çalıştırmadan önce şunları yazılı olarak sabitleyin: girdi dosyası, her sütunun türü (sayı ya da seçenek), dengelenip dengelenmeyeceği ve tabaka olup olmadığı, kimlik sütunu, grup büyüklükleri, p_a, eksik veri yöntemi ve nadir düzey birleştirmeleri. Equiset ayarları JSON şablonu olarak kaydetmeye izin verir; bu şablon sabitlenen ayarların kaydı olarak saklanabilir.
 
 > **Öneri — gözden geçirilecek:** Ayarlar ve JSON şablonu, atama çalıştırılmadan önce bir ön kayıt platformuna (örneğin OSF) ya da tarihli bir kurum içi kayda konmalıdır. Ön kayıt, analiz ve tasarım kararlarının veriler görülmeden verildiğini belgelemenin yerleşik yoludur (Nosek, Ebersole, DeHaven ve Mellor, 2018). Başlangıç sayısı ön kayda yazılmayabilir; otomatik üretilen başlangıç sayısı Parametreler sayfasında kaydedilir.
 
@@ -262,7 +262,7 @@ Gerçek bir hata, atamanın içeriğine bakmadan tanımlanabilen bir sorundur: y
 
 ## 6. Sonuç dosyası ve Parametreler sayfası
 
-Her çalıştırma tek bir Excel dosyası üretir; dosyada beş sayfa vardır: **Atama**, **Denge raporu**, **Parametreler**, **APA Tablo** ve **APA Table**. Dosyayı açıp denetlemek için Excel yeterlidir; Equiset'e geri yüklemek gerekmez. Aynı girdi, aynı ayarlar, aynı başlangıç sayısı ve aynı Equiset sürümü her seferinde aynı dosyayı verir.
+Her çalıştırma tek bir Excel dosyası üretir; dosyada beş sayfa vardır: **Atama**, **Denge raporu**, **Parametreler**, **APA Tablo** ve **APA Table**. Dosyayı açıp denetlemek için Excel yeterlidir; Equiset'e geri yüklemek gerekmez. Aynı girdi, aynı ayarlar, aynı başlangıç sayısı, aynı α ve aynı Equiset sürümü her seferinde aynı dosyayı verir.
 
 > **Önemli:** Sonuç dosyasını Excel'de açıp kaydetmeyin. Excel dosyayı yeniden yazar; metin olarak saklanan kritik değerleri (başlangıç sayısı, a, M, özetler) ve sayfaların biçimini değiştirebilir. Özgün dosyanın değiştirilmemiş bir kopyasını arşivleyin; incelemek ve düzenlemek için ayrı bir kopya kullanın. **Parametreler sayfası çalıştırmanın denetim kaydıdır**; arşivlenen dosyada olduğu gibi kalmalıdır.
 
@@ -281,7 +281,7 @@ Bu adlar girdi dosyanızdaki bir başlıkla çakışırsa eklenen sütunun adın
 
 **Atanmama nedenleri**
 
-- **Eksik veri:** Eksik veri yöntemi "eksik satırlar dışarıda" iken, kullanılan bir sütunda değeri eksik olan kişi. Bu kişi hiçbir gruba girmez; Grup sütununda "Atanmadı" yazar.
+- **Eksik veri:** Eksik veri yöntemi "eksik satırlar dışarıda" iken, dengelenen bir sütunda değeri eksik olan kişi (dengelenmeyen sütunlardaki eksikler kimseyi dışarıda bırakmaz). Bu kişi hiçbir gruba girmez; Grup sütununda "Atanmadı" yazar.
 - **Rastgele seçilmedi:** Uygun olduğu halde grup büyüklükleri toplamı uygun kişi sayısından küçük olduğu için (n_T + n_C < uygun kişi sayısı) rastgele dışarıda kalan kişi.
 
 **Hücreler olduğu gibi geri yazılır.** Metin metin kalır ("012" ya da "3,5" gibi değerler sayıya çevrilmez), sayı sayı, mantıksal değer mantıksal, tarih tarih olarak yazılır. Yazılan değer ile okunan değer aynıdır; bu sayede sonuç dosyasındaki Atama sayfası aynı sütun ayarlarıyla yeniden okunduğunda özgün girdiyle aynı kodlamayı verir. Birleştirilmiş hücrelerde kopyalanmış değer, formüllü hücrelerde son hesaplanan değer yazılır; hata hücreleri boş yazılır (ikisi de eksik sayılır). Excel'in sayı olarak saklayamadığı değerler (ör. 1E+400) "Hatalı hücre" uyarısı verir ve metin olarak yazılır; özgün metin okuyucudan alınamadığı için metin `inf`, `-inf` ya da `NaN` biçimindedir. Metin "=" ile başlıyorsa metin olarak kalır, formüle dönüşmez.
@@ -308,8 +308,9 @@ Başlıca satırlar:
 - **Ölçüt ve atama:** başlangıç sayısı, p_a (nominal), a ve M (17 anlamlı basamakla, örneğin 1.2345678901234567e0 biçiminde, nokta ondalık ayırıcıyla), k, r, denge için etkin k ve r, sabit sütunlar, eksik veri yöntemi, n_T, n_C, toplam ve uygun katılımcı sayısı, grup etiketleri, çekim sayısı.
 - **Tabakalama durumu:** üç durumdan biri yazılır: *istenmedi* (tabaka sütunu seçilmedi), *istendi, devre dışı kaldı* (tabaka sütunu seçildi ama tabakalar birleştirilince tek tabaka kaldığı için tabakalama uygulanmadı) ve *etkin*. Tabakaların büyüklükleri, kontenjanları ve birleştirilen küçük tabakalar tabloda yazılıdır.
 - **Atama sayfasının sütun adları:** Satır no, Grup, Tabaka, Atanmama nedeni için kullanılan gerçek adlar (çakışma olduysa sonekli).
-- **Değişkenler:** her sütunun rolü, ondalık ayırıcısı, düzey sırası, referans düzey, doldurma ortalaması ve nadir düzey birleştirmeleri.
-- **Uyarılar:** çalıştırma sırasında üretilen bütün uyarılar, kodlarıyla. Önce dosya okunurken üretilen uyarılar gelir (hatalı hücre, yinelenen başlık, birleştirilmiş hücre vb.), ardından kodlama ve atama uyarıları. Kullandığınız sütunların okuma uyarıları eksiksiz yazılır; rolü "kullanılmayacak" olan sütunların okuma uyarıları ise tek satırda (`KULLANILMAYAN_SUTUN_UYARILARI`: kaç uyarı, kaç sütun) özetlenir. Gerekçe: sonuç dosyası atamanın denetim kaydıdır; kullanılan bir sütunda bir hücrenin hatalı okunması atamayı etkileyebilir ve izi dosyada kalmalıdır.
+- **Sütun ayarları:** sayfanın sonundaki yapılandırma JSON'unda her sütun için üç ayrı alan vardır: türü (`tur`: `sayi`, `secenek` ya da `kullanilamaz`), dengelenip dengelenmediği (`dengelensin`) ve her seçeneğinin gruplara eşit dağıtılıp dağıtılmadığı, yani tabaka olup olmadığı (`esit_dagit`; yalnızca dengelenen bir seçenek sütununda açık olabilir). Kişileri tanıtan sütun ayrıca `kimlik_sutunu` alanında yazılıdır; bu sütun dengelenmez ve APA tablosuna girmez. APA tablosunun anlamlılık düzeyi `alfa` alanındadır.
+- **Değişkenler:** dengelenen her sütunun ölçütteki yeri (`rol`: sayısal, kategorik ya da tabaka; yukarıdaki alanlardan türetilir), ondalık ayırıcısı, düzey sırası, referans düzey, doldurma ortalaması ve nadir düzey birleştirmeleri.
+- **Uyarılar:** çalıştırma sırasında üretilen bütün uyarılar, kodlarıyla. Önce dosya okunurken üretilen uyarılar gelir (hatalı hücre, yinelenen başlık, birleştirilmiş hücre vb.), ardından kodlama ve atama uyarıları. Kullanılan sütunların (kimlik sütunu, dengelenen sütunlar ve dengelenmeyip yalnızca APA tablosuna giren sütunlar) okuma uyarıları eksiksiz yazılır; öteki sütunların okuma uyarıları ise tek satırda (`KULLANILMAYAN_SUTUN_UYARILARI`: kaç uyarı, kaç sütun) özetlenir. Gerekçe: sonuç dosyası atamanın denetim kaydıdır; kullanılan bir sütunda bir hücrenin hatalı okunması atamayı etkileyebilir ve izi dosyada kalmalıdır.
 - **Yapılandırma (JSON):** sayfanın sonunda, yeniden üretim için gereken bütün bilgiyi içeren makine kaydı. Excel'in hücre sınırını aşmamak için gerekirse sıralı parçalara bölünür; parçalar sırayla art arda eklenerek birleştirilir. Bu kayıt Faz 4'teki analiz modunun okuduğu kayıttır.
 
 **Kısaltılmış hücreler.** Ekranda okunmak için gösterilen çok uzun hücreler (örneğin pek çok uyarı içeren bir liste) 30.000 UTF-16 biriminden (yaklaşık karakter) sonra kesilir ve sonuna "… (kısaltıldı; tam değer yapılandırma JSON'unda)" eklenir. Kesilmeyen tam değer her zaman JSON kaydındadır.
@@ -328,9 +329,11 @@ Faz 1'de doldurulacak: her sürümle yayımlanan `equiset-v<sürüm>.html.sha256
 
 Sonuç dosyasında Parametreler sayfasından sonra iki sayfa daha bulunur: **APA Tablo** (Türkçe, ondalık virgül) ve **APA Table** (İngilizce, ondalık nokta). İkisi de APA 7 biçiminde bir denge tablosudur: yalnızca üç yatay çizgi, *M*, *SD*, *n*, *N*, *t* ve *p* simgeleri italik. Sonuç ekranındaki "Ayrıntılı denge raporu" bölümünde aynı tablo ekranda da görünür.
 
-- **Dil seçimi:** ekranda Türkçe virgül, Türkçe nokta ve English seçeneklerinden biri seçilir. Seçim yalnızca ekranı ve kopyalamayı etkiler; Excel dosyasındaki iki sayfa hep aynıdır.
+- **Tabloya giren sütunlar:** kimlik sütunu dışındaki bütün sayı ve seçenek sütunları, dengelenmeyenler de dahil. Dengelenmeyenler bir dipnotla işaretlenir; Denge raporu sayfasında ve denge grafiğinde yer almazlar. Türü "kullanılamaz" olan sütunlar (boş, herkeste aynı, tarih ya da 20'den fazla farklı değerli) ile ondalık ayırıcısı belirlenemeyen ve dengelenmeyen sayı sütunları tabloya girmez.
+- **Anlamlılık düzeyi (α) ve Karar sütunu:** α, Sonuç ekranında tablonun üstünde seçilir: 0,05 (varsayılan), 0,01 ya da 0,001. Karar sütunu yuvarlanmamış *p* değerini α ile karşılaştırır. α yalnızca APA tablolarını değiştirir; atama, M, a, Denge raporu ve grafik aynı kalır. İndirilen Excel dosyası seçili α ile yazılır ve α, Parametreler sayfasındaki JSON kaydına ve şablona geçer.
+- **Dil seçimi:** ekranda Türkçe virgül, Türkçe nokta ve English seçeneklerinden biri seçilir. Seçim yalnızca ekranı ve kopyalamayı etkiler; Excel dosyasındaki iki sayfayı değiştirmez.
 - **Tabloyu kopyala:** düğme tabloyu biçimiyle panoya alır; Word'e yapıştırınca italikler ve çizgiler korunur. Tarayıcı panoya yazmaya izin vermezse yedek yol çalışır: tablo seçilip tarayıcının kopyalama komutuyla kopyalanır; o da olmazsa tablo seçili bırakılır ve Ctrl+C / Cmd+C ile kopyalanabilir.
-- ***p* yazımı:** her zaman üç ondalık yazılır, 1'in altında baştaki sıfır yazılmaz (ör. ".049", ".735"). .001'in altı "< .001", üç ondalıkta 1'e yuvarlanan değer "1.000" yazılır (Türkçe virgüllü biçimde ",049", "< ,001", "1,000"). ".000" hiç yazılmaz; tanımsız değer "—" olur.
+- ***p* yazımı:** üç ondalık yazılır (yuvarlanınca α'ya eşit görünen *p*, Karar ile çelişmesin diye α'dan ayrılana kadar en çok altı ondalıkla yazılır), 1'in altında baştaki sıfır yazılmaz (ör. ".049", ".735"). .001'in altı "< .001", üç ondalıkta 1'e yuvarlanan değer "1.000" yazılır (Türkçe virgüllü biçimde ",049", "< ,001", "1,000"). ".000" hiç yazılmaz; tanımsız değer "—" olur.
 - **SMD yazımı:** üç ondalık (ör. "0,049", "−0,074"); APA tablosunda, grafiğin Fark sütununda ve Sonuç ekranındaki ayrıntılı tabloda aynı metin görünür. *t*, χ², *M* ve *SD* iki ondalık, yüzdeler bir ondalık yazılır.
 - **Not satırı:** tablonun altında kısaltmaları ve testleri açıklar. "SMD > 0: {deney} grubunda daha yüksek" ifadesi SMD'nin her yerde deney eksi kontrol olarak hesaplandığını, işaretin çevrilmediğini söyler. Tabakalama etkinse bir tabaka dipnotu da eklenir: "Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir)."
 
@@ -361,7 +364,7 @@ Ayrıntılı denge raporundaki grafik kendi başına okunacak biçimde tasarlanm
 
 Denge hassasiyeti: 0,05, 0,01 (varsayılan) ya da 0,001; bu değer çekimin kabul eşiğidir (p_a) ve tablodaki p değerleriyle karıştırılmamalıdır. Değer küçüldükçe gruplar birbirine daha çok benzer, atama daha uzun sürebilir. Ekranda başlık "Denge hassasiyeti (pₐ)" olarak yazılır; seçeneklerin altındaki açıklama seçilen değere göre değişir: 0,05 için "Rastgele atamaların en dengeli %5'i kadar dengeli bir atama aranır.", 0,01 için "%1'i", 0,001 için "%0,1'i".
 
-Arayüzdeki adlar: p_a "Denge hassasiyeti" olarak seçilir (seçenekler yalnızca sayısal değerle yazılır: 0,05, 0,01, 0,001; 0,01 ön seçili); eksik veri yöntemi "Gruplara al" (eksiklik göstergesi, varsayılan) ya da "Gruplara alma" (eksik satırlar dışarıda kalır); tohum "Başlangıç sayısı"; tabakalama "Her seçeneği gruplara birebir eşit dağıt".
+Arayüzdeki adlar: p_a "Denge hassasiyeti" olarak seçilir (seçenekler yalnızca sayısal değerle yazılır: 0,05, 0,01, 0,001; 0,01 ön seçili); eksik veri yöntemi "Gruplara al" (eksiklik göstergesi, varsayılan) ya da "Gruplara alma" (eksik satırlar dışarıda kalır); tohum "Başlangıç sayısı"; tabakalama "Her seçeneği gruplara birebir eşit dağıt"; bir sütunun dengelenip dengelenmeyeceği Bilgiler adımındaki anahtarla, türü (sayı ya da seçenek) "türü değiştir" ile, kimlik sütunu "Kişileri tanıtan sütun" ile belirlenir. Anahtarı kapatmak türü değiştirmez.
 
 **Analiz modu** — Faz 1'de doldurulacak.
 

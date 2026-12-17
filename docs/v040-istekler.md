@@ -27,6 +27,8 @@ v0.3.0'da eklenen Dosya adımındaki örnek tablo ve "Örnek dosyayı indir" met
 
 ## 3. "Birebir eşit dağıt" ifadeleri (proje sahibi, 14 Aralık 2026)
 
+**v0.3.1 tasarımına taşındı** (`docs/superpowers/specs/2026-12-16-v031-tur-dengelensin-alfa-design.md`, §10/8).
+
 Arayüzdeki "birebir eşit dağıt" ifadeleri (Bilgiler ekranındaki anahtar, `TABAKALAMA_KAPALI` metni, "Birebir eşit dağıtılan bilgiler" grubu, APA Not'undaki "Birebir eşit dağıtım yapılamadı." vb.) grup büyüklükleri farklıyken doğru değil: çekirdek her tabakayı grup büyüklükleriyle orantılı böler. Çeviri sırasında "Bu bilgiye göre gruplara aynı oranda dağıt" gibi bir ifadeyle birlikte gözden geçirilsin. (v0.3.0'da APA dipnotu bu doğru ifadeye geçirildi.)
 
 ## Tasarım sırasında dikkat

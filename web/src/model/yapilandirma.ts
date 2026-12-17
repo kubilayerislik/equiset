@@ -74,7 +74,7 @@ export function yapilandirmaKur(d: Durum, simdiMs: number): AllocationConfig {
     n_c: d.gruplar.n_c,
     group_labels: [d.gruplar.adlar[0], d.gruplar.adlar[1]],
     p_a: d.gelismis.p_a,
-    // α atamayı etkilemez; sonuç dosyaları α başına üretilir (Sonuç ekranındaki seçim, Görev 10).
+    // α atamayı etkilemez; sonuç dosyaları α başına üretilir, Sonuç ekranındaki seçim dosyayı seçer.
     alfa: "0.05",
     missing: d.gelismis.eksik,
     seed: d.gelismis.tohum,

@@ -94,7 +94,10 @@ typst compile --root <depo> --ignore-system-fonts --font-path docs/kullanim-kila
 - **Büyük harf:** büyük harfli bütün etiketler Türkçe dönüşümle yazılır (`buyuk()`: i→İ, ı→I). Bir test
   şablonda düz `upper(` kullanımını yasaklar.
 - **Çapraz göndermeler:** metindeki "bkz. 4.2" ve "bkz. 2. bölüm" tıklanabilir olur ve
-  "bkz. 4.2, s. 12" biçiminde sayfa numarası eklenir; metin aynı kalır.
+  "bkz. 4.2, s. 12" biçiminde sayfa numarası eklenir; metin aynı kalır. Bir paragrafa, maddeye ya da
+  kutuya giden gönderme görünmez yorumla bağlanır ve o öğenin sayfasını basar: hedefin önünde kendi
+  satırında (maddede ilk satır) `<!-- çapa: ad -->`, göndermede numaraya bitişik
+  `bkz. 6.2<!-- çapa: ad -->`. Tanımsız, yinelenen, kullanılmayan ya da bölüm dışı çapa çeviriyi durdurur.
 - **Yöntem kılavuzu göndermeleri:**
   - Markdown'da `[docs/kilavuz.md](kilavuz.md#<çapa>)` biçiminde yazılır.
   - Çapa GitHub'ın başlık kimliği kuralıyla üretilir: küçük harf, noktalama silinir, boşluk → `-`,

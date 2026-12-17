@@ -35,6 +35,13 @@ export function isaretUzantilari(): TokenizerExtension[] {
 export const BASLIK_YORUMU = /^<!-- kilavuz:[^\n]*-->[ \t]*\r?\n?/;
 
 /**
+ * Görünmez çapa yorumu: `<!-- çapa: sonucu-indirin -->`. Hedef bloğun hemen önünde kendi satırında
+ * (maddede ilk satır) durur ya da göndermenin numarasına bitişik yazılır: `bkz. 6.2<!-- çapa: … -->`.
+ * GitHub yorumu göstermez. 1. grup çapanın adıdır.
+ */
+export const CAPA_YORUMU = /^<!-- çapa: ([\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*) -->/u;
+
+/**
  * Göreli bağlantılar (docs/ dizinine göre) PDF'te çalışmaz; depodaki `v<surum>` etiketinin
  * GitHub adresine çevrilir (#parça korunur). Mutlak (şemalı) bağlantılar ve #çapalar aynen kalır.
  */

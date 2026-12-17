@@ -113,7 +113,8 @@
   link(hedef-etiket, text(fill: renk.vurgu)[#metin, s.~#_sayfa-no(bulunan.first().location())])
 }
 
-// Başlığıyla gönderilen paragrafın ("bkz. 4.4, “…”") başındaki görünmez hedef.
+// Başlığıyla ("bkz. 4.4, “…”") ya da Markdown'daki çapa yorumuyla gönderilen paragrafın, maddenin
+// ya da kutunun başındaki görünmez hedef.
 #let konu(ad) = [#metadata(ad) #label(ad)]
 
 // Yöntem kılavuzu göndermesi: "Yöntem kılavuzu, §2.6", GitHub adresine tıklanır. Çapasız

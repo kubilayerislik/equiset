@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { inflateSync } from 'node:zlib';
 import { DEPO_KOKU } from './html.ts';
 import { typstDegerlendir, typstDerle } from './typst-derle.ts';
 import { githubCapasi, kilavuzBasliklari, mdTypst } from './typst.ts';
@@ -14,20 +15,34 @@ const YONTEM = 'https://github.com/kubilayerislik/equiset/blob/v0.3.0/docs/kilav
 
 const cevir = (md: string): string => mdTypst(md, SECENEK);
 
-/** Çıktıyı geçici bir dizinde derler; `ek` show kuralları `#show: kilavuz`tan önce eklenir. */
-function derle<T>(typ: string, ek = '', ifade?: string): T | undefined {
+/** `is`i geçici bir dizindeki `typ` dosyasıyla çalıştırır; dizin sonra silinir. */
+function gecici<T>(typ: string, is: (giris: string, dizin: string) => T): T {
   const ust = path.join(DEPO_KOKU, 'web', 'dist-kilavuz');
   mkdirSync(ust, { recursive: true });
   const dizin = mkdtempSync(path.join(ust, 'typst-test-'));
   try {
     const giris = path.join(dizin, 'govde.typ');
-    writeFileSync(giris, typ.replace('#show: kilavuz\n', `${ek}\n#show: kilavuz\n`));
-    if (ifade) return typstDegerlendir(giris, ifade) as T;
-    typstDerle(giris, path.join(dizin, 'govde.pdf'));
-    return undefined;
+    writeFileSync(giris, typ);
+    return is(giris, dizin);
   } finally {
     rmSync(dizin, { recursive: true, force: true });
   }
+}
+
+/** `typ`i PDF'e derler ve PDF'in baytlarını döndürür. */
+const pdfDerle = (typ: string): Buffer =>
+  gecici(typ, (giris, dizin) => {
+    const pdf = path.join(dizin, 'govde.pdf');
+    typstDerle(giris, pdf);
+    return readFileSync(pdf);
+  });
+
+/** Çıktıyı geçici bir dizinde derler; `ek` show kuralları `#show: kilavuz`tan önce eklenir. */
+function derle<T>(typ: string, ek = '', ifade?: string): T | undefined {
+  const tam = typ.replace('#show: kilavuz\n', `${ek}\n#show: kilavuz\n`);
+  if (ifade) return gecici(tam, (giris) => typstDegerlendir(giris, ifade) as T);
+  pdfDerle(tam);
+  return undefined;
 }
 
 /** Her paragrafın düz metnini <duz> metadata'sı olarak bırakan show kuralı (akıllı tırnak → "). */
@@ -940,7 +955,144 @@ test('bkz_bolunmez: "bkz." numaradan, "s." sayfa numarasından satır sonunda ay
   assert.ok(kirilan > 0, 'hiçbir gönderme satır sonuna denk gelmedi; test bir şey ölçmedi');
 });
 
-test('ekler_acilisi: Ekler sayfasında "KISIM" yazmaz, PDF yer imi "Ekler"; diğer kısımlar değişmez', () => {
+// ---- Görünmez çapalar: bir alt bölümün içindeki paragrafa, maddeye ya da kutuya gönderme ----
+
+/** Her gönderme ("bkz." ya da çoklu göndermenin sonraki numarası) için [metin, basılan sayfa, hedefin sayfası]. */
+function gondermeSayfalari(typ: string): { metin: string; basilan: number; hedef: number; etiket: string }[] {
+  const ek = [
+    DUZ.split('\n')[0] ?? '',
+    '#show link: it => if type(it.dest) == label { context [#metadata((duz(it.body), str(it.dest), ' +
+      'counter(page).at(query(it.dest).first().location()).first()))<gonderme>] + it } else { it }',
+  ].join('\n');
+  const ham = derle<[string, string, number][]>(typ, ek, 'query(<gonderme>).map(m => m.value)') ?? [];
+  return ham.map(([metin, etiket, hedef]) => ({ metin, etiket, hedef, basilan: Number(/\d+$/.exec(metin)?.[0]) }));
+}
+
+const CAPA_MD = (dolgu = 0): string => [
+  '## 2. Başlamadan önce', '',
+  'Kutu (bkz. 4.1<!-- çapa: kutu-hedefi -->), madde (bkz. 4.1<!-- çapa: madde-hedefi --> ve 4.2), ' +
+    'paragraf bkz. 4.2<!-- çapa: paragraf-hedefi -->. Bölüm (bkz. 4. bölüm<!-- çapa: madde-hedefi -->).', '',
+  '> [!NOTE]', '> Kutudan (bkz. 4.2<!-- çapa: paragraf-hedefi -->).', '',
+  '## 4. Bilgiler', '', '### 4.1 Birinci', '',
+  ...Array.from({ length: dolgu }, () => ['Dolgu satırı.', '']).flat(),
+  '<!-- çapa: kutu-hedefi -->', '> [!WARNING]', '> Kutuhedef metni.', '',
+  '- düz madde', '- <!-- çapa: madde-hedefi -->', '  ③ Maddehedef metni.', '',
+  '### 4.2 İkinci', '', 'Önce.', '', '<!-- çapa: paragraf-hedefi -->', '**Kalın.** Parhedef metni.', '',
+].join('\n');
+
+test('capa_gonderme: çapalı gönderme paragrafa, maddeye ve kutuya gider; yorum görünmez, metin aynı', () => {
+  const typ = cevir(CAPA_MD());
+  assert.ok(typ.includes('#bkz(label("capa-kutu-hedefi"))[bkz.~4\\.1];'), typ);
+  assert.ok(typ.includes('#bkz(label("capa-madde-hedefi"))[bkz.~4\\.1]; ve #bkz(label("bolum-4.2"))[4\\.2];'), typ);
+  assert.ok(typ.includes('#bkz(label("capa-madde-hedefi"))[bkz.~4\\.~bölüm];'), typ);
+  assert.ok(typ.includes('#kutu("dikkat")[#konu("capa-kutu-hedefi");Kutuhedef metni.'), typ);
+  assert.ok(typ.includes('#isaretli-madde(3)[#konu("capa-madde-hedefi");Maddehedef metni.]'), typ);
+  assert.ok(typ.includes('#konu("capa-paragraf-hedefi");#strong[Kalın.]; Parhedef metni.'), typ);
+  // Çapalar silinince yalnızca hedef etiketleri değişir; görünen metin aynı kalır.
+  const capasiz = cevir(CAPA_MD().replace(/<!-- çapa: \S+ -->/g, '').replace('- \n  ③', '- ③'));
+  const sade = (s: string): string => s.replace(/#konu\("[^"]+"\);/g, '').replace(/label\("[^"]+"\)/g, 'label()');
+  assert.equal(sade(typ), sade(capasiz));
+});
+
+test('capa_sayfasi: basılan sayfa bölüm başının değil, hedefin gerçek sayfasıdır', () => {
+  let farkli = 0;
+  for (const dolgu of [0, 26, 30, 34, 38, 60]) {
+    const typ = cevir(CAPA_MD(dolgu));
+    const gercek = derle<Record<string, number>>(typ,
+      '#show regex("(Kutu|Madde|Par)hedef"): it => [#it#metadata(it.text)<sozcuk>]',
+      '(query(<sozcuk>).map(m => (m.value, counter(page).at(m.location()).first())) ' +
+        '+ (("bolum", counter(page).at(query(label("bolum-4.1")).first().location()).first()),)).to-dict()') as Record<string, number>;
+    const g = gondermeSayfalari(typ).filter((x) => x.etiket.startsWith('capa-'));
+    assert.deepEqual(g.map((x) => x.basilan),
+      ['Kutuhedef', 'Maddehedef', 'Parhedef', 'Maddehedef', 'Parhedef'].map((ad) => gercek[ad]), `dolgu ${dolgu}`);
+    if (gercek.Kutuhedef !== gercek.bolum) farkli++;
+  }
+  assert.ok(farkli > 0, 'hedef hiçbir varyantta bölüm başından sonraki sayfaya geçmedi');
+});
+
+test('capa_hatalari: tanımsız, iki kez tanımlı, kullanılmayan, bölüm dışı ve yanlış yerdeki çapa çeviriyi durdurur', () => {
+  const md = CAPA_MD();
+  const degis = (eski: string, yeni: string): (() => string) => {
+    assert.ok(md.includes(eski), eski);
+    return () => cevir(md.replace(eski, yeni));
+  };
+  assert.throws(degis('4.1<!-- çapa: kutu-hedefi -->', '4.1<!-- çapa: yok-boyle -->'), /çapa tanımlı değil.*yok-boyle/);
+  assert.throws(degis('Önce.\n', '<!-- çapa: kutu-hedefi -->\nÖnce.\n'), /iki kez tanımlı.*kutu-hedefi/);
+  assert.throws(degis('Önce.\n', '<!-- çapa: bos-capa -->\nÖnce.\n'), /kullanılmayan çapa.*bos-capa/);
+  // 4.1'deki çapaya 4.2 diye ya da başka bölümün numarasıyla gönderilemez.
+  assert.throws(degis('bkz. 4.2<!-- çapa: paragraf-hedefi -->.', 'bkz. 4.1<!-- çapa: paragraf-hedefi -->.'), /4\.1 içinde değil.*paragraf-hedefi/);
+  assert.throws(degis('bkz. 4. bölüm<', 'bkz. 2. bölüm<'), /2\. bölüm içinde değil.*madde-hedefi/);
+  // Başlığın önünde, ardında blok olmadan ya da aynı blokta iki çapa.
+  assert.throws(degis('### 4.2 İkinci', '<!-- çapa: x -->\n### 4.2 İkinci'), /çapanın ardından .*x/);
+  assert.throws(() => cevir(`${md}\n<!-- çapa: son -->\n`), /çapanın ardından .*son/);
+  assert.throws(degis('<!-- çapa: kutu-hedefi -->\n', '<!-- çapa: kutu-hedefi -->\n<!-- çapa: iki -->\n'), /çapanın ardından /);
+  // Çapa konamayan öğe (tablo) sessizce geçmez.
+  assert.throws(() => cevir('## 1. A\n\n(bkz. 1. bölüm<!-- çapa: t -->)\n\n<!-- çapa: t -->\n| a |\n| --- |\n| b |\n'), /bu öğeye çapa konamaz.*t/);
+  // Başka HTML yorumu ve HTML bugünkü gibi hata verir; maddeyle aynı satırdaki yorum da (GitHub satırı HTML sayar).
+  assert.throws(() => cevir('## 1. A\n\n<!-- not -->\n\nx\n'), /desteklenmeyen Markdown öğesi \(html\)/);
+  assert.throws(() => cevir('## 1. A\n\nx <!-- çapa: bosta --> y\n'), /desteklenmeyen satır içi öğe \(html\)/);
+  assert.throws(() => cevir('## 1. A\n\n- <!-- çapa: ayni --> **x**\n'), /desteklenmeyen Markdown öğesi \(html\)/);
+});
+
+test('gercek_gondermeler: kılavuzdaki her gönderme hedefinin gerçek sayfasını basar; tırnaklı gönderme çalışır', () => {
+  const g = gondermeSayfalari(mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK));
+  assert.equal(g.length, 33);
+  for (const x of g) assert.equal(x.basilan, x.hedef, JSON.stringify(x));
+  assert.equal(g.filter((x) => x.etiket.startsWith('capa-')).length, 21);
+  assert.equal(g.filter((x) => x.etiket.startsWith('konu-')).length, 1);
+});
+
+// ---- PDF'te dakika işareti (′) ----
+
+/** PDF'in açılmış akışlarındaki ToUnicode eşlemelerinin hedef karakterleri (bfchar ve bfrange). */
+function toUnicodeKarakterleri(pdf: Buffer): Set<string> {
+  const sonuc = new Set<string>();
+  const utf16 = (hex: string): string => Buffer.from(hex, 'hex').swap16().toString('utf16le');
+  const ham = pdf.toString('latin1');
+  for (const m of ham.matchAll(/stream\r?\n/g)) {
+    if (ham.slice((m.index ?? 0) - 3, m.index) === 'end') continue;
+    const bas = (m.index ?? 0) + m[0].length;
+    const govde = pdf.subarray(bas, ham.indexOf('endstream', bas));
+    let metin: string;
+    try {
+      metin = inflateSync(govde).toString('latin1');
+    } catch {
+      metin = govde.toString('latin1');
+    }
+    for (const b of metin.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+      for (const [, hedef] of (b[1] ?? '').matchAll(/<[0-9A-Fa-f]+>\s*<([0-9A-Fa-f]+)>/g)) {
+        for (const k of utf16(hedef as string)) sonuc.add(k);
+      }
+    }
+    for (const b of metin.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+      for (const [, ilk, son, tek, dizi] of (b[1] ?? '').matchAll(
+        /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<([0-9A-Fa-f]+)>|\[([^\]]*)\])/g)) {
+        if (dizi !== undefined) {
+          for (const [, h] of dizi.matchAll(/<([0-9A-Fa-f]+)>/g)) for (const k of utf16(h as string)) sonuc.add(k);
+          continue;
+        }
+        const taban = utf16(tek as string);
+        const adet = parseInt(son as string, 16) - parseInt(ilk as string, 16);
+        for (const k of taban) sonuc.add(k);
+        for (let i = 1; i <= adet; i++) sonuc.add(String.fromCodePoint((taban.codePointAt(taban.length - 1) ?? 0) + i));
+      }
+    }
+  }
+  return sonuc;
+}
+
+test('pdf_dakika_isareti_yok: gerçek kılavuzun PDF\'inde ′ (U+2032) yok; kuralsız 10\'dan yakalanır', () => {
+  const gercek = toUnicodeKarakterleri(pdfDerle(mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK)));
+  // Okuyucu gerçekten karakter buluyor: Türkçe harfler ve tipografik kesme eşlemelerde var.
+  for (const k of ['ğ', 'İ', '’', '0']) assert.ok(gercek.has(k), `${k} PDF eşlemelerinde bulunamadı`);
+  assert.equal(gercek.has('′'), false, 'PDF\'te dakika işareti (U+2032) var');
+  // Olumsuz denetim: çeviricinin kuralından geçmeyen 10'dan, Typst'te ′ olur ve yakalanır.
+  const kuralsiz = '#import "/web/kilavuz/sablon/kilavuz.typ": *\n#show: kilavuz\n';
+  assert.equal(toUnicodeKarakterleri(pdfDerle(`${kuralsiz}10'dan fazla.\n`)).has('′'), true, 'denetim ′ işaretini görmüyor');
+  assert.equal(toUnicodeKarakterleri(pdfDerle(cevir("## 1. A\n\n10'dan fazla.\n"))).has('′'), false);
+});
+
+test('ekler_acilisi:Ekler sayfasında "KISIM" yazmaz, PDF yer imi "Ekler"; diğer kısımlar değişmez', () => {
   const typ = cevir('## 1. Bir\n\nx\n\n## 9. Sorular\n\ny\n');
   const yerImleri = derle<string[]>(typ, '', 'query(heading.where(level: 1)).map(h => h.body.text)');
   assert.deepEqual(yerImleri, ['Kısım I. Başlarken', 'Ekler']);

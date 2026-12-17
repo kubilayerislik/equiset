@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Marked, type Token, type Tokens, type TokenizerExtension } from 'marked';
-import { BASLIK_YORUMU, baglantiHedefi, isaretUzantilari, type IsaretJetonu } from './md.ts';
+import { BASLIK_YORUMU, CAPA_YORUMU, baglantiHedefi, isaretUzantilari, type IsaretJetonu } from './md.ts';
 
 export type Secenek = { docsDizini: string; surum: string; depoKoku: string };
 export type YontemBasligi = { numara: string | null; metin: string };
@@ -89,7 +89,15 @@ export function kilavuzBasliklari(md: string): Map<string, YontemBasligi> {
 type IsaretNoJetonu = Tokens.Generic & { type: 'isaret'; raw: string; n: number };
 /** Bir göndermenin tek hedefi: `ayirici` önceki hedeften ayıran metin (" ve ", ", "), `metin` bağlantı metni. */
 // `konu`: numaranın ardındaki tırnaklı başlık; gönderme o kalın girişli paragrafa gider.
-type BkzParcasi = { ayirici: string; metin: string; bolum: string; alt: string | null; konu: string | null };
+// `capa`: numaraya bitişik `<!-- çapa: ad -->`; gönderme o çapanın bloğuna gider. Görünen metne girmez.
+type BkzParcasi = {
+  ayirici: string;
+  metin: string;
+  bolum: string;
+  alt: string | null;
+  konu: string | null;
+  capa: string | null;
+};
 type BkzJetonu = Tokens.Generic & { type: 'bkz'; raw: string; parcalar: BkzParcasi[] };
 
 const isaretUzantisi: TokenizerExtension = {
@@ -131,17 +139,24 @@ const bkzUzantisi: TokenizerExtension = {
     if (!/^[Bb]kz\./.test(src) || BKZ_YONTEM.test(src)) return undefined;
     const m = BKZ_BAS.exec(src);
     if (!m) throw new Error(`tanınmayan gönderme: "${src.slice(0, 24)}…" (biçim: ${BICIM})`);
-    const parcalar: BkzParcasi[] = [{ ayirici: '', metin: m[0], bolum: m[1] as string, alt: m[2] ?? null, konu: null }];
-    let uzunluk = m[0].length;
+    const parcalar: BkzParcasi[] = [];
+    let uzunluk = 0;
+    const ekle = (ham: string, ayirici: string, bolum: string, alt: string | null): void => {
+      uzunluk += ham.length;
+      const capa = CAPA_YORUMU.exec(src.slice(uzunluk));
+      uzunluk += capa?.[0].length ?? 0;
+      parcalar.push({ ayirici, metin: ham.slice(ayirici.length), bolum, alt, konu: null, capa: capa?.[1] ?? null });
+    };
+    ekle(m[0], '', m[1] as string, m[2] ?? null);
     if (m[2] !== undefined) {
       for (let d = BKZ_DEVAM.exec(src.slice(uzunluk)); d; d = BKZ_DEVAM.exec(src.slice(uzunluk))) {
-        parcalar.push({ ayirici: d[1] as string, metin: `${d[2]}.${d[3]}`, bolum: d[2] as string, alt: d[3] as string, konu: null });
-        uzunluk += d[0].length;
+        ekle(d[0], d[1] as string, d[2] as string, d[3] as string);
       }
     }
     const tirnak = BKZ_TIRNAK.exec(src.slice(uzunluk));
     if (tirnak) {
       const son = parcalar.at(-1) as BkzParcasi;
+      if (son.capa !== null) throw new Error(`göndermede hem çapa hem tırnaklı başlık olamaz: "${src.slice(0, uzunluk)}…"`);
       son.metin += tirnak[0];
       son.konu = (tirnak[1] ?? tirnak[2]) as string;
       uzunluk += tirnak[0].length;
@@ -218,8 +233,10 @@ function duzMetin(jetonlar: Token[] | undefined): string {
         s += (j as IsaretJetonu).metin;
         break;
       case 'isaret':
-      case 'bkz':
         s += j.raw;
+        break;
+      case 'bkz':
+        s += (j as BkzJetonu).parcalar.map((p) => p.ayirici + p.metin).join('');
         break;
       default:
         throw new Error(`başlıkta desteklenmeyen öğe (${j.type}): ${j.raw}`);
@@ -231,6 +248,7 @@ function duzMetin(jetonlar: Token[] | undefined): string {
 // ---- Çevirici ----
 
 type Bolum = { sayi: number | null; gorunen: string | null; sekil: number };
+type Yer = { bolum: string | null; alt: string | null };
 
 class Cevirici {
   private readonly lexer = lexerOlustur();
@@ -240,6 +258,11 @@ class Cevirici {
   private readonly konular = new Map<string, { baslik: string; paragraf: Token }[]>();
   /** Başlığıyla gönderilen paragraf → şablon etiketi ("konu-1"). */
   private readonly konuEtiketleri = new Map<Token, string>();
+  /** Çapa adı → bulunduğu bölüm ("6") ve alt bölüm ("6.2"). */
+  private readonly capalar = new Map<string, Yer>();
+  /** Önüne çapa konan blok → çapanın adı; `dizilenCapalar`: çıktıya giren çapalar. */
+  private readonly capaBloklari = new Map<Token, string>();
+  private readonly dizilenCapalar = new Set<string>();
   private yontemBasliklari: Map<string, YontemBasligi> | undefined;
   private bolum: Bolum | null = null;
   private readonly secenek: Secenek;
@@ -250,8 +273,10 @@ class Cevirici {
 
   cevir(md: string): string {
     const jetonlar = this.lexer.lexer(md.replace(BASLIK_YORUMU, ''));
+    this.capalariAyikla(jetonlar, { bolum: null, alt: null });
     this.hedefleriTopla(jetonlar);
     this.konulariEtiketle(jetonlar);
+    this.capalariDenetle(jetonlar);
 
     let girisBasligi: string | null = null;
     const giris: string[] = [];
@@ -325,6 +350,11 @@ class Cevirici {
       if (cikti !== null) hedef.push(cikti);
       i += atla;
     }
+    for (const ad of this.capalar.keys()) {
+      if (!this.dizilenCapalar.has(ad)) {
+        throw new Error(`bu öğeye çapa konamaz (paragraf, madde ya da uyarı kutusu olmalı): ${ad}`);
+      }
+    }
 
     const yontemUrl = `${DEPO_URL}/blob/v${this.secenek.surum}/docs/kilavuz.md`;
     const surum = dizgi(this.secenek.surum);
@@ -343,6 +373,57 @@ class Cevirici {
     }
     bas.push('');
     return `${bas.join('\n')}\n${govde.join('\n')}`;
+  }
+
+  /**
+   * Kendi satırındaki çapa yorumlarını jetonlardan çıkarıp hemen ardındaki bloğa bağlar (maddelerin
+   * içinde de); sonraki adımlar yorumu hiç görmez. `yer`: geçilen başlıklara göre bulunulan bölüm.
+   */
+  private capalariAyikla(jetonlar: Token[], yer: Yer): void {
+    for (let i = 0; i < jetonlar.length; i++) {
+      const j = jetonlar[i] as Token;
+      if (j.type === 'list') {
+        for (const madde of (j as Tokens.List).items) this.capalariAyikla(madde.tokens, yer);
+      } else if (j.type === 'heading') {
+        const h = j as Tokens.Heading;
+        const no = /^(\d+(?:\.\d+)?)\.?\s/.exec(duzMetin(h.tokens).trim())?.[1] ?? null;
+        if (h.depth === 2) Object.assign(yer, { bolum: no, alt: null });
+        else if (h.depth === 3) yer.alt = no;
+      } else if (j.type === 'html') {
+        const m = CAPA_YORUMU.exec(j.raw);
+        if (!m || j.raw.trim() !== m[0]) continue;
+        const ad = m[1] as string;
+        const hedef = sonrakiBlok(jetonlar, i);
+        if (!hedef || hedef.type === 'heading' || hedef.type === 'html') {
+          throw new Error(`çapanın ardından paragraf, madde ya da uyarı kutusu gelmeli: ${ad}`);
+        }
+        if (this.capalar.has(ad)) throw new Error(`çapa iki kez tanımlı: ${ad}`);
+        this.capalar.set(ad, { ...yer });
+        this.capaBloklari.set(hedef, ad);
+        jetonlar.splice(i--, 1);
+      }
+    }
+  }
+
+  /** Çapalı her gönderme, adı geçen bölümdeki bir çapaya gitmeli; her çapaya en az bir gönderme olmalı. */
+  private capalariDenetle(jetonlar: Token[]): void {
+    const kullanilan = new Set<string>();
+    this.lexer.walkTokens(jetonlar, (j) => {
+      if (j.type !== 'bkz') return;
+      for (const p of (j as BkzJetonu).parcalar) {
+        if (p.capa === null) continue;
+        const yer = this.capalar.get(p.capa);
+        if (!yer) throw new Error(`gönderilen çapa tanımlı değil: ${p.capa} ("${j.raw}")`);
+        const anahtar = bkzAnahtari(p);
+        if ((p.alt === null ? yer.bolum : yer.alt) !== anahtar) {
+          const ad = p.alt === null ? `${p.bolum}. bölüm` : anahtar;
+          throw new Error(`gönderilen çapa ${ad} içinde değil (yeri: ${yer.alt ?? yer.bolum ?? 'giriş'}): ${p.capa}`);
+        }
+        kullanilan.add(p.capa);
+      }
+    });
+    const bos = [...this.capalar.keys()].filter((ad) => !kullanilan.has(ad));
+    if (bos.length > 0) throw new Error(`kullanılmayan çapa: ${bos.join(', ')}`);
   }
 
   /** Gönderilebilecek bölüm ve alt bölüm numaraları ile bunlardaki kalın girişli paragraflar. */
@@ -402,10 +483,17 @@ class Cevirici {
     return (uyan[0] as { paragraf: Token }).paragraf;
   }
 
-  /** Başlığıyla gönderilen paragrafın başına konan işaret; diğerlerinde boş. */
+  /** Başlığıyla ya da çapayla gönderilen bloğun başına konan görünmez hedef; diğerlerinde boş. */
   private konuIsareti(j: Token): string {
-    const etiket = this.konuEtiketleri.get(j);
-    return etiket === undefined ? '' : `#konu(${dizgi(etiket)});`;
+    const etiketler: string[] = [];
+    const konu = this.konuEtiketleri.get(j);
+    if (konu !== undefined) etiketler.push(konu);
+    const capa = this.capaBloklari.get(j);
+    if (capa !== undefined) {
+      this.dizilenCapalar.add(capa);
+      etiketler.push(`capa-${capa}`);
+    }
+    return etiketler.map((e) => `#konu(${dizgi(e)});`).join('');
   }
 
   // ---- Bloklar ----
@@ -428,7 +516,8 @@ class Cevirici {
       }
       case 'text': {
         const t = j as Tokens.Text;
-        return { cikti: `${basKacis(t.tokens ? this.satirIci(t.tokens) : metinKacis(t.text))}\n`, atla: 0 };
+        const metin = basKacis(t.tokens ? this.satirIci(t.tokens) : metinKacis(t.text));
+        return { cikti: `${this.konuIsareti(t)}${metin}\n`, atla: 0 };
       }
       case 'list':
         return { cikti: this.liste(j as Tokens.List), atla: 0 };
@@ -524,14 +613,15 @@ class Cevirici {
     const ilk = jetonlar[0];
     if (jetonlar.length === 1 && ilk?.type === 'text') {
       const t = ilk as Tokens.Text;
-      return basKacis(t.tokens ? this.satirIci(t.tokens) : metinKacis(t.text));
+      return this.konuIsareti(t) + basKacis(t.tokens ? this.satirIci(t.tokens) : metinKacis(t.text));
     }
     return this.bloklar(jetonlar);
   }
 
   private alinti(b: Tokens.Blockquote): string {
     const m = /^\[!([A-Za-z]+)\][ \t]*(?:\r?\n|$)/.exec(b.text);
-    if (!m) return `#quote(block: true)[${this.bloklar(b.tokens)}]\n`;
+    const isaret = this.konuIsareti(b);
+    if (!m) return `#quote(block: true)[${isaret}${this.bloklar(b.tokens)}]\n`;
     const tur = KUTU_TURLERI[(m[1] as string).toUpperCase()];
     if (!tur) throw new Error(`bilinmeyen uyarı türü [!${m[1]}] (NOTE, TIP, IMPORTANT, WARNING)`);
     const ic = this.lexer.lexer(b.text.slice(m[0].length));
@@ -544,7 +634,7 @@ class Cevirici {
         ic.splice(ic.indexOf(ilk), 1);
       }
     }
-    return `#kutu(${dizgi(tur)}${baslik})[${this.bloklar(ic)}]\n`;
+    return `#kutu(${dizgi(tur)}${baslik})[${isaret}${this.bloklar(ic)}]\n`;
   }
 
   private tablo(t: Tokens.Table): string {
@@ -654,8 +744,9 @@ class Cevirici {
           const ad = p.alt === null ? `${p.bolum}. bölüm` : anahtar;
           throw new Error(`gönderilen bölüm yok: "${j.raw}" (${ad} kılavuzda bulunamadı)`);
         }
-        const etiket =
-          p.konu === null ? `bolum-${hedef}` : (this.konuEtiketleri.get(this.konuParagrafi(p, j.raw)) as string);
+        let etiket = `bolum-${hedef}`;
+        if (p.capa !== null) etiket = `capa-${p.capa}`;
+        else if (p.konu !== null) etiket = this.konuEtiketleri.get(this.konuParagrafi(p, j.raw)) as string;
         // Metin aynı kalır; tırnaklar Typst'te akıllı tırnağa döner, şablon ", s. N" ekler. "bkz. N" ve
         // "N. bölüm" satır sonunda bölünmez; tırnaklı uzun başlık bölünebilir.
         const metin = metinKacis(p.metin).replace(/^((?:[Bb]kz\.~)?\d+\\\.) +(?=bölüm)/u, '$1~');

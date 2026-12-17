@@ -65,6 +65,12 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
 - Uygulayıcı her commit'ten sonra `v031` dalını push eder (proje sahibi, 17 Aralık 2026): iş bilgisayardan
   bağımsız korunur, CI her parçayı erkenden çalıştırır. Yalnızca `origin v031`; `--force`, main, etiket ve Release
   kapsam dışıdır. Görev 11'in onay kapısı değişmez: altın dosya farkı onaydan önce commit ya da push edilmez.
+- **CI kırmızıysa sonraki parçaya geçilmez** (proje sahibi, 17 Aralık 2026); önce nedeni bulunur ve düzeltilir.
+  - Yerelde geçip CI'da düşen test, iki ortam arasında bir fark demektir (Linux, Firefox, temiz kurulum). Fark
+    bulunup adıyla yazılır; test atlanmaz, gevşetilmez, körlemesine yeniden çalıştırılmaz.
+  - Düzeltme ayrı bir commit'tir; mesajında hangi commit'in CI'ını düzelttiği yazar.
+  - Her parça ayrı push edilir. Sonraki parça yerelde hazırlanabilir, ama öncekinin CI'ı yeşil olmadan commit
+    edilmez.
 - **Sürüm** Görev 1'den önce, ayrı bir commit'te `0.3.1-dev` yapıldı: üç crate, `web/package.json`,
   `lib.rs` sürüm testi. Derleme çıktısı `equiset-v0.3.1-dev.html` olur; Parametreler'in `arac_surumu`
   alanına `0.3.1-dev` yazılır. Yayımlanırken `0.3.1` olur. Kılavuz araçlarındaki `0.3.0`

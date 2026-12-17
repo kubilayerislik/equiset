@@ -9,7 +9,7 @@ import { test, expect } from '../e2e/yardimci.ts';
 import type { Metinler } from './denetim.ts';
 import { DEPO_KOKU, KILAVUZ_SURUMU, kilavuzHtml } from './html.ts';
 import {
-  capDenetle,
+  caplariDenetle,
   daireCapi,
   isaretKoy,
   isaretOlculeri,
@@ -317,11 +317,11 @@ async function goruntu(
   const caplar = yerler.map((i) => {
     const merkez = { x: (i.x - clip.x) * olcek, y: (i.y - clip.y) * olcek };
     const basilan = (daireCapi(png, merkez, (olcu.cap / 2 + olcu.hale * 0.75) * olcek, vurgu) * baski) / png.genislik;
-    capDenetle(ad, i.numara, basilan);
-    return basilan.toFixed(2);
+    return { numara: i.numara, basilan };
   });
+  caplariDenetle(ad, caplar);
   console.log(
-    `${ad}: işaret ${olcu.cap.toFixed(2)} css px, ölçek ${(baski / clip.width).toFixed(4)} pt/px, baskıda ${caplar.join(', ')} pt`,
+    `${ad}: işaret ${olcu.cap.toFixed(2)} css px, ölçek ${(baski / clip.width).toFixed(4)} pt/px, baskıda ${caplar.map((c) => c.basilan.toFixed(2)).join(', ')} pt`,
   );
   await isaretleriKaldir(page);
   if (PENCERELER[ad] !== TAM_PENCERE) await page.setViewportSize({ width: TAM_PENCERE, height: PENCERE_YUKSEKLIGI });

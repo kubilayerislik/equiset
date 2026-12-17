@@ -179,7 +179,7 @@ test('sekil_gorsel_genisligi: hesaplanan baskı genişliği, görselin şekil ka
   });
 });
 
-test('buyuk_turkce:buyuk ve ilk-buyuk Türkçe büyük harf verir', () => {
+test('buyuk_turkce: buyuk ve ilk-buyuk Türkçe büyük harf verir', () => {
   const ust = path.join(DEPO_KOKU, 'web', 'dist-kilavuz');
   mkdirSync(ust, { recursive: true });
   const dizin = mkdtempSync(path.join(ust, 'sablon-test-'));

@@ -1409,7 +1409,7 @@ test('pdf_dakika_isareti_yok: gerçek kılavuzun PDF\'inde ′ (U+2032) yok; kur
   assert.equal(toUnicodeKarakterleri(pdfDerle(cevir("## 1. A\n\n10'dan fazla.\n"))).has('′'), false);
 });
 
-test('ekler_acilisi:Ekler sayfasında "KISIM" yazmaz, PDF yer imi "Ekler"; diğer kısımlar değişmez', () => {
+test('ekler_acilisi: Ekler sayfasında "KISIM" yazmaz, PDF yer imi "Ekler"; diğer kısımlar değişmez', () => {
   const typ = cevir('## 1. Bir\n\nx\n\n## 9. Sorular\n\ny\n');
   const yerImleri = derle<string[]>(typ, '', 'query(heading.where(level: 1)).map(h => h.body.text)');
   assert.deepEqual(yerImleri, ['Kısım I. Başlarken', 'Ekler']);

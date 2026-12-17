@@ -37,10 +37,13 @@ export function isaretOlculeri(baskiGenisligi: number, cssGenislik: number): Isa
   return { cap, yazi: cap * RAKAM, hale: cap * HALE, solBosluk: cap * SOL_BOSLUK, sagBosluk: cap * SAG_BOSLUK };
 }
 
-/** Basılan çap (pt) sabitten %2'den çok saparsa hata verir. */
-export function capDenetle(ad: string, numara: number, basilan: number): void {
-  if (!(Math.abs(basilan / ISARET_CAPI - 1) <= CAP_TOLERANSI)) {
-    throw new Error(`${ad}: işaret ${numara} baskıda ${basilan.toFixed(2)} pt; ${ISARET_CAPI} pt olmalı (±%2)`);
+/** Görseldeki işaretlerin basılan çapları (pt): biri sabitten %2'den çok saparsa ya da hiç işaret yoksa hata verir. */
+export function caplariDenetle(ad: string, caplar: { numara: number; basilan: number }[]): void {
+  if (caplar.length === 0) throw new Error(`${ad}: görselde işaret yok; çap ölçülemedi`);
+  for (const { numara, basilan } of caplar) {
+    if (!(Math.abs(basilan / ISARET_CAPI - 1) <= CAP_TOLERANSI)) {
+      throw new Error(`${ad}: işaret ${numara} baskıda ${basilan.toFixed(2)} pt; ${ISARET_CAPI} pt olmalı (±%2)`);
+    }
   }
 }
 
@@ -78,8 +81,9 @@ export function daireCapi(png: Png, merkez: { x: number; y: number }, azami: num
 
 export type MetinKutusu = { metin: string; x1: number; y1: number; x2: number; y2: number };
 
-/** `d` dairesinin üzerine geldiği metinler. */
+/** `d` dairesinin üzerine geldiği metinler. Boş `kutular` hatadır: metinler toplanamamış demektir. */
 export function ortulenMetinler(d: { x: number; y: number; r: number }, kutular: MetinKutusu[]): string[] {
+  if (kutular.length === 0) throw new Error('işaret denetimi: sayfada metin kutusu yok');
   return kutular
     .filter((k) => {
       const dx = Math.max(k.x1 - d.x, 0, d.x - k.x2);
@@ -213,11 +217,13 @@ export async function metinKutulari(page: Page): Promise<MetinKutusu[]> {
         ekle(t.trim().slice(0, 40), b.left, taban - m.actualBoundingBoxAscent, b.right, taban + m.actualBoundingBoxDescent);
       }
     }
-    for (const a of document.querySelectorAll('input')) {
-      if (!a.checkVisibility() || a.value === '' || a.type === 'checkbox' || a.type === 'file') continue;
+    for (const a of document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')) {
+      // Açılır listede görünen, seçili seçeneğin metnidir (`value` değil).
+      const deger = a instanceof HTMLSelectElement ? (a.selectedOptions[0]?.label ?? '') : a.value;
+      if (!a.checkVisibility() || deger === '' || a.type === 'checkbox' || a.type === 'file') continue;
       const b = a.getBoundingClientRect();
       const c = getComputedStyle(a);
-      ekle(a.value, b.left + parseFloat(c.paddingLeft), b.top + parseFloat(c.paddingTop),
+      ekle(deger,b.left + parseFloat(c.paddingLeft), b.top + parseFloat(c.paddingTop),
         b.right - parseFloat(c.paddingRight), b.bottom - parseFloat(c.paddingBottom));
     }
     return sonuc;

@@ -1,7 +1,7 @@
 // Görsellerdeki işaret dairelerinin ölçü hesabı ve denetimleri (isaret.ts'in tarayıcısız kısmı).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ISARET_CAPI, capDenetle, daireCapi, isaretOlculeri, ortulenMetinler } from './isaret.ts';
+import { ISARET_CAPI, caplariDenetle, daireCapi, isaretOlculeri, ortulenMetinler } from './isaret.ts';
 import type { Png, Renk } from './kenar.ts';
 
 const MAVI: Renk = [0x00, 0x71, 0xe3];
@@ -53,11 +53,12 @@ test('daire_capi: PNG\'deki dairenin çapı pikselin kesriyle ölçülür; rakam
   assert.throws(() => daireCapi(dairePng(40, 30, 10, 2), { x: 70, y: 10 }, 8, MAVI), /daire bulunamadı/);
 });
 
-test('cap_denetle: baskıdaki çap sabitten %2\'den çok saparsa görseli ve işareti söyleyen hata', () => {
-  capDenetle('x', 1, ISARET_CAPI * 1.019);
-  capDenetle('x', 1, ISARET_CAPI * 0.981);
-  assert.throws(() => capDenetle('sonuc-apa', 3, ISARET_CAPI * 1.021), /sonuc-apa.*işaret 3/);
-  assert.throws(() => capDenetle('sonuc-apa', 3, ISARET_CAPI * 0.979), /sonuc-apa.*işaret 3/);
+test('caplari_denetle: baskıdaki çap sabitten %2\'den çok saparsa görseli ve işareti söyleyen hata; işaretsiz görsel hatadır', () => {
+  const cap = (numara: number, oran: number) => ({ numara, basilan: ISARET_CAPI * oran });
+  caplariDenetle('x', [cap(1, 1.019), cap(2, 0.981)]);
+  assert.throws(() => caplariDenetle('sonuc-apa', [cap(1, 1), cap(3, 1.021)]), /sonuc-apa.*işaret 3/);
+  assert.throws(() => caplariDenetle('sonuc-apa', [cap(3, 0.979)]), /sonuc-apa.*işaret 3/);
+  assert.throws(() => caplariDenetle('sonuc-apa', []), /sonuc-apa.*işaret yok/);
 });
 
 test('ortulen_metinler: daireye giren metin bulunur; yanından ya da köşesinden geçen bulunmaz', () => {
@@ -74,4 +75,6 @@ test('ortulen_metinler: daireye giren metin bulunur; yanından ya da köşesinde
     ]),
     ['üstünde', 'içinde'],
   );
+  // Hiç metin toplanmadıysa denetim bir şey ölçmemiştir.
+  assert.throws(() => ortulenMetinler(d, []), /metin kutusu yok/);
 });

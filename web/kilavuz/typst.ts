@@ -22,7 +22,7 @@ const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz',
 /** Künyedeki telif ve lisans cümlesi (LICENSE, docs/LICENSE); yılı telif yılıdır, baskı tarihinden türemez. */
 const LISANS_CUMLESI =
   '© 2026 Kubilay Erişlik. Bu kılavuz CC BY 4.0 lisansıyla paylaşılmıştır. Equiset MIT lisanslıdır.';
-const VARYANT_NOTU ='Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.';
+const VARYANT_NOTU = 'Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.';
 /** Bu piksel genişliğinden dar görseller (tek satırlık görüntüler) dar şekil olur. */
 const GENIS_ESIGI = 1400;
 /**

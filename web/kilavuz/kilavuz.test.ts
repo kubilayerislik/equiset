@@ -105,8 +105,15 @@ test('türü değiştir iki yönüyle anlatılır', () => {
   ]) {
     assert.ok(bolum.includes(parca), `"türü değiştir" bölümünde yok: ${parca}`);
   }
-  // Kuralın kesin hâli kılavuzda verilmez (docs/kilavuz.md'ye bırakılır).
-  assert.doesNotMatch(md(), /yarısı|başında sıfır/);
+  // v0.3.0'ın yöntem kılavuzu tür önerisi kuralını anlatmadığı için kural kılavuzda verilir (proje
+  // sahibinin onaylı metni, suggest.rs ile doğrulandı); yöntem kılavuzuna bağlantı yok.
+  assert.ok(
+    bolum.includes(
+      "Program, yalnızca sayı içeren ve 10'dan fazla farklı değeri olan sütunları Sayı, daha az farklı değeri olanları seçenek olarak tahmin eder. Listede 20'den az dolu hücre varsa sınır, dolu hücre sayısının yarısıdır. Başında sıfır olan sayılar (ör. 007) seçenek sayılır.",
+    ),
+    '"türü değiştir" bölümünde onaylı tür önerisi kuralı yok',
+  );
+  assert.doesNotMatch(md(), /türü nasıl tahmin ettiği/);
 });
 
 test('ekran okuyucu etiketi kılavuzda geçmez', () => {

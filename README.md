@@ -11,7 +11,32 @@ Sürümler depodaki dosyalardan okunur:
 - pnpm: kök `package.json` içindeki `packageManager` alanı (12.28.0). Node 26'da Corepack yoktur; kurulum: `npm i -g pnpm@12.28.0`
 - wasm-pack: `tools.env` içindeki `WASM_PACK_VERSION` (`cargo install wasm-pack --locked --version 0.15.1`)
 - binaryen (wasm-opt): `tools.env` içindeki `BINARYEN_VERSION` (version_134; macOS'ta `brew install binaryen`). `BINARYEN_RELEASE_TAG` (version_134.a) GitHub sürüm etiketidir; CI arşivi bundan indirir ve açmadan önce `BINARYEN_SHA256` ile doğrular, sürüm denetimi yalnızca `BINARYEN_VERSION` ile yapılır
+- Typst: `tools.env` içindeki `TYPST_VERSION` (v0.15.1); resmî sürüm arşivi, `tools.env`'deki SHA-256 ile doğrulanarak kurulur (aşağıda "Typst kurulumu"). Kullanım kılavuzu PDF'ini dizer (`pnpm kilavuz:pdf`); şablon testleri (`pnpm test:unit`) de gerektirir. Derleme sistem yazı tiplerini kullanmaz, yalnız `docs/kullanim-kilavuzu/yazitipleri/` altındaki Inter'i ve Typst'e gömülü Libertinus Serif'i kullanır; ağ isteği yapmaz. Başka bir sürüm bulunursa `pnpm kilavuz:pdf` durur
 - wasm-bindgen CLI: ayrıca kurulmaz; wasm-pack derleme sırasında `Cargo.lock`'taki `wasm-bindgen` sürümüne uyan CLI'yi kendisi indirir (ilk derlemede ağ gerekir)
+
+### Typst kurulumu
+
+Arşiv açılmadan önce SHA-256'sı `tools.env`'deki sabit değerle karşılaştırılır; tutmazsa kurulum durur. macOS (Apple silikon) için `TYPST_SHA256_MACOS_ARM64` kullanılır. Depo kökünde, bash ya da zsh ile:
+
+```sh
+(
+  set -euo pipefail
+  source tools.env
+  arsiv=typst-aarch64-apple-darwin.tar.xz
+  hedef="${HEDEF:-$HOME/.local/bin}"
+  gecici="$(mktemp -d)"
+  curl -fsSL -o "$gecici/$arsiv" "https://github.com/typst/typst/releases/download/${TYPST_VERSION}/${arsiv}"
+  (cd "$gecici" && echo "${TYPST_SHA256_MACOS_ARM64}  ${arsiv}" | shasum -a 256 -c -)
+  tar -xJf "$gecici/$arsiv" -C "$gecici" --strip-components=1
+  mkdir -p "$hedef"
+  install -m 755 "$gecici/typst" "$hedef/typst"
+  "$hedef/typst" --version
+)
+```
+
+`$HOME/.local/bin` PATH'te olmalı (`typst --version` → `typst 0.15.1 …`). Linux (x86_64) aynı yolu izler: arşiv `typst-x86_64-unknown-linux-musl.tar.xz`, sabit değer `TYPST_SHA256`, denetim `sha256sum -c`. CI'daki "Typst" adımı da böyle kurar.
+
+İkincil seçenek (arşiv doğrulaması yok, kaynaktan derler): `cargo install typst-cli --locked --version 0.15.1`.
 
 ## Kurulum
 
@@ -43,7 +68,7 @@ Karar 1 ölçütü ve sayısal işlevler R ile çapraz denetlenir; beklenen değ
 
 ## Belgeler
 
-- [docs/kullanim-kilavuzu.md](docs/kullanim-kilavuzu.md): ekran görüntülü kullanım kılavuzu (v0.3.0); PDF'i `pnpm kilavuz:pdf` üretir
+- [docs/kullanim-kilavuzu.md](docs/kullanim-kilavuzu.md): ekran görüntülü kullanım kılavuzu (v0.3.0); PDF'i `pnpm kilavuz:pdf` Typst ile üretir (iki kez derler, iki PDF'in SHA-256'sı aynı olmalı)
 - [docs/kilavuz.md](docs/kilavuz.md): yöntem kılavuzu (§6.1–6.3: sonuç dosyası, Denge raporu, Parametreler)
 - [docs/surum-yayimlama.md](docs/surum-yayimlama.md): sürüm yayımlama kontrol listesi
 - [docs/superpowers/specs/2026-12-10-faz1-cekirdek-design.md](docs/superpowers/specs/2026-12-10-faz1-cekirdek-design.md): Faz 1 çekirdek tasarımı
@@ -57,3 +82,11 @@ Karar 1 ölçütü ve sayısal işlevler R ile çapraz denetlenir; beklenen değ
 `.github/workflows/ci.yml` her push ve pull request'te `ubuntu-24.04` üzerinde tek işte araçları `tools.env`, `.nvmrc`, `rust-toolchain.toml` ve `packageManager` sürümleriyle kurar, ardından `pnpm ci:yerel` çalıştırır; yerel ve CI adımları böylece ayrışmaz. e2e üç tarayıcıda tek koşucuda sırayla çalışır.
 
 Yapıtlar 14 gün saklanır: `equiset-yapit` (`equiset-v*.html` ve `.html.sha256`) ve başarısızlıkta `test-results` (Playwright izleri).
+
+## Lisans
+
+© 2026 Kubilay Erişlik
+
+- Kod: MIT ([LICENSE](LICENSE))
+- Belgeler ve kullanım kılavuzu (`docs/`): CC BY 4.0 ([docs/LICENSE](docs/LICENSE))
+- İstisna: `docs/kullanim-kilavuzu/yazitipleri/` altındaki Inter yazı tipi dosyaları SIL Open Font License 1.1 altında kalır ([OFL.txt](docs/kullanim-kilavuzu/yazitipleri/OFL.txt))

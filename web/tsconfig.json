@@ -15,5 +15,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "e2e", "kilavuz", "vite.config.ts", "playwright.config.ts", "playwright.kilavuz.config.ts"]
+  "include": ["src", "e2e", "kilavuz", "lisanslar", "vite.config.ts", "playwright.config.ts", "playwright.kilavuz.config.ts"]
 }

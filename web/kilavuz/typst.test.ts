@@ -38,7 +38,8 @@ const DUZ = [
     'else if c.has("child") { duz(c.child) } else { "" }',
   '#show par: it => [#metadata(duz(it.body)) <duz>#it]',
   // Göndermeler bağlamda (context) dizildiği için paragraf gövdesinde görünmez; bağlantılar ayrıca ölçülür.
-  '#show link: it => [#metadata(duz(it.body)) <baglanti>#it]',
+  // Etiketten önce boşluk yok: "#metadata(…) <baglanti>" araya bir sözcük boşluğu koyar.
+  '#show link: it => [#metadata(duz(it.body))<baglanti>#it]',
   // Izgara hücrelerindeki (sözlük) satır içi metin paragraf sayılmaz; bloklar ayrıca ölçülür.
   '#show block: it => [#metadata(duz(it.body)) <blok>#it]',
 ].join('\n');
@@ -143,7 +144,7 @@ const GONDERME_MD = [
   '',
   '### 4.4 Diğer durumlar',
   '',
-  'x',
+  '**Önceki ayarlarla gelen yeni bilgi ve Onayla.** x',
   '',
   '## 5. Adım 3 · Gruplar',
   '',
@@ -160,35 +161,34 @@ const GONDERME_MD = [
 test('bkz_bicimleri: alt bölüm, "N. bölüm", tırnaklı ek ve ek bölüm tıklanabilir (Review Focus 3)', () => {
   const typ = cevir(GONDERME_MD);
   // Rakamdan sonraki nokta Typst'te kaçar (metinKacis); dizgide görünen metin aynıdır.
-  assert.ok(typ.includes('#bkz(label("bolum-5.1"))[bkz. 5\\.1];'), typ);
-  assert.ok(
-    typ.includes('#bkz(label("bolum-4.4"))[bkz. 4\\.4, "Önceki ayarlarla gelen yeni bilgi ve Onayla"];'),
-    typ,
-  );
-  assert.ok(typ.includes('#bkz(label("bolum-2"))[bkz. 2\\. bölüm];'), typ);
-  assert.ok(typ.includes('#bkz(label("bolum-A"))[bkz. 9\\. bölüm];'), typ);
+  assert.ok(typ.includes('#bkz(label("bolum-5.1"))[bkz.~5\\.1];'), typ);
+  // Tırnaklı başlık o kalın girişli paragrafa gider.
+  assert.ok(typ.includes('#bkz(label("konu-1"))[bkz.~4\\.4, "Önceki ayarlarla gelen yeni bilgi ve Onayla"];'), typ);
+  assert.ok(typ.includes('#konu("konu-1");#strong[Önceki ayarlarla gelen yeni bilgi ve Onayla.]; x'), typ);
+  assert.ok(typ.includes('#bkz(label("bolum-2"))[bkz.~2\\.~bölüm];'), typ);
+  assert.ok(typ.includes('#bkz(label("bolum-A"))[bkz.~9\\.~bölüm];'), typ);
   // Şablon hedefi doğrular: derleme hedefleri bulur ve sayfa numarasını ekler.
   const baglantilar = baglantiMetinleri(typ).filter((m) => m.startsWith('bkz.'));
   assert.equal(baglantilar.length, 4, JSON.stringify(baglantilar));
-  assert.match(baglantilar[0] ?? '', /^bkz\. 5\.1, s\. \d+$/);
-  assert.match(baglantilar[1] ?? '', /^bkz\. 4\.4, "Önceki ayarlarla gelen yeni bilgi ve Onayla", s\. \d+$/);
-  assert.match(baglantilar[2] ?? '', /^bkz\. 2\. bölüm, s\. \d+$/);
-  assert.match(baglantilar[3] ?? '', /^bkz\. 9\. bölüm, s\. \d+$/);
+  assert.match(baglantilar[0] ?? '', /^bkz\.\s5\.1, s\.\s\d+$/);
+  assert.match(baglantilar[1] ?? '', /^bkz\.\s4\.4, "Önceki ayarlarla gelen yeni bilgi ve Onayla", s\.\s\d+$/);
+  assert.match(baglantilar[2] ?? '', /^bkz\.\s2\.\sbölüm, s\.\s\d+$/);
+  assert.match(baglantilar[3] ?? '', /^bkz\.\s9\.\sbölüm, s\.\s\d+$/);
 });
 
 test('bkz_cumle_sonu_ve_coklu: "bkz. 4.4." çalışır; "bkz. 4.4 ve 5.1" ile "bkz. 4.4, 5.1" her numarayı bağlar', () => {
   const typ = cevir(`${GONDERME_MD}\nCümle sonu bkz. 4.4. Çoklu (bkz. 4.4 ve 5.1) ve (bkz. 5.1, 4.4).\n`);
   assert.ok(
     typ.includes(
-      'Cümle sonu #bkz(label("bolum-4.4"))[bkz. 4\\.4];. Çoklu (#bkz(label("bolum-4.4"))[bkz. 4\\.4]; ve #bkz(label("bolum-5.1"))[5\\.1];)',
+      'Cümle sonu #bkz(label("bolum-4.4"))[bkz.~4\\.4];. Çoklu (#bkz(label("bolum-4.4"))[bkz.~4\\.4]; ve #bkz(label("bolum-5.1"))[5\\.1];)',
     ),
     typ,
   );
-  assert.ok(typ.includes('(#bkz(label("bolum-5.1"))[bkz. 5\\.1];, #bkz(label("bolum-4.4"))[4\\.4];).'), typ);
+  assert.ok(typ.includes('(#bkz(label("bolum-5.1"))[bkz.~5\\.1];, #bkz(label("bolum-4.4"))[4\\.4];).'), typ);
   // Son beş bağlantı yeni paragraftakiler (öncekiler içindekiler ve GONDERME_MD'nin göndermeleri).
   const baglantilar = baglantiMetinleri(typ);
   assert.deepEqual(
-    baglantilar.slice(-5).map((m) => m.replace(/, s\. \d+$/, '')),
+    baglantilar.slice(-5).map((m) => m.replace(/, s\.\s\d+$/, '').replace(/\s/g, ' ')),
     ['bkz. 4.4', 'bkz. 4.4', '5.1', 'bkz. 5.1', '4.4'],
   );
 });
@@ -206,7 +206,7 @@ test('bilinmeyen_bkz_hata: hedefi olmayan ya da tanınmayan gönderme çeviriyi 
   // Rakamsız "bkz." yalnızca "bkz. yöntem kılavuzu" biçiminde düz metin kalabilir.
   assert.throws(() => cevir(`${GONDERME_MD}\n(bkz. Gelişmiş bölümü)\n`), /tanınmayan gönderme.*Gelişmiş/);
   assert.throws(() => cevir(`${GONDERME_MD}\n(bkz. yukarıda)\n`), /tanınmayan gönderme/);
-  assert.ok(cevir(`${GONDERME_MD}\nAyrıntı için bkz. yöntem kılavuzu, bölüm 2.6.\n`).includes('bkz. yöntem kılavuzu, bölüm 2\\.6\\.'));
+  assert.ok(cevir(`${GONDERME_MD}\nAyrıntı için bkz. yöntem kılavuzu, bölüm 2.6.\n`).includes('bkz.~yöntem kılavuzu, bölüm 2\\.6\\.'));
 });
 
 // ---- Uyarı kutuları ----
@@ -450,9 +450,9 @@ test('yontem_capali_ve_capasiz: çapa v0.3.0 başlığından numara alır; çapa
 test('bkz_yontem_baglantisi: "bkz." ardından gelen yöntem kılavuzu bağlantısı "bkz. Yöntem kılavuzu, §N" olur', () => {
   const md = '## 4. B\n\nAyrıntısı için bkz. [docs/kilavuz.md](kilavuz.md#26-tabakalama-ve-orantılı-paylaştırma).\n';
   const typ = cevir(md);
-  assert.ok(typ.includes(`bkz. #yontem("2.6", "${YONTEM}#26-tabakalama-ve-orant%C4%B1l%C4%B1-payla%C5%9Ft%C4%B1rma");`), typ);
+  assert.ok(typ.includes(`bkz.~#yontem("2.6", "${YONTEM}#26-tabakalama-ve-orant%C4%B1l%C4%B1-payla%C5%9Ft%C4%B1rma");`), typ);
   const metinler = duzMetinler(typ);
-  assert.ok(metinler.some((m) => m.includes('Ayrıntısı için bkz. Yöntem kılavuzu, §2.6.')), JSON.stringify(metinler));
+  assert.ok(metinler.some((m) => m.includes('Ayrıntısı için bkz.\u00a0Yöntem kılavuzu, §2.6.')), JSON.stringify(metinler));
   // Başka bir bağlantı "bkz."ten sonra gönderme sayılmaz.
   assert.throws(() => cevir('## 4. B\n\nbkz. [şuraya](https://example.org).\n'), /tanınmayan gönderme/);
 });
@@ -674,7 +674,7 @@ function konumlar(md: string, desen: string): { ad: string; sayfa: number; y: nu
   const typ = cevir(md).replace(/^SAYFAKES\n/gm, '#pagebreak()\n');
   const olcum = derle<[string, number, number][]>(
     typ,
-    `#show regex("${desen}"): it => [#it#metadata(it.text) <olcu>]`,
+    `#show regex("${desen}"): it => [#it#metadata(it.text)<olcu>]`,
     'query(<olcu>).map(m => (m.value, m.location().page(), m.location().position().y.pt()))',
   ) ?? [];
   return olcum.map(([ad, sayfa, y]) => ({ ad, sayfa, y }));
@@ -836,4 +836,112 @@ test('kod_bolunmez: satır içi kod satır sonunda bölünmez ve iki yana yaslam
       `${k}: kod bölündü ya da genişledi: ${(son[1] - baslangic).toFixed(2)} ≠ doğal ${genislik.toFixed(2)}`);
   }
   assert.ok(satirBasinda > 0, 'hiçbir varyantta kod satır başına itilmedi; test satır sonunu ölçmedi');
+});
+
+// ---- Son düzeltmeler: kesme işareti, başlıklı gönderme, bölünmez boşluk, Ekler, etiket iletisi ----
+
+test('rakam_kesme: rakamdan sonraki kesme işareti ’ (U+2019) olur, Typst onu ′ (dakika) yapmaz', () => {
+  const ORNEK = /\d['’′]\p{L}/gu;
+  // Dizgide rakam + işaret + harf eşleşmeleri; akıllı tırnak olarak kalan işaret burada düz ' görünür.
+  const eslesen = (typ: string): string[] =>
+    derle<string[]>(typ, '#show regex("[0-9][\'’′]\\p{L}+"): it => [#metadata(it.text) <kesme>#it]',
+      'query(<kesme>).map(m => m.value)') ?? [];
+  const md = "## 1. Deneme\n\nBurada 10'dan fazla, 0,1'in altı ve **4'ün** 2'si var; Excel'in.\n\n| A | B |\n| --- | --- |\n| 20'den | 0'a |\n";
+  // Desen işaretten önceki tek rakamı alır: "10’dan" burada "0’dan".
+  assert.deepEqual(eslesen(cevir(md)), ['0’dan', '1’in', '4’ün', '2’si', '0’den', '0’a']);
+  const sozluk = cevir("## 10. Kısa sözlük\n\n- **Sınır:** 5'ten küçük.\n");
+  assert.ok(sozluk.includes('#ilk-buyuk("5");’ten küçük'), sozluk);
+  const gercekMd = readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8');
+  const gercek = eslesen(mdTypst(gercekMd, SECENEK));
+  // Arayüz etiketi ve iletiler ([[…]], {{…}}) uygulamadaki düz kesmeyi aynen taşır.
+  const arayuz = gercekMd.match(/\[\[.*?\]\]|\{\{.*?\}\}/gs)?.join(' ').match(ORNEK)?.length ?? 0;
+  assert.equal(gercek.length, gercekMd.match(ORNEK)?.length, JSON.stringify(gercek));
+  assert.ok(gercek.includes('0’dan'), JSON.stringify(gercek));
+  assert.equal(gercek.filter((s) => !s.includes('’')).length, arayuz, JSON.stringify(gercek));
+});
+
+const BASLIKLI_MD = (dolgu: number, gonderme = 'bkz. 4.4, "Yeni bilgi ve Onayla"'): string => [
+  '## 2. Başlamadan önce', '', `Metin (${gonderme}).`, '',
+  '## 4. Bilgiler', '', '### 4.4 Diğer durumlar', '',
+  ...Array.from({ length: dolgu }, () => ['Dolgu satırı.', '']).flat(),
+  '**Yeni bilgi ve Onayla.** Hedefsozcuk burada.', '',
+  '### 4.5 Sonraki', '', '**Başka konu.** Metin.', '',
+].join('\n');
+
+test('bkz_baslikli_hedef: tırnaklı başlık, kalın girişi o başlık olan paragrafın sayfasını verir', () => {
+  let bolumdenFarkli = 0;
+  const sayfalar = new Set<number>();
+  // Dolgu sayısı paragrafı sayfa sonunun iki yanına getirir; basılan sayfa paragrafın gerçek sayfasıdır.
+  for (const dolgu of [0, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 60]) {
+    const typ = cevir(BASLIKLI_MD(dolgu));
+    const [baglanti, paragraf, bolum] = derle<[string, number, number]>(
+      typ,
+      `${DUZ}\n#show "Hedefsozcuk": it => [#it#metadata(none)<hedef-sozcuk>]`,
+      '(query(<baglanti>).map(m => m.value).filter(v => v.starts-with("bkz.")).first(), ' +
+        '..(query(<hedef-sozcuk>).first(), query(label("bolum-4.4")).first()).map(m => counter(page).at(m.location()).first()))',
+    ) as [string, number, number];
+    assert.match(baglanti, /^bkz\.\s4\.4, "Yeni bilgi ve Onayla", s\.\s\d+$/);
+    assert.equal(Number(/\d+$/.exec(baglanti)?.[0]), paragraf, `dolgu ${dolgu}: ${baglanti}, paragraf s. ${paragraf}`);
+    if (paragraf !== bolum) bolumdenFarkli++;
+    sayfalar.add(paragraf);
+  }
+  assert.ok(bolumdenFarkli > 0 && sayfalar.size >= 2, 'paragraf hiçbir varyantta sonraki sayfaya geçmedi');
+  // Başlık satır sonuyla bölünmüş olsa da bulunur; "N. bölüm" göndermesi bölümün tamamında arar.
+  for (const g of ['bkz. 4.4, "Yeni bilgi\nve Onayla"', 'bkz. 4. bölüm, "Yeni bilgi ve Onayla"']) {
+    assert.match(cevir(BASLIKLI_MD(1, g)), /#bkz\(label\("konu-1"\)\)/);
+  }
+});
+
+test('bkz_baslikli_hedef_yok: o bölümde böyle başlayan paragraf yoksa ya da birden çoksa çeviri durur', () => {
+  assert.throws(() => cevir(BASLIKLI_MD(1, 'bkz. 4.4, "Olmayan konu"')), /4\.4.*"Olmayan konu"/s);
+  // Başka bölümdeki aynı başlık sayılmaz.
+  assert.throws(() => cevir(BASLIKLI_MD(1, 'bkz. 4.4, "Başka konu"')), /"Başka konu"/);
+  const iki = BASLIKLI_MD(1).replace('### 4.5', '**Yeni bilgi ve Onayla.** Yine.\n\n### 4.5');
+  assert.throws(() => cevir(iki), /birden çok/);
+});
+
+test('bkz_bolunmez_bosluk: göndermede "bkz.", "N. bölüm" ve "s. N" bölünmez boşlukla; uzun başlık bölünebilir', () => {
+  const typ = cevir(`${GONDERME_MD}\nAyrıca bkz. yöntem kılavuzu.\n`);
+  const baglantilar = baglantiMetinleri(typ).filter((m) => m.startsWith('bkz.'));
+  assert.match(baglantilar[0] ?? '', /^bkz\.\u00a05\.1, s\.\u00a0\d+$/);
+  assert.match(baglantilar[1] ?? '', /^bkz\.\u00a04\.4, "Önceki ayarlarla gelen yeni bilgi ve Onayla", s\.\u00a0\d+$/);
+  assert.match(baglantilar[2] ?? '', /^bkz\.\u00a02\.\u00a0bölüm, s\.\u00a0\d+$/);
+  assert.ok(duzMetinler(typ).some((m) => m.includes('bkz.\u00a0yöntem')), 'düz metindeki bkz. de bölünmez');
+});
+
+test('bkz_bolunmez: "bkz." numaradan, "s." sayfa numarasından satır sonunda ayrılmaz', () => {
+  // Gönderme satırın her yerine denk gelir; iki yarı hep aynı satırda.
+  const paragraflar = Array.from({ length: 60 }, (_, k) => `${'a'.repeat(k % 12)} ${'söz '.repeat(12 + (k % 9))}(bkz. 7.7) ${'ek '.repeat(8)}.`);
+  const olcum = konumlar(`## 7. Deneme\n\n### 7.7 Hedef\n\n${paragraflar.join('\n\n')}\n`, 'bkz\\\\.|7\\\\.7|s\\\\.|[0-9]+')
+    .map((o) => ({ ...o, y: Math.round(o.y * 10) / 10 }));
+  let olculen = 0;
+  let kirilan = 0;
+  olcum.forEach((o, i) => {
+    if (o.ad !== 'bkz.') return;
+    const [no, s, sayfaNo] = olcum.slice(i + 1, i + 4);
+    assert.deepEqual([no?.ad, s?.ad], ['7.7', 's.']);
+    assert.match(sayfaNo?.ad ?? '', /^\d+$/, 'sayfa numarası ölçülmedi');
+    assert.deepEqual([no?.sayfa, no?.y], [o.sayfa, o.y], '"bkz." ile numara ayrı satırda');
+    assert.deepEqual([sayfaNo?.sayfa, sayfaNo?.y], [s?.sayfa, s?.y], '"s." ile sayfa numarası ayrı satırda');
+    olculen++;
+    if (s?.y !== o.y) kirilan++;
+  });
+  assert.equal(olculen, 60);
+  assert.ok(kirilan > 0, 'hiçbir gönderme satır sonuna denk gelmedi; test bir şey ölçmedi');
+});
+
+test('ekler_acilisi: Ekler sayfasında "KISIM" yazmaz, PDF yer imi "Ekler"; diğer kısımlar değişmez', () => {
+  const typ = cevir('## 1. Bir\n\nx\n\n## 9. Sorular\n\ny\n');
+  const yerImleri = derle<string[]>(typ, '', 'query(heading.where(level: 1)).map(h => h.body.text)');
+  assert.deepEqual(yerImleri, ['Kısım I. Başlarken', 'Ekler']);
+  const ustler = derle<string[]>(typ, '#show "KISIM": it => [#metadata(it.text) <ust>#it]', 'query(<ust>).map(m => m.value)');
+  assert.deepEqual(ustler, ['KISIM'], 'yalnızca Kısım I sayfasında');
+});
+
+test('yontem_etiketi_yok: sürüm etiketi bu kopyada yoksa ileti etiketi ve git fetch komutunu yazar', () => {
+  const md = '## 4. B\n\n[docs/kilavuz.md](kilavuz.md#x)\n';
+  assert.throws(
+    () => mdTypst(md, { ...SECENEK, surum: '9.9.9' }),
+    (h: Error) => /v9\.9\.9 etiketi/.test(h.message) && h.message.includes('git fetch --no-tags origin "refs/tags/v9.9.9:refs/tags/v9.9.9"'),
+  );
 });

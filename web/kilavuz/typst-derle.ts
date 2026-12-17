@@ -1,11 +1,11 @@
 // Typst komut satırını ağsız ve yalnız depodaki yazı tipleriyle çağıran yardımcılar.
-// Typst sürümü sabittir; kurulum: cargo install typst-cli --locked --version 0.15.1
+// Typst sürümü sabittir; kurulum: README.md, "Typst kurulumu" (arşivin SHA-256'sı tools.env ile doğrulanır).
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { DEPO_KOKU } from './html.ts';
 
 export const TYPST_SURUMU = '0.15.1';
-export const KURULUM = `cargo install typst-cli --locked --version ${TYPST_SURUMU}`;
+export const KURULUM = 'README.md, "Typst kurulumu" bölümü (SHA-256 ile doğrulanan resmî arşiv)';
 export const SABLON = path.join(DEPO_KOKU, 'web', 'kilavuz', 'sablon', 'kilavuz.typ');
 export const YAZITIPLERI = path.join(DEPO_KOKU, 'docs', 'kullanim-kilavuzu', 'yazitipleri');
 

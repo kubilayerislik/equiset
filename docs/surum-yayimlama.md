@@ -21,6 +21,10 @@ v0.2.0 ve v0.3.0 yayımlanırken izlenen sıra. Her yeni sürümde maddeler sır
 - [ ] Yayımlanan `equiset-v<sürüm>.html` Release'ten yeniden indirilir (`gh release download v<sürüm> -p 'equiset-v<sürüm>.html' -D <geçici klasör>`); SHA-256'sı denetlenen dosyanınkiyle aynı. Sonuç kayda yazılır.
 - [ ] Kullanım kılavuzu yeni sürümün dosyasından yeniden üretildi; metinler.json'daki SHA, Release'teki SHA ile aynı.
   - Görseller ve `metinler.json`: `EQUISET_HTML=<yeniden indirilen dosya> pnpm kilavuz:gorseller`; kılavuzun ilk iki satırı, `web/kilavuz/html.ts` içindeki `YAYIMLANAN_SHA256` ve `KILAVUZ_SURUMU`, `web/kilavuz/kilavuz.test.ts` içindeki `SHA` yeni sürüme göre güncellenir; kılavuzun metni yeni sürümün ekranlarına göre gözden geçirilir; `pnpm test:unit` yeşil.
+  - Dizginin sürüme bağlı değerleri de güncellenir:
+    - `web/kilavuz/typst.ts` içindeki `TARIH` (kapak ve künyedeki ay ve yıl);
+    - `web/kilavuz/sablon/kilavuz.typ` içindeki `set document(date: …)` (PDF'in tarihi; `TARIH` ile aynı ay);
+    - `web/kilavuz/typst.test.ts` içindeki sabit `0.3.0` değerleri (`SECENEK`, `YONTEM` ve beklenen çıktılar) ile `web/kilavuz/html.test.ts` içindeki sürüm. CI yalnızca `KILAVUZ_SURUMU` etiketini getirir; eski sürümde kalan test CI'da etiketi bulamaz.
   - PDF: `pnpm kilavuz:pdf` (`web/dist-kilavuz/equiset-kullanim-kilavuzu-v<sürüm>.pdf`); PDF Release'e eklenir, SHA-256'sı sürüm notuna yazılır.
 
 ## Sonra

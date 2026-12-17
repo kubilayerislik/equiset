@@ -2,12 +2,11 @@
 // görsel alt yazıları ve "Önemli" kutuları denetimleri.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Marked, type Token, type Tokens } from 'marked';
 import { DEPO_KOKU, KILAVUZ_SURUMU } from './html.ts';
-import { kilavuzBasliklari, mdTypst } from './typst.ts';
+import { kilavuzBasliklari, mdTypst, yontemKilavuzu } from './typst.ts';
 
 const DOCS = path.join(DEPO_KOKU, 'docs');
 const md = (): string => readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8');
@@ -28,10 +27,7 @@ function gez(jetonlar: Token[], ziyaret: (j: Token) => void): void {
 const jetonlar = (): Token[] => new Marked({ gfm: true }).lexer(md());
 
 test('yontem_capalari_v030_basliklarinda_var: her kilavuz.md#… çapası v0.3.0 başlıklarından üretilir', () => {
-  const yontem = execFileSync('git', ['-C', DEPO_KOKU, 'show', `v${KILAVUZ_SURUMU}:docs/kilavuz.md`], {
-    encoding: 'utf8',
-  });
-  const capalar = kilavuzBasliklari(yontem);
+  const capalar = kilavuzBasliklari(yontemKilavuzu(DEPO_KOKU, KILAVUZ_SURUMU));
   const bulunan: string[] = [];
   const capasiz: string[] = [];
   gez(jetonlar(), (j) => {

@@ -88,7 +88,8 @@ export function kilavuzBasliklari(md: string): Map<string, YontemBasligi> {
 
 type IsaretNoJetonu = Tokens.Generic & { type: 'isaret'; raw: string; n: number };
 /** Bir göndermenin tek hedefi: `ayirici` önceki hedeften ayıran metin (" ve ", ", "), `metin` bağlantı metni. */
-type BkzParcasi = { ayirici: string; metin: string; bolum: string; alt: string | null };
+// `konu`: numaranın ardındaki tırnaklı başlık; gönderme o kalın girişli paragrafa gider.
+type BkzParcasi = { ayirici: string; metin: string; bolum: string; alt: string | null; konu: string | null };
 type BkzJetonu = Tokens.Generic & { type: 'bkz'; raw: string; parcalar: BkzParcasi[] };
 
 const isaretUzantisi: TokenizerExtension = {
@@ -110,7 +111,7 @@ const isaretUzantisi: TokenizerExtension = {
 const BKZ_BAS = /^[Bb]kz\.\s+(\d+)(?:\.(\d+)(?!\d|\.\d)|\.\s+bölüm(?![\p{L}\p{N}]))/u;
 /** "bkz. 4.2 ve 4.3", "bkz. 4.2, 4.3": sonraki her alt bölüm numarası da ayrı bir göndermedir. */
 const BKZ_DEVAM = /^(\s*,\s*|\s+ve\s+)(\d+)\.(\d+)(?!\d|\.\d)/u;
-const BKZ_TIRNAK = /^,\s+(?:"[^"\n]+"|“[^”\n]+”)/u;
+const BKZ_TIRNAK = /^,\s+(?:"([^"]+)"|“([^”]+)”)/u;
 /**
  * Rakamla devam etmeyen izinli biçimler: düz metin "bkz. yöntem kılavuzu" ve ardından yöntem kılavuzu
  * bağlantısı gelen "bkz. [docs/kilavuz.md](kilavuz.md#…)" ("bkz. Yöntem kılavuzu, §N" olarak dizilir).
@@ -130,17 +131,19 @@ const bkzUzantisi: TokenizerExtension = {
     if (!/^[Bb]kz\./.test(src) || BKZ_YONTEM.test(src)) return undefined;
     const m = BKZ_BAS.exec(src);
     if (!m) throw new Error(`tanınmayan gönderme: "${src.slice(0, 24)}…" (biçim: ${BICIM})`);
-    const parcalar: BkzParcasi[] = [{ ayirici: '', metin: m[0], bolum: m[1] as string, alt: m[2] ?? null }];
+    const parcalar: BkzParcasi[] = [{ ayirici: '', metin: m[0], bolum: m[1] as string, alt: m[2] ?? null, konu: null }];
     let uzunluk = m[0].length;
     if (m[2] !== undefined) {
       for (let d = BKZ_DEVAM.exec(src.slice(uzunluk)); d; d = BKZ_DEVAM.exec(src.slice(uzunluk))) {
-        parcalar.push({ ayirici: d[1] as string, metin: `${d[2]}.${d[3]}`, bolum: d[2] as string, alt: d[3] as string });
+        parcalar.push({ ayirici: d[1] as string, metin: `${d[2]}.${d[3]}`, bolum: d[2] as string, alt: d[3] as string, konu: null });
         uzunluk += d[0].length;
       }
     }
     const tirnak = BKZ_TIRNAK.exec(src.slice(uzunluk));
     if (tirnak) {
-      (parcalar.at(-1) as BkzParcasi).metin += tirnak[0];
+      const son = parcalar.at(-1) as BkzParcasi;
+      son.metin += tirnak[0];
+      son.konu = (tirnak[1] ?? tirnak[2]) as string;
       uzunluk += tirnak[0].length;
     }
     // Tanınan biçimin ardından bir numara daha geliyorsa ("bkz. 2. bölüm ve 3. bölüm") sessizce düz
@@ -164,14 +167,24 @@ function dizgi(s: string): string {
 }
 
 /**
+ * Rakam ile harf arasındaki düz kesme işareti ("10'dan") tipografik kesme (’, U+2019) olur; Typst'e
+ * bırakılsa rakamdan sonra dakika işareti (′) dizerdi.
+ */
+function rakamKesmesi(s: string): string {
+  return s.replace(/(\d)'(?=\p{L})/gu, '$1’');
+}
+
+/**
  * Typst biçimlemesinde düz metin: işaret karakterleri ters bölüyle kaçar (`/` de: `//` yorum ve
- * kendiliğinden bağlantı olmasın). Tırnaklar kaçmaz: Typst onları dile göre akıllı tırnağa çevirir.
+ * kendiliğinden bağlantı olmasın). Tırnaklar kaçmaz: Typst onları dile göre akıllı tırnağa çevirir
+ * (rakamdan sonraki kesme işareti dışında: rakamKesmesi). "bkz."ten sonraki boşluk bölünmez (`~`).
  */
 function metinKacis(s: string): string {
   return (
-    s
+    rakamKesmesi(s)
       .replace(/\r?\n/g, ' ')
       .replace(/[\\#*_`$@<>[\]~=\-+/]/g, '\\$&')
+      .replace(/(?<!\p{L})([Bb]kz\.) +/gu, '$1~')
       // Rakamdan sonraki nokta her yerde kaçar: kalın, eğik ya da bağlantı içeriği "1. adım" ile
       // başlasa da Typst onu numaralı liste sanmaz.
       .replace(/(\d)\./g, '$1\\.')
@@ -223,6 +236,10 @@ class Cevirici {
   private readonly lexer = lexerOlustur();
   /** "4" → "4", "9" → "A", "4.2" → "4.2": gönderme anahtarı → şablon etiketi soneki. */
   private readonly hedefler = new Map<string, string>();
+  /** "4.4" (ve bütün bölüm için "4") → o bölümde kalın girişle başlayan paragraflar. */
+  private readonly konular = new Map<string, { baslik: string; paragraf: Token }[]>();
+  /** Başlığıyla gönderilen paragraf → şablon etiketi ("konu-1"). */
+  private readonly konuEtiketleri = new Map<Token, string>();
   private yontemBasliklari: Map<string, YontemBasligi> | undefined;
   private bolum: Bolum | null = null;
   private readonly secenek: Secenek;
@@ -234,6 +251,7 @@ class Cevirici {
   cevir(md: string): string {
     const jetonlar = this.lexer.lexer(md.replace(BASLIK_YORUMU, ''));
     this.hedefleriTopla(jetonlar);
+    this.konulariEtiketle(jetonlar);
 
     let girisBasligi: string | null = null;
     const giris: string[] = [];
@@ -327,11 +345,20 @@ class Cevirici {
     return `${bas.join('\n')}\n${govde.join('\n')}`;
   }
 
-  /** Gönderilebilecek bölüm ve alt bölüm numaraları. */
+  /** Gönderilebilecek bölüm ve alt bölüm numaraları ile bunlardaki kalın girişli paragraflar. */
   private hedefleriTopla(jetonlar: Token[]): void {
     let bolum: number | null = null;
+    let alt: string | null = null;
     for (const j of jetonlar) {
+      if (soruMu(j) && bolum !== null) {
+        const baslik = konuBasligi(duzMetin(((j as Tokens.Paragraph).tokens[0] as Tokens.Strong).tokens));
+        for (const anahtar of [String(bolum), alt]) {
+          if (anahtar === null) continue;
+          this.konular.set(anahtar, [...(this.konular.get(anahtar) ?? []), { baslik, paragraf: j }]);
+        }
+      }
       if (j.type !== 'heading') continue;
+      alt = null;
       const h = j as Tokens.Heading;
       const metin = duzMetin(h.tokens).trim();
       if (h.depth === 2) {
@@ -340,9 +367,45 @@ class Cevirici {
         if (m) this.hedefler.set(m[1] as string, EKLER[Number(m[1])] ?? (m[1] as string));
       } else if (h.depth === 3) {
         const m = /^(\d+\.\d+)\s/.exec(metin);
-        if (m && bolum !== null) this.hedefler.set(m[1] as string, m[1] as string);
+        if (m && bolum !== null) {
+          alt = m[1] as string;
+          this.hedefler.set(alt, alt);
+        }
       }
     }
+  }
+
+  /** Başlığıyla gönderilen ("bkz. 4.4, "…"") her paragrafa bir etiket verir. */
+  private konulariEtiketle(jetonlar: Token[]): void {
+    this.lexer.walkTokens(jetonlar, (j) => {
+      if (j.type !== 'bkz') return;
+      for (const p of (j as BkzJetonu).parcalar) {
+        if (p.konu === null || !this.hedefler.has(bkzAnahtari(p))) continue;
+        const paragraf = this.konuParagrafi(p, j.raw);
+        if (!this.konuEtiketleri.has(paragraf)) {
+          this.konuEtiketleri.set(paragraf, `konu-${this.konuEtiketleri.size + 1}`);
+        }
+      }
+    });
+  }
+
+  /** Göndermenin bölümünde kalın girişi `konu` olan tek paragraf; yoksa ya da birden çoksa hata verir. */
+  private konuParagrafi(p: BkzParcasi, ham: string): Token {
+    const konu = konuBasligi(p.konu as string);
+    const uyan = (this.konular.get(bkzAnahtari(p)) ?? []).filter((k) => k.baslik === konu);
+    if (uyan.length !== 1) {
+      throw new Error(
+        `gönderilen başlık ${uyan.length === 0 ? 'yok' : 'birden çok'}: "${ham}" ` +
+          `(${bkzAnahtari(p)} içinde kalın "${konu}" ile başlayan paragraf sayısı: ${uyan.length})`,
+      );
+    }
+    return (uyan[0] as { paragraf: Token }).paragraf;
+  }
+
+  /** Başlığıyla gönderilen paragrafın başına konan işaret; diğerlerinde boş. */
+  private konuIsareti(j: Token): string {
+    const etiket = this.konuEtiketleri.get(j);
+    return etiket === undefined ? '' : `#konu(${dizgi(etiket)});`;
   }
 
   // ---- Bloklar ----
@@ -358,7 +421,7 @@ class Cevirici {
         const p = j as Tokens.Paragraph;
         const gorsel = tekGorsel(p);
         if (gorsel) return this.sekil(gorsel, jetonlar, i);
-        const metin = basKacis(this.satirIci(p.tokens));
+        const metin = this.konuIsareti(p) + basKacis(this.satirIci(p.tokens));
         // "…:" ile biten ve ardından liste ya da şekil gelen paragraf sayfa sonunda tek kalmasın.
         if (onCumleMi(p, jetonlar, i)) return { cikti: `#on-cumle[${metin}]\n`, atla: 0 };
         return { cikti: `${metin}\n`, atla: 0 };
@@ -494,7 +557,7 @@ class Cevirici {
 
   private soru(p: Tokens.Paragraph, sonrakiler: Token[]): string {
     const [kalin, ...kalan] = p.tokens;
-    const soru = basKacis(this.satirIci((kalin as Tokens.Strong).tokens));
+    const soru = this.konuIsareti(p) + basKacis(this.satirIci((kalin as Tokens.Strong).tokens));
     const ilkCevap = basKacis(this.satirIci(solBosluguAt(kalan)));
     const cevap = [ilkCevap === '' ? null : `${ilkCevap}\n`, this.bloklar(sonrakiler) || null]
       .filter((s): s is string => s !== null)
@@ -516,7 +579,8 @@ class Cevirici {
       const ilk = tanim[0];
       let metin: string;
       if (ilk?.type === 'text' && !('tokens' in ilk && ilk.tokens) && (ilk as Tokens.Text).text.length > 0) {
-        const [harf = '', ...geri] = Array.from((ilk as Tokens.Text).text);
+        // Kesme, ilk harf ayrılmadan çevrilir ("5'ten": rakam ile kesme ayrı parçalara düşer).
+        const [harf = '', ...geri] = Array.from(rakamKesmesi((ilk as Tokens.Text).text));
         metin = `#ilk-buyuk(${dizgi(harf)});${metinKacis(geri.join(''))}${this.satirIci(tanim.slice(1))}`;
       } else {
         metin = basKacis(this.satirIci(tanim));
@@ -583,14 +647,18 @@ class Cevirici {
   private bkz(j: BkzJetonu): string {
     return j.parcalar
       .map((p) => {
-        const anahtar = p.alt === null ? p.bolum : `${p.bolum}.${p.alt}`;
+        const anahtar = bkzAnahtari(p);
         const hedef = this.hedefler.get(anahtar);
         if (hedef === undefined) {
           const ad = p.alt === null ? `${p.bolum}. bölüm` : anahtar;
           throw new Error(`gönderilen bölüm yok: "${j.raw}" (${ad} kılavuzda bulunamadı)`);
         }
-        // Metin aynı kalır; tırnaklar Typst'te akıllı tırnağa döner, şablon ", s. N" ekler.
-        return `${metinKacis(p.ayirici)}#bkz(label(${dizgi(`bolum-${hedef}`)}))[${metinKacis(p.metin)}];`;
+        const etiket =
+          p.konu === null ? `bolum-${hedef}` : (this.konuEtiketleri.get(this.konuParagrafi(p, j.raw)) as string);
+        // Metin aynı kalır; tırnaklar Typst'te akıllı tırnağa döner, şablon ", s. N" ekler. "bkz. N" ve
+        // "N. bölüm" satır sonunda bölünmez; tırnaklı uzun başlık bölünebilir.
+        const metin = metinKacis(p.metin).replace(/^((?:[Bb]kz\.~)?\d+\\\.) +(?=bölüm)/u, '$1~');
+        return `${metinKacis(p.ayirici)}#bkz(label(${dizgi(etiket)}))[${metin}];`;
       })
       .join('');
   }
@@ -621,16 +689,43 @@ class Cevirici {
 
   private yontemBaslik(): Map<string, YontemBasligi> {
     if (!this.yontemBasliklari) {
-      const md = execFileSync('git', ['-C', this.secenek.depoKoku, 'show', `v${this.secenek.surum}:docs/kilavuz.md`], {
-        encoding: 'utf8',
-      });
-      this.yontemBasliklari = kilavuzBasliklari(md);
+      this.yontemBasliklari = kilavuzBasliklari(yontemKilavuzu(this.secenek.depoKoku, this.secenek.surum));
     }
     return this.yontemBasliklari;
   }
 }
 
 // ---- Yardımcılar ----
+
+/**
+ * `v<surum>` etiketindeki docs/kilavuz.md. Etiket bu kopyada yoksa (ör. CI'daki sığ ve etiketsiz
+ * checkout) etiketi ve onu getiren komutu yazan bir hata verir.
+ */
+export function yontemKilavuzu(depoKoku: string, surum: string): string {
+  const etiket = `v${surum}`;
+  try {
+    return execFileSync('git', ['-C', depoKoku, 'show', `${etiket}:docs/kilavuz.md`], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch (hata: unknown) {
+    const ayrinti = String((hata as { stderr?: unknown }).stderr || (hata as Error).message).trim();
+    throw new Error(
+      `${etiket} etiketindeki docs/kilavuz.md okunamadı; ${etiket} etiketi bu kopyada olmayabilir. ` +
+        `Etiketi getirin: git fetch --no-tags origin "refs/tags/${etiket}:refs/tags/${etiket}" (git: ${ayrinti})`,
+    );
+  }
+}
+
+/** Göndermenin hedef anahtarı: "4.4" ya da bütün bölüm için "4". */
+function bkzAnahtari(p: BkzParcasi): string {
+  return p.alt === null ? p.bolum : `${p.bolum}.${p.alt}`;
+}
+
+/** Karşılaştırılan konu başlığı: boşluklar teke iner, sondaki nokta atılır. */
+function konuBasligi(s: string): string {
+  return s.replace(/\s+/g, ' ').trim().replace(/\.$/, '');
+}
 
 function tekGorsel(p: Tokens.Paragraph): Tokens.Image | undefined {
   const dolu = p.tokens.filter((t) => !(t.type === 'text' && t.raw.trim() === ''));
@@ -691,6 +786,7 @@ function onCumleMi(p: Tokens.Paragraph, jetonlar: Token[], i: number): boolean {
   return sonraki?.type === 'list' || (sonraki?.type === 'paragraph' && tekGorsel(sonraki as Tokens.Paragraph) !== undefined);
 }
 
+/** Kalın girişle başlayan paragraf (SSS sorusu ya da "**Konu.** …"). */
 function soruMu(j: Token): boolean {
   return j.type === 'paragraph' && (j as Tokens.Paragraph).tokens[0]?.type === 'strong';
 }

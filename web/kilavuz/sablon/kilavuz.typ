@@ -109,8 +109,12 @@
   let bulunan = query(hedef-etiket)
   assert(bulunan.len() == 1,
     message: "bkz: hedef bulunamadı ya da birden çok: " + str(hedef-etiket))
-  link(hedef-etiket, text(fill: renk.vurgu)[#metin, s. #_sayfa-no(bulunan.first().location())])
+  // "s." ile sayfa numarası satır sonunda ayrılmaz (~).
+  link(hedef-etiket, text(fill: renk.vurgu)[#metin, s.~#_sayfa-no(bulunan.first().location())])
 }
+
+// Başlığıyla gönderilen paragrafın ("bkz. 4.4, “…”") başındaki görünmez hedef.
+#let konu(ad) = [#metadata(ad) #label(ad)]
 
 // Yöntem kılavuzu göndermesi: "Yöntem kılavuzu, §2.6", GitHub adresine tıklanır. Çapasız
 // göndermede (`bolum: none`) yalnızca "Yöntem kılavuzu" yazar.
@@ -436,7 +440,9 @@
   set par(justify: false)
   set text(hyphenate: false)
   _baslik("kisim", no, ad)
-  _yer-imi(1, "Kısım " + no + ". " + ad)
+  // Ekler bir kısım değildir: "KISIM" etiketi çıkmaz, yer imi yalnızca adıdır.
+  let ekler = no == "Ek"
+  _yer-imi(1, if ekler { ad } else { "Kısım " + no + ". " + ad })
   place(top + right, dx: 22mm, dy: -26mm, rect(width: 74mm, height: 297mm, fill: renk.yuzey))
   place(top + right, dx: 6mm, {
     for (x, y) in ((0, 0), (6, 0), (12, 0), (3, -5.2), (9, -5.2), (6, -10.4)) {
@@ -446,8 +452,10 @@
   v(20mm)
   text(font: serif, weight: "bold", size: 120pt, fill: renk.vurgu, no)
   v(-4mm)
-  text(font: sans, weight: "semibold", size: 9pt, tracking: 2pt, fill: renk.murekkep-2, buyuk("Kısım"))
-  v(1mm)
+  if not ekler {
+    text(font: sans, weight: "semibold", size: 9pt, tracking: 2pt, fill: renk.murekkep-2, buyuk("Kısım"))
+    v(1mm)
+  }
   // Ad sağdaki gri şeride taşmasın: beyaz alanda kalır, gerekirse satır kırılır (heceleme kapalı).
   block(width: 100mm, {
     set par(leading: 0.3em)

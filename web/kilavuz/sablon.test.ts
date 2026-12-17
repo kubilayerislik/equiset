@@ -1,5 +1,5 @@
 // Typst şablonu (web/kilavuz/sablon/kilavuz.typ) ve Typst kurulumu denetimleri.
-// Typst kurulu değilse bu testler atlanmaz; kurulum komutunu yazan bir iletiyle düşer.
+// Typst kurulu değilse bu testler atlanmaz; README'deki kurulum bölümünü gösteren bir iletiyle düşer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

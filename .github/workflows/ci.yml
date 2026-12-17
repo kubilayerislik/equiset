@@ -78,6 +78,17 @@ jobs:
       - name: Playwright tarayıcıları
         run: pnpm --filter @equiset/web exec playwright install --with-deps chromium firefox webkit
 
+      # checkout sığ ve etiketsizdir; kılavuz testleri yöntem kılavuzunu (docs/kilavuz.md) kılavuzun
+      # anlattığı sürümün etiketinden okur. Sürüm web/kilavuz/html.ts'teki KILAVUZ_SURUMU'ndan gelir.
+      - name: Kılavuz sürümünün etiketi
+        run: |
+          set -euo pipefail
+          S="$(node --input-type=module -e "import { KILAVUZ_SURUMU } from './web/kilavuz/html.ts'; console.log(KILAVUZ_SURUMU)")" \
+            || { echo "::error::KILAVUZ_SURUMU web/kilavuz/html.ts'ten okunamadı"; exit 1; }
+          [[ "$S" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || { echo "::error::KILAVUZ_SURUMU sürüm biçiminde değil: '$S'"; exit 1; }
+          git fetch --no-tags --depth=1 origin "refs/tags/v${S}:refs/tags/v${S}"
+
       # Yerel betikle aynı adımlar (e2e: üç proje, tek koşucuda sırayla). Betik, üretilen TS
       # tiplerini (`pnpm tipler`) yeniden üretir ve `git diff --exit-code -- web/src/tipler/cekirdek`
       # ile güncelliğini denetler; ayrıca `--features ts` ile clippy çalıştırır.

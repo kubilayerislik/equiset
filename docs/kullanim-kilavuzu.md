@@ -225,6 +225,15 @@ Başlığın altında kaç kişinin gruplara ayrılabileceği yazar: {{55 kişi 
 > [!IMPORTANT]
 > Grupları oluşturmadan önce ayarlarınızdan emin olun. Her çalışma için grupları bir kez oluşturun ve çıkan sonucu kullanın (bkz. 6.3<!-- çapa: bu-calisma-icin -->).
 
+> [!IMPORTANT]
+> **Grupları oluşturmadan önce kontrol edin**
+>
+> - **Açık bilgiler:** yalnızca sonucu etkileyebileceğini düşündüğünüz bilgiler açık olsun. Gereğinden çok bilgi açmak dengeyi zorlaştırır (bkz. 4.1<!-- çapa: hangi-bilgiler -->).
+> - **Türler:** puan, yaş, gelir gibi miktarlar Sayı, okul kodu gibi adlar seçenek olmalı. Yanlışsa [[türü değiştir]] ile düzeltin (bkz. 4.2<!-- çapa: sayi-mi-secenek-mi -->).
+> - **Eşit dağıtma kutuları:** [[Her seçeneği gruplara birebir eşit dağıt]] kutusunu yalnızca en önemli bir ya da iki bilgide işaretleyin (bkz. 4.3<!-- çapa: kutu-isaretlenmemeli -->).
+> - **Grup büyüklükleri:** her grupta en az 2 kişi olmalı; iki grubun toplamı gruplara ayrılabilecek kişi sayısını geçemez. Kişi sayısı tekse [[Eşit böl]] bir kişiyi hiçbir gruba almaz (bkz. 5. bölüm<!-- çapa: esit-bol -->).
+> - **Denge hassasiyeti:** bir bilgide daha sıkı denge istiyorsanız bunu şimdi kararlaştırın. Değer küçüldükçe gruplar birbirine daha çok benzer, ama grupları oluşturmak daha uzun sürebilir (bkz. 5.1<!-- çapa: denge-hassasiyeti --> ve 6.3<!-- çapa: sonraki-calisma-icin -->).
+
 ### 5.1 Gelişmiş
 
 ![Gelişmiş bölümü açık: denge hassasiyeti, bilgisi eksik kişiler ve başlangıç sayısı](kullanim-kilavuzu/gorseller/gruplar-gelismis.png "Adım 3: Gelişmiş bölümü")
@@ -244,15 +253,6 @@ Hangisinin ne zaman uygun olduğu yöntem kılavuzunda anlatılır: [docs/kilavu
 ③ [[Başlangıç sayısı]]: rastgele seçimin başladığı sayıdır. Program her açılışta kendiliğinden, uzun (en çok 20 basamaklı) rastgele bir sayı üretir; bir şey yapmanız gerekmez. Görüntüdeki 20261216 yalnızca bu kılavuzun örneği için elle yazıldı (bkz. 2. bölüm<!-- çapa: ornek-atama -->). {{Aynı dosya, aynı ayarlar ve aynı sayı her zaman aynı grupları verir. Bu sayı Excel dosyasına yazılır.}} [[Kopyala]] sayıyı panoya alır. [[Yeni sayı]] yeni bir sayı üretir. Sayıyı yalnızca bir atamayı yeniden üretirken elle yazın (bkz. 8.1).
 
 Bölümün altındaki [[Ayarları şablon olarak kaydet]] bağlantısı, bu ayarları bir dosyaya kaydeder (bkz. 8.2).
-
-> [!IMPORTANT]
-> **Grupları oluşturmadan önce kontrol edin**
->
-> - **Açık bilgiler:** yalnızca sonucu etkileyebileceğini düşündüğünüz bilgiler açık olsun. Gereğinden çok bilgi açmak dengeyi zorlaştırır (bkz. 4.1<!-- çapa: hangi-bilgiler -->).
-> - **Türler:** puan, yaş, gelir gibi miktarlar Sayı, okul kodu gibi adlar seçenek olmalı. Yanlışsa [[türü değiştir]] ile düzeltin (bkz. 4.2<!-- çapa: sayi-mi-secenek-mi -->).
-> - **Eşit dağıtma kutuları:** [[Her seçeneği gruplara birebir eşit dağıt]] kutusunu yalnızca en önemli bir ya da iki bilgide işaretleyin (bkz. 4.3<!-- çapa: kutu-isaretlenmemeli -->).
-> - **Grup büyüklükleri:** her grupta en az 2 kişi olmalı; iki grubun toplamı gruplara ayrılabilecek kişi sayısını geçemez. Kişi sayısı tekse [[Eşit böl]] bir kişiyi hiçbir gruba almaz (bkz. 5. bölüm<!-- çapa: esit-bol -->).
-> - **Denge hassasiyeti:** bir bilgide daha sıkı denge istiyorsanız bunu şimdi kararlaştırın. Değer küçüldükçe gruplar birbirine daha çok benzer, ama grupları oluşturmak daha uzun sürebilir (bkz. 5.1<!-- çapa: denge-hassasiyeti --> ve 6.3<!-- çapa: sonraki-calisma-icin -->).
 
 ## 6. Adım 4–5 · Oluşturuluyor ve Sonuç
 

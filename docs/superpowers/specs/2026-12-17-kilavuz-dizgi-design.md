@@ -23,7 +23,7 @@ alınır; renkleri, kapağı, bölüm çerçevesi ve görselleri kopyalanmaz.
   - çapraz göndermeleri biçimlendirme ("bkz. 4.2, s. 12");
   - yöntem kılavuzu göndermelerini sadeleştirme ("Yöntem kılavuzu, §2.6");
   - yeni hızlı başlangıç sayfası;
-  - 5. bölüm sonundaki kontrol listesi kutusu;
+  - 5. bölümün girişindeki kontrol listesi kutusu (Önemli kutusunun hemen ardında);
   - üç kısım tanıtım cümlesi;
   - şekil alt yazıları;
   - SSS konu başlıkları;
@@ -83,8 +83,11 @@ ay ve künyedeki "Bu baskı" satırı ondan türer; saat okunmaz.
 - **Şekiller:**
   - İnce çerçeveli, yuvarlak köşeli kart; alt yazı "Şekil 4.1 — Adım 2: Bilgiler ekranı". Numara bölüm
     başına sayılır.
-  - Tek satırlık görüntüler dar (%64), ekran görüntüleri geniş; Şekil 5.2 %74 (en küçük yazı 6 punto).
-  - Bölümü bitiren uyarı kutusu, önündeki paragrafla aynı sayfada kalır.
+  - Tek satırlık görüntüler dar (%64), ekran görüntüleri geniş; Şekil 5.2 %90, Şekil 6.1 %91
+    (en küçük yazı en az 6 punto).
+  - Şekiller metnin akışında durur. Büyük şekillerde `placement: auto` denendi ve alınmadı: bölüm sonu
+    boşluklarını azaltmıyor, Şekil 4.1 ve 5.1'i bölüm başlığının üstüne, 6.5'in açıklamalarını şeklin önüne
+    geçiriyor.
   - Varyant görsellerinde "Değiştirilmiş örnek dosya" etiketi olur; Markdown'daki eğik not satırı bu
     etikete dönüşür.
 - **Uyarı kutuları:**

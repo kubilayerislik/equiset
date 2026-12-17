@@ -534,6 +534,14 @@ class Cevirici {
         const gorsel = tekGorsel(p);
         if (gorsel) return this.sekil(gorsel, jetonlar, i);
         const metin = this.konuIsareti(p) + basKacis(this.satirIci(p.tokens));
+        // Hemen ardından görsel gelen paragraf şekle `giris` olarak verilir: gerçek dizgide en çok iki
+        // satır tutuyorsa şablon onu görselle bölünmez bir blok yapar (sekil, kilavuz.typ).
+        const s = sonrakiIndis(jetonlar, i);
+        const sonrakiGorsel = gorselMi(jetonlar[s]);
+        if (sonrakiGorsel) {
+          const { cikti, atla } = this.sekil(sonrakiGorsel, jetonlar, s, { metin, ikiNokta: onCumleMi(p, jetonlar, i) });
+          return { cikti, atla: s + atla - i };
+        }
         // "…:" ile biten ve ardından liste ya da şekil gelen paragraf sayfa sonunda tek kalmasın.
         if (onCumleMi(p, jetonlar, i)) return { cikti: `#on-cumle[${metin}]\n`, atla: 0 };
         return { cikti: `${metin}\n`, atla: 0 };
@@ -566,7 +574,13 @@ class Cevirici {
     return parcalar.join('\n');
   }
 
-  private sekil(g: Tokens.Image, jetonlar: Token[], i: number): { cikti: string; atla: number } {
+  /** `i`: görselin jetonu; `giris`: görselden hemen önceki paragraf (varsa). `atla` görselden sayılır. */
+  private sekil(
+    g: Tokens.Image,
+    jetonlar: Token[],
+    i: number,
+    giris?: { metin: string; ikiNokta: boolean },
+  ): { cikti: string; atla: number } {
     if (!g.title || g.title.trim() === '') throw new Error(`görsel başlığı (alt yazı) yok: ${g.href}`);
     if (!this.bolum || this.bolum.gorunen === null) throw new Error(`numaralı bölüm dışında görsel: ${g.href}`);
     const mutlak = path.resolve(this.secenek.docsDizini, decodeURI(g.href));
@@ -599,6 +613,8 @@ class Cevirici {
         aciklama.length > 0 && sonrakiJeton?.type === 'list' && onceki?.type === 'paragraph' &&
         (onceki as Tokens.Paragraph).text.trimEnd().endsWith(':');
       if (!sonrakiJeton || !(isaretAciklamasiMi(sonrakiJeton) || listeOnCumleden)) break;
+      // Ardından yeni bir görsel gelen paragraf o görselin girişidir.
+      if (sonrakiJeton.type === 'paragraph' && gorselMi(sonrakiBlok(jetonlar, s))) break;
       const { cikti, atla: ic } = this.blok(jetonlar, s);
       if (cikti !== null) aciklama.push(cikti);
       k = s + ic;
@@ -609,6 +625,8 @@ class Cevirici {
     const ekler = [`genis: ${sekilGenisi(path.basename(mutlak), pngGenisligi(mutlak))}`];
     if (degistirilmis) ekler.push('degistirilmis: true');
     ekler.push(`alt-metni: ${dizgi(g.text)}`);
+    if (giris) ekler.push(`giris: [${giris.metin}]`);
+    if (giris?.ikiNokta) ekler.push('iki-nokta: true');
     if (aciklama.length > 0) ekler.push(`aciklama: [\n${aciklama.join('\n')}]`);
     return { cikti: `#sekil(${dizgi(yol)}, ${dizgi(no)}, ${dizgi(g.title)}, ${ekler.join(', ')})\n`, atla };
   }
@@ -846,6 +864,11 @@ function tekGorsel(p: Tokens.Paragraph): Tokens.Image | undefined {
   return dolu.length === 1 && dolu[0]?.type === 'image' ? (dolu[0] as Tokens.Image) : undefined;
 }
 
+/** Jeton tek görselli bir paragrafsa görseli. */
+function gorselMi(j: Token | undefined): Tokens.Image | undefined {
+  return j?.type === 'paragraph' ? tekGorsel(j as Tokens.Paragraph) : undefined;
+}
+
 /** Bir madde ya da paragrafın satır içi jetonları (sıkı listede `text`, gevşekte `paragraph`). */
 function satirIciJetonlari(jetonlar: Token[]): Token[] | undefined {
   const ilk = jetonlar[0];
@@ -897,7 +920,7 @@ function isaretAciklamasiMi(j: Token): boolean {
 function onCumleMi(p: Tokens.Paragraph, jetonlar: Token[], i: number): boolean {
   if (!p.text.trimEnd().endsWith(':')) return false;
   const sonraki = sonrakiBlok(jetonlar, i);
-  return sonraki?.type === 'list' || (sonraki?.type === 'paragraph' && tekGorsel(sonraki as Tokens.Paragraph) !== undefined);
+  return sonraki?.type === 'list' || gorselMi(sonraki) !== undefined;
 }
 
 /** Kalın girişle başlayan paragraf (SSS sorusu ya da "**Konu.** …"). */

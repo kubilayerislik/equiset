@@ -155,6 +155,13 @@ test('kisim_tanitim_kesme: kısım tanıtımında düz kesme işareti tipografik
   assert.deepEqual(sonuc.map((p) => p.deger), ['Equiset’in']);
 });
 
+test('durulmayan_yerlesim_hata: Typst\'in "did not converge" uyarısı derlemeyi durdurur', () => {
+  assert.throws(() => problar('durulmaz', [
+    '#context { let n = query(<prob>).len(); for i in range(n + 1) [#metadata((ad: "a", deger: str(i))) <prob>] }',
+    '',
+  ]), /yerleşim durulmadı/);
+});
+
 test('sekil_gorsel_genisligi: hesaplanan baskı genişliği, görselin şekil kartında dizildiği genişliktir', () => {
   const genisler = ['true', 'false', '90%', '52%'];
   const sonuc = problar('genislik', [

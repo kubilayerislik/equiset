@@ -121,8 +121,12 @@ ay ve künyedeki "Bu baskı" satırı ondan türer; saat okunmaz.
 - **SSS** konu gruplarına ayrılır. Konu başlıkları Markdown'da `###` olarak durur: Dosya; Bilgiler;
   Gruplar ve sonuç; Kayıt ve gizlilik; Hata iletileri. **Sözlük** iki sütunludur; tanımın ilk harfi
   yalnızca dizgide büyütülür.
-- **Sayfa akışı:** yalnız kalan başlık olmaz (`sticky`). Sayfanın üçte birinden büyük boşluk olmaz; tam
-  dizgide her sayfa Read ile denetlenir, gerekirse şekil yerleşimi ayarlanır.
+- **Sayfa akışı:** yalnız kalan başlık olmaz (`sticky`).
+  - Görselden hemen önce gelen ve dizgide en çok iki satır tutan paragraf, görselle bölünmez bir blok olur;
+    başlık da bu bloğa yapışıktır. Satır sayısı gerçek yazı tipi ve metin genişliğiyle ölçülür.
+  - Sayfanın üçte birinden büyük boşluk bölüm içinde olmaz (test denetler, sayfayı ve büyüklüğü yazar).
+    Bölüm sonunda olabilir: bölümler yeni sayfada başlar. Bölüm içi boşluk şekil genişliğiyle kapatılır.
+  - Tam dizgide her sayfa ayrıca Read ile denetlenir.
 
 ## Yeni metinler (proje sahibi PR'da okur)
 

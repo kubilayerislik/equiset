@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { inflateSync } from 'node:zlib';
 import { DEPO_KOKU } from './html.ts';
+import { YAPI_IFADESI, boslukDenetle, pdfAkisi, sayfaBosluklari, type SayfaBoslugu, type Yapi } from './sayfa-bosluk.ts';
 import { typstDegerlendir, typstDerle } from './typst-derle.ts';
 import { BASKI_TARIHI, githubCapasi, kilavuzBasliklari, mdTypst } from './typst.ts';
 
@@ -768,7 +768,7 @@ function konumlar(md: string, desen: string): { ad: string; sayfa: number; y: nu
 test('on_cumle_yapiskan: "…:" ile biten paragraf ardından gelen liste ya da şekille aynı sayfada kalır', () => {
   // Çevirici: yalnızca iki noktayla biten ve ardından liste ya da şekil gelen paragraf.
   assert.ok(cevir('## 1. A\n\nŞunları söyler:\n\n- bir\n- iki\n').includes('#on-cumle[Şunları söyler:]'));
-  assert.ok(cevir(`## 1. A\n\nŞöyle görünür:\n\n![a](${G}dosya-ekrani.png "Ekran")\n`).includes('#on-cumle[Şöyle görünür:]'));
+  assert.ok(cevir(`## 1. A\n\nŞöyle görünür:\n\n![a](${G}dosya-ekrani.png "Ekran")\n`).includes('giris: [Şöyle görünür:], iki-nokta: true'));
   assert.ok(!cevir('## 1. A\n\nŞunları söyler:\n\nBir paragraf.\n').includes('#on-cumle'));
   assert.ok(!cevir('## 1. A\n\nBir cümle.\n\n- bir\n').includes('#on-cumle'));
   // Derleme: dolgu satırı sayısı değişen varyantlarda giriş cümlesi bir yerde sayfa sonuna denk gelir.
@@ -798,10 +798,11 @@ test('sekil_kayan: sığmayan şekil üçte birden büyük boşluk bırakmaz; a�
   const parcalar: string[] = ['## 1. Deneme', ''];
   for (let v = 0; v < harfler.length; v++) {
     const h = harfler[v] as string;
-    for (let k = 0; k < 2 + v * 2; k++) parcalar.push(`Dolgu${h} satırı.`, '');
-    parcalar.push(`![Büyük](${G}dosya-ekrani.png "Büyük ${h}")`, '', `① Acikla${h} işaret.`, '');
-    for (let k = 0; k < 14; k++) parcalar.push(`Sonra${h} metin satırı.`, '');
-    parcalar.push(`![Küçük](${G}varyant-tur-sonra.png "Küçük ${h}")`, '', 'SAYFAKES', '');
+    for (let k = 0; k < 1 + v * 2; k++) parcalar.push(`Dolgu${h} satırı.`, '');
+    // Görselden hemen önceki blok paragraf olsaydı girişi sayılır, görselle birlikte taşınırdı.
+    parcalar.push(`- Dolgu${h} maddesi.`, '', `![Büyük](${G}dosya-ekrani.png "Büyük ${h}")`, '', `① Acikla${h} işaret.`, '');
+    for (let k = 0; k < 13; k++) parcalar.push(`Sonra${h} metin satırı.`, '');
+    parcalar.push(`- Sonra${h} maddesi.`, '', `![Küçük](${G}varyant-tur-sonra.png "Küçük ${h}")`, '', 'SAYFAKES', '');
   }
   const md = parcalar.join('\n');
   const typ = cevir(md);
@@ -837,6 +838,190 @@ test('sekil_kayan: sığmayan şekil üçte birden büyük boşluk bırakmaz; a�
   // Hem kayan öğe olan hem de (boşluk küçük olduğundan) yalnızca sonraki sayfaya geçen şekil ölçülmeli.
   const kayanBuyuk = kayan.filter((no) => Number(no.split('.')[1]) % 2 === 1).length;
   assert.ok(kayanBuyuk > 0 && tasindi > kayanBuyuk, `test iki durumu da ölçmeli: taşınan ${tasindi}, kayan ${kayanBuyuk}`);
+});
+
+/**
+ * Her varyant: üst sınıra kadar dolgu, alt bölüm başlığı, `giris`in verdiği satırlar ve kalan yere sığmayan
+ * görsel. Başlığın, girişin ilk ve son sözcüğünün (Kisagiris…, Sonsoz…) ve görselin sayfası; dolgunun son sayfası.
+ */
+function girisliSekiller(giris: string, adet = 12): { dolgu: number; baslik: number; bas: number; son: number; sekil: number }[] {
+  const harfler = Array.from('abcdefghijklmnopqrst').slice(0, adet);
+  const md = ['## 1. Deneme', ''];
+  harfler.forEach((h, v) => {
+    // Sayfaya yaklaşık 40 dolgu satırı sığar: ilk sekiz varyantta başlık ve üç satırlık giriş de ilk sayfaya
+    // sığar, görsel hiçbirinde sığmaz; kalan yer üçte birden az olduğundan kayan öğe de olmaz.
+    for (let k = 0; k < 26 + v; k++) md.push(`Dolgu${h} satırı.`, '');
+    md.push(`### 1.${v + 1} Basligi${h}`, '', giris.replaceAll('@', h), '', `![a](${G}dosya-yuklendi.png "Resim")`, '', 'SAYFAKES', '');
+  });
+  const olcum = konumlar(md.join('\n'), '(Dolgu|Basligi|Kisagiris|Sonsoz)[a-t]');
+  const sekiller = derle<number[]>(cevir(md.join('\n')).replace(/^SAYFAKES\n/gm, '#pagebreak()\n'), '',
+    'query(image).map(i => i.location().page())') ?? [];
+  const UST_KENAR = 26 * (72 / 25.4);
+  return harfler.map((h, v) => {
+    // İçindekiler (3. sayfa), kısım açılışı (4. sayfa) ve üst bilgideki başlık kopyaları sayılmaz.
+    const sayfalar = (ad: string): number[] =>
+      olcum.filter((o) => o.ad === ad + h && o.sayfa > 4 && o.y > UST_KENAR).map((o) => o.sayfa);
+    const tek = (ad: string): number => {
+      const s = new Set(sayfalar(ad));
+      assert.equal(s.size, 1, `${ad}${h}: ${[...s].join(', ')}`);
+      return [...s][0] as number;
+    };
+    return { dolgu: Math.max(...sayfalar('Dolgu')), baslik: tek('Basligi'), bas: tek('Kisagiris'), son: tek('Sonsoz'), sekil: sekiller[v] as number };
+  });
+}
+
+const IKI_SATIR = 'Kisagiris@ görselden hemen önce gelir ve metin genişliğinde dizildiğinde bir satırdan uzun sürer, ikinci satırda biter Sonsoz@.';
+
+test('gorsele_yapisik_giris: bir ve iki satırlık giriş sığmayan görselle, başlık da girişle sonraki sayfaya geçer', () => {
+  for (const giris of ['Kisagiris@ görünür Sonsoz@.', 'Kisagiris@ şöyle görünür Sonsoz@:', IKI_SATIR]) {
+    const olcum = girisliSekiller(giris);
+    for (const o of olcum) {
+      assert.deepEqual([o.baslik, o.bas, o.son], [o.sekil, o.sekil, o.sekil], `${giris}: ${JSON.stringify(o)}`);
+    }
+    assert.ok(olcum.filter((o) => o.sekil > o.dolgu).length >= 8, `görsel sonraki sayfaya geçmedi: ${JSON.stringify(olcum)}`);
+  }
+});
+
+test('gorsele_yapisik_giris_siniri: üç satırlık paragraf ve araya liste giren cümle görsele bağlanmaz', () => {
+  const uc = `${IKI_SATIR.replace(' Sonsoz@.', ';')} bu paragraf ise sürer, sürer ve metin genişliğinde dizildiğinde ikinci satıra da sığmaz, ancak üçüncü satırda biter Sonsoz@.`;
+  for (const giris of [uc, 'Kisagiris@ görünür Sonsoz@.\n\n- madde', 'Kisagiris@ görünür Sonsoz@.\n\n> [!NOTE]\n> Kutu.']) {
+    const ayri = girisliSekiller(giris, 8).filter((o) => o.sekil > o.dolgu);
+    assert.ok(ayri.length >= 4, `görsel sonraki sayfaya geçmedi: ${giris}`);
+    for (const o of ayri) assert.deepEqual([o.baslik, o.bas], [o.dolgu, o.dolgu], `${giris}: ${JSON.stringify(o)}`);
+  }
+});
+
+test('gorsele_yapisik_giris_olculur: sınır karakter sayısı değil, gerçek yazı tipinde ölçülen satırdır', () => {
+  // İkisi de 170 karakterden uzun; dar harflisi iki, geniş harflisi üç satır tutar.
+  const paragraf = (soz: string): string => `Kisagiris@ ${`${soz} `.repeat(30)}Sonsoz@.`;
+  const [dar, genis] = [paragraf('ilili'), paragraf('mumum')];
+  assert.equal(dar.length, genis.length);
+  assert.ok(girisliSekiller(dar, 8).every((o) => o.baslik === o.sekil && o.bas === o.sekil), 'iki satırlık giriş bağlanmadı');
+  assert.ok(girisliSekiller(genis, 8).some((o) => o.baslik < o.sekil), 'üç satırlık giriş bağlandı');
+});
+
+test('gorsele_yapisik_giris_aralik: görsele bağlanan girişin önündeki ve ardındaki aralık değişmez; işaret ve numara korunur', () => {
+  const md = '## 1. A\n\nÖnce.\n\nGiris bkz. 1.1<!-- çapa: g -->.\n\n### 1.1 Basligi\n\n<!-- çapa: g -->\nSonsoz cümlesi.\n\n' +
+    `![a](${G}varyant-tur-once.png "R")\n\n- madde\n\nSonsoz şöyle:\n\n![b](${G}varyant-tur-once.png "S")\n`;
+  const typ = cevir(md);
+  // Aynı belge, paragraf görselden ayrı dizilmiş hâliyle: konumlar aynı olmalı.
+  const ayri = typ.replace(/(#sekil\([^\n]*?), giris: \[([^\n]*)\](, iki-nokta: true)?(?=[,)])/g,
+    (_, sekil: string, giris: string, ikiNokta?: string) => `${ikiNokta ? `#on-cumle[${giris}]` : giris}\n\n${sekil}`);
+  assert.equal(ayri.match(/^#sekil\(/gm)?.length, 2);
+  assert.doesNotMatch(ayri, /giris: \[/);
+  assert.notEqual(ayri, typ);
+  const ifade = '(query(image).map(i => i.location().position()) + query(<s>).map(m => m.location().position()))' +
+    '.map(p => (p.page, p.x.pt(), p.y.pt()))';
+  const olc = (t: string) => derle<number[][]>(t, '#show "Sonsoz": it => [#it#metadata(none)<s>]', ifade)?.map((k) => k.map((x) => x.toFixed(6)));
+  assert.equal(olc(typ)?.length, 4);
+  assert.deepEqual(olc(typ), olc(ayri));
+  assert.ok(typ.includes('#konu("capa-g");Sonsoz cümlesi') && typ.includes('"1.1", "R"') && typ.includes('"1.2", "S"'), typ);
+  for (const g of gondermeSayfalari(typ)) assert.equal(g.basilan, g.hedef);
+  // İki görsel arasındaki ① açıklaması ilkinin açıklaması değil, ikincisinin girişidir.
+  const arada = cevir(`## 1. A\n\n![a](${G}varyant-tur-once.png "R")\n\n① Basınca şöyle olur:\n\n![b](${G}varyant-tur-once.png "S")\n`);
+  assert.match(arada, /"1\.2", "S", [^\n]*giris: \[#isaret\(1\); Basınca şöyle olur:\], iki-nokta: true/);
+  assert.doesNotMatch(arada, /aciklama/);
+});
+
+test('gorsele_yapisik_giris_kayan_sonra: önceki görsel kayıp bekliyorsa bağlı görsel onun önüne geçmez, başlık ondan kopmaz', () => {
+  const madde = (n: number, s: string): string => Array.from({ length: n }, () => `- ${s}`).join('\n');
+  const md = `## 1. A\n\n${madde(14, 'Dolgu')}\n\n![a](${G}dosya-ekrani.png "Ilk")\n\nAra metin.\n\n### 1.1 Basligi\n\n` +
+    `Kisa giriş.\n\n![b](${G}varyant-tur-once.png "Ikinci")\n\nSon.\n`;
+  const typ = cevir(md);
+  const [kayan, gorseller, baslik] = derle<[string[], [number, number][], number]>(typ, '',
+    '(query(<sekil-kayan>).map(m => m.value), query(image).map(i => (i.location().page(), i.location().position().y.pt())),' +
+      ' query(heading.where(level: 3)).first().location().page())') as [string[], [number, number][], number];
+  assert.deepEqual(kayan, ['1.1'], 'ilk görsel kaymadı; test bir şey ölçmedi');
+  const [a, b] = gorseller as [[number, number], [number, number]];
+  assert.ok(b[0] > a[0] || (b[0] === a[0] && b[1] > a[1]), `sıra bozuk: ${JSON.stringify(gorseller)}`);
+  assert.equal(baslik, b[0], 'başlık görselden koptu');
+});
+
+test('gercek_yapisik_giris: kılavuzda en çok iki satırlık girişi olan her görsel, girişi ve başlığıyla aynı sayfada', () => {
+  const typ = mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK);
+  // Görselden hemen önceki paragraf kaynakta ayrı bir blok ya da `giris` değeridir; ikisi de bulunur.
+  const satirlar = typ.split('\n');
+  const girisler: { no: string; basliktan: string | null }[] = [];
+  const olcer = (no: string, metin: string): string =>
+    `#[#show regex("\\\\p{L}+"): it => [#it#metadata("${no}")<soz>];${metin}]`;
+  for (let i = 0; i < satirlar.length; i++) {
+    const m = /^#sekil\("[^"]+", "([^"]+)"/.exec(satirlar[i] as string);
+    if (!m) continue;
+    const no = m[1] as string;
+    const onceki = (k: number): number => {
+      while (satirlar[k] === '') k--;
+      return k;
+    };
+    const bagli = /, giris: \[(.*?)\](?=, iki-nokta|, aciklama|\)$)/.exec(satirlar[i] as string);
+    let p = onceki(i - 1);
+    if (bagli) {
+      satirlar[i] = (satirlar[i] as string).replace(bagli[0], () => `, giris: [${olcer(no, bagli[1] as string)}]`);
+      p++;
+    } else {
+      const duz = satirlar[p] as string;
+      const onCumle = /^#on-cumle\[(.*)\]$/.exec(duz);
+      if (/^#(?:kutu|list|madde|isaretli-madde|altbolum|bolum|sekil|tablo)\(/.test(duz) || duz === ']' || duz.startsWith('#madde[')) continue;
+      satirlar[p] = onCumle ? `#on-cumle[${olcer(no, onCumle[1] as string)}]` : olcer(no, duz);
+    }
+    const baslik = /^#altbolum\("([^"]+)"/.exec(satirlar[onceki(p - 1)] as string);
+    girisler.push({ no, basliktan: baslik?.[1] ?? null });
+  }
+  type Olcum = { sozler: [string, number, number][]; gorseller: number[]; basliklar: Record<string, number> };
+  const olcum = derle<Olcum>(satirlar.join('\n'), '',
+    '(sozler: query(<soz>).map(m => (m.value, m.location().page(), m.location().position().y.pt())),' +
+      ' gorseller: query(image).map(i => i.location().page()),' +
+      ' basliklar: query(heading.where(level: 3)).map(h => (h.body.text.split(" ").first(), h.location().page())).to-dict())') as Olcum;
+  const numaralar = [...typ.matchAll(/^#sekil\("[^"]+", "([^"]+)"/gm)].map((m) => m[1] as string);
+  assert.equal(numaralar.length, 18);
+  assert.equal(olcum.gorseller.length, 18);
+  const bagli: string[] = [];
+  for (const { no, basliktan } of girisler) {
+    const sozler = olcum.sozler.filter((s) => s[0] === no);
+    const satirSayisi = sozler.filter((s, i) => i === 0 || s[1] !== sozler[i - 1]?.[1] || Math.abs(s[2] - (sozler[i - 1]?.[2] ?? 0)) > 6).length;
+    assert.ok(satirSayisi > 0, `Şekil ${no}: giriş ölçülmedi`);
+    if (satirSayisi > 2) continue;
+    bagli.push(no);
+    const sekil = olcum.gorseller[numaralar.indexOf(no)];
+    for (const s of sozler) assert.equal(s[1], sekil, `Şekil ${no} (PDF s. ${sekil}): giriş s. ${s[1]}`);
+    if (basliktan !== null) assert.equal(olcum.basliklar[basliktan], sekil, `Şekil ${no} (PDF s. ${sekil}): başlık ${basliktan}`);
+  }
+  for (const no of ['3.2', '5.1', '6.2', '6.3', '6.4']) assert.ok(bagli.includes(no), `${no} bağlı değil: ${bagli.join(' ')}`);
+});
+
+/** Belgenin sayfa sayfa boşlukları ve sınıfları. */
+const bosluklar = (typ: string): SayfaBoslugu[] => {
+  const yapi = derle<Yapi>(typ, '', YAPI_IFADESI);
+  assert.ok(yapi);
+  return sayfaBosluklari(pdfDerle(typ), yapi);
+};
+
+test('bosluk_sinifi: bölüm, kısım ve ekten önceki sayfa ile son sayfa "bölüm sonu"; diğer büyük boşluk hatadır', () => {
+  const dolu = Array.from({ length: 30 }, () => 'Dolgu satırı.').join('\n\n');
+  const md = `# Baslik\n\nGiriş.\n\n## Hızlı başlangıç\n\nx\n\n## 1. Bir\n\n${dolu}\n\nSAYFAKES\n\nSon.\n\n## 2. İki\n\nx\n\n## 9. Ek\n\nKısa.\n\nSAYFAKES\n\n### Grup\n\nSon.\n`;
+  const b = bosluklar(cevir(md).replace(/^SAYFAKES\n/gm, '#pagebreak()\n'));
+  // 1: giriş; 2: Kısım I açılışı; 3–4: 1. bölüm; 5: 2. bölüm; 6: Ekler açılışı; 7–8: Ek A.
+  assert.deepEqual(b.map((x) => [x.sayfa, x.sinif, x.oran > 1 / 3]), [
+    [1, 'bölüm sonu', true], [3, 'bölüm içi', false], [4, 'bölüm sonu', true], [5, 'bölüm sonu', true],
+    [7, 'bölüm içi', true], [8, 'bölüm sonu', true],
+  ]);
+  assert.throws(() => boslukDenetle(b), /s\. 7 \(PDF 10\): %\d\d/);
+  boslukDenetle(b.filter((x) => x.sayfa !== 7));
+});
+
+test('bosluk_olcusu: boşluk en alttaki metnin, çizginin ya da görselin altından ölçülür; sayfa numarası sayılmaz', () => {
+  // Metin alanının üstünden 100 mm aşağıda biten öğe: boşluk (249 − 100) / 249.
+  for (const oge of ['rect(width: 10mm, height: 40mm)', 'line(angle: 90deg, length: 40mm)',
+    `image("/docs/${G}varyant-tur-once.png", width: 10mm, height: 40mm, fit: "stretch")`, 'move(dy: 40mm, text(bottom-edge: "baseline")[x])']) {
+    const typ = cevir('## 1. A\n\nYER\n').replace(/^YER$/m, () => `#place(top + left, dy: 60mm, ${oge})`);
+    const [b] = bosluklar(typ);
+    assert.ok(b && Math.abs(b.oran - 149 / 249) < (oge.startsWith('move') ? 0.02 : 0.002), `${oge}: ${JSON.stringify(b)}`);
+  }
+});
+
+test('gercek_bosluklar: kılavuzda bölüm içinde üçte birden büyük boşluk yok', () => {
+  const b = bosluklar(mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK));
+  assert.ok(b.length > 20, `ölçülen sayfa: ${b.length}`);
+  boslukDenetle(b);
 });
 
 test('ileti_ic_tirnak: tırnakla başlayan ya da biten iletiye dış tırnak eklenmez; diğerleri “…” içinde', () => {
@@ -1103,20 +1288,6 @@ test('gercek_gondermeler: kılavuzdaki her gönderme hedefinin gerçek sayfasın
 });
 
 // ---- PDF metni ve dakika işareti (′) ----
-
-/** `bas`tan sonraki ilk akışın açılmış içeriği. */
-function pdfAkisi(pdf: Buffer, bas: number): string {
-  const m = /stream\r?\n/g;
-  const ham = pdf.toString('latin1');
-  m.lastIndex = bas;
-  m.exec(ham);
-  const govde = pdf.subarray(m.lastIndex, ham.indexOf('endstream', m.lastIndex));
-  try {
-    return inflateSync(govde).toString('latin1');
-  } catch {
-    return govde.toString('latin1');
-  }
-}
 
 /** Bir ToUnicode akışındaki glif kodu → metin eşlemesi (bfchar ve bfrange); başka akışta boş. */
 function toUnicodeEslemesi(metin: string): Map<number, string> {

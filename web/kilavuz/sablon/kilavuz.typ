@@ -236,10 +236,36 @@
     aciklama
   }
 }
-#let sekil(yol, no, alt, genis: true, degistirilmis: false, alt-metni: none, aciklama: none) = {
-  // place: işaret akışta yer kaplamaz ve sonraki karta bağlanmaz; önceki metnin bittiği yerde kalır.
-  place([#metadata(no) <sekil-oncesi>])
-  _sekil-yerlesimi(yol, no, alt, genis, degistirilmis, alt-metni, aciklama)
+// Paragraf gövde genişliğinde, kendi yazı tipiyle dizildiğinde en çok iki satır mı? Ölçülen yükseklik üç
+// satırınkiyle karşılaştırılır; yarım satırlık pay, satır yüksekliğindeki küçük farkları (kod, etiket) karşılar.
+// Bağlam ister.
+#let _en-cok-iki-satir(paragraf) = {
+  let boy(icerik) = measure(block(width: sayfa-duzeni.metin-genisligi, icerik)).height
+  boy(paragraf) < boy[X\ X\ X] - boy[X] / 2
+}
+// `giris`: görselden hemen önceki paragraf; `iki-nokta`: "…:" ile bitiyor (on-cumle). Giriş en çok iki
+// satırsa görselle bölünmez bir blok olur; alt bölüm başlığı da bu bloğa yapışık olduğundan (sticky) üçü
+// birlikte sonraki sayfaya geçer. Böyle bir görsel kayan öğe olmaz (başlığından koparırdı): önünde bekleyen
+// kayan görsel varsa önce o yerleşir (flush). Daha uzun giriş sıradan paragraf gibi dizilir ve bölünebilir.
+// Aralıklar iki durumda da aynıdır.
+#let sekil(yol, no, alt, genis: true, degistirilmis: false, alt-metni: none, giris: none, iki-nokta: false, aciklama: none) = {
+  let ayri = {
+    // place: işaret akışta yer kaplamaz ve sonraki karta bağlanmaz; önceki metnin bittiği yerde kalır.
+    place([#metadata(no) <sekil-oncesi>])
+    _sekil-yerlesimi(yol, no, alt, genis, degistirilmis, alt-metni, aciklama)
+  }
+  if giris == none { return ayri }
+  context if _en-cok-iki-satir(giris) {
+    place.flush()
+    block(width: 100%, breakable: false, above: if iki-nokta { paragraf-araligi } else { auto }, below: 1.2em, {
+      par(giris)
+      _sekil-karti(yol, no, alt, genis, degistirilmis, alt-metni)
+    })
+    aciklama
+  } else {
+    if iki-nokta { on-cumle(giris) } else { par(giris) }
+    ayri
+  }
 }
 
 // Vurgu çubuğu: içindekiler, kısım ve bölüm açılışlarında başlığın altında.

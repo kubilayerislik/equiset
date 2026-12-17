@@ -30,6 +30,10 @@ function calistir(argumanlar: string[]): { stdout: string; stderr: string } {
       `typst ${argumanlar.join(' ')} başarısız (çıkış ${String(sonuc.status)}):\n${sonuc.stderr}`,
     );
   }
+  // Typst bunu yalnız uyarı sayar; ama ölçüme bağlı yerleşim durulmadıysa sayfa numaraları yanlış olabilir.
+  if (sonuc.stderr.includes('did not converge')) {
+    throw new Error(`typst: yerleşim durulmadı:\n${sonuc.stderr}`);
+  }
   return { stdout: sonuc.stdout, stderr: sonuc.stderr };
 }
 

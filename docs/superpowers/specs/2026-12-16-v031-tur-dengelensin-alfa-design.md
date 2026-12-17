@@ -207,8 +207,12 @@ APA tablosuna giren sütunlar: kimlik sütunu olmayan ve `tur` değeri `sayi` ya
 bağımsız olarak girmez.
 
 **`kullanilamaz` önerisi** (`schema/suggest.rs`, bugün `Unused` önerilen dört durum): boş sütun (n = 0),
-herkeste aynı sütun (d = 1), tarih sütunu, 20'den fazla farklı değerli sütun. Dolayısıyla boş ve sabit
-sütunlar APA tablosuna girmez (`docs/v031-istekler.md` §3 ile uyumlu).
+herkeste aynı sütun (d = 1 ve boş hücre yok), tarih sütunu, 20'den fazla farklı değerli sütun. Dolayısıyla
+boş ve sabit sütunlar APA tablosuna girmez (`docs/v031-istekler.md` §3 ile uyumlu).
+**Tek dolu değer + boş hücre (proje sahibi, 17 Aralık 2026):** d = 1 olup boş hücre de içeren sütun sabit
+sayılmaz; `secenek` önerilir, kapalı başlar, kilitlenmez ve kapalıyken APA tablosuna girer ("Eksik" ayrı
+seçenek olur). Gerçek dosyalarda bu çoğu zaman ikili bir bilgidir (Evet / boş); boş hücrelerin "Eksik" mi
+"Hayır" mı sayılacağı pilot sonrası kararıdır (`docs/v031-istekler.md`).
 
 **`kullanilamaz` önerilen sütunun açılması (proje sahibi kararı: B).**
 - Boş ve herkeste aynı sütunlar Bilgiler'de kilitlidir. Herkeste aynı sütunlar bugün de kilitli

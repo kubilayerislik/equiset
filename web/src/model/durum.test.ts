@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   TEKRAR_UYARISI,
+  YENI_DOSYA_SORUSU,
   baslangicDurumu,
   calismaSuruyor,
   devamNedeni,
@@ -11,14 +12,14 @@ import {
   izinliEnIleri,
   cokSecenekBilgisi,
   kilitNedeni,
-  sablonAlfasi,
   tekrarUyarisiMetni,
+  yeniDosyaSorusu,
   type AlfaSonucu,
   type Durum,
   type Eylem,
 } from "./durum.ts";
 import { yapilandirmaKur } from "./yapilandirma.ts";
-import { COK_SECENEK_BILGISI } from "../metinler-v031.ts";
+import { COK_SECENEK_BILGISI, YENI_DOSYA_SORUSU_ALFA } from "../metinler-v031.ts";
 import type { ColumnSchema } from "../tipler/cekirdek/ColumnSchema.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
@@ -537,12 +538,53 @@ test("alfaSec: yalnızca seçili α değişir; tekrar uyarısı çıkmaz, sonuç
   const s = bitti(d);
   const y = indirge(s, { tur: "alfaSec", alfa: "0.01" });
   assert.equal(y.tekrarUyarisi, false);
-  assert.deepEqual(y, { ...s, sonuc: { ...s.sonuc, alfa: "0.01" } });
+  assert.deepEqual(y, { ...s, sonAlfa: "0.01", sonuc: { ...s.sonuc, alfa: "0.01" } });
 });
 
-test("sablonAlfasi: sonuç varsa seçili α, yoksa 0,05", () => {
-  assert.equal(sablonAlfasi(oku()), "0.05");
-  assert.equal(sablonAlfasi(indirge(bitti(oku()), { tur: "alfaSec", alfa: "0.001" })), "0.001");
+// `sonAlfa`: Gruplar'ın şablona yazdığı ve yeni atamanın başladığı α; sonuçtan bağımsızdır.
+
+test("sonAlfa: sonuç yokken şablonun α'sı, şablonsuz 0,05", () => {
+  assert.equal(baslangicDurumu("1").sonAlfa, "0.05");
+  assert.equal(oku().sonAlfa, "0.05");
+  assert.equal(sablonla(eslesme({ alfa: "0.01" })).sonAlfa, "0.01");
+  // Eşleşme dosyayla birlikte gelirse de (şablon önce yüklendi).
+  const bekleyen = indirge(baslangicDurumu("1"), { tur: "sablonYuklendi", ad: "s.json", metin: "{}", eslesme: null });
+  assert.equal(bekleyen.sonAlfa, "0.05");
+  const okunan = indirge(bekleyen, { tur: "dosyaOkundu", dosya: oku(SABLONLU).dosya!, eslesme: eslesme({ alfa: "0.001" }) });
+  assert.equal(okunan.sonAlfa, "0.001");
+});
+
+test("sonAlfa: sonuç 0,01 iken yüklenen 0,001'lik şablon geçerli olur; eldeki sonucun α'sı değişmez", () => {
+  const s = indirge(bitti(oku(SABLONLU)), { tur: "alfaSec", alfa: "0.01" });
+  assert.equal(s.sonAlfa, "0.01");
+  const d = indirge(s, { tur: "sablonYuklendi", ad: "s.json", metin: "{}", eslesme: eslesme({ alfa: "0.001" }) });
+  assert.equal(d.sonAlfa, "0.001");
+  assert.equal(d.sonuc?.alfa, "0.01");
+  assert.equal(bitti(d).sonuc?.alfa, "0.001");
+});
+
+test("sonAlfa: yeniden atama son seçilen α ile başlar; dosyası indirilmemiş sayılır", () => {
+  const s = uygula(bitti(oku()), { tur: "alfaSec", alfa: "0.01" }, { tur: "indirildi" });
+  const y = bitti(s);
+  assert.equal(y.sonuc?.alfa, "0.01");
+  assert.equal(indirilmemisSonucVar(y), true);
+});
+
+test("sonAlfa: şablon kaldırılınca, şablonsuz yeni dosyada ve sıfırlamada 0,05", () => {
+  const s = indirge(bitti(sablonla(eslesme({ alfa: "0.001" }))), { tur: "alfaSec", alfa: "0.01" });
+  assert.equal(indirge(s, { tur: "sablonKaldir" }).sonAlfa, "0.05");
+  assert.equal(indirge(s, { tur: "sifirla", tohum: "2" }).sonAlfa, "0.05");
+  const sablonsuz = indirge(bitti(oku()), { tur: "alfaSec", alfa: "0.01" });
+  assert.equal(oku(TEMEL, "b".repeat(64), sablonsuz).sonAlfa, "0.05");
+});
+
+test("yeniDosyaSorusu: hiç indirilmediyse genel soru; başka α'nın dosyası indirildiyse seçili α'yı anar", () => {
+  const s = bitti(oku());
+  assert.equal(yeniDosyaSorusu(s), YENI_DOSYA_SORUSU);
+  assert.equal(yeniDosyaSorusu(indirge(s, { tur: "alfaSec", alfa: "0.01" })), YENI_DOSYA_SORUSU);
+  const y = uygula(s, { tur: "indirildi" }, { tur: "alfaSec", alfa: "0.001" });
+  assert.equal(yeniDosyaSorusu(y), YENI_DOSYA_SORUSU_ALFA("0.001"));
+  assert.match(yeniDosyaSorusu(y), /α = 0,001/);
 });
 
 test("izinliEnIleri", () => {

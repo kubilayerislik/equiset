@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { EkranOzellikleri } from '../App';
 import { hataGosterimi, hataNesnesi } from '../hatalar';
 import { indir } from '../indir';
-import { calismaSuruyor, devamNedeni, grupHatalari, sablonAlfasi, tekrarUyarisiMetni } from '../model/durum';
+import { calismaSuruyor, devamNedeni, grupHatalari, tekrarUyarisiMetni } from '../model/durum';
 import { sablonDosyaAdi } from '../model/dosya-adi';
 import { yeniTohum } from '../model/tohum';
 import { kalanIstegi, yapilandirmaKur } from '../model/yapilandirma';
@@ -210,8 +210,8 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
       // Şablon kişi sayılarını ve başlangıç sayısını taşımaz (tasarım §6.1); geçersiz olsalar
       // bile şablon kaydedilebilsin diye yerlerine yansız değerler konur.
       const yapilandirma = { ...yapilandirmaKur(durum, 0), n_t: 0, n_c: 0, seed: '0' };
-      // Gruplar adımında α seçilmez (v0.3.1 §6.1); sonuç varsa orada seçili olan yazılır.
-      const sablon = await istemci.sablonYapilandirmadan(yapilandirma, sablonAlfasi(durum));
+      // Gruplar adımında α seçilmez (v0.3.1 §6.1); son kullanılan yazılır (Sonuç'tan ya da şablondan).
+      const sablon = await istemci.sablonYapilandirmadan(yapilandirma, durum.sonAlfa);
       const metin = await istemci.sablonYaz(sablon);
       indir(new TextEncoder().encode(metin), sablonDosyaAdi(dosya.ad), 'application/json');
     } catch (h) {

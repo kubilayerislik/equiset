@@ -2,15 +2,18 @@
 // durum listesi, tekrar uyarısı, katlı "Ayrıntılı denge raporu" (Love grafiği, APA tablosu ve
 // kopyalama, tablo, p-notu,
 // teknik özet, uyarılar), "Ayarlara dön" ve onaylı "Yeni dosyayla başla". İstatistik terimleri
-// (M, a, r, SMD, p) yalnız katlı raporun içindedir.
-import { useRef, useState } from 'react';
+// (M, a, r, SMD, p) yalnız katlı raporun içindedir; tek istisna, seçili α 0,05 değilken indirme
+// düğmesinin altındaki nottur (seçim katlı raporun içinde kaldığı için).
+import { useId, useRef, useState } from 'react';
 import type { EkranOzellikleri } from '../App';
 import { HERKESTE_AYNI_ETIKETI, tabakalamaKapaliMetni, hataGosterimi, hataNesnesi, uyariMetni } from '../hatalar';
 import { indir } from '../indir';
+import { ALFA_INDIRME_NOTU } from '../metinler-v031';
 import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
-import { indirilmemisSonucVar, sablonAlfasi, seciliIndirildi, tekrarUyarisiMetni } from '../model/durum';
+import { indirilmemisSonucVar, seciliIndirildi, tekrarUyarisiMetni, yeniDosyaSorusu } from '../model/durum';
 import { bilgiDurumlari, ekranUyarilari, farkAyrintilari, grafikBasligi, hukum, loveSatirlari, sabitAtananlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
 import { yeniTohum } from '../model/tohum';
+import type { Alfa } from '../tipler/cekirdek/Alfa';
 import type { GrafikDegeri } from '../tipler/cekirdek/GrafikDegeri';
 import type { RaporSatiri } from '../tipler/cekirdek/RaporSatiri';
 import type { TestTuru } from '../tipler/cekirdek/TestTuru';
@@ -131,6 +134,7 @@ function RaporTablosu({ satirlar, grafik, adlar }: { satirlar: RaporSatiri[]; gr
 
 export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   const [sablonHatasi, setSablonHatasi] = useState<WasmIstemciHatasi | null>(null);
+  const notKimligi = useId();
   const [onaySoruluyor, setOnaySoruluyor] = useState(false);
   const yeniDugmesi = useRef<HTMLButtonElement>(null);
   const sonuc = durum.sonuc;
@@ -139,6 +143,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   const { rapor, uyarilar, kriter, yapilandirma } = sonuc;
   /** Seçili α'nın tablosu ve dosyası. */
   const secili = sonuc.sonuclar[sonuc.alfa];
+  const alfaNotu = sonuc.alfa === '0.05' ? null : ALFA_INDIRME_NOTU(sonuc.alfa);
   const adlar = yapilandirma.group_labels;
   const baglam = {
     tabakaSutunlari: yapilandirma.columns.filter((c) => c.esit_dagit).map((c) => c.header),
@@ -156,12 +161,19 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   function excelIndir() {
     indir(secili.xlsx, sonucDosyaAdi(yapilandirma.input_name, yapilandirma.created_at_unix_ms));
     gonder({ tur: 'indirildi' });
+    setOnaySoruluyor(false);
+  }
+
+  /** Açık yeni dosya onayı kapanır: sorusu önceki α'nın indirilmediğini söylüyordu. */
+  function alfaSec(alfa: Alfa) {
+    gonder({ tur: 'alfaSec', alfa });
+    setOnaySoruluyor(false);
   }
 
   async function sablonKaydet() {
     setSablonHatasi(null);
     try {
-      const sablon = await istemci.sablonYapilandirmadan(yapilandirma, sablonAlfasi(durum));
+      const sablon = await istemci.sablonYapilandirmadan(yapilandirma, sonuc!.alfa);
       const metin = await istemci.sablonYaz(sablon);
       indir(new TextEncoder().encode(metin), sablonDosyaAdi(yapilandirma.input_name), 'application/json');
     } catch (e) {
@@ -206,10 +218,16 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
         <button
           type="button"
           onClick={excelIndir}
+          aria-describedby={alfaNotu ? notKimligi : undefined}
           className="w-full rounded-full bg-accent px-8 py-3.5 text-[17px] font-semibold text-on-accent sm:w-auto"
         >
           Excel'i indir
         </button>
+        {alfaNotu && (
+          <p id={notKimligi} data-testid="alfa-indirme-notu" className={`m-0 mt-2 ${KUCUK}`}>
+            {alfaNotu}
+          </p>
+        )}
         <p className={`m-0 mt-2 min-h-5 ${KUCUK}`} aria-live="polite">
           {seciliIndirildi(sonuc) ? 'İndirildi.' : ''}
         </p>
@@ -250,7 +268,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
             adlar={adlar}
             baslik={grafikBasligi(durumlar, farkAyrintilari(rapor, durumlar), h.tur)}
           />
-          <ApaTablosu apa={secili.apa} alfa={sonuc.alfa} onAlfa={(alfa) => gonder({ tur: 'alfaSec', alfa })} />
+          <ApaTablosu apa={secili.apa} alfa={sonuc.alfa} onAlfa={alfaSec} />
           <h2 className="m-0 mt-2 text-base font-semibold">Tablo</h2>
           <RaporTablosu satirlar={rapor.satirlar} grafik={sonuc.grafik} adlar={adlar} />
           <p data-testid="p-notu" className={`m-0 ${KUCUK}`}>
@@ -278,7 +296,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
         </div>
       </details>
 
-      {onaySoruluyor && <YeniDosyaOnayi className="mt-7" onVazgec={vazgec} onGec={yeniDosya} />}
+      {onaySoruluyor && <YeniDosyaOnayi className="mt-7" soru={yeniDosyaSorusu(durum)} onVazgec={vazgec} onGec={yeniDosya} />}
 
       <div className="mt-7 flex flex-wrap items-center gap-3.5 border-t border-line-strong pt-5">
         <button type="button" onClick={() => git(3)} className={IKINCIL_DUGME}>

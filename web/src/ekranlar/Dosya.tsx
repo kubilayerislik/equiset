@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { EkranOzellikleri } from '../App';
 import { hataGosterimi, hataNesnesi } from '../hatalar';
-import { devamNedeni, indirilmemisSonucVar } from '../model/durum';
+import { devamNedeni, indirilmemisSonucVar, yeniDosyaSorusu } from '../model/durum';
 import { yeniTohum } from '../model/tohum';
 import type { Sablon } from '../tipler/cekirdek/Sablon';
 import { AltCubuk } from '../ui/AltCubuk';
@@ -446,7 +446,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
         onChange={dosyaGirdiDegisti}
       />
       {alan}
-      {bekleyen && <YeniDosyaOnayi className="mt-4" onVazgec={onayVazgec} onGec={onayGec} />}
+      {bekleyen && <YeniDosyaOnayi className="mt-4" soru={yeniDosyaSorusu(durum)} onVazgec={onayVazgec} onGec={onayGec} />}
       <p className="mt-2.5 text-sm text-ink-2">Dosya bilgisayarınızdan çıkmaz.</p>
       {hata && (
         <div data-testid="dosya-hatasi" className="mt-2.5">

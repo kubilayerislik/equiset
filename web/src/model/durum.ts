@@ -16,7 +16,7 @@ import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { Tur } from "../tipler/cekirdek/Tur.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
-import { COK_SECENEK_BILGISI } from "../metinler-v031.ts";
+import { COK_SECENEK_BILGISI, YENI_DOSYA_SORUSU_ALFA } from "../metinler-v031.ts";
 import { tohumDenetle } from "./tohum.ts";
 import { sabitSutunlar } from "./sonuc.ts";
 import { birlestirmeler, kalanIstegi, sablondanUygula, sutunTuru } from "./yapilandirma.ts";
@@ -26,6 +26,9 @@ export type Adim = 1 | 2 | 3 | 4 | 5;
 /** Tekrar uyarısı; Gruplar ("Yeni sayı") ve Sonuç (ikinci atama) aynı metni gösterir. */
 export const TEKRAR_UYARISI =
   "Bu dosya için bu oturumda daha önce de gruplar oluşturdunuz. Her çalışma için tek bir sonuç kullanın; beğenileni seçmek sonuçları yanıltabilir.";
+
+/** İndirilmemiş sonuç varken yeni dosyaya geçme sorusu (tasarım §5.5). */
+export const YENI_DOSYA_SORUSU = "Excel'i indirmediniz. Yine de yeni dosyaya geçilsin mi?";
 
 /** Bilgiler ekranında seçilebilen tür ("türü değiştir"). */
 export type SecilenTur = Exclude<Tur, "kullanilamaz">;
@@ -121,6 +124,12 @@ export type Durum = {
   gelismis: { p_a: AcceptanceProb; eksik: MissingMethod; tohum: string };
   kalan: KalanKisi | null;
   calisma: Calisma;
+  /**
+   * Son kullanılan α (v0.3.1 §4.2): şablondan gelir, Sonuç'taki seçimle değişir. Yeni atama onunla
+   * başlar; Gruplar şablona onu yazar. Eldeki sonucun α'sı `sonuc.alfa`'dır (sonuçtan sonra
+   * yüklenen şablon yalnızca bunu değiştirir).
+   */
+  sonAlfa: Alfa;
   sonuc: SonucBilgisi | null;
   /** Bu oturumda atanan girdi özetleri (yalnız bellekte). */
   oturumOzetleri: ReadonlySet<string>;
@@ -194,9 +203,13 @@ export function indirilmemisSonucVar(d: Durum): boolean {
   return d.sonuc !== null && !seciliIndirildi(d.sonuc);
 }
 
-/** Şablona yazılacak α: Sonuç ekranında seçili olan; sonuç yoksa varsayılan. */
-export function sablonAlfasi(d: Durum): Alfa {
-  return d.sonuc?.alfa ?? VARSAYILAN_ALFA;
+/**
+ * Yeni dosyaya geçme onayının sorusu. Başka bir α'nın dosyası indirilmişse "Excel'i indirmediniz"
+ * yanlış olur; soru indirilmeyen (seçili) α'yı söyler.
+ */
+export function yeniDosyaSorusu(d: Durum): string {
+  const s = d.sonuc;
+  return s && s.indirilenler.length > 0 ? YENI_DOSYA_SORUSU_ALFA(s.alfa) : YENI_DOSYA_SORUSU;
 }
 
 /** `tohum`: çağıranın `yeniTohum()` ile ürettiği ilk başlangıç sayısı. */
@@ -212,6 +225,7 @@ export function baslangicDurumu(tohum: string): Durum {
     gelismis: { p_a: VARSAYILAN_P_A, eksik: VARSAYILAN_EKSIK, tohum },
     kalan: null,
     calisma: { tur: "yok" },
+    sonAlfa: VARSAYILAN_ALFA,
     sonuc: null,
     oturumOzetleri: new Set(),
     tekrarUyarisi: false,
@@ -366,17 +380,24 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
         sablon,
         kalan: null,
         calisma: { tur: "yok" },
+        sonAlfa: e.eslesme?.alfa ?? VARSAYILAN_ALFA,
         sonuc: null,
         tekrarUyarisi: false,
       };
       return esitBol(bilgileriKur(yeni));
     }
     case "sablonYuklendi":
-      return bilgileriKur({ ...d, sablon: { ad: e.ad, metin: e.metin, eslesme: e.eslesme } });
+      return bilgileriKur({
+        ...d,
+        sablon: { ad: e.ad, metin: e.metin, eslesme: e.eslesme },
+        // Eşleşme henüz yoksa α da bilinmez; eşleşmeyle (ya da dosyayla) gelir.
+        sonAlfa: e.eslesme?.alfa ?? d.sonAlfa,
+      });
     case "sablonKaldir":
       return bilgileriKur({
         ...d,
         sablon: null,
+        sonAlfa: VARSAYILAN_ALFA,
         gruplar: { ...d.gruplar, adlar: VARSAYILAN_ADLAR },
         gelismis: { ...d.gelismis, p_a: VARSAYILAN_P_A, eksik: VARSAYILAN_EKSIK },
       });
@@ -474,7 +495,7 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
           sonuclar: e.sonuclar,
           grafik: e.grafik,
           yapilandirma: e.yapilandirma,
-          alfa: d.sablon?.eslesme?.alfa ?? VARSAYILAN_ALFA,
+          alfa: d.sonAlfa,
           indirilenler: [],
         },
         oturumOzetleri,
@@ -486,7 +507,7 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
     case "calismaHata":
       return { ...d, calisma: { tur: "hata", kod: e.kod, ayrinti: e.ayrinti } };
     case "alfaSec":
-      return d.sonuc ? { ...d, sonuc: { ...d.sonuc, alfa: e.alfa } } : d;
+      return d.sonuc ? { ...d, sonAlfa: e.alfa, sonuc: { ...d.sonuc, alfa: e.alfa } } : d;
     case "indirildi": {
       const s = d.sonuc;
       if (!s || seciliIndirildi(s)) return d;

@@ -3,7 +3,7 @@
 // sayılar burada biçimlenmez.
 import { useRef, useState, type ReactNode } from 'react';
 import { APA_METINLERI as M } from '../hatalar';
-import { ALFA_ETIKETI } from '../metinler-v031';
+import { ALFA_ETIKETI, alfaMetni } from '../metinler-v031';
 import { kopyalaKisayolu, tabloHtml, tabloMetni } from '../model/kopyala';
 import type { ApaUcBicim } from '../model/durum';
 import type { Alfa } from '../tipler/cekirdek/Alfa';
@@ -18,11 +18,7 @@ const SECENEKLER: { deger: Dil; icerik: string }[] = [
   { deger: 'en', icerik: M.en },
 ];
 
-const ALFALAR: { deger: Alfa; icerik: string }[] = [
-  { deger: '0.05', icerik: '0,05' },
-  { deger: '0.01', icerik: '0,01' },
-  { deger: '0.001', icerik: '0,001' },
-];
+const ALFALAR = (['0.05', '0.01', '0.001'] satisfies Alfa[]).map((a) => ({ deger: a, icerik: alfaMetni(a) }));
 
 /** Oturum içindeki son dil seçimi (sayfa yenilenene kadar); yapılandırmaya ve dosyaya girmez. */
 let sonDil: Dil = 'tr_virgul';

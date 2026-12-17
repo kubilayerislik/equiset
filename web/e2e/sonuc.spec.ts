@@ -123,7 +123,7 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   expect(await ayrilmaDiyalogu(page)).toBe(false);
 });
 
-test('α: değişince tekrar uyarısı çıkmaz, indirilmeyen α için ayrılma uyarısı yeniden çıkar; şablon seçili α\'yı taşır', async ({ page }) => {
+test('α: değişince tekrar uyarısı çıkmaz, indirilmeyen α için ayrılma uyarısı yeniden çıkar; şablon ve yeniden atama seçili α\'yı taşır', async ({ page }) => {
   await gruplaraGec(page, TABAKALI, false);
   await olustur(page);
   await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
@@ -168,6 +168,48 @@ test('α: değişince tekrar uyarısı çıkmaz, indirilmeyen α için ayrılma 
   expect(await sablonAlfasi('Ayarları şablon olarak kaydet')).toBe('0.01');
   // α değişimi yeni bir atama sayılmaz (Gruplar'da da tekrar uyarısı yok).
   await expect(page.getByText(TEKRAR_UYARISI)).toHaveCount(0);
+
+  // Yeniden atama son seçilen α ile başlar; onun dosyası henüz indirilmedi.
+  await olustur(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await expect(alfa('0,01')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#apa-tablosu thead')).toContainText('Karar (α = ,01)');
+  await expect.poll(() => ayrilmaEngelli(page)).toBe(true);
+});
+
+test('α 0,05 değilse indirme düğmesinin yanında yazılı; başka α indirildiyse yeni dosya onayı seçili α\'yı anar', async ({ page }) => {
+  await gruplaraGec(page, TABAKALI, false);
+  await olustur(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  const alfa = (ad: string) =>
+    page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: ad, exact: true });
+  const indirDugmesi = page.getByRole('button', { name: "Excel'i indir" });
+  const not = page.getByTestId('alfa-indirme-notu');
+  await expect(not).toHaveCount(0);
+  await expect(indirDugmesi).toHaveAccessibleDescription('');
+  const indirme = page.waitForEvent('download');
+  await indirDugmesi.click();
+  await indirme;
+
+  for (const ad of ['0,01', '0,001']) {
+    await alfa(ad).click();
+    await expect(not).toHaveText(`APA sayfaları α = ${ad} ile yazılır.`);
+    await expect(not).toBeVisible();
+    await expect(indirDugmesi).toHaveAccessibleDescription(`APA sayfaları α = ${ad} ile yazılır.`);
+  }
+
+  // 0,05'in dosyası indirildi, 0,001'inki indirilmedi: soru seçili α'yı söyler.
+  const yeni = page.getByRole('button', { name: 'Yeni dosyayla başla' });
+  await yeni.click();
+  const onay = page.getByTestId('yeni-dosya-onayi');
+  await expect(onay).toContainText("α = 0,001 ile yazılan Excel'i indirmediniz. Yine de yeni dosyaya geçilsin mi?");
+
+  // İndirilmiş α'ya dönünce açık soru ve not kalkar; yeni dosyaya sorulmadan geçilir.
+  await alfa('0,05').click();
+  await expect(onay).toHaveCount(0);
+  await expect(not).toHaveCount(0);
+  await yeni.click();
+  await expect(page).toHaveURL(/#adim-1$/);
 });
 
 test('tekrar uyarısı: aynı dosyayla ikinci atama; "Yeni dosyayla başla" indirilmemişse onay ister', async ({ page }) => {

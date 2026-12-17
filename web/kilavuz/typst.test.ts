@@ -492,7 +492,7 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
   }
   assert.ok(typ.includes('#enum(tight: true, start: 1, [Dosyayı seçin: #etiket("Devam");.], [Bilgileri seçin.])'), typ);
   assert.doesNotMatch(typ, /kilavuz: surum/);
-  assert.ok(typ.includes('Bu kılavuz Equiset v0\\.3\\.0 (#raw("equiset-v0.3.0.html");) içindir.'), typ);
+  assert.ok(typ.includes('Bu kılavuz Equiset v0\\.3\\.0 (#kod("equiset-v0.3.0.html");) içindir.'), typ);
   assert.throws(() => cevir('## 1. A\n\n## Numarasız sonra\n'), /numarasız/);
   derle(typ);
 });
@@ -754,12 +754,86 @@ test('sekil_kayan: sığmayan şekil üçte birden büyük boşluk bırakmaz; a�
   assert.ok(kayanBuyuk > 0 && tasindi > kayanBuyuk, `test iki durumu da ölçmeli: taşınan ${tasindi}, kayan ${kayanBuyuk}`);
 });
 
-test('ileti_ic_tirnak: tırnakla başlayan iletiye dış tırnak eklenmez; tırnakla bitene kapanış eklenmez', () => {
+test('ileti_ic_tirnak: tırnakla başlayan ya da biten iletiye dış tırnak eklenmez; diğerleri “…” içinde', () => {
   const metinler = duzMetinler(cevir(
-    '## 1. A\n\n{{“Şube” sütununda değer var.}}\n\n{{Bitti “x”}}\n\n{{Düz ileti.}}\n\n{{"Bursa" seçeneği}}\n',
+    '## 1. A\n\n{{“Şube” sütununda değer var.}}\n\n{{Bitti “x”}}\n\n{{Düz ileti.}}\n\n{{"Bursa" seçeneği}}\n\n{{Son "y"}}\n',
   ));
-  // Tırnakla başlayan: dış tırnak yok. Yalnızca tırnakla biten: açılış var, kapanış yok. Hiçbiri: “…”.
-  for (const beklenen of ['“Şube” sütununda değer var.', '“Bitti “x”', '“Düz ileti.”', '"Bursa" seçeneği']) {
+  // Tırnakla başlayan ya da biten: dış tırnak hiç yok. Hiçbiri: “…”.
+  for (const beklenen of ['“Şube” sütununda değer var.', 'Bitti “x”', '“Düz ileti.”', '"Bursa" seçeneği', 'Son "y"']) {
     assert.ok(metinler.includes(beklenen), `${beklenen} yok: ${JSON.stringify(metinler)}`);
   }
+});
+
+test('etiket_noktalama_bitisik: etiket kutusunun kenarı ile önceki "(" ve sonraki : , . ) arasında boşluk yok', () => {
+  const typ = cevir(
+    '## 1. A\n\nBasın [[Eşit böl]]: iki, [[Türkçe, virgül]], ve ([[ihmal edilebilir fark]]). Son [[kaydet]].\n',
+  );
+  // Kutunun başı/sonu ve kutu dışındaki noktalamanın başı/sonu metadata olarak işaretlenir.
+  const ek = [
+    // Etiketten önce boşluk olmamalı: "#metadata(…) <iz>" biçimi araya bir sözcük boşluğu koyar.
+    '#show box: it => [#metadata("bas")<iz>#it#metadata("son")<iz>]',
+    '#show regex("[:,.()]"): it => [#metadata("n" + it.text)<iz>#it#metadata("m" + it.text)<iz>]',
+  ].join('\n');
+  // Yalnızca gövde sayfası (son sayfa) ölçülür; içindekilerdeki nokta dizileri sayılmaz.
+  const tumu = derle<[string, number, number][]>(typ, ek,
+    'query(<iz>).map(m => (m.value, m.location().position().x.pt(), m.location().page()))') ?? [];
+  const sonSayfa = Math.max(...tumu.map((t) => t[2]));
+  const izler = tumu.filter((t) => t[2] === sonSayfa).map(([ad, x]) => [ad, x] as [string, number]);
+  // Kutunun içindeki "," (Türkçe, virgül) kutu sınırları arasında kalır; yalnızca dış komşular ölçülür.
+  let derinlik = 0;
+  const olcumler: string[] = [];
+  for (let i = 0; i < izler.length; i++) {
+    const [ad, x] = izler[i] as [string, number];
+    if (ad === 'bas') derinlik++;
+    if (ad === 'son') {
+      derinlik--;
+      const sonraki = izler[i + 1];
+      if (derinlik === 0 && sonraki && /^n[:,.)]$/.test(sonraki[0])) {
+        const bosluk = sonraki[1] - x;
+        olcumler.push(`${sonraki[0]}:${bosluk.toFixed(2)}`);
+        assert.ok(Math.abs(bosluk) <= 0.5, `kutu sonu ile "${sonraki[0].slice(1)}" arası ${bosluk}pt`);
+      }
+    }
+    if (ad === 'bas' && derinlik === 1) {
+      const onceki = izler[i - 1];
+      if (onceki?.[0] === 'm(') {
+        const bosluk = x - onceki[1];
+        olcumler.push(`(:${bosluk.toFixed(2)}`);
+        assert.ok(Math.abs(bosluk) <= 0.5, `"(" ile kutu başı arası ${bosluk}pt`);
+      }
+    }
+  }
+  assert.equal(olcumler.length, 5, `beklenen 5 ölçüm (: , ) . ve "("): ${olcumler.join(' ')}`);
+});
+
+test('kod_bolunmez: satır içi kod satır sonunda bölünmez ve iki yana yaslamada genişlemez', () => {
+  const KOD = '`equiset-sonuc-<dosya adı>-<tarih>.xlsx`';
+  const paragraflar: string[] = [];
+  for (let k = 0; k < 24; k++) {
+    paragraflar.push(`${Array.from({ length: k + 6 }, () => 'sözcük').join(' ')} ${KOD} adında bir dosya ${'indirir ve '.repeat(6)}son.`);
+  }
+  const typ = cevir(`## 1. Deneme\n\n${paragraflar.join('\n\n')}\n`);
+  assert.ok(typ.includes('#kod("equiset-sonuc-<dosya adı>-<tarih>.xlsx");'), 'satır içi kod #kod ile dizilmeli');
+  // Kodun hemen önüne ve ardına (kutunun dışına) işaret konur; doğal genişlik ayrıca ölçülür.
+  const isaretli = typ.replace(/#kod\(("[^"]*")\);/g,
+    '#metadata("bas")<kod>#kod($1);#metadata("son")<kod>#context [#metadata(measure(raw($1)).width.pt())<kodboy>]');
+  const ifade = 'query(<kod>).map(m => (m.location().page() * 10000 + m.location().position().y.pt(), m.location().position().x.pt()))';
+  const izler = derle<[number, number][]>(isaretli, '', ifade) ?? [];
+  const boylar = derle<number[]>(isaretli, '', 'query(<kodboy>).map(m => m.value)') ?? [];
+  assert.equal(izler.length, 48);
+  const METIN_SOLU = 32 * (72 / 25.4);
+  let satirBasinda = 0;
+  for (let k = 0; k < 24; k++) {
+    const bas = izler[2 * k] as [number, number];
+    const son = izler[2 * k + 1] as [number, number];
+    // Kutudan önce satır kırılabilir (öndeki işaret önceki satırda kalır); o zaman kod sonraki satırın
+    // başından tek parça başlar. Her iki durumda kodun başı = sonu − doğal genişlik ve bu satırdadır;
+    // içindeki boşluklar iki yana yaslamayla genişlemez.
+    const genislik = boylar[k] as number;
+    const baslangic = Math.abs(bas[0] - son[0]) < 0.5 ? bas[1] : METIN_SOLU;
+    if (baslangic === METIN_SOLU) satirBasinda++;
+    assert.ok(Math.abs(son[1] - baslangic - genislik) < 0.3,
+      `${k}: kod bölündü ya da genişledi: ${(son[1] - baslangic).toFixed(2)} ≠ doğal ${genislik.toFixed(2)}`);
+  }
+  assert.ok(satirBasinda > 0, 'hiçbir varyantta kod satır başına itilmedi; test satır sonunu ölçmedi');
 });

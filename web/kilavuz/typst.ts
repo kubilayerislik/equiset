@@ -550,7 +550,7 @@ class Cevirici {
           s += `#strike[${this.satirIci((j as Tokens.Del).tokens)}];`;
           break;
         case 'codespan':
-          s += `#raw(${dizgi((j as Tokens.Codespan).text)});`;
+          s += `#kod(${dizgi((j as Tokens.Codespan).text)});`;
           break;
         case 'br':
           s += '#linebreak();';

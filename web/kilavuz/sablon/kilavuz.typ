@@ -91,15 +91,17 @@
   grid(columns: (1.35em, 1fr), column-gutter: 0.35em,
     align(center, text(fill: renk.vurgu, "•")), govde))
 
-// Ekran iletisi {{…}}: tırnak içinde eğik. İleti tırnakla başlıyorsa dış tırnak hiç eklenmez
-// (kendi tırnakları ve eğik yazı onu ileti olarak gösterir); yalnızca tırnakla bitiyorsa kapanış
-// tırnağı eklenmez (iç içe ““ ya da ”” çıkmasın).
+// Ekran iletisi {{…}}: tırnak içinde eğik. İleti tırnakla başlıyor ya da bitiyorsa dış tırnak hiç
+// eklenmez (kendi tırnakları ve eğik yazı onu ileti olarak gösterir; iç içe ya da eşsiz tırnak çıkmaz).
 #let ileti(s) = {
-  let tirnakli-baslar = s.starts-with("“") or s.starts-with("\"")
-  let ac = not tirnakli-baslar
-  let kapa = not (tirnakli-baslar or s.ends-with("”") or s.ends-with("\""))
-  text(style: "italic", (if ac { "“" } else { "" }) + s + (if kapa { "”" } else { "" }))
+  let tirnak = ("“", "”", "\"")
+  let kendi-tirnakli = tirnak.any(t => s.starts-with(t) or s.ends-with(t))
+  text(style: "italic", if kendi-tirnakli { s } else { "“" + s + "”" })
 }
+
+// Satır içi kod ve dosya adları: tek parça kutu; satır sonunda bölünmez, hecelenmez ve iki yana
+// yaslı satırda içindeki boşluklar genişlemez.
+#let kod(s) = box(raw(s))
 
 // Çapraz gönderme: `metin` olduğu gibi yazılır ("bkz. 4.2"), ardına hedefin sayfası eklenir
 // ("bkz. 4.2, s. 12"); tümü tıklanabilir. Hedef yoksa derleme durur.
@@ -184,9 +186,13 @@
       set text(font: sans, size: 7.8pt, fill: renk.murekkep-2, hyphenate: false)
       align(center)[
         #text(weight: "semibold", fill: renk.murekkep)[Şekil #no] — #alt
-        #if degistirilmis [ #h(4pt) #box(fill: renk.uyari-zemin, radius: 2pt, inset: (x: 3pt, y: 1.5pt), outset: (y: 1pt),
-          text(size: 6.8pt, weight: "medium", fill: renk.uyari)[Değiştirilmiş örnek dosya]) ]
       ]
+      // "Değiştirilmiş örnek dosya" rozeti her zaman alt yazının altında, kendi satırında.
+      if degistirilmis {
+        block(above: 4pt, width: 100%, align(center, box(fill: renk.uyari-zemin, radius: 2pt,
+          inset: (x: 3pt, y: 1.5pt), outset: (y: 1pt),
+          text(size: 6.8pt, weight: "medium", fill: renk.uyari)[Değiştirilmiş örnek dosya])))
+      }
     },
   )),
 )
@@ -284,7 +290,7 @@
   text(font: sans, weight: "bold", size: 26pt, fill: renk.murekkep, ad)
   v(1mm)
   _cubuk()
-  v(10mm)
+  v(5mm)
 }
 
 // ---- İçindekiler ----
@@ -346,7 +352,6 @@
     let cy = 150mm
     place(dx: cx - 62mm, dy: cy, line(length: 124mm, stroke: 1.6pt + renk.murekkep))
     place(dx: cx - 7mm, dy: cy + 0.8pt, polygon(fill: renk.vurgu, (7mm, 0mm), (14mm, 12mm), (0mm, 12mm)))
-    place(dx: cx - 22mm, dy: cy + 12mm, line(length: 44mm, stroke: 0.8pt + renk.cizgi-koyu))
     let nokta(x, y, dolu) = place(dx: x, dy: y, circle(radius: 3.6mm,
       fill: if dolu { renk.vurgu } else { white },
       stroke: if dolu { none } else { 1.4pt + renk.vurgu }))
@@ -356,15 +361,17 @@
       nokta(cx + 31mm + x * 1mm, cy - 8mm + y * 1mm, false)
     }
   }))
-  place(top + left, dx: 24mm, dy: 46mm, {
+  // Kapak metni iç sayfaların metin bloğuyla aynı sol kenardan başlar.
+  let sol = sayfa-duzeni.kenar.left
+  place(top + left, dx: sol, dy: 46mm, {
     text(font: sans, weight: "semibold", size: 10pt, tracking: 2pt, fill: renk.vurgu, buyuk("Kullanım kılavuzu"))
     v(4mm)
     text(font: sans, weight: "bold", size: 54pt, fill: renk.murekkep, "Equiset")
   })
-  place(bottom + left, dx: 24mm, dy: -24mm, {
-    line(length: 162mm, stroke: 0.5pt + renk.cizgi-koyu)
+  place(bottom + left, dx: sol, dy: -24mm, {
+    line(length: sayfa-duzeni.metin-genisligi, stroke: 0.5pt + renk.cizgi-koyu)
     v(4mm)
-    grid(columns: (81mm, 81mm),
+    grid(columns: (sayfa-duzeni.metin-genisligi / 2, sayfa-duzeni.metin-genisligi / 2),
       text(font: sans, weight: "semibold", size: 9pt, fill: renk.murekkep, "Sürüm " + surum),
       align(right, text(font: sans, size: 9pt, fill: renk.murekkep-2, tarih)))
   })
@@ -450,7 +457,9 @@
   _cubuk()
   if tanitim != none {
     v(5mm)
-    block(width: 100mm, text(size: 11pt, fill: renk.murekkep-2, style: "italic", tanitim))
+    // Dizgi olarak gelen cümlede düz kesme işareti dizgide tipografik kesmeye (’) döner.
+    let cumle = if type(tanitim) == str { tanitim.replace("'", "’") } else { tanitim }
+    block(width: 100mm, text(size: 11pt, fill: renk.murekkep-2, style: "italic", cumle))
   }
   v(1fr)
   block(width: 100mm, context {
@@ -486,10 +495,13 @@
 })
 
 // Sözlük: `terimler` (terim, tanım) çiftleri; iki sütun, ilk yarı solda. Tanım metinse ilk harfi
-// dizgide büyütülür (Markdown'daki metin değişmez).
+// dizgide büyütülür (Markdown'daki metin değişmez). Dar sütunlarda tanımlar sola yaslı ve
+// hecelemesiz dizilir (iki yana yaslama ve heceleme dar sütunda çirkin kırılmalar verir).
 #let sozluk(terimler) = {
   let terim((t, d)) = block(above: 0.7em, below: 0.7em, breakable: false, {
-    text(font: sans, weight: "semibold", size: 9.4pt, fill: renk.murekkep, hyphenate: false, t)
+    set par(justify: false)
+    set text(hyphenate: false)
+    text(font: sans, weight: "semibold", size: 9.4pt, fill: renk.murekkep, t)
     linebreak()
     text(size: 10pt, if type(d) == str { ilk-buyuk(d) } else { d })
   })
@@ -507,7 +519,7 @@
   set document(title: "Equiset kullanım kılavuzu", author: "Equiset", date: datetime(year: 2026, month: 12, day: 16))
   // Heceleme kuralı öğe türüne göre: gövde paragrafı ve madde metninde açık (buradaki varsayılan);
   // başlık, kısım tanıtımı, şekil alt yazısı, kutu başlığı, içindekiler, üst/alt bilgi, kapak, künye,
-  // SSS soru ve grup adları ile sözlük terimlerinde ilgili işlev kapatır (sablon.test.ts denetler).
+  // SSS soru ve grup adları ile sözlük terim ve tanımlarında ilgili işlev kapatır (sablon.test.ts denetler).
   set text(font: serif, size: 10.8pt, lang: "tr", fill: renk.murekkep, hyphenate: true)
   set par(justify: true, leading: 0.62em, spacing: paragraf-araligi)
   set list(marker: text(fill: renk.vurgu, "•"), indent: 2pt, body-indent: 6pt)

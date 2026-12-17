@@ -81,7 +81,7 @@ test('heceleme_ogeye_gore: başlık, alt yazı, tanıtım, içindekiler, kutu ba
         '#altbolum("1.1", "KPALT")',
         '#sss-grup("KPSSS")',
         '#soru("KPSORU")[ACCEVAP]',
-        '#sozluk((("KPTERIM", "ACTANIM"),))',
+        '#sozluk((("KPTERIM", "KPTANIM"),))',
         '#pagebreak()',
         'ACSAYFA ikinci sayfa.',
         '',
@@ -93,8 +93,8 @@ test('heceleme_ogeye_gore: başlık, alt yazı, tanıtım, içindekiler, kutu ba
       sayim.set(value.ad, [...(sayim.get(value.ad) ?? []), value.deger]);
     }
     const kapali = ['KPKAPAK', 'KPKUNYE', 'KPKISIM', 'KPTANITIM', 'KPBOLUM', 'KPUST', 'KPSEKIL', 'KPKUTU',
-      'NOT', 'KPALT', 'KPSSS', 'KPSORU', 'KPTERIM', 'KPGIRIS', 'KPHIZLI', 'KPTABLO', 'KPTABLOB'];
-    const acik = ['ACPARAGRAF', 'ACMADDE', 'ACISARETLI', 'ACKUTU', 'ACCEVAP', 'ACTANIM', 'ACSAYFA',
+      'NOT', 'KPALT', 'KPSSS', 'KPSORU', 'KPTERIM', 'KPTANIM', 'KPGIRIS', 'KPHIZLI', 'KPTABLO', 'KPTABLOB'];
+    const acik = ['ACPARAGRAF', 'ACMADDE', 'ACISARETLI', 'ACKUTU', 'ACCEVAP', 'ACSAYFA',
       'ACGIRIS', 'ACDUZMADDE', 'ACHUCRE', 'ACHUCREB'];
     for (const ad of kapali) {
       const degerler = sayim.get(ad) ?? [];
@@ -110,6 +110,48 @@ test('heceleme_ogeye_gore: başlık, alt yazı, tanıtım, içindekiler, kutu ba
   } finally {
     rmSync(dizin, { recursive: true, force: true });
   }
+});
+
+/** `satirlar`ı geçici bir belgede derleyip `<prob>` metadata değerlerini döndürür. */
+function problar(ad: string, satirlar: string[]): { ad: string; deger: string }[] {
+  const ust = path.join(DEPO_KOKU, 'web', 'dist-kilavuz');
+  mkdirSync(ust, { recursive: true });
+  const dizin = mkdtempSync(path.join(ust, 'sablon-test-'));
+  try {
+    const giris = path.join(dizin, `${ad}.typ`);
+    writeFileSync(giris, satirlar.join('\n'));
+    return typstSorgula(giris, '<prob>') as { ad: string; deger: string }[];
+  } finally {
+    rmSync(dizin, { recursive: true, force: true });
+  }
+}
+
+test('sozluk_sola_yasli: sözlük tanımları iki yana yaslanmaz ve hecelenmez; gövde yaslanır', () => {
+  const sonuc = problar('sozluk', [
+    '#import "/web/kilavuz/sablon/kilavuz.typ": *',
+    '#show regex("(KP|AC)[A-Z]+"): it => context [#metadata((ad: it.text, deger: repr((par.justify, text.hyphenate)))) <prob>]',
+    '#show: kilavuz',
+    '#bolum(1, "Baslik")',
+    'ACGOVDE gövde.',
+    '',
+    '#sozluk((("Terim", "KPTANIM tanım"), ("İkinci", [KPICERIK #strong[kalın] tanım])))',
+    '',
+  ]);
+  const bul = (ad: string): string[] => sonuc.filter((p) => p.ad === ad).map((p) => p.deger);
+  assert.deepEqual(bul('ACGOVDE'), ['(true, true)']);
+  assert.deepEqual(bul('KPTANIM'), ['(false, false)']);
+  assert.deepEqual(bul('KPICERIK'), ['(false, false)']);
+});
+
+test('kisim_tanitim_kesme: kısım tanıtımında düz kesme işareti tipografik kesmeye döner', () => {
+  const sonuc = problar('kesme', [
+    '#import "/web/kilavuz/sablon/kilavuz.typ": *',
+    '#show regex("Equiset.in"): it => [#metadata((ad: "kesme", deger: it.text)) <prob>#it]',
+    '#show: kilavuz',
+    '#kisim("I", "Başlarken", "Equiset\'in ne yaptığı.")',
+    '',
+  ]);
+  assert.deepEqual(sonuc.map((p) => p.deger), ['Equiset’in']);
 });
 
 test('buyuk_turkce: buyuk ve ilk-buyuk Türkçe büyük harf verir', () => {

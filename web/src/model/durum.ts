@@ -207,7 +207,9 @@ function semadanBilgi(c: ColumnSchema): BilgiAyari {
   return {
     index: c.index,
     baslik: c.header,
-    acik: c.tur !== "kullanilamaz" && !c.kimlik_adayi,
+    // Tek dolu değer + boş hücreli sütun (önerisi seçenek) kapalı başlar; kapalıyken de APA
+    // tablosuna girer.
+    acik: c.tur !== "kullanilamaz" && !c.kimlik_adayi && c.distinct > 1,
     tur: secilenTur(c.tur),
     onerilenTur: c.tur,
     tabaka: false,
@@ -301,7 +303,8 @@ function bilgiAcilabilir(d: Durum, index: number): boolean {
 /**
  * Sütun Bilgiler'de kilitli mi, neden: hiç değeri olmayan sütun (`bos`) ya da herkeste aynı
  * değer olan, boş hücresi de olmayan sütun (`sabit`). Kilitli sütun açılamaz ve kapalıyken
- * kullanılamaz yazılır (önerisi kullanılamaz). Tek dolu seçenek + boş hücreler kilitli değildir.
+ * kullanılamaz yazılır (önerisi kullanılamaz). Tek dolu seçenek + boş hücreler kilitli değildir
+ * (önerisi seçenek; kapalı başlar, kapalıyken APA tablosuna girer).
  */
 export function kilitNedeni(d: Durum, index: number): "bos" | "sabit" | null {
   const sema = d.dosya?.sema;
@@ -318,8 +321,7 @@ function kalanSecenek(d: Durum, b: BilgiAyari, distinct: number): number {
 
 /**
  * Önerisi kullanılamaz olan (tarih ya da 20'den fazla farklı değerli) ve kilitli olmayan sütun
- * açıkken satırın altındaki bilgi (§7.1); yoksa `null`. Tek dolu seçenek + boş hücre olan sütun
- * (önerisi kullanılamaz, d = 1) "çok seçenek" değildir, bilgi gösterilmez.
+ * açıkken satırın altındaki bilgi (§7.1); yoksa `null`.
  */
 export function cokSecenekBilgisi(d: Durum, b: BilgiAyari): string | null {
   if (!b.acik || b.index === d.kimlik || b.onerilenTur !== "kullanilamaz" || b.tur !== "secenek") return null;

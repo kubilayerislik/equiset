@@ -14,6 +14,8 @@ import { baslangicDurumu, indirge, type Durum, type Eylem } from "./durum.ts";
 import { kalanIstegi, sablondanUygula, yapilandirmaKur } from "./yapilandirma.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
+import type { ApaTablosu } from "../tipler/cekirdek/ApaTablosu.ts";
+import { xlsxUret, type Hucre } from "../../e2e/xlsx-uret.ts";
 
 const PAKET = new URL("../generated/wasm-pkg/equiset_wasm_bg.wasm", import.meta.url);
 const KUCUK = new URL("../../../testdata/ornek-kucuk.xlsx", import.meta.url);
@@ -239,6 +241,34 @@ test("yapilandirma_dogrulama_kurallarina_uyar", () => {
       sayi += 2;
     }
   assert.ok(sayi >= 8 * n * 2);
+});
+
+test("tek dolu + boş seçenek sütunu kapalıyken APA tablosuna girer (Review Focus 3)", () => {
+  initSync({ module: readFileSync(PAKET) });
+  const satirlar: Hucre[][] = [["Kimlik", "Yaş", "Gönüllü"]];
+  for (let i = 0; i < 24; i++) satirlar.push([`K${i + 1}`, 18 + ((i * 7) % 40), i % 3 === 0 ? null : "Evet"]);
+  const bayt = new Uint8Array(xlsxUret(satirlar));
+  const sema = JSON.parse(analyzeSheet(bayt, "Veri", 1)) as SheetSchema;
+  const d = indirge(baslangicDurumu("42"), {
+    tur: "dosyaOkundu",
+    dosya: { ad: "g.xlsx", baytlar: bayt.buffer as ArrayBuffer, sayfa: "Veri", baslikSatiri: 1, sema, girdiOzeti: girdiOzeti(bayt) },
+  });
+  assert.equal(d.bilgiler[2].acik, false);
+  const c = yapilandirmaKur(d, SIMDI);
+  assert.deepEqual([c.columns[2].tur, c.columns[2].dengelensin], ["secenek", false]);
+  const a = new Atayici(bayt, JSON.stringify(c));
+  try {
+    assert.equal(a.step(1_000_000).kabul, true);
+    const s = a.finish();
+    const apa = JSON.parse(s.sonuclar[0].apa) as { tr_virgul: ApaTablosu };
+    const degiskenler = apa.tr_virgul.satirlar.map((r) => r.hucreler[0].map((p) => p.metin).join(""));
+    assert.ok(degiskenler.some((m) => m.startsWith("Gönüllü")), degiskenler.join(" | "));
+    // Dengelenmediği için denge raporunda yok.
+    const rapor = JSON.parse(s.rapor) as { satirlar: { degisken: string }[] };
+    assert.ok(rapor.satirlar.every((r) => !r.degisken.includes("Gönüllü")));
+  } finally {
+    a.free();
+  }
 });
 
 test("ondalık ayırıcı seçimi yapılandırmaya geçer", () => {

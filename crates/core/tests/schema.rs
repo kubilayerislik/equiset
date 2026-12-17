@@ -452,6 +452,29 @@ mod tur_onerisi {
     }
 
     #[test]
+    fn tek_dolu_ve_bos_secenek() {
+        // Tek dolu değer + boş hücreler herkeste aynı sayılmaz: seçenek önerilir ("Eksik" ayrı
+        // seçenek olur, kapalıyken APA tablosuna girer). Uyarısı bugünkü gibi `SabitSutun`.
+        let mut tek = vec![metin("Evet"); 6];
+        tek[1] = Cell::Empty;
+        tek[4] = Cell::Empty;
+        let mut tek_sayi = vec![Cell::Float(7.0); 6];
+        tek_sayi[2] = Cell::Empty;
+        let s = suggest(&sayfa(vec![
+            ("Grup", degisken(6)),
+            ("Gönüllü", tek),
+            ("Puan", tek_sayi),
+            ("Sabit", vec![metin("x"); 6]),
+        ]));
+        assert_eq!(sutun(&s, "Gönüllü").tur, Tur::Secenek);
+        assert_eq!(sutun(&s, "Puan").tur, Tur::Secenek);
+        assert_eq!(sutun(&s, "Sabit").tur, Tur::Kullanilamaz);
+        for ad in ["Gönüllü", "Puan", "Sabit"] {
+            assert!(s.warnings.contains(&Uyari::SabitSutun { sutun: ad.into() }));
+        }
+    }
+
+    #[test]
     fn tarih_sutunu_kullanilamaz() {
         let tarihler: Vec<Cell> = (0..6)
             .map(|i| Cell::DateTime(45000.0 + f64::from(i)))

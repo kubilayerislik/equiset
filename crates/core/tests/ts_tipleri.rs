@@ -5,7 +5,8 @@
 
 use equiset_core::apa::{ApaBicimi, ApaTablosu, GrafikDegeri};
 use equiset_core::{
-    AllocationConfig, BalanceReport, HATA_KODLARI, KalanKisi, KalanKisiIstegi, KriterOzeti, Sablon, SablonEslesmesi, SheetSchema, Uyari,
+    AllocationConfig, BalanceReport, HATA_KODLARI, KalanKisi, KalanKisiIstegi, KriterOzeti, Sablon,
+    SablonEslesmesi, SheetSchema, Uyari,
 };
 use std::path::PathBuf;
 use std::sync::Once;

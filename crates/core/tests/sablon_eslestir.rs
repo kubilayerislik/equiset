@@ -317,6 +317,41 @@ fn eslestirme_sablon_secenek_dosya_kullanilamaz() {
     yapilandirma(&e).dogrula().unwrap();
 }
 
+/// Tek dolu değer + boş hücreler (sabit sayılmaz): önerisi seçenek. Şablonda kapalı seçenek
+/// kapalı seçenek kalır (APA tablosuna girer); şablonda yoksa yeni sütun kapalı başlar.
+#[test]
+fn tek_dolu_ve_bos_sutun_secenek_kalir() {
+    let mut gonullu = dongu(&["Evet"], 20);
+    for i in (0..20).step_by(4) {
+        gonullu[i] = Cell::Empty;
+    }
+    let sm = sema(
+        &["Kimlik", "Yaş", "Gönüllü", "Katıldı"],
+        vec![kimlikler(20), yaslar(20), gonullu.clone(), gonullu],
+    );
+    assert_eq!(sm.columns[2].tur, Tur::Secenek);
+    let s = sablon(vec![
+        sutun("Kimlik", Id),
+        sutun("Yaş", Numeric),
+        (
+            sutun_tur("Gönüllü", Some(Tur::Secenek), false, false),
+            false,
+        ),
+    ]);
+    let e = sablon_eslestir(&s, &sm);
+    let c = bul(&e, "Gönüllü");
+    assert_eq!(
+        (c.tur, c.dengelensin, c.esit_dagit, c.durum),
+        (Tur::Secenek, false, false, EslesmeDurumu::Eslesen)
+    );
+    let yeni = bul(&e, "Katıldı");
+    assert_eq!(
+        (yeni.tur, yeni.dengelensin, yeni.durum),
+        (Tur::Secenek, false, EslesmeDurumu::Yeni)
+    );
+    yapilandirma(&e).dogrula().unwrap();
+}
+
 /// Review Focus 2: v0.3.0 sonuç xlsx'i şablon olarak okunur; fikstürde `unused` olan
 /// "Öğrenim düzeyi" yeni dosyada tarih: `kullanilamaz`, kapalı, hatasız.
 #[test]

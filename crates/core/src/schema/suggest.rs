@@ -30,7 +30,8 @@ pub struct SheetSchema {
 pub struct ColumnSchema {
     pub index: u32,
     pub header: String,
-    /// Önerilen tür. `Kullanilamaz`: n = 0, d = 1, tarih ya da 20'den fazla farklı değer.
+    /// Önerilen tür. `Kullanilamaz`: n = 0, boş hücresiz d = 1, tarih ya da 20'den fazla
+    /// farklı değer. Tek dolu değer + boş hücreler `Secenek`tir.
     /// Kimlik önerilen sütunda, kimlik olmasaydı alacağı tür.
     pub tur: Tur,
     /// Sütun kimlik olarak önerildi mi (`SheetSchema.kimlik_onerisi` ile aynı sütun).
@@ -220,9 +221,13 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             })
             && sayisal_d > 10.min(n / 2);
         let tarih_var = values.iter().any(|v| matches!(v, Value::Date(_)));
-        // Kimlik olmasaydı sütunun alacağı tür (kimlik dalından sonraki kurallar).
-        let kimliksiz_tur = if n == 0 || d == 1 {
+        // Kimlik olmasaydı sütunun alacağı tür (kimlik dalından sonraki kurallar). Tek dolu değer
+        // + boş hücreler herkeste aynı sayılmaz: seçenektir ("Eksik" ayrı seçenek olur; kapalıyken
+        // APA tablosuna girer). Uyarısı ve kodlama rolü (`SabitSutun`, `Unused`) değişmez.
+        let kimliksiz_tur = if n == 0 || (d == 1 && missing == 0) {
             Tur::Kullanilamaz
+        } else if d == 1 {
+            Tur::Secenek
         } else if sayisal_kural {
             Tur::Sayi
         } else if tarih_var || d > 20 {

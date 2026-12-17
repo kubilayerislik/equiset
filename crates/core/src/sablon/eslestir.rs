@@ -120,13 +120,14 @@ pub fn sablon_eslestir(s: &Sablon, sema: &SheetSchema) -> SablonEslesmesi {
                 }
                 sutunlar.push(sutun);
             }
-            // Şablonda yok: dosyanın önerisi. Kimlik önerilen ve kullanılamaz sütun kapalı.
+            // Şablonda yok: dosyanın önerisi. Kimlik önerilen, kullanılamaz ve tek değerli
+            // (tek dolu değer + boş hücreler) sütun kapalı; arayüzün şablonsuz varsayılanıyla aynı.
             None => sutunlar.push(EslesenSutun {
                 index: cs.index,
                 baslik: baslik.clone(),
                 durum: EslesmeDurumu::Yeni,
                 tur: cs.tur,
-                dengelensin: !cs.kimlik_adayi && cs.tur != Tur::Kullanilamaz,
+                dengelensin: !cs.kimlik_adayi && cs.tur != Tur::Kullanilamaz && cs.distinct > 1,
                 esit_dagit: false,
                 birlestirmeler: cs.rare_merge.iter().cloned().collect(),
                 ondalik_ayirici: OndalikAyirici::Otomatik,

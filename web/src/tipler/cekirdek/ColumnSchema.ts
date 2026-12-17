@@ -9,7 +9,8 @@ import type { Tur } from "./Tur";
  */
 export type ColumnSchema = { index: number, header: string, 
 /**
- * Önerilen tür. `Kullanilamaz`: n = 0, d = 1, tarih ya da 20'den fazla farklı değer.
+ * Önerilen tür. `Kullanilamaz`: n = 0, boş hücresiz d = 1, tarih ya da 20'den fazla
+ * farklı değer. Tek dolu değer + boş hücreler `Secenek`tir.
  * Kimlik önerilen sütunda, kimlik olmasaydı alacağı tür.
  */
 tur: Tur, 

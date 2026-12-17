@@ -266,8 +266,8 @@ const KILITLI = sema(
     sutun(1, "Yaş", { tur: "sayi" }),
     sutun(2, "Boş", { tur: "kullanilamaz", distinct: 0, missing: 25 }),
     sutun(3, "Şube", { tur: "kullanilamaz", distinct: 1 }),
-    // Tek dolu seçenek + boş hücreler: herkeste aynı sayılmaz, açılabilir.
-    sutun(4, "Gönüllü", { tur: "kullanilamaz", distinct: 1, missing: 5 }),
+    // Tek dolu seçenek + boş hücreler: herkeste aynı sayılmaz (önerisi seçenek), açılabilir.
+    sutun(4, "Gönüllü", { tur: "secenek", distinct: 1, missing: 5 }),
   ],
   25,
 );
@@ -279,6 +279,8 @@ test("bos_ve_sabit_sutun_kilitli", () => {
     [null, null, "bos", "sabit", null],
   );
   assert.deepEqual(d.bilgiler.map((b) => b.acik), [false, true, false, false, false]);
+  // Tek dolu + boş sütun kapalı başlar ama seçenek yazılır: APA tablosuna girer (Review Focus 3).
+  assert.deepEqual(sutunAyari(d, 4), ["secenek", false, false]);
   d = uygula(d, { tur: "bilgiAc", index: 2 }, { tur: "bilgiAc", index: 3 });
   assert.deepEqual(d.bilgiler.map((b) => b.acik), [false, true, false, false, false]);
   d = uygula(d, { tur: "tumunuAcKapa" });
@@ -288,6 +290,26 @@ test("bos_ve_sabit_sutun_kilitli", () => {
   // Kilitli sütunlar yapılandırmada kullanılamaz, kapalı.
   assert.deepEqual(sutunAyari(d, 2), ["kullanilamaz", false, false]);
   assert.deepEqual(sutunAyari(d, 3), ["kullanilamaz", false, false]);
+  assert.deepEqual(sutunAyari(d, 4), ["secenek", true, false]);
+  d = indirge(d, { tur: "bilgiKapa", index: 4 });
+  assert.deepEqual(sutunAyari(d, 4), ["secenek", false, false]);
+});
+
+test("şablonda kapalı seçenek olan tek dolu + boş sütun kapalı seçenek kalır", () => {
+  const e = eslesme({
+    sutunlar: [
+      { index: 0, baslik: "Kimlik", durum: "eslesen", ...alan("secenek", false), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      { index: 1, baslik: "Yaş", durum: "eslesen", ...alan("sayi", true), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      { index: 2, baslik: "Boş", durum: "eslesen", ...alan("kullanilamaz", false), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      { index: 3, baslik: "Şube", durum: "eslesen", ...alan("kullanilamaz", false), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      { index: 4, baslik: "Gönüllü", durum: "eslesen", ...alan("secenek", false), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+    ],
+  });
+  const d = indirge(oku(KILITLI), { tur: "sablonYuklendi", ad: "s.json", metin: "{}", eslesme: e });
+  assert.equal(d.bilgiler[4].acik, false);
+  assert.equal(kilitNedeni(d, 4), null);
+  assert.deepEqual(sutunAyari(d, 4), ["secenek", false, false]);
+  assert.equal(devamNedeni(d, 2), null);
 });
 
 test("kapali_secenek_varsayilan_birlestirme_yok", () => {
@@ -366,7 +388,7 @@ test("çok seçenek bilgi satırı: kullanılamaz önerilen sütun açıkken, bi
     sutun(1, "Meslek", { tur: "kullanilamaz", distinct: 40 }),
     sutun(2, "Şube", { tur: "kullanilamaz", distinct: 1 }),
     sutun(3, "Cinsiyet"),
-    sutun(4, "Gönüllü", { tur: "kullanilamaz", distinct: 1, missing: 5 }),
+    sutun(4, "Gönüllü", { tur: "secenek", distinct: 1, missing: 5 }),
   ]);
   let d = oku(s);
   assert.equal(cokSecenekBilgisi(d, d.bilgiler[1]), null);

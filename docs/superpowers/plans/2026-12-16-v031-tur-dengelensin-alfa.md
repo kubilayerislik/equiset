@@ -580,3 +580,20 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
   CI'da `wasm-esitlik` ve R işleri de geçmeli.
 - [ ] **Step 5: Commit.** `test(altin): v0.3.1 biçimi için bilinçli yenileme (proje sahibi onayı)`. Mesajda
   hangi sayfaların neden değiştiği yazılır.
+
+### Task 12: Üçüncü taraf lisansları (spec §12; Görev 11'den önce yapılır)
+
+**Files:**
+- Create: bildirim üreticisi ve testleri (`web/` derleme betiklerinin yanında), elle eklenen bildirimler listesi.
+- Modify: HTML derlemesi, arayüzde "Lisanslar" bağlantısı ve görünümü, CI yapıtı, `docs/surum-yayimlama.md`.
+
+- [ ] **Step 1: Başarısız testler.** Lisans dosyası olmayan paket, izinli listede olmayan lisans ve
+  kullanılmayan elle kayıt üretimi paketin adıyla durdurur; iki üretim bayt bayt aynıdır; geliştirme paketleri
+  (ör. `axe-core`, `nalgebra`) metinde yoktur; `react` ve `calamine` vardır.
+- [ ] **Step 2: Üretici.** Kapsam ve içerik spec §12'deki gibi; ağ isteği yok.
+- [ ] **Step 3: Arayüz.** "Lisanslar" bağlantısı her ekrandan açılır, klavyeyle kullanılır ve kapanınca odak
+  bağlantıya döner; kullanıcının seçimleri kaybolmaz. e2e: file:// altında açılır, içindeki metin ayrı dosyayla
+  aynıdır, ağ isteği yoktur, axe denetimi geçer.
+- [ ] **Step 4: CI ve yayım.** Dosya `equiset-yapit`'a girer; eksik bildirimde `pnpm ci:yerel` durur (bir paketin
+  bildirimi geçici olarak çıkarılıp gösterilir). Yayım listesine ekleme ve SHA-256 denetimi adımı yazılır.
+- [ ] **Step 5: HTML boyutunun artışını ölç ve rapora yaz. Commit.**

@@ -415,3 +415,31 @@ tek bir sabitte durur ki sonradan tek yerden değişsin.
 - α için üç dosyayı önceden üretme ya da sonucu worker'da tutma (§6.1). Önerim önceden üretmek; süre
   ölçümüne bağlı.
 
+
+## 12. Üçüncü taraf lisansları (proje sahibi isteği, 17 Aralık 2026)
+
+Gerekçe: MIT, BSD ve Apache-2.0 lisansları, dağıtılan kopyada telif bildirimlerinin de bulunmasını ister.
+Yayımlanan v0.3.0 HTML'inde düz metin aramasında böyle bir bildirim bulunamadı.
+
+İstenen:
+
+- Dağıtılan HTML'e giren bütün paketlerin telif bildirimleri, uygulamanın içinde bir "Lisanslar"
+  bağlantısıyla gösterilir.
+- Aynı metin Release'e ayrı bir dosya olarak eklenir.
+- Bildirimler bağımlılıklardan otomatik üretilir; CI'da eksik bildirim varsa derleme durur.
+
+Tasarım önerileri (uygulayıcıyı bağlar; proje sahibi değiştirebilir):
+
+- **Kapsam:** WASM'a derlenen crate'ler (`wasm32-unknown-unknown`, yalnızca normal bağımlılıklar; tam
+  küme `Cargo.lock`'tan), Rust standart kitaplığı ve arayüz paketine gerçekten giren npm paketleri (derleyicinin
+  modül listesinden, `package.json`'dan değil). Yalnızca geliştirmede kullanılan paketler girmez.
+- **İçerik:** paket adı, sürüm, lisans ve paketin kendi lisans dosyasının metni. Aynı metinler bir kez yazılır.
+  Seçenekli lisanslarda (ör. "MIT OR Apache-2.0") MIT varsa MIT seçilir. Lisans metinleri çevrilmez;
+  ekranın Türkçe bir başlığı ve bir açıklama cümlesi olur.
+- **Eksik bildirim:** paketin lisans dosyası yoksa ya da lisansı izinli listede değilse üretim, paketin adını
+  vererek durur. Elle eklenen bildirimler depoda paket adı, sürüm ve gerekçeyle ayrı bir listede durur;
+  kullanılmayan kayıt da hatadır.
+- **Belirlenimcilik ve ağ:** metin yalnızca yerel bağımlılık kaynaklarından, sabit sırayla üretilir; ağa
+  çıkılmaz. Uygulamadaki metin ile ayrı dosya bayt bayt aynıdır.
+- **Dosya:** `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt`; CI yapıtına girer, `docs/surum-yayimlama.md`'deki
+  Release adımlarına eklenir.

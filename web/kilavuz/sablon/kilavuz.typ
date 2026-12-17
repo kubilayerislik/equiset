@@ -123,12 +123,15 @@
     stroke: (paint: ayar.renk, thickness: ayar.cizgi.thickness, dash: ayar.cizgi.dash),
     radius: 3pt, clip: true, inset: 0pt,
     {
-      block(width: 100%, fill: ayar.zemin, inset: (x: 8pt, y: 5pt), below: 0pt,
+      block(width: 100%, fill: ayar.zemin, inset: (x: 8pt, y: 5pt), below: 0pt, {
+        set text(hyphenate: false)
         stack(dir: ltr, spacing: 5pt, box(baseline: 1.5pt, simge(tur)),
-          text(font: sans, weight: "semibold", size: 8.5pt, fill: ayar.renk, buyuk(ayar.ad))))
+          text(font: sans, weight: "semibold", size: 8.5pt, fill: ayar.renk, buyuk(ayar.ad)))
+      })
       block(width: 100%, inset: (x: 10pt, top: 7pt, bottom: 8pt), above: 0pt, {
         if baslik != none {
-          block(below: 0.7em, text(font: sans, weight: "semibold", size: 9.8pt, fill: renk.murekkep, baslik))
+          block(below: 0.7em, text(font: sans, weight: "semibold", size: 9.8pt, fill: renk.murekkep,
+            hyphenate: false, baslik))
         }
         govde
       })
@@ -146,7 +149,7 @@
       block(radius: 2pt, clip: true, stroke: 0.4pt + renk.cizgi, below: 6pt, width: 100%,
         image(yol, width: 100%))
       set par(justify: false)
-      set text(font: sans, size: 7.8pt, fill: renk.murekkep-2)
+      set text(font: sans, size: 7.8pt, fill: renk.murekkep-2, hyphenate: false)
       align(center)[
         #text(weight: "semibold", fill: renk.murekkep)[Şekil #no] — #alt
         #if degistirilmis [ #h(4pt) #box(fill: renk.uyari-zemin, radius: 2pt, inset: (x: 3pt, y: 1.5pt), outset: (y: 1pt),
@@ -165,9 +168,10 @@
   _hedef(no)
   block(above: 1.6em, below: 0.8em, sticky: true, {
     set par(justify: false)
+    set text(hyphenate: false)
     _yer-imi(3, no + " " + ad)
     place(dx: -16mm, text(font: sans, weight: "semibold", size: 12pt, fill: renk.vurgu, no))
-    text(font: sans, weight: "semibold", size: 12pt, fill: renk.murekkep, hyphenate: false, ad)
+    text(font: sans, weight: "semibold", size: 12pt, fill: renk.murekkep, ad)
   })
 }
 
@@ -177,6 +181,7 @@
 #let bolum(no, ad, ust: none) = {
   pagebreak(weak: true)
   set par(justify: false)
+  set text(hyphenate: false)
   let no-metin = if no == none { none } else { str(no) }
   [#metadata("acilis") <acilis>]
   _baslik("bolum", no-metin, ad)
@@ -197,7 +202,7 @@
     text(font: sans, weight: "semibold", size: 8.5pt, tracking: 1.6pt, fill: renk.vurgu, buyuk(etiket-metni))
     v(2mm)
   }
-  text(font: sans, weight: "bold", size: 26pt, fill: renk.murekkep, hyphenate: false, ad)
+  text(font: sans, weight: "bold", size: 26pt, fill: renk.murekkep, ad)
   v(1mm)
   _cubuk()
   v(10mm)
@@ -240,6 +245,7 @@
   page(header: none, numbering: "i",
     footer: context align(center, text(font: sans, size: 7.8pt, fill: renk.murekkep-2, counter(page).display("i"))),
     {
+      set text(hyphenate: false)
       v(10mm)
       text(font: sans, weight: "bold", size: 26pt, fill: renk.murekkep, "İçindekiler")
       v(1mm)
@@ -253,6 +259,7 @@
 // ---- Kapak ve künye ----
 
 #let kapak(surum, tarih) = page(margin: 0pt, header: none, footer: none, numbering: none, {
+  set text(hyphenate: false)
   place(top + left, rect(width: 100%, height: 4pt, fill: renk.vurgu))
   // Terazi kolunda aynı düzende iki grup: biri dolu, biri halka noktalar.
   place(top + left, block(width: 210mm, height: 297mm, {
@@ -288,7 +295,7 @@
 #let kunye(surum, tarih, depo, yontem-url) = page(header: none, footer: none, numbering: none, {
   v(1fr)
   set par(justify: false, spacing: 0.6em)
-  set text(font: sans, size: 8pt, fill: renk.murekkep-2)
+  set text(font: sans, size: 8pt, fill: renk.murekkep-2, hyphenate: false)
   let satir(ad, deger) = grid(columns: (32mm, 1fr), column-gutter: 3mm,
     text(weight: "medium", fill: renk.murekkep, ad), deger)
   text(weight: "semibold", size: 9pt, fill: renk.murekkep, "Equiset kullanım kılavuzu")
@@ -306,6 +313,7 @@
 // bölümlerini gerçek sayfa numaralarıyla veren küçük içindekiler.
 #let kisim(no, ad, tanitim) = page(header: none, footer: none, {
   set par(justify: false)
+  set text(hyphenate: false)
   _baslik("kisim", no, ad)
   _yer-imi(1, "Kısım " + no + ". " + ad)
   place(top + right, dx: 22mm, dy: -26mm, rect(width: 74mm, height: 297mm, fill: renk.yuzey))
@@ -319,7 +327,7 @@
   v(-4mm)
   text(font: sans, weight: "semibold", size: 9pt, tracking: 2pt, fill: renk.murekkep-2, buyuk("Kısım"))
   v(1mm)
-  text(font: sans, weight: "bold", size: 30pt, fill: renk.murekkep, hyphenate: false, ad)
+  text(font: sans, weight: "bold", size: 30pt, fill: renk.murekkep, ad)
   v(1mm)
   _cubuk()
   if tanitim != none {
@@ -348,12 +356,13 @@
 
 #let sss-grup(ad) = block(above: 1.4em, below: 0.6em, sticky: true,
   stack(dir: ltr, spacing: 6pt, box(width: 3pt, height: 10pt, fill: renk.vurgu, radius: 1pt),
-    text(font: sans, weight: "semibold", size: 8.5pt, tracking: 1.2pt, fill: renk.murekkep-2, buyuk(ad))))
+    text(font: sans, weight: "semibold", size: 8.5pt, tracking: 1.2pt, fill: renk.murekkep-2,
+      hyphenate: false, buyuk(ad))))
 
 #let soru(s, cevap) = block(above: 0.9em, below: 0.9em, breakable: false, {
   grid(columns: (7mm, 1fr),
     text(font: sans, weight: "bold", size: 10pt, fill: renk.vurgu, "S"),
-    text(font: sans, weight: "semibold", size: 9.8pt, fill: renk.murekkep, s))
+    text(font: sans, weight: "semibold", size: 9.8pt, fill: renk.murekkep, hyphenate: false, s))
   v(0.3em)
   grid(columns: (7mm, 1fr), [], cevap)
 })
@@ -362,7 +371,7 @@
 // dizgide büyütülür (Markdown'daki metin değişmez).
 #let sozluk(terimler) = {
   let terim((t, d)) = block(above: 0.7em, below: 0.7em, breakable: false, {
-    text(font: sans, weight: "semibold", size: 9.4pt, fill: renk.murekkep, t)
+    text(font: sans, weight: "semibold", size: 9.4pt, fill: renk.murekkep, hyphenate: false, t)
     linebreak()
     text(size: 10pt, if type(d) == str { ilk-buyuk(d) } else { d })
   })
@@ -378,6 +387,9 @@
 
 #let kilavuz(govde) = {
   set document(title: "Equiset kullanım kılavuzu", author: "Equiset", date: datetime(year: 2026, month: 12, day: 16))
+  // Heceleme kuralı öğe türüne göre: gövde paragrafı ve madde metninde açık (buradaki varsayılan);
+  // başlık, kısım tanıtımı, şekil alt yazısı, kutu başlığı, içindekiler, üst/alt bilgi, kapak, künye,
+  // SSS soru ve grup adları ile sözlük terimlerinde ilgili işlev kapatır (sablon.test.ts denetler).
   set text(font: serif, size: 10.8pt, lang: "tr", fill: renk.murekkep, hyphenate: true)
   set par(justify: true, leading: 0.62em, spacing: 0.95em)
   set list(marker: text(fill: renk.vurgu, "•"), indent: 2pt, body-indent: 6pt)
@@ -396,7 +408,7 @@
       if secilen != none and not acilis {
         let d = secilen.value
         let ad = if d.no == none { d.ad } else { d.no + "  " + d.ad }
-        set text(font: sans, size: 7.8pt, fill: renk.murekkep-2)
+        set text(font: sans, size: 7.8pt, fill: renk.murekkep-2, hyphenate: false)
         grid(columns: (1fr, auto), ad, text(weight: "semibold", fill: renk.murekkep, str(counter(page).get().first())))
         v(-6pt)
         line(length: 100%, stroke: 0.4pt + renk.cizgi-koyu)

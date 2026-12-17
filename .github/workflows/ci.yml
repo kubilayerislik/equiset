@@ -39,6 +39,21 @@ jobs:
           tar -xzf "$arsiv" -C "$RUNNER_TEMP/binaryen" --strip-components=1
           echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"
 
+      # Kullanım kılavuzu şablon testleri (pnpm test:unit) Typst 0.15.1 gerektirir.
+      - name: Typst
+        run: |
+          set -euo pipefail
+          arsiv="typst-x86_64-unknown-linux-musl.tar.xz"
+          url="https://github.com/typst/typst/releases/download/${TYPST_VERSION}/${arsiv}"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o "$arsiv" "$url"
+          # Bütünlük: açmadan önce tools.env'deki TYPST_SHA256 ile karşılaştır.
+          echo "${TYPST_SHA256}  ${arsiv}" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/typst"
+          tar -xJf "$arsiv" -C "$RUNNER_TEMP/typst" --strip-components=1
+          "$RUNNER_TEMP/typst/typst" --version
+          echo "$RUNNER_TEMP/typst" >> "$GITHUB_PATH"
+
       # Node 26'da Corepack yoktur; pnpm sürümü package.json'daki packageManager alanından gelir.
       - uses: pnpm/action-setup@v6
 

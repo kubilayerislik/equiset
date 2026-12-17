@@ -127,6 +127,8 @@ function main(): number {
   const ikinci = sha256(ikinciYol);
   rmSync(ikinciYol);
   if (birinci !== ikinci) {
+    // Belirlenimci olmayan bir PDF yayın yolunda kalmasın.
+    rmSync(pdfYolu);
     console.error(`iki derleme farklı PDF verdi (belirlenimci değil): ${birinci} / ${ikinci}`);
     return 1;
   }

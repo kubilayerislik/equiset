@@ -38,10 +38,16 @@ export function typstSurumu(): string {
   return calistir(['--version']).stdout.trim();
 }
 
-/** Sürüm `typst 0.15.1` ile başlamıyorsa durur. */
+/** `typst --version` çıktısı tam olarak 0.15.1 mi? (0.15.10 ya da 0.15.1-rc1 değil.) */
+export function surumUygun(cikti: string): boolean {
+  const kacisli = TYPST_SURUMU.replace(/\./g, '\\.');
+  return new RegExp(`^typst ${kacisli}(\\s|$)`).test(cikti);
+}
+
+/** Sürüm tam olarak 0.15.1 değilse durur. */
 export function typstSurumunuDenetle(): void {
   const surum = typstSurumu();
-  if (!surum.startsWith(`typst ${TYPST_SURUMU}`)) {
+  if (!surumUygun(surum)) {
     throw new Error(`typst ${TYPST_SURUMU} gerekli, bulunan: ${surum}. Kurulum: ${KURULUM}`);
   }
 }
@@ -51,14 +57,19 @@ export function typstSurumunuDenetle(): void {
  * docs/kullanim-kilavuzu/yazitipleri ile PDF'e derler. Hata olursa Typst iletisiyle durur.
  */
 export function typstDerle(giris: string, cikis: string): void {
-  calistir([
-    'compile',
-    '--root',
-    DEPO_KOKU,
-    '--ignore-system-fonts',
-    '--font-path',
-    YAZITIPLERI,
-    giris,
-    cikis,
-  ]);
+  calistir(['compile', ...ortakArgumanlar(), giris, cikis]);
+}
+
+/**
+ * `giris` belgesinde `etiket`li metadata'ların değerlerini JSON olarak döndürür (aynı kök ve yazı tipi
+ * ayarlarıyla). 0.15'te `typst query` eskidiği için `typst eval … --in` kullanılır.
+ */
+export function typstSorgula(giris: string, etiket: string): unknown[] {
+  const ifade = `query(${etiket}).map(it => it.value)`;
+  const { stdout } = calistir(['eval', ...ortakArgumanlar(), '--in', giris, ifade]);
+  return JSON.parse(stdout) as unknown[];
+}
+
+function ortakArgumanlar(): string[] {
+  return ['--root', DEPO_KOKU, '--ignore-system-fonts', '--font-path', YAZITIPLERI];
 }

@@ -629,9 +629,15 @@ Proje sahibinin düzeltme listesi (17 Aralık 2026):
 - [ ] **Kontrol listesi kutusu.** 13.–14. sayfalarda arka arkaya iki ÖNEMLİ kutusu duruyor. Kontrol listesi
   ayrı bir kutu türü olur: başlığı "KONTROL LİSTESİ", maddeleri işaretlenebilir kutucuklu (☐); yazdırınca da
   işaretlenebilir. Maddelerin metni değişmez. Test: kutu türü, başlık ve her maddede bir kutucuk.
-- [ ] **6.4'te işaret sırası.** Metinde ⑤, ④'ten önce geliyor. Görseldeki ve metindeki 4 ile 5'in yeri
-  değiştirilir; metinde işaretler ilk geçişlerinde artan sırada olur. 6.4'teki ①②③ sırası da denetlenir (bugün ③,
-  ②'den önce geçiyor) ve sonucu bildirilir.
+- [ ] **İşaret sırası (kural, proje sahibi).** Her görselin işaretleri metinde ilk geçtikleri sırayla artar (①, ②,
+  ③…). Bugün uymayan iki görsel var; işaretlerin numarası görselde ve metinde birlikte değişir, cümlelerin sırası
+  ve metni değişmez:
+  - 6.4, `sonuc-grafik`: bugün ①③②⑤④ → 2 ile 3'ün ve 4 ile 5'in yeri değişir.
+  - 3. bölüm, `dosya-yuklendi`: bugün ①③②④ → 2 ile 3'ün yeri değişir.
+  Test bütün görselleri denetler: görseldeki işaret kümesi (üreticinin listesi) ile görselin açıklamasında ilk
+  geçen işaretlerin sırası 1, 2, 3… olmalı; eksik, fazla ya da sırasız işaret görselin adıyla hata verir.
+  `varyant-tur-sonra`'nın (4.2) işareti görselden önceki cümlede geçer; test bu durumu da tanır. Test önce
+  bugünkü kılavuzda iki görselle düşer.
 - [ ] **SSS başlığı.** "Sık sorulan sorular / ve sorun giderme" biçiminde dengeli kırılır ("…ve sorun / giderme"
   değil). İçindekiler, kısım sayfası ve üst bilgi tek satır kalır.
 - [ ] **Listeden sonraki paragraf.** Listeden sonra gelen paragrafın üstünde paragraf aralığı olur (4. bölüm,

@@ -81,7 +81,7 @@ Karar 1 ölçütü ve sayısal işlevler R ile çapraz denetlenir; beklenen değ
 
 `.github/workflows/ci.yml` her push ve pull request'te `ubuntu-24.04` üzerinde tek işte araçları `tools.env`, `.nvmrc`, `rust-toolchain.toml` ve `packageManager` sürümleriyle kurar, ardından `pnpm ci:yerel` çalıştırır; yerel ve CI adımları böylece ayrışmaz. e2e üç tarayıcıda tek koşucuda sırayla çalışır.
 
-Yapıtlar 14 gün saklanır: `equiset-yapit` (`equiset-v*.html` ve `.html.sha256`) ve başarısızlıkta `test-results` (Playwright izleri).
+Yapıtlar 14 gün saklanır: `equiset-yapit` (`equiset-v*.html`, `.html.sha256` ve `equiset-v*-ucuncu-taraf-lisanslari.txt`) ve başarısızlıkta `test-results` (Playwright izleri).
 
 ## Lisans
 
@@ -90,3 +90,4 @@ Yapıtlar 14 gün saklanır: `equiset-yapit` (`equiset-v*.html` ve `.html.sha256
 - Kod: MIT ([LICENSE](LICENSE))
 - Belgeler ve kullanım kılavuzu (`docs/`): CC BY 4.0 ([docs/LICENSE](docs/LICENSE))
 - İstisna: `docs/kullanim-kilavuzu/yazitipleri/` altındaki Inter yazı tipi dosyaları SIL Open Font License 1.1 altında kalır ([OFL.txt](docs/kullanim-kilavuzu/yazitipleri/OFL.txt))
+- HTML'e giren üçüncü taraf yazılımların bildirimleri derlemede üretilir (`web/lisanslar/`): uygulamadaki "Lisanslar" penceresinde ve `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt` dosyasında aynı metin vardır

@@ -5,20 +5,29 @@ v0.2.0 ve v0.3.0 yayımlanırken izlenen sıra. Her yeni sürümde maddeler sır
 ## Yayımlamadan önce
 
 - [ ] Sürüm dalının PR'ında CI yeşil (`ci.yml`: `pnpm ci:yerel`, üç tarayıcıda e2e).
-- [ ] Yapıtla elle denetim: PR'ın son push koşusunun CI yapıtı (`equiset-yapit`) indirilir; `equiset-v<sürüm>.html` dosyasının SHA-256'sı ve koşunun bağlantısı kayda yazılır. Elle denetim bu dosyanın kendisiyle Safari, Chrome ve Edge'de yapılır (v0.3.0 için `docs/faz2-kapi.md`, "v0.3.0 yayın öncesi elle denetim").
+- [ ] Yapıtla elle denetim: PR'ın son push koşusunun CI yapıtı (`equiset-yapit`) indirilir; `equiset-v<sürüm>.html` ve `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt` dosyalarının SHA-256'ları ve koşunun bağlantısı kayda yazılır. Elle denetim bu HTML dosyasının kendisiyle Safari, Chrome ve Edge'de yapılır (v0.3.0 için `docs/faz2-kapi.md`, "v0.3.0 yayın öncesi elle denetim").
+
+### Derleme üçüncü taraf bildiriminde durursa
+
+Derleme, lisansı eksik ya da izinli listede olmayan paketi adıyla yazar ve durur. Bağımlılık ya da Rust sürümü değişince de durabilir:
+
+- `kullanılmayan elle kayıt`: `web/lisanslar/elle.ts` içindeki kaydın gerekçesi yeni sürümde yeniden denetlenir; hâlâ gerekiyorsa sürümü güncellenir, gerekmiyorsa kayıt silinir.
+- `Rust standart kitaplığı: araç zinciri …`: `web/lisanslar/bilesenler.ts` içindeki `STD` listesi, üstünde yazan komutla yeniden çıkarılır.
+- `izinli listede değil`: lisansın MIT ile uyumu incelenmeden listeye eklenmez.
 
 ## Birleştirme ve etiket
 
 - [ ] PR `main`'e birleştirme commit'iyle birleştirilir.
 - [ ] Birleştirme commit'ine açıklamalı etiket konur: `git tag -a v<sürüm> -m "Equiset v<sürüm> — <kısa özet>"`, ardından `git push origin v<sürüm>`.
 - [ ] Etiketin R doğrulaması (`dogrulama.yml`, `v*` etiketlerinde koşar) ve CI'ı yeşil.
-- [ ] Etiketin CI yapıtındaki `equiset-v<sürüm>.html` dosyasının SHA-256'sı, elle denetlenen dosyanınkiyle aynı.
+- [ ] Etiketin CI yapıtındaki `equiset-v<sürüm>.html` ve `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt` dosyalarının SHA-256'ları, elle denetlenen yapıttakilerle aynı.
 
 ## Release
 
-- [ ] Taslak Release açılır: etiket `v<sürüm>`, elle denetlenen `equiset-v<sürüm>.html` (ve yapıttaki `.html.sha256`), sürüm notu.
+- [ ] Taslak Release açılır: etiket `v<sürüm>`, elle denetlenen `equiset-v<sürüm>.html` (ve yapıttaki `.html.sha256`), aynı yapıttaki `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt`, sürüm notu.
 - [ ] Release yayımlanır.
 - [ ] Yayımlanan `equiset-v<sürüm>.html` Release'ten yeniden indirilir (`gh release download v<sürüm> -p 'equiset-v<sürüm>.html' -D <geçici klasör>`); SHA-256'sı denetlenen dosyanınkiyle aynı. Sonuç kayda yazılır.
+- [ ] Üçüncü taraf lisans dosyası da Release'ten yeniden indirilir (`gh release download v<sürüm> -p 'equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt' -D <geçici klasör>`); `shasum -a 256` çıktısı kayıttaki SHA-256 ile aynı. Uygulamadaki "Lisanslar" penceresi aynı metni gösterir; bunu CI denetler (`web/e2e/lisanslar.spec.ts`).
 - [ ] Kullanım kılavuzu yeni sürümün dosyasından yeniden üretildi; metinler.json'daki SHA, Release'teki SHA ile aynı.
   - Görseller ve `metinler.json`: `EQUISET_HTML=<yeniden indirilen dosya> pnpm kilavuz:gorseller`; kılavuzun ilk iki satırı, `web/kilavuz/html.ts` içindeki `YAYIMLANAN_SHA256` ve `KILAVUZ_SURUMU`, `web/kilavuz/kilavuz.test.ts` içindeki `SHA` yeni sürüme göre güncellenir; kılavuzun metni yeni sürümün ekranlarına göre gözden geçirilir; `pnpm test:unit` yeşil.
   - Dizginin sürüme bağlı değerleri de güncellenir:

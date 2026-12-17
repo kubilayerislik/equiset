@@ -3,7 +3,7 @@ Bu kılavuz Equiset v0.3.0 (`equiset-v0.3.0.html`) içindir.
 
 # Equiset kullanım kılavuzu
 
-Bu kılavuz Equiset'i adım adım anlatır. Her adımda ekranın bir görüntüsü var. Görüntülerdeki mavi numaralar (① ② ③ …) metinde aynı numarayla anılır. Ekrandaki düğme ve başlık adları **kalın**, ekranda çıkan iletiler *tırnak içinde eğik* yazılmıştır.
+Bu kılavuz Equiset'i adım adım anlatır. Her adımda ekranın bir görüntüsü var. Görüntülerdeki mavi numaralar (① ② ③ …) metinde aynı numarayla anılır. Ekrandaki düğme ve başlık adları çerçeve içinde (örneğin [[Devam]]), ekranda çıkan iletiler *tırnak içinde eğik* yazılmıştır.
 
 Yöntemin ayrıntıları (nasıl hesaplandığı, neden böyle yapıldığı) bu kılavuzda yok. Onlar için yöntem kılavuzuna bakın: [docs/kilavuz.md](kilavuz.md). Bu PDF'i tek başına okuyorsanız yöntem kılavuzu Equiset'in kaynak deposunda, `docs/kilavuz.md` dosyasındadır. Bu kılavuzu izlemek için yöntem kılavuzunu okumanız gerekmez.
 

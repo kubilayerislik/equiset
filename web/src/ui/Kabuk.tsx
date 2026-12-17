@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Adim } from '../model/durum';
 import { AdimGostergesi } from './AdimGostergesi';
+import { Lisanslar } from './Lisanslar';
 import { TemaDugmesi } from './TemaDugmesi';
 
 type Gecis = 'ileri' | 'geri' | null;
@@ -15,7 +16,7 @@ function hareketAzaltildi(): boolean {
 
 /**
  * Uygulama kabuğu (tasarım §5.0): üst çubuk (sol "Equiset", sağda adım göstergesi ve tema
- * düğmesi), en çok 1.120 px içerik. Adım değişince yönlü kayma + solma (≈200 ms; hareketi
+ * düğmesi), en çok 1.120 px içerik, altta "Lisanslar" bağlantısı (§12). Adım değişince yönlü kayma + solma (≈200 ms; hareketi
  * azalt açıksa yok), sayfa başa kayar ve odak ekranın `h1`'ine taşınır. Aynı adımda yeniden
  * çizimde efekt, kaydırma ya da odak değişikliği olmaz.
  */
@@ -61,6 +62,9 @@ export function Kabuk({ adim, ust, children }: { adim: Adim; ust?: ReactNode; ch
       >
         {children}
       </main>
+      <footer className="mt-10 flex justify-center">
+        <Lisanslar />
+      </footer>
     </div>
   );
 }

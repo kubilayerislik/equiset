@@ -4,6 +4,10 @@ import tailwindcss from '@tailwindcss/vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { bilesenleriTopla } from './lisanslar/bilesenler.ts';
+import { bildirimUret } from './lisanslar/bildirim.ts';
+import { lisansEklentileri } from './lisanslar/eklenti.ts';
+import { ELLE } from './lisanslar/elle.ts';
 
 // Sürüm tek kaynaktan: crates/core/Cargo.toml [package] version.
 function cekirdekSurumu(): string {
@@ -15,15 +19,25 @@ function cekirdekSurumu(): string {
   return eslesme[1];
 }
 
+const kok = fileURLToPath(new URL('..', import.meta.url));
+const surum = cekirdekSurumu();
+// Üçüncü taraf bildirimleri: eksik ya da izinsiz lisans derlemeyi durdurur.
+const lisanslar = lisansEklentileri(surum, (moduller) => {
+  const { metin, gruplar, bilesenSayisi } = bildirimUret(bilesenleriTopla(kok, moduller), ELLE, surum);
+  console.log(`\nüçüncü taraf lisansları: ${bilesenSayisi} bileşen, ${gruplar.length} lisans metni, ${Buffer.byteLength(metin)} bayt`);
+  return metin;
+});
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), viteSingleFile()],
+  plugins: [react(), tailwindcss(), lisanslar.ana, viteSingleFile()],
   // Dosya adımındaki örnek dosya (testdata/equiset-ornek.xlsx) `?inline` ile data: adresi olarak gömülür.
   assetsInclude: ['**/*.xlsx'],
   define: {
-    __EQUISET_SURUM__: JSON.stringify(cekirdekSurumu()),
+    __EQUISET_SURUM__: JSON.stringify(surum),
   },
   worker: {
     format: 'iife',
+    plugins: () => [lisanslar.isci],
   },
   build: {
     target: 'es2022',

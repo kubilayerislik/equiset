@@ -380,7 +380,9 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
         sablon,
         kalan: null,
         calisma: { tur: "yok" },
-        sonAlfa: e.eslesme?.alfa ?? VARSAYILAN_ALFA,
+        // Aynı dosyanın sayfası ya da başlık satırı değişince korunur; yeni dosyada Dosya ekranı
+        // önce sıfırlar (`sifirla`).
+        sonAlfa: e.eslesme?.alfa ?? d.sonAlfa,
         sonuc: null,
         tekrarUyarisi: false,
       };

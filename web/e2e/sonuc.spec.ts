@@ -204,6 +204,16 @@ test('α 0,05 değilse indirme düğmesinin yanında yazılı; başka α indiril
   const onay = page.getByTestId('yeni-dosya-onayi');
   await expect(onay).toContainText("α = 0,001 ile yazılan Excel'i indirmediniz. Yine de yeni dosyaya geçilsin mi?");
 
+  // Soru açıkken dosya indirilince soru kapanır.
+  const ikinciIndirme = page.waitForEvent('download');
+  await indirDugmesi.click();
+  await ikinciIndirme;
+  await expect(onay).toHaveCount(0);
+  // İndirilmemiş 0,01'de soru yeniden açılır.
+  await alfa('0,01').click();
+  await yeni.click();
+  await expect(onay).toContainText('α = 0,01 ile yazılan');
+
   // İndirilmiş α'ya dönünce açık soru ve not kalkar; yeni dosyaya sorulmadan geçilir.
   await alfa('0,05').click();
   await expect(onay).toHaveCount(0);
@@ -533,6 +543,92 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
   expect(darNegatif.length, JSON.stringify(dar.isaretler)).toBeGreaterThan(0);
   for (const i of darPozitif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(dar.sifir.orta - 1);
   for (const i of darNegatif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(dar.sifir.orta + 1);
+});
+
+test('α: aynı dosyanın başlık satırı değişince korunur; yeni dosyada (seçme, bırakma, "Yeni dosyayla başla") 0,05\'e döner', async ({ page }) => {
+  const alfa01 = page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: '0,01', exact: true });
+  const kart = page.getByTestId('dosya-karti');
+  const gec = () => page.getByTestId('yeni-dosya-onayi').getByRole('button', { name: 'Yeni dosyaya geç' }).click();
+  /** Dosya'dan Gruplar'a geçip kaydedilen şablonun α'sı. */
+  const gruplarAlfasi = async () => {
+    await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-2$/);
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-3$/);
+    await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+    const indirme = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Ayarları şablon olarak kaydet' }).click();
+    return (JSON.parse(readFileSync(await (await indirme).path(), 'utf8')) as { alfa: string }).alfa;
+  };
+  const yollar: Record<string, { beklenen: string; degistir: () => Promise<void> }> = {
+    'başlık satırı': {
+      beklenen: '0.01',
+      degistir: async () => {
+        await kart.getByRole('button', { name: 'Başlık satırı değiştir' }).click();
+        const alan = kart.getByTestId('baslik-satiri');
+        await alan.fill('2');
+        // Enter değil, alandan çıkma: Enter'ın aynı basışı açılan sorunun odaklı "Vazgeç"ini de tetikliyor.
+        await alan.blur();
+        await gec();
+        await expect(kart).toContainText('Başlık satırı: 2');
+      },
+    },
+    seçme: {
+      beklenen: '0.05',
+      degistir: async () => {
+        await kart.getByRole('button', { name: 'Başka dosya' }).click();
+        const secici = page.waitForEvent('filechooser');
+        await gec();
+        await (await secici).setFiles(kucukFarkDosyasi('ikinci.xlsx'));
+        await expect(kart).toContainText('ikinci.xlsx');
+      },
+    },
+    bırakma: {
+      beklenen: '0.05',
+      degistir: async () => {
+        const b64 = kucukFarkDosyasi().buffer.toString('base64');
+        const veri = await page.evaluateHandle((b) => {
+          const dt = new DataTransfer();
+          dt.items.add(new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], 'birakilan.xlsx'));
+          return dt;
+        }, b64);
+        await kart.dispatchEvent('drop', { dataTransfer: veri });
+        await gec();
+        await expect(kart).toContainText('birakilan.xlsx');
+      },
+    },
+    'Yeni dosyayla başla': {
+      beklenen: '0.05',
+      degistir: async () => {
+        for (const n of [2, 3, 5]) {
+          await page.goForward();
+          await expect(page).toHaveURL(new RegExp(`#adim-${n}$`));
+        }
+        await page.getByRole('button', { name: 'Yeni dosyayla başla' }).click();
+        await gec();
+        await expect(page).toHaveURL(/#adim-1$/);
+        await page.getByTestId('dosya-girdi').setInputFiles(kucukFarkDosyasi('ucuncu.xlsx'));
+        await expect(kart).toContainText('ucuncu.xlsx');
+      },
+    },
+  };
+  for (const [ad, { beklenen, degistir }] of Object.entries(yollar)) {
+    await test.step(ad, async () => {
+      await page.goto('about:blank');
+      await gruplaraGec(page, kucukFarkDosyasi(), false);
+      await normalVeSabitTohum(page);
+      await olustur(page);
+      await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+      await alfa01.click();
+      for (const n of [3, 2, 1]) {
+        await page.goBack();
+        await expect(page).toHaveURL(new RegExp(`#adim-${n}$`));
+      }
+      await degistir();
+      expect(await gruplarAlfasi()).toBe(beklenen);
+    });
+  }
 });
 
 test('Dosya ekranında indirilmemiş sonuç varken başka dosyaya geçmek onay ister', async ({ page }) => {

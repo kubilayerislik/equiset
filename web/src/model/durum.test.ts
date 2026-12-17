@@ -570,12 +570,24 @@ test("sonAlfa: yeniden atama son seçilen α ile başlar; dosyası indirilmemiş
   assert.equal(indirilmemisSonucVar(y), true);
 });
 
-test("sonAlfa: şablon kaldırılınca, şablonsuz yeni dosyada ve sıfırlamada 0,05", () => {
+test("sonAlfa: şablon kaldırılınca, sıfırlamada ve yeni dosyada 0,05", () => {
   const s = indirge(bitti(sablonla(eslesme({ alfa: "0.001" }))), { tur: "alfaSec", alfa: "0.01" });
   assert.equal(indirge(s, { tur: "sablonKaldir" }).sonAlfa, "0.05");
   assert.equal(indirge(s, { tur: "sifirla", tohum: "2" }).sonAlfa, "0.05");
+  // Yeni dosya, Dosya ekranının eylem sırasıyla: önce sıfırlanır, sonra okunur.
   const sablonsuz = indirge(bitti(oku()), { tur: "alfaSec", alfa: "0.01" });
-  assert.equal(oku(TEMEL, "b".repeat(64), sablonsuz).sonAlfa, "0.05");
+  const sifir = uygula(sablonsuz, { tur: "sifirla", tohum: "2" }, { tur: "dosyaOkunuyor" });
+  assert.equal(oku(TEMEL, "b".repeat(64), sifir).sonAlfa, "0.05");
+});
+
+test("sonAlfa: aynı dosyanın başlık satırı ya da sayfası değişince korunur (pₐ ve tohum gibi)", () => {
+  const s = uygula(bitti(oku()), { tur: "alfaSec", alfa: "0.01" }, { tur: "hassasiyet", p_a: "0.001" });
+  for (const degisiklik of [{ baslikSatiri: 2 }, { sayfa: "Sayfa2" }]) {
+    const y = uygula(s, { tur: "dosyaOkunuyor" }, { tur: "dosyaOkundu", dosya: { ...s.dosya!, ...degisiklik } });
+    assert.equal(y.sonuc, null);
+    assert.deepEqual([y.sonAlfa, y.gelismis], ["0.01", s.gelismis]);
+    assert.equal(bitti(y).sonuc?.alfa, "0.01");
+  }
 });
 
 test("yeniDosyaSorusu: hiç indirilmediyse genel soru; başka α'nın dosyası indirildiyse seçili α'yı anar", () => {

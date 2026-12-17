@@ -1,7 +1,7 @@
 // Bildirim üreticisinin kuralları (tasarım §12), uydurma paketlerle.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { betikDizesi, bildirimUret, lisansSecenekleri, type Bilesen, type ElleKayit } from './bildirim.ts';
+import { betikDizesi, bildirimUret, lisansSec, type Bilesen, type ElleKayit } from './bildirim.ts';
 
 const MIT_GOVDE = `Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software, to deal in the Software without restriction.
@@ -58,21 +58,23 @@ test('bütün sorunlar tek iletide yazılır', () => {
   );
 });
 
-test('lisans ifadeleri çözülür', () => {
-  assert.deepEqual(lisansSecenekleri('MIT'), [['MIT']]);
-  assert.deepEqual(lisansSecenekleri('Apache-2.0 / MIT'), [['Apache-2.0'], ['MIT']]);
-  assert.deepEqual(lisansSecenekleri('MIT/Apache-2.0'), [['MIT'], ['Apache-2.0']]);
-  assert.deepEqual(lisansSecenekleri('(Apache-2.0 OR MIT) AND BSD-3-Clause'), [
-    ['Apache-2.0', 'BSD-3-Clause'],
-    ['MIT', 'BSD-3-Clause'],
-  ]);
-  // AND, OR'dan önce bağlanır.
-  assert.deepEqual(lisansSecenekleri('MIT OR Zlib AND ISC'), [['MIT'], ['Zlib', 'ISC']]);
-  assert.deepEqual(lisansSecenekleri('Apache-2.0 WITH LLVM-exception AND (Apache-2.0 OR MIT)'), [
-    ['Apache-2.0', 'LLVM-exception'],
-    ['Apache-2.0', 'LLVM-exception', 'MIT'],
-  ]);
-  for (const bozuk of ['', 'MIT OR', '(MIT', 'MIT)', 'MIT Zlib', 'AND MIT']) assert.throws(() => lisansSecenekleri(bozuk), /çözülemedi/);
+test('lisans ifadesinden uyulacak lisanslar seçilir', () => {
+  const ornekler: [string, string[]][] = [
+    ['Zlib', ['Zlib']],
+    ['Apache-2.0 / MIT', ['MIT']],
+    ['MIT/Apache-2.0', ['MIT']],
+    ['Unlicense OR MIT', ['MIT']],
+    ['CC0-1.0 OR MIT-0 OR Apache-2.0', ['MIT-0']],
+    ['(Apache-2.0 OR MIT) AND BSD-3-Clause', ['MIT', 'BSD-3-Clause']],
+    // AND, OR'dan önce bağlanır; izinli olmayan seçenek atlanır.
+    ['Apache-2.0 OR MIT AND ISC', ['Apache-2.0']],
+    ['Zlib AND MIT OR Apache-2.0', ['Zlib', 'MIT']],
+    // Her OR kendi içinde seçilir: ayraçtaki MIT de yazılır.
+    ['Apache-2.0 WITH LLVM-exception AND (Apache-2.0 OR MIT)', ['Apache-2.0', 'LLVM-exception', 'MIT']],
+  ];
+  for (const [ifade, beklenen] of ornekler) assert.deepEqual(lisansSec(ifade), beklenen, ifade);
+  for (const ifade of ['GPL-3.0-only', 'MIT AND ISC', 'Apache-2.0 WITH Bilinmeyen-exception']) assert.throws(() => lisansSec(ifade), /izinli listede değil/);
+  for (const bozuk of ['', 'MIT OR', '(MIT', 'MIT)', 'MIT Zlib', 'AND MIT']) assert.throws(() => lisansSec(bozuk), /çözülemedi/);
 });
 
 test('seçenekli lisansta MIT seçilir; birlikte istenen lisansların ikisi de yazılır', () => {

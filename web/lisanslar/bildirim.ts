@@ -66,9 +66,11 @@ function metniTanir(lisans: string, metin: string): boolean {
   return t.var.every((p) => duz.includes(p)) && !(t.yok && duz.includes(t.yok));
 }
 
-/** SPDX ifadesinin seçenekleri; her seçenek birlikte uyulacak lisansların listesidir. `/` eski biçimde OR'dur. */
-export function lisansSecenekleri(ifade: string): string[][] {
-  const parcalar = ifade.match(/[()/]|[^\s()/]+/g) ?? [];
+const ifadeParcalari = (ifade: string): string[] => ifade.match(/[()/]|[^\s()/]+/g) ?? [];
+
+/** SPDX ifadesine göre birlikte uyulacak lisanslar. Seçim her OR'da ayrı yapılır; `/` eski biçimde OR'dur. */
+export function lisansSec(ifade: string): string[] {
+  const parcalar = ifadeParcalari(ifade);
   let i = 0;
   const bozuk = () => new Error(`lisans ifadesi çözülemedi: "${ifade}"`);
   const ad = () => {
@@ -76,7 +78,8 @@ export function lisansSecenekleri(ifade: string): string[][] {
     if (p === undefined || /^(?:AND|OR|WITH|[()/])$/.test(p)) throw bozuk();
     return p;
   };
-  const tekil = (): string[][] => {
+  // Her kural uyulacak lisansları ya da (izinli seçenek yoksa) `null` verir.
+  const tekil = (): string[] | null => {
     if (parcalar[i] === '(') {
       i += 1;
       const ic = veya();
@@ -88,36 +91,32 @@ export function lisansSecenekleri(ifade: string): string[][] {
       i += 1;
       lisans.push(ad());
     }
-    return [lisans];
+    return lisans.every((l) => IZINLI.includes(l)) ? lisans : null;
   };
-  const ve = (): string[][] => {
-    let sol = tekil();
+  const ve = (): string[] | null => {
+    let hepsi = tekil();
     while (parcalar[i] === 'AND') {
       i += 1;
       const sag = tekil();
-      sol = sol.flatMap((a) => sag.map((b) => [...new Set([...a, ...b])]));
-    }
-    return sol;
-  };
-  const veya = (): string[][] => {
-    const hepsi = ve();
-    while (parcalar[i] === 'OR' || parcalar[i] === '/') {
-      i += 1;
-      hepsi.push(...ve());
+      hepsi = hepsi && sag && [...new Set([...hepsi, ...sag])];
     }
     return hepsi;
   };
+  /** Seçeneklerden, en geride kalan lisansı tercih sırasında en önde olanı. */
+  const veya = (): string[] | null => {
+    const sira = (s: string[]) => Math.max(...s.map((l) => IZINLI.indexOf(l)));
+    let secilen = ve();
+    while (parcalar[i] === 'OR' || parcalar[i] === '/') {
+      i += 1;
+      const oteki = ve();
+      if (oteki && (!secilen || sira(oteki) < sira(secilen))) secilen = oteki;
+    }
+    return secilen;
+  };
   const sonuc = veya();
   if (i !== parcalar.length) throw bozuk();
+  if (!sonuc) throw new Error(`lisansı izinli listede değil: ${ifade}`);
   return sonuc;
-}
-
-/** Bütün lisansları izinli olan seçeneklerden, en geride kalan lisansı en önde olanı. */
-function lisansSec(beyan: string, secenekler: string[][]): string[] {
-  const sira = (s: string[]) => Math.max(...s.map((l) => IZINLI.indexOf(l)));
-  const uygun = secenekler.filter((s) => s.every((l) => IZINLI.includes(l)));
-  if (uygun.length === 0) throw new Error(`lisansı izinli listede değil: ${beyan}`);
-  return uygun.reduce((a, b) => (sira(b) < sira(a) ? b : a));
 }
 
 const TELIF_SATIRI = /^\s*(?:copyright\b|©|\(c\)\s)(?!\s+and\s+permission\b).*[^,;]$/i;
@@ -192,8 +191,7 @@ export function bildirimUret(
 
   const bilesenEkle = (b: Bilesen) => {
     if (!b.beyan) throw new Error('lisans beyanı yok');
-    const secenekler = lisansSecenekleri(b.beyan);
-    const secilen = lisansSec(b.beyan, secenekler);
+    const secilen = lisansSec(b.beyan);
     // Elle kaydın bölüm seçtiği dosya bir bütün olarak kullanılmaz.
     const karisik = new Set(
       elle.filter((k) => k.tur !== 'eksik' && k.kaynak.paket === b.ad && k.kaynak.surum === b.surum).map((k) => k.kaynak.dosya),
@@ -212,7 +210,7 @@ export function bildirimUret(
 
     // Seçilen lisansın ve beyandaki öbür seçeneklerin metni dışında kalan her dosya (NOTICE, COPYRIGHT,
     // tanınmayan metin) bileşenin altına aynen yazılır.
-    const beyandakiler = secenekler.flat().filter((l) => l in TANIMA);
+    const beyandakiler = ifadeParcalari(b.beyan).filter((l) => l in TANIMA);
     const ekler = dosyalar.filter((d) => !beyandakiler.some((l) => metniTanir(l, d.metin)));
     metinler.forEach(({ lisans, ham }, i) =>
       ekle(lisans, ham, {

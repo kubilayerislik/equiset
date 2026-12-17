@@ -11,6 +11,7 @@ Sürümler depodaki dosyalardan okunur:
 - pnpm: kök `package.json` içindeki `packageManager` alanı (12.28.0). Node 26'da Corepack yoktur; kurulum: `npm i -g pnpm@12.28.0`
 - wasm-pack: `tools.env` içindeki `WASM_PACK_VERSION` (`cargo install wasm-pack --locked --version 0.15.1`)
 - binaryen (wasm-opt): `tools.env` içindeki `BINARYEN_VERSION` (version_134; macOS'ta `brew install binaryen`). `BINARYEN_RELEASE_TAG` (version_134.a) GitHub sürüm etiketidir; CI arşivi bundan indirir ve açmadan önce `BINARYEN_SHA256` ile doğrular, sürüm denetimi yalnızca `BINARYEN_VERSION` ile yapılır
+- Typst: 0.15.1 (`cargo install typst-cli --locked --version 0.15.1`). Kullanım kılavuzu PDF'ini dizer (`pnpm kilavuz:pdf`); şablon testleri (`pnpm test:unit`) de gerektirir. Derleme sistem yazı tiplerini kullanmaz, yalnız `docs/kullanim-kilavuzu/yazitipleri/` altındaki Inter'i ve Typst'e gömülü Libertinus Serif'i kullanır; ağ isteği yapmaz. Başka bir sürüm bulunursa `pnpm kilavuz:pdf` durur
 - wasm-bindgen CLI: ayrıca kurulmaz; wasm-pack derleme sırasında `Cargo.lock`'taki `wasm-bindgen` sürümüne uyan CLI'yi kendisi indirir (ilk derlemede ağ gerekir)
 
 ## Kurulum
@@ -43,7 +44,7 @@ Karar 1 ölçütü ve sayısal işlevler R ile çapraz denetlenir; beklenen değ
 
 ## Belgeler
 
-- [docs/kullanim-kilavuzu.md](docs/kullanim-kilavuzu.md): ekran görüntülü kullanım kılavuzu (v0.3.0); PDF'i `pnpm kilavuz:pdf` üretir
+- [docs/kullanim-kilavuzu.md](docs/kullanim-kilavuzu.md): ekran görüntülü kullanım kılavuzu (v0.3.0); PDF'i `pnpm kilavuz:pdf` Typst ile üretir (iki kez derler, iki PDF'in SHA-256'sı aynı olmalı)
 - [docs/kilavuz.md](docs/kilavuz.md): yöntem kılavuzu (§6.1–6.3: sonuç dosyası, Denge raporu, Parametreler)
 - [docs/surum-yayimlama.md](docs/surum-yayimlama.md): sürüm yayımlama kontrol listesi
 - [docs/superpowers/specs/2026-12-10-faz1-cekirdek-design.md](docs/superpowers/specs/2026-12-10-faz1-cekirdek-design.md): Faz 1 çekirdek tasarımı

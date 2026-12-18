@@ -765,7 +765,7 @@ Proje sahibinin §13'teki kuralı uygulanır: **yeni alan.**
   - Çekirdek öneri: TC kimlik (11 basamak), telefon ("0532…" ve "532…"), 10 haneli öğrenci numarası →
     kimlik benzeri. 6 haneli gelir, ondalıklı tepki süresi, 0–8 ön test → değil. Tekrar eden bir değer, tek bir
     8 basamaklı değer ve tek bir ondalıklı değer kuralı bozar.
-  - Model (birim): kimlik benzeri kapalı sütunda kutu kapalı başlar ve yapılandırmada `kullanilamaz` yazılır;
+  - Model (birim): kimlik benzeri kapalı sütunda kutu kapalı başlar ve yapılandırmada `apa_goster = false` yazılır (`tur` korunur);
     kullanıcı açarsa öneri geçersiz kalır (iki yön). Açık sütunda kutu yoktur ve yapılandırma etkilenmez. Şablon
     gidiş-dönüşü seçimi korur. Sürüm 1 şablonu ve v0.3.0 sonucu kimlik benzeri sütunu "göster" açar.
   - e2e (Chromium + WebKit): kapalı satırda kutu ve neden satırı; kutu açılınca neden satırı kalkar; açık

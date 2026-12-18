@@ -28,6 +28,11 @@ export function lisansEklentileri(surum: string, uret: (moduller: string[]) => s
       name: 'equiset:lisanslar',
       // Küçültmeden sonra, betiği HTML'e taşıyan vite-plugin-singlefile'dan önce çalışır.
       enforce: 'post',
+      // Aynı eklentiyle yapılan önceki derlemenin modülleri yeni listeye karışmasın. Worker paketi ana
+      // derlemenin içinde, bu adımdan sonra kurulur.
+      buildStart() {
+        moduller.clear();
+      },
       resolveId: (id) => (id === SANAL ? `\0${SANAL}` : undefined),
       load: (id) => (id === `\0${SANAL}` ? `export default ${JSON.stringify(YER_TUTUCU)};` : undefined),
       generateBundle(_secenekler, paket) {

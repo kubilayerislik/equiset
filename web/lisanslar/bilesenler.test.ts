@@ -37,7 +37,7 @@ wasm-bindgen-macro-support v0.2.0|MIT OR Apache-2.0`;
 
 test('makrolar ve şablon crate\'i kapsamdadır; kodu çıktıya girmeyen makro bağımlılıkları değildir', () => {
   assert.deepEqual(
-    crateleriAyikla(DERLENEN, TAM).map((c) => `${c.ad} ${c.surum} ${c.beyan}`),
+    crateleriAyikla(DERLENEN, TAM, TAM).map((c) => `${c.ad} ${c.surum} ${c.beyan}`),
     [
       'calamine 0.40.0 MIT',
       'serde 1.0.0 MIT OR Apache-2.0',
@@ -47,10 +47,23 @@ test('makrolar ve şablon crate\'i kapsamdadır; kodu çıktıya girmeyen makro 
   );
 });
 
+test('yalnız derleme bağımlılığı olarak gelen crate sınıflandırılmadıysa üretim durur; şablon taşıyorsa girer', () => {
+  // Bugün derleme bağımlılığı yalnızca normal ağaçta da olan crate'lerdir: liste değişmez.
+  assert.equal(crateleriAyikla(DERLENEN, TAM, TAM).length, 4);
+  assert.throws(() => crateleriAyikla(DERLENEN, TAM, `${TAM}\ncc v1.2.0|MIT OR Apache-2.0`), /sınıflandırılmamış derleme bağımlılığı.*cc 1\.2\.0/);
+  // Derleme betiğinin kullandığı bilinen araç girmez, kod şablonu taşıyan girer.
+  const derleme = `${TAM}\nsyn v1.0.0|MIT OR Apache-2.0\nwasm-bindgen-macro-support v0.3.0|MIT OR Apache-2.0`;
+  assert.deepEqual(
+    crateleriAyikla(DERLENEN, TAM, derleme).map((c) => `${c.ad} ${c.surum}`).slice(4),
+    ['wasm-bindgen-macro-support 0.3.0'],
+  );
+});
+
 test('sınıflandırılmamış makro bağımlılığı üretimi adıyla durdurur', () => {
   // Makroların bağımlılıkları ana makineye göre çözülür; fazladan gelen biri metni sessizce değiştiremez.
-  assert.throws(() => crateleriAyikla(DERLENEN, `${TAM}\nwinapi v0.3.9|MIT`), /sınıflandırılmamış.*winapi 0\.3\.9/);
-  assert.throws(() => crateleriAyikla('anlamsız satır', TAM), /beklenmeyen cargo tree satırı/);
+  const fazla = `${TAM}\nwinapi v0.3.9|MIT`;
+  assert.throws(() => crateleriAyikla(DERLENEN, fazla, fazla), /sınıflandırılmamış makro bağımlılığı.*winapi 0\.3\.9/);
+  assert.throws(() => crateleriAyikla('anlamsız satır', TAM, TAM), /beklenmeyen cargo tree satırı/);
 });
 
 test('npm paketleri modül listesinden bulunur; tanınmayan modül üretimi durdurur', () => {
@@ -61,6 +74,11 @@ test('npm paketleri modül listesinden bulunur; tanınmayan modül üretimi durd
   assert.deepEqual(adlar([path.join(KOK, 'web/src/main.tsx')]), []);
   assert.throws(() => adlar(['\0bilinmeyen/yardimci.js']), /paketi bilinmiyor: bilinmeyen\/yardimci\.js/);
   assert.throws(() => adlar(['/baska/yer/x.js']), /depo dışında: \/baska\/yer\/x\.js/);
+  // Depo içinde yalnızca arayüz kaynağı, örnek dosya ve sayfa beklenir.
+  assert.deepEqual(adlar([path.join(KOK, 'testdata/equiset-ornek.xlsx?inline'), path.join(KOK, 'web/index.html')]), []);
+  for (const yer of ['scripts/check-dist.mjs', 'web/vite.config.ts', 'web/srcx/a.ts', 'web/lisanslar/elle.ts']) {
+    assert.throws(() => adlar([path.join(KOK, yer)]), new RegExp(`beklenmeyen yerde: ${yer.replaceAll('.', '\\.')}`));
+  }
 });
 
 test('stil dosyasının içe aktardığı paketler bulunur', () => {

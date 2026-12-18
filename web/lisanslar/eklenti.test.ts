@@ -19,8 +19,7 @@ writeFileSync(
 writeFileSync(path.join(proje, 'isci.js'), `import { yanit } from './yalniz-isci.js';\npostMessage(yanit);\n`);
 writeFileSync(path.join(proje, 'yalniz-isci.js'), 'export const yanit = Date.now();\n');
 
-async function derle(uret: (moduller: string[]) => string) {
-  const lisanslar = lisansEklentileri('1.2.3', uret);
+async function derle(uret: (moduller: string[]) => string, lisanslar = lisansEklentileri('1.2.3', uret)) {
   await build({
     root: proje,
     configFile: false,
@@ -48,6 +47,26 @@ test('metin betiğe ve ayrı dosyaya aynen yazılır; üretici ana sayfanın ve 
   for (const ad of ['ana.js', 'isci.js?worker&inline', 'isci.js', 'yalniz-isci.js']) assert.ok(adlar.includes(ad), ad);
   // Eklentinin kendi sanal modülü üçüncü taraf kodu değildir.
   assert.ok(!gorulen.some((id) => id.includes('ucuncu-taraf-lisanslari')));
+});
+
+test('aynı eklentiyle ikinci derleme önceki derlemenin modüllerini taşımaz', async () => {
+  const gorulen: string[][] = [];
+  const lisanslar = lisansEklentileri('1.2.3', (moduller) => {
+    gorulen.push(moduller.map((id) => path.relative(proje, id)));
+    return 'metin';
+  });
+  const ana = path.join(proje, 'ana.js');
+  const onceki = readFileSync(ana, 'utf8');
+  try {
+    await derle(() => '', lisanslar);
+    writeFileSync(ana, `import metin from 'virtual:ucuncu-taraf-lisanslari';\ndocument.body.append(metin);\n`);
+    await derle(() => '', lisanslar);
+  } finally {
+    writeFileSync(ana, onceki);
+  }
+  assert.ok(gorulen[0].includes('yalniz-isci.js'));
+  assert.ok(gorulen[1].includes('ana.js'));
+  for (const ad of ['isci.js', 'isci.js?worker&inline', 'yalniz-isci.js']) assert.ok(!gorulen[1].includes(ad), ad);
 });
 
 test('üretici durursa derleme de durur', async () => {

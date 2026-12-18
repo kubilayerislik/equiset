@@ -13,9 +13,11 @@ type Crate = { ad: string; surum: string; beyan: string };
 /**
  * Kural: WASM'a derlenen her crate kapsamdadır. Makro (proc-macro) crate'i derlemede çalışır, ama
  * şablonlarındaki kod çıktıya yazılır; o da kapsamdadır. Makronun kendi bağımlılıkları burada tek tek
- * sınıflandırılır: yalnızca çıktıya giren kod şablonu taşıyan kapsamdadır. Listede olmayan üretimi durdurur.
+ * sınıflandırılır: yalnızca çıktıya giren kod şablonu taşıyan kapsamdadır. Derleme betiklerinin
+ * (build-dependencies) yalnız orada görünen bağımlılıkları da aynı listeyle sınıflandırılır; bugün yoktur.
+ * Listede olmayan üretimi durdurur.
  */
-const MAKRO_BAGIMLILIKLARI: Record<string, 'sablon' | 'arac'> = {
+const SINIFLANDIRMA: Record<string, 'sablon' | 'arac'> = {
   // wasm-bindgen-macro'nun ürettiği kodun şablonları bu crate'tedir.
   'wasm-bindgen-macro-support': 'sablon',
   // Rust kodunu çözümleyen ve yazan araçlar; kendi kodlarını çıktıya koymazlar.
@@ -64,15 +66,25 @@ function agaciOku(agac: string): Map<string, Crate & { makro: boolean }> {
   return crateler;
 }
 
-/** `derlenen`: makrosuz ağaç (yalnız WASM hedefine bağlıdır); `tam`: makrolar ve bağımlılıklarıyla ağaç. */
-export function crateleriAyikla(derlenen: string, tam: string): Crate[] {
+/**
+ * `derlenen`: makrosuz ağaç (yalnız WASM hedefine bağlıdır); `tam`: makrolar ve bağımlılıklarıyla ağaç;
+ * `derlemeli`: `tam`'a derleme bağımlılıkları da eklenmiş ağaç.
+ */
+export function crateleriAyikla(derlenen: string, tam: string, derlemeli: string): Crate[] {
   const wasm = agaciOku(derlenen);
-  const derlemede = [...agaciOku(tam)].filter(([kimlik]) => !wasm.has(kimlik));
-  const bilinmeyen = derlemede.filter(([, c]) => !c.makro && !(c.ad in MAKRO_BAGIMLILIKLARI)).map(([kimlik]) => kimlik);
-  if (bilinmeyen.length > 0) {
-    throw new Error(`sınıflandırılmamış makro bağımlılığı (web/lisanslar/bilesenler.ts, MAKRO_BAGIMLILIKLARI): ${bilinmeyen.join(', ')}`);
-  }
-  const sablonlar = derlemede.filter(([, c]) => c.makro || MAKRO_BAGIMLILIKLARI[c.ad] === 'sablon');
+  const makrolu = agaciOku(tam);
+  const disarida = (agac: Map<string, Crate & { makro: boolean }>, haric: Map<string, unknown>) =>
+    [...agac].filter(([kimlik]) => !haric.has(kimlik));
+  const makroda = disarida(makrolu, wasm);
+  const yalnizDerlemede = disarida(agaciOku(derlemeli), makrolu);
+  const bilinmeyen = (liste: typeof makroda) =>
+    liste.filter(([, c]) => !c.makro && !(c.ad in SINIFLANDIRMA)).map(([kimlik]) => kimlik);
+  const sorunlar = [
+    ...bilinmeyen(makroda).map((k) => `sınıflandırılmamış makro bağımlılığı: ${k}`),
+    ...bilinmeyen(yalnizDerlemede).map((k) => `sınıflandırılmamış derleme bağımlılığı: ${k}`),
+  ];
+  if (sorunlar.length > 0) throw new Error(`${sorunlar.join('; ')} (web/lisanslar/bilesenler.ts, SINIFLANDIRMA)`);
+  const sablonlar = [...makroda, ...yalnizDerlemede].filter(([, c]) => c.makro || SINIFLANDIRMA[c.ad] === 'sablon');
   return [...wasm, ...sablonlar].map(([, { ad, surum, beyan }]) => ({ ad, surum, beyan }));
 }
 
@@ -86,7 +98,7 @@ function crateBilesenleri(kok: string): Bilesen[] {
     );
   const kayitlar = path.join(process.env.CARGO_HOME || path.join(os.homedir(), '.cargo'), 'registry', 'src');
   const dizinler = readdirSync(kayitlar).sort();
-  return crateleriAyikla(agac('normal,no-proc-macro'), agac('normal')).map((c) => {
+  return crateleriAyikla(agac('normal,no-proc-macro'), agac('normal'), agac('normal,build')).map((c) => {
     const dizin = dizinler.map((d) => path.join(kayitlar, d, `${c.ad}-${c.surum}`)).find((d) => existsSync(d));
     if (!dizin) throw new Error(`${c.ad} ${c.surum}: kaynağı cargo kayıt dizininde yok`);
     return { ...c, beyan: c.beyan || null, kaynak: 'crates.io', dosyalar: lisansDosyalari(dizin) };
@@ -178,6 +190,9 @@ export function temelStilPaketleri(css: string): string[] {
   return [...yorumsuz.matchAll(/@import\s+["']((?:@[\w.-]+\/)?\w[\w.-]*)(?:\/[^"']*)?["']/g)].map((m) => m[1]);
 }
 
+/** Depo içinden derlemeye girebilecek modüllerin yerleri (`/` ile biten klasördür). */
+const DEPODAKI_MODULLER = ['web/src/', 'testdata/', 'web/index.html'];
+
 /**
  * HTML'e giren npm paketlerinin dizinleri. Liste derleyicinin paketlere koyduğu modüllerden çıkar,
  * `package.json`'dan değil. `\0` ile başlayan modül derleyicinin eklediği yardımcı koddur; `?worker`
@@ -199,7 +214,12 @@ export function npmDizinleri(kok: string, moduller: Iterable<string>): string[] 
       dizinler.add(paket);
       continue;
     }
-    if (path.relative(kok, dosya).startsWith('..')) throw new Error(`modül depo dışında: ${dosya}`);
+    const goreli = path.relative(kok, dosya).split(path.sep).join('/');
+    if (goreli.startsWith('..')) throw new Error(`modül depo dışında: ${dosya}`);
+    // Depoda yalnızca arayüz kaynağı (üretilen WASM paketi dahil), örnek dosya ve sayfa beklenir.
+    if (!DEPODAKI_MODULLER.some((yer) => (yer.endsWith('/') ? goreli.startsWith(yer) : goreli === yer))) {
+      throw new Error(`modül beklenmeyen yerde: ${goreli} (web/lisanslar/bilesenler.ts, DEPODAKI_MODULLER)`);
+    }
     if (/\bworker\b/.test(sorgu)) dizinler.add(kurulu('vite'));
     if (dosya.endsWith('.css')) for (const ad of temelStilPaketleri(readFileSync(dosya, 'utf8'))) dizinler.add(kurulu(ad));
   }

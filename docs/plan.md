@@ -140,7 +140,7 @@ Ayrıntılar ve gerekçeler (18 Aralık 2026'da verilen beş karar): `docs/super
 
 **Kapsam sınırı.** Test istatistiği tabaka ağırlıklı farktır; kovaryat ayarlı istatistik v1.0'ın kapsamı dışındadır.
 
-**Görev (v0.5.0 uygulaması, proje sahibi, 19 Aralık 2026):** `docs/kilavuz.md` §2.11 (*p* formülü, "varsayılan B = 2.000"), §3.1 (B = 2.000 sütunu), §3.3 ("Değiştirilebilen tek şey B'dir" → "Kullanıcının seçtiği tek şey analiz α'sıdır.") ve §3.4 ("B = 2.000 için" örneği) analiz modu spec'ine göre güncellenir.
+**Görev (v0.5.0 uygulaması, proje sahibi, 19 Aralık 2026):** `docs/kilavuz.md` §2.11 (*p* formülü, "varsayılan B = 2.000"), §3.1 (B = 2.000 sütunu), §3.3 ("Değiştirilebilen tek şey B'dir" → "Kullanıcının seçtiği tek şey analiz α'sıdır.") ve §3.4 ("B = 2.000 için" örneği) analiz modu spec'ine göre güncellenir. Analiz modu bölümüne, Tabakalar sayfasındaki sayıların çok küçük tabakalarda kimin ayrıldığını gösterebileceğini söyleyen cümle eklenir (spec §4.4).
 
 ## Rust çekirdeği
 

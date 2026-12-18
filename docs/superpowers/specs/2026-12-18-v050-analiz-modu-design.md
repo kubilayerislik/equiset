@@ -322,9 +322,11 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
    - Bütün eski biçim sürümleri desteklenir, v0.3.0 dahil. Altın test: v0.3.0 ile üretilmiş bir dosyanın analizi.
 4. **Ön çekim** ayrı bir akışla yapılır. Kabul edilen atamaları B'ye sayılmaz.
 5. **Sonuç türü:** sayı sütunu ve 0/1 sütunu.
-   - 0/1 sonuçta ya da yalnızca iki değer alan sonuçta test ve fark verilir. Fark, "oranlar arasındaki fark" olarak
-     etiketlenir.
-   - Bu sonuçlarda güven aralığı verilmez. Gerekçe cümlesi (yer tutucu): sabit etki varsayımı evet/hayır sonuçta
+   - İki değerli sonuç **yalnızca 0/1**'dir; 1, olayın gerçekleştiğini gösterir (proje sahibi, 19 Aralık 2026).
+     - Evet/Hayır metni ve 1/2 gibi başka iki değerli kodlar analizi durdurur. İleti, sütunu 0/1'e çevirmeyi ister
+       (yer tutucu).
+   - 0/1 sonuçta test ve fark verilir. Fark "oranlar arasındaki fark" olarak etiketlenir.
+   - 0/1 sonuçta güven aralığı verilmez. Gerekçe cümlesi (yer tutucu): sabit etki varsayımı evet/hayır sonuçta
      sağlanamaz.
    - İkiden fazla seçenekli sonuç desteklenmez; ileti bunu söyler.
 6. **Her çalıştırmada tek sonuç sütunu.**
@@ -333,15 +335,26 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
    - Raporda çoklu karşılaştırma uyarısı yer alır (yer tutucu metin).
 7. **Çıktı ayrı bir Excel dosyasıdır; sonuç dosyası değiştirilmez.**
    - Analiz dosyasında kişi düzeyinde satır yoktur (ad yok, kimlik yok); yalnızca toplamlar vardır.
-   - Dosya adı: `<sonuç dosyası kökü>-analiz-<sütun adı, güvenli karakterlere çevrilmiş>`. Analiz α'sı 0,05 değilse
-     aynı `-alfa-…` eki eklenir.
+   - **Dosya adı** (kesin kural, proje sahibi, 19 Aralık 2026):
+     - Sonuç dosyasının kökü aracın kendi yazdığı `-alfa-X` ekiyle bitiyorsa bu ek atılır. Gerekçe: denge α'sı
+       atamayı etkilemez; α'sı farklı sonuç dosyaları aynı analizi verir.
+     - Kökten sonra `-analiz-<sütun adı, güvenli karakterlere çevrilmiş>` gelir.
+     - Analiz α'sı 0,05 değilse sona `-alfa-X` eki eklenir.
+     - Örnek: `calisma-alfa-0.01.xlsx` → `calisma-analiz-kaygi-alfa-0.001.xlsx`.
+     - Kullanıcı dosyayı yeniden adlandırmışsa ve ek tam aracın biçiminde olsa da sonda değilse, ada dokunulmaz.
+     - Testler üç durumu kapsar: ek var, ek yok, ek ortada.
    - Ekranda kısa bir özet de gösterilir.
    - Sayfa yapısı önerisi aşağıdadır (4.2).
 8. **Eksik sayılan tek şey boş hücredir.**
    - Sonuç sütununda sayı olmayan her değer (yok, NA, -, metin olarak yazılmış sayı) analizi durdurur.
    - Sorunlu hücreler kimlik ve değerle listelenir: en fazla 20 hücre, kalanların yalnızca sayısı.
+9. **Atanmayan kişide sonuç değeri** (proje sahibi, 19 Aralık 2026).
+   - Analiz durmaz ve bu değerler kullanılmaz.
+   - Ekranda ve Özet'te şu cümle yazar (yer tutucu): "Atanmayan N kişinin sonuç değeri var; analize katılmadı. Bu
+     beklenmiyorsa veri girişini kontrol edin."
+   - Gerekçe: son test çoğu zaman bütün sınıfa uygulanır.
 
-### 4.2 Analiz dosyasının sayfa yapısı (ÖNERİ — onay bekliyor)
+### 4.2 Analiz dosyasının sayfa yapısı (ONAYLANDI, proje sahibi, 19 Aralık 2026)
 
 | Sayfa | İçerik |
 |---|---|
@@ -352,11 +365,34 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
 | **Randomizasyon dağılımı** | Histogramın sınıf aralıkları ve sıklıkları (toplu sayılar). |
 | **Parametreler** | Makine JSON'u, sabit ASCII anahtarlarla. İçerik: sonuç dosyasının SHA-256'sı, sürüm, analiz tohumu, B, α, ön çekimdeki kabul oranı, farklı atama sayısı, ulaşılabilir en küçük *p*, tanımsız atama sayısı, süre. |
 
-Önerimdeki bir koruma (onaya bağlı):
-- "Tabakalar" sayfasında tabaka × grup ortalamaları verilmez.
-- Bir tabakada bir grupta tek kişi varsa, o hücrenin ortalaması o kişinin sonucudur. Bu, kişi düzeyinde satır
-  yazmakla aynı olur.
-- Sayfada yalnızca sayılar ve ağırlıklar bulunur.
+**Koruma ilkesi** (proje sahibi, 19 Aralık 2026): sonuç değerlerinden hesaplanan her istatistik yalnızca grup ve
+bütün örnek düzeyinde verilir; tabaka ya da tabaka × grup düzeyinde verilmez. Örneğin "Tabakalar" sayfasında yalnızca
+kişi sayıları ve ağırlıklar bulunur, çünkü tek kişilik bir hücrenin ortalaması o kişinin sonucudur.
+
+**Özet'te gruplara göre** (proje sahibi, 19 Aralık 2026):
+- sonucu olan kişi sayısı (n);
+- tabaka ağırlıklı ortalama, Σ_s w_s · ȳ_g,s. Ağırlıklar Karar 2'deki gibidir; boş tabaka kuralıyla yeniden
+  ölçeklenir. Böylece iki grubun ortalamaları arasındaki fark τ̂'ya tam eşittir.
+- standart sapma: gruptaki sonucu olanların ağırlıksız örneklem standart sapması (n − 1 paydalı);
+- Hedges' g, aşağıdaki formülle. g için aralık verilmez.
+
+İstisnalar:
+- 0/1 sonuçta oranlar verilir, g verilmez.
+- Bir grupta sonucu olan kişi 2'den azsa standart sapma ve g verilmez; nedeni yazar.
+
+**Hedges' g.** Kaynak: WWC *Procedures and Standards Handbook, Version 5.0* (Aralık 2022 dosyası; bölüm 3'teki
+SHA-256), Appendix E, "General effect size formulas", s. 162–163 (PDF'in 170–171. sayfaları), denklemler E.1–E.4:
+
+    g = ω · b / SD_p                                        [E.1]
+    SD_p = √( ((n_i − 1)·SD_i² + (n_c − 1)·SD_c²) / (n_i + n_c − 2) )   [E.2]
+    ω = 1 − 3 / (4·df − 1)                                  [E.3]
+    df = N − 2,  N = n_i + n_c                              [E.4]
+
+- b, ortalama farkıdır. Equiset'te b = τ̂, yani tabaka ağırlıklı fark (Karar 2).
+- n_i, n_c, SD_i ve SD_c, sonucu olan kişilerin sayıları ve ağırlıksız standart sapmalarıdır. El kitabı standart
+  sapmaların düzeltilmemiş istatistiklerden alınmasını ister: "standard deviations used to compute the standardized
+  effect size should always be based on unadjusted statistics" (s. 162).
+- ω, küçük örneklem düzeltmesidir; el kitabına göre her zaman uygulanır.
 
 ### 4.3 Yer tutucu metinler (pilot sonrası kesinleşir)
 
@@ -372,6 +408,9 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
 - 4.1 madde 5: 0/1 sonuçta güven aralığının verilmeme gerekçesi; ikiden fazla seçenekli sonuç iletisi.
 - 4.1 madde 6: çoklu karşılaştırma uyarısı.
 - 4.1 madde 8: sayı olmayan değer iletisi.
+- 4.1 madde 5: 0/1 dışındaki iki değerli kodlar için "0/1'e çevirin" iletisi.
+- 4.1 madde 9: atanmayan kişilerin sonuç değerleri cümlesi.
+- 4.2: standart sapma ve g verilmediğinde yazan neden cümlesi.
 
 ### 4.4 Uygulamada güncellenecek belgeler
 
@@ -381,5 +420,8 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
   - §3.4'teki "B = 2.000 için" örneği.
   - §3.3: "Değiştirilebilen tek şey B'dir" cümlesi "Kullanıcının seçtiği tek şey analiz α'sıdır." olur (proje
     sahibi, 19 Aralık 2026).
+  - Analiz modu bölümüne şu içerikte bir cümle eklenir (proje sahibi, 19 Aralık 2026): Analiz dosyasında kişi düzeyinde
+    satır ve kişinin sonucunu gösteren bir istatistik yoktur. Ama çok küçük tabakalarda Tabakalar sayfasındaki
+    sayılar kimin ayrıldığını gösterebilir; paylaşmadan önce bu sayfaya bakın.
 - Bu güncelleme `docs/plan.md`'de v0.5.0'ın bir görevi olarak yazılıdır.
 - `docs/plan.md`'deki analiz bölümü bu belgeye göre güncellendi (19 Aralık 2026).

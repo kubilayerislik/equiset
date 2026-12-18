@@ -813,6 +813,28 @@ bile APA tablosuna giriyor; katılımcı adları yayımlanacak tabloda görünü
   genişlet. Altın dosyalar değişmemeli (senaryolar açık rolle kurulu); değişirse dur.
 - [ ] **Step 3:** `docs/kilavuz.md` kuralı; testler (cargo, tsc, birim, e2e), commit, push; CI `conclusion` ile okunur.
 
+### Task 21: CI araç indirmelerini önbelleğe alma (düşük öncelik; proje sahibi isteği, 19 Aralık 2026)
+
+v0.3.1'i bekletmez; uygun bir arada yapılır.
+
+Gerekçe: 18 Aralık 2026'da GitHub runner'ı github.com'a bağlanamadığı için `456d7f0`'ın CI'ı iki kez düştü. İlk
+denemede binaryen ve wasmtime indirmesinde `curl: (7) Failed to connect`, ikincisinde Typst indirmesinde
+`curl: (28) SSL connection timeout` alındı. Aynı saatlerde `eb15128`'in checkout adımı da aynı nedenle düştü.
+
+**Files:** `.github/workflows/ci.yml` (binaryen ve Typst `ci` işinde, wasmtime `wasm-esitlik` işinde).
+
+- [ ] **Step 1: Önbellek.**
+  - binaryen, wasmtime ve Typst arşivleri `actions/cache` ile önbelleğe alınır.
+  - Anahtar, araç sürümü ile `tools.env`'deki SHA-256'dan oluşur: `BINARYEN_VERSION` + `BINARYEN_SHA256`,
+    `WASMTIME_VERSION` + `WASMTIME_SHA256`, `TYPST_VERSION` + `TYPST_SHA256`.
+  - Önbellekten gelen arşivin SHA-256'sı da her çalışmada `sha256sum -c` ile doğrulanır; bu denetim yalnızca
+    indirmede yapılmaz. Tutmazsa iş durur.
+- [ ] **Step 2: Yeniden deneme.** Bu indirmelerdeki `curl` çağrılarına `--retry 3 --retry-all-errors
+  --connect-timeout 30` eklenir. Böylece Typst adımındaki 5 dakikalık bekleme de kısalır.
+- [ ] **Step 3: Davranış değişmez.** Derlenen HTML'in SHA-256'sı önbelleksiz çalışmada (ilk koşu) ve önbellekli
+  çalışmada (ikinci koşu) aynıdır. İki koşunun bağlantıları ve SHA'ları rapora yazılır.
+- [ ] **Step 4:** commit, push; CI `conclusion` ile okunur.
+
 ### Task 19: Kapalı bilgilerde sütun başına permütasyon akışı (proje sahibi kararı, 18 Aralık 2026)
 
 Zamanlama: pilot sonrası altın yenilemesiyle birlikte. Kapalı bilgisi olan altın dosyaların APA sayfaları değişir;

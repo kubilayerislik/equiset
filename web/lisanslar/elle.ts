@@ -16,6 +16,19 @@ export const ELLE: ElleKayit[] = [
     kaynak: { paket: 'tsify', surum: '0.5.8', dosya: 'LICENSE_MIT' },
   },
   {
+    tur: 'gomulu',
+    ad: 'Rust standart kitaplığı, library/compiler-builtins/libm',
+    surum: '1.100.1',
+    lisans: 'MIT',
+    gerekce:
+      "compiler_builtins'in libm_math bölümü (log2, round) WASM'a girer (bağlayıcı haritası); bu kod musl libc kökenlidir ve " +
+      "kendi LICENSE.txt'i vardır, ama araç zincirinin COPYRIGHT-library.html'inde yer almaz; rust-src de kurulu değildir. " +
+      "Metin, rust-lang/compiler-builtins deposunun libm/LICENSE.txt'idir: libm 0.2.16 crate'iyle yayımlanan kopya " +
+      '(SHA-256 3823dda7cf046602f4b4e77ec8e227863dc4736037cc85bb33d9f19febe16bb7), web/lisanslar/rust/ altında. ' +
+      'Araç zinciri değişince STD listesiyle birlikte yeniden denetlenir.',
+    kaynak: { paket: 'Rust standart kitaplığı', surum: '1.100.1', dosya: 'compiler-builtins-libm-LICENSE.txt' },
+  },
+  {
     tur: 'bolum',
     ad: 'vite',
     surum: '8.4.1',

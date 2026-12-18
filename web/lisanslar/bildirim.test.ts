@@ -121,6 +121,19 @@ test('bir sözcüğü farklı metin ayrı gruptur ve iki metin de eksiksiz yazı
   assert.equal(uret([paket('a'), paket('b', { dosyalar: [{ ad: 'L', metin: mit('Copyright 1 b').replace('MIT License\n\n', '') }] })]).gruplar.length, 2);
 });
 
+test('aynı telif satırının iki yazımı tek satır olur; bilgi kaybolmaz', () => {
+  const unicode = `UNICODE LICENSE V3\n\nCOPYRIGHT AND PERMISSION NOTICE\n\nCopyright © 1991-2024 Unicode, Inc.\n\nNOTICE TO USER: Carefully read.`;
+  const b = paket('std', {
+    beyan: 'Unicode-3.0',
+    telif: ['Copyright 1991-2024 Unicode, Inc', 'Copyright The Rust Project Developers'],
+    dosyalar: [{ ad: 'Unicode-3.0.txt', metin: unicode }],
+  });
+  assert.deepEqual(uret([b]).gruplar[0].bilesenler[0].telif, ['Copyright The Rust Project Developers', 'Copyright © 1991-2024 Unicode, Inc.']);
+  // Yılı ya da adı farklı satır ayrı kalır.
+  const farkli = { ...b, telif: ['Copyright 1991-2023 Unicode, Inc'] };
+  assert.equal(uret([farkli]).gruplar[0].bilesenler[0].telif.length, 2);
+});
+
 test('telif yalnızca metnin başından ayrılır; emin olunamayan satır metinde kalır', () => {
   const ortada = `${MIT_GOVDE}\n\nCopyright (c) 1999 Ek Yazar\n\nEk koşul.`;
   const kirik = `Copyright (c) 2020 Birinci,\nİkinci ve Üçüncü\n\n${MIT_GOVDE}`;

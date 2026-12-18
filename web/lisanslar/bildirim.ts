@@ -141,6 +141,14 @@ function telifiAyir(ham: string): { telif: string[]; govde: string } {
   return { telif, govde: [...govde, ...paragraflar.slice(i)].join('\n\n') };
 }
 
+/** İki telif satırı yalnız yazımda ayrılıyorsa aynı anahtarı verir: "Copyright", ©, "(c)", nokta, virgül ve boşluk. */
+const telifAnahtari = (satir: string) =>
+  satir
+    .toLowerCase()
+    .replace(/copyright|©|\(c\)|[.,]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /** Elle kaydın gösterdiği metin. */
 function elleMetin({ kaynak, lisans }: ElleKayit, bilesenler: Bilesen[]): string {
   const yer = `${kaynak.paket} ${kaynak.surum} ${kaynak.dosya}`;
@@ -174,7 +182,12 @@ export function bildirimUret(
     const anahtar = `${lisans}\n${tekBosluk(govde)}`;
     const grup = gruplar.get(anahtar) ?? { lisans, govde, bilesenler: [] };
     gruplar.set(anahtar, grup);
-    grup.bilesenler.push({ ...b, telif: [...new Set([...b.telif, ...telif])] });
+    // Dosyadaki satırla aynı bilgiyi taşıyan dış satır (yalnız ©, "(c)", nokta ya da virgülü farklı) yazılmaz;
+    // dosyadaki yazım kalır.
+    const dosyada = new Set(telif.map(telifAnahtari));
+    const disaridan = b.telif.filter((s) => !dosyada.has(telifAnahtari(s)));
+    const tekil = new Map([...disaridan, ...telif].map((s) => [telifAnahtari(s), s]));
+    grup.bilesenler.push({ ...b, telif: [...tekil.values()] });
   };
   const dene = (kim: string, is: () => void) => {
     try {

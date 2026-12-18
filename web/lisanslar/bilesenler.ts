@@ -32,6 +32,10 @@ const MAKRO_BAGIMLILIKLARI: Record<string, 'sablon' | 'arac'> = {
  * (yalnızca o crate için açılmış `core` şablonu bulunanlar değil).
  *   RUSTFLAGS="-C link-arg=-Map=<harita>" CARGO_TARGET_DIR=<geçici klasör> \
  *     cargo build --release --locked -p equiset-wasm --target wasm32-unknown-unknown
+ * Aynı haritada depo içi bölümlere de bakılır: kendi lisans dosyası olan bir alt bölümün (1.100.1'de
+ * `compiler_builtins` içindeki `libm_math`: log2, round; musl kökenli) kodu varsa ve bildirimi
+ * COPYRIGHT-library.html'de yoksa, metni `web/lisanslar/rust/` altında tutulur ve `elle.ts`'te kaydı olur.
+ * O dosyalar standart kitaplık bileşeninin dosyaları sayılır; dosya ya da kayıt eksikse üretim durur.
  */
 const STD = {
   surum: '1.100.1',
@@ -139,6 +143,15 @@ function stdBilesenleri(kok: string): Bilesen[] {
     const ad = yol === '.' ? 'Rust standart kitaplığı' : `Rust standart kitaplığı, ${yol || 'belgede yolu yazılmamış bölüm'}`;
     bolumler.set(anahtar, { ad, surum: STD.surum, kaynak: 'Rust', beyan, telif, dosyalar: lisansSec(beyan).map(lisansDosyasi) });
   }
+  // Araç zincirinin belgesinde bulunmayan alt bölüm bildirimleri (bkz. STD); elle kayıtlar buradan okur.
+  const anaBolum = [...bolumler.values()].find((b) => b.ad === 'Rust standart kitaplığı');
+  if (!anaBolum) throw new Error('COPYRIGHT-library.html içinde "." bölümü yok');
+  const depodakiler = path.join(kok, 'web', 'lisanslar', 'rust');
+  anaBolum.dosyalar.push(
+    ...readdirSync(depodakiler)
+      .sort()
+      .map((ad) => ({ ad, metin: readFileSync(path.join(depodakiler, ad), 'utf8') })),
+  );
 
   const kutular = html.split('<h3>');
   const bagimliliklar = STD.bagimliliklar.map((kimlik): Bilesen => {

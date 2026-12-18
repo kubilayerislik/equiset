@@ -1,7 +1,8 @@
 // Bileşen toplama (tasarım §12): saf ayıklayıcılar uydurma girdiyle, bütünü deponun kurulu
 // bağımlılıklarıyla sınanır. Derleyicinin gerçek modül listesini eklenti verir; burada örneği kullanılır.
 import assert from 'node:assert/strict';
-import { realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -103,7 +104,30 @@ test('deponun bağımlılıklarından üretim: kapsam, içerik ve belirlenimcili
   assert.deepEqual(lisanslari('encoding_rs'), ['BSD-3-Clause', 'MIT']);
   assert.deepEqual(lisanslari('unicode-ident'), ['MIT', 'Unicode-3.0']);
 
+  // Rust'ın kendi telif satırı ve kutudaki Unicode satırı, dosyadaki eşleriyle tek satır olur.
+  const unicode = gruplar.find((g) => g.lisans === 'Unicode-3.0')!.bilesenler.find((b) => b.ad.endsWith('library/core/src/unicode'))!;
+  assert.deepEqual(unicode.telif, ['Copyright © 1991-2024 Unicode, Inc.']);
+
   // Makineye özgü yol ve doldurulmamış şablon satırı yok; ikinci üretim bayt bayt aynı.
   for (const iz of [os.homedir(), KOK, 'node_modules/.pnpm', '<year>', '<copyright holders>']) assert.ok(!metin.includes(iz), iz);
   assert.equal(uret().metin, metin);
+});
+
+test("standart kitaplığın içindeki musl kökenli libm kodu, libm crate'i bağımlılıklarda olmasa da bildirilir", () => {
+  // compiler_builtins'in libm_math bölümü (log2, round) bağlayıcı haritasında; bildirimi araç zincirinin belgesinde yok.
+  const crateSiz = bilesenleriTopla(KOK, MODULLER).filter((b) => !(b.kaynak === 'crates.io' && b.ad === 'libm'));
+  const { metin, gruplar } = bildirimUret(crateSiz, ELLE, '0.0.0');
+  const ad = 'Rust standart kitaplığı, library/compiler-builtins/libm';
+  assert.deepEqual(gruplar.filter((g) => g.bilesenler.some((b) => b.ad === ad)).map((g) => g.lisans), ['MIT']);
+  for (const parca of ['Copyright © 2005-2020 Rich Felker, et al.', 'Copyright © 1993,2004 Sun Microsystems', 'Copyright (c) 2018 Jorge Aparicio']) {
+    assert.ok(metin.includes(parca), parca);
+  }
+});
+
+test('depodaki standart kitaplık bildirimi kaynağıyla aynıdır; silinirse üretim durur', () => {
+  const dosya = path.join(KOK, 'web', 'lisanslar', 'rust', 'compiler-builtins-libm-LICENSE.txt');
+  // Kaynak: rust-lang/compiler-builtins deposunun libm/LICENSE.txt'i, libm 0.2.16 crate'iyle yayımlanan kopya.
+  assert.equal(createHash('sha256').update(readFileSync(dosya)).digest('hex'), '3823dda7cf046602f4b4e77ec8e227863dc4736037cc85bb33d9f19febe16bb7');
+  const bilesenler = bilesenleriTopla(KOK, MODULLER).map((b) => ({ ...b, dosyalar: b.dosyalar.filter((d) => d.ad !== path.basename(dosya)) }));
+  assert.throws(() => bildirimUret(bilesenler, ELLE, '0.0.0'), /compiler-builtins\/libm 1\.100\.1: elle kaydın kaynağı yok/);
 });

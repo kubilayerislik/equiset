@@ -258,7 +258,7 @@ test('kararsiz_yerlesim_sekilsiz: şekil kararı değişmiyorsa aralık Typst\'i
     '',
   ].join('\n');
   const ileti = kararsizlikIletisi({
-    sekiller: [{ no: '3.1', degisti: false, sayfa: 6, pdf: 9, bolum: { no: '3', ad: 'Dosya' } }],
+    sekiller: [{ no: '3.1', kayar: false, degisti: false, sayfa: 6, pdf: 9, bolum: { no: '3', ad: 'Dosya' } }],
     bolumler: [{ no: '3', ad: 'Dosya', sayfa: 6, pdf: 9 }, { no: 'A', ad: 'SSS', sayfa: 8, pdf: 11 }],
   }, uyari);
   assert.equal(
@@ -266,6 +266,35 @@ test('kararsiz_yerlesim_sekilsiz: şekil kararı değişmiyorsa aralık Typst\'i
     "Yer: tek bir yere indirilemedi; hiçbir şeklin yerleşim kararı değişmiyor. Typst'in uyarısında değişen değerlere göre en dar aralık (bir aralıktır): s. 6 (Bölüm 3 \"Dosya\") ile s. 9 (Ek A \"SSS\") arası.",
   );
   assert.ok(ileti.endsWith(`Typst'in özgün uyarısı:\n${uyari}`));
+});
+
+/**
+ * Şekilden gelmeyen kararsızlık (gözden geçirmenin örneği): 1. bölümde bir `#context`, sonraki bir etiket eşiğin
+ * üstündeyse 40 sözcük ekler; ekleyince etiket aşağı iner ve sözcükler kalkar, etiket yukarı çıkar… Ardındaki
+ * %70'lik şeklin kararı da bu yüzden gidip gelir, ama kararsızlığın kaynağı yalnız şekil değildir: şekil sabitlense
+ * de belge durulmaz. (Şekil %80 ve etiket bloğun hemen ardındaysa şekli sabitlemek yeter; o durumda şekil gerçekten
+ * döngünün parçasıdır ve tek yer söylenir.)
+ */
+function salinimliBelge(): string[] {
+  return [
+    '#import "/web/kilavuz/sablon/kilavuz.typ": *',
+    '#show: kilavuz',
+    '#bolum(1, "Bölüm adı 1")', '', sozcukler(60), '',
+    `#context { let p = query(<hedef>).first().location().position().y; if p < 330pt { [${sozcukler(40)}] } else { [] } }`,
+    '', sozcukler(20), '', '#metadata(0) <hedef>', '', '.', '',
+    `#sekil("/docs/kullanim-kilavuzu/gorseller/dosya-ekrani.png", "1.1", "Ekran", genis: 70%, giris: [${sozcukler(60)}])`,
+    '', sozcukler(200), '',
+  ];
+}
+
+test('kararsiz_yerlesim_dogrulanir: şekil sabitlenince de durulmuyorsa tek yer söylenmez, aralık verilir', () => {
+  const ileti = derlemeIletisi('salinim', salinimliBelge());
+  assert.ok(ileti !== undefined, 'salınımlı örnek durulmamalıydı');
+  assert.equal(
+    yerSatiri(ileti),
+    'Yer: tek bir yere indirilemedi; Şekil 1.1 sabitlenince de yerleşim durulmuyor, kararsızlık başka bir öğeden de geliyor. ' +
+      'Bulunan en dar aralık (bir aralıktır): s. 1 (Bölüm 1 "Bölüm adı 1").',
+  );
 });
 
 test('kararli_belge_iletisiz: aynı belge kararlı genişliklerle hatasız derlenir', () => {

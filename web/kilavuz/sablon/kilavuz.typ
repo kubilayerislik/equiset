@@ -230,7 +230,12 @@
   let birim-boyu = measure(block(width: sayfa-duzeni.metin-genisligi, { kart; aciklama })).height
   let bekleyen = query(selector(<sekil-kayan>).before(here()))
   let onceki-bekliyor = bekleyen.len() > 0 and bekleyen.last().location().page() > konum.page
-  let kayar = _sekil-kayar(konum, kart-boyu, birim-boyu, onceki-bekliyor)
+  // Tanı: `--input sekil-sabit=<no>:<true|false>` o şeklin kararını sabitler (typst-derle.ts, yer doğrulaması).
+  // Olağan derlemede bu girdi yoktur.
+  let sabit = sys.inputs.at("sekil-sabit", default: none)
+  let kayar = if sabit == no + ":true" { true } else if sabit == no + ":false" { false } else {
+    _sekil-kayar(konum, kart-boyu, birim-boyu, onceki-bekliyor)
+  }
   place([#metadata((no: no, kart-boyu: kart-boyu, birim-boyu: birim-boyu, kayar: kayar)) <sekil-karar>])
   if kayar {
     place(top, float: true, clearance: 1.2em, block(width: 100%, {

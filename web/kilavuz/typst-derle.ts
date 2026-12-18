@@ -49,11 +49,15 @@ function calistir(argumanlar: string[], giris?: string): { stdout: string; stder
 // Typst durulmazsa son yerleşimdeki karar bir önceki denemenin konumlarıyla verilmiştir; tanı aynı kararı son
 // yerleşimin konumlarıyla yeniden verir. Kararı değişen şekil, yerleşimin gidip geldiği yerdir. Ölçüm yalnız
 // durulmayan belgede yapılır; durulan belgenin derlemesi ve PDF'i değişmez.
+// Kararı değişen şekil kararsızlığın kaynağı olmayabilir (başka bir öğe gidip gelir, şekil yalnız etkilenir). Bu
+// yüzden tek yer, ancak o şeklin kararı sabitlenince (`--input sekil-sabit=…`) belge durulursa söylenir.
 
 export type Bolum = { no: string | null; ad: string };
-export type SekilTanisi = { no: string; degisti: boolean; sayfa: number; pdf: number; bolum: Bolum | null };
+/** `kayar`: son yerleşimde verilen karar. */
+export type SekilTanisi = { no: string; kayar: boolean; degisti: boolean; sayfa: number; pdf: number; bolum: Bolum | null };
 export type BolumYeri = Bolum & { sayfa: number; pdf: number };
-export type YerlesimTanisi = { sekiller: SekilTanisi[]; bolumler: BolumYeri[] };
+/** `dogrulandi`: kararı değişen tek şekil sabitlenince belge durulduysa `true`. */
+export type YerlesimTanisi = { sekiller: SekilTanisi[]; bolumler: BolumYeri[]; dogrulandi?: boolean };
 
 /** `typstDegerlendir(giris, TANI_IFADESI)` → YerlesimTanisi. Sayfalar: `sayfa` basılan numara, `pdf` PDF sayfası. */
 export const TANI_IFADESI = `{
@@ -68,7 +72,7 @@ export const TANI_IFADESI = `{
       let bekleyen = query(selector(<sekil-kayan>).before(m.location()))
       let onceki-bekliyor = bekleyen.len() > 0 and bekleyen.last().location().page() > once.page()
       let simdi = _sekil-kayar(once.position(), m.value.kart-boyu, m.value.birim-boyu, onceki-bekliyor)
-      (no: m.value.no, degisti: simdi != m.value.kayar, sayfa: counter(page).at(once).first(), pdf: once.page(),
+      (no: m.value.no, kayar: m.value.kayar, degisti: simdi != m.value.kayar, sayfa: counter(page).at(once).first(), pdf: once.page(),
         bolum: bolum(once))
     }),
     bolumler: query(<baslik>).filter(m => m.value.tur == "bolum").map(m => (no: m.value.no, ad: m.value.ad,
@@ -80,11 +84,21 @@ export const TANI_IFADESI = `{
 export function yerlesimTanisi(giris: string): YerlesimTanisi | undefined {
   const sonuc = cagir(['eval', ...ortakArgumanlar(), '--in', giris, TANI_IFADESI]);
   if (sonuc.status !== 0) return undefined;
+  let tani: YerlesimTanisi;
   try {
-    return JSON.parse(sonuc.stdout) as YerlesimTanisi;
+    tani = JSON.parse(sonuc.stdout) as YerlesimTanisi;
   } catch {
     return undefined;
   }
+  const degisen = tani.sekiller.filter((s) => s.degisti);
+  const tek = degisen[0];
+  if (degisen.length === 1 && tek !== undefined) {
+    // Doğrulama: şeklin son kararı sabitlenip belge bir kez daha yerleştirilir (PDF yazılmaz).
+    const sabit = cagir(['eval', ...ortakArgumanlar(), '--input', `sekil-sabit=${tek.no}:${String(tek.kayar)}`,
+      '--in', giris, '0']);
+    tani.dogrulandi = sonuc.status === 0 && sabit.status === 0 && !sabit.stderr.includes('did not converge');
+  }
+  return tani;
 }
 
 /** "Bölüm 3 "Dosya"", "Ek A "…"" ya da numarasız bölümde ""Hızlı başlangıç" bölümü". */
@@ -110,6 +124,13 @@ function sayfaYeri(pdf: number, bolumler: BolumYeri[]): string {
   return b === undefined ? `PDF s. ${pdf}` : `s. ${b.sayfa + pdf - b.pdf} (${bolumAdi(b)})`;
 }
 
+/** PDF sayfalarının kapsadığı aralık; tek sayfaysa o sayfa bir kez yazılır (yine de aralık olarak anılır). */
+function sayfaAraligi(pdfler: number[], bolumler: BolumYeri[]): string {
+  const bas = Math.min(...pdfler);
+  const son = Math.max(...pdfler);
+  return bas === son ? sayfaYeri(bas, bolumler) : `${sayfaYeri(bas, bolumler)} ile ${sayfaYeri(son, bolumler)} arası`;
+}
+
 const YAPILACAK_SEKIL = (no: string): string =>
   `şeklin (Şekil ${no}) hemen önündeki paragrafı kısaltın ya da uzatın, bir satırlık fark yeter; olmazsa ` +
   'görselin genişliğini değiştirin (web/kilavuz/typst.ts, SEKIL_ORANLARI). Sonra PDF\'i yeniden üretin.';
@@ -123,7 +144,16 @@ export function kararsizlikIletisi(tani: YerlesimTanisi | undefined, uyari: stri
   const degisen = (tani?.sekiller ?? []).filter((s) => s.degisti);
   const ilk = degisen[0];
   const son = degisen.at(-1);
-  if (ilk !== undefined && son !== undefined && degisen.length === 1) {
+  if (ilk !== undefined && degisen.length === 1 && tani?.dogrulandi !== true) {
+    const pdfler = [...uyaridakiSayfalar(uyari), ilk.pdf];
+    satirlar.push(
+      `Yer: tek bir yere indirilemedi; Şekil ${ilk.no} sabitlenince de yerleşim durulmuyor, kararsızlık başka bir ` +
+        `öğeden de geliyor. Bulunan en dar aralık (bir aralıktır): ${sayfaAraligi(pdfler, tani?.bolumler ?? [])}.`,
+      'Yapılacak: aralıktaki, sayfadaki yerine göre değişen öğeleri (sayfa numarası yazan göndermeler, bağlama ' +
+        'bağlı bloklar) ve şekillerden hemen önceki paragrafları gözden geçirin; birini kısaltın ya da uzatın, ' +
+        'sonra PDF\'i yeniden üretin.',
+    );
+  } else if (ilk !== undefined && son !== undefined && degisen.length === 1) {
     satirlar.push(
       `Yer: ${sekilYeri(ilk)}.`,
       'Şeklin sayfada kalıp kalmayacağı her denemede değişiyor: kart sayfanın kalanına bir sığıyor, bir sığmayıp ' +
@@ -143,7 +173,7 @@ export function kararsizlikIletisi(tani: YerlesimTanisi | undefined, uyari: stri
     const aralik = sayfalar.length === 0
       ? "Typst'in uyarısı sayfa vermiyor; aralık bütün belgedir."
       : `Typst'in uyarısında değişen değerlere göre en dar aralık (bir aralıktır): ${
-        sayfaYeri(Math.min(...sayfalar), tani?.bolumler ?? [])} ile ${sayfaYeri(Math.max(...sayfalar), tani?.bolumler ?? [])} arası.`;
+        sayfaAraligi(sayfalar, tani?.bolumler ?? [])}.`;
     satirlar.push(
       `Yer: tek bir yere indirilemedi; ${tani === undefined ? 'tanı ölçülemedi' : 'hiçbir şeklin yerleşim kararı değişmiyor'}. ${aralik}`,
       'Yapılacak: aralıktaki sayfa numarası yazan göndermeleri (bkz. …, s. …) ve şekillerden hemen önceki ' +

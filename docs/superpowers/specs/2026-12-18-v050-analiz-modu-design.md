@@ -29,9 +29,9 @@ Reddedilenler:
 
 Kurallar:
 
-1. **Referans dağılımı özgün tasarımdan gelir.** Analizdeki atamalar bütün atanan kişilerle kurulur: aynı
-   tabakalar, aynı ölçüt (M), aynı eşik (a). İstatistik yalnızca sonucu olanlar üzerinden hesaplanır. Yalnızca
-   analiz edilen kişilerle yeniden rastgeleleme yapılmaz.
+1. **Referans dağılımı özgün tasarımdan gelir.** Kuralın tamamı Karar 3'teki "Referans dağılımı kuralı"dır. O
+   kural bütün atanan kişilerle kurulur. İstatistik yalnızca sonucu olanlar üzerinden hesaplanır. Yalnızca analiz
+   edilen kişilerle yeniden rastgeleleme yapılmaz.
 2. **Ayrılma oranları aynı randomizasyon testiyle karşılaştırılır.** İstatistik, iki grupta sonucu olanların
    oranı arasındaki farktır. Referans dağılımı 1. maddedeki atamalardır. Fisher testi kullanılmaz.
 3. **WWC ayrılma standardı.** Rapor genel ayrılma oranını ve gruplar arası ayrılma farkını verir. Bu iki orana
@@ -95,9 +95,41 @@ bir doğrulama ve açıklama yükü getirir.
 - Kural, ölçütün ele alışıyla tutarlıdır: ölçüt de her tabakada iki grubun dolu olduğu birleştirilmiş tabakalarla
   çalışır. Analiz bu birleştirilmiş tabakaları ve m_s'leri Parametreler'deki `plan`'dan okur.
 
-### Karar 3 — Atanmayan kişiler varken tahmin edilen etki
+### Karar 3 — Atanmayan kişiler varken tahmin edilen etki (KARAR VERİLDİ, proje sahibi, 18 Aralık 2026)
 
-Karar bekliyor.
+**Seçilen: A, atananlara koşullu.** Seçilmeyenler:
+- **B (bütün listeyle yeniden çekmek):** uygulanamaz. Bir çekimde atanmamış biri bir gruba düşebilir, ama
+  atanmayanların sonucu yoktur.
+- **C'nin listeye genelleme cümlesi:** reddedildi (aşağıda 4. madde).
+
+**Referans dağılımı kuralı** (Karar 1 ve Karar 3'ün tek kuralı):
+
+1. **Kimin atandığı gözlenen hâliyle sabittir.** Referans dağılımındaki her atamada yalnızca atanan kişiler, kendi
+   tabakalarında ve gözlenen grup sayılarıyla (n_T,s, n_C,s) deney ve kontrol arasında yeniden bölünür.
+   - Ölçüt tasarımdakinin aynısıdır: aynı V, yani bütün listenin tabaka kovaryanslarıyla kurulmuş V. V atananlardan
+     yeniden hesaplanmaz.
+   - Aynı eşik (a), aynı birleştirilmiş tabakalar ve aynı m_s kullanılır. Hepsi Parametreler'deki makine
+     JSON'undan okunur.
+   - Bir atama, M ≤ a ise referans dağılımına girer.
+   - m = N olduğunda (atanmayan yok) kural, tam tasarımla yeniden rastgelelemenin aynısıdır.
+   - Geçerlilik: atama tek bir çekimdir. Kimin atanacağı ile hangi gruba gireceği birlikte çekilir ve kabul
+     yalnızca M ≤ a'ya bağlıdır. Bu yüzden atananlar sabitken her kabul edilebilir grup dağılımı eşit
+     olasılıklıdır.
+2. **Denetim.** Gözlenen atamanın M değeri bu V ile yeniden hesaplanır ve eşiğin altında olduğu doğrulanır. Değilse
+   analiz durur ve nedenini yazar: dosya ile tasarım uyuşmuyor.
+3. **Koşullu kabul oranı.** Atananlar sabitken kabul oranı pₐ'dan sapabilir.
+   - Analiz önce kısa bir ön çekimle bu oranı ölçer.
+   - Süre tahmini bu orandan yapılır.
+   - Oran raporda yazar.
+   - Süre sınırı Karar 5'tedir.
+4. **Rapor dili** (yer tutucu; pilot sonrası kesinleşir):
+   - Önce tasarımı betimleyen cümle: "Listedeki N kişiden m kişi, her tabakada rastgele seçilerek atandı."
+   - Sonra: "Tahmin edilen etki atanan (ve sonucu olan) kişiler içindir."
+   - Listeye genelleme ya da "yansız" iddiası yoktur. Gerekçeler:
+     - Aralık, listeden örnekleme belirsizliğini kapsamaz.
+     - Yeniden rastgelelemede yansızlık, eşit grup büyüklüğü ve simetrik ölçüt koşuluna bağlıdır (Morgan ve
+       Rubin, 2012).
+     - Ayrılma ek bir varsayım getirir.
 
 ### Karar 4 — Güven aralığı
 

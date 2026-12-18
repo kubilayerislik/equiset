@@ -1,6 +1,6 @@
 import type { Alfa } from "../tipler/cekirdek/Alfa.ts";
 
-const AYRILMIS =/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
+const AYRILMIS = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
 
 /** Tasarım §6.4: girdi adından güvenli dosya adı gövdesi üretir. */
 export function adTemizle(dosyaAdi: string): string {

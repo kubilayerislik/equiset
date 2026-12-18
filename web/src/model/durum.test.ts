@@ -11,6 +11,8 @@ import {
   indirilmemisSonucVar,
   izinliEnIleri,
   cokSecenekBilgisi,
+  apaKutusuVar,
+  kimlikBenzeriNedeni,
   kilitNedeni,
   tekrarUyarisiMetni,
   yeniDosyaSorusu,
@@ -19,7 +21,7 @@ import {
   type Eylem,
 } from "./durum.ts";
 import { yapilandirmaKur } from "./yapilandirma.ts";
-import { COK_SECENEK_BILGISI, YENI_DOSYA_SORUSU_ALFA } from "../metinler-v031.ts";
+import { COK_SECENEK_BILGISI, KIMLIK_BENZERI_NEDENI, YENI_DOSYA_SORUSU_ALFA } from "../metinler-v031.ts";
 import type { ColumnSchema } from "../tipler/cekirdek/ColumnSchema.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
@@ -37,6 +39,7 @@ function sutun(index: number, header: string, s: Partial<ColumnSchema> = {}): Co
     header,
     tur: "secenek",
     kimlik_adayi: false,
+    kimlik_benzeri: false,
     missing: 0,
     distinct: 2,
     levels: [],
@@ -677,8 +680,12 @@ const SABLONLU = sema([
 ]);
 
 /** Eşleşen sütunun tür ve dengeleme alanları (eşit dağıtma yok). */
-function alan(tur: Tur, dengelensin: boolean): Pick<EslesenSutun, "tur" | "dengelensin" | "esit_dagit"> {
-  return { tur, dengelensin, esit_dagit: false };
+function alan(
+  tur: Tur,
+  dengelensin: boolean,
+  apa_goster = true,
+): Pick<EslesenSutun, "tur" | "dengelensin" | "esit_dagit" | "apa_goster"> {
+  return { tur, dengelensin, esit_dagit: false, apa_goster };
 }
 
 function eslesme(s: Partial<SablonEslesmesi> = {}): SablonEslesmesi {
@@ -988,4 +995,116 @@ test("indirilmemisSonucVar: sonuç var ve indirilmediyse; indirilince ya da yeni
   assert.equal(indirilmemisSonucVar(s), true);
   assert.equal(indirilmemisSonucVar(indirge(s, { tur: "indirildi" })), false);
   assert.equal(indirilmemisSonucVar(oku(TEMEL, "b".repeat(64), s)), false);
+});
+
+// --- "APA tablosunda göster" ve kimlik benzeri sütunlar (Görev 18, spec §13) ---
+
+// Kimlik, Yaş (sayı), TC (sayı, kimlik benzeri), Gelir (sayı), Not (kullanılamaz önerilir).
+const KIMLIKLI = sema([
+  sutun(0, "Kimlik", { kimlik_adayi: true }),
+  sutun(1, "Yaş", { tur: "sayi" }),
+  sutun(2, "TC", { tur: "sayi", kimlik_benzeri: true, distinct: 25 }),
+  sutun(3, "Gelir", { tur: "sayi", distinct: 25 }),
+  sutun(4, "Not", { tur: "kullanilamaz" }),
+]);
+
+const apaAlani = (d: Durum, i: number) => {
+  const c = yapilandirmaKur(d, SIMDI).columns[i];
+  return [c.tur, c.dengelensin, c.apa_goster];
+};
+const bilgi = (d: Durum, i: number) => d.bilgiler.find((b) => b.index === i)!;
+
+test("kimlik benzeri sütun kapalı başlar; kutu kapalı, neden satırı var; yapılandırmada apa_goster = false, tür korunur", () => {
+  const d = oku(KIMLIKLI);
+  const tc = bilgi(d, 2);
+  assert.deepEqual([tc.acik, tc.apaGoster, tc.tur], [false, false, "sayi"]);
+  assert.equal(apaKutusuVar(d, tc), true);
+  assert.equal(kimlikBenzeriNedeni(d, tc), KIMLIK_BENZERI_NEDENI);
+  assert.deepEqual(apaAlani(d, 2), ["sayi", false, false]);
+  // Kimlik benzeri olmayan açık sütun: kutu yok, neden yok, alan true.
+  const gelir = bilgi(d, 3);
+  assert.equal(gelir.acik, true);
+  assert.equal(apaKutusuVar(d, gelir), false);
+  assert.equal(kimlikBenzeriNedeni(d, gelir), null);
+  assert.deepEqual(apaAlani(d, 3), ["sayi", true, true]);
+  // Önerisi kullanılamaz olan kapalı sütunda ve kimlikte kutu yok; kimlikte alan true.
+  assert.equal(apaKutusuVar(d, bilgi(d, 4)), false);
+  assert.equal(apaKutusuVar(d, bilgi(d, 0)), false);
+  assert.equal(yapilandirmaKur(d, SIMDI).columns[0].apa_goster, true);
+});
+
+test("kullanıcının seçimi öneriyi iki yönde geçersiz kılar", () => {
+  let d = indirge(oku(KIMLIKLI), { tur: "apaGosterDegistir", index: 2, goster: true });
+  assert.equal(bilgi(d, 2).apaGoster, true);
+  assert.equal(kimlikBenzeriNedeni(d, bilgi(d, 2)), null);
+  assert.deepEqual(apaAlani(d, 2), ["sayi", false, true]);
+  // Sıradan sütun kapatılır: kutu açık gelir; kullanıcı gizler.
+  d = indirge(d, { tur: "bilgiKapa", index: 3 });
+  assert.equal(apaKutusuVar(d, bilgi(d, 3)), true);
+  assert.deepEqual(apaAlani(d, 3), ["sayi", false, true]);
+  d = indirge(d, { tur: "apaGosterDegistir", index: 3, goster: false });
+  assert.deepEqual(apaAlani(d, 3), ["sayi", false, false]);
+  assert.equal(kimlikBenzeriNedeni(d, bilgi(d, 3)), null);
+});
+
+test("açılan kimlik benzeri sütun dengelenir, kutu kalkar; kapatınca kutu önceki seçimiyle döner", () => {
+  let d = indirge(oku(KIMLIKLI), { tur: "bilgiAc", index: 2 });
+  assert.equal(apaKutusuVar(d, bilgi(d, 2)), false);
+  assert.equal(kimlikBenzeriNedeni(d, bilgi(d, 2)), null);
+  assert.deepEqual(apaAlani(d, 2), ["sayi", true, true]);
+  d = indirge(d, { tur: "bilgiKapa", index: 2 });
+  assert.equal(bilgi(d, 2).apaGoster, false);
+  assert.deepEqual(apaAlani(d, 2), ["sayi", false, false]);
+  // Kullanıcı kutuyu açtıysa aç–kapa sonrası açık kalır.
+  d = uygula(
+    d,
+    { tur: "apaGosterDegistir", index: 2, goster: true },
+    { tur: "bilgiAc", index: 2 },
+    { tur: "bilgiKapa", index: 2 },
+  );
+  assert.deepEqual(apaAlani(d, 2), ["sayi", false, true]);
+});
+
+test("kimlik seçilen kimlik benzeri sütunda kutu yok ve alan true; kimlik değişince kutu önerisiyle döner", () => {
+  let d = indirge(oku(KIMLIKLI), { tur: "kimlikSec", index: 2 });
+  assert.equal(apaKutusuVar(d, bilgi(d, 2)), false);
+  assert.equal(kimlikBenzeriNedeni(d, bilgi(d, 2)), null);
+  assert.equal(yapilandirmaKur(d, SIMDI).columns[2].apa_goster, true);
+  d = indirge(d, { tur: "kimlikSec", index: 0 });
+  assert.equal(apaKutusuVar(d, bilgi(d, 2)), true);
+  assert.deepEqual(apaAlani(d, 2), ["sayi", false, false]);
+});
+
+test("şablon ve sonuç dosyası kendi kaydettiği seçimle açılır; eski dosyalar 'göster'", () => {
+  const sutunlar = (tc: Pick<EslesenSutun, "durum" | "dengelensin" | "apa_goster">): EslesenSutun[] => [
+    { index: 0, baslik: "Kimlik", durum: "eslesen", ...alan("secenek", false), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+    { index: 1, baslik: "Yaş", durum: "eslesen", ...alan("sayi", true), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+    { index: 2, baslik: "TC", ...alan("sayi", tc.dengelensin, tc.apa_goster), durum: tc.durum, birlestirmeler: [], ondalik_ayirici: "otomatik" },
+    { index: 3, baslik: "Gelir", durum: "eslesen", ...alan("sayi", false, false), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+    { index: 4, baslik: "Not", durum: "eslesen", ...alan("kullanilamaz", false), birlestirmeler: [], ondalik_ayirici: "otomatik" },
+  ];
+  const yukle = (tc: Pick<EslesenSutun, "durum" | "dengelensin" | "apa_goster">) =>
+    indirge(oku(KIMLIKLI), {
+      tur: "sablonYuklendi",
+      ad: "s.json",
+      metin: "{}",
+      eslesme: eslesme({ sutunlar: sutunlar(tc), kimlik_sutunu: 0 }),
+    });
+  // Açık kaydedilmiş kimlik benzeri sütun açık gelir.
+  let d = yukle({ durum: "eslesen", dengelensin: true, apa_goster: true });
+  assert.deepEqual([bilgi(d, 2).acik, apaKutusuVar(d, bilgi(d, 2))], [true, false]);
+  assert.deepEqual(apaAlani(d, 2), ["sayi", true, true]);
+  // Gizlenmiş sıradan sütun gizli gelir.
+  assert.deepEqual([bilgi(d, 3).acik, bilgi(d, 3).apaGoster], [false, false]);
+  assert.deepEqual(apaAlani(d, 3), ["sayi", false, false]);
+  // Kapalı ve gösterilen kaydedilmiş (ya da sürüm 1 / v0.3.0 dosyasından, `apa_goster` = true gelen)
+  // kimlik benzeri sütun: kural kendiliğinden gizlemez.
+  d = yukle({ durum: "eslesen", dengelensin: false, apa_goster: true });
+  assert.deepEqual([bilgi(d, 2).acik, bilgi(d, 2).apaGoster], [false, true]);
+  assert.deepEqual(apaAlani(d, 2), ["sayi", false, true]);
+  assert.equal(kimlikBenzeriNedeni(d, bilgi(d, 2)), null);
+  // Şablonda olmayan (yeni) kimlik benzeri sütun: çekirdeğin önerisi (kapalı, gizli).
+  d = yukle({ durum: "yeni", dengelensin: false, apa_goster: false });
+  assert.deepEqual([bilgi(d, 2).acik, bilgi(d, 2).apaGoster], [false, false]);
+  assert.equal(kimlikBenzeriNedeni(d, bilgi(d, 2)), KIMLIK_BENZERI_NEDENI);
 });

@@ -36,6 +36,11 @@ pub struct ColumnSchema {
     pub tur: Tur,
     /// Sütun kimlik olarak önerildi mi (`SheetSchema.kimlik_onerisi` ile aynı sütun).
     pub kimlik_adayi: bool,
+    /// Kimlik numarasına benziyor mu (spec §13): en az bir dolu hücre var; bütün dolu hücreler
+    /// ondalıksız, hepsi birbirinden farklı ve her biri en az 9 basamaklı (baştaki sıfır dahil).
+    /// Arayüz kapalı satırda "APA tablosunda göster" kutusunu bu sütunda kapalı önerir.
+    /// `kimlik_adayi`dan bağımsızdır.
+    pub kimlik_benzeri: bool,
     pub missing: u32,
     pub distinct: u32,
     /// `build_levels` sırasıyla (eksik düzey hariç); sayısal önerilen sütunda boş.
@@ -78,6 +83,45 @@ fn kimlik_metni(c: &Cell) -> Option<String> {
         Cell::Bool(false) => "YANLIŞ".to_string(),
     };
     (!m.is_empty()).then_some(m)
+}
+
+/// Kimlik benzeri sütunun en az basamak sayısı (spec §13).
+pub const KIMLIK_BENZERI_BASAMAK: usize = 9;
+
+/// Hücrenin ondalıksız, işaretsiz sayı olarak basamakları (baştaki sıfırlar dahil); değilse `None`.
+/// Metin hücresi kırpılır ve yalnızca rakamlardan oluşmalıdır (boşluk, artı, ayırıcı yok).
+fn basamaklar(c: &Cell) -> Option<String> {
+    match c {
+        Cell::Int(i) if *i >= 0 => Some(i.to_string()),
+        // 1e15'ten büyük Excel sayıları tam sayı olarak güvenilir değildir.
+        Cell::Float(f) if f.is_finite() && f.fract() == 0.0 && *f >= 0.0 && *f < 1e15 => {
+            Some(format!("{f:.0}"))
+        }
+        Cell::String(s) => {
+            let t = s.trim();
+            (!t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())).then(|| t.to_string())
+        }
+        _ => None,
+    }
+}
+
+/// Spec §13 kuralı: boş ve Excel hata hücreleri sayılmaz.
+fn kimlik_benzeri_mi(sheet: &ParsedSheet, j: usize) -> bool {
+    let mut gorulen = std::collections::HashSet::new();
+    for r in &sheet.rows {
+        let c = match r.cells.get(j) {
+            None | Some(Cell::Empty | Cell::Error(_)) => continue,
+            Some(Cell::String(s)) if s.trim().is_empty() => continue,
+            Some(c) => c,
+        };
+        let Some(b) = basamaklar(c) else {
+            return false;
+        };
+        if b.len() < KIMLIK_BENZERI_BASAMAK || !gorulen.insert(b) {
+            return false;
+        }
+    }
+    !gorulen.is_empty()
 }
 
 /// Ekranda gösterilecek en çok satır sayısı (`SayiOlmayanDeger` metnindeki liste uzunluğu).
@@ -327,6 +371,7 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             header: header.clone(),
             tur: kimliksiz_tur,
             kimlik_adayi: role == Role::Id,
+            kimlik_benzeri: kimlik_benzeri_mi(sheet, j),
             missing,
             distinct: d,
             levels,

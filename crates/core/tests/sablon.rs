@@ -29,6 +29,7 @@ fn sablon_sutunu(baslik: &str, tur: Option<Tur>, dengelensin: bool) -> SablonSut
         esit_dagit: false,
         birlestirmeler: vec![],
         ondalik_ayirici: OndalikAyirici::Otomatik,
+        apa_goster: true,
     }
 }
 

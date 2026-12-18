@@ -33,6 +33,9 @@ pub struct EslesenSutun {
     pub esit_dagit: bool,
     pub birlestirmeler: Vec<LevelMerge>,
     pub ondalik_ayirici: OndalikAyirici,
+    /// "APA tablosunda göster": şablondaki seçim (eski şablonlarda `true`); şablonda olmayan
+    /// sütunda dosyanın önerisi (kimlik benzeri sütunda `false`, spec §13); kimlikte `true`.
+    pub apa_goster: bool,
 }
 
 /// Şablon birleştirmelerinde geçip dosyanın sütununda bulunmayan düzeyler.
@@ -120,17 +123,22 @@ pub fn sablon_eslestir(s: &Sablon, sema: &SheetSchema) -> SablonEslesmesi {
                 }
                 sutunlar.push(sutun);
             }
-            // Şablonda yok: dosyanın önerisi. Kimlik önerilen, kullanılamaz ve tek değerli
-            // (tek dolu değer + boş hücreler) sütun kapalı; arayüzün şablonsuz varsayılanıyla aynı.
+            // Şablonda yok: dosyanın önerisi. Kimlik önerilen, kimlik benzeri (spec §13),
+            // kullanılamaz ve tek değerli (tek dolu değer + boş hücreler) sütun kapalı; arayüzün
+            // şablonsuz varsayılanıyla aynı.
             None => sutunlar.push(EslesenSutun {
                 index: cs.index,
                 baslik: baslik.clone(),
                 durum: EslesmeDurumu::Yeni,
                 tur: cs.tur,
-                dengelensin: !cs.kimlik_adayi && cs.tur != Tur::Kullanilamaz && cs.distinct > 1,
+                dengelensin: !cs.kimlik_adayi
+                    && !cs.kimlik_benzeri
+                    && cs.tur != Tur::Kullanilamaz
+                    && cs.distinct > 1,
                 esit_dagit: false,
                 birlestirmeler: cs.rare_merge.iter().cloned().collect(),
                 ondalik_ayirici: OndalikAyirici::Otomatik,
+                apa_goster: !cs.kimlik_benzeri,
             }),
         }
     }
@@ -227,6 +235,7 @@ fn eslesen(
             esit_dagit,
             birlestirmeler,
             ondalik_ayirici,
+            apa_goster: kimlik || sc.apa_goster,
         },
         eksik,
     )

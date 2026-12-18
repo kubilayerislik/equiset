@@ -22,6 +22,7 @@ pub fn sutun(index: u32, header: impl Into<String>, rol: Role) -> ColumnSpec {
         esit_dagit,
         merges: vec![],
         ondalik_ayirici: Default::default(),
+        apa_goster: true,
     }
 }
 

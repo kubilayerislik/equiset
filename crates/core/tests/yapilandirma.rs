@@ -40,6 +40,7 @@ fn yapilandirma() -> AllocationConfig {
                 esit_dagit: false,
                 merges: vec![],
                 ondalik_ayirici: Default::default(),
+                apa_goster: true,
             })
             .collect(),
         n_t: 10,
@@ -420,6 +421,7 @@ fn uzun_hucre_atamayi_baslatmaz() {
             esit_dagit: false,
             merges: vec![],
             ondalik_ayirici: Default::default(),
+            apa_goster: true,
         })
         .collect();
     c.n_t = 1;

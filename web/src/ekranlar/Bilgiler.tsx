@@ -11,9 +11,11 @@ import {
   veListesi,
 } from '../hatalar';
 import {
+  apaKutusuVar,
   cokSecenekBilgisi,
   devamNedeni,
   kilitNedeni,
+  kimlikBenzeriNedeni,
   ondalikDenetimi,
   type BilgiAyari,
   type Durum,
@@ -22,6 +24,7 @@ import {
 import { baslikSoruEki, ondalikSorusu, sayiOkunusu } from '../model/sayi-okunusu';
 import { sayiOlmayanUyarisi } from '../model/sayi-olmayan';
 import { digerBirlestirmeleri } from '../model/yapilandirma';
+import { APA_GOSTER_ETIKETI } from '../metinler-v031';
 import type { ColumnSchema } from '../tipler/cekirdek/ColumnSchema';
 import type { OndalikAyirici } from '../tipler/cekirdek/OndalikAyirici';
 import type { Uyari } from '../tipler/cekirdek/Uyari';
@@ -200,6 +203,9 @@ function BilgiSatiri({
   const tur = kategorik ? `${sutun?.distinct ?? 0} seçenek` : 'Sayı';
   const diger = digerBirlestirmeleri(durum, b.index).length > 0;
   const cokSecenek = cokSecenekBilgisi(durum, b);
+  // "APA tablosunda göster" yalnız kapalı satırda (§13); kimlik benzeri sütunda neden satırı.
+  const apaKutusu = apaKutusuVar(durum, b);
+  const apaNedeni = kimlikBenzeriNedeni(durum, b);
   // "Diğer" önerisi varken aynı seçenekleri anan nadir düzey uyarısı yinelenmez; çok seçenek
   // bilgisi görünürken aynı sütunun çok düzeyli uyarısı da yinelenmez.
   // Sayı olmayan değer uyarısı sütunun şimdiki türüne göre sütun verisinden kurulur; şemadaki
@@ -213,6 +219,11 @@ function BilgiSatiri({
   );
 
   const altlar = [
+    apaNedeni && (
+      <p key="apa-nedeni" data-testid="apa-nedeni" className={`m-0 ${BILGI_KUTUSU}`}>
+        {apaNedeni}
+      </p>
+    ),
     denetim && belirsiz && <AyiriciSorusu key="ayirici" b={b} ornek={belirsiz.ornekler[0]} gonder={gonder} />,
     denetim && !b.acik && celiski && <KapaliCeliski key="celiski" b={b} gonder={gonder} />,
     denetim && b.acik && celiski && (
@@ -260,7 +271,7 @@ function BilgiSatiri({
           {' · '}
           <button
             type="button"
-            aria-label={`${b.baslik} türünü değiştir`}
+            aria-label={`türü değiştir: ${b.baslik}`}
             className={`${BAG} text-sm`}
             onClick={() => gonder({ tur: 'turDegistir', index: b.index, yeniTur: kategorik ? 'sayi' : 'secenek' })}
           >
@@ -277,6 +288,23 @@ function BilgiSatiri({
                   onChange={(e) => gonder({ tur: 'tabakaDegistir', index: b.index, tabaka: e.currentTarget.checked })}
                 />
                 Her seçeneği gruplara birebir eşit dağıt
+              </label>
+            </>
+          )}
+          {apaKutusu && (
+            <>
+              <br />
+              <label className="mt-1 inline-flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  data-testid="apa-goster"
+                  className="accent-accent"
+                  checked={b.apaGoster}
+                  onChange={(e) =>
+                    gonder({ tur: 'apaGosterDegistir', index: b.index, goster: e.currentTarget.checked })
+                  }
+                />
+                {APA_GOSTER_ETIKETI}
               </label>
             </>
           )}

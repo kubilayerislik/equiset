@@ -336,6 +336,7 @@ pub fn tumu() -> Vec<Sen> {
         esit_dagit: false,
         merges: vec![],
         ondalik_ayirici: Default::default(),
+        apa_goster: true,
     };
     let mut c = yapilandirma(
         &b,
@@ -417,6 +418,7 @@ pub fn kapali_senaryo(s: KapaliSecenek) -> AllocationResult {
         esit_dagit,
         merges: vec![],
         ondalik_ayirici: Default::default(),
+        apa_goster: true,
     };
     let kimlik_turu = if s.kimlik_sayi {
         Tur::Sayi

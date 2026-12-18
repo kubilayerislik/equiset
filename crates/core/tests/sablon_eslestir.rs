@@ -69,6 +69,7 @@ fn sutun_tur(baslik: &str, tur: Option<Tur>, dengelensin: bool, esit_dagit: bool
         esit_dagit,
         birlestirmeler: vec![],
         ondalik_ayirici: OndalikAyirici::Otomatik,
+        apa_goster: true,
     }
 }
 
@@ -638,6 +639,7 @@ fn spec_ler(e: &SablonEslesmesi) -> Vec<ColumnSpec> {
             esit_dagit: c.esit_dagit,
             merges: c.birlestirmeler.clone(),
             ondalik_ayirici: c.ondalik_ayirici,
+            apa_goster: c.apa_goster,
         })
         .collect()
 }

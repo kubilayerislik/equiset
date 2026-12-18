@@ -16,7 +16,7 @@ import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { Tur } from "../tipler/cekirdek/Tur.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
-import { COK_SECENEK_BILGISI, YENI_DOSYA_SORUSU_ALFA } from "../metinler-v031.ts";
+import { COK_SECENEK_BILGISI, KIMLIK_BENZERI_NEDENI, YENI_DOSYA_SORUSU_ALFA } from "../metinler-v031.ts";
 import { tohumDenetle } from "./tohum.ts";
 import { sabitSutunlar } from "./sonuc.ts";
 import { birlestirmeler, kalanIstegi, sablondanUygula, sutunTuru } from "./yapilandirma.ts";
@@ -56,6 +56,12 @@ export type BilgiAyari = {
   digerKullanici: boolean;
   durum: "normal" | "yeni" | "gozden_gecir";
   onaylandi: boolean;
+  /**
+   * "APA tablosunda göster" kutusu (spec §13). Yalnızca kapalı, kimlik olmayan ve kullanılabilir
+   * sütunda etkilidir (`apaKutusuVar`); açılıp kapanınca korunur. Kimlik benzeri sütunda kapalı
+   * başlar; şablon ve sonuç dosyasından kaydedilen seçimle gelir.
+   */
+  apaGoster: boolean;
 };
 
 export type DosyaBilgisi = {
@@ -151,6 +157,8 @@ export type Eylem =
   | { tur: "tabakaDegistir"; index: number; tabaka: boolean }
   | { tur: "ayiriciSec"; index: number; ayirici: OndalikAyirici }
   | { tur: "digerDegistir"; index: number; birlestir: boolean }
+  /** Kapalı satırdaki "APA tablosunda göster" kutusu (§13). */
+  | { tur: "apaGosterDegistir"; index: number; goster: boolean }
   | { tur: "yeniOnayla"; index: number }
   | { tur: "kimlikSec"; index: number | null }
   | { tur: "grupAdi"; grup: Grup; ad: string }
@@ -242,8 +250,8 @@ function semadanBilgi(c: ColumnSchema): BilgiAyari {
     index: c.index,
     baslik: c.header,
     // Tek dolu değer + boş hücreli sütun (önerisi seçenek) kapalı başlar; kapalıyken de APA
-    // tablosuna girer.
-    acik: c.tur !== "kullanilamaz" && !c.kimlik_adayi && c.distinct > 1,
+    // tablosuna girer. Kimlik benzeri sütun (§13) kapalı başlar ve tabloya alınmaz.
+    acik: c.tur !== "kullanilamaz" && !c.kimlik_adayi && !c.kimlik_benzeri && c.distinct > 1,
     tur: secilenTur(c.tur),
     onerilenTur: c.tur,
     tabaka: false,
@@ -253,6 +261,7 @@ function semadanBilgi(c: ColumnSchema): BilgiAyari {
     digerKullanici: false,
     durum: "normal",
     onaylandi: true,
+    apaGoster: !c.kimlik_benzeri,
   };
 }
 
@@ -281,6 +290,10 @@ function eslesmedenBilgi(c: ColumnSchema, s: EslesenSutun, kimlik: number | null
     digerKullanici: birlesik,
     durum,
     onaylandi: durum === "normal",
+    // Kaydedilen seçim (eski dosyalarda true); şablonda olmayan sütunda çekirdeğin önerisi.
+    // Açık sütunda ve kimlikte kayıt anlamsızdır (true yazılır): kapatılırsa kutu dosyanın
+    // önerisiyle gelir (kimlik benzeri sütunda kapalı).
+    apaGoster: s.dengelensin || s.index === kimlik ? !c.kimlik_benzeri : s.apa_goster,
   };
 }
 
@@ -346,6 +359,22 @@ export function kilitNedeni(d: Durum, index: number): "bos" | "sabit" | null {
   if (!sema || !c) return null;
   if (c.missing >= sema.n_rows) return "bos";
   return sabitSutunlar(sema).has(c.header) ? "sabit" : null;
+}
+
+/**
+ * Satırda "APA tablosunda göster" kutusu var mı (§13): yalnızca kapalı, kimlik olmayan, kilitli
+ * olmayan ve önerisi kullanılabilir (sayı ya da seçenek) sütunda. Açık bilgiler her zaman,
+ * kullanılamaz ve kimlik sütunu hiçbir zaman tabloda.
+ */
+export function apaKutusuVar(d: Durum, b: BilgiAyari): boolean {
+  return !b.acik && b.index !== d.kimlik && b.onerilenTur !== "kullanilamaz" && kilitNedeni(d, b.index) === null;
+}
+
+/** Kimlik benzeri sütun kapalı ve tabloya alınmıyorken satırdaki neden (§13); yoksa `null`. */
+export function kimlikBenzeriNedeni(d: Durum, b: BilgiAyari): string | null {
+  if (!apaKutusuVar(d, b) || b.apaGoster) return null;
+  const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
+  return c?.kimlik_benzeri ? KIMLIK_BENZERI_NEDENI : null;
 }
 
 /** Açık sütunun birleştirmelerden sonra kalan seçenek sayısı (her birleştirme tek seçenek olur). */
@@ -425,6 +454,8 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
       return bilgiGuncelle(d, e.index, (b) => ({ ...b, ayirici: e.ayirici }));
     case "digerDegistir":
       return bilgiGuncelle(d, e.index, (b) => ({ ...b, digerBirlestir: e.birlestir, digerKullanici: true }));
+    case "apaGosterDegistir":
+      return bilgiGuncelle(d, e.index, (b) => ({ ...b, apaGoster: e.goster }));
     case "yeniOnayla":
       return bilgiGuncelle(d, e.index, (b) => ({ ...b, onaylandi: true }));
     case "kimlikSec": {
@@ -552,10 +583,10 @@ function sayisalAcik(d: Durum, b: BilgiAyari): boolean {
 /**
  * Ondalık denetimi (ayırıcı sorusu ya da çelişki) gösterilecek sütun: yapılandırmada türü sayı
  * olan, kimlik olmayan sütun. Açıksa Devam'ı kilitler; kapalıysa kilitlemez (cevaplanmazsa
- * sütun APA tablosuna girmez, §7.1).
+ * sütun APA tablosuna girmez, §7.1). "APA tablosunda göster" kapalı sütun okunmaz; denetim yok.
  */
 export function ondalikDenetimi(d: Durum, b: BilgiAyari): boolean {
-  return b.index !== d.kimlik && sutunTuru(b) === "sayi";
+  return b.index !== d.kimlik && sutunTuru(b) === "sayi" && (b.acik || b.apaGoster);
 }
 
 function bilgilerNedeni(d: Durum): string | null {

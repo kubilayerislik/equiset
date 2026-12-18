@@ -44,6 +44,7 @@ function yapilandirma(sutunlar: [string, Role][]): AllocationConfig {
       esit_dagit: rol === "stratum",
       merges: [],
       ondalik_ayirici: "otomatik",
+      apa_goster: true,
     })),
     n_t: 10,
     n_c: 10,

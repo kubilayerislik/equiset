@@ -46,6 +46,7 @@ const sutun = (index: number, header: string, rol: Role, merges: Sutun['merges']
   ...ALANLAR[rol],
   merges,
   ondalik_ayirici: 'otomatik',
+  apa_goster: true,
 });
 
 type Senaryo = {

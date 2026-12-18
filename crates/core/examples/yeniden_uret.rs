@@ -204,6 +204,7 @@ mod tests {
                     esit_dagit: false,
                     merges: vec![],
                     ondalik_ayirici: Default::default(),
+                    apa_goster: true,
                 })
                 .collect(),
             n_t: 12,

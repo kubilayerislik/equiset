@@ -206,7 +206,8 @@ pub(crate) enum KapaliOkuma {
     Atla,
 }
 
-/// Sütun kapalıysa okunuşu, değilse (kimlik, dengelenen ya da kullanılamaz) `None`.
+/// Sütun kapalıysa okunuşu, değilse (kimlik, dengelenen, kullanılamaz ya da "APA tablosunda
+/// göster" kapalı, spec §13) `None`.
 /// Ayırıcı, dengelenen sütundaki kuralla çözülür; sayıdaki belirsizlik/çelişki burada hata değil
 /// `Atla`dır.
 pub(crate) fn kapali_okuma(
@@ -215,7 +216,7 @@ pub(crate) fn kapali_okuma(
     spec: &ColumnSpec,
     ci: usize,
 ) -> Result<Option<KapaliOkuma>, CoreError> {
-    if config.kodlama_rolu(spec) != Role::Unused {
+    if config.kodlama_rolu(spec) != Role::Unused || !spec.apa_goster {
         return Ok(None);
     }
     let rol = match spec.tur {

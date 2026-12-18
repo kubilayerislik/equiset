@@ -57,6 +57,9 @@ function sutunlar(d: Durum): ColumnSpec[] {
       esit_dagit: dengelensin && b.tabaka && tur === "secenek",
       merges: birlestirmeler(d, b),
       ondalik_ayirici: b.ayirici,
+      // "APA tablosunda göster" yalnızca kapalı, kimlik olmayan sütunda etkilidir; açık
+      // sütunda ve kimlikte true yazılır (§13).
+      apa_goster: dengelensin || b.index === d.kimlik ? true : b.apaGoster,
     };
   });
 }

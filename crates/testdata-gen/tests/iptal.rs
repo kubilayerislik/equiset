@@ -57,6 +57,7 @@ fn t_iptal_en_az_3000_cekim_gerektirir() {
                     esit_dagit: false,
                     merges: vec![],
                     ondalik_ayirici: OndalikAyirici::Otomatik,
+                    apa_goster: true,
                 }
             })
             .collect(),

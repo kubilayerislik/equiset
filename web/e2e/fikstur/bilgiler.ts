@@ -34,6 +34,17 @@ export function kimlikDosyasi(kimlikKalsin: boolean) {
   return xlsxDosyasi(kimlikKalsin ? 'kimlik-iki.xlsx' : 'kimlik-yeni-ad.xlsx', satirlar);
 }
 
+/**
+ * Kimlik benzeri sütunlar (spec §13; sahte numaralar): `TC` (11 basamak) ve `Telefon` (10 basamak)
+ * kapalı başlar ve tabloya alınmaz; `Gelir` (6 basamak) sıradan sayıdır.
+ */
+export function kimlikBenzeriDosyasi() {
+  const satirlar: Hucre[][] = [['Kimlik', 'Yaş', 'TC', 'Telefon', 'Gelir']];
+  for (let i = 0; i < 24; i++)
+    satirlar.push([kimlik(i), 18 + ((i * 7) % 40), 10_000_000_000 + i * 7_919, 5_320_000_000 + i * 53, 100_000 + i * 1_013]);
+  return xlsxDosyasi('kimlik-benzeri.xlsx', satirlar);
+}
+
 /** `Gelir`: sayılar, ama 3 satırda "bilinmiyor"; kimlik ve cinsiyet sütunları da var. */
 export function bilinmiyorDosyasi() {
   const satirlar: Hucre[][] = [['Kimlik', 'Gelir', 'Cinsiyet']];

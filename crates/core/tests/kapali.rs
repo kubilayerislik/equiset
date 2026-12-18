@@ -1,10 +1,11 @@
 //! Kapalı (dengelenmeyen) bilgilerin özetleri, okuma sorunları ve veri özetleri (sentetik veri,
 //! bellekte kurulan çalışma kitapları).
 
+use equiset_core::apa::{ApaBicimi, apa_tablosu};
 use equiset_core::{
     AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, ColumnSpec, Grup,
     MissingMethod, OndalikAyirici, Ozet, RaporSatiri, SatirTuru, TestTuru, Tur, Uyari,
-    analyze_sheet, denge_raporu, parse_sheet, veri_ozetleri,
+    analyze_sheet, denge_raporu, parametreler_oku, parse_sheet, sonuc_yaz, veri_ozetleri,
 };
 use rust_xlsxwriter::Workbook;
 
@@ -54,6 +55,7 @@ fn sp(index: u32, header: &str, tur: Tur, dengelensin: bool) -> ColumnSpec {
         esit_dagit: false,
         merges: vec![],
         ondalik_ayirici: OndalikAyirici::Otomatik,
+        apa_goster: true,
     }
 }
 
@@ -710,4 +712,101 @@ fn kapali_sutunun_okuma_uyarisi_tam_yazilir() {
         uyari_sayisi: 1,
         sutun_sayisi: 1
     }));
+    // "APA tablosunda göster" kapalı: kullanılmayan sayılır, uyarı özetlenir (Görev 18).
+    let mut c = yapilandirma(
+        &[("Yaş", Tur::Sayi, true), ("Not", Tur::Secenek, false)],
+        5,
+        5,
+        MissingMethod::MeanIndicator,
+    );
+    c.columns[2].ondalik_ayirici = OndalikAyirici::Nokta;
+    c.columns[2].apa_goster = false;
+    let r = calistir(&bayt, c);
+    assert!(r.uyarilar.contains(&Uyari::KullanilmayanSutunUyarilari {
+        uyari_sayisi: 1,
+        sutun_sayisi: 1
+    }));
+}
+
+fn degiskenler(r: &AllocationResult) -> Vec<String> {
+    apa_tablosu(r, ApaBicimi::TrVirgul)
+        .satirlar
+        .iter()
+        .map(|s| s.hucreler[0].iter().map(|p| p.metin.as_str()).collect())
+        .collect()
+}
+
+/// "APA tablosunda göster" kapalı (`apa_goster = false`) kapalı sütun APA tablosuna, veri
+/// özetlerine ve okuma uyarılarına girmez; atama değişmez. Açık sütunda ve kimlikte alan yok
+/// sayılır. Seçim Parametreler'de saklanır (Görev 18, spec §13).
+#[test]
+fn apa_goster_kapali_sutunu_disarida_birakir() {
+    let n = 30;
+    let bayt = dosya(&[
+        ("Yas", yas(n)),
+        ("Bolge", bolge(n, |i| i % 5 == 0)),
+        ("Not", bozuk_not(n, &[(2, "abc")])),
+        ("Boy", boy(n, |_| false)),
+    ]);
+    let kur = |gizle: bool| {
+        let mut c = yapilandirma(
+            &[
+                ("Yas", Tur::Sayi, true),
+                ("Bolge", Tur::Secenek, false),
+                ("Not", Tur::Sayi, false),
+                ("Boy", Tur::Sayi, false),
+            ],
+            10,
+            10,
+            MissingMethod::MeanIndicator,
+        );
+        if gizle {
+            c.columns[2].apa_goster = false;
+            c.columns[3].apa_goster = false;
+            // Açık sütunda ve kimlikte yok sayılır.
+            c.columns[1].apa_goster = false;
+            c.columns[0].apa_goster = false;
+        }
+        c
+    };
+    let gosterilen = calistir(&bayt, kur(false));
+    let gizli = calistir(&bayt, kur(true));
+
+    // Atama ve denge raporu aynı.
+    assert_eq!(gizli.atama.gruplar, gosterilen.atama.gruplar);
+    assert_eq!(gizli.kodlama.persons, gosterilen.kodlama.persons);
+    assert_eq!(gizli.rapor, gosterilen.rapor);
+
+    let t = degiskenler(&gizli);
+    assert!(t.iter().any(|d| d.starts_with("Yas")), "{t:?}");
+    assert!(t.iter().any(|d| d.starts_with("Boy")), "{t:?}");
+    assert!(!t.iter().any(|d| d.contains("Bolge")), "{t:?}");
+    assert!(!t.iter().any(|d| d.contains("Not")), "{t:?}");
+    let t0 = degiskenler(&gosterilen);
+    assert!(t0.iter().any(|d| d.starts_with("Bolge")), "{t0:?}");
+    assert!(t0.iter().any(|d| d.starts_with("Not")), "{t0:?}");
+
+    let basliklar: Vec<&str> = gizli
+        .veri_ozetleri
+        .sutunlar
+        .iter()
+        .map(|o| o.baslik.as_str())
+        .collect();
+    assert_eq!(basliklar, ["Kimlik", "Yas", "Boy"]);
+    assert!(kapali(&gizli, "Bolge").is_empty());
+    assert!(kapali(&gizli, "Not").is_empty());
+    // Gizli sütunun sayı olmayan hücresi uyarılmaz.
+    assert!(
+        !kodlar(&gizli).contains(&"SAYI_OLMAYAN_DEGER"),
+        "{:?}",
+        gizli.uyarilar
+    );
+    assert!(kodlar(&gosterilen).contains(&"SAYI_OLMAYAN_DEGER"));
+
+    // Parametreler seçimi saklar.
+    let p = parametreler_oku(&sonuc_yaz(&gizli).unwrap()).unwrap();
+    assert_eq!(p.config, gizli.config);
+    let goster: Vec<bool> = p.config.columns.iter().map(|c| c.apa_goster).collect();
+    // Kimlik, Yas (açık), Bolge, Not gizli; Boy gösterilir.
+    assert_eq!(goster, [false, false, false, false, true]);
 }

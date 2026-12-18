@@ -331,6 +331,7 @@ mod ondalik {
                 esit_dagit: false,
                 merges: vec![m],
                 ondalik_ayirici: Default::default(),
+                apa_goster: true,
             }],
             n_t: 2,
             n_c: 2,

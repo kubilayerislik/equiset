@@ -171,6 +171,13 @@ fn yol(ad: &str) -> std::path::PathBuf {
         .join(format!("../../testdata/altin/1c-{ad}.json"))
 }
 
+/// "APA tablosunda göster" geçiş modu (plan Görev 18, proje sahibi kararı 18 Aralık 2026):
+/// `apa_goster` alanı her sütunun Parametreler JSON'una girer. Altı altın dosya pilot sonrası
+/// metin değişikliğiyle birlikte tek seferde, proje sahibinin onayıyla yenilenir; o commit'te bu
+/// sabit kalkar. O zamana kadar Parametreler sayfası ve `xlsx_sha256` karşılaştırılmaz; Atama,
+/// Denge raporu, APA Tablo ve APA Table karşılaştırılmaya devam eder.
+const APA_GOSTER_GECIS: bool = true;
+
 fn dogrula(s: &Senaryo, gomulu: &str) {
     dogrula_yapilandirma(s.ad, &s.bayt, yapilandirma(s), gomulu);
 }
@@ -213,11 +220,17 @@ fn dogrula_yapilandirma(ad: &str, bayt: &[u8], c: AllocationConfig, gomulu: &str
         SAYFA_APA_TR,
         SAYFA_APA_EN,
     ] {
+        if APA_GOSTER_GECIS && sayfa == SAYFA_PARAMETRELER {
+            continue;
+        }
         assert_eq!(
             yeni["sayfalar"][sayfa], beklenen["sayfalar"][sayfa],
             "{}: '{}' sayfasının anlamsal dökümü altından farklı (bu bir hatadır)",
             ad, sayfa
         );
+    }
+    if APA_GOSTER_GECIS {
+        return;
     }
     assert_eq!(
         yeni["xlsx_sha256"], beklenen["xlsx_sha256"],
@@ -442,6 +455,7 @@ fn kapali_yapilandirma(bayt: &[u8]) -> AllocationConfig {
             esit_dagit: false,
             merges: vec![],
             ondalik_ayirici: Default::default(),
+            apa_goster: true,
         })
         .collect();
     AllocationConfig {

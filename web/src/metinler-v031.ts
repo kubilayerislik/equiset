@@ -17,6 +17,16 @@ export const YENI_DOSYA_SORUSU_ALFA = (alfa: Alfa): string =>
   `α = ${alfaMetni(alfa)} ile yazılan Excel'i indirmediniz. Yine de yeni dosyaya geçilsin mi?`;
 
 /**
+ * Kimlik benzeri sütunun (bütün dolu hücreler ondalıksız, farklı, en az 9 basamak; §13) satırında,
+ * sütun kapalı ve "APA tablosunda göster" kutusu kapalıyken görünen neden (§10/10). Sütunun neden
+ * kapalı başladığını da açıklar (proje sahibi, 18 Aralık 2026: aynı metin olabilir).
+ */
+export const KIMLIK_BENZERI_NEDENI = 'Kimlik numarasına benzediği için tabloya alınmadı.';
+
+/** Kapalı satırlardaki "APA tablosunda göster" kutusunun etiketi (§13). */
+export const APA_GOSTER_ETIKETI = 'APA tablosunda göster';
+
+/**
  * Önerisi "kullanılamaz" olan (tarih ya da 20'den fazla farklı değerli) bir sütun açıkken satırın
  * altındaki bilgi satırı (§7.1, §10/9). `n`: birleştirmelerden sonra kalan seçenek sayısı.
  */

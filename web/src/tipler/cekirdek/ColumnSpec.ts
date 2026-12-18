@@ -20,4 +20,11 @@ esit_dagit: boolean, merges: Array<LevelMerge>,
 /**
  * Sayı metinlerinin ondalık ayırıcısı; yoksa `otomatik` okunur.
  */
-ondalik_ayirici: OndalikAyirici, };
+ondalik_ayirici: OndalikAyirici, 
+/**
+ * "APA tablosunda göster" (spec §13). Yalnızca kapalı (`dengelensin = false`), kimlik
+ * olmayan, `tur ∈ {sayi, secenek}` sütunda etkilidir: `false` ise sütun APA tablosuna, veri
+ * özetlerine ve okuma uyarılarına girmez. Açık sütunda ve kimlikte yok sayılır. Alanı olmayan
+ * dosyalarda `true`.
+ */
+apa_goster: boolean, };

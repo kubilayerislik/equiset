@@ -9,6 +9,9 @@ import {
   SayfaAnalizi,
   analyzeSheet,
   girdiOzeti,
+  sablonOku,
+  sablonYapilandirmadan,
+  sablonYaz,
 } from "../generated/wasm-pkg/equiset_wasm.js";
 import { baslangicDurumu, indirge, type Durum, type Eylem } from "./durum.ts";
 import { kalanIstegi, sablondanUygula, yapilandirmaKur } from "./yapilandirma.ts";
@@ -64,6 +67,7 @@ test("yapilandirmaKur: ornek-kucuk varsayılanları", () => {
       esit_dagit: false,
       merges: [],
       ondalik_ayirici: "otomatik",
+      apa_goster: true,
     })),
     n_t: 12,
     n_c: 12,
@@ -142,6 +146,7 @@ test("merges: öneri ya da şablondaki birleştirmeler; Ayrı tut → boş", () 
       esit_dagit: false,
       birlestirmeler: c.index === 4 ? [{ from: ["Ankara", "İstanbul"], to: "Büyük" }] : [],
       ondalik_ayirici: "otomatik",
+      apa_goster: true,
     })),
     dosyada_olmayan: [],
     bulunamayan_duzeyler: [],
@@ -291,4 +296,130 @@ test("sablondanUygula: p_a, eksik ve grup adları ön değer; geri kalanı deği
   assert.deepEqual(d2.gruplar.adlar, ["Yeni", "Eski"]);
   assert.equal(d2.bilgiler, d.bilgiler);
   assert.equal(d.gelismis.p_a, "0.01");
+});
+
+/**
+ * Görev 18 (spec §13), gerçek çekirdekle: kimlik benzeri sütunlar (sahte TC ve telefon) kapalı
+ * ve gizli başlar; kullanıcı seçimleri atamada APA tablosuna ve şablon gidiş-dönüşüne geçer.
+ */
+function kimlikliDurum(): { d: Durum; bayt: Uint8Array } {
+  initSync({ module: readFileSync(PAKET) });
+  const satirlar: Hucre[][] = [["Kimlik", "Yaş", "TC", "Telefon", "Gelir"]];
+  for (let i = 0; i < 30; i++)
+    satirlar.push([
+      `K${i + 1}`,
+      18 + ((i * 7) % 40),
+      10_000_000_000 + i * 7_919,
+      5_320_000_000 + i * 53,
+      100_000 + ((i * 1_013) % 9_000),
+    ]);
+  const bayt = new Uint8Array(xlsxUret(satirlar));
+  const sema = JSON.parse(analyzeSheet(bayt, "Veri", 1)) as SheetSchema;
+  const d = indirge(baslangicDurumu("42"), {
+    tur: "dosyaOkundu",
+    dosya: { ad: "k.xlsx", baytlar: bayt.buffer as ArrayBuffer, sayfa: "Veri", baslikSatiri: 1, sema, girdiOzeti: girdiOzeti(bayt) },
+  });
+  return { d, bayt };
+}
+
+const ozet = (d: Durum) => d.bilgiler.map((b) => [b.baslik, b.acik, b.apaGoster]);
+
+test("kimlik benzeri sütunlar kapalı ve gizli başlar; seçimler APA tablosuna geçer (gerçek çekirdek)", () => {
+  const { d, bayt } = kimlikliDurum();
+  assert.deepEqual(ozet(d), [
+    ["Kimlik", false, true],
+    ["Yaş", true, true],
+    ["TC", false, false],
+    ["Telefon", false, false],
+    ["Gelir", true, true],
+  ]);
+  // Kullanıcı: Telefon'u gösterir, Gelir'i kapatıp gizler. (Tam sayı yaşlarla 30 kişide 0,01
+  // eşiğine ulaşılamıyor; 0,05 yeterli.)
+  const d2 = uygula(
+    d,
+    { tur: "hassasiyet", p_a: "0.05" },
+    { tur: "apaGosterDegistir", index: 3, goster: true },
+    { tur: "bilgiKapa", index: 4 },
+    { tur: "apaGosterDegistir", index: 4, goster: false },
+  );
+  const c = yapilandirmaKur(d2, SIMDI);
+  assert.deepEqual(
+    c.columns.map((s) => [s.header, s.tur, s.dengelensin, s.apa_goster]),
+    [
+      ["Kimlik", "kullanilamaz", false, true],
+      ["Yaş", "sayi", true, true],
+      ["TC", "sayi", false, false],
+      ["Telefon", "sayi", false, true],
+      ["Gelir", "sayi", false, false],
+    ],
+  );
+  const a = new Atayici(bayt, JSON.stringify(c));
+  try {
+    assert.equal(a.step(1_000_000).kabul, true);
+    const s = a.finish();
+    const apa = JSON.parse(s.sonuclar[0].apa) as { tr_virgul: ApaTablosu };
+    const ilk = apa.tr_virgul.satirlar.map((r) => r.hucreler[0].map((p) => p.metin).join(""));
+    assert.ok(ilk.some((m) => m.startsWith("Yaş")), ilk.join(" | "));
+    assert.ok(ilk.some((m) => m.startsWith("Telefon")), ilk.join(" | "));
+    assert.ok(!ilk.some((m) => m.startsWith("TC") || m.startsWith("Gelir")), ilk.join(" | "));
+  } finally {
+    a.free();
+  }
+});
+
+test("şablon gidiş-dönüşü seçimi iki yönde korur; sürüm 1 şablonu 'göster' açar (gerçek çekirdek)", () => {
+  const { d, bayt } = kimlikliDurum();
+  const d2 = uygula(
+    d,
+    { tur: "apaGosterDegistir", index: 3, goster: true },
+    { tur: "bilgiAc", index: 2 },
+    { tur: "bilgiKapa", index: 4 },
+    { tur: "apaGosterDegistir", index: 4, goster: false },
+  );
+  const metin = sablonYaz(sablonYapilandirmadan(JSON.stringify(yapilandirmaKur(d2, SIMDI)), "0.05"));
+  const okunan = sablonOku(new TextEncoder().encode(metin));
+  const analiz = new SayfaAnalizi(bayt, "Veri", 1);
+  try {
+    const e = JSON.parse(analiz.sablonEslestir(okunan)) as SablonEslesmesi;
+    const d3 = indirge(d, { tur: "sablonYuklendi", ad: "s.json", metin, eslesme: e });
+    // TC açık kaydedildi → açık; Telefon gösterildi; Gelir gizlendi.
+    assert.deepEqual(ozet(d3), ozet(d2));
+    assert.deepEqual(ozet(d3), [
+      ["Kimlik", false, true],
+      ["Yaş", true, true],
+      ["TC", true, false],
+      ["Telefon", false, true],
+      ["Gelir", false, false],
+    ]);
+
+    // Sürüm 1 şablonu: TC ve Telefon kapalı (`unused`), kural gizlemez.
+    const v1 = JSON.stringify({
+      sablon_surumu: 1,
+      sutunlar: [
+        { baslik: "Kimlik", rol: "id", birlestirmeler: [], ondalik_ayirici: "otomatik" },
+        { baslik: "Yaş", rol: "numeric", birlestirmeler: [], ondalik_ayirici: "otomatik" },
+        { baslik: "TC", rol: "unused", birlestirmeler: [], ondalik_ayirici: "otomatik" },
+        { baslik: "Telefon", rol: "unused", birlestirmeler: [], ondalik_ayirici: "otomatik" },
+        { baslik: "Gelir", rol: "numeric", birlestirmeler: [], ondalik_ayirici: "otomatik" },
+      ],
+      p_a: "0.05",
+      eksik: "mean_indicator",
+      grup_etiketleri: ["Deney", "Kontrol"],
+    });
+    const e1 = JSON.parse(analiz.sablonEslestir(sablonOku(new TextEncoder().encode(v1)))) as SablonEslesmesi;
+    const d4 = indirge(d, { tur: "sablonYuklendi", ad: "eski.json", metin: v1, eslesme: e1 });
+    assert.deepEqual(ozet(d4), [
+      ["Kimlik", false, true],
+      ["Yaş", true, true],
+      ["TC", false, true],
+      ["Telefon", false, true],
+      ["Gelir", true, true],
+    ]);
+    assert.deepEqual(
+      yapilandirmaKur(d4, SIMDI).columns.map((s) => s.apa_goster),
+      [true, true, true, true, true],
+    );
+  } finally {
+    analiz.free();
+  }
 });

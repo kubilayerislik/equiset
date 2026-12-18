@@ -8,6 +8,7 @@ const sutun: ColumnSchema = {
   header: 'gelir',
   tur: 'secenek',
   kimlik_adayi: false,
+  kimlik_benzeri: false,
   missing: 0,
   distinct: 5,
   levels: [],

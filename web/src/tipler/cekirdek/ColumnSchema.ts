@@ -17,7 +17,14 @@ tur: Tur,
 /**
  * Sütun kimlik olarak önerildi mi (`SheetSchema.kimlik_onerisi` ile aynı sütun).
  */
-kimlik_adayi: boolean, missing: number, distinct: number, 
+kimlik_adayi: boolean, 
+/**
+ * Kimlik numarasına benziyor mu (spec §13): en az bir dolu hücre var; bütün dolu hücreler
+ * ondalıksız, hepsi birbirinden farklı ve her biri en az 9 basamaklı (baştaki sıfır dahil).
+ * Arayüz kapalı satırda "APA tablosunda göster" kutusunu bu sütunda kapalı önerir.
+ * `kimlik_adayi`dan bağımsızdır.
+ */
+kimlik_benzeri: boolean, missing: number, distinct: number, 
 /**
  * `build_levels` sırasıyla (eksik düzey hariç); sayısal önerilen sütunda boş.
  */

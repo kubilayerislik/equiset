@@ -843,7 +843,7 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     await expect(onTest).toContainText(TUR_SECENEK);
     await metinKaydet(s.p, 'varyant-tur-once');
     await satirGoruntusu(s.p, 'varyant-tur-once', TUR_BASLIGI, [{ secici: degistir, numara: 1, yer: 'sag' }]);
-    await onTest.getByRole('button', { name: `${TUR_BASLIGI} türünü değiştir` }).click();
+    await onTest.getByRole('button', { name: `türü değiştir: ${TUR_BASLIGI}` }).click();
     await expect(onTest).toContainText('Sayı');
     await expect(onTest).not.toContainText(TUR_SECENEK);
     await metinKaydet(s.p, 'varyant-tur-sonra');

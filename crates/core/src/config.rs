@@ -61,6 +61,17 @@ pub struct ColumnSpec {
     /// Sayı metinlerinin ondalık ayırıcısı; yoksa `otomatik` okunur.
     #[serde(default)]
     pub ondalik_ayirici: OndalikAyirici,
+    /// "APA tablosunda göster" (spec §13). Yalnızca kapalı (`dengelensin = false`), kimlik
+    /// olmayan, `tur ∈ {sayi, secenek}` sütunda etkilidir: `false` ise sütun APA tablosuna, veri
+    /// özetlerine ve okuma uyarılarına girmez. Açık sütunda ve kimlikte yok sayılır. Alanı olmayan
+    /// dosyalarda `true`.
+    #[serde(default = "dogru")]
+    pub apa_goster: bool,
+}
+
+/// `serde` varsayılanı: `true`.
+pub(crate) fn dogru() -> bool {
+    true
 }
 
 /// Sütun başına ondalık ayırıcı seçimi.
@@ -327,6 +338,7 @@ mod tests {
                     esit_dagit: false,
                     merges: vec![],
                     ondalik_ayirici: OndalikAyirici::Otomatik,
+                    apa_goster: true,
                 },
                 ColumnSpec {
                     index: 1,
@@ -339,6 +351,7 @@ mod tests {
                         to: "K".into(),
                     }],
                     ondalik_ayirici: OndalikAyirici::Virgul,
+                    apa_goster: false,
                 },
             ],
             n_t: 10,
@@ -426,9 +439,11 @@ mod tests {
             esit_dagit: false,
             merges: vec![],
             ondalik_ayirici: OndalikAyirici::Virgul,
+            apa_goster: true,
         };
         let j = serde_json::to_string(&c).unwrap();
         assert!(j.contains("\"ondalik_ayirici\":\"virgul\""));
+        assert!(j.contains("\"apa_goster\":true"));
         assert_eq!(serde_json::from_str::<ColumnSpec>(&j).unwrap(), c);
     }
 }

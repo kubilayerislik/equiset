@@ -8,10 +8,12 @@ import {
   belirsizDosya,
   bilinmiyorDosyasi,
   bosSutunluDosya,
+  kimlikBenzeriDosyasi,
   kimlikDosyasi,
   sabitSutunluDosya,
 } from './fikstur/bilgiler.ts';
-import { COK_SECENEK_BILGISI } from '../src/metinler-v031.ts';
+import AxeBuilder from '@axe-core/playwright';
+import { COK_SECENEK_BILGISI, KIMLIK_BENZERI_NEDENI } from '../src/metinler-v031.ts';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
@@ -96,7 +98,7 @@ test('belirsiz ayırıcı: soru ve okunuş düğmeleri; seçim sonrası çelişk
   // Türü değiştir: sayısal ↔ kategorik; kategorikte çelişki engel değildir.
   await anahtar(page, 'Puan').click();
   await expect(devam).toBeDisabled();
-  await satir(page, 'Puan').getByRole('button', { name: 'Puan türünü değiştir' }).click();
+  await satir(page, 'Puan').getByRole('button', { name: 'türü değiştir: Puan' }).click();
   await expect(satir(page, 'Puan')).toContainText('20 seçenek');
   await expect(satir(page, 'Puan').getByText('Her seçeneği gruplara birebir eşit dağıt')).toBeVisible();
   await expect(devam).toBeEnabled();
@@ -122,7 +124,9 @@ test('Tümü anahtarı hepsini kapatıp açar; durum metni; hiç bilgi yoksa Dev
   await expect(page.getByTestId('devam')).toBeDisabled();
   await expect(page.getByTestId('devam-nedeni')).toHaveText('En az bir bilgi seçin.');
   // Kapalı kategorikte tabaka kutusu yok.
-  await expect(satir(page, 'Cinsiyet').getByRole('checkbox')).toHaveCount(0);
+  await expect(
+    satir(page, 'Cinsiyet').getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' }),
+  ).toHaveCount(0);
 
   await tumu(page).click();
   await expect(durum).toHaveText('Tümü açık');
@@ -363,7 +367,7 @@ test('sayı olmayan değerler okuma sırasında sütunun altında görünür; ka
   const uyari = satir(page, 'Gelir').getByTestId('sutun-uyarisi');
   // Öneri kategorik: sayısal yapınca uyarı çıkar.
   await expect(uyari).toHaveCount(0);
-  await page.getByRole('button', { name: 'Gelir türünü değiştir' }).click();
+  await page.getByRole('button', { name: 'türü değiştir: Gelir' }).click();
   await expect(uyari).toHaveText(metin);
   await expect(page.getByText(metin)).toHaveCount(1);
   // Kapatınca kalkar, açınca gelir.
@@ -372,7 +376,7 @@ test('sayı olmayan değerler okuma sırasında sütunun altında görünür; ka
   await anahtar(page, 'Gelir').click();
   await expect(uyari).toHaveText(metin);
   // Kategorik yapınca kalkar.
-  await page.getByRole('button', { name: 'Gelir türünü değiştir' }).click();
+  await page.getByRole('button', { name: 'türü değiştir: Gelir' }).click();
   await expect(uyari).toHaveCount(0);
 });
 
@@ -484,4 +488,51 @@ test('kapalı sayı sütununda ondalık sorusu cevaplanabilir; Devam etkin kalı
   await expect(devam).toBeEnabled();
   await devam.click();
   await expect(page).toHaveURL(/#adim-3$/);
+});
+
+// Görev 18 (spec §13): kimlik benzeri sütun kapalı başlar; kapalı satırda "APA tablosunda göster"
+// kutusu ve neden satırı; kutu açılınca neden satırı kalkar; açık satırda kutu yok; axe geçer.
+/** Ekran geçişleri bitince (yarı saydam metin ihlal sayılmasın) axe ihlalleri. */
+async function axeIhlalleri(page: Page) {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  return (await new AxeBuilder({ page }).analyze()).violations;
+}
+
+test('kimlik benzeri sütun kapalı başlar; "APA tablosunda göster" kutusu ve neden satırı', async ({ page }) => {
+  await bilgilereGec(page, kimlikBenzeriDosyasi());
+  const tc = satir(page, 'TC');
+  const kutu = (baslik: string) => satir(page, baslik).getByRole('checkbox', { name: 'APA tablosunda göster' });
+  await expect(anahtar(page, 'TC')).toHaveAttribute('aria-checked', 'false');
+  await expect(anahtar(page, 'Telefon')).toHaveAttribute('aria-checked', 'false');
+  await expect(kutu('TC')).not.toBeChecked();
+  await expect(tc.getByTestId('apa-nedeni')).toHaveText(KIMLIK_BENZERI_NEDENI);
+  // Açık satırda kutu yok.
+  await expect(anahtar(page, 'Gelir')).toHaveAttribute('aria-checked', 'true');
+  await expect(kutu('Gelir')).toHaveCount(0);
+  await expect(kutu('Yaş')).toHaveCount(0);
+
+  expect(await axeIhlalleri(page)).toEqual([]);
+
+  // Kutu açılınca neden satırı kalkar.
+  await kutu('TC').check();
+  await expect(kutu('TC')).toBeChecked();
+  await expect(tc.getByTestId('apa-nedeni')).toHaveCount(0);
+  await kutu('TC').uncheck();
+  await expect(tc.getByTestId('apa-nedeni')).toHaveText(KIMLIK_BENZERI_NEDENI);
+
+  // Açılan kimlik benzeri sütun dengelenir; kutu ve neden kalkar. Kapatınca kutu kapalı döner.
+  await anahtar(page, 'Telefon').click();
+  await expect(anahtar(page, 'Telefon')).toHaveAttribute('aria-checked', 'true');
+  await expect(kutu('Telefon')).toHaveCount(0);
+  await expect(satir(page, 'Telefon').getByTestId('apa-nedeni')).toHaveCount(0);
+  await anahtar(page, 'Telefon').click();
+  await expect(kutu('Telefon')).not.toBeChecked();
+  await expect(satir(page, 'Telefon').getByTestId('apa-nedeni')).toHaveText(KIMLIK_BENZERI_NEDENI);
+
+  // Sıradan sütun kapatılınca kutu açık gelir, neden satırı yok.
+  await anahtar(page, 'Gelir').click();
+  await expect(kutu('Gelir')).toBeChecked();
+  await expect(satir(page, 'Gelir').getByTestId('apa-nedeni')).toHaveCount(0);
+
+  expect(await axeIhlalleri(page)).toEqual([]);
 });

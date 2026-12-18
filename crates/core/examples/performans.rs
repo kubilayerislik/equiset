@@ -65,6 +65,7 @@ fn yapilandirma(tabakali: bool, p_a: AcceptanceProb, tohum: u64) -> AllocationCo
                 esit_dagit,
                 merges: vec![],
                 ondalik_ayirici: Default::default(),
+                apa_goster: true,
             })
             .collect(),
         n_t: 300,
@@ -212,6 +213,7 @@ fn seyrek_yapilandirma(diger: bool, p_a: AcceptanceProb, tohum: u64) -> Allocati
             esit_dagit: false,
             merges,
             ondalik_ayirici: Default::default(),
+            apa_goster: true,
         });
     };
     ekle("Kimlik".into(), Tur::Kullanilamaz, vec![]);

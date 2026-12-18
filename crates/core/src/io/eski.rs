@@ -100,6 +100,8 @@ pub(crate) fn v1_yapilandirma(deger: serde_json::Value) -> Result<AllocationConf
             esit_dagit: r.esit_dagit,
             merges: s.merges.clone(),
             ondalik_ayirici: s.ondalik_ayirici,
+            // Eski dosyalarda "APA tablosunda göster" yoktu: göster (spec §13).
+            apa_goster: true,
         });
     }
     if kimlikler.len() > 1 {
@@ -186,6 +188,8 @@ fn v1_sablon_kur(
                     esit_dagit: r.esit_dagit,
                     birlestirmeler: s.birlestirmeler,
                     ondalik_ayirici: s.ondalik_ayirici,
+                    // Eski dosyalarda "APA tablosunda göster" yoktu: göster (spec §13).
+                    apa_goster: true,
                 }
             })
             .collect(),

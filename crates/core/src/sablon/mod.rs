@@ -50,6 +50,9 @@ pub struct SablonSutunu {
     pub esit_dagit: bool,
     pub birlestirmeler: Vec<LevelMerge>,
     pub ondalik_ayirici: OndalikAyirici,
+    /// "APA tablosunda göster" (`ColumnSpec::apa_goster`); alanı olmayan şablonda `true`.
+    #[serde(default = "crate::config::dogru")]
+    pub apa_goster: bool,
 }
 
 impl Sablon {
@@ -73,6 +76,7 @@ impl Sablon {
                     esit_dagit: s.esit_dagit,
                     birlestirmeler: s.merges.clone(),
                     ondalik_ayirici: s.ondalik_ayirici,
+                    apa_goster: s.apa_goster,
                 })
                 .collect(),
             p_a: c.p_a,

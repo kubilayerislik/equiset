@@ -12,4 +12,8 @@ export type SablonSutunu = { baslik: string,
  * `None` ("bilinmiyor"): yalnızca eski şablon çevirisinden çıkar; eşleştirmede tür
  * dosyadan önerilir.
  */
-tur: Tur | null, dengelensin: boolean, esit_dagit: boolean, birlestirmeler: Array<LevelMerge>, ondalik_ayirici: OndalikAyirici, };
+tur: Tur | null, dengelensin: boolean, esit_dagit: boolean, birlestirmeler: Array<LevelMerge>, ondalik_ayirici: OndalikAyirici, 
+/**
+ * "APA tablosunda göster" (`ColumnSpec::apa_goster`); alanı olmayan şablonda `true`.
+ */
+apa_goster: boolean, };

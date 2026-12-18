@@ -45,6 +45,25 @@ export function kimlikBenzeriDosyasi() {
   return xlsxDosyasi('kimlik-benzeri.xlsx', satirlar);
 }
 
+/**
+ * 15 kişilik liste (spec §13 ek karar; açıkça sahte değerler): `Ad soyad`, `E-posta` ve `Telefon`
+ * ("+90 …") her değeri farklı seçenektir, kapalı başlar ve tabloya alınmaz. `Cinsiyet` (3 seçenek) ve
+ * `Ön test` (0–8) etkilenmez. `satirSayisi` 25 olursa aynı sütunlar kullanılamaz olur.
+ */
+export function kimlikBenzeriSecenekDosyasi(satirSayisi = 15) {
+  const satirlar: Hucre[][] = [['Kimlik', 'Ad soyad', 'E-posta', 'Telefon', 'Cinsiyet', 'Ön test']];
+  for (let i = 0; i < satirSayisi; i++)
+    satirlar.push([
+      kimlik(i),
+      `Sahte Kişi${i} Deneme${i}`,
+      `sahte${i}@ornek.invalid`,
+      `+90 555 000 ${String(Math.floor(i / 10)).padStart(2, '0')} ${String((i % 10) + 10)}`,
+      ['Kadın', 'Erkek', 'Diğer'][i % 3]!,
+      i % 9,
+    ]);
+  return xlsxDosyasi('kimlik-benzeri-secenek.xlsx', satirlar);
+}
+
 /** `Gelir`: sayılar, ama 3 satırda "bilinmiyor"; kimlik ve cinsiyet sütunları da var. */
 export function bilinmiyorDosyasi() {
   const satirlar: Hucre[][] = [['Kimlik', 'Gelir', 'Cinsiyet']];

@@ -9,6 +9,7 @@ import {
   bilinmiyorDosyasi,
   bosSutunluDosya,
   kimlikBenzeriDosyasi,
+  kimlikBenzeriSecenekDosyasi,
   kimlikDosyasi,
   sabitSutunluDosya,
 } from './fikstur/bilgiler.ts';
@@ -497,6 +498,37 @@ async function axeIhlalleri(page: Page) {
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
   return (await new AxeBuilder({ page }).analyze()).violations;
 }
+
+test('15 kişilik listede ad soyad, e-posta ve "+90" telefonu kimlik benzeri: kapalı, kutu kapalı, neden satırı var', async ({ page }) => {
+  await bilgilereGec(page, kimlikBenzeriSecenekDosyasi(15));
+  const kutu = (baslik: string) => satir(page, baslik).getByRole('checkbox', { name: 'APA tablosunda göster' });
+  for (const b of ['Ad soyad', 'E-posta', 'Telefon']) {
+    await expect(anahtar(page, b)).toHaveAttribute('aria-checked', 'false');
+    await expect(kutu(b)).not.toBeChecked();
+    await expect(satir(page, b).getByTestId('apa-nedeni')).toHaveText(KIMLIK_BENZERI_NEDENI);
+  }
+  // 3 seçenekli cinsiyet ve 0–8 ön test etkilenmez: açık, kutu ve neden yok.
+  for (const b of ['Cinsiyet', 'Ön test']) {
+    await expect(anahtar(page, b)).toHaveAttribute('aria-checked', 'true');
+    await expect(kutu(b)).toHaveCount(0);
+    await expect(satir(page, b).getByTestId('apa-nedeni')).toHaveCount(0);
+  }
+  // Kullanıcı iki yönde geçersiz kılabilir.
+  await kutu('Ad soyad').check();
+  await expect(satir(page, 'Ad soyad').getByTestId('apa-nedeni')).toHaveCount(0);
+  await anahtar(page, 'E-posta').click();
+  await expect(anahtar(page, 'E-posta')).toHaveAttribute('aria-checked', 'true');
+  await expect(kutu('E-posta')).toHaveCount(0);
+  expect(await axeIhlalleri(page)).toEqual([]);
+});
+
+test('20\'den fazla satırda aynı sütunlar kullanılamaz: kapalı, kutu yok', async ({ page }) => {
+  await bilgilereGec(page, kimlikBenzeriSecenekDosyasi(25));
+  for (const b of ['Ad soyad', 'E-posta', 'Telefon']) {
+    await expect(anahtar(page, b)).toHaveAttribute('aria-checked', 'false');
+    await expect(satir(page, b).getByRole('checkbox', { name: 'APA tablosunda göster' })).toHaveCount(0);
+  }
+});
 
 test('kimlik benzeri sütun kapalı başlar; "APA tablosunda göster" kutusu ve neden satırı', async ({ page }) => {
   await bilgilereGec(page, kimlikBenzeriDosyasi());

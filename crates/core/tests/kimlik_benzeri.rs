@@ -84,8 +84,9 @@ fn kimlik_benzeri_sutunlar() {
     for b in ["TC", "Cep", "Telefon", "Öğrenci numarası"] {
         assert!(benzer_mi(&s, b), "{b}");
     }
-    // "Kimlik" (K1…) metin: kural dışı.
-    assert!(!benzer_mi(&s, "Kimlik"));
+    // "Kimlik" (K1…) metin: 9 basamak kuralı dışı; ama her değeri farklı seçenek olduğu için
+    // Görev 20 kuralıyla kimlik benzeri (kimlik olmaktan çıkarılırsa tabloya girmez).
+    assert!(benzer_mi(&s, "Kimlik"));
 }
 
 #[test]
@@ -120,9 +121,12 @@ fn tek_hucre_kurali_bozar() {
         ("Ondalıklı", ondalikli),
         ("Kısa metin", kisa_metin),
     ]);
-    for b in ["Tekrar", "Kısa", "Ondalıklı", "Kısa metin"] {
+    for b in ["Tekrar", "Kısa", "Ondalıklı"] {
         assert!(!benzer_mi(&s, b), "{b}");
     }
+    // "Kısa metin": 9 basamak kuralını bozar ama metin sütunudur, 20 değerin hepsi farklı bir
+    // seçenektir; Görev 20 kuralıyla yine kimlik benzeri.
+    assert!(benzer_mi(&s, "Kısa metin"));
 }
 
 #[test]

@@ -1108,3 +1108,48 @@ test("şablon ve sonuç dosyası kendi kaydettiği seçimle açılır; eski dosy
   assert.deepEqual([bilgi(d, 2).acik, bilgi(d, 2).apaGoster], [false, false]);
   assert.equal(kimlikBenzeriNedeni(d, bilgi(d, 2)), KIMLIK_BENZERI_NEDENI);
 });
+
+// --- Her değeri farklı seçenek sütunları kimlik benzeridir (Görev 20, spec §13 ek karar) ---
+
+// 15 kişilik liste: Kimlik, Ad soyad / E-posta / Telefon (seçenek, kimlik benzeri), Cinsiyet (3 seçenek),
+// Ön test (0–8, sayı), Gönüllü (tek değer + boş hücreler).
+const KUCUK_LISTE = sema(
+  [
+    sutun(0, "Kimlik", { kimlik_adayi: true, kimlik_benzeri: true, distinct: 15 }),
+    sutun(1, "Ad soyad", { kimlik_benzeri: true, distinct: 15 }),
+    sutun(2, "E-posta", { kimlik_benzeri: true, distinct: 15 }),
+    sutun(3, "Telefon", { kimlik_benzeri: true, distinct: 15 }),
+    sutun(4, "Cinsiyet", { distinct: 3 }),
+    sutun(5, "Ön test", { tur: "sayi", distinct: 9 }),
+    sutun(6, "Gönüllü", { distinct: 1, missing: 4 }),
+  ],
+  15,
+);
+
+test("her değeri farklı seçenek sütunları kapalı başlar, kutu kapalı, neden satırı var; tür seçenek kalır", () => {
+  const d = oku(KUCUK_LISTE);
+  for (const i of [1, 2, 3]) {
+    const b = bilgi(d, i);
+    assert.deepEqual([b.acik, b.apaGoster, b.tur], [false, false, "secenek"], b.baslik);
+    assert.equal(apaKutusuVar(d, b), true);
+    assert.equal(kimlikBenzeriNedeni(d, b), KIMLIK_BENZERI_NEDENI);
+    assert.deepEqual(apaAlani(d, i), ["secenek", false, false]);
+  }
+  // Etkilenmeyenler: 3 seçenekli cinsiyet ve ön test açık, kutu yok; tek değer + boş kapalı ama gösterilir.
+  for (const i of [4, 5]) {
+    const b = bilgi(d, i);
+    assert.deepEqual([b.acik, b.apaGoster], [true, true], b.baslik);
+    assert.equal(kimlikBenzeriNedeni(d, b), null);
+  }
+  const gonullu = bilgi(d, 6);
+  assert.deepEqual([gonullu.acik, gonullu.apaGoster], [false, true]);
+  assert.equal(kimlikBenzeriNedeni(d, gonullu), null);
+});
+
+test("kullanıcı her değeri farklı seçenek sütununu iki yönde geçersiz kılar", () => {
+  let d = indirge(oku(KUCUK_LISTE), { tur: "apaGosterDegistir", index: 1, goster: true });
+  assert.deepEqual(apaAlani(d, 1), ["secenek", false, true]);
+  assert.equal(kimlikBenzeriNedeni(d, bilgi(d, 1)), null);
+  d = indirge(d, { tur: "bilgiAc", index: 2 });
+  assert.deepEqual(apaAlani(d, 2), ["secenek", true, true]);
+});

@@ -36,8 +36,11 @@ pub struct ColumnSchema {
     pub tur: Tur,
     /// Sütun kimlik olarak önerildi mi (`SheetSchema.kimlik_onerisi` ile aynı sütun).
     pub kimlik_adayi: bool,
-    /// Kimlik numarasına benziyor mu (spec §13): en az bir dolu hücre var; bütün dolu hücreler
-    /// ondalıksız, hepsi birbirinden farklı ve her biri en az 9 basamaklı (baştaki sıfır dahil).
+    /// Kimlik benzeri mi (spec §13): ya en az bir dolu hücre var, bütün dolu hücreler ondalıksız,
+    /// hepsi birbirinden farklı ve her biri en az 9 basamaklı (baştaki sıfır dahil); ya da önerilen
+    /// tür `Secenek`, en az iki dolu hücre var ve dolu hücrelerin hepsi farklı (her seçenek tek
+    /// kişiye ait: ad soyad, e-posta, telefon). Tek dolu hücre ve "tek değer + boş" sütunu
+    /// ikinci koşula girmez (Görev 17).
     /// Arayüz kapalı satırda "APA tablosunda göster" kutusunu bu sütunda kapalı önerir.
     /// `kimlik_adayi`dan bağımsızdır.
     pub kimlik_benzeri: bool,
@@ -371,7 +374,8 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             header: header.clone(),
             tur: kimliksiz_tur,
             kimlik_adayi: role == Role::Id,
-            kimlik_benzeri: kimlik_benzeri_mi(sheet, j),
+            kimlik_benzeri: kimlik_benzeri_mi(sheet, j)
+                || (kimliksiz_tur == Tur::Secenek && d >= 2 && d == n),
             missing,
             distinct: d,
             levels,

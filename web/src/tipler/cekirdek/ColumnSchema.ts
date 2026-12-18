@@ -19,8 +19,11 @@ tur: Tur,
  */
 kimlik_adayi: boolean, 
 /**
- * Kimlik numarasına benziyor mu (spec §13): en az bir dolu hücre var; bütün dolu hücreler
- * ondalıksız, hepsi birbirinden farklı ve her biri en az 9 basamaklı (baştaki sıfır dahil).
+ * Kimlik benzeri mi (spec §13): ya en az bir dolu hücre var, bütün dolu hücreler ondalıksız,
+ * hepsi birbirinden farklı ve her biri en az 9 basamaklı (baştaki sıfır dahil); ya da önerilen
+ * tür `Secenek`, en az iki dolu hücre var ve dolu hücrelerin hepsi farklı (her seçenek tek
+ * kişiye ait: ad soyad, e-posta, telefon). Tek dolu hücre ve "tek değer + boş" sütunu
+ * ikinci koşula girmez (Görev 17).
  * Arayüz kapalı satırda "APA tablosunda göster" kutusunu bu sütunda kapalı önerir.
  * `kimlik_adayi`dan bağımsızdır.
  */

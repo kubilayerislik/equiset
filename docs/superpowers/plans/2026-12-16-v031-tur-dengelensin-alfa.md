@@ -744,15 +744,22 @@ tabloda değil. Kimlik benzeri = bütün dolu hücreler ondalıksız, hepsi fark
 dahil). Neden satırı yer tutucusu `web/src/metinler-v031.ts`'te. Şablon ve Parametreler seçimi saklar; eski
 dosyalarda varsayılan "göster". Kullanıcının seçimi iki yönde öneriyi geçersiz kılar.
 
-**Saklama biçimi:** spec §13'te önerilen biçimle, yeni alan eklenmez. Gizlenen kapalı sütun yapılandırmaya ve
-şablona `tur = kullanilamaz` olarak yazılır (önerisi `kullanilamaz` olan sütunun kapalıyken yazılışı gibi).
-Arayüz seçilen türü ayrıca saklar; sütun açılınca o türle döner. Kimlik benzeri işareti `ColumnSchema`'da durur
-(çekirdek, `schema/suggest.rs`). Bu biçim `BICIM_SURUMU`, şablon sürümü ve atama yolunu değiştirmez.
-- Yeni bir alan gerekirse (ör. bu biçim bir testte yetersiz kalırsa) dur ve bildir. O zaman proje sahibinin
-  kuralı geçerlidir: alan altın testinin geçiş modunda bekler; altı altın dosya pilot sonrası metin
-  değişikliğiyle birlikte tek seferde yenilenir.
-- Altı altın senaryonun hiçbirinde kimlik benzeri sütun yok. Bu yüzden bu biçimde altın dosyalar
-  değişmemelidir; değişirse dur.
+**Saklama biçimi (18 Aralık 2026, düzeltildi).** İlk biçim (gizlenen sütunu `tur = kullanilamaz` yazmak)
+denendi ve tutmadı: spec §4.2'ye göre sürüm 2 şablonundaki `kullanilamaz` yeni dosyadan yeniden önerilir
+(`sablon/eslestir.rs` `tur_coz`), bu yüzden kullanıcının "gizle" seçimi şablon gidiş-dönüşünde kayboluyor.
+Proje sahibinin §13'teki kuralı uygulanır: **yeni alan.**
+- Sütun başına `apa_goster: bool` (yapılandırma ve şablon sürüm 2), serde varsayılanı `true`. Eski dosyalarda
+  (alan yok) `true`. `BICIM_SURUMU` ve şablon sürümü değişmez; sürüm 2 henüz yayımlanmadı.
+- Anlamı: yalnızca kapalı (`dengelensin = false`), kimlik olmayan, `tur ∈ {sayi, secenek}` sütunda etkilidir.
+  `false` ise sütun APA tablosuna, veri özetlerine ve okuma uyarılarına girmez (§7.1'deki "kullanılan sütun"
+  tanımından çıkar). Açık sütunda ve kimlikte yok sayılır; arayüz bunlarda `true` yazar.
+- Kimlik benzeri işareti `ColumnSchema`'da durur (`kimlik_benzeri`, `schema/suggest.rs`).
+- **Altın geçiş modu:** alan her sütunun Parametreler JSON'unu değiştirdiği için altı altın dosya şimdi
+  yenilenmez. `crates/core/tests/altin.rs` ve `crates/wasm/tests/atayici.rs`'e geçiş sabiti geri gelir
+  (ör. `APA_GOSTER_GECIS = true`). Bu modda Parametreler sayfası ve `xlsx_sha256` karşılaştırılmaz; Atama,
+  Denge raporu, APA Tablo ve APA Table karşılaştırılmaya devam eder. Doğrudan çekirdek = wasm bayt eşitliği
+  sürer. Altı dosya pilot sonrası metin değişikliğiyle birlikte tek seferde, proje sahibinin onayıyla
+  yenilenir; geçiş sabiti o commit'te kalkar.
 
 - [ ] **Step 1: Başarısız testler.**
   - Çekirdek öneri: TC kimlik (11 basamak), telefon ("0532…" ve "532…"), 10 haneli öğrenci numarası →

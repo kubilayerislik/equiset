@@ -664,6 +664,8 @@ Proje sahibinin düzeltme listesi (17 Aralık 2026):
 - [ ] **Dipnot harfleri (proje sahibi, 18 Aralık 2026).** Kılavuz bugün "a"yı eşit dağıtımla tanımlıyor
   (`docs/kullanim-kilavuzu.md`, 6. bölüm, ③). Metin şöyle olur: harfler tablodaki sıraya göre verilir; eşit
   dağıtılan ve dengelemede kullanılmayan bilgiler kendi dipnotlarıyla işaretlenir (spec §7.4).
+- [ ] **Ertelenen dizgi maddeleri** ("Sonraki belge PR'ına kalanlar" bölümündeki üç kılavuz dizgisi maddesi):
+  burada, testleriyle yapılır.
 - [ ] **"APA tablosunda göster" kutusu (Görev 18).** Bilgiler bölümü kutuyu, kimlik benzeri sütunlarda neden
   kapalı önerildiğini ve kullanıcının değiştirebileceğini anlatır.
 - [ ] **Sonra:** kılavuz v0.3.1 dosyasından yeniden üretilir; bütün sayfalar denetlenir (bölüm içinde üçte birden
@@ -794,6 +796,9 @@ Proje sahibinin §13'teki kuralı uygulanır: **yeni alan.**
   "yeni dosyaya geçilsin mi?" sorusu açık kalmalı. (Otomatik test sistem listesine ulaşamıyor.)
 
 ## Sonraki belge PR'ına kalanlar
+
+Durum (18 Aralık 2026): CLAUDE.md'deki iki kural PR #13'te (yol haritası belge PR'ı). Kılavuz dizgisi maddeleri
+kod ve test gerektirdiği için o PR'a alınmadı; Görev 14'te yapılır.
 
 - CLAUDE.md'ye iki kalıcı kural (proje sahibi, 17 Aralık 2026):
   - main'e birleştirme ya da push, etiket ve Release işlemleri için açık onay. İstek tek mesajda: ne yapılacak,

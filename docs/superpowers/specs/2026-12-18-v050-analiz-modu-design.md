@@ -168,6 +168,7 @@ Welch t karşılaştırma notu da çıktıda yer almaz.
    - Analiz α'sı analiz ekranında seçilir: 0,05, 0,01 ya da 0,001; varsayılan 0,05.
    - α çıktıya yazılır. 0,05 değilse analiz dosyasının adı, sonuç dosyasındaki gibi `-alfa-0.01` /
      `-alfa-0.001` ekini alır.
+   0/1 ya da iki değerli sonuçta güven aralığı verilmez (4.1, madde 5).
 5. **B'nin alt sınırı (Karar 5'e girdi):** ulaşılabilir en küçük *p* 2/(B + 1)'dir. B α'ya bağlanır; kabaca kuyruk
    başına en az ~50 atama gerekir.
 6. **Sınırsız aralık.** Kabul edilebilir farklı atama sayısı çok küçükse aralık bir ya da iki yanda sınırsız
@@ -298,33 +299,63 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
 
 ## 4. Tutarlılık gözden geçirmesi (19 Aralık 2026)
 
-### 4.1 Kararlar arasında çelişki ya da boşluk — KARAR BEKLİYOR
+### 4.1 Açık konular 1–8 (KARAR VERİLDİ, proje sahibi, 19 Aralık 2026)
 
-1. **Tahmin edilen etkinin tanımı.** İki ifade farklı kitleleri anıyor:
-   - Karar 2'nin gerekçesi: "tahmin bütün atanan örneğe karşılık gelir" (varsayım: ayrılanlar kalanlara benziyor).
-   - Karar 3'ün rapor dili: "Tahmin edilen etki atanan (ve sonucu olan) kişiler içindir."
-   - Önerim: rapor iki katmanı ayrı söylesin. Test ve aralık, sonucu olan atanmış kişiler içindir. Ayrılanlar
-     kalanlara benziyorsa bu, bütün atanan örneğin etkisidir.
-2. **Ayrılma testinin istatistiği ve *p*'si** (Karar 1, madde 2). İki şey tanımlı değil:
-   - Oran farkı ham mı, m_s ağırlıklı mı? Önerim: m_s ağırlıklı (Karar 2 ile aynı).
-   - *p* hangi tanımla hesaplanır? Önerim: Karar 4'teki iki yönlü tanım.
-   - α ve B'nin analiz α'sından mı geldiği de yazılmadı. Önerim: evet, analiz α'sından.
-3. **Atamanın yeniden üretilmesi.** `docs/plan.md`'nin 2. adımı, atamayı aynı tohumla yeniden üretip grup
-   sütunuyla karşılaştırmayı ister. Spec'te yalnızca M denetimi var (Karar 3, madde 2). Sürüm uyarısı da yol
-   haritasındaki v0.5.0 kapısında. Önerim: önce yeniden üretim ve sürüm denetimi, sonra M denetimi. Herhangi
-   biri tutmazsa analiz durur ve nedenini yazar.
-4. **Ön çekimin akışı.** Ön çekimin kabul ettiği atamalar B'ye sayılıyor mu? Önerim: hayır. Ön çekim kendi
-   etiketli akışıyla yapılır ve sonuç ön çekimin büyüklüğüne bağlı olmaz.
+1. **Tahmin edilen etki: rapor iki katmanı ayrı söyler** (yer tutucu metin).
+   - (a) Sonucu olanlar için tahmin; tabakalar atamadaki paylarıyla ağırlıklandırılmıştır.
+   - (b) Ayrılanlar her tabakada ve grupta kalanlara benziyorsa bu, bütün atanan örneğin etkisidir.
 
-### 4.2 Henüz ele alınmamış konular — KARAR BEKLİYOR
+   Karar 2'nin gerekçesi ile Karar 3'ün rapor dili bu iki katmanla okunur.
+2. **Ayrılma testi** (Karar 1, madde 2'yi tamamlar).
+   - İstatistik, WWC tanımındaki ağırlıksız gruplar arası ayrılma farkıdır. Raporda görünen sayı ile sınanan sayı
+     aynıdır.
+   - Analizin referans atamaları kullanılır; ek çekim yapılmaz. Bütün tabakalar dahildir, bu yüzden istatistik
+     hiçbir atamada tanımsız kalmaz.
+   - *p*, Karar 4'teki iki yönlü tanımla hesaplanır.
+   - "Anlamlı" etiketi yoktur; yargı WWC sınıflandırmasından gelir.
+3. **Denetim sırası:** biçim ve sürüm denetimi → atamanın yeniden üretilmesi → M denetimi (Karar 3, madde 2).
+   Biri tutmazsa analiz durur ve nedenini yazar.
+   - Gruplar, satır sırasıyla değil kimlik sütunuyla karşılaştırılır.
+   - Satır eksik ya da fazlaysa ileti şunu söyler: "Ayrılan kişinin satırını silmeyin, sonuç hücresini boş
+     bırakın."
+   - Bütün eski biçim sürümleri desteklenir, v0.3.0 dahil. Altın test: v0.3.0 ile üretilmiş bir dosyanın analizi.
+4. **Ön çekim** ayrı bir akışla yapılır. Kabul edilen atamaları B'ye sayılmaz.
+5. **Sonuç türü:** sayı sütunu ve 0/1 sütunu.
+   - 0/1 sonuçta ya da yalnızca iki değer alan sonuçta test ve fark verilir. Fark, "oranlar arasındaki fark" olarak
+     etiketlenir.
+   - Bu sonuçlarda güven aralığı verilmez. Gerekçe cümlesi (yer tutucu): sabit etki varsayımı evet/hayır sonuçta
+     sağlanamaz.
+   - İkiden fazla seçenekli sonuç desteklenmez; ileti bunu söyler.
+6. **Her çalıştırmada tek sonuç sütunu.**
+   - Analiz tohumu yalnızca atama tohumundan türetilir; sütun adı türetmeye katılmaz. Böylece aynı dosyadaki bütün
+     sonuçlar aynı atamaları kullanır.
+   - Raporda çoklu karşılaştırma uyarısı yer alır (yer tutucu metin).
+7. **Çıktı ayrı bir Excel dosyasıdır; sonuç dosyası değiştirilmez.**
+   - Analiz dosyasında kişi düzeyinde satır yoktur (ad yok, kimlik yok); yalnızca toplamlar vardır.
+   - Dosya adı: `<sonuç dosyası kökü>-analiz-<sütun adı, güvenli karakterlere çevrilmiş>`. Analiz α'sı 0,05 değilse
+     aynı `-alfa-…` eki eklenir.
+   - Ekranda kısa bir özet de gösterilir.
+   - Sayfa yapısı önerisi aşağıdadır (4.2).
+8. **Eksik sayılan tek şey boş hücredir.**
+   - Sonuç sütununda sayı olmayan her değer (yok, NA, -, metin olarak yazılmış sayı) analizi durdurur.
+   - Sorunlu hücreler kimlik ve değerle listelenir: en fazla 20 hücre, kalanların yalnızca sayısı.
 
-5. **Sonuç değişkeninin türü.** Yalnızca sayı mı? 0/1 sonuçlar (ör. geçti/kaldı) ortalama farkıyla çalışır.
-   Kategorik sonuç kapsam dışı mı?
-6. **Birden çok sonuç sütunu.** Tek sütun mu? Birden çoksa çoklu karşılaştırma ele alınmalı.
-7. **Analiz çıktısının biçimi ve yeri.** Analiz sonucu ayrı bir Excel dosyası mı olur, sonuç dosyasına yeni
-   sayfalar mı eklenir, yalnızca ekranda mı gösterilir? Dosya adı kuralı Karar 4'te var (`-alfa-…` eki); adın
-   kökü belirsiz.
-8. **Sonuç sütununda sayı olmayan değerler.** Eksik mi sayılır (ayrılma), yoksa analiz durur mu?
+### 4.2 Analiz dosyasının sayfa yapısı (ÖNERİ — onay bekliyor)
+
+| Sayfa | İçerik |
+|---|---|
+| **Özet** | Sonuç sütunu; analiz α'sı. Atanan ve sonucu olan kişi sayıları (gruplara göre). Etki (ya da oran farkı), *p*, Monte Carlo SE, güven aralığı (ya da neden verilmediği). Varsayım ve yorum cümleleri: Karar 1 madde 5, 4.1 madde 1, çoklu karşılaştırma uyarısı. |
+| **Ayrılma** | Genel ayrılma ve gruplar arası ayrılma farkı. WWC sınıflandırması, iki sınırla. Ayrılma testinin *p*'si. Gruplara göre atanan ve sonucu olan kişi sayıları. |
+| **Analiz örneğinde denge** | Ayrılma varsa: her denge bilgisi için atamadaki SMD ile sonucu olanlardaki SMD yan yana. |
+| **Tabakalar** | Her tabaka için m_s, w_s, gruplara göre atanan ve sonucu olan sayısı, düşen tabakalar. |
+| **Randomizasyon dağılımı** | Histogramın sınıf aralıkları ve sıklıkları (toplu sayılar). |
+| **Parametreler** | Makine JSON'u, sabit ASCII anahtarlarla. İçerik: sonuç dosyasının SHA-256'sı, sürüm, analiz tohumu, B, α, ön çekimdeki kabul oranı, farklı atama sayısı, ulaşılabilir en küçük *p*, tanımsız atama sayısı, süre. |
+
+Önerimdeki bir koruma (onaya bağlı):
+- "Tabakalar" sayfasında tabaka × grup ortalamaları verilmez.
+- Bir tabakada bir grupta tek kişi varsa, o hücrenin ortalaması o kişinin sonucudur. Bu, kişi düzeyinde satır
+  yazmakla aynı olur.
+- Sayfada yalnızca sayılar ve ağırlıklar bulunur.
 
 ### 4.3 Yer tutucu metinler (pilot sonrası kesinleşir)
 
@@ -335,6 +366,11 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
 - Karar 5, madde 3: Monte Carlo duyarlılığı cümlesi.
 - Karar 5, madde 5: 10 dakikayı aşan süre onayı ve "sekme kapanırsa iptal olur" uyarısı.
 - Bölüm 3: "düşük / yüksek ayrılma" sınıflandırmasının ekrandaki ifadesi.
+- 4.1 madde 1: iki katmanlı etki cümlesi.
+- 4.1 madde 3: denetim iletileri ("Ayrılan kişinin satırını silmeyin, sonuç hücresini boş bırakın." dahil).
+- 4.1 madde 5: 0/1 sonuçta güven aralığının verilmeme gerekçesi; ikiden fazla seçenekli sonuç iletisi.
+- 4.1 madde 6: çoklu karşılaştırma uyarısı.
+- 4.1 madde 8: sayı olmayan değer iletisi.
 
 ### 4.4 Uygulamada güncellenecek belgeler
 
@@ -342,5 +378,7 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
   - §2.11: *p* formülü (Karar 4), "varsayılan B = 2.000" (Karar 5).
   - §3.1 tablosundaki "Analizde gereken yaklaşık çekim (B = 2.000)" sütunu.
   - §3.4'teki "B = 2.000 için" örneği.
-  - §3.3: "Değiştirilebilen tek şey B'dir" cümlesi; artık B değiştirilemez.
+  - §3.3: "Değiştirilebilen tek şey B'dir" cümlesi "Kullanıcının seçtiği tek şey analiz α'sıdır." olur (proje
+    sahibi, 19 Aralık 2026).
+- Bu güncelleme `docs/plan.md`'de v0.5.0'ın bir görevi olarak yazılıdır.
 - `docs/plan.md`'deki analiz bölümü bu belgeye göre güncellendi (19 Aralık 2026).

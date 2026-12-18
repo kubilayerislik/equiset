@@ -668,6 +668,14 @@ Proje sahibinin düzeltme listesi (17 Aralık 2026):
   burada, testleriyle yapılır.
 - [ ] **"APA tablosunda göster" kutusu (Görev 18).** Bilgiler bölümü kutuyu, kimlik benzeri sütunlarda neden
   kapalı önerildiğini ve kullanıcının değiştirebileceğini anlatır.
+- [ ] **Pilottan etkilenmeyen içerik cümleleri (proje sahibi, 19 Aralık 2026).** Yalnızca kaynak metin
+  (`docs/kullanim-kilavuzu.md`) değişir; PDF şimdi yeniden üretilmez.
+  - Dosya adındaki α eki cümlesi (yukarıdaki "Dosya adı cümlesi" maddesi).
+  - Dipnot harflerinin tabloda ilk geçiş sırasıyla verildiği cümlesi (yukarıdaki "Dipnot harfleri" maddesi).
+  - Kimlik benzeri sütunların kapalı başlaması ve "APA tablosunda göster" kutusunun kapalı önerilmesi, nedeniyle
+    birlikte (Görev 18 ve 20).
+- **Pilottan sonraya kalanlar:** APA kutusunun metni, Karar sütununun dili, Ort./SS ya da *M*/*SD* seçimi ve
+  kılavuz PDF'inin yeniden üretilmesi (tek sefer).
 - [ ] **Sonra:** kılavuz v0.3.1 dosyasından yeniden üretilir; bütün sayfalar denetlenir (bölüm içinde üçte birden
   büyük boşluk yok, başlık + giriş + görsel aynı sayfada), iki derlemenin SHA-256'sı aynı.
 

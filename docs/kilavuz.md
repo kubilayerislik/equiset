@@ -264,6 +264,8 @@ Gerçek bir hata, atamanın içeriğine bakmadan tanımlanabilen bir sorundur: y
 
 Her çalıştırma tek bir Excel dosyası üretir; dosyada beş sayfa vardır: **Atama**, **Denge raporu**, **Parametreler**, **APA Tablo** ve **APA Table**. Dosyayı açıp denetlemek için Excel yeterlidir; Equiset'e geri yüklemek gerekmez. Aynı girdi, aynı ayarlar, aynı başlangıç sayısı, aynı α ve aynı Equiset sürümü her seferinde aynı dosyayı verir.
 
+**Dosyanın adı.** İndirilen dosyanın adı `equiset-sonuc-<dosya adı>-<tarih>.xlsx` biçimindedir: `<dosya adı>` girdi dosyasının uzantısız ve dosya adında kullanılamayan karakterlerden temizlenmiş adı, `<tarih>` grupların oluşturulduğu gün (yerel saatle, YYYY-AA-GG). APA tablosu için 0,05 dışında bir anlamlılık düzeyi (α) seçildiyse adın sonuna α eklenir; ekte virgül değil nokta kullanılır: α 0,01'de `equiset-sonuc-<dosya adı>-<tarih>-alfa-0.01.xlsx`, α 0,001'de `equiset-sonuc-<dosya adı>-<tarih>-alfa-0.001.xlsx`. α 0,05'te ek yoktur. Böylece aynı çalıştırmanın farklı α ile indirilen dosyaları adından ayırt edilir. Ekli adla inen dosya da önceki çalışmanın ayarları olarak yüklenebilir; α'sı Parametreler sayfasından okunur, addan değil. Şablonun (`equiset-ayarlar-<dosya adı>.json`) adı α'ya göre değişmez.
+
 > **Önemli:** Sonuç dosyasını Excel'de açıp kaydetmeyin. Excel dosyayı yeniden yazar; metin olarak saklanan kritik değerleri (başlangıç sayısı, a, M, özetler) ve sayfaların biçimini değiştirebilir. Özgün dosyanın değiştirilmemiş bir kopyasını arşivleyin; incelemek ve düzenlemek için ayrı bir kopya kullanın. **Parametreler sayfası çalıştırmanın denetim kaydıdır**; arşivlenen dosyada olduğu gibi kalmalıdır.
 
 ### 6.1 Atama sayfası

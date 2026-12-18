@@ -222,6 +222,55 @@ test('α 0,05 değilse indirme düğmesinin yanında yazılı; başka α indiril
   await expect(page).toHaveURL(/#adim-1$/);
 });
 
+test('α dosya adı: 0,05\'te eksiz, 0,01 ve 0,001\'de noktalı ek; 0,05\'e dönünce ek kalkar; ekli adla inen dosya ayar kaynağı olur ve α\'sı gelir', async ({ page }, info) => {
+  // Spec §6.1 "Dosya adı". Yerel saatle 11 Aralık 2026 öğlen: dosya adı tarihi yerel gündür.
+  await page.clock.setFixedTime(new Date(2026, 11, 11, 12, 0, 0));
+  const ORNEK = testdata('ornek-kucuk.xlsx');
+  await gruplaraGec(page, ORNEK, false);
+  await olustur(page);
+  const raporuAc = () => page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await raporuAc();
+  const alfa = (ad: string) =>
+    page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: ad, exact: true });
+  const indir = async () => {
+    const indirme = page.waitForEvent('download');
+    await page.getByRole('button', { name: "Excel'i indir" }).click();
+    return indirme;
+  };
+  const GOVDE = 'equiset-sonuc-ornek-kucuk-2026-12-11';
+
+  expect((await indir()).suggestedFilename()).toBe(`${GOVDE}.xlsx`);
+  await alfa('0,01').click();
+  const d01 = await indir();
+  expect(d01.suggestedFilename()).toBe(`${GOVDE}-alfa-0.01.xlsx`);
+  await alfa('0,001').click();
+  expect((await indir()).suggestedFilename()).toBe(`${GOVDE}-alfa-0.001.xlsx`);
+  // 0,01'den 0,05'e dönünce ek yok.
+  await alfa('0,01').click();
+  await alfa('0,05').click();
+  expect((await indir()).suggestedFilename()).toBe(`${GOVDE}.xlsx`);
+
+  // Ekli adla inen dosya, adıyla birlikte önceki çalışmanın ayarları olarak yüklenir.
+  const ad01 = d01.suggestedFilename();
+  const yol = info.outputPath(ad01);
+  await d01.saveAs(yol);
+  await page.getByRole('button', { name: 'Yeni dosyayla başla' }).click();
+  await expect(page).toHaveURL(/#adim-1$/);
+  await page.getByTestId('sablon-girdi').setInputFiles(yol);
+  await expect(page.getByTestId('sablon-durumu')).toContainText(`✓ Önceki çalışmanın ayarları kullanılacak (${ad01})`);
+  await page.getByTestId('dosya-girdi').setInputFiles(ORNEK);
+  await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await olustur(page);
+  await raporuAc();
+  await expect(alfa('0,01')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#apa-tablosu thead')).toContainText('Karar (α = ,01)');
+  expect((await indir()).suggestedFilename()).toBe(`${GOVDE}-alfa-0.01.xlsx`);
+});
+
 test('tekrar uyarısı: aynı dosyayla ikinci atama; "Yeni dosyayla başla" indirilmemişse onay ister', async ({ page }) => {
   await gruplaraGec(page, TABAKALI, false);
   await olustur(page);

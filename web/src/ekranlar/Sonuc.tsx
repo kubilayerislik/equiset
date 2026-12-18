@@ -159,7 +159,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   const disarida = Math.max(0, toplam - n_t - n_c);
 
   function excelIndir() {
-    indir(secili.xlsx, sonucDosyaAdi(yapilandirma.input_name, yapilandirma.created_at_unix_ms));
+    indir(secili.xlsx, sonucDosyaAdi(yapilandirma.input_name, yapilandirma.created_at_unix_ms, sonuc!.alfa));
     gonder({ tur: 'indirildi' });
     setOnaySoruluyor(false);
   }

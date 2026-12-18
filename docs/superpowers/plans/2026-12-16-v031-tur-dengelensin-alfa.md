@@ -790,6 +790,29 @@ Proje sahibinin §13'teki kuralı uygulanır: **yeni alan.**
   Görev 14'te.
 - [ ] **Step 4:** testler (cargo, tsc, birim, e2e), commit, push; CI `conclusion` ile okunur.
 
+### Task 20: Her değeri farklı seçenek sütunları kimlik benzeri (spec §13, ek karar 18 Aralık 2026; Görev 14'ten önce)
+
+Gerekçe: 20 ya da daha az satırlı listelerde ad soyad, e-posta ve "+90 …" telefonu `secenek` öneriliyor ve kapalıyken
+bile APA tablosuna giriyor; katılımcı adları yayımlanacak tabloda görünür.
+
+- **Kural:** `secenek` türünde, dolu hücrelerinin hepsi farklı olan sütun kimlik benzeridir. Böyle bir sütun kapalı
+  başlar, "APA tablosunda göster" kapalı önerilir ve satırda nedeni yazar. Bu Görev 18'deki davranışın aynısıdır;
+  aynı işaret (`kimlik_benzeri`) ve aynı neden metni kullanılır.
+- `sayi` sütunları bu kurala girmez; onlarda 9 basamak kuralı sürer. Kullanıcının seçimi öneriyi iki yönde de
+  geçersiz kılar.
+- Kayıtlı şablon ve sonuç dosyası kendi seçimiyle açılır (Görev 18 ile aynı).
+
+- [ ] **Step 1: Başarısız testler** (çekirdek; birim ve e2e Görev 18'deki gibi).
+  - 15 kişilik listede ad soyad, e-posta ve "+90 5xx xxx xx xx" telefonu kimlik benzeridir: kapalı başlar, kutu
+    kapalıdır, neden satırı görünür.
+  - Aynı sütunlar 20'den fazla satırlı listede de tabloya girmez (`kullanilamaz` ya da kimlik benzeri).
+  - 15 kişilik listede 3 seçenekli cinsiyet ve 0–8 ön test etkilenmez.
+  - Kenar durumlar: tek dolu hücreli sütun, bir değeri iki kişide olan sütun (kimlik benzeri değil), Görev 17'deki
+    "tek değer + boş" sütun (değişmez).
+- [ ] **Step 2: Uygula.** `schema/suggest.rs`'teki `kimlik_benzeri` işaretini `secenek` önerisi alan sütunlar için
+  genişlet. Altın dosyalar değişmemeli (senaryolar açık rolle kurulu); değişirse dur.
+- [ ] **Step 3:** `docs/kilavuz.md` kuralı; testler (cargo, tsc, birim, e2e), commit, push; CI `conclusion` ile okunur.
+
 ### Task 19: Kapalı bilgilerde sütun başına permütasyon akışı (proje sahibi kararı, 18 Aralık 2026)
 
 Zamanlama: pilot sonrası altın yenilemesiyle birlikte. Kapalı bilgisi olan altın dosyaların APA sayfaları değişir;

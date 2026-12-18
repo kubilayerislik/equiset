@@ -517,6 +517,26 @@ Tasarım önerileri (uygulayıcıyı bağlar; proje sahibi değiştirebilir):
 - **Altın dosyalar:** varsayılanlarla çalışan bir senaryoda böyle bir sütun varsa atama değişir. Değişiklikten
   önce altı senaryo taranır. Atama ya da denge raporu değişecekse durulur ve proje sahibine bildirilir.
 
+**Ek karar (proje sahibi, 18 Aralık 2026): her değeri farklı seçenek sütunları da kimlik benzeridir.**
+- **Sorun (proje sahibi):** 20 ya da daha az satırlı listelerde her değeri farklı olan metin sütunlarına (ad soyad,
+  e-posta, "+90 …" telefon) `secenek` öneriliyor. Bu sütunlar kapalıyken bile §7.1'e göre APA tablosuna giriyor,
+  yani katılımcı adları yayımlanacak tabloda satır satır görünür. Pilot sonrasına bırakılmaz; Görev 14'ten önce
+  yapılır (plan Görev 20).
+- **Kural:** `secenek` türündeki bir sütunda her seçenek yalnızca bir kişiye aitse, yani dolu hücrelerin hepsi
+  farklıysa, sütun kimlik benzeri sayılır. Böyle bir sütun kapalı başlar, "APA tablosunda göster" kapalı önerilir
+  ve satırda nedeni yazar. Kullanıcı isterse açabilir.
+- `sayi` sütunlarına uygulanmaz; onlar için yukarıdaki 9 basamak kuralı geçerlidir.
+- **Testler:**
+  - 15 kişilik listede ad soyad, e-posta ve "+90 …" telefonu kimlik benzeri sayılır.
+  - 20'den fazla satırda da sonuç aynıdır: sütun `kullanilamaz` ya da kimlik benzeri olur; iki durumda da
+    tabloda yer almaz.
+  - 15 kişilik listede 3 seçenekli cinsiyet ve 0–8 ön test bu kuraldan etkilenmez.
+- **v0.3.0'daki durum (koddan, `v0.3.0` etiketi):** 20 ya da daha az farklı değerli metin sütunu
+  `Categorical` önerilirdi (`schema/suggest.rs`, `d <= 20` dalı). Bilgiler ekranı bu sütunu **açık (dengelenen)**
+  başlatırdı (`web/src/model/durum.ts`, `acik: suggested !== "unused" && suggested !== "id"`). İstisna ilk
+  sütundu: bütün değerleri farklıysa kimlik önerilirdi. Yani v0.3.0'da 15 kişilik bir listede ad soyad (ilk
+  sütun değilse), e-posta ve telefon dengelenen bilgi olarak başlıyordu.
+
 Aşağıdaki karşılaştırma karar öncesi durumu kaydeder.
 
 **Sorun (proje sahibi).** §7.1'e göre kapalı her `sayi` ve `secenek` sütunu APA tablosuna girer. Gerçek

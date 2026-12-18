@@ -7,10 +7,12 @@
         "e:",
         "e:",
         "e:",
+        "e:",
         "e:"
       ],
       [
         "s:Baseline Characteristics of the Deney and Kontrol Groups",
+        "e:",
         "e:",
         "e:",
         "e:",
@@ -23,6 +25,7 @@
         "s:Kontrol",
         "e:",
         "e:",
+        "e:",
         "e:"
       ],
       [
@@ -30,6 +33,7 @@
         "s:(n = 5)",
         "s:(n = 5)",
         "s:Test",
+        "s:Decision (α = .05)",
         "s:p",
         "s:SMD"
       ],
@@ -38,6 +42,7 @@
         "s:8.50 (6.45)",
         "s:8.20 (4.67)",
         "s:t(7.29) = 0.08",
+        "s:Not significant",
         "s:.935",
         "s:0.053"
       ],
@@ -45,6 +50,7 @@
         "s:Grup",
         "e:",
         "e:",
+        "s:—",
         "s:—",
         "s:—",
         "e:"
@@ -55,6 +61,7 @@
         "s:5 (100.0)",
         "e:",
         "e:",
+        "e:",
         "s:—"
       ],
       [
@@ -63,10 +70,12 @@
         "s:0 (0.0)",
         "e:",
         "e:",
+        "e:",
         "s:—"
       ],
       [
-        "s:Note. SMD = standardized mean difference (Deney − Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. Because groups were formed by rerandomization, p values are descriptive; balance should be judged by SMD. Exact equal allocation was not possible. Participants not assigned to a group (n = 20) are not included in the table.",
+        "s:Note. SMD = standardized mean difference (Deney − Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. Because groups were formed by rerandomization, p values are descriptive; balance should be judged by SMD. The Decision column compares p with α; for balanced variables, p values are high by design, whereas for variables not used for balancing, about α of the tests are expected to be significant even when there is no true difference between the groups. Exact equal allocation was not possible. Participants not assigned to a group (n = 20) are not included in the table.",
+        "e:",
         "e:",
         "e:",
         "e:",
@@ -81,10 +90,12 @@
         "e:",
         "e:",
         "e:",
+        "e:",
         "e:"
       ],
       [
         "s:Deney ve Kontrol Gruplarının Başlangıç Özellikleri",
+        "e:",
         "e:",
         "e:",
         "e:",
@@ -97,6 +108,7 @@
         "s:Kontrol",
         "e:",
         "e:",
+        "e:",
         "e:"
       ],
       [
@@ -104,6 +116,7 @@
         "s:(n = 5)",
         "s:(n = 5)",
         "s:Test",
+        "s:Karar (α = ,05)",
         "s:p",
         "s:SMD"
       ],
@@ -112,6 +125,7 @@
         "s:8,50 (6,45)",
         "s:8,20 (4,67)",
         "s:t(7,29) = 0,08",
+        "s:Fark anlamlı değil",
         "s:,935",
         "s:0,053"
       ],
@@ -119,6 +133,7 @@
         "s:Grup",
         "e:",
         "e:",
+        "s:—",
         "s:—",
         "s:—",
         "e:"
@@ -129,6 +144,7 @@
         "s:5 (100,0)",
         "e:",
         "e:",
+        "e:",
         "s:—"
       ],
       [
@@ -137,10 +153,12 @@
         "s:0 (0,0)",
         "e:",
         "e:",
+        "e:",
         "s:—"
       ],
       [
-        "s:Not. SMD = standartlaştırılmış ortalama farkı (Deney − Kontrol). SMD > 0: Deney grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğundan p değerleri betimleyicidir; denge için SMD'ye bakılmalıdır. Birebir eşit dağıtım yapılamadı. Gruplara alınmayan 20 kişi tabloya dahil değildir.",
+        "s:Not. SMD = standartlaştırılmış ortalama farkı (Deney − Kontrol). SMD > 0: Deney grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğundan p değerleri betimleyicidir; denge için SMD'ye bakılmalıdır. Karar sütunu p değerini α ile karşılaştırır; dengelenen değişkenlerde p değerleri tasarım gereği yüksektir, dengelemede kullanılmayan değişkenlerde ise gruplar arasında gerçek bir fark olmasa da testlerin yaklaşık α oranında anlamlı çıkması beklenir. Birebir eşit dağıtım yapılamadı. Gruplara alınmayan 20 kişi tabloya dahil değildir.",
+        "e:",
         "e:",
         "e:",
         "e:",
@@ -319,7 +337,7 @@
       [
         "s:bicim_surumu",
         "s:Biçim sürümü",
-        "s:1",
+        "s:2",
         "e:",
         "e:",
         "e:",
@@ -329,7 +347,7 @@
       [
         "s:arac_surumu",
         "s:Araç sürümü",
-        "s:0.3.0",
+        "s:0.3.1-dev",
         "e:",
         "e:",
         "e:",
@@ -809,7 +827,7 @@
       [
         "s:yapilandirma_json_1",
         "s:Yapılandırma JSON'u, parça 1/1 — parçalar sırayla art arda birleştirilir",
-        "s:{\"bicim_surumu\":1,\"config\":{\"input_name\":\"altin.xlsx\",\"sheet\":\"Sheet1\",\"header_row\":1,\"columns\":[{\"index\":0,\"header\":\"Kimlik\",\"role\":\"id\",\"merges\":[],\"ondalik_ayirici\":\"otomatik\"},{\"index\":1,\"header\":\"Skor\",\"role\":\"numeric\",\"merges\":[],\"ondalik_ayirici\":\"otomatik\"},{\"index\":2,\"header\":\"Grup\",\"role\":\"stratum\",\"merges\":[],\"ondalik_ayirici\":\"otomatik\"}],\"n_t\":5,\"n_c\":5,\"group_labels\":[\"Deney\",\"Kontrol\"],\"p_a\":\"0.05\",\"missing\":\"mean_indicator\",\"seed\":\"3\",\"created_at_unix_ms\":1700000000000},\"kriter\":{\"k\":2,\"k_etkin\":2,\"r\":2,\"k_etkin_denge\":1,\"r_denge\":1,\"sabit_sutunlar\":[],\"a\":0.10258658877510107,\"p_a\":0.05},\"atama\":{\"gruplar\":[\"atanmadi\",\"atanmadi\",\"deney\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"deney\",\"kontrol\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"atanmadi\"],\"cekim\":6,\"m\":0.009543803903767634},\"plan\":{\"tabakalar\":[{\"etiket\":\"Tüm katılımcılar\",\"ozgun\":[[0],[1]],\"uyeler\":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29],\"n_s\":30,\"m_s\":10,\"n_t\":5,\"n_c\":5}],\"birlesmeler\":[{\"kaynak\":[[1],[0]],\"hedef\":0,\"kaynak_etiketler\":[\"B\",\"A\"],\"hedef_etiket\":\"Tüm katılımcılar\"}],\"etkin\":false,\"istendi\":true},\"girdi_sha256\":\"fc10ca4b6b170257574327cc15bd002ae9f5f291eec96c481189e4e3d4fb3f8c\",\"veri_ozetleri\":{\"sutunlar\":[{\"index\":0,\"baslik\":\"Kimlik\",\"sha256\":\"7e276c2cff71cbce892447310574b8ee9224a90d814bf322459b8329fdc1a072\"},{\"index\":1,\"baslik\":\"Skor\",\"sha256\":\"1aff8591be2eb59b5d0909fdabe5634e922f38b66c9137d49d91b76c7a2137db\"},{\"index\":2,\"baslik\":\"Grup\",\"sha256\":\"a72a8fd0595e38280a6c7471e198e3de0f05fa963b36f48ea7ca941b78ba116e\"}],\"toplam\":\"ec4b0ccf9fb829515122b2cecf4b39dd4d38edcab9852554f98a1dee5e329194\"},\"atama_sutunlari\":{\"satir_no\":\"Satır no\",\"grup\":\"Grup (atama)\",\"tabaka\":\"Tabaka\",\"neden\":\"Atanmama nedeni\"},\"atama_basliklari\":[\"Kimlik\",\"Skor\",\"Grup\",\"Satır no\",\"Grup (atama)\",\"Tabaka\",\"Atanmama nedeni\"],\"degiskenler\":[{\"source\":1,\"header\":\"Skor\",\"role\":\"numeric\",\"levels\":[],\"imputed_mean\":null,\"missing\":0},{\"source\":2,\"header\":\"Grup\",\"role\":\"stratum\",\"levels\":[\"A\",\"B\"],\"imputed_mean\":null,\"missing\":0}],\"uyarilar\":[{\"kod\":\"TABAKA_BIRLESTIRILDI\",\"ozgun\":[\"B\",\"A\"],\"hedef\":\"Tüm katılımcılar\"},{\"kod\":\"TABAKALAMA_KAPALI\"}]}",
+        "s:{\"bicim_surumu\":2,\"config\":{\"input_name\":\"altin.xlsx\",\"sheet\":\"Sheet1\",\"header_row\":1,\"kimlik_sutunu\":0,\"columns\":[{\"index\":0,\"header\":\"Kimlik\",\"tur\":\"kullanilamaz\",\"dengelensin\":false,\"esit_dagit\":false,\"merges\":[],\"ondalik_ayirici\":\"otomatik\"},{\"index\":1,\"header\":\"Skor\",\"tur\":\"sayi\",\"dengelensin\":true,\"esit_dagit\":false,\"merges\":[],\"ondalik_ayirici\":\"otomatik\"},{\"index\":2,\"header\":\"Grup\",\"tur\":\"secenek\",\"dengelensin\":true,\"esit_dagit\":true,\"merges\":[],\"ondalik_ayirici\":\"otomatik\"}],\"n_t\":5,\"n_c\":5,\"group_labels\":[\"Deney\",\"Kontrol\"],\"p_a\":\"0.05\",\"alfa\":\"0.05\",\"missing\":\"mean_indicator\",\"seed\":\"3\",\"created_at_unix_ms\":1700000000000},\"kriter\":{\"k\":2,\"k_etkin\":2,\"r\":2,\"k_etkin_denge\":1,\"r_denge\":1,\"sabit_sutunlar\":[],\"a\":0.10258658877510107,\"p_a\":0.05},\"atama\":{\"gruplar\":[\"atanmadi\",\"atanmadi\",\"deney\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"deney\",\"kontrol\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"atanmadi\"],\"cekim\":6,\"m\":0.009543803903767634},\"plan\":{\"tabakalar\":[{\"etiket\":\"Tüm katılımcılar\",\"ozgun\":[[0],[1]],\"uyeler\":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29],\"n_s\":30,\"m_s\":10,\"n_t\":5,\"n_c\":5}],\"birlesmeler\":[{\"kaynak\":[[1],[0]],\"hedef\":0,\"kaynak_etiketler\":[\"B\",\"A\"],\"hedef_etiket\":\"Tüm katılımcılar\"}],\"etkin\":false,\"istendi\":true},\"girdi_sha256\":\"fc10ca4b6b170257574327cc15bd002ae9f5f291eec96c481189e4e3d4fb3f8c\",\"veri_ozetleri\":{\"sutunlar\":[{\"index\":0,\"baslik\":\"Kimlik\",\"sha256\":\"7e276c2cff71cbce892447310574b8ee9224a90d814bf322459b8329fdc1a072\"},{\"index\":1,\"baslik\":\"Skor\",\"sha256\":\"1aff8591be2eb59b5d0909fdabe5634e922f38b66c9137d49d91b76c7a2137db\"},{\"index\":2,\"baslik\":\"Grup\",\"sha256\":\"a72a8fd0595e38280a6c7471e198e3de0f05fa963b36f48ea7ca941b78ba116e\"}],\"toplam\":\"ec4b0ccf9fb829515122b2cecf4b39dd4d38edcab9852554f98a1dee5e329194\"},\"atama_sutunlari\":{\"satir_no\":\"Satır no\",\"grup\":\"Grup (atama)\",\"tabaka\":\"Tabaka\",\"neden\":\"Atanmama nedeni\"},\"atama_basliklari\":[\"Kimlik\",\"Skor\",\"Grup\",\"Satır no\",\"Grup (atama)\",\"Tabaka\",\"Atanmama nedeni\"],\"degiskenler\":[{\"source\":1,\"header\":\"Skor\",\"role\":\"numeric\",\"levels\":[],\"imputed_mean\":null,\"missing\":0},{\"source\":2,\"header\":\"Grup\",\"role\":\"stratum\",\"levels\":[\"A\",\"B\"],\"imputed_mean\":null,\"missing\":0}],\"uyarilar\":[{\"kod\":\"TABAKA_BIRLESTIRILDI\",\"ozgun\":[\"B\",\"A\"],\"hedef\":\"Tüm katılımcılar\"},{\"kod\":\"TABAKALAMA_KAPALI\"}]}",
         "e:",
         "e:",
         "e:",
@@ -818,5 +836,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "9267293f91d76e4ce23568c6909177dc819d842e34be05d6117ab0fa6ae55bea"
+  "xlsx_sha256": "16bbc381630e09006d54374ebc17d16f3aed4985048bf3d8078bdb78c0e7f02b"
 }

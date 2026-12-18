@@ -135,17 +135,9 @@ fn finish_uc_alfa_doner() {
 fn atayici_cekirdekle_ayni_bayt() {
     let xlsx = kos(&kanonik(), 7);
     assert_eq!(xlsx, dogrudan());
-    // v0.3.1 geçiş modu: altın dosyalar Görev 11'de tek seferde yenilenir (bkz. core
-    // `tests/altin.rs` `V031_GECIS`); o zamana kadar yalnızca doğrudan çekirdek çıktısıyla eşitlik.
-    if V031_GECIS {
-        return;
-    }
     let altin: serde_json::Value = serde_json::from_str(A_KUCUK).unwrap();
     assert_eq!(sha(&xlsx), altin["xlsx_sha256"].as_str().unwrap());
 }
-
-/// v0.3.1 geçiş modu; Görev 11'de `false` yapılır.
-const V031_GECIS: bool = true;
 
 #[test]
 fn dilim_boyundan_bagimsiz() {

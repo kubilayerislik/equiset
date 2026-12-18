@@ -319,6 +319,9 @@ kaynaktan doğrulandı:
 - Dengelemede kullanılmayan değişkenler, adlarının yanında üst simge "b" ile işaretlenir. Tabaka dipnotu
   "a" olarak kalır. Tabaka dipnotu yoksa kapalı bilgilerin dipnotu yine "b" mi olsun yoksa "a"'ya mı
   kaysın, uygulayıcının kararı. Önerim: harf sırası kesintisiz olsun, yani ilk görünen dipnot "a" olsun.
+- **Harf sırası (proje sahibi, 18 Aralık 2026):** harfler tabloda ilk geçiş sırasıyla verilir. Eşit dağıtılan bir
+  bilgi ile kapalı bilgilerin birlikte olduğu bir birim testi bunu gösterir. Kullanım kılavuzu "a"yı eşit
+  dağıtımla tanımlamaz; "harfler tablodaki sıraya göre verilir" der (Görev 14).
 - Dipnot metni yer tutucudur: "Bu değişkenler dengelemede kullanılmamıştır." / "These variables were not
   used for balancing." (§10).
 - Satır dipnotu mu, ayrı bir blok mu: pilot sonrası (§10). Şimdilik satır dipnotu uygulanır.
@@ -475,3 +478,47 @@ Tasarım önerileri (uygulayıcıyı bağlar; proje sahibi değiştirebilir):
   çıkılmaz. Uygulamadaki metin ile ayrı dosya bayt bayt aynıdır.
 - **Dosya:** `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt`; CI yapıtına girer, `docs/surum-yayimlama.md`'deki
   Release adımlarına eklenir.
+
+## 13. KARAR BEKLİYOR: kimlik benzeri sayı sütunlarının APA tablosuna girmesi (18 Aralık 2026)
+
+Karar proje sahibinin; karar verilene kadar uygulama yok.
+
+**Sorun (proje sahibi).** §7.1'e göre kapalı her `sayi` ve `secenek` sütunu APA tablosuna girer. Gerçek
+listelerdeki telefon, öğrenci numarası ya da ikinci bir kimlik sütunu da böylece tabloya girer:
+"Telefon, *M* (*SD*) = …".
+
+**Bugünkü kod ne yapıyor** (`schema/suggest.rs`):
+- Kimlik önerisi en çok bir sütuna verilir: başlığında "kimlik", "id", "no", "numara" ya da "sicil"
+  geçen, ya da ilk sütunda olup bütün değerleri farklı olan tam sayı veya metin sütunu. İkinci bir kimlik
+  sütunu (ör. hem "Öğrenci no" hem "TC") `sayi` olur ve kapalıyken tabloya girer.
+- Başında sıfır olan değerler ("0532…") sayı sayılmaz. 20'den fazla farklı değer varsa `kullanilamaz`
+  olur ve tabloya girmez. 20 ya da daha az satırlı bir listede ise `secenek` olur ve her numara bir
+  seçenek satırı olarak tabloya girer.
+- Başında sıfır olmayan numaralar (ör. "5321234567", "2021104512") `sayi` olur ve tabloya girer.
+
+**Seçenekler:**
+
+| | Ne | Kazanç | Bedel |
+|---|---|---|---|
+| A (proje sahibinin önerisi) | Kapalı satırlarda "APA tablosunda göster" kutusu, varsayılan açık. Kimlik benzeri sütunlarda varsayılan kapalı önerilir: bütün değerleri farklı, ondalıksız ve uzun (ör. 6+ basamak) sayılar | Yanlış öneri kullanıcı tarafından düzeltilebilir. Telefon ve numaralar kendiliğinden dışarıda kalır | Her kapalı satırda yeni bir denetim, ekran biraz kalabalıklaşır. Yapılandırmaya ve şablona taşınması gerekir; bir sonraki madde bunu yeni alansız yapar. Testler: kutu, öneri, şablon gidiş-dönüşü, e2e |
+| B | Yalnızca sezgisel kural, kutu yok | En ucuzu, ekran değişmez | Yanlış öneri düzeltilemez. Küçük bir örneklemde bütün değerleri farklı 6+ basamaklı gerçek bir ölçüm (ör. TL cinsinden gelir) sessizce tablodan düşer. Kurala uymayan numaralar tabloya girmeye devam eder: kısa öğrenci numaraları ya da kardeşlerde tekrar eden bir aile numarası |
+| C | Yalnızca kutu, varsayılan açık | Kural yok; ne olduğu açık | Kutuya bakmayan kullanıcının tablosunda "Telefon, *M* = …" görünür. APA tablosu doğrudan makaleye kopyalandığı için bu hata dışarı taşınır |
+| D | Kapalı bilgiler tabloya hiç girmez | En basiti; sorun ortadan kalkar | v0.3.1'in ana isteği ("bütün değişkenler APA tablosunda", `docs/v031-istekler.md` §3) ve §7'nin büyük kısmı geri alınır. Görev 6, 7 ve 16'nın işi boşa gider. Altın dosyalar yeniden yenilenir |
+
+**A'nın uygulama biçimi için önerim:** yeni bir alan eklemeden mevcut `tur` alanını kullanmak.
+- Kutu kapatıldığında kapalı sütunun `tur`'u yapılandırmaya `kullanilamaz` olarak yazılır. Bu, §7.1'de önerisi
+  `kullanilamaz` olan sütunun kapalıyken yazılış biçimiyle aynıdır. Arayüz durumu seçilen türü ayrıca saklar;
+  sütun açılınca o türle döner.
+- Böylece `BICIM_SURUMU`, şablon biçimi ve çekirdek değişmez. Değişiklik arayüz ile öneri kuralının
+  (`ColumnSchema`'ya bir "kimlik benzeri" işareti) sınırında kalır.
+
+**Sezgisel kuralın ayrıntıları (A ve B için):**
+- Başında sıfır olan değerler de basamak sayısına girer, aksi hâlde "0532…" küçük listelerde kaçar.
+- Başlık sözcükleri ek bir işaret olarak kullanılabilir: kimlik sözcüklerine "telefon", "tel", "gsm"
+  eklenir.
+- Eşik (6 basamak) ve "bütün değerler farklı" koşulu, pilot verisinde yanlış öneri sayısına bakılarak
+  ayarlanır.
+
+**Önerim: A**, yukarıdaki uygulama biçimiyle. Gerekçe: B'nin sessiz yanlışı (gerçek bir ölçümün tablodan
+düşmesi) ve C'nin dışarı taşan yanlışı, ancak kural ile kutunun birlikte olmasıyla önlenir. D v0.3.1'in
+amacını geri alır.

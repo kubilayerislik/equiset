@@ -661,6 +661,9 @@ Proje sahibinin düzeltme listesi (17 Aralık 2026):
   geldiği 13 puntoluk bir pencere bırakıyor. PDF zaten değişeceği için burada düzeltilir. Görev 13'ün `KARARSIZ = 91`
   örneği o zaman kararlı hâle gelir; testler başka bir kararsız örnekle (ör. gözden geçirenin `#context` salınımı ya da
   sabitlenmiş bir karar) yenilenir, iletinin yeri doğru gösterdiği yine sınanır.
+- [ ] **Dipnot harfleri (proje sahibi, 18 Aralık 2026).** Kılavuz bugün "a"yı eşit dağıtımla tanımlıyor
+  (`docs/kullanim-kilavuzu.md`, 6. bölüm, ③). Metin şöyle olur: harfler tablodaki sıraya göre verilir; eşit
+  dağıtılan ve dengelemede kullanılmayan bilgiler kendi dipnotlarıyla işaretlenir (spec §7.4).
 - [ ] **Sonra:** kılavuz v0.3.1 dosyasından yeniden üretilir; bütün sayfalar denetlenir (bölüm içinde üçte birden
   büyük boşluk yok, başlık + giriş + görsel aynı sayfada), iki derlemenin SHA-256'sı aynı.
 
@@ -707,6 +710,28 @@ sabitlenmemiş. Ayrı bir commit'te altıncı senaryo eklenir.
   Parametreler) proje sahibine gösterilir. Onay gelmeden commit etme.
 - [ ] **Step 4: Onaydan sonra** `cargo test --workspace --locked` ve birim testleri; commit ve push; CI
   `conclusion` ile okunur.
+
+Proje sahibinin onayı ve ekleri (18 Aralık 2026):
+- "Son test" sütununun adı **"Kaygı puanı"** olur; değerler aynı kalır. Gerekçe: son test bir sonuç ölçümüdür,
+  başlangıç tablosunda örnek olarak durmamalı. Altın yeniden üretilir; commit, `543da1f` ve `44cba8b`'nin
+  CI'ı yeşil olmadan yapılmaz.
+- **Dipnot harfleri birim testi (yeni altın gerekmez):** eşit dağıtılan bir bilgi ile kapalı bilgilerin birlikte
+  olduğu bir tabloda harfler tablodaki ilk geçiş sırasıyla verilir (spec §7.4). Örneğin kapalı bilgi eşit
+  dağıtılandan önce geliyorsa "a" kapalınındır.
+
+### Task 17: Tek değer + boş sütunda "herkeste aynı" uyarısı (proje sahibi onayı, 18 Aralık 2026)
+
+Görev 16'da bulundu (koddan okunarak). d = 1 olup boş hücre de içeren sütun spec §7.1'e göre sabit sayılmaz.
+Çekirdek yine de `SabitSutun` uyarısını veriyor (`schema/suggest.rs`, `d == 1` dalı). Bilgiler ekranı da satırın
+altında "“…” sütununda herkeste aynı değer var; bu sütun dengelemeye bir şey katmaz." yazıyor.
+
+- [ ] **Step 1: Başarısız testler.**
+  - Çekirdek: d = 1 + boş hücreli sütunda `SabitSutun` yok; boş hücresiz d = 1 sütunda var.
+  - e2e (Chromium + WebKit): bu sütunda uyarı metni görünmez, anahtar açılabilir. Önce tarayıcıda hatanın
+    görüldüğü gösterilir.
+- [ ] **Step 2: Düzelt.** Ayrı bir commit. `kodlama rolü` ve öteki davranışlar değişmez; altın dosyalar
+  değişmemeli (değişirse dur).
+- [ ] **Step 3:** testler, commit, push; CI `conclusion` ile okunur.
 
 ## Sürüm öncesi elle denetim
 

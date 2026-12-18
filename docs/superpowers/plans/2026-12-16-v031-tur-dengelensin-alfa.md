@@ -656,6 +656,11 @@ Proje sahibinin düzeltme listesi (17 Aralık 2026):
 - [ ] **Dosya adı cümlesi.** 7. bölümdeki ad örneğine eklenir: "APA tablosu için 0,05 dışında bir anlamlılık düzeyi
   seçtiyseniz adın sonuna bu da eklenir, örneğin `-alfa-0.01`." Bu bir öneridir; kesin metin proje sahibinin
   onayına sunulur.
+- [ ] **Kararsız yerleşimin kökü (Görev 13'ün gözden geçirmesi).** `web/kilavuz/sablon/kilavuz.typ`'deki `kart-boyu`,
+  ölçülen konum kartın üst boşluğunun altındayken de 1.2em ekliyor; bu, görselin satır içi ile kayan arasında gidip
+  geldiği 13 puntoluk bir pencere bırakıyor. PDF zaten değişeceği için burada düzeltilir. Görev 13'ün `KARARSIZ = 91`
+  örneği o zaman kararlı hâle gelir; testler başka bir kararsız örnekle (ör. gözden geçirenin `#context` salınımı ya da
+  sabitlenmiş bir karar) yenilenir, iletinin yeri doğru gösterdiği yine sınanır.
 - [ ] **Sonra:** kılavuz v0.3.1 dosyasından yeniden üretilir; bütün sayfalar denetlenir (bölüm içinde üçte birden
   büyük boşluk yok, başlık + giriş + görsel aynı sayfada), iki derlemenin SHA-256'sı aynı.
 

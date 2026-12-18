@@ -199,7 +199,8 @@ Welch t karşılaştırma notu da çıktıda yer almaz.
 4. **Paralel çalışma.**
    - Blok büyüklüğü sabittir; çekirdek sayısına bağlı değildir.
    - i. blok, (analiz tohumu, i)'den türeyen akışla, sabit sayıda kabul edilmiş atama üretene kadar çeker.
-   - Bloklar indeks sırasıyla birleştirilir. Ön çekim de aynı düzende yapılır.
+   - Bloklar indeks sırasıyla birleştirilir.
+   - Ön çekim aynı blok düzenini kullanır, ama kendi etiketli akışıyla çeker (4.1, madde 4).
    - Test: 1, 2, 3 ve 8 işçiyle sonuçlar bit düzeyinde aynıdır.
 5. **Süre.**
    - Ön çekimden (Karar 3) sonra süre tahmini gösterilir.

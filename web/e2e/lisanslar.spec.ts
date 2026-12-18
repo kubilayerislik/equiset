@@ -49,6 +49,10 @@ test('penceredeki metin ayrı dosyayla aynıdır; adresler düz metindir', async
   await baglanti(page).click();
   const dosya = readFileSync(METIN, 'utf8');
   expect(await metniOku(page)).toEqual({ metin: dosya, dugumler: ['#text'] });
+  // Açıklama cümlesi pencerenin erişilebilir açıklamasıdır.
+  await expect(pencere(page)).toHaveAccessibleDescription(
+    'Equiset’in içinde yer alan üçüncü taraf yazılımların telif bildirimleri ve lisans metinleri. Lisans metinleri özgün dilindedir.',
+  );
   // Pencere, bağlantının ortalanmış satırının hizasını devralmaz.
   await expect(metin(page)).toHaveCSS('text-align', 'start');
   expect(dosya).toContain('https://');

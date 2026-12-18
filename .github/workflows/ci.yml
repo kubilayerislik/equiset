@@ -117,7 +117,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # Lisans dosyasını derleme yazar; yoksa e2e (lisanslar.spec.ts) bu adımdan önce durur.
+      # Lisans dosyasını derleme yazar. `if-no-files-found` yalnız hiçbir dosya yoksa durur; bu dosya ayrıca denetlenir.
+      - name: Üçüncü taraf lisans dosyası var ve boş değil
+        run: |
+          set -euo pipefail
+          # Sürümün tek kaynağı crates/core/Cargo.toml; ilk `version` satırı [package] bölümündedir.
+          surum="$(awk -F'"' '/^version *=/{print $2; exit}' crates/core/Cargo.toml)"
+          dosya="web/dist/equiset-v${surum}-ucuncu-taraf-lisanslari.txt"
+          test -s "$dosya" || { echo "::error::$dosya yok ya da boş"; exit 1; }
+          sha256sum "$dosya"
+
       - name: Yapıt (HTML, sha256 ve üçüncü taraf lisansları)
         if: success()
         uses: actions/upload-artifact@v7

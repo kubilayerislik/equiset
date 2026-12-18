@@ -32,6 +32,7 @@ export function Lisanslar() {
 function LisansPenceresi({ onKapandi }: { onKapandi: () => void }) {
   const pencere = useRef<HTMLDialogElement>(null);
   const baslik = useId();
+  const aciklama = useId();
   useLayoutEffect(() => {
     if (!pencere.current?.open) pencere.current?.showModal();
   }, []);
@@ -39,13 +40,14 @@ function LisansPenceresi({ onKapandi }: { onKapandi: () => void }) {
     <dialog
       ref={pencere}
       aria-labelledby={baslik}
+      aria-describedby={aciklama}
       onClose={onKapandi}
       className="m-auto flex max-h-[85vh] w-[min(860px,calc(100vw-32px))] max-w-none flex-col rounded-[18px] border-0 bg-surface p-[clamp(16px,4vw,28px)] text-ink backdrop:bg-black/50"
     >
       <h2 id={baslik} className="m-0 text-xl font-semibold">
         Üçüncü taraf lisansları
       </h2>
-      <p className="mt-2 mb-4 text-[15px] text-ink-2">
+      <p id={aciklama} className="mt-2 mb-4 text-[15px] text-ink-2">
         Equiset’in içinde yer alan üçüncü taraf yazılımların telif bildirimleri ve lisans metinleri. Lisans metinleri
         özgün dilindedir.
       </p>

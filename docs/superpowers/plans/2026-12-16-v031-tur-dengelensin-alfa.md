@@ -71,6 +71,8 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
   - Düzeltme ayrı bir commit'tir; mesajında hangi commit'in CI'ını düzelttiği yazar.
   - Her parça ayrı push edilir. Sonraki parça yerelde hazırlanabilir, ama öncekinin CI'ı yeşil olmadan commit
     edilmez.
+  - "CI yeşil" kararı bekleme komutunun çıkış koduna değil, koşu bittikten sonra
+    `gh run view <id> --json status,conclusion` ile okunan sonuca dayanır: `completed` ve `success`.
 - **Sürüm** Görev 1'den önce, ayrı bir commit'te `0.3.1-dev` yapıldı: üç crate, `web/package.json`,
   `lib.rs` sürüm testi. Derleme çıktısı `equiset-v0.3.1-dev.html` olur; Parametreler'in `arac_surumu`
   alanına `0.3.1-dev` yazılır. Yayımlanırken `0.3.1` olur. Kılavuz araçlarındaki `0.3.0`

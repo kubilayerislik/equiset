@@ -632,6 +632,9 @@ class Cevirici {
   }
 
   private liste(l: Tokens.List): string {
+    if (l.items.some((m) => m.task)) {
+      throw new Error(`görev maddesi ("- [ ]") yalnızca kontrol listesinde (uyarı türü olmayan alıntıda) olabilir: ${l.raw.trim().slice(0, 60)}`);
+    }
     const maddeler = l.items.map((m) => {
       const n = isaretiAyikla(m.tokens);
       return { n, icerik: this.maddeIcerigi(m.tokens) };
@@ -661,20 +664,47 @@ class Cevirici {
   private alinti(b: Tokens.Blockquote): string {
     const m = /^\[!([A-Za-z]+)\][ \t]*(?:\r?\n|$)/.exec(b.text);
     const isaret = this.konuIsareti(b);
-    if (!m) return `#quote(block: true)[${isaret}${this.bloklar(b.tokens)}]\n`;
+    if (!m) {
+      if (b.tokens.some((t) => t.type === 'list' && (t as Tokens.List).items.some((i) => i.task))) {
+        return this.kontrolListesi([...b.tokens], isaret);
+      }
+      return `#quote(block: true)[${isaret}${this.bloklar(b.tokens)}]\n`;
+    }
     const tur = KUTU_TURLERI[(m[1] as string).toUpperCase()];
     if (!tur) throw new Error(`bilinmeyen uyarı türü [!${m[1]}] (NOTE, TIP, IMPORTANT, WARNING)`);
     const ic = this.lexer.lexer(b.text.slice(m[0].length));
-    let baslik = '';
-    const ilk = ic.find((t) => t.type !== 'space');
-    if (ilk?.type === 'paragraph') {
-      const dolu = (ilk as Tokens.Paragraph).tokens.filter((t) => !(t.type === 'text' && t.raw.trim() === ''));
-      if (dolu.length === 1 && dolu[0]?.type === 'strong') {
-        baslik = `, baslik: [${basKacis(this.satirIci((dolu[0] as Tokens.Strong).tokens))}]`;
-        ic.splice(ic.indexOf(ilk), 1);
-      }
-    }
+    const baslik = this.kutuBasligi(ic);
     return `#kutu(${dizgi(tur)}${baslik})[${isaret}${this.bloklar(ic)}]\n`;
+  }
+
+  /** Kutunun ilk bloğu tamamen kalın bir paragrafsa onu jetonlardan çıkarır ve `, baslik: […]` döndürür. */
+  private kutuBasligi(ic: Token[]): string {
+    const ilk = ic.find((t) => t.type !== 'space');
+    if (ilk?.type !== 'paragraph') return '';
+    const dolu = (ilk as Tokens.Paragraph).tokens.filter((t) => !(t.type === 'text' && t.raw.trim() === ''));
+    if (dolu.length !== 1 || dolu[0]?.type !== 'strong') return '';
+    ic.splice(ic.indexOf(ilk), 1);
+    return `, baslik: [${basKacis(this.satirIci((dolu[0] as Tokens.Strong).tokens))}]`;
+  }
+
+  /**
+   * Kontrol listesi: uyarı türü olmayan alıntıda (isteğe bağlı kalın başlık ve) yalnızca işaretsiz görev
+   * maddeleri ("- [ ] …"). GitHub'da işaretlenebilir kutucuklarla görünür; PDF'te "KONTROL LİSTESİ" kutusu olur,
+   * her madde basılı bir kutucukla başlar. Başka bir blok ya da işaretli madde ("- [x]") hata verir.
+   */
+  private kontrolListesi(ic: Token[], isaret: string): string {
+    const baslik = this.kutuBasligi(ic);
+    const bloklar = ic.filter((t) => t.type !== 'space');
+    const liste = bloklar[0] as Tokens.List | undefined;
+    if (bloklar.length !== 1 || liste?.type !== 'list' || liste.ordered || !liste.items.every((i) => i.task)) {
+      throw new Error('kontrol listesi: alıntıda kalın başlıktan sonra yalnızca görev maddeli ("- [ ]") tek bir liste olmalı');
+    }
+    const maddeler = liste.items.map((madde) => {
+      if (madde.checked) throw new Error(`kontrol listesi: madde işaretli olmamalı ("- [ ]"): ${madde.raw.trim().slice(0, 60)}`);
+      const icerik = madde.tokens.filter((t) => t.type !== 'checkbox');
+      return `#kontrol-maddesi[${this.maddeIcerigi(icerik)}]\n`;
+    });
+    return `#kutu("kontrol"${baslik})[${isaret}${maddeler.join('')}]\n`;
   }
 
   private tablo(t: Tokens.Table): string {

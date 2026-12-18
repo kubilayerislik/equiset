@@ -225,14 +225,13 @@ Başlığın altında kaç kişinin gruplara ayrılabileceği yazar: {{55 kişi 
 > [!IMPORTANT]
 > Grupları oluşturmadan önce ayarlarınızdan emin olun. Her çalışma için grupları bir kez oluşturun ve çıkan sonucu kullanın (bkz. 6.3<!-- çapa: bu-calisma-icin -->).
 
-> [!IMPORTANT]
 > **Grupları oluşturmadan önce kontrol edin**
 >
-> - **Açık bilgiler:** yalnızca sonucu etkileyebileceğini düşündüğünüz bilgiler açık olsun. Gereğinden çok bilgi açmak dengeyi zorlaştırır (bkz. 4.1<!-- çapa: hangi-bilgiler -->).
-> - **Türler:** puan, yaş, gelir gibi miktarlar Sayı, okul kodu gibi adlar seçenek olmalı. Yanlışsa [[türü değiştir]] ile düzeltin (bkz. 4.2<!-- çapa: sayi-mi-secenek-mi -->).
-> - **Eşit dağıtma kutuları:** [[Her seçeneği gruplara birebir eşit dağıt]] kutusunu yalnızca en önemli bir ya da iki bilgide işaretleyin (bkz. 4.3<!-- çapa: kutu-isaretlenmemeli -->).
-> - **Grup büyüklükleri:** her grupta en az 2 kişi olmalı; iki grubun toplamı gruplara ayrılabilecek kişi sayısını geçemez. Kişi sayısı tekse [[Eşit böl]] bir kişiyi hiçbir gruba almaz (bkz. 5. bölüm<!-- çapa: esit-bol -->).
-> - **Denge hassasiyeti:** bir bilgide daha sıkı denge istiyorsanız bunu şimdi kararlaştırın. Değer küçüldükçe gruplar birbirine daha çok benzer, ama grupları oluşturmak daha uzun sürebilir (bkz. 5.1<!-- çapa: denge-hassasiyeti --> ve 6.3<!-- çapa: sonraki-calisma-icin -->).
+> - [ ] **Açık bilgiler:** yalnızca sonucu etkileyebileceğini düşündüğünüz bilgiler açık olsun. Gereğinden çok bilgi açmak dengeyi zorlaştırır (bkz. 4.1<!-- çapa: hangi-bilgiler -->).
+> - [ ] **Türler:** puan, yaş, gelir gibi miktarlar Sayı, okul kodu gibi adlar seçenek olmalı. Yanlışsa [[türü değiştir]] ile düzeltin (bkz. 4.2<!-- çapa: sayi-mi-secenek-mi -->).
+> - [ ] **Eşit dağıtma kutuları:** [[Her seçeneği gruplara birebir eşit dağıt]] kutusunu yalnızca en önemli bir ya da iki bilgide işaretleyin (bkz. 4.3<!-- çapa: kutu-isaretlenmemeli -->).
+> - [ ] **Grup büyüklükleri:** her grupta en az 2 kişi olmalı; iki grubun toplamı gruplara ayrılabilecek kişi sayısını geçemez. Kişi sayısı tekse [[Eşit böl]] bir kişiyi hiçbir gruba almaz (bkz. 5. bölüm<!-- çapa: esit-bol -->).
+> - [ ] **Denge hassasiyeti:** bir bilgide daha sıkı denge istiyorsanız bunu şimdi kararlaştırın. Değer küçüldükçe gruplar birbirine daha çok benzer, ama grupları oluşturmak daha uzun sürebilir (bkz. 5.1<!-- çapa: denge-hassasiyeti --> ve 6.3<!-- çapa: sonraki-calisma-icin -->).
 
 ### 5.1 Gelişmiş
 

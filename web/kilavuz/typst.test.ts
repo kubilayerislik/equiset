@@ -278,6 +278,50 @@ test('kutu_kalin_ilk_paragraf_baslik: tamamen kalın ilk paragraf başlık olur;
   derle(typ);
 });
 
+test('kontrol_listesi_kutusu: görev maddeli alıntı KONTROL LİSTESİ kutusu olur; her maddede basılı bir kutucuk', () => {
+  const md = [
+    '## 5. Adım 3 · Gruplar',
+    '',
+    '> **Grupları oluşturmadan önce kontrol edin**',
+    '>',
+    '> - [ ] **Açık bilgiler:** Maddea yalnızca gerekenler (bkz. 5.1).',
+    '> - [ ] **Türler:** Maddeb [[türü değiştir]] ile düzeltin.',
+    '> - [ ] Maddec düz madde.',
+    '',
+    '### 5.1 Gelişmiş',
+    '',
+    'Metin.',
+    '',
+  ].join('\n');
+  const typ = cevir(md);
+  assert.ok(typ.includes(
+    '#kutu("kontrol", baslik: [Grupları oluşturmadan önce kontrol edin])[' +
+      '#kontrol-maddesi[#strong[Açık bilgiler:]; Maddea yalnızca gerekenler (#bkz(label("bolum-5.1"))[bkz.~5\\.1];).]\n' +
+      '#kontrol-maddesi[#strong[Türler:]; Maddeb #etiket("türü değiştir"); ile düzeltin.]\n' +
+      '#kontrol-maddesi[Maddec düz madde.]\n]',
+  ), typ);
+  assert.doesNotMatch(typ, /\[ \]|#quote/);
+  // Görev maddesi yalnızca kontrol listesinde olur; işaretli madde ve listenin dışında kalan blok sessizce geçmez.
+  assert.throws(() => cevir('## 1. A\n\n- [ ] Liste dışında.\n'), /görev maddesi/);
+  assert.throws(() => cevir('## 1. A\n\n> [!IMPORTANT]\n> - [ ] Uyarı kutusunda.\n'), /görev maddesi/);
+  assert.throws(() => cevir('## 1. A\n\n> - [x] İşaretli.\n'), /kontrol listesi.*işaretli/);
+  assert.throws(() => cevir('## 1. A\n\n> - [ ] Bir.\n\n> Ek paragraf.\n>\n> - [ ] İki.\n'), /kontrol listesi/);
+  // Dizgi: bant etiketi "KONTROL LİSTESİ"; her maddenin ilk satırında bir kutucuk.
+  const [etiket, kutucuklar, maddeler] = derle<[number, [number, number][], [number, number][]]>(typ,
+    '#show "KONTROL LİSTESİ": it => [#metadata(none)<kl-etiket>#it]\n' +
+      '#show regex("Madde[a-c]"): it => [#metadata(none)<kl-madde>#it]',
+    '(query(<kl-etiket>).len(), ' +
+      '..(<kontrol-kutucugu>, <kl-madde>).map(e => query(e).map(m => (m.location().page(), m.location().position().y.pt()))))',
+  ) as [number, [number, number][], [number, number][]];
+  assert.equal(etiket, 1, 'kutunun bandında KONTROL LİSTESİ yazmalı');
+  assert.equal(kutucuklar.length, 3, `kutucuk sayısı: ${kutucuklar.length}`);
+  kutucuklar.forEach(([sayfa, y], i) => {
+    const [mSayfa, mY] = maddeler[i] as [number, number];
+    assert.equal(sayfa, mSayfa);
+    assert.ok(Math.abs(y - mY) < 8, `madde ${i + 1}: kutucuk y ${y}, metin y ${mY}`);
+  });
+});
+
 // ---- Görseller ----
 
 test('gorsel_basliksiz_hata: başlıksız görsel yolu yazan hatayla durur', () => {
@@ -659,15 +703,18 @@ test('elle_secilen_genislikler: 5.2 (%90) ve 6.1 (%91) içindeki 14 px yazı en 
   }
 });
 
-test('kontrol_listesi_yeri: kutu, 5. bölümün girişindeki Önemli kutusunun hemen ardında, 5.1\'den önce, ayrı bir kutu', () => {
+test('kontrol_listesi_yeri: kutu, 5. bölümün girişindeki Önemli kutusunun hemen ardında, 5.1\'den önce, ayrı bir kontrol listesi kutusu', () => {
   const typ = mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK);
   const bas = typ.indexOf('#kutu("onemli")[Grupları oluşturmadan önce ayarlarınızdan emin olun');
   assert.ok(bas > 0, 'Önemli kutusu bulunamadı');
   const kutular = typ.slice(bas, typ.indexOf('#altbolum("5.1"'));
-  assert.deepEqual(kutular.match(/^#.*$/gm)?.map((s) => s.slice(0, 62)), [
+  assert.deepEqual(kutular.match(/^#(?:kutu|on-cumle|isaretli-liste).*$/gm)?.map((s) => s.slice(0, 62)), [
     '#kutu("onemli")[Grupları oluşturmadan önce ayarlarınızdan emin',
-    '#kutu("onemli", baslik: [Grupları oluşturmadan önce kontrol ed',
+    '#kutu("kontrol", baslik: [Grupları oluşturmadan önce kontrol e',
   ]);
+  // Maddelerin metni değişmez: beş madde, her biri bir kutucukla.
+  assert.deepEqual([...kutular.matchAll(/#kontrol-maddesi\[#strong\[([^\]]+)\]/g)].map((m) => m[1]),
+    ['Açık bilgiler:', 'Türler:', 'Eşit dağıtma kutuları:', 'Grup büyüklükleri:', 'Denge hassasiyeti:']);
 });
 
 test('bolum_sonu_yalniz_kalmaz: 4. bölümün son paragrafı tek başına değil; 5.1\'de ②\'nin listesi ve ③ bölünmez', () => {

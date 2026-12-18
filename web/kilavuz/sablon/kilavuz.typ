@@ -80,6 +80,16 @@
   grid(columns: (1.35em, 1fr), column-gutter: 0.35em,
     box(height: 0.75em, place(left + horizon, dy: 0.02em, isaret-daire(n))), govde))
 
+// Kontrol listesi maddesi: madde noktası yerine boş bir kutucuk. Kutucuk çizilir (yazı tipine bağlı değil),
+// içi beyaz ve kenarı koyu; basılı kâğıtta kalemle işaretlenebilir. Her kutucuk <kontrol-kutucugu> bırakır.
+#let kontrol-maddesi(govde) = block(above: 0.55em, below: 0.55em,
+  grid(columns: (1.35em, 1fr), column-gutter: 0.35em,
+    box(height: 0.75em, place(left + horizon, dy: 0.02em, {
+      [#metadata(none) <kontrol-kutucugu>]
+      rect(width: 0.95em, height: 0.95em, radius: 1pt, stroke: 0.8pt + renk.murekkep, fill: white)
+    })),
+    govde))
+
 // İki noktayla biten ve ardından liste ya da şekil gelen paragraf (ör. "… şöyle söyler:"): sayfanın
 // sonunda tek kalmaz, sonraki bloğun en az ilk parçasıyla aynı sayfada durur. Aralık gövde
 // paragraflarınınkiyle aynıdır.
@@ -137,6 +147,13 @@
   } else if tur == "onemli" {
     rect(width: boyut, height: boyut, radius: 1.5pt, fill: renk.mor, inset: 0pt,
       align(center + horizon, text(font: sans, weight: "bold", size: 6.5pt, fill: white, "!")))
+  } else if tur == "kontrol" {
+    // İçinde onay işareti olan kutucuk.
+    box(width: boyut, height: boyut, {
+      place(rect(width: boyut, height: boyut, radius: 1.5pt, stroke: 1pt + renk.murekkep, fill: white))
+      place(curve(stroke: (paint: renk.murekkep, thickness: 1.2pt, cap: "round", join: "round"),
+        curve.move((2.2pt, 4.6pt)), curve.line((3.9pt, 6.4pt)), curve.line((6.9pt, 2.6pt))))
+    })
   } else {
     box(width: 10pt, height: 9pt, {
       place(polygon(fill: renk.uyari, stroke: none, (5pt, 0pt), (10pt, 9pt), (0pt, 9pt)))
@@ -145,14 +162,16 @@
   }
 }
 
-// Uyarı kutusu (`tur`: "not" | "ipucu" | "onemli" | "dikkat"): simgeli başlık bandı; siyah-beyazda
+// Uyarı kutusu (`tur`: "not" | "ipucu" | "onemli" | "dikkat" | "kontrol"): simgeli başlık bandı; siyah-beyazda
 // çizgi biçimi de türü ayırır. `baslik` verilirse gövdenin üstünde kalın bir satır olur. Kutu bölünmez.
+// "kontrol": kontrol listesi; maddeleri `kontrol-maddesi`dir (basılı kutucuklu).
 #let kutu(tur, baslik: none, govde) = {
   let ayarlar = (
     "not": (ad: "Not", renk: renk.bilgi, zemin: renk.bilgi-zemin, cizgi: (thickness: 0.6pt, dash: "solid")),
     ipucu: (ad: "İpucu", renk: renk.basari, zemin: renk.basari-zemin, cizgi: (thickness: 0.6pt, dash: "dashed")),
     onemli: (ad: "Önemli", renk: renk.mor, zemin: renk.mor-zemin, cizgi: (thickness: 1.2pt, dash: "solid")),
     dikkat: (ad: "Dikkat", renk: renk.uyari, zemin: renk.uyari-zemin, cizgi: (thickness: 1.6pt, dash: "solid")),
+    kontrol: (ad: "Kontrol listesi", renk: renk.murekkep, zemin: renk.yuzey, cizgi: (thickness: 0.9pt, dash: "densely-dotted")),
   )
   assert(tur in ayarlar, message: "kutu: bilinmeyen tür: " + str(tur))
   let ayar = ayarlar.at(tur)

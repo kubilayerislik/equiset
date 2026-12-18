@@ -408,6 +408,25 @@ test('boş sütun kilitli; tek dolu seçenek + boş hücreli sütun açılabilir
   await expect(page.getByTestId('tumu-durumu')).toHaveText('Tümü açık');
 });
 
+// Görev 17: tek dolu değer + boş hücreli sütun herkeste aynı değildir (spec §7.1); satırın altında
+// "herkeste aynı" uyarısı çıkmaz, anahtar açılabilir. Herkeste aynı sütunda uyarı sürer.
+test('tek dolu değer + boş hücreli sütunda "herkeste aynı" uyarısı yok; anahtar açılabilir', async ({ page }) => {
+  await bilgilereGec(page, bosSutunluDosya());
+  const gonullu = satir(page, 'Gönüllü');
+  await expect(gonullu).toBeVisible();
+  await expect(gonullu.getByTestId('sutun-uyarisi')).toHaveCount(0);
+  await expect(gonullu).not.toContainText('herkeste aynı');
+  await expect(gonullu.getByTestId('sabit-aciklama')).toHaveCount(0);
+  const a = anahtar(page, 'Gönüllü');
+  await expect(a).toBeEnabled();
+  await a.click();
+  await expect(a).toHaveAttribute('aria-checked', 'true');
+  await expect(gonullu.getByTestId('sutun-uyarisi')).toHaveCount(0);
+
+  await bilgilereGec(page, sabitSutunluDosya());
+  await expect(satir(page, 'Şube').getByTestId('sutun-uyarisi')).toContainText('herkeste aynı değer var');
+});
+
 test('tarih ve 20\'den fazla seçenekli sütun: açılınca seçenek sayısı bilgisi görünür, kapatılınca kaybolur', async ({ page }) => {
   await bilgilereGec(page, testdata('eksik-veri.xlsx'));
   const tarih = satir(page, 'Kayıt tarihi');

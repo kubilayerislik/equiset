@@ -503,19 +503,14 @@ fn kapali_bilgiler_kurgusu() {
         ]
     );
     assert_eq!(sema.kimlik_onerisi, Some(0));
-    // Tek değer + boş (Burs): tür `secenek`, ama öneri uyarısı ve kodlama rolü bugünkü gibi
-    // `SabitSutun` / `Unused` (suggest.rs). Şehir'in nadir seçenek önerisi uyarısı.
+    // Tek değer + boş (Burs): tür `secenek`, "herkeste aynı" uyarısı yok (Görev 17). Şehir'in
+    // nadir seçenek önerisi uyarısı.
     assert_eq!(
         sema.warnings,
-        vec![
-            Uyari::NadirDuzey {
-                sutun: "Şehir".into(),
-                duzeyler: vec!["Van".into(), "Kars".into(), "Muş".into()],
-            },
-            Uyari::SabitSutun {
-                sutun: "Burs".into(),
-            },
-        ]
+        vec![Uyari::NadirDuzey {
+            sutun: "Şehir".into(),
+            duzeyler: vec!["Van".into(), "Kars".into(), "Muş".into()],
+        }]
     );
     let sehir = &sema.columns[4];
     assert_eq!(

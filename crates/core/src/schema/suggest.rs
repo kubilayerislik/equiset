@@ -223,7 +223,8 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
         let tarih_var = values.iter().any(|v| matches!(v, Value::Date(_)));
         // Kimlik olmasaydı sütunun alacağı tür (kimlik dalından sonraki kurallar). Tek dolu değer
         // + boş hücreler herkeste aynı sayılmaz: seçenektir ("Eksik" ayrı seçenek olur; kapalıyken
-        // APA tablosuna girer). Uyarısı ve kodlama rolü (`SabitSutun`, `Unused`) değişmez.
+        // APA tablosuna girer). Kodlama rolü (`Unused`) değişmez; "herkeste aynı" (`SabitSutun`)
+        // uyarısı yalnızca boş hücresiz tek değerli sütunda verilir (Görev 17).
         let kimliksiz_tur = if n == 0 || (d == 1 && missing == 0) {
             Tur::Kullanilamaz
         } else if d == 1 {
@@ -241,7 +242,9 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             warnings.push(Uyari::BosSutun { sutun });
         } else if d == 1 {
             role = Role::Unused;
-            warnings.push(Uyari::SabitSutun { sutun });
+            if missing == 0 {
+                warnings.push(Uyari::SabitSutun { sutun });
+            }
         } else if !id_verildi && id_adayi {
             id_verildi = true;
             role = Role::Id;

@@ -454,7 +454,8 @@ mod tur_onerisi {
     #[test]
     fn tek_dolu_ve_bos_secenek() {
         // Tek dolu değer + boş hücreler herkeste aynı sayılmaz: seçenek önerilir ("Eksik" ayrı
-        // seçenek olur, kapalıyken APA tablosuna girer). Uyarısı bugünkü gibi `SabitSutun`.
+        // seçenek olur, kapalıyken APA tablosuna girer). "Herkeste aynı" (`SabitSutun`) uyarısı
+        // yalnızca boş hücresiz tek değerli sütunda verilir (Görev 17).
         let mut tek = vec![metin("Evet"); 6];
         tek[1] = Cell::Empty;
         tek[4] = Cell::Empty;
@@ -469,9 +470,15 @@ mod tur_onerisi {
         assert_eq!(sutun(&s, "Gönüllü").tur, Tur::Secenek);
         assert_eq!(sutun(&s, "Puan").tur, Tur::Secenek);
         assert_eq!(sutun(&s, "Sabit").tur, Tur::Kullanilamaz);
-        for ad in ["Gönüllü", "Puan", "Sabit"] {
-            assert!(s.warnings.contains(&Uyari::SabitSutun { sutun: ad.into() }));
+        for ad in ["Gönüllü", "Puan"] {
+            assert!(
+                !s.warnings.contains(&Uyari::SabitSutun { sutun: ad.into() }),
+                "{ad}: tek değer + boş herkeste aynı sayılmaz"
+            );
         }
+        assert!(s.warnings.contains(&Uyari::SabitSutun {
+            sutun: "Sabit".into()
+        }));
     }
 
     #[test]

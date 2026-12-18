@@ -131,9 +131,51 @@ bir doğrulama ve açıklama yükü getirir.
        Rubin, 2012).
      - Ayrılma ek bir varsayım getirir.
 
-### Karar 4 — Güven aralığı
+### Karar 4 — Güven aralığı (KARAR VERİLDİ, proje sahibi, 18 Aralık 2026)
 
-Karar bekliyor.
+**Seçilen: B, eşit kuyruklu ters çevirme.** Seçilmeyenler:
+- **A, simetrik ters çevirme:** kabul kümesi tek parça olmayabilir.
+- **C, Welch t aralığı:** tasarıma dayanmaz.
+
+Welch t karşılaştırma notu da çıktıda yer almaz.
+
+1. **Hesap.** Sabit etki varsayımı altında τ₀ için sonuçlar Y − τ₀·W'ya kaydırılır.
+   - Her referans ataması b için tek yönlü karşılaştırmalar τ₀'ın doğrusal işlevidir:
+     τ_b(τ₀) = s_b − τ₀·c_b ve τ̂(τ₀) = τ̂ − τ₀.
+     - s_b: b ataması altında gözlenen Y ile hesaplanan istatistik.
+     - c_b: aynı istatistiğin gözlenen grup göstergesine (W) uygulanmış hâli.
+   - Bu yüzden her b bir eşik değeri verir. Tek yönlü *p* değerleri τ₀ ile tek yönde değişir.
+   - Aralığın sınırları eşikler sıralanarak kesin bulunur. İkiye bölme ya da ızgara taraması kullanılmaz.
+   - Bütün τ₀'lar için aynı saklı B atama kullanılır. Saklanması gereken, atamaların kendisi değil, her b için
+     (s_b, c_b) ve boş tabaka bilgisidir.
+   - Hangi tabakanın düşeceği τ₀'a bağlı değildir. Bu yüzden boş tabaka kuralı doğrusallığı bozmaz.
+2. ***p* değeri (yalnızca analiz modu).**
+   - p_alt(τ₀) ve p_üst(τ₀) iki tek yönlü randomizasyon *p* değeridir. Pay ve paydada 1 eklenir:
+     (1 + #{…}) / (1 + B).
+   - **Tek işlev:** p(τ₀) = min(1, 2 × min(p_alt(τ₀), p_üst(τ₀))).
+   - Kılavuz §2.11'deki mutlak değerli formülün yerine bu gelir. Denge tablosundaki *p* değerleri değişmez.
+3. **Tutarlılık.**
+   - Aralık = { τ₀ : p(τ₀) > α }.
+   - Test kararı: p(0) ≤ α ise "anlamlı".
+   - Eşitlik ve bağ kuralı ikisinde aynıdır: "en az gözlenen kadar uç", ≥ ve ≤ ile sayılır. Tanımsız atamalar
+     (bütün tabakalar düştü) her iki yönde de "uç" sayılır.
+   - Testler:
+     - Küçük sentetik verilerde kesin yöntem sık bir ızgara taramasıyla karşılaştırılır.
+     - Rastgele durumlarda "0 aralıkta değil ⇔ p(0) ≤ α" denkliği denetlenir. Bağlı istatistik ve boş tabaka
+       durumları da bu denetime girer.
+4. **Düzey.** Aralık %100(1 − α) düzeyindedir. Buradaki α analizin kendi α'sıdır.
+   - Denge tablosunun α'sı değildir; o, başlangıç farkları içindir.
+   - Analiz α'sı analiz ekranında seçilir: 0,05, 0,01 ya da 0,001; varsayılan 0,05.
+   - α çıktıya yazılır. 0,05 değilse analiz dosyasının adı, sonuç dosyasındaki gibi `-alfa-0.01` /
+     `-alfa-0.001` ekini alır.
+5. **B'nin alt sınırı (Karar 5'e girdi):** ulaşılabilir en küçük *p* 2/(B + 1)'dir. B α'ya bağlanır; kabaca kuyruk
+   başına en az ~50 atama gerekir.
+6. **Sınırsız aralık.** Kabul edilebilir farklı atama sayısı çok küçükse aralık bir ya da iki yanda sınırsız
+   olabilir. Analiz şunları raporlar:
+   - ön çekimdeki ve B atamadaki farklı atama sayısını;
+   - ulaşılabilir en küçük *p*'yi.
+
+   Sınırsız bir sınır sayı gibi gösterilmez; yerine bir açıklama cümlesi yazılır (yer tutucu metin).
 
 ### Karar 5 — B'nin varsayılanı ve süre
 

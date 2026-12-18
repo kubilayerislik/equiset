@@ -127,7 +127,7 @@ Analiz, atamadaki ölçütün aynısını sağlayan atamalar üzerinden kurulan 
 1. Kullanıcı, aracın ürettiği sonuç dosyasına bir sonuç değişkeni sütunu ekler ve dosyayı analiz modunda açar.
 2. Araç Parametreler sayfasını okur ve atamayı aynı tohumla yeniden üretir. Grup sütunuyla birebir eşleşmezse durur ve uyarır (dosya değiştirilmiş ya da başka sürümle üretilmiş olabilir).
 3. Gözlenen etki τ̂: tabaka ağırlıklı fark, ağırlıklar w\_s = m\_s / m.
-4. Referans dağılımı: atananlar sabit tutulur, aynı tabakalar, aynı V ve aynı a eşiğiyle, atama tohumundan türetilen bir analiz tohumundan B = 100/α kabul edilebilir atama üretilir. Atamalar saklanmaz; her atama için yalnızca gereken sayılar saklanır.
+4. Referans dağılımı: atananlar sabit tutulur, aynı tabakalar, aynı V ve aynı a eşiğiyle, atama tohumundan türetilen bir analiz tohumundan B = 10.000 kabul edilebilir atama üretilir. Atamalar saklanmaz; her atama için yalnızca gereken sayılar saklanır.
 5. p-değeri: p = min(1, 2 × küçük tek yönlü p); her tek yönlü p (1 + #{…}) / (1 + B).
 6. Güven aralığı: %100(1 − α), sabit toplamsal etki varsayımıyla eşit kuyruklu ters çevirme; sınırlar kesin hesaplanır.
 7. Rapor: τ̂, p-değeri ve Monte Carlo standart hatası, güven aralığı, B, analiz tohumu, randomizasyon dağılımının histogramı ve ayrılma raporu.

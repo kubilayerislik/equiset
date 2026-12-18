@@ -52,7 +52,7 @@ Kurallar:
 
 - **Ortalamalar:** ȳ_T,s ve ȳ_C,s, s tabakasında sonucu olan deney ve kontrol katılımcılarının ortalamasıdır.
 - **Ağırlıklar:** m_s, s tabakasında atanan kişi sayısıdır; m bütün tabakaların toplamıdır. Ağırlıklar denge
-  ölçütündekiyle aynıdır (`docs/kilavuz.md` §2.6). Sonucu olan kişi sayısı ağırlık olarak kullanılmaz.
+  ölçütündekiyle aynıdır (`docs/kilavuz.md` §2.3). Sonucu olan kişi sayısı ağırlık olarak kullanılmaz.
 
 Gerekçe (proje sahibi):
 - Ayrılma yoksa iki ağırlıklandırma aynı sonucu verir.
@@ -106,8 +106,11 @@ bir doğrulama ve açıklama yükü getirir.
 
 1. **Kimin atandığı gözlenen hâliyle sabittir.** Referans dağılımındaki her atamada yalnızca atanan kişiler, kendi
    tabakalarında ve gözlenen grup sayılarıyla (n_T,s, n_C,s) deney ve kontrol arasında yeniden bölünür.
-   - Ölçüt tasarımdakinin aynısıdır: aynı V, yani bütün listenin tabaka kovaryanslarıyla kurulmuş V. V atananlardan
-     yeniden hesaplanmaz.
+   - Ölçüt tasarımdakinin aynısıdır: aynı V. V, atamada kurulduğu gibi, eksik veri yöntemine göre atamaya uygun
+     bütün kişilerin tabaka kovaryanslarıyla kurulur. "Eksik satırlar dışarıda" seçildiyse dışarıda kalanlar bu
+     kişilere girmez (K11). V atananlardan yeniden hesaplanmaz.
+   - Kabul ve M, tasarımın kod yolunu birebir ve aynı girdi sırasıyla kullanır. r = 0 ise (eşik a yoktur) her
+     çekim kabul edilir (bölüm 5, Ö9).
    - Aynı eşik (a), aynı birleştirilmiş tabakalar ve aynı m_s kullanılır. Hepsi Parametreler'deki makine
      JSON'undan okunur.
    - Bir atama, M ≤ a ise referans dağılımına girer.
@@ -165,14 +168,15 @@ Welch t karşılaştırma notu da çıktıda yer almaz.
        durumları da bu denetime girer.
 4. **Düzey.** Aralık %100(1 − α) düzeyindedir. Buradaki α analizin kendi α'sıdır.
    - Denge tablosunun α'sı değildir; o, başlangıç farkları içindir.
-   - Analiz α'sı analiz ekranında seçilir: 0,05, 0,01 ya da 0,001; varsayılan 0,05.
-   - α çıktıya yazılır. 0,05 değilse analiz dosyasının adı, sonuç dosyasındaki gibi `-alfa-0.01` /
-     `-alfa-0.001` ekini alır.
-   0/1 ya da iki değerli sonuçta güven aralığı verilmez (4.1, madde 5).
+   - Analiz α'sı analiz ekranında seçilir: yalnızca 0,05 ya da 0,01; varsayılan 0,05. α = 0,001 çıkarıldı
+     (bölüm 5, Ö13).
+   - α yalnızca karar eşiğini ve aralığın düzeyini değiştirir; *p*'yi ve B'yi değiştirmez.
+   - α çıktıya yazılır. 0,05 değilse analiz dosyasının adı `-alfa-0.01` ekini alır.
+   - "Evet/hayır (0/1)" türündeki sonuçta güven aralığı verilmez (4.1, madde 5).
 5. **B'nin alt sınırı (Karar 5'e girdi):** ulaşılabilir en küçük *p* 2/(B + 1)'dir. B α'ya bağlanır; kabaca kuyruk
    başına en az ~50 atama gerekir.
-6. **Sınırsız aralık.** Kabul edilebilir farklı atama sayısı çok küçükse aralık bir ya da iki yanda sınırsız
-   olabilir. Analiz şunları raporlar:
+6. **Sınırsız aralık.** Kabul edilebilir farklı atama sayısı çok küçükse aralık sınırsız olabilir. Kesin koşul
+   bölüm 5, K2'dedir: aralık ya iki yanda da sınırlıdır ya da bütün gerçek sayılardır. Analiz şunları raporlar:
    - ön çekimdeki ve B atamadaki farklı atama sayısını;
    - ulaşılabilir en küçük *p*'yi.
 
@@ -184,17 +188,18 @@ Welch t karşılaştırma notu da çıktıda yer almaz.
 - **A, sabit B = 2.000:** α < 0,05'te en küçük ulaşılabilir *p* yetersiz kalır.
 - **C, ardışık durdurma:** kesin aralık bütün B'yi ister.
 
-1. **B, analiz α'sından belirlenir.**
-   - Formül B = 100/α: α = 0,05 → 2.000; 0,01 → 10.000; 0,001 → 100.000.
-   - Arayüzde B seçeneği yoktur; kullanıcı B'yi değiştiremez.
-   - Gerekçe (proje sahibi): kuyruk başına ~50 atamada *p*'nin Monte Carlo hatası α'nın ~%14'üdür. B'yi ya da
-     tohumu değiştirip yeniden çalıştırmak, sonuca bakıp *p* seçmek olur.
+1. **B = 10.000, sabit** (19 Aralık 2026'da değişti; bölüm 5, Ö13). İlk karar B = 100/α idi.
+   - B analiz α'sına bağlı değildir. Arayüzde B seçeneği yoktur; kullanıcı B'yi değiştiremez.
+   - Gerekçe (proje sahibi): B'yi, α'yı ya da tohumu değiştirip yeniden çalıştırmak, sonuca bakıp *p* seçmek
+     olur. B sabitken α *p*'yi değiştirmez.
+   - α = 0,01'de kuyruk başına beklenen yaklaşık 50 atama, *p*'nin Monte Carlo hatasını α'nın ~%14'ünde tutar.
+     α = 0,05'te kuyruk başına yaklaşık 250 atama düşer.
 2. **Analiz tohumu kullanıcıdan alınmaz.**
    - Atama tohumundan sabit bir etiketle belirlenimci olarak türetilir (`tohum.rs`'teki akış türetme düzeni).
    - Tohum, B ve sürüm çıktıya yazılır.
    - Aynı dosya, aynı analiz α'sı ve aynı sürüm her zaman bit düzeyinde aynı sonucu verir.
 3. **Monte Carlo belirsizliği.**
-   - Rapor *p*'nin Monte Carlo standart hatasını (SE) yazar.
+   - Rapor *p*'nin Monte Carlo standart hatasını yazar: SE = 2·√(p̃(1 − p̃)/B), p̃ = min(p₊, p₋) (bölüm 5, Ö12).
    - |p − α| < 2·SE ise kararın bu belirsizliğe duyarlı olduğunu söyleyen bir cümle eklenir (yer tutucu).
 4. **Paralel çalışma.**
    - Blok büyüklüğü sabittir; çekirdek sayısına bağlı değildir.
@@ -211,19 +216,18 @@ Welch t karşılaştırma notu da çıktıda yer almaz.
    - Edge'de arka plan sekmesindeki işçilerin yavaşlayıp yavaşlamadığı denenir; sonuç raporlanır.
    - Tahmini süreler, tek çekirdekte ve 1.000 kişide çekim başına ≈ 44 µs ile (`docs/faz1-performans.md`):
 
-     | Analiz α (B) | pₐ = 0,05 | pₐ = 0,01 | pₐ = 0,001 |
+     | B | pₐ = 0,05 | pₐ = 0,01 | pₐ = 0,001 |
      |---|---|---|---|
-     | 0,05 (2.000) | 2 sn | 9 sn | 1,5 dk |
-     | 0,01 (10.000) | 9 sn | 45 sn | 7 dk |
-     | 0,001 (100.000) | 1,5 dk | 7 dk | ~73 dk |
+     | 10.000 (her α) | 9 sn | 45 sn | ~7 dk |
 
-     Süre kişi sayısıyla yaklaşık doğrusal artar. Çekirdek sayısıyla yaklaşık bölünür.
+     Süre kişi sayısıyla yaklaşık doğrusal artar; 10.000 kişide yaklaşık 10 katıdır. Çekirdek sayısıyla yaklaşık
+     bölünür.
 6. **Bellek.**
-   - Her atama için yalnızca gereken sayılar saklanır: Karar 4'teki s_b ve c_b, ayrılma istatistiği, boş tabaka
-     bilgisi.
+   - Her atama için yalnızca gereken sayılar saklanır: Karar 4'teki s_b (bölüm 5'te D_b(Y)) ve c_b, ayrılma
+     istatistiği, boş tabaka bilgisi, "her zaman uç" işareti ve 64 bitlik atama özeti (K4).
    - Atamalar bit dizisi olarak saklanmaz; `docs/plan.md`'deki bu adım çıkarıldı.
    - R doğrulaması için atamaları dosyaya yazan bir **test modu** vardır. Bu mod üründe yer almaz.
-7. **Analiz α seçenekleri:** 0,05 / 0,01 / 0,001, varsayılan 0,05 (proje sahibi onayı).
+7. **Analiz α seçenekleri:** 0,05 / 0,01, varsayılan 0,05 (19 Aralık 2026; 0,001 çıkarıldı, bölüm 5, Ö13).
 
 ## 3. WWC ayrılma sınırları (Karar 1, madde 3)
 
@@ -293,6 +297,7 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
   geçerlidir ve "düşük ayrılma" kararını hiçbir zaman yuvarlamaya bırakmaz.
 - **Karşılaştırma:** gruplar arası ayrılma yuvarlanmadan sınırla karşılaştırılır. Sınıra eşit ya da altındaysa
   ayrılma düşük sayılır.
+- **N/A (K8):** "sınır yok, yüksek ayrılma" demektir. Küçük sınır kuralında N/A en küçük sayılır.
 - **Temkinli sınırın olmadığı aralık:** temkinli sınır %58–65 arasında yoktur. Bu aralıktaki ayrılma temkinli
   sınıra göre yüksek sayılır. %65'in üstü iki sınıra göre de yüksektir.
 - **Koddaki yeri:** tablo kodda tek bir veri bloğu olarak durur. Yanında kaynağı yazılır: sürüm (5.0, Aralık 2022
@@ -339,8 +344,9 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
      - Sonuç dosyasının kökü aracın kendi yazdığı `-alfa-X` ekiyle bitiyorsa bu ek atılır. Gerekçe: denge α'sı
        atamayı etkilemez; α'sı farklı sonuç dosyaları aynı analizi verir.
      - Kökten sonra `-analiz-<sütun adı, güvenli karakterlere çevrilmiş>` gelir.
-     - Analiz α'sı 0,05 değilse sona `-alfa-X` eki eklenir.
-     - Örnek: `calisma-alfa-0.01.xlsx` → `calisma-analiz-kaygi-alfa-0.001.xlsx`.
+     - Analiz α'sı 0,05 değilse (yani 0,01 ise) sona `-alfa-0.01` eki eklenir.
+     - Örnek: `calisma-alfa-0.001.xlsx` → `calisma-analiz-kaygi-alfa-0.01.xlsx` (19 Aralık 2026'da güncellendi;
+       analiz α'sı artık 0,001 olamaz).
      - Kullanıcı dosyayı yeniden adlandırmışsa ve ek tam aracın biçiminde olsa da sonda değilse, ada dokunulmaz.
      - Testler üç durumu kapsar: ek var, ek yok, ek ortada.
    - Ekranda kısa bir özet de gösterilir.
@@ -378,7 +384,8 @@ kişi sayıları ve ağırlıklar bulunur, çünkü tek kişilik bir hücrenin o
 
 İstisnalar:
 - 0/1 sonuçta oranlar verilir, g verilmez.
-- Bir grupta sonucu olan kişi 2'den azsa standart sapma ve g verilmez; nedeni yazar.
+- Analize girenler arasında bir grupta 3'ten az kişi varsa o grubun ortalaması, standart sapması ve g verilmez;
+  nedeni yazar. Etki ve *p* verilir (bölüm 5.8; ilk kural "2'den az" idi).
 
 **Hedges' g.** Kaynak: WWC *Procedures and Standards Handbook, Version 5.0* (Aralık 2022 dosyası; bölüm 3'teki
 SHA-256), Appendix E, "General effect size formulas", s. 162–163 (PDF'in 170–171. sayfaları), denklemler E.1–E.4:
@@ -408,10 +415,10 @@ SHA-256), Appendix E, "General effect size formulas", s. 162–163 (PDF'in 170�
 - Bölüm 3: "düşük / yüksek ayrılma" sınıflandırmasının ekrandaki ifadesi.
 - 4.1 madde 1: iki katmanlı etki cümlesi.
 - 4.1 madde 3: denetim iletileri ("Ayrılan kişinin satırını silmeyin, sonuç hücresini boş bırakın." dahil).
-- 4.1 madde 5: 0/1 sonuçta güven aralığının verilmeme gerekçesi; ikiden fazla seçenekli sonuç iletisi.
+- 4.1 madde 5: 0/1 sonuçta güven aralığının verilmeme gerekçesi; ikiden fazla seçenekli sonuç iletisi; 0/1
+  dışındaki iki değerli kodlar için "0/1'e çevirin" iletisi.
 - 4.1 madde 6: çoklu karşılaştırma uyarısı.
 - 4.1 madde 8: sayı olmayan değer iletisi.
-- 4.1 madde 5: 0/1 dışındaki iki değerli kodlar için "0/1'e çevirin" iletisi.
 - 4.1 madde 9: atanmayan kişilerin sonuç değerleri cümlesi.
 - 4.2: standart sapma ve g verilmediğinde yazan neden cümlesi.
 
@@ -426,5 +433,174 @@ SHA-256), Appendix E, "General effect size formulas", s. 162–163 (PDF'in 170�
   - Analiz modu bölümüne şu içerikte bir cümle eklenir (proje sahibi, 19 Aralık 2026): Analiz dosyasında kişi düzeyinde
     satır ve kişinin sonucunu gösteren bir istatistik yoktur. Ama çok küçük tabakalarda Tabakalar sayfasındaki
     sayılar kimin ayrıldığını gösterebilir; paylaşmadan önce bu sayfaya bakın.
+  - §3.2'nin son paragrafındaki "B düşürülebilir" (K9).
+  - §2.11'deki "%95 güven aralığı": düzey %100(1 − α), α 0,05 ya da 0,01 (K9).
+  - §2.4'teki "atama sürecini birebir taklit eder" cümlesi: referans dağılımı atananlara koşulludur (Karar 3) (K9).
+  - §6'daki "Excel'de açıp kaydetmeyin" uyarısı ve §6.4 analiz akışına göre yeniden yazılır: sonuç sütunu Atama
+    sayfasının en sağına eklenir ve dosya kaydedilir (bölüm 5, Ö7).
 - Bu güncelleme `docs/plan.md`'de v0.5.0'ın bir görevi olarak yazılıdır.
 - `docs/plan.md`'deki analiz bölümü bu belgeye göre güncellendi (19 Aralık 2026).
+
+## 5. Bağımsız gözden geçirmenin bulguları: kararlar (KARAR VERİLDİ, proje sahibi, 19 Aralık 2026)
+
+Gözden geçirme: `docs/superpowers/specs/2026-12-19-v050-analiz-modu-inceleme.md` (spec `9d97dff` üzerinde).
+Aşağıdaki kurallar Karar 1–5'i ve §4'ü tamamlar. Çelişki olursa bu bölüm geçerlidir.
+
+### 5.1 Sayım ve karşılaştırma (Ö1, Ö2, Ö3, K1, K2)
+
+Gösterim: b = 1…B referans atamaları. τ̂ gözlenen istatistiktir.
+- D_b(Y): b ataması altında gözlenen Y ile hesaplanan istatistiktir (Karar 4'teki s_b).
+- c_b: aynı istatistiğin gözlenen grup göstergesine uygulanmış hâlidir.
+- Sabit etki τ₀ altında T_b(τ₀) = D_b(Y) − τ₀·c_b ve gözlenen τ̂(τ₀) = τ̂ − τ₀.
+
+1. **Her zaman uç atamalar (Ö1).** İki tür atama, her τ₀'da iki tek yönlü sayıma da girer:
+   - istatistiği tanımsız atamalar (bütün tabakalar düştü);
+   - sonucu olan kişileri gözlenen atamayla aynı biçimde bölen atamalar. Bu atamalar gözlenen atamanın kendisi
+     gibi sayılır.
+
+   İkinci tür, c_b == 1 kayan nokta karşılaştırmasıyla değil, bölünmenin tam sayı karşılaştırmasıyla belirlenir:
+   sonucu olan her kişinin b'deki grubu ile gözlenen grubu aynıysa atama bu türdendir. A, her zaman uç atamaların
+   sayısıdır.
+2. **Tek karşılaştırma işlevi (Ö2).**
+   - Her atama için (D_b(Y), c_b) bir kez hesaplanır ve saklanır.
+   - Karşılaştırma şu doğrusal biçim üzerinden yapılır:
+     g_b(τ₀) = (D_b(Y) − τ̂) + τ₀·(1 − c_b).
+   - "Üst uç" g_b(τ₀) ≥ −ε, "alt uç" g_b(τ₀) ≤ +ε demektir. Böylece |g_b| ≤ ε olan bağlar iki yönde de "en az o
+     kadar uç" sayılır; bu temkinli yöndür.
+   - p(τ₀), p(0) ve aralığın sınırları yalnızca bu işlevden türetilir. Sınırlar g_b(τ₀) = ±ε eşitliklerinin
+     kökleridir: τ₀ = (−(D_b(Y) − τ̂) ∓ ε)/(1 − c_b), yalnızca c_b < 1 olan atamalar için. Bu kökler sıralanarak
+     bulunur.
+   - **Tolerans önerisi (onaya bağlı):** ε = 10⁻⁹ · max(1, maxᵢ |Yᵢ|). Burada maksimum, analize giren kişiler
+     üzerinden alınır.
+     - Bu değer, toplama sırasından doğan kayan nokta hatasının (yaklaşık n · 10⁻¹⁶ · ölçek) çok üstündedir.
+     - Tam sayı ya da 0/1 puanlı sonuçlarda iki farklı D değeri arasındaki gerçek farkın da çok altındadır.
+       Bu fark en az 1/(n_T,s · n_C,s) · w_s mertebesindedir; 10.000 kişide bile 10⁻⁸'in üstündedir.
+   - **Testler:**
+     - 0/1 ve tam sayı puanlı sonuçlarda bilinen bağlar sayıma girer.
+     - Kesin yöntem sık bir ızgara taramasıyla aynı sonucu verir.
+3. **Sayımlar (Ö3).**
+   - p₊(τ₀) = (1 + #{b : g_b(τ₀) ≥ −ε ya da b her zaman uç}) / (B + 1)
+   - p₋(τ₀) = (1 + #{b : g_b(τ₀) ≤ +ε ya da b her zaman uç}) / (B + 1)
+   - p(τ₀) = min(1, 2 · min(p₊(τ₀), p₋(τ₀)))
+   - Test kararı: p(0) ≤ α ise "anlamlı". Aralık = { τ₀ : p(τ₀) > α }.
+4. **Aralık kapalıdır (K1).** Bağlar iki kuyrukta da sayıldığı için sınır noktalarında *p* > α'dır.
+5. **En küçük ulaşılabilir *p* ve sınırsız aralık (K2, sayımlardan türetildi).**
+   - Her τ₀'da p₊ ve p₋ en az (1 + A)/(B + 1)'dir. Bu yüzden en küçük ulaşılabilir *p*
+     min(1, 2(1 + A)/(B + 1))'dir. Rapor bu değeri yazar. A = 0 iken 2/(B + 1) olur.
+   - c_b < 1 olan her atamada g_b(τ₀), τ₀ → +∞ iken +∞'a gider. Bu yüzden p₊ → 1 ve
+     p₋ → (1 + A)/(B + 1) olur; τ₀ → −∞ iken durum simetriktir.
+   - Sonuç: aralık, 2(1 + A)/(B + 1) ≤ α ise iki yanda da sınırlıdır. Değilse bütün gerçek sayılardır ve test
+     hiçbir zaman "anlamlı" demez. Tek yanı sınırsız bir aralık oluşmaz.
+   - Karar 4.6'daki rapor bu koşulla verilir.
+
+### 5.2 Ayrılma testi (Ö4)
+
+- İstatistik, ayrılma oranlarının işaretli farkıdır: deney − kontrol. Yanıt oranı kullanılmaz.
+- *p*, iki yönlü olarak bölüm 5.1'deki tanımla hesaplanır. Ayrılma istatistiği her atamada tanımlıdır.
+- Rapor işaretli farkı ve *p*'yi yazar. WWC satırı aynı sayının mutlak değerini kullanır.
+
+### 5.3 Sonuç türü (Ö5)
+
+- Sonuç türünü kullanıcı seçer: "Sayı" ya da "Evet/hayır (0/1)". Tür veriden çıkarılmaz.
+- Sütunda yalnızca 0 ve 1 varsa "Evet/hayır" önceden seçili gelir; öbür durumlarda "Sayı" seçili gelir.
+- "Evet/hayır" seçilmişse 0 ve 1 dışındaki her değer analizi durdurur.
+- Tür *p*'yi değiştirmez. Yalnızca etiketi ("oranlar arasındaki fark") ve aralığın verilip verilmeyeceğini
+  değiştirir.
+
+### 5.4 Eşleştirme ve yeniden üretim (Ö6)
+
+**Karar:**
+- Kimlik sütunu varsa eşleştirme kimlikle yapılır. Kimlik sütunu v0.3.1'de `kimlik_sutunu`, v0.3.0'da "id"
+  rolüdür.
+- Kimlik sütunu yoksa satırlar özgün sırada olmalıdır. Bütün özgün sütunlar satır satır karşılaştırılır.
+
+**Denetim sonucu** (proje sahibinin sorusu; çekirdek kodundan, 19 Aralık 2026):
+- **Yeniden üretim satır sırasına bağlıdır.** Her tabakanın üyeleri satır sırasıyla dizilir ve Fisher–Yates
+  karıştırması bu dizi üzerinde yapılır (`crates/core/src/rerand.rs`, `cekim_yap`). Satırların sırası değişirse
+  aynı tohum başka bir atama verir.
+- **Özgün sıra kurtarılabilir.** Atama sayfasında `Satır no` sütunu vardır: katılımcının girdi dosyasındaki Excel
+  satır numarası (`io/sonuc.rs`, `SUTUN_SATIR_NO`). Bu sütun v0.2.0, v0.3.0 ve v0.3.1 dosyalarında bulunur.
+  Kimlikle ya da başka bir sütunla sıralanmış bir dosyada özgün sıra, `Satır no`'ya göre sıralanarak geri
+  kurulabilir. Kullanıcı bu sütunu silmediyse ya da değiştirmediyse bu yol hep açıktır.
+- Bu bulgu karar değildir. Kimlik sütunu olmayan dosyada "özgün sırada olmalı" kuralı yerine `Satır no` ile
+  sıralama kullanılabilir. **Karar bekliyor.**
+
+### 5.5 Analiz akışı ve dosya denetimi (Ö7)
+
+- Araştırmacı sonuç dosyasının Atama sayfasına, en sağa yeni bir sütun ekler ve dosyayı kaydeder. Analiz
+  ekranında bu sütunu seçer.
+- Denetim baytlara değil içeriğe dayanır.
+- Parametreler'e iki şey yazılır:
+  - analize verilen dosyanın SHA-256'sı;
+  - atamanın içerikten hesaplanan parmak izi.
+- Kılavuzdaki "Excel'de açıp kaydetmeyin" uyarısı ve §6.4 bu akışa göre yeniden yazılır (4.4).
+- **v0.5.0'ın el ile kontrol listesine (proje sahibi, Windows Excel):**
+  - Altın sonuç dosyalarından en büyüğü Excel'de açılır, sütun eklenir, kaydedilir ve analiz edilir.
+  - Parametreler JSON'unun boyu (hücre başına 32.767 karakter sınırı) denetlenir.
+  - Sayı, metin ve baştaki sıfır gibi değerlerin korunduğu denetlenir.
+- **Ölçüm (19 Aralık 2026):** altın dosyalardaki en uzun Parametreler hücresi 12.194 karakterdir. Bu hücre
+  `1c-tabakali_600`'ün yapılandırma JSON'udur; sınırın %37'si. Öteki senaryolarda 2.507–3.543 karakter. JSON zaten
+  "parça 1/1" biçiminde parçalara bölünerek yazılıyor (`yapilandirma_json_N`), bu yüzden sınır aşılırsa ek
+  parçalar kullanılır.
+
+### 5.6 Ön çekim (Ö8)
+
+- Ön çekim şu üç koşuldan biri gerçekleşince durur:
+  - 100 kabul edilmiş atamaya ulaşmak;
+  - **öneri:** 100.000 denemeye ulaşmak;
+  - **öneri:** 60 saniye geçmesi.
+
+  Sayılar onaya bağlıdır. 100.000 deneme, 1.000 kişide yaklaşık 4,4 saniye sürer ve pₐ = 0,001'de beklenen
+  100 kabulü karşılar. 60 saniyelik sınır büyük dosyalar içindir; ön çekim yalnızca süre tahminini etkiler,
+  sonucu etkilemez.
+- Hiç kabul edilmiş atama çıkmazsa analiz durur ve nedenini yazar.
+- 100'den az kabul edilmiş atama çıkarsa süre tahmini bir aralık olarak gösterilir. **Öneri:** kabul oranının %95
+  Clopper–Pearson aralığından türetilir.
+
+### 5.7 Kod yolu ve r = 0 (Ö9, K5)
+
+- Analiz, kabul ve M için tasarımın kod yolunu birebir ve aynı girdi sırasıyla kullanır.
+- r = 0 ise her çekim kabul edilir.
+- Gözlenen M denetimi bit düzeyinde eşitliktir; tolerans gerekmez.
+
+### 5.8 Özet akışı ve küçük gruplar (Ö10, Ö11, K6, K7)
+
+- **Özet'teki sıra:** atanan → sonucu olan → analize giren (düşen tabakalardan sonra).
+- Grup istatistikleri, g ve Karar 1.4'teki SMD analize girenlerden hesaplanır.
+- **Küçük grup:** Analize girenler arasında bir grupta 3'ten az kişi varsa o grubun ortalaması, standart sapması
+  ve g verilmez; nedeni yazılır. Etki ve *p* verilir. Bu kural 4.2'deki "2'den az" kuralının yerini alır.
+- **K6:** SD_p = 0 ise, yani bütün sonuçlar eşitse, g verilmez; nedeni yazılır.
+- **K7:**
+  - Özet'teki etiketler: "tabaka ağırlıklı ortalama" ve "standart sapma (ağırlıksız)".
+  - 0/1 sonuçta oranlar ortalamalarla aynı biçimde tabaka ağırlıklıdır. Böylece oranlar arasındaki fark τ̂'ya
+    eşittir.
+
+### 5.9 Monte Carlo standart hatası (Ö12)
+
+SE = 2 · √(p̃(1 − p̃)/B), p̃ = min(p₊(0), p₋(0)). Karar 5.3'teki "|p − α| < 2·SE" cümlesi bu SE ile kullanılır.
+
+### 5.10 B ve analiz α'sı (Ö13)
+
+- B = 10.000, α'dan bağımsız ve sabittir.
+- Analiz α'sı yalnızca 0,05 ya da 0,01 olabilir; 0,001 çıkarıldı.
+- α yalnızca karar eşiğini ve aralığın düzeyini değiştirir; *p*'yi değiştirmez.
+- Karar 4.4, Karar 5.1, Karar 5.5'teki süre tablosu, Karar 5.7 ve 4.1 madde 7 buna göre güncellendi.
+
+### 5.11 Öteki küçük bulgular
+
+- **K3:** Gözlenen atamada istatistik tanımsızken *p* verilmez. Tanımlı olduğuna koşullu geçerlilik tam
+  güvenceli değildir: P(p ≤ α | tanımlı) ≤ α / P(tanımlı). Pratikte P(tanımlı) ≈ 1'dir. Aşırı ayrılmalı küçük
+  tasarımlar için kılavuza bir not yazılır.
+- **K4:** Her atama için 64 bitlik bir özet saklanır. Farklı atamalar bütün atananlar üzerinden sayılır.
+- **K8:** WWC tablosunda "N/A", sınır yok, yani yüksek ayrılma demektir. "Küçük olan sınır" kuralında N/A en
+  küçük sayılır. Örneğin genel ayrılma 57 ile 58 arasındaysa temkinli sınıra göre ayrılma yüksektir.
+- **K9:** Kılavuz listesine eklendi (4.4).
+- **K10:** w_s'nin tanımı kılavuz §2.3'tedir; Karar 2'deki gönderme düzeltildi.
+- **K11:** Karar 3.1'deki V tanımı düzeltildi.
+- **K12:**
+  - Biçim düzeltmeleri yapıldı.
+  - **Histogram (öneri, onaya bağlı):** tanımlı atamaların D_b(Y) değerleri, yani τ₀ = 0'daki istatistik,
+    gözlenen τ̂'yı da içeren aralıkta 40 eşit genişlikli sınıfla çizilir. Her zaman uç atamaların sayısı ayrıca
+    yazılır.
+  - **Blok büyüklüğü (öneri):** 500. 10.000'i tam böler, bu yüzden son blok eksik kalmaz. Ön çekim bir bloğun
+    ortasında durabilir; durma kuralı belirlenimcidir.

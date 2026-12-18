@@ -2,7 +2,7 @@
 // Typst kurulu değilse bu testler atlanmaz; README'deki kurulum bölümünü gösteren bir iletiyle düşer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DEPO_KOKU } from './html.ts';
 import {
@@ -295,6 +295,30 @@ test('kararsiz_yerlesim_dogrulanir: şekil sabitlenince de durulmuyorsa tek yer 
     'Yer: tek bir yere indirilemedi; Şekil 1.1 sabitlenince de yerleşim durulmuyor, kararsızlık başka bir öğeden de geliyor. ' +
       'Bulunan en dar aralık (bir aralıktır): s. 1 (Bölüm 1 "Bölüm adı 1").',
   );
+});
+
+test('durulmayan_pdf_kalmaz: durulmayan derleme çıktıyı yazmaz; önceki iyi PDF yerinde kalır, geçici dosya kalmaz', () => {
+  const ust = path.join(DEPO_KOKU, 'web', 'dist-kilavuz');
+  mkdirSync(ust, { recursive: true });
+  const dizin = mkdtempSync(path.join(ust, 'sablon-test-'));
+  try {
+    const giris = path.join(dizin, 'k.typ');
+    writeFileSync(giris, bolumluBelge([KARARSIZ]).join('\n'));
+    const yeni = path.join(dizin, 'yeni.pdf');
+    const eski = path.join(dizin, 'eski.pdf');
+    writeFileSync(eski, 'önceki iyi PDF');
+    assert.throws(() => typstDerle(giris, yeni), /Sayfa düzeni kararlı değil/);
+    assert.throws(() => typstDerle(giris, eski), /Sayfa düzeni kararlı değil/);
+    assert.ok(readFileSync(eski, 'utf8') === 'önceki iyi PDF', 'önceki PDF değişti');
+    assert.deepEqual(readdirSync(dizin).sort(), ['eski.pdf', 'k.typ']);
+    // Durulan belge aynı yola yazılır.
+    writeFileSync(giris, bolumluBelge([KARARLI]).join('\n'));
+    typstDerle(giris, eski);
+    assert.equal(readFileSync(eski).subarray(0, 5).toString('latin1'), '%PDF-');
+    assert.deepEqual(readdirSync(dizin).sort(), ['eski.pdf', 'k.typ']);
+  } finally {
+    rmSync(dizin, { recursive: true, force: true });
+  }
 });
 
 test('kararli_belge_iletisiz: aynı belge kararlı genişliklerle hatasız derlenir', () => {

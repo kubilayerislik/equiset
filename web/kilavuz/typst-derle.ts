@@ -1,6 +1,7 @@
 // Typst komut satırını ağsız ve yalnız depodaki yazı tipleriyle çağıran yardımcılar.
 // Typst sürümü sabittir; kurulum: README.md, "Typst kurulumu" (arşivin SHA-256'sı tools.env ile doğrulanır).
 import { spawnSync } from 'node:child_process';
+import { renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { DEPO_KOKU } from './html.ts';
 
@@ -205,9 +206,17 @@ export function typstSurumunuDenetle(): void {
 /**
  * `giris`i depo kökü `--root` olarak, sistem yazı tipleri kapalı ve yalnız
  * docs/kullanim-kilavuzu/yazitipleri ile PDF'e derler. Hata olursa Typst iletisiyle durur.
+ * Typst önce yanındaki geçici dosyaya yazar; `cikis` yalnız derleme hatasız ve yerleşim durulmuşsa onunla
+ * değiştirilir. Böylece durulmayan bir PDF yayın yolunda kalmaz, önceki iyi PDF de ezilmez.
  */
 export function typstDerle(giris: string, cikis: string): void {
-  calistir(['compile', ...ortakArgumanlar(), giris, cikis], giris);
+  const gecici = path.join(path.dirname(cikis), `.${path.basename(cikis, '.pdf')}.derleniyor.pdf`);
+  try {
+    calistir(['compile', ...ortakArgumanlar(), giris, gecici], giris);
+    renameSync(gecici, cikis);
+  } finally {
+    rmSync(gecici, { force: true });
+  }
 }
 
 /**

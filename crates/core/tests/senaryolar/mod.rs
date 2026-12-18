@@ -364,6 +364,8 @@ pub fn tumu() -> Vec<Sen> {
 pub struct KapaliSecenek {
     /// `Il` eşit dağıtılır (tabaka); değilse dengelenen düz seçenek.
     pub tabaka: bool,
+    /// `Cinsiyet` eşit dağıtılır (tabaka; dosyada kapalı bilgilerden sonra gelir).
+    pub tabaka_cinsiyet: bool,
     /// Kapalı `Boy`'da boş hücreler.
     pub bos_boy: bool,
     /// Kapalı `Bolge`'de boş hücreler ("Eksik" seçeneği).
@@ -434,7 +436,7 @@ pub fn kapali_senaryo(s: KapaliSecenek) -> AllocationResult {
             sp(4, Tur::Secenek, false, false),
             sp(5, Tur::Kullanilamaz, false, false),
             sp(6, Tur::Kullanilamaz, false, false),
-            sp(7, Tur::Secenek, true, false),
+            sp(7, Tur::Secenek, true, s.tabaka_cinsiyet),
         ],
         n_t: 25,
         n_c: 25,

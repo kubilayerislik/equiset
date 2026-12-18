@@ -1255,6 +1255,68 @@ fn tabaka_yokken_kapali_dipnot_a() {
     assert!(apa_tablosu(&kucuk(), TrVirgul).dipnotlar.is_empty());
 }
 
+/// Dipnot harfleri tablodaki ilk geçiş sırasıyla verilir (spec §7.4, proje sahibi 18 Aralık 2026):
+/// "a" eşit dağıtıma bağlı değildir. Kapalı bilgi eşit dağıtılandan önce geliyorsa "a" kapalınındır;
+/// tersi sırada "a" eşit dağıtılanındır.
+#[test]
+fn dipnot_harfleri_tablodaki_ilk_gecis_sirasiyla() {
+    // Kapalı bilgi (Boy) eşit dağıtılandan (Cinsiyet) önce.
+    let kapali_once = kapali_senaryo(KapaliSecenek {
+        tabaka_cinsiyet: true,
+        ..Default::default()
+    });
+    // Eşit dağıtılan (Il) kapalı bilgiden (Boy) önce.
+    let tabaka_once = kapali_senaryo(KapaliSecenek {
+        tabaka: true,
+        ..Default::default()
+    });
+    for r in [&kapali_once, &tabaka_once] {
+        assert!(r.plan.etkin, "tabaka etkin olmalı");
+    }
+    for (b, tabaka_dipnotu, kapali_dipnotu) in [
+        (TrVirgul, "Bu değişkenler tabakalama için", DIPNOT_KAPALI_TR),
+        (TrNokta, "Bu değişkenler tabakalama için", DIPNOT_KAPALI_TR),
+        (
+            En,
+            "These variables were used for stratification",
+            DIPNOT_KAPALI_EN,
+        ),
+    ] {
+        let t = apa_tablosu(&kapali_once, b);
+        assert_eq!(
+            ana_satirlar(&t),
+            [
+                "Il",
+                "Boy[a], M (SD)",
+                "Yas, M (SD)",
+                "Bolge[a]",
+                "Cinsiyet[b]"
+            ]
+        );
+        assert_eq!(t.dipnotlar.len(), 2);
+        assert_eq!(metin(&t.dipnotlar[0]), format!("a {kapali_dipnotu}"));
+        assert!(metin(&t.dipnotlar[1]).starts_with(&format!("b {tabaka_dipnotu}")));
+
+        let t = apa_tablosu(&tabaka_once, b);
+        assert_eq!(
+            ana_satirlar(&t),
+            [
+                "Il[a]",
+                "Boy[b], M (SD)",
+                "Yas, M (SD)",
+                "Bolge[b]",
+                "Cinsiyet"
+            ]
+        );
+        assert_eq!(t.dipnotlar.len(), 2);
+        assert!(metin(&t.dipnotlar[0]).starts_with(&format!("a {tabaka_dipnotu}")));
+        assert_eq!(metin(&t.dipnotlar[1]), format!("b {kapali_dipnotu}"));
+        for d in &t.dipnotlar {
+            assert!(d[0].ust_simge);
+        }
+    }
+}
+
 #[test]
 fn eksik_varsa_not_cumlesi_var_yoksa_yok() {
     let var_mi = |r: &AllocationResult| -> bool {

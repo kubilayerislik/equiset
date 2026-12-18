@@ -790,6 +790,33 @@ Proje sahibinin §13'teki kuralı uygulanır: **yeni alan.**
   Görev 14'te.
 - [ ] **Step 4:** testler (cargo, tsc, birim, e2e), commit, push; CI `conclusion` ile okunur.
 
+### Task 19: Kapalı bilgilerde sütun başına permütasyon akışı (proje sahibi kararı, 18 Aralık 2026)
+
+Zamanlama: pilot sonrası altın yenilemesiyle birlikte. Kapalı bilgisi olan altın dosyaların APA sayfaları değişir;
+yenileme proje sahibinin onayıyla tek seferde yapılır.
+
+Gerekçe (Görev 18'in gözden geçirmesi): bugün bütün kapalı bilgiler permütasyon testi için aynı akıştan sırayla
+çekiyor (`crates/core/src/balance.rs`). Bu yüzden permütasyonlu kapalı bir sütunu gizlemek, tabloda ondan sonra
+gelen kapalı bilgilerin *p* değerlerini değiştiriyor.
+
+- [ ] **Step 1: Başarısız testler.**
+  - Kapalı bir sütunu gizlemek ya da göstermek başka hiçbir satırın *p* değerini değiştirmez. Testte
+    permütasyonlu iki kapalı seçenek sütunu ve permütasyonsuz kapalı sütunlar olur.
+  - Dengelenen bilgilerin *p* değerleri v0.3.0 ile bit düzeyinde aynı kalır. Mevcut altın dosyaların Denge
+    raporu ve dengelenen satırları değişmez.
+  - "+90 5xx xxx xx xx" biçimindeki telefon sütunu metin olarak okunur ve APA tablosuna girmez. Test iki boyutta
+    yapılır: 20'den fazla satır ve 20 ya da daha az satır. Bugünkü kurala göre küçük listede sütun `secenek`
+    önerilebilir ve tabloya girebilir; öyleyse dur ve bildir.
+- [ ] **Step 2: Uygula.**
+  - Kapalı her bilginin permütasyon akışı tohumdan ve sütunun dosyadaki özgün sütun numarasından (`index`)
+    belirlenimci olarak türetilir. Tablodaki sıraya bağlanmaz.
+  - Dengelenen bilgilerin akışı (`Akis::Permutasyon`) ve çekim sırası değişmez.
+  - Türetme yöntemi (ör. mevcut akış türetme düzenine sütun numarasını eklemek) spec §7.2'ye yazılır.
+- [ ] **Step 3:** testler, R doğrulaması (kapalı bilgilerin *p*'si R tarafında da aynı akışla mı hesaplanıyor
+  bakılır), commit, push; CI `conclusion` ile okunur. Altın dosyalar bu commit'te yenilenmez; pilot sonrası
+  yenilemede proje sahibinin onayıyla yenilenir. O zamana kadar değişen altınlar geçiş modunda bekler; geçiş
+  APA sayfalarını yalnızca kapalı satırlar için atlayacak kadar dar tutulur.
+
 ## Sürüm öncesi elle denetim
 
 - [ ] Windows: indirilmemiş bir sonuç varken Dosya adımındaki sayfa listesini açıp Enter ile başka bir sayfa seç;

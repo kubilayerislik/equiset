@@ -126,17 +126,19 @@ Analiz, atamadaki ölçütün aynısını sağlayan atamalar üzerinden kurulan 
 
 1. Kullanıcı, aracın ürettiği sonuç dosyasına bir sonuç değişkeni sütunu ekler ve dosyayı analiz modunda açar.
 2. Araç Parametreler sayfasını okur ve atamayı aynı tohumla yeniden üretir. Grup sütunuyla birebir eşleşmezse durur ve uyarır (dosya değiştirilmiş ya da başka sürümle üretilmiş olabilir).
-3. Gözlenen etki τ̂: deney ve kontrol sonuç ortalamalarının farkı.
-4. Aynı tabakalar ve aynı a eşiğiyle, yeni bir analiz tohumundan B adet kabul edilebilir atama üretilir (varsayılan B = 2.000). Atamalar bit dizisi olarak saklanır: 2.000 atama × 1.000 kişi yaklaşık 250 KB eder.
-5. p-değeri, keskin sıfır hipotezi (hiçbir katılımcıda etki yok) altında (1 + #{|τ\_b| ≥ |τ̂|}) / (1 + B) olarak hesaplanır.
-6. %95 güven aralığı, sabit toplamsal etki varsayımıyla testin tersine çevrilmesinden gelir. Her τ0 adayı için sonuçlar Y − τ0·W'ya kaydırılır ve saklanan atamalarla test edilir; p ≥ 0,05 kalan τ0 değerleri aralığı oluşturur. Sınırlar ikiye bölme yöntemiyle bulunur; saklanan atamalar yeniden kullanıldığı için bu adım ucuzdur.
-7. Rapor: τ̂, p-değeri, güven aralığı, B, analiz tohumu ve randomizasyon dağılımının histogramı. Karşılaştırma için Welch t-testi sonucu not olarak eklenir.
+3. Gözlenen etki τ̂: tabaka ağırlıklı fark, ağırlıklar w\_s = m\_s / m.
+4. Referans dağılımı: atananlar sabit tutulur, aynı tabakalar, aynı V ve aynı a eşiğiyle, atama tohumundan türetilen bir analiz tohumundan B = 100/α kabul edilebilir atama üretilir. Atamalar saklanmaz; her atama için yalnızca gereken sayılar saklanır.
+5. p-değeri: p = min(1, 2 × küçük tek yönlü p); her tek yönlü p (1 + #{…}) / (1 + B).
+6. Güven aralığı: %100(1 − α), sabit toplamsal etki varsayımıyla eşit kuyruklu ters çevirme; sınırlar kesin hesaplanır.
+7. Rapor: τ̂, p-değeri ve Monte Carlo standart hatası, güven aralığı, B, analiz tohumu, randomizasyon dağılımının histogramı ve ayrılma raporu.
 
-**Hesap yükü.** B kabul edilebilir atama için yaklaşık B / p\_a çekim gerekir: B = 2.000 ve p\_a = 0,001 ile 2 milyon çekim. Her çekim N × K işlem tuttuğu için iş saniyelerden dakikalara uzayabilir; ilerleme çubuğu ve iptal zorunludur. p\_a tasarımın parçası olduğu için analizde değiştirilemez, B ise düşürülebilir.
+Ayrıntılar ve gerekçeler (18 Aralık 2026'da verilen beş karar): `docs/superpowers/specs/2026-12-18-v050-analiz-modu-design.md`.
 
-**Eksik sonuçlar.** Sonucu eksik (deneyden ayrılan) katılımcılar analiz dışında kalır; test, sonucu olanlarla yapılır. Rapor ayrılma oranlarını gruplara göre verir ve iki grubun oranlarını Fisher kesin testiyle karşılaştırır. Ayrılma varsa raporun başında uyarı çıkar: ayrılma gruba bağlıysa sonuç yanlı olabilir.
+**Hesap yükü.** B kabul edilebilir atama için yaklaşık B / p\_a çekim gerekir. Her çekim N × K işlem tuttuğu için iş saniyelerden dakikalara, en kötü durumda saate uzayabilir; paralel işçiler, ilerleme çubuğu ve iptal vardır. p\_a tasarımın parçası olduğu için analizde değiştirilemez; B de kullanıcı tarafından değiştirilemez.
 
-**Kapsam sınırı.** v1'de test istatistiği ortalama farkıdır; kovaryat ayarlı istatistik v2 adayıdır.
+**Eksik sonuçlar.** Sonucu eksik (deneyden ayrılan) katılımcılar istatistiğin dışında kalır; referans dağılımı yine bütün atananlarla kurulur. Ayrılma oranları aynı randomizasyon testiyle karşılaştırılır ve WWC ayrılma sınırlarına göre sınıflandırılır.
+
+**Kapsam sınırı.** Test istatistiği tabaka ağırlıklı farktır; kovaryat ayarlı istatistik v1.0'ın kapsamı dışındadır.
 
 ## Rust çekirdeği
 

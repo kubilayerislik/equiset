@@ -177,9 +177,51 @@ Welch t karşılaştırma notu da çıktıda yer almaz.
 
    Sınırsız bir sınır sayı gibi gösterilmez; yerine bir açıklama cümlesi yazılır (yer tutucu metin).
 
-### Karar 5 — B'nin varsayılanı ve süre
+### Karar 5 — B ve süre (KARAR VERİLDİ, proje sahibi, 18 Aralık 2026)
 
-Karar bekliyor.
+**Seçilen: B, değişikliklerle.** Reddedilenler:
+- **A, sabit B = 2.000:** α < 0,05'te en küçük ulaşılabilir *p* yetersiz kalır.
+- **C, ardışık durdurma:** kesin aralık bütün B'yi ister.
+
+1. **B, analiz α'sından belirlenir.**
+   - Formül B = 100/α: α = 0,05 → 2.000; 0,01 → 10.000; 0,001 → 100.000.
+   - Arayüzde B seçeneği yoktur; kullanıcı B'yi değiştiremez.
+   - Gerekçe (proje sahibi): kuyruk başına ~50 atamada *p*'nin Monte Carlo hatası α'nın ~%14'üdür. B'yi ya da
+     tohumu değiştirip yeniden çalıştırmak, sonuca bakıp *p* seçmek olur.
+2. **Analiz tohumu kullanıcıdan alınmaz.**
+   - Atama tohumundan sabit bir etiketle belirlenimci olarak türetilir (`tohum.rs`'teki akış türetme düzeni).
+   - Tohum, B ve sürüm çıktıya yazılır.
+   - Aynı dosya, aynı analiz α'sı ve aynı sürüm her zaman bit düzeyinde aynı sonucu verir.
+3. **Monte Carlo belirsizliği.**
+   - Rapor *p*'nin Monte Carlo standart hatasını (SE) yazar.
+   - |p − α| < 2·SE ise kararın bu belirsizliğe duyarlı olduğunu söyleyen bir cümle eklenir (yer tutucu).
+4. **Paralel çalışma.**
+   - Blok büyüklüğü sabittir; çekirdek sayısına bağlı değildir.
+   - i. blok, (analiz tohumu, i)'den türeyen akışla, sabit sayıda kabul edilmiş atama üretene kadar çeker.
+   - Bloklar indeks sırasıyla birleştirilir. Ön çekim de aynı düzende yapılır.
+   - Test: 1, 2, 3 ve 8 işçiyle sonuçlar bit düzeyinde aynıdır.
+5. **Süre.**
+   - Ön çekimden (Karar 3) sonra süre tahmini gösterilir.
+   - Tahmin 10 dakikayı aşarsa kullanıcı onay vermeden çalışma başlamaz.
+   - İlerleme çubuğu ve iptal düğmesi olur.
+   - Sekme kapanırsa çalışmanın iptal olacağı yazılır.
+   - Çalışırken ekran kilidi (Screen Wake Lock) istenir. API yoksa ya da izin verilmezse çalışma yine sürer.
+   - Edge'de arka plan sekmesindeki işçilerin yavaşlayıp yavaşlamadığı denenir; sonuç raporlanır.
+   - Tahmini süreler, tek çekirdekte ve 1.000 kişide çekim başına ≈ 44 µs ile (`docs/faz1-performans.md`):
+
+     | Analiz α (B) | pₐ = 0,05 | pₐ = 0,01 | pₐ = 0,001 |
+     |---|---|---|---|
+     | 0,05 (2.000) | 2 sn | 9 sn | 1,5 dk |
+     | 0,01 (10.000) | 9 sn | 45 sn | 7 dk |
+     | 0,001 (100.000) | 1,5 dk | 7 dk | ~73 dk |
+
+     Süre kişi sayısıyla yaklaşık doğrusal artar. Çekirdek sayısıyla yaklaşık bölünür.
+6. **Bellek.**
+   - Her atama için yalnızca gereken sayılar saklanır: Karar 4'teki s_b ve c_b, ayrılma istatistiği, boş tabaka
+     bilgisi.
+   - Atamalar bit dizisi olarak saklanmaz; `docs/plan.md`'deki bu adım çıkarıldı.
+   - R doğrulaması için atamaları dosyaya yazan bir **test modu** vardır. Bu mod üründe yer almaz.
+7. **Analiz α seçenekleri:** 0,05 / 0,01 / 0,001, varsayılan 0,05 (proje sahibi onayı).
 
 ## 3. WWC ayrılma sınırları (Karar 1, madde 3)
 
@@ -253,3 +295,52 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
   sınıra göre yüksek sayılır. %65'in üstü iki sınıra göre de yüksektir.
 - **Koddaki yeri:** tablo kodda tek bir veri bloğu olarak durur. Yanında kaynağı yazılır: sürüm (5.0, Aralık 2022
   gözden geçirmesi), tablo numarası (C.1), sayfa (150–151) ve PDF'in SHA-256 özeti.
+
+## 4. Tutarlılık gözden geçirmesi (19 Aralık 2026)
+
+### 4.1 Kararlar arasında çelişki ya da boşluk — KARAR BEKLİYOR
+
+1. **Tahmin edilen etkinin tanımı.** İki ifade farklı kitleleri anıyor:
+   - Karar 2'nin gerekçesi: "tahmin bütün atanan örneğe karşılık gelir" (varsayım: ayrılanlar kalanlara benziyor).
+   - Karar 3'ün rapor dili: "Tahmin edilen etki atanan (ve sonucu olan) kişiler içindir."
+   - Önerim: rapor iki katmanı ayrı söylesin. Test ve aralık, sonucu olan atanmış kişiler içindir. Ayrılanlar
+     kalanlara benziyorsa bu, bütün atanan örneğin etkisidir.
+2. **Ayrılma testinin istatistiği ve *p*'si** (Karar 1, madde 2). İki şey tanımlı değil:
+   - Oran farkı ham mı, m_s ağırlıklı mı? Önerim: m_s ağırlıklı (Karar 2 ile aynı).
+   - *p* hangi tanımla hesaplanır? Önerim: Karar 4'teki iki yönlü tanım.
+   - α ve B'nin analiz α'sından mı geldiği de yazılmadı. Önerim: evet, analiz α'sından.
+3. **Atamanın yeniden üretilmesi.** `docs/plan.md`'nin 2. adımı, atamayı aynı tohumla yeniden üretip grup
+   sütunuyla karşılaştırmayı ister. Spec'te yalnızca M denetimi var (Karar 3, madde 2). Sürüm uyarısı da yol
+   haritasındaki v0.5.0 kapısında. Önerim: önce yeniden üretim ve sürüm denetimi, sonra M denetimi. Herhangi
+   biri tutmazsa analiz durur ve nedenini yazar.
+4. **Ön çekimin akışı.** Ön çekimin kabul ettiği atamalar B'ye sayılıyor mu? Önerim: hayır. Ön çekim kendi
+   etiketli akışıyla yapılır ve sonuç ön çekimin büyüklüğüne bağlı olmaz.
+
+### 4.2 Henüz ele alınmamış konular — KARAR BEKLİYOR
+
+5. **Sonuç değişkeninin türü.** Yalnızca sayı mı? 0/1 sonuçlar (ör. geçti/kaldı) ortalama farkıyla çalışır.
+   Kategorik sonuç kapsam dışı mı?
+6. **Birden çok sonuç sütunu.** Tek sütun mu? Birden çoksa çoklu karşılaştırma ele alınmalı.
+7. **Analiz çıktısının biçimi ve yeri.** Analiz sonucu ayrı bir Excel dosyası mı olur, sonuç dosyasına yeni
+   sayfalar mı eklenir, yalnızca ekranda mı gösterilir? Dosya adı kuralı Karar 4'te var (`-alfa-…` eki); adın
+   kökü belirsiz.
+8. **Sonuç sütununda sayı olmayan değerler.** Eksik mi sayılır (ayrılma), yoksa analiz durur mu?
+
+### 4.3 Yer tutucu metinler (pilot sonrası kesinleşir)
+
+- Karar 1, madde 5: birleşik sıfır hipotezi cümlesi ve güven aralığının varsayımları cümlesi.
+- Karar 2, boş tabaka kuralı, madde 6: düşen tabakaların raporu.
+- Karar 3, madde 4: tasarımı betimleyen cümle ve "Tahmin edilen etki atanan (ve sonucu olan) kişiler içindir."
+- Karar 4, madde 6: sınırsız aralık açıklaması.
+- Karar 5, madde 3: Monte Carlo duyarlılığı cümlesi.
+- Karar 5, madde 5: 10 dakikayı aşan süre onayı ve "sekme kapanırsa iptal olur" uyarısı.
+- Bölüm 3: "düşük / yüksek ayrılma" sınıflandırmasının ekrandaki ifadesi.
+
+### 4.4 Uygulamada güncellenecek belgeler
+
+- `docs/kilavuz.md`:
+  - §2.11: *p* formülü (Karar 4), "varsayılan B = 2.000" (Karar 5).
+  - §3.1 tablosundaki "Analizde gereken yaklaşık çekim (B = 2.000)" sütunu.
+  - §3.4'teki "B = 2.000 için" örneği.
+  - §3.3: "Değiştirilebilen tek şey B'dir" cümlesi; artık B değiştirilemez.
+- `docs/plan.md`'deki analiz bölümü bu belgeye göre güncellendi (19 Aralık 2026).

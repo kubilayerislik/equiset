@@ -393,6 +393,9 @@ SHA-256), Appendix E, "General effect size formulas", s. 162–163 (PDF'in 170�
   sapmaların düzeltilmemiş istatistiklerden alınmasını ister: "standard deviations used to compute the standardized
   effect size should always be based on unadjusted statistics" (s. 162).
 - ω, küçük örneklem düzeltmesidir; el kitabına göre her zaman uygulanır.
+- **Analiz örneği** (proje sahibi, 19 Aralık 2026): n_i, n_c, SD_i, SD_c ve N, etkiyle aynı analiz örneğinden
+  hesaplanır. Boş tabaka kuralıyla düşen tabakalardaki kişiler bu hesaba katılmaz. Özet'teki n ve standart sapma
+  da aynı örnekten gelir.
 
 ### 4.3 Yer tutucu metinler (pilot sonrası kesinleşir)
 

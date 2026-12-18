@@ -15,7 +15,7 @@ function typstKomutu(): string {
   return ortam && ortam.trim() !== '' ? ortam : 'typst';
 }
 
-function calistir(argumanlar: string[]): { stdout: string; stderr: string } {
+function cagir(argumanlar: string[]): { status: number | null; stdout: string; stderr: string } {
   const komut = typstKomutu();
   const sonuc = spawnSync(komut, argumanlar, { encoding: 'utf8', cwd: DEPO_KOKU });
   if (sonuc.error) {
@@ -25,6 +25,12 @@ function calistir(argumanlar: string[]): { stdout: string; stderr: string } {
     }
     throw sonuc.error;
   }
+  return { status: sonuc.status, stdout: sonuc.stdout, stderr: sonuc.stderr };
+}
+
+/** `giris`: derlenen ya da sorgulanan belge; yerleşim durulmazsa iletideki yer bu belgede ölçülür. */
+function calistir(argumanlar: string[], giris?: string): { stdout: string; stderr: string } {
+  const sonuc = cagir(argumanlar);
   if (sonuc.status !== 0) {
     throw new Error(
       `typst ${argumanlar.join(' ')} başarısız (çıkış ${String(sonuc.status)}):\n${sonuc.stderr}`,
@@ -32,9 +38,119 @@ function calistir(argumanlar: string[]): { stdout: string; stderr: string } {
   }
   // Typst bunu yalnız uyarı sayar; ama ölçüme bağlı yerleşim durulmadıysa sayfa numaraları yanlış olabilir.
   if (sonuc.stderr.includes('did not converge')) {
-    throw new Error(`typst: yerleşim durulmadı:\n${sonuc.stderr}`);
+    throw new Error(kararsizlikIletisi(giris === undefined ? undefined : yerlesimTanisi(giris), sonuc.stderr));
   }
   return { stdout: sonuc.stdout, stderr: sonuc.stderr };
+}
+
+// ---- "Sayfa düzeni kararlı değil" iletisi (spec §9) ----
+// Şablonda sayfadaki yere bağlı tek yerleşim kararı şekillerinkidir (kilavuz.typ, `_sekil-kayar`: şekil sayfada mı
+// kalır, sonraki sayfanın üstüne mi kayar?). Her şekil kararını ve dayandığı ölçüleri <sekil-karar> olarak bırakır.
+// Typst durulmazsa son yerleşimdeki karar bir önceki denemenin konumlarıyla verilmiştir; tanı aynı kararı son
+// yerleşimin konumlarıyla yeniden verir. Kararı değişen şekil, yerleşimin gidip geldiği yerdir. Ölçüm yalnız
+// durulmayan belgede yapılır; durulan belgenin derlemesi ve PDF'i değişmez.
+
+export type Bolum = { no: string | null; ad: string };
+export type SekilTanisi = { no: string; degisti: boolean; sayfa: number; pdf: number; bolum: Bolum | null };
+export type BolumYeri = Bolum & { sayfa: number; pdf: number };
+export type YerlesimTanisi = { sekiller: SekilTanisi[]; bolumler: BolumYeri[] };
+
+/** `typstDegerlendir(giris, TANI_IFADESI)` → YerlesimTanisi. Sayfalar: `sayfa` basılan numara, `pdf` PDF sayfası. */
+export const TANI_IFADESI = `{
+  import "/web/kilavuz/sablon/kilavuz.typ": _sekil-kayar
+  let bolum(konum) = {
+    let b = query(selector(<baslik>).before(konum)).filter(m => m.value.tur == "bolum")
+    if b.len() == 0 { none } else { (no: b.last().value.no, ad: b.last().value.ad) }
+  }
+  (
+    sekiller: query(<sekil-karar>).map(m => {
+      let once = query(selector(<sekil-oncesi>).before(m.location())).last().location()
+      let bekleyen = query(selector(<sekil-kayan>).before(m.location()))
+      let onceki-bekliyor = bekleyen.len() > 0 and bekleyen.last().location().page() > once.page()
+      let simdi = _sekil-kayar(once.position(), m.value.kart-boyu, m.value.birim-boyu, onceki-bekliyor)
+      (no: m.value.no, degisti: simdi != m.value.kayar, sayfa: counter(page).at(once).first(), pdf: once.page(),
+        bolum: bolum(once))
+    }),
+    bolumler: query(<baslik>).filter(m => m.value.tur == "bolum").map(m => (no: m.value.no, ad: m.value.ad,
+      sayfa: counter(page).at(m.location()).first(), pdf: m.location().page())),
+  )
+}`;
+
+/** Durulmayan belgede tanı; ölçülemezse (ör. tanı sorgusu da hata verirse) `undefined`. */
+export function yerlesimTanisi(giris: string): YerlesimTanisi | undefined {
+  const sonuc = cagir(['eval', ...ortakArgumanlar(), '--in', giris, TANI_IFADESI]);
+  if (sonuc.status !== 0) return undefined;
+  try {
+    return JSON.parse(sonuc.stdout) as YerlesimTanisi;
+  } catch {
+    return undefined;
+  }
+}
+
+/** "Bölüm 3 "Dosya"", "Ek A "…"" ya da numarasız bölümde ""Hızlı başlangıç" bölümü". */
+function bolumAdi(b: Bolum): string {
+  if (b.no === null) return `"${b.ad}" bölümü`;
+  return `${/^[A-Z]$/.test(b.no) ? 'Ek' : 'Bölüm'} ${b.no} "${b.ad}"`;
+}
+
+function sekilYeri(s: SekilTanisi): string {
+  return [s.bolum === null ? undefined : bolumAdi(s.bolum), `s. ${s.sayfa}`, `Şekil ${s.no}`]
+    .filter((p) => p !== undefined)
+    .join(', ');
+}
+
+/** Typst'in uyarısında son iki denemede ve son yerleşimde değişen değerlerin PDF sayfaları. */
+function uyaridakiSayfalar(uyari: string): number[] {
+  return [...uyari.matchAll(/^\s*- (?:run [45]|final): page (\d+)\b/gm)].map((m) => Number(m[1]));
+}
+
+/** PDF sayfası `pdf`in basılan numarası ve bölümü (bölümün açılışından sayılır). */
+function sayfaYeri(pdf: number, bolumler: BolumYeri[]): string {
+  const b = bolumler.filter((x) => x.pdf <= pdf).at(-1);
+  return b === undefined ? `PDF s. ${pdf}` : `s. ${b.sayfa + pdf - b.pdf} (${bolumAdi(b)})`;
+}
+
+const YAPILACAK_SEKIL = (no: string): string =>
+  `şeklin (Şekil ${no}) hemen önündeki paragrafı kısaltın ya da uzatın, bir satırlık fark yeter; olmazsa ` +
+  'görselin genişliğini değiştirin (web/kilavuz/typst.ts, SEKIL_ORANLARI). Sonra PDF\'i yeniden üretin.';
+
+/**
+ * Türkçe ileti: kararsızlığın yeri (ölçülen; tek yere inmiyorsa en dar aralık ve bunun aralık olduğu), ne
+ * yapılacağı ve sonda Typst'in özgün uyarısı.
+ */
+export function kararsizlikIletisi(tani: YerlesimTanisi | undefined, uyari: string): string {
+  const satirlar = ['Sayfa düzeni kararlı değil: Typst sayfa yerleşimini beş denemede oturtamadı; sayfa numaraları ve şekillerin yeri güvenilir değil.'];
+  const degisen = (tani?.sekiller ?? []).filter((s) => s.degisti);
+  const ilk = degisen[0];
+  const son = degisen.at(-1);
+  if (ilk !== undefined && son !== undefined && degisen.length === 1) {
+    satirlar.push(
+      `Yer: ${sekilYeri(ilk)}.`,
+      'Şeklin sayfada kalıp kalmayacağı her denemede değişiyor: kart sayfanın kalanına bir sığıyor, bir sığmayıp ' +
+        'sonraki sayfanın üstüne kayıyor; kaydıkça kararın dayandığı yer de değişiyor.',
+      `Yapılacak: docs/kullanim-kilavuzu.md'de ${YAPILACAK_SEKIL(ilk.no)}`,
+    );
+  } else if (ilk !== undefined && son !== undefined) {
+    satirlar.push(
+      `Yer: tek bir yere indirilemedi; bulunan en dar aralık (bir aralıktır): ${sekilYeri(ilk)} ile ${sekilYeri(son)} arası.`,
+      `Bu aralıkta ${degisen.length} şeklin sayfada kalıp kalmayacağı her denemede değişiyor: ${
+        degisen.map((s) => `Şekil ${s.no}`).join(', ')}. Sonrakiler öncekinin kaymasından etkilenmiş olabilir.`,
+      `Yapılacak: aralığın başından başlayın; docs/kullanim-kilavuzu.md'de ${YAPILACAK_SEKIL(ilk.no)} ` +
+        'İleti başka bir şekli gösterirse onu da aynı yolla düzeltin.',
+    );
+  } else {
+    const sayfalar = uyaridakiSayfalar(uyari);
+    const aralik = sayfalar.length === 0
+      ? "Typst'in uyarısı sayfa vermiyor; aralık bütün belgedir."
+      : `Typst'in uyarısında değişen değerlere göre en dar aralık (bir aralıktır): ${
+        sayfaYeri(Math.min(...sayfalar), tani?.bolumler ?? [])} ile ${sayfaYeri(Math.max(...sayfalar), tani?.bolumler ?? [])} arası.`;
+    satirlar.push(
+      `Yer: tek bir yere indirilemedi; ${tani === undefined ? 'tanı ölçülemedi' : 'hiçbir şeklin yerleşim kararı değişmiyor'}. ${aralik}`,
+      'Yapılacak: aralıktaki sayfa numarası yazan göndermeleri (bkz. …, s. …) ve şekillerden hemen önceki ' +
+        'paragrafları gözden geçirin; birini kısaltın ya da uzatın, sonra PDF\'i yeniden üretin.',
+    );
+  }
+  return `${satirlar.join('\n')}\n\nTypst'in özgün uyarısı:\n${uyari}`;
 }
 
 /** `typst --version` çıktısı (ör. "typst 0.15.1 (…)"). */
@@ -61,7 +177,7 @@ export function typstSurumunuDenetle(): void {
  * docs/kullanim-kilavuzu/yazitipleri ile PDF'e derler. Hata olursa Typst iletisiyle durur.
  */
 export function typstDerle(giris: string, cikis: string): void {
-  calistir(['compile', ...ortakArgumanlar(), giris, cikis]);
+  calistir(['compile', ...ortakArgumanlar(), giris, cikis], giris);
 }
 
 /**
@@ -74,7 +190,7 @@ export function typstSorgula(giris: string, etiket: string): unknown[] {
 
 /** `giris` belgesinin bağlamında Typst `ifade`sini değerlendirir; sonucu JSON olarak döndürür. */
 export function typstDegerlendir(giris: string, ifade: string): unknown {
-  const { stdout } = calistir(['eval', ...ortakArgumanlar(), '--in', giris, ifade]);
+  const { stdout } = calistir(['eval', ...ortakArgumanlar(), '--in', giris, ifade], giris);
   return JSON.parse(stdout) as unknown;
 }
 

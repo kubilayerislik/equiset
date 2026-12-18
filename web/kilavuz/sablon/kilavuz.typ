@@ -216,16 +216,23 @@
 // her durumda kendi şeklinin ardında kalır.
 // Konum şeklin önüne bırakılan işaretten (<sekil-oncesi>) okunur: bağlamın kendi konumu, sığmayan
 // kart sonraki sayfaya geçince oranın başı olurdu.
+// Karar `_sekil-kayar`dadır. Kararın dayandığı ölçüler <sekil-karar> olarak bırakılır: yerleşim durulmazsa
+// typst-derle.ts kararı son yerleşimin konumlarıyla yeniden verir; değişen karar, kararsızlığın yeridir.
+#let _sekil-kayar(konum, kart-boyu, birim-boyu, onceki-bekliyor) = {
+  let kalan = sayfa-duzeni.metin-alti - konum.y
+  let bosluk-buyuk = kart-boyu > kalan and kalan > sayfa-duzeni.metin-yuksekligi / 3
+  (onceki-bekliyor or bosluk-buyuk) and birim-boyu < sayfa-duzeni.metin-yuksekligi * 0.9
+}
 #let _sekil-yerlesimi(yol, no, alt, genis, degistirilmis, alt-metni, aciklama) = context {
   let kart = _sekil-karti(yol, no, alt, genis, degistirilmis, alt-metni)
   let konum = query(selector(<sekil-oncesi>).before(here())).last().location().position()
-  let kalan = sayfa-duzeni.metin-alti - konum.y
   let kart-boyu = measure(block(width: sayfa-duzeni.metin-genisligi, kart)).height + 1.2em.to-absolute()
   let birim-boyu = measure(block(width: sayfa-duzeni.metin-genisligi, { kart; aciklama })).height
   let bekleyen = query(selector(<sekil-kayan>).before(here()))
   let onceki-bekliyor = bekleyen.len() > 0 and bekleyen.last().location().page() > konum.page
-  let bosluk-buyuk = kart-boyu > kalan and kalan > sayfa-duzeni.metin-yuksekligi / 3
-  if (onceki-bekliyor or bosluk-buyuk) and birim-boyu < sayfa-duzeni.metin-yuksekligi * 0.9 {
+  let kayar = _sekil-kayar(konum, kart-boyu, birim-boyu, onceki-bekliyor)
+  place([#metadata((no: no, kart-boyu: kart-boyu, birim-boyu: birim-boyu, kayar: kayar)) <sekil-karar>])
+  if kayar {
     place(top, float: true, clearance: 1.2em, block(width: 100%, {
       [#metadata(no) <sekil-kayan>]
       kart

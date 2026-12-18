@@ -8,6 +8,7 @@ import { DEPO_KOKU } from './html.ts';
 import {
   SABLON,
   TYPST_SURUMU,
+  kararsizlikIletisi,
   sekilBaskiGenisligi,
   surumUygun,
   typstDerle,
@@ -159,7 +160,116 @@ test('durulmayan_yerlesim_hata: Typst\'in "did not converge" uyarısı derlemeyi
   assert.throws(() => problar('durulmaz', [
     '#context { let n = query(<prob>).len(); for i in range(n + 1) [#metadata((ad: "a", deger: str(i))) <prob>] }',
     '',
-  ]), /yerleşim durulmadı/);
+  ]), (h: Error) => {
+    // Şekil yok: yer bir şekle indirilemez; ileti bunu söyler, Typst'in uyarısı sonda kalır.
+    assert.match(h.message, /^Sayfa düzeni kararlı değil/);
+    assert.match(h.message, /Yer: tek bir yere indirilemedi/);
+    assert.match(h.message, /Typst'in özgün uyarısı:\nwarning: document did not converge within five attempts/);
+    return true;
+  });
+});
+
+// ---- "Sayfa düzeni kararlı değil" iletisi (spec §9) ----
+// Yinelenebilir örnek: bölüm açılışı, 60 sözcüklük paragraf, üç satırdan uzun girişli tam genişlikte bir şekil
+// ve ardından metin. Şeklin genişliği %91 iken kart, sayfanın kalanına sığmakla sığmamak arasındaki 1,2em'lik
+// pencereye düşer: sığınca sayfada kalır ve imleç kartın üst aralığının altına iner, bu kez sığmaz sayılıp
+// kayar, imleç yukarı çıkar, yine sığar… (gerçek kılavuzda 3. bölümün başına iki satır eklenince olan budur).
+// %60'ta kart rahatça sığar ve belge durulur.
+
+const SOZCUKLER = 'dolgu sözcük metin satır deneme yerleşim sayfa paragraf'.split(' ');
+const sozcukler = (n: number): string => Array.from({ length: n }, (_, i) => SOZCUKLER[i % SOZCUKLER.length]).join(' ') + '.';
+const KARARSIZ = 91;
+const KARARLI = 60;
+
+/** Her bölüm için şeklin genişliği (%); bölümler 1'den numaralanır. */
+function bolumluBelge(genislikler: number[]): string[] {
+  return [
+    '#import "/web/kilavuz/sablon/kilavuz.typ": *',
+    '#show: kilavuz',
+    ...genislikler.flatMap((g, i) => [
+      `#bolum(${i + 1}, "Bölüm adı ${i + 1}")`, '', sozcukler(60), '',
+      `#sekil("/docs/kullanim-kilavuzu/gorseller/dosya-ekrani.png", "${i + 1}.1", "Ekran", genis: ${g}%, giris: [${sozcukler(60)}])`,
+      '', sozcukler(80), '',
+    ]),
+  ];
+}
+
+/** Belgeyi derler; Typst durulmazsa iletiyi döndürür, durulursa `undefined`. */
+function derlemeIletisi(ad: string, satirlar: string[]): string | undefined {
+  const ust = path.join(DEPO_KOKU, 'web', 'dist-kilavuz');
+  mkdirSync(ust, { recursive: true });
+  const dizin = mkdtempSync(path.join(ust, 'sablon-test-'));
+  try {
+    const giris = path.join(dizin, `${ad}.typ`);
+    writeFileSync(giris, satirlar.join('\n'));
+    typstDerle(giris, path.join(dizin, `${ad}.pdf`));
+    return undefined;
+  } catch (hata: unknown) {
+    return hata instanceof Error ? hata.message : String(hata);
+  } finally {
+    rmSync(dizin, { recursive: true, force: true });
+  }
+}
+
+/** İletinin "Yer:" satırı. */
+const yerSatiri = (ileti: string): string => /^Yer: .*$/m.exec(ileti)?.[0] ?? '';
+
+test('kararsiz_yerlesim_yeri: ileti kararsız şeklin bölümünü, sayfasını, yapılacak işi ve Typst\'in uyarısını verir', () => {
+  const ileti = derlemeIletisi('kararsiz2', bolumluBelge([KARARLI, KARARSIZ, KARARLI]));
+  assert.ok(ileti !== undefined, 'kararsız örnek durulmamalıydı');
+  assert.match(ileti, /^Sayfa düzeni kararlı değil/);
+  assert.equal(yerSatiri(ileti), 'Yer: Bölüm 2 "Bölüm adı 2", s. 2, Şekil 2.1.');
+  assert.match(ileti, /^Yapılacak: .*Şekil 2\.1.*paragrafı kısaltın.*görselin genişliğini değiştirin/m);
+  // Typst'in özgün uyarısı iletinin sonunda, değişmeden.
+  const bas = ileti.indexOf("Typst'in özgün uyarısı:\n");
+  assert.ok(bas > 0, 'Typst\'in uyarısı yok');
+  assert.match(ileti.slice(bas), /^Typst'in özgün uyarısı:\nwarning: document did not converge within five attempts/);
+  assert.ok(ileti.indexOf('Yer:') < bas && ileti.indexOf('Yapılacak:') < bas);
+});
+
+test('kararsiz_yerlesim_yeri_tasinir: kararsızlık başka bölüme taşınınca iletideki yer de değişir', () => {
+  const ileti = derlemeIletisi('kararsiz3', bolumluBelge([KARARLI, KARARLI, KARARSIZ]));
+  assert.ok(ileti !== undefined, 'kararsız örnek durulmamalıydı');
+  assert.equal(yerSatiri(ileti), 'Yer: Bölüm 3 "Bölüm adı 3", s. 3, Şekil 3.1.');
+});
+
+test('kararsiz_yerlesim_aralik: iki ayrı yerde kararsızlık tek yere indirilemez; ileti en dar aralığı verir', () => {
+  const ileti = derlemeIletisi('kararsiz13', bolumluBelge([KARARSIZ, KARARLI, KARARSIZ, KARARLI]));
+  assert.ok(ileti !== undefined, 'kararsız örnek durulmamalıydı');
+  // Sayfalar son yerleşimdendir: orada Şekil 1.1 kaymış, 1. bölüm iki sayfa sürmüştür; 3. bölüm s. 4'te açılır.
+  assert.equal(
+    yerSatiri(ileti),
+    'Yer: tek bir yere indirilemedi; bulunan en dar aralık (bir aralıktır): Bölüm 1 "Bölüm adı 1", s. 1, Şekil 1.1 ile Bölüm 3 "Bölüm adı 3", s. 4, Şekil 3.1 arası.',
+  );
+  assert.match(ileti, /Bu aralıkta 2 şeklin .*: Şekil 1\.1, Şekil 3\.1\./);
+});
+
+test('kararsiz_yerlesim_sekilsiz: şekil kararı değişmiyorsa aralık Typst\'in uyarısındaki sayfalardan, bölümüyle verilir', () => {
+  const uyari = [
+    'warning: document did not converge within five attempts',
+    '',
+    'warning: page number of the metadata did not stabilize',
+    '    = hint: the following page numbers were observed:',
+    '      - run 1: page 1',
+    '      - run 4: page 9',
+    '      - run 5: page 10',
+    '      - final: page 9',
+    '      - final: page 12 at (91pt, 300pt)',
+    '',
+  ].join('\n');
+  const ileti = kararsizlikIletisi({
+    sekiller: [{ no: '3.1', degisti: false, sayfa: 6, pdf: 9, bolum: { no: '3', ad: 'Dosya' } }],
+    bolumler: [{ no: '3', ad: 'Dosya', sayfa: 6, pdf: 9 }, { no: 'A', ad: 'SSS', sayfa: 8, pdf: 11 }],
+  }, uyari);
+  assert.equal(
+    yerSatiri(ileti),
+    "Yer: tek bir yere indirilemedi; hiçbir şeklin yerleşim kararı değişmiyor. Typst'in uyarısında değişen değerlere göre en dar aralık (bir aralıktır): s. 6 (Bölüm 3 \"Dosya\") ile s. 9 (Ek A \"SSS\") arası.",
+  );
+  assert.ok(ileti.endsWith(`Typst'in özgün uyarısı:\n${uyari}`));
+});
+
+test('kararli_belge_iletisiz: aynı belge kararlı genişliklerle hatasız derlenir', () => {
+  assert.equal(derlemeIletisi('kararli', bolumluBelge([KARARLI, KARARLI, KARARLI])), undefined);
 });
 
 test('sekil_gorsel_genisligi: hesaplanan baskı genişliği, görselin şekil kartında dizildiği genişliktir', () => {

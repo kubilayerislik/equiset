@@ -84,8 +84,12 @@ fn yirmiden_cok_satirda_da_tabloya_girmez() {
     let s = uc_sutun(25);
     for b in ["Ad soyad", "E-posta", "Telefon"] {
         let c = sutun(&s, b);
-        // 20'den fazla farklı değer: kullanılamaz; kimlik benzeri ya da kullanılamaz olması yeter.
-        assert!(c.tur == Tur::Kullanilamaz || c.kimlik_benzeri, "{b}");
+        // 25 farklı değer (> 20): kesin sonuç kullanılamaz; kural yalnızca seçenek önerisine
+        // uygulandığı için kimlik benzeri işareti yoktur. Türü kullanılamaz olan sütun APA
+        // tablosuna girmez (tabloya yalnızca sayı ve seçenek girer).
+        assert_eq!(c.tur, Tur::Kullanilamaz, "{b}");
+        assert!(!c.kimlik_benzeri, "{b}");
+        assert!(!matches!(c.tur, Tur::Sayi | Tur::Secenek), "{b}");
     }
 }
 

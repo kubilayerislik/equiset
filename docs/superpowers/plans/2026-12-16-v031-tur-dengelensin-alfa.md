@@ -761,7 +761,20 @@ Proje sahibinin §13'teki kuralı uygulanır: **yeni alan.**
   sürer. Altı dosya pilot sonrası metin değişikliğiyle birlikte tek seferde, proje sahibinin onayıyla
   yenilenir; geçiş sabiti o commit'te kalkar.
 
+**Ek karar (proje sahibi, 18 Aralık 2026; spec §13): kimlik benzeri sütunlar Bilgiler'de kapalı başlar.**
+- Satırda nedeni yazar (yer tutucu `web/src/metinler-v031.ts`, §10/10; tabloya alınmama açıklamasıyla aynı
+  metin olabilir).
+- Kullanıcı açarsa sütun dengelenir; açık satırda kutu yoktur. Kapatırsa kutu yine kimlik benzeri önerisiyle
+  (kapalı) gelir, kullanıcı değiştirmediyse.
+- Kayıtlı şablon ve sonuç dosyası kendi seçimiyle açılır (açık kaydedilmiş kimlik benzeri sütun açık gelir);
+  bunu bir test gösterir.
+- **Önce tara, sonra değiştir:** altı altın senaryoda (ve `1b-tekrar`) varsayılanlarla kurulan bir yapılandırma
+  ve kimlik benzeri bir sütun var mı bakılır. Atama ya da denge raporu değişecekse **dur ve proje sahibine
+  bildir**; değişmeyecekse taramanın sonucu rapora yazılır.
+
 - [ ] **Step 1: Başarısız testler.**
+  - Başlangıç durumu: kimlik benzeri sütun kapalı başlar ve neden satırı görünür; şablondan ya da sonuç
+    dosyasından açık gelen kimlik benzeri sütun açık kalır.
   - Çekirdek öneri: TC kimlik (11 basamak), telefon ("0532…" ve "532…"), 10 haneli öğrenci numarası →
     kimlik benzeri. 6 haneli gelir, ondalıklı tepki süresi, 0–8 ön test → değil. Tekrar eden bir değer, tek bir
     8 basamaklı değer ve tek bir ondalıklı değer kuralı bozar.

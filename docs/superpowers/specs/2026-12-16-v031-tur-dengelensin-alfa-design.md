@@ -431,7 +431,7 @@ tek bir sabitte durur ki sonradan tek yerden değişsin.
    birleştirmeyi düşünün." `COK_DUZEYLI` metni de birlikte gözden geçirilir.
 
 10. **Kimlik benzeri sütunun neden satırı** (§13). Taslak: "Kimlik numarasına benzediği için tabloya
-    alınmadı."
+    alınmadı." Aynı ya da benzer metin, sütunun neden kapalı başladığını da söyler.
 
 ## 11. Uygulayıcıya bırakılanlar
 
@@ -500,6 +500,22 @@ Tasarım önerileri (uygulayıcıyı bağlar; proje sahibi değiştirebilir):
   tepki süresi ve 0–8 ön test açık kalır. İki yönde kullanıcı seçimi.
 - **Altın dosyalar:** bu seçim Parametreler'i değiştirirse altı altın dosya pilot sonrası metin değişikliğiyle
   birlikte **tek seferde** yenilenir; o zamana kadar yeni alan altın testinin geçiş modunda bekler.
+
+- **Saklama (18 Aralık 2026, uygulamada düzeltildi):** yeni alan `apa_goster` (sütun başına, varsayılan
+  `true`). Alan eklemeden `tur = kullanilamaz` yazmak denendi; §4.2'nin yeniden öneri kuralı yüzünden
+  şablonda seçim kayboluyordu. Altın dosyalar geçiş modunda bekler (plan Görev 18).
+
+**Ek karar (proje sahibi, 18 Aralık 2026): kimlik benzeri sütunlar Bilgiler'de kapalı başlar.**
+- Kural yukarıdaki temkinli kuraldır: ondalıksız, hepsi farklı, her biri en az 9 basamak.
+- Gerekçe (proje sahibi): rastgele bir numarayı dengelemek ölçüte anlamsız bir boyut ekler ve gerçek
+  bilgilerin dengesini zayıflatır. v0.3.0'daki varsayılan bu yüzden kusurluydu.
+- Satırda neden kapalı başladığı yazar. Tabloya alınmama açıklamasıyla aynı metin olabilir; yer tutucudur
+  (§10/10).
+- Kullanıcı açarsa sütun dengelenir; kutu ve öneri buna göre davranır (açık satırda kutu yoktur).
+- Kayıtlı şablonlar ve sonuç dosyaları kendi kaydettikleri seçimle açılır. Kural yalnızca yeni dosyanın
+  varsayılanını belirler. Bunu bir test gösterir.
+- **Altın dosyalar:** varsayılanlarla çalışan bir senaryoda böyle bir sütun varsa atama değişir. Değişiklikten
+  önce altı senaryo taranır. Atama ya da denge raporu değişecekse durulur ve proje sahibine bildirilir.
 
 Aşağıdaki karşılaştırma karar öncesi durumu kaydeder.
 

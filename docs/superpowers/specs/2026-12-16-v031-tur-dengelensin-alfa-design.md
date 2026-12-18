@@ -405,6 +405,9 @@ tek bir sabitte durur ki sonradan tek yerden değişsin.
 2. **Ort./SS mi, *M*/*SD* mi** (Türkçe tabloda).
 3. **",73" yazımı** (Türkçe virgüllü tabloda baştaki sıfırın atılması).
 4. **Birleşik Not cümlesi** (§7.5'teki içerik şartıyla).
+   - Proje sahibi, 18 Aralık 2026: "*p* değerleri tasarım gereği yüksektir" fazla kesin. Kesin metinde
+     "yükselme eğilimindedir" gibi bir ifade kullanılır (bugünkü yer tutucu: `crates/core/src/apa/metinler.rs`
+     `NOT_KARAR_TR` ve İngilizce karşılığı). §7.5'teki içerik şartı da bu yumuşatmayla okunur.
 5. **Eksik veri Not cümlesi** (§7.3). Taslak: "Özetler, ilgili bilgisi olan katılımcılarla hesaplanmıştır."
 6. **Kapalı bilgilerin gösterimi:** her satırda "b" dipnotu mu, yoksa tablonun altında "Dengelemede
    kullanılmayan değişkenler" ara başlığıyla ayrı bir blok mu? Kapalı bilgi çoksa ayrı blok daha kolay

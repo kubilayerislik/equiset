@@ -682,6 +682,32 @@ Proje sahibinin düzeltme listesi (17 Aralık 2026):
 - [ ] **Step 3: `docs/kilavuz.md`'ye kuralı yaz.**
 - [ ] **Step 4: Testler (Chromium + WebKit) ve commit.**
 
+### Task 16: Altıncı altın senaryo — kapalı bilgiler ve α = 0,01 (proje sahibi isteği, 18 Aralık 2026; Görev 11'den sonra)
+
+Gerekçe (proje sahibi): Beş 1c senaryosunun hiçbirinde kapalı bilgi yok; v0.3.1'in yeni yolu altın dosyalarda
+sabitlenmemiş. Ayrı bir commit'te altıncı senaryo eklenir.
+
+**Files:**
+- Modify: `crates/core/tests/altin.rs` (yeni senaryo), `testdata/altin/README.md` (senaryo listesi).
+- Create: `testdata/altin/1c-<senaryo>.json` (testle üretilir, elle yazılmaz).
+- Test: dosya adı için `web/src/model/dosya-adi.test.ts` ya da yanında bir birim testi.
+
+- [ ] **Step 1: Senaryo.** Sentetik veri, sabit tohum. İçerdikleri:
+  - kapalı (`dengelensin = false`), eksik değerli bir `sayi` sütunu;
+  - nadir seçenekli, kapalı bir `secenek` sütunu (birleştirme yok);
+  - "tek değer + boş" bir sütun;
+  - tablodan dışlanan bir tarih sütunu (`kullanilamaz`);
+  - `alfa = "0.01"`;
+  - *p* < α çıkacak biçimde kurulmuş kapalı bir bilgi: APA tablosunda "Fark anlamlı" hücresi görünür. Kapalı
+    bilgi atamayı etkilemediği için değerleri atamadan sonra gruba bağlı kurulabilir; bunun atamayı
+    değiştirmediği testle gösterilir.
+- [ ] **Step 2: Dosya adı.** Senaryonun girdi adı ve α'sıyla `sonucDosyaAdi` adı `-alfa-0.01.xlsx` ile
+  biter (Görev 15'in işlevi).
+- [ ] **Step 3: Altını üret, DUR.** Yeni altın dosyanın içeriği (sayfalar, Karar hücreleri, dipnotlar,
+  Parametreler) proje sahibine gösterilir. Onay gelmeden commit etme.
+- [ ] **Step 4: Onaydan sonra** `cargo test --workspace --locked` ve birim testleri; commit ve push; CI
+  `conclusion` ile okunur.
+
 ## Sürüm öncesi elle denetim
 
 - [ ] Windows: indirilmemiş bir sonuç varken Dosya adımındaki sayfa listesini açıp Enter ile başka bir sayfa seç;

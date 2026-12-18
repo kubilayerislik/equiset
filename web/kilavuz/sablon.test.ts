@@ -195,14 +195,14 @@ function bolumluBelge(genislikler: number[]): string[] {
 }
 
 /** Belgeyi derler; Typst durulmazsa iletiyi döndürür, durulursa `undefined`. */
-function derlemeIletisi(ad: string, satirlar: string[]): string | undefined {
+function derlemeIletisi(ad: string, satirlar: string[], kaynak?: string): string | undefined {
   const ust = path.join(DEPO_KOKU, 'web', 'dist-kilavuz');
   mkdirSync(ust, { recursive: true });
   const dizin = mkdtempSync(path.join(ust, 'sablon-test-'));
   try {
     const giris = path.join(dizin, `${ad}.typ`);
     writeFileSync(giris, satirlar.join('\n'));
-    typstDerle(giris, path.join(dizin, `${ad}.pdf`));
+    typstDerle(giris, path.join(dizin, `${ad}.pdf`), kaynak);
     return undefined;
   } catch (hata: unknown) {
     return hata instanceof Error ? hata.message : String(hata);
@@ -215,11 +215,17 @@ function derlemeIletisi(ad: string, satirlar: string[]): string | undefined {
 const yerSatiri = (ileti: string): string => /^Yer: .*$/m.exec(ileti)?.[0] ?? '';
 
 test('kararsiz_yerlesim_yeri: ileti kararsız şeklin bölümünü, sayfasını, yapılacak işi ve Typst\'in uyarısını verir', () => {
-  const ileti = derlemeIletisi('kararsiz2', bolumluBelge([KARARLI, KARARSIZ, KARARLI]));
+  const ileti = derlemeIletisi('kararsiz2', bolumluBelge([KARARLI, KARARSIZ, KARARLI]), 'docs/deneme-kilavuz.md');
   assert.ok(ileti !== undefined, 'kararsız örnek durulmamalıydı');
   assert.match(ileti, /^Sayfa düzeni kararlı değil/);
   assert.equal(yerSatiri(ileti), 'Yer: Bölüm 2 "Bölüm adı 2", s. 2, Şekil 2.1.');
-  assert.match(ileti, /^Yapılacak: .*Şekil 2\.1.*paragrafı kısaltın.*görselin genişliğini değiştirin/m);
+  assert.match(ileti, /^Yer: .*\nSayfa numarası son denemedekidir/m);
+  // Kaynak, pdf.ts'e verilen Markdown'dur; yapılacak iş satır sayısının değişmesini ister.
+  assert.match(
+    ileti,
+    /^Yapılacak: docs\/deneme-kilavuz\.md'de şeklin \(Şekil 2\.1\) hemen önündeki paragrafı, satır sayısı en az bir değişecek kadar kısaltın ya da uzatın; olmazsa görselin genişliğini değiştirin/m,
+  );
+  assert.doesNotMatch(ileti, /kullanim-kilavuzu\.md/);
   // Typst'in özgün uyarısı iletinin sonunda, değişmeden.
   const bas = ileti.indexOf("Typst'in özgün uyarısı:\n");
   assert.ok(bas > 0, 'Typst\'in uyarısı yok');

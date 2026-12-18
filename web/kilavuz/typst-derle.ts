@@ -29,8 +29,11 @@ function cagir(argumanlar: string[]): { status: number | null; stdout: string; s
   return { status: sonuc.status, stdout: sonuc.stdout, stderr: sonuc.stderr };
 }
 
-/** `giris`: derlenen ya da sorgulanan belge; yerleşim durulmazsa iletideki yer bu belgede ölçülür. */
-function calistir(argumanlar: string[], giris?: string): { stdout: string; stderr: string } {
+/**
+ * `giris`: derlenen ya da sorgulanan belge; yerleşim durulmazsa iletideki yer bu belgede ölçülür.
+ * `kaynak`: iletide düzeltilecek dosya olarak anılan Markdown.
+ */
+function calistir(argumanlar: string[], giris?: string, kaynak?: string): { stdout: string; stderr: string } {
   const sonuc = cagir(argumanlar);
   if (sonuc.status !== 0) {
     throw new Error(
@@ -39,7 +42,7 @@ function calistir(argumanlar: string[], giris?: string): { stdout: string; stder
   }
   // Typst bunu yalnız uyarı sayar; ama ölçüme bağlı yerleşim durulmadıysa sayfa numaraları yanlış olabilir.
   if (sonuc.stderr.includes('did not converge')) {
-    throw new Error(kararsizlikIletisi(giris === undefined ? undefined : yerlesimTanisi(giris), sonuc.stderr));
+    throw new Error(kararsizlikIletisi(giris === undefined ? undefined : yerlesimTanisi(giris), sonuc.stderr, kaynak));
   }
   return { stdout: sonuc.stdout, stderr: sonuc.stderr };
 }
@@ -133,14 +136,15 @@ function sayfaAraligi(pdfler: number[], bolumler: BolumYeri[]): string {
 }
 
 const YAPILACAK_SEKIL = (no: string): string =>
-  `şeklin (Şekil ${no}) hemen önündeki paragrafı kısaltın ya da uzatın, bir satırlık fark yeter; olmazsa ` +
-  'görselin genişliğini değiştirin (web/kilavuz/typst.ts, SEKIL_ORANLARI). Sonra PDF\'i yeniden üretin.';
+  `şeklin (Şekil ${no}) hemen önündeki paragrafı, satır sayısı en az bir değişecek kadar kısaltın ya da ` +
+  'uzatın; olmazsa görselin genişliğini değiştirin (web/kilavuz/typst.ts, SEKIL_ORANLARI). Sonra PDF\'i yeniden üretin.';
 
 /**
  * Türkçe ileti: kararsızlığın yeri (ölçülen; tek yere inmiyorsa en dar aralık ve bunun aralık olduğu), ne
- * yapılacağı ve sonda Typst'in özgün uyarısı.
+ * yapılacağı ve sonda Typst'in özgün uyarısı. `kaynak`: belgenin üretildiği Markdown (ör. pdf.ts'e verilen yol).
  */
-export function kararsizlikIletisi(tani: YerlesimTanisi | undefined, uyari: string): string {
+export function kararsizlikIletisi(tani: YerlesimTanisi | undefined, uyari: string, kaynak?: string): string {
+  const yerinde = kaynak === undefined ? 'Markdown kaynağında' : `${kaynak}'de`;
   const satirlar = ['Sayfa düzeni kararlı değil: Typst sayfa yerleşimini beş denemede oturtamadı; sayfa numaraları ve şekillerin yeri güvenilir değil.'];
   const degisen = (tani?.sekiller ?? []).filter((s) => s.degisti);
   const ilk = degisen[0];
@@ -159,14 +163,14 @@ export function kararsizlikIletisi(tani: YerlesimTanisi | undefined, uyari: stri
       `Yer: ${sekilYeri(ilk)}.`,
       'Şeklin sayfada kalıp kalmayacağı her denemede değişiyor: kart sayfanın kalanına bir sığıyor, bir sığmayıp ' +
         'sonraki sayfanın üstüne kayıyor; kaydıkça kararın dayandığı yer de değişiyor.',
-      `Yapılacak: docs/kullanim-kilavuzu.md'de ${YAPILACAK_SEKIL(ilk.no)}`,
+      `Yapılacak: ${yerinde} ${YAPILACAK_SEKIL(ilk.no)}`,
     );
   } else if (ilk !== undefined && son !== undefined) {
     satirlar.push(
       `Yer: tek bir yere indirilemedi; bulunan en dar aralık (bir aralıktır): ${sekilYeri(ilk)} ile ${sekilYeri(son)} arası.`,
       `Bu aralıkta ${degisen.length} şeklin sayfada kalıp kalmayacağı her denemede değişiyor: ${
         degisen.map((s) => `Şekil ${s.no}`).join(', ')}. Sonrakiler öncekinin kaymasından etkilenmiş olabilir.`,
-      `Yapılacak: aralığın başından başlayın; docs/kullanim-kilavuzu.md'de ${YAPILACAK_SEKIL(ilk.no)} ` +
+      `Yapılacak: aralığın başından başlayın; ${yerinde} ${YAPILACAK_SEKIL(ilk.no)} ` +
         'İleti başka bir şekli gösterirse onu da aynı yolla düzeltin.',
     );
   } else {
@@ -181,6 +185,8 @@ export function kararsizlikIletisi(tani: YerlesimTanisi | undefined, uyari: stri
         'paragrafları gözden geçirin; birini kısaltın ya da uzatın, sonra PDF\'i yeniden üretin.',
     );
   }
+  // Satır 0 başlık, satır 1 "Yer:"; sayfa numaraları durulmamış yerleşimden okunur.
+  satirlar.splice(2, 0, 'Sayfa numarası son denemedekidir; yerleşim gidip geldiği için bir sonraki denemede değişebilir.');
   return `${satirlar.join('\n')}\n\nTypst'in özgün uyarısı:\n${uyari}`;
 }
 
@@ -208,11 +214,12 @@ export function typstSurumunuDenetle(): void {
  * docs/kullanim-kilavuzu/yazitipleri ile PDF'e derler. Hata olursa Typst iletisiyle durur.
  * Typst önce yanındaki geçici dosyaya yazar; `cikis` yalnız derleme hatasız ve yerleşim durulmuşsa onunla
  * değiştirilir. Böylece durulmayan bir PDF yayın yolunda kalmaz, önceki iyi PDF de ezilmez.
+ * `kaynak`: belgenin üretildiği Markdown; yerleşim durulmazsa iletide düzeltilecek dosya olarak anılır.
  */
-export function typstDerle(giris: string, cikis: string): void {
+export function typstDerle(giris: string, cikis: string, kaynak?: string): void {
   const gecici = path.join(path.dirname(cikis), `.${path.basename(cikis, '.pdf')}.derleniyor.pdf`);
   try {
-    calistir(['compile', ...ortakArgumanlar(), giris, gecici], giris);
+    calistir(['compile', ...ortakArgumanlar(), giris, gecici], giris, kaynak);
     renameSync(gecici, cikis);
   } finally {
     rmSync(gecici, { force: true });

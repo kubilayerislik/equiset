@@ -22,10 +22,11 @@ use equiset_core::io::sonuc::{
     SAYFA_APA_EN, SAYFA_APA_TR, SAYFA_ATAMA, SAYFA_DENGE, SAYFA_PARAMETRELER, sonuc_yaz,
 };
 use equiset_core::{
-    AcceptanceProb, Alfa, AllocationConfig, Allocator, MissingMethod, Role, parse_sheet,
+    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, ColumnSpec, Grup,
+    MissingMethod, Role, Tur, Uyari, Value as Deger, analyze_sheet, interpret, parse_sheet,
 };
 use ortak::{kimlik, sutunlar};
-use rust_xlsxwriter::{DocProperties, ExcelDateTime, Workbook};
+use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::io::Cursor;
@@ -39,6 +40,7 @@ const A_ORT: &str = include_str!("../../../testdata/altin/1c-eksik_veri_ortalama
 const A_DIS: &str = include_str!("../../../testdata/altin/1c-eksik_veri_disarida.json");
 const A_TAB: &str = include_str!("../../../testdata/altin/1c-tabakali_600.json");
 const A_COKME: &str = include_str!("../../../testdata/altin/1c-cokme.json");
+const A_KAPALI: &str = include_str!("../../../testdata/altin/1c-kapali_bilgiler.json");
 
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
@@ -116,10 +118,11 @@ struct Senaryo {
     tohum: u64,
 }
 
-fn uret(s: &Senaryo) -> Value {
+/// Rol listesiyle kurulan senaryonun yapılandırması (α = 0,05).
+fn yapilandirma(s: &Senaryo) -> AllocationConfig {
     let p = parse_sheet(&s.bayt, s.sayfa, 1).unwrap();
     assert_eq!(p.headers.len(), s.roller.len(), "{}", s.ad);
-    let c = AllocationConfig {
+    AllocationConfig {
         input_name: "altin.xlsx".into(),
         sheet: s.sayfa.into(),
         header_row: 1,
@@ -133,10 +136,18 @@ fn uret(s: &Senaryo) -> Value {
         missing: s.eksik,
         seed: s.tohum,
         created_at_unix_ms: 1_700_000_000_000,
-    };
-    let mut a = Allocator::new(&s.bayt, c).unwrap();
-    assert!(a.step(u32::MAX).unwrap().accepted, "{}", s.ad);
-    let sonuc = a.finish().unwrap();
+    }
+}
+
+/// Atamayı sonuna kadar koşturur.
+fn ata(ad: &str, bayt: &[u8], c: AllocationConfig) -> AllocationResult {
+    let mut a = Allocator::new(bayt, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted, "{ad}");
+    a.finish().unwrap()
+}
+
+fn uret(ad: &str, bayt: &[u8], c: AllocationConfig) -> Value {
+    let sonuc = ata(ad, bayt, c);
     let xlsx = sonuc_yaz(&sonuc).unwrap();
     let atama = dokum(&xlsx, SAYFA_ATAMA);
     let mut sayfalar = Map::new();
@@ -161,10 +172,14 @@ fn yol(ad: &str) -> std::path::PathBuf {
 }
 
 fn dogrula(s: &Senaryo, gomulu: &str) {
-    let yeni = uret(s);
+    dogrula_yapilandirma(s.ad, &s.bayt, yapilandirma(s), gomulu);
+}
+
+fn dogrula_yapilandirma(ad: &str, bayt: &[u8], c: AllocationConfig, gomulu: &str) {
+    let yeni = uret(ad, bayt, c);
     #[cfg(not(target_family = "wasm"))]
     if std::env::var("EQUISET_ALTIN_GUNCELLE").as_deref() == Ok("1") {
-        let eski: Value = std::fs::read_to_string(yol(s.ad))
+        let eski: Value = std::fs::read_to_string(yol(ad))
             .ok()
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or(Value::Null);
@@ -177,19 +192,19 @@ fn dogrula(s: &Senaryo, gomulu: &str) {
                 "{}: anlamsal altın (sayfa dökümleri) değişti; bu bir hatadır ve güncelleme \
                  reddedildi. Bilinçli değişiklikse EQUISET_ALTIN_ANLAMSAL=1 de verin \
                  (testdata/altin/README.md).",
-                s.ad
+                ad
             );
         }
         let mut t = serde_json::to_string_pretty(&yeni).unwrap();
         t.push('\n');
-        std::fs::write(yol(s.ad), t).unwrap();
+        std::fs::write(yol(ad), t).unwrap();
         return;
     }
     let beklenen: Value = serde_json::from_str(gomulu).unwrap();
     assert!(
         beklenen.get("sayfalar").is_some(),
         "{}: altın dosya boş; EQUISET_ALTIN_GUNCELLE=1 ile üretin",
-        s.ad
+        ad
     );
     for sayfa in [
         SAYFA_ATAMA,
@@ -201,7 +216,7 @@ fn dogrula(s: &Senaryo, gomulu: &str) {
         assert_eq!(
             yeni["sayfalar"][sayfa], beklenen["sayfalar"][sayfa],
             "{}: '{}' sayfasının anlamsal dökümü altından farklı (bu bir hatadır)",
-            s.ad, sayfa
+            ad, sayfa
         );
     }
     assert_eq!(
@@ -210,7 +225,7 @@ fn dogrula(s: &Senaryo, gomulu: &str) {
          bağımlılık yükseltmesinde (rust_xlsxwriter/zip) yenilenir; commit mesajında \
          'altın xlsx baytları yenilendi: <bağımlılık> <eski> → <yeni>' diye belirtin \
          (testdata/altin/README.md). Başka bir nedenle bayt değiştiyse bu bir hatadır.",
-        s.ad
+        ad
     );
 }
 
@@ -318,4 +333,314 @@ fn cokme_girdisi_uret() {
     let yol = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../testdata/altin/cokme-girdi.xlsx");
     std::fs::write(yol, cokme_girdisi()).unwrap();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Altıncı senaryo (Görev 16): kapalı bilgiler ve α = 0,01. Dengelenen yalnızca Yaş ve Cinsiyet;
+// Ön test (eksik değerli sayı), Şehir (nadir seçenekli, birleştirmesiz), Burs (tek değer + boş) ve
+// Kaygı puanı (gruba bağlı kurulmuş, p < α) kapalı; Kayıt tarihi kullanılamaz. Eksik veri yöntemi
+// "dışarıda bırak": kapalı sütundaki boş hücre kimseyi atamadan çıkarmamalı.
+
+const KAPALI: &[u8] = include_bytes!("../../../testdata/altin/kapali-girdi.xlsx");
+/// Donmuş girdinin SHA-256'sı (bkz. `cokme-girdi.xlsx` ile aynı kural).
+const KAPALI_SHA256: &str = "52ef59eede065b266ac4d1d9093f45f888587ce38e14ddd35d5f28d325cd5ab5";
+const KAPALI_SAYFA: &str = "Katılımcılar";
+const KAPALI_N: u32 = 40;
+const KAPALI_TOHUM: u64 = 20_261_218;
+const KAPALI_KAYGI: &str = "Kaygı puanı";
+
+/// Nadir seçenekler: Van, Kars, Muş birer kişi (40 kişide %5'in altı; öneri "Diğer"e birleştirir,
+/// kapalı sütunda birleştirme yapılmaz).
+fn kapali_sehir(i: u32) -> &'static str {
+    match i {
+        7 => "Van",
+        21 => "Kars",
+        33 => "Muş",
+        _ if i % 8 == 3 => "Konya",
+        _ if i.is_multiple_of(2) => "Ankara",
+        _ => "İzmir",
+    }
+}
+
+/// Kaygı puanı: Deney'de 70–78, Kontrol'de 55–63 (atamadan sonra gruba bağlı kurulur).
+fn kapali_kaygi(i: u32, g: Grup) -> f64 {
+    let ek = f64::from(i * 5 % 9);
+    match g {
+        Grup::Deney => 70.0 + ek,
+        Grup::Kontrol => 55.0 + ek,
+        Grup::Atanmadi => 62.0,
+    }
+}
+
+/// Girdi çalışma kitabı; `kaygi` yoksa "Kaygı puanı" sütunu yazılmaz.
+fn kapali_girdisi(kaygi: Option<&[f64]>) -> Vec<u8> {
+    let mut wb = Workbook::new();
+    let zaman = ExcelDateTime::from_ymd(2026, 12, 18)
+        .unwrap()
+        .and_hms(9, 0, 0)
+        .unwrap();
+    wb.set_properties(&DocProperties::new().set_creation_datetime(&zaman));
+    let tarih_bicimi = Format::new().set_num_format("dd.mm.yyyy");
+    let ws = wb.add_worksheet();
+    ws.set_name(KAPALI_SAYFA).unwrap();
+    let mut basliklar = vec![
+        "Kimlik",
+        "Yaş",
+        "Cinsiyet",
+        "Ön test",
+        "Şehir",
+        "Burs",
+        "Kayıt tarihi",
+    ];
+    if kaygi.is_some() {
+        basliklar.push(KAPALI_KAYGI);
+    }
+    for (c, b) in basliklar.iter().enumerate() {
+        ws.write_string(0, c as u16, *b).unwrap();
+    }
+    let ilk_gun = ExcelDateTime::from_ymd(2026, 9, 1)
+        .unwrap()
+        .and_hms(0, 0, 0)
+        .unwrap()
+        .to_excel();
+    for i in 0..KAPALI_N {
+        let r = i + 1;
+        ws.write_string(r, 0, format!("K{:02}", i + 1)).unwrap();
+        ws.write_number(r, 1, f64::from(18 + i * 7 % 13)).unwrap();
+        ws.write_string(r, 2, if i * 3 % 5 < 2 { "Erkek" } else { "Kadın" })
+            .unwrap();
+        if i % 9 != 4 {
+            ws.write_number(r, 3, 40.0 + f64::from(i * 11 % 23) * 1.5)
+                .unwrap();
+        }
+        ws.write_string(r, 4, kapali_sehir(i)).unwrap();
+        if i % 5 == 2 {
+            ws.write_string(r, 5, "Var").unwrap();
+        }
+        let gun = ExcelDateTime::from_serial_datetime(ilk_gun + f64::from(i)).unwrap();
+        ws.write_datetime_with_format(r, 6, &gun, &tarih_bicimi)
+            .unwrap();
+        if let Some(s) = kaygi {
+            ws.write_number(r, 7, s[i as usize]).unwrap();
+        }
+    }
+    wb.save_to_buffer().unwrap()
+}
+
+/// Yapılandırma, arayüzün izlediği yoldan: türler ve kimlik dosyanın önerisinden
+/// (`analyze_sheet`), birleştirme yok; yalnızca Yaş ve Cinsiyet dengelenir. α = 0,01.
+fn kapali_yapilandirma(bayt: &[u8]) -> AllocationConfig {
+    let sema = analyze_sheet(bayt, KAPALI_SAYFA, 1).unwrap();
+    let columns = sema
+        .columns
+        .iter()
+        .map(|c| ColumnSpec {
+            index: c.index,
+            header: c.header.clone(),
+            tur: c.tur,
+            dengelensin: matches!(c.header.as_str(), "Yaş" | "Cinsiyet"),
+            esit_dagit: false,
+            merges: vec![],
+            ondalik_ayirici: Default::default(),
+        })
+        .collect();
+    AllocationConfig {
+        input_name: "altin.xlsx".into(),
+        sheet: KAPALI_SAYFA.into(),
+        header_row: 1,
+        kimlik_sutunu: sema.kimlik_onerisi,
+        columns,
+        n_t: 20,
+        n_c: 20,
+        group_labels: ("Deney".into(), "Kontrol".into()),
+        p_a: AcceptanceProb::P05,
+        alfa: Alfa::A01,
+        missing: MissingMethod::ExcludeRows,
+        seed: KAPALI_TOHUM,
+        created_at_unix_ms: 1_700_000_000_000,
+    }
+}
+
+/// Satır sırasıyla gruplar (`kodlama.persons` → satır).
+fn satir_gruplari(r: &AllocationResult) -> Vec<Grup> {
+    let mut g = vec![Grup::Atanmadi; r.sayfa.rows.len()];
+    for (k, &s) in r.kodlama.persons.iter().enumerate() {
+        g[s as usize] = r.atama.gruplar[k];
+    }
+    g
+}
+
+#[test]
+fn kapali_bilgiler() {
+    dogrula_yapilandirma(
+        "kapali_bilgiler",
+        KAPALI,
+        kapali_yapilandirma(KAPALI),
+        A_KAPALI,
+    );
+}
+
+/// Senaryonun kurgusu: önerilen türler, eksik sayıları, nadir seçenek önerisi, α.
+#[test]
+fn kapali_bilgiler_kurgusu() {
+    let sema = analyze_sheet(KAPALI, KAPALI_SAYFA, 1).unwrap();
+    let ozet: Vec<(&str, Tur, u32)> = sema
+        .columns
+        .iter()
+        .map(|c| (c.header.as_str(), c.tur, c.missing))
+        .collect();
+    assert_eq!(
+        ozet,
+        vec![
+            ("Kimlik", Tur::Kullanilamaz, 0),
+            ("Yaş", Tur::Sayi, 0),
+            ("Cinsiyet", Tur::Secenek, 0),
+            ("Ön test", Tur::Sayi, 4),
+            ("Şehir", Tur::Secenek, 0),
+            ("Burs", Tur::Secenek, 32),
+            ("Kayıt tarihi", Tur::Kullanilamaz, 0),
+            (KAPALI_KAYGI, Tur::Sayi, 0),
+        ]
+    );
+    assert_eq!(sema.kimlik_onerisi, Some(0));
+    // Tek değer + boş (Burs): tür `secenek`, ama öneri uyarısı ve kodlama rolü bugünkü gibi
+    // `SabitSutun` / `Unused` (suggest.rs). Şehir'in nadir seçenek önerisi uyarısı.
+    assert_eq!(
+        sema.warnings,
+        vec![
+            Uyari::NadirDuzey {
+                sutun: "Şehir".into(),
+                duzeyler: vec!["Van".into(), "Kars".into(), "Muş".into()],
+            },
+            Uyari::SabitSutun {
+                sutun: "Burs".into(),
+            },
+        ]
+    );
+    let sehir = &sema.columns[4];
+    assert_eq!(
+        sehir.rare_merge.as_ref().map(|m| m.from.clone()),
+        Some(vec![
+            "Van".to_string(),
+            "Kars".to_string(),
+            "Muş".to_string()
+        ]),
+        "Şehir'de nadir seçenek önerisi olmalı (kapalıyken uygulanmaz)"
+    );
+    let c = kapali_yapilandirma(KAPALI);
+    assert_eq!(c.alfa, Alfa::A01);
+    assert!(c.columns.iter().all(|s| s.merges.is_empty()));
+    let acik: Vec<&str> = c
+        .columns
+        .iter()
+        .filter(|s| s.dengelensin)
+        .map(|s| s.header.as_str())
+        .collect();
+    assert_eq!(acik, ["Yaş", "Cinsiyet"]);
+}
+
+/// Kapalı bilgiler atamayı değiştirmez: (1) "Kaygı puanı" sütunu hiç olmayan dosya ve (2) aynı dosyada
+/// bütün kapalı bilgiler `kullanilamaz` yapıldığında Atama sayfası ve denge raporu aynıdır.
+/// Kapalı sütunlardaki boş hücreler ("dışarıda bırak" yönteminde) kimseyi atamadan çıkarmaz.
+/// Donmuş dosyadaki "Kaygı puanı" değerleri bu atamanın gruplarından kurulmuştur.
+#[test]
+fn kapali_bilgiler_atamayi_degistirmez() {
+    let tam = ata("kapali_bilgiler", KAPALI, kapali_yapilandirma(KAPALI));
+    assert_eq!(tam.kodlama.persons.len() as u32, KAPALI_N);
+    assert!(tam.atama.gruplar.iter().all(|g| *g != Grup::Atanmadi));
+    let tam_xlsx = sonuc_yaz(&tam).unwrap();
+    let tam_atama = dokum(&tam_xlsx, SAYFA_ATAMA);
+    let tam_denge = dokum(&tam_xlsx, SAYFA_DENGE);
+
+    // Donmuş dosyanın "Kaygı puanı" bu atamanın gruplarına bağlı.
+    let gruplar = satir_gruplari(&tam);
+    let st = tam
+        .sayfa
+        .headers
+        .iter()
+        .position(|h| h == KAPALI_KAYGI)
+        .unwrap();
+    for (i, satir) in tam.sayfa.rows.iter().enumerate() {
+        let Deger::Number { value, .. } = interpret(&satir.cells[st]) else {
+            panic!("Kaygı puanı sayı olmalı (satır {i})");
+        };
+        assert_eq!(value, kapali_kaygi(i as u32, gruplar[i]), "satır {i}");
+    }
+
+    // (1) "Kaygı puanı" sütunu olmayan dosya.
+    let sutunsuz_bayt = kapali_girdisi(None);
+    let sutunsuz = ata(
+        "kapali_bilgiler",
+        &sutunsuz_bayt,
+        kapali_yapilandirma(&sutunsuz_bayt),
+    );
+    assert_eq!(tam.kodlama.persons, sutunsuz.kodlama.persons);
+    assert_eq!(tam.atama.gruplar, sutunsuz.atama.gruplar);
+    assert_eq!(tam.atama.cekim, sutunsuz.atama.cekim);
+    assert_eq!(tam.atama.m.to_bits(), sutunsuz.atama.m.to_bits());
+    let sutunsuz_xlsx = sonuc_yaz(&sutunsuz).unwrap();
+    let tam_atama_st_siz: Vec<Vec<String>> = tam_atama
+        .iter()
+        .map(|s| {
+            let mut s = s.clone();
+            s.remove(st);
+            s
+        })
+        .collect();
+    assert_eq!(tam_atama_st_siz, dokum(&sutunsuz_xlsx, SAYFA_ATAMA));
+    assert_eq!(tam_denge, dokum(&sutunsuz_xlsx, SAYFA_DENGE));
+
+    // (2) Aynı dosya, bütün kapalı bilgiler kullanılamaz: Atama sayfası bayt dökümüyle aynı.
+    let mut c = kapali_yapilandirma(KAPALI);
+    for s in &mut c.columns {
+        if !s.dengelensin {
+            s.tur = Tur::Kullanilamaz;
+        }
+    }
+    let kapalisiz = ata("kapali_bilgiler", KAPALI, c);
+    assert!(kapalisiz.kapali_satirlar.is_empty());
+    assert!(!tam.kapali_satirlar.is_empty());
+    assert_eq!(tam.atama, kapalisiz.atama);
+    assert_eq!(tam.atama.m.to_bits(), kapalisiz.atama.m.to_bits());
+    let kapalisiz_xlsx = sonuc_yaz(&kapalisiz).unwrap();
+    assert_eq!(
+        sha(serde_json::to_string(&tam_atama).unwrap().as_bytes()),
+        sha(serde_json::to_string(&dokum(&kapalisiz_xlsx, SAYFA_ATAMA))
+            .unwrap()
+            .as_bytes())
+    );
+    assert_eq!(tam_denge, dokum(&kapalisiz_xlsx, SAYFA_DENGE));
+}
+
+#[test]
+fn kapali_girdisi_donmus() {
+    assert_eq!(
+        sha(KAPALI),
+        KAPALI_SHA256,
+        "kapali-girdi.xlsx değişti: girdi sapması. Dosya donmuştur, bağımlılık yükseltmesinde \
+         yeniden üretilmez (testdata/altin/README.md)."
+    );
+}
+
+/// Donmuş girdiyi yazar: önce "Kaygı puanı" olmayan dosyayla atanır, sonra "Kaygı puanı" gruplara bağlı
+/// kurulur (kapalı bilgi atamayı etkilemez; `kapali_bilgiler_atamayi_degistirmez`).
+/// `cargo test -p equiset-core --test altin -- --ignored kapali_girdisi_uret`.
+#[cfg(not(target_family = "wasm"))]
+#[test]
+#[ignore = "yalnızca donmuş girdiyi bir kez üretmek için"]
+fn kapali_girdisi_uret() {
+    let sutunsuz_bayt = kapali_girdisi(None);
+    let r = ata(
+        "kapali_bilgiler",
+        &sutunsuz_bayt,
+        kapali_yapilandirma(&sutunsuz_bayt),
+    );
+    let son: Vec<f64> = satir_gruplari(&r)
+        .into_iter()
+        .enumerate()
+        .map(|(i, g)| kapali_kaygi(i as u32, g))
+        .collect();
+    let yol = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/altin/kapali-girdi.xlsx");
+    std::fs::write(yol, kapali_girdisi(Some(&son))).unwrap();
 }

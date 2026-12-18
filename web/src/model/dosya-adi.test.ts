@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { adTemizle, sonucDosyaAdi, sablonDosyaAdi } from "./dosya-adi.ts";
+import type { Alfa } from "../tipler/cekirdek/Alfa.ts";
 
 test("adTemizle uzantıyı atar, Türkçe korur", () => {
   assert.equal(adTemizle("Öğrenci Listesi 2026.xlsx"), "Öğrenci Listesi 2026");
@@ -71,6 +73,24 @@ test("ekli adla inen sonuç dosyası girdi olunca yalnızca uzantısı atılır;
   );
   assert.equal(sablonDosyaAdi(ekli), "equiset-ayarlar-equiset-sonuc-Liste-2026-12-11-alfa-0.01.json");
   assert.equal(sablonDosyaAdi("Liste 1.xlsx"), "equiset-ayarlar-Liste 1.json");
+});
+
+// Görev 16: `kapali_bilgiler` altın senaryosu (α = 0,01). Girdi adı, α ve oluşturma zamanı
+// altının Parametreler sayfasındaki yapılandırma JSON'undan okunur.
+test("kapali_bilgiler altın senaryosunun sonuç dosyası adı -alfa-0.01 ile biter", () => {
+  const altin = JSON.parse(
+    readFileSync(new URL("../../../testdata/altin/1c-kapali_bilgiler.json", import.meta.url), "utf8"),
+  ) as { sayfalar: { Parametreler: string[][] } };
+  const metin = altin.sayfalar.Parametreler.filter((s) => s[0]?.startsWith("s:yapilandirma_json_"))
+    .map((s) => (s[2] ?? "").slice(2))
+    .join("");
+  const { config } = JSON.parse(metin) as {
+    config: { input_name: string; alfa: Alfa; created_at_unix_ms: number };
+  };
+  assert.equal(config.alfa, "0.01");
+  const ad = sonucDosyaAdi(config.input_name, config.created_at_unix_ms, config.alfa);
+  assert.ok(ad.endsWith("-alfa-0.01.xlsx"), ad);
+  assert.match(ad, /^equiset-sonuc-altin-\d{4}-\d{2}-\d{2}-alfa-0\.01\.xlsx$/);
 });
 
 test("sablonDosyaAdi", () => {

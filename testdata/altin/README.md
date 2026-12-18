@@ -1,10 +1,13 @@
 # Altın dosyalar
 
-> Bu dizindeki `.json` ve `cokme-girdi.xlsx` dosyaları testlerle otomatik üretilir (bkz. aşağıdaki yenileme kuralı); elle düzenlemeyin. JSON yorum satırı taşıyamadığı için bu not burada durur.
+> Bu dizindeki `.json`, `cokme-girdi.xlsx` ve `kapali-girdi.xlsx` dosyaları testlerle otomatik üretilir (bkz. aşağıdaki yenileme kuralı); elle düzenlemeyin. JSON yorum satırı taşıyamadığı için bu not burada durur.
 
 - `1b-tekrar.json`: atama tekrar üretimi (grup dizisi, M ve a bitleri). `tekrar_uretim` testi.
 - `1c-<senaryo>.json`: sonuç çalışma kitabı. `altin` testi. Senaryolar: `ornek_kucuk`,
-  `eksik_veri_ortalama`, `eksik_veri_disarida`, `tabakali_600`, `cokme`.
+  `eksik_veri_ortalama`, `eksik_veri_disarida`, `tabakali_600`, `cokme`, `kapali_bilgiler`.
+  `kapali_bilgiler` (v0.3.1, Görev 16): kapalı bilgiler (eksik değerli sayı, nadir seçenekli ve
+  birleştirmesiz seçenek, tek değer + boş, gruba bağlı kurulmuş "Fark anlamlı" sayı), tablodan dışlanan
+  tarih sütunu, α = 0,01, eksik veri yöntemi "dışarıda bırak".
   Biçim: `xlsx_sha256` (xlsx baytları) ve `sayfalar` (Atama için sayfa dökümünün SHA-256'sı;
   Denge raporu, Parametreler, APA Tablo ve APA Table için hücre dökümü, `tur:deger`; ayrıntı `crates/core/tests/altin.rs`).
 
@@ -32,3 +35,9 @@ Anlamsal döküm değişmişse güncelleme reddedilir; yalnızca bilinçli, gere
 (`Parametreler`) parçasıdır. Bu dosya **donmuştur**: rust_xlsxwriter/zip yükseltmelerinde
 **yeniden üretilmez** (üretilirse anlamsal altın değişir, bu kurala aykırıdır).
 `cokme_girdisi_donmus` testi dosyanın SHA-256'sını sabitler; sapma "girdi sapması" olarak bildirilir.
+
+## Donmuş girdi: `kapali-girdi.xlsx`
+
+`kapali_bilgiler` senaryosunun girdisi; aynı kuralla donmuştur (`kapali_girdisi_donmus`). "Kaygı puanı"
+sütunu, sütunsuz dosyanın atamasından sonra gruba bağlı kurulmuştur (`kapali_girdisi_uret`); kapalı
+bilginin atamayı değiştirmediğini `kapali_bilgiler_atamayi_degistirmez` gösterir.

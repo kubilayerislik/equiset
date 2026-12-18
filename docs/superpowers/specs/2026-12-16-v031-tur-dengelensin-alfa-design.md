@@ -432,6 +432,10 @@ tek bir sabitte durur ki sonradan tek yerden değişsin.
 
 10. **Kimlik benzeri sütunun neden satırı** (§13). Taslak: "Kimlik numarasına benzediği için tabloya
     alınmadı." Aynı ya da benzer metin, sütunun neden kapalı başladığını da söyler.
+    - Not (proje sahibi, 19 Aralık 2026): Görev 20'nin kuralı yalnızca kimlik sütunlarını değil, değerleri her
+      kişide farklı olan her seçenek sütununu yakalar. Kesin metin şu iki duruma da uymalı: "100 satırda 2 dolu
+      hücre" ve "4 kişi, 4 sınıf". Örnek yön: "Bu sütundaki her değer yalnızca bir kişide geçiyor; tabloda
+      gösterilirse kişiler tanınabilir." Bu yan etki gizlilik gerekçesiyle tutarlı olduğu için kabul edildi.
 
 ## 11. Uygulayıcıya bırakılanlar
 

@@ -430,6 +430,9 @@ tek bir sabitte durur ki sonradan tek yerden değişsin.
    içeriyor. Bu kadar çok seçenek, öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri
    birleştirmeyi düşünün." `COK_DUZEYLI` metni de birlikte gözden geçirilir.
 
+10. **Kimlik benzeri sütunun neden satırı** (§13). Taslak: "Kimlik numarasına benzediği için tabloya
+    alınmadı."
+
 ## 11. Uygulayıcıya bırakılanlar
 
 - `Role`'ün çekirdek içinde kalıp kalmayacağı (§4.1).
@@ -479,9 +482,26 @@ Tasarım önerileri (uygulayıcıyı bağlar; proje sahibi değiştirebilir):
 - **Dosya:** `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt`; CI yapıtına girer, `docs/surum-yayimlama.md`'deki
   Release adımlarına eklenir.
 
-## 13. KARAR BEKLİYOR: kimlik benzeri sayı sütunlarının APA tablosuna girmesi (18 Aralık 2026)
+## 13. KARAR VERİLDİ: kimlik benzeri sayı sütunlarının APA tablosuna girmesi (18 Aralık 2026)
 
-Karar proje sahibinin; karar verilene kadar uygulama yok.
+**Karar (proje sahibi, 18 Aralık 2026): A**, şu ayrıntılarla (uygulama: plan Görev 18):
+- **Kutu:** "APA tablosunda göster", yalnızca kapalı satırlarda. Açık (dengelenen) bilgiler her zaman
+  tablodadır; kimlik sütunu hiçbir zaman.
+- **Kimlik benzeri kuralı (temkinli):** bütün dolu hücreler ondalıksız, hepsi birbirinden farklı ve her biri en az
+  **9 basamaklı** (TC kimlik, telefon, uzun öğrenci numaraları). Başında sıfır olan değerlerde sıfır da
+  basamak sayılır ("0532…" 11 basamak). Gelir gibi 5–6 basamaklı gerçek miktarlar yakalanmaz. Gerekçe:
+  "Bilgiyi tablodan sessizce düşürmek, tabloda görünen gereksiz bir satırdan daha kötü."
+- **Neden satırı:** kutu bu kuralla kapalı önerildiğinde satırda nedeni yazar. Yer tutucu: "Kimlik numarasına
+  benzediği için tabloya alınmadı." Kesin metin pilot sonrası (§10/10).
+- **Saklama:** şablon ve Parametreler bu seçimi saklar. Eski dosyalarda (v0.3.0 sonuçları, sürüm 1
+  şablonları) varsayılan "göster"dir; kural eski dosyadan gelen bir sütunu kendiliğinden gizlemez.
+- **Kullanıcının seçimi** öneriyi iki yönde de geçersiz kılar.
+- **Testler:** TC kimlik, telefon ve 10 haneli öğrenci numarası kapalı önerilir. 6 haneli gelir, ondalıklı
+  tepki süresi ve 0–8 ön test açık kalır. İki yönde kullanıcı seçimi.
+- **Altın dosyalar:** bu seçim Parametreler'i değiştirirse altı altın dosya pilot sonrası metin değişikliğiyle
+  birlikte **tek seferde** yenilenir; o zamana kadar yeni alan altın testinin geçiş modunda bekler.
+
+Aşağıdaki karşılaştırma karar öncesi durumu kaydeder.
 
 **Sorun (proje sahibi).** §7.1'e göre kapalı her `sayi` ve `secenek` sütunu APA tablosuna girer. Gerçek
 listelerdeki telefon, öğrenci numarası ya da ikinci bir kimlik sütunu da böylece tabloya girer:

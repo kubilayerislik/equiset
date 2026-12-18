@@ -664,6 +664,8 @@ Proje sahibinin düzeltme listesi (17 Aralık 2026):
 - [ ] **Dipnot harfleri (proje sahibi, 18 Aralık 2026).** Kılavuz bugün "a"yı eşit dağıtımla tanımlıyor
   (`docs/kullanim-kilavuzu.md`, 6. bölüm, ③). Metin şöyle olur: harfler tablodaki sıraya göre verilir; eşit
   dağıtılan ve dengelemede kullanılmayan bilgiler kendi dipnotlarıyla işaretlenir (spec §7.4).
+- [ ] **"APA tablosunda göster" kutusu (Görev 18).** Bilgiler bölümü kutuyu, kimlik benzeri sütunlarda neden
+  kapalı önerildiğini ve kullanıcının değiştirebileceğini anlatır.
 - [ ] **Sonra:** kılavuz v0.3.1 dosyasından yeniden üretilir; bütün sayfalar denetlenir (bölüm içinde üçte birden
   büyük boşluk yok, başlık + giriş + görsel aynı sayfada), iki derlemenin SHA-256'sı aynı.
 
@@ -732,6 +734,39 @@ altında "“…” sütununda herkeste aynı değer var; bu sütun dengelemeye 
 - [ ] **Step 2: Düzelt.** Ayrı bir commit. `kodlama rolü` ve öteki davranışlar değişmez; altın dosyalar
   değişmemeli (değişirse dur).
 - [ ] **Step 3:** testler, commit, push; CI `conclusion` ile okunur.
+
+### Task 18: "APA tablosunda göster" kutusu ve kimlik benzeri sütunlar (spec §13; proje sahibi kararı A, 18 Aralık 2026)
+
+Görev 17'den sonra, Görev 14'ten önce (kılavuz kutuyu anlatır).
+
+**Kararlar (spec §13):** kutu yalnızca kapalı satırlarda; açık bilgiler her zaman, kimlik sütunu hiçbir zaman
+tabloda değil. Kimlik benzeri = bütün dolu hücreler ondalıksız, hepsi farklı, her biri ≥ 9 basamak (baştaki sıfır
+dahil). Neden satırı yer tutucusu `web/src/metinler-v031.ts`'te. Şablon ve Parametreler seçimi saklar; eski
+dosyalarda varsayılan "göster". Kullanıcının seçimi iki yönde öneriyi geçersiz kılar.
+
+**Saklama biçimi:** spec §13'te önerilen biçimle, yeni alan eklenmez. Gizlenen kapalı sütun yapılandırmaya ve
+şablona `tur = kullanilamaz` olarak yazılır (önerisi `kullanilamaz` olan sütunun kapalıyken yazılışı gibi).
+Arayüz seçilen türü ayrıca saklar; sütun açılınca o türle döner. Kimlik benzeri işareti `ColumnSchema`'da durur
+(çekirdek, `schema/suggest.rs`). Bu biçim `BICIM_SURUMU`, şablon sürümü ve atama yolunu değiştirmez.
+- Yeni bir alan gerekirse (ör. bu biçim bir testte yetersiz kalırsa) dur ve bildir. O zaman proje sahibinin
+  kuralı geçerlidir: alan altın testinin geçiş modunda bekler; altı altın dosya pilot sonrası metin
+  değişikliğiyle birlikte tek seferde yenilenir.
+- Altı altın senaryonun hiçbirinde kimlik benzeri sütun yok. Bu yüzden bu biçimde altın dosyalar
+  değişmemelidir; değişirse dur.
+
+- [ ] **Step 1: Başarısız testler.**
+  - Çekirdek öneri: TC kimlik (11 basamak), telefon ("0532…" ve "532…"), 10 haneli öğrenci numarası →
+    kimlik benzeri. 6 haneli gelir, ondalıklı tepki süresi, 0–8 ön test → değil. Tekrar eden bir değer, tek bir
+    8 basamaklı değer ve tek bir ondalıklı değer kuralı bozar.
+  - Model (birim): kimlik benzeri kapalı sütunda kutu kapalı başlar ve yapılandırmada `kullanilamaz` yazılır;
+    kullanıcı açarsa öneri geçersiz kalır (iki yön). Açık sütunda kutu yoktur ve yapılandırma etkilenmez. Şablon
+    gidiş-dönüşü seçimi korur. Sürüm 1 şablonu ve v0.3.0 sonucu kimlik benzeri sütunu "göster" açar.
+  - e2e (Chromium + WebKit): kapalı satırda kutu ve neden satırı; kutu açılınca neden satırı kalkar; açık
+    satırda kutu yok; axe geçer.
+- [ ] **Step 2: Uygula.** Çekirdek işareti, `pnpm tipler`, arayüz modeli ve Bilgiler satırı.
+- [ ] **Step 3: Belgeler.** `docs/kilavuz.md` §7.1'deki tabloya giren sütunlar kuralı. Kullanım kılavuzu
+  Görev 14'te.
+- [ ] **Step 4:** testler (cargo, tsc, birim, e2e), commit, push; CI `conclusion` ile okunur.
 
 ## Sürüm öncesi elle denetim
 

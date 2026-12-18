@@ -565,8 +565,8 @@ Gösterim: b = 1…B referans atamaları. τ̂ gözlenen istatistiktir.
   100 kabulü karşılar. 60 saniyelik sınır büyük dosyalar içindir; ön çekim yalnızca süre tahminini etkiler,
   sonucu etkilemez.
 - Hiç kabul edilmiş atama çıkmazsa analiz durur ve nedenini yazar.
-- 100'den az kabul edilmiş atama çıkarsa süre tahmini bir aralık olarak gösterilir. **Öneri:** kabul oranının %95
-  Clopper–Pearson aralığından türetilir.
+- 100'den az kabul edilmiş atama çıkarsa süre tahmini bir aralık olarak gösterilir. Aralık, kabul oranının %95
+  Clopper–Pearson aralığından türetilir (KARAR VERİLDİ, proje sahibi, 19 Aralık 2026).
 
 ### 5.7 Kod yolu ve r = 0 (Ö9, K5)
 

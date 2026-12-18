@@ -321,10 +321,12 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
    - "Anlamlı" etiketi yoktur; yargı WWC sınıflandırmasından gelir.
 3. **Denetim sırası:** biçim ve sürüm denetimi → atamanın yeniden üretilmesi → M denetimi (Karar 3, madde 2).
    Biri tutmazsa analiz durur ve nedenini yazar.
-   - Gruplar, satır sırasıyla değil kimlik sütunuyla karşılaştırılır.
+   - Özgün sıra `Satır no` ile kurulur; kimlik sütunu eşleştirmede kullanılmaz (bölüm 5.4, 19 Aralık 2026).
    - Satır eksik ya da fazlaysa ileti şunu söyler: "Ayrılan kişinin satırını silmeyin, sonuç hücresini boş
      bırakın."
-   - Bütün eski biçim sürümleri desteklenir, v0.3.0 dahil. Altın test: v0.3.0 ile üretilmiş bir dosyanın analizi.
+   - Dışarıya verilmiş bütün sürümlerin dosyaları desteklenir: v0.2.0, v0.3.0 ve sonrası. v0.2.0'dan eski bir
+     sürümle üretilmiş dosya, açık bir "desteklenmiyor" iletisiyle durur (bölüm 5.4). Altın test: v0.3.0 ile
+     üretilmiş bir dosyanın analizi.
 4. **Ön çekim** ayrı bir akışla yapılır. Kabul edilen atamaları B'ye sayılmaz.
 5. **Sonuç türü:** sayı sütunu ve 0/1 sütunu.
    - İki değerli sonuç **yalnızca 0/1**'dir; 1, olayın gerçekleştiğini gösterir (proje sahibi, 19 Aralık 2026).
@@ -353,7 +355,8 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
    - Sayfa yapısı önerisi aşağıdadır (4.2).
 8. **Eksik sayılan tek şey boş hücredir.**
    - Sonuç sütununda sayı olmayan her değer (yok, NA, -, metin olarak yazılmış sayı) analizi durdurur.
-   - Sorunlu hücreler kimlik ve değerle listelenir: en fazla 20 hücre, kalanların yalnızca sayısı.
+   - Sorunlu hücreler kimlik ve değerle listelenir: en fazla 20 hücre, kalanların yalnızca sayısı. Kimlik sütunu
+     yoksa kimlik yerine `Satır no` yazılır. Bu yalnızca listeleme içindir; eşleştirme `Satır no` ile yapılır (5.4).
 9. **Atanmayan kişide sonuç değeri** (proje sahibi, 19 Aralık 2026).
    - Analiz durmaz ve bu değerler kullanılmaz.
    - Ekranda ve Özet'te şu cümle yazar (yer tutucu): "Atanmayan N kişinin sonuç değeri var; analize katılmadı. Bu
@@ -470,11 +473,11 @@ Gösterim: b = 1…B referans atamaları. τ̂ gözlenen istatistiktir.
    - p(τ₀), p(0) ve aralığın sınırları yalnızca bu işlevden türetilir. Sınırlar g_b(τ₀) = ±ε eşitliklerinin
      kökleridir: τ₀ = (−(D_b(Y) − τ̂) ∓ ε)/(1 − c_b), yalnızca c_b < 1 olan atamalar için. Bu kökler sıralanarak
      bulunur.
-   - **Tolerans önerisi (onaya bağlı):** ε = 10⁻⁹ · max(1, maxᵢ |Yᵢ|). Burada maksimum, analize giren kişiler
+   - **Tolerans (KARAR VERİLDİ, 19 Aralık 2026):** ε = 10⁻⁹ · max(1, maxᵢ |Yᵢ|). Maksimum, analize giren kişiler
      üzerinden alınır.
-     - Bu değer, toplama sırasından doğan kayan nokta hatasının (yaklaşık n · 10⁻¹⁶ · ölçek) çok üstündedir.
-     - Tam sayı ya da 0/1 puanlı sonuçlarda iki farklı D değeri arasındaki gerçek farkın da çok altındadır.
-       Bu fark en az 1/(n_T,s · n_C,s) · w_s mertebesindedir; 10.000 kişide bile 10⁻⁸'in üstündedir.
+     - Gerekçe: ε, toplama sırasından doğan kayan nokta hatasının (yaklaşık n · 10⁻¹⁶ · ölçek) çok üstündedir.
+     - Tabakalı tasarımda iki gerçek fark 10⁻⁹'dan daha yakın olabilir. O durumda iki değer bağ sayılır; hata
+       yalnızca temkinli yöndedir (*p* biraz büyür) ve ihmal edilebilir.
    - **Testler:**
      - 0/1 ve tam sayı puanlı sonuçlarda bilinen bağlar sayıma girer.
      - Kesin yöntem sık bir ızgara taramasıyla aynı sonucu verir.
@@ -491,7 +494,10 @@ Gösterim: b = 1…B referans atamaları. τ̂ gözlenen istatistiktir.
      p₋ → (1 + A)/(B + 1) olur; τ₀ → −∞ iken durum simetriktir.
    - Sonuç: aralık, 2(1 + A)/(B + 1) ≤ α ise iki yanda da sınırlıdır. Değilse bütün gerçek sayılardır ve test
      hiçbir zaman "anlamlı" demez. Tek yanı sınırsız bir aralık oluşmaz.
-   - Karar 4.6'daki rapor bu koşulla verilir.
+   - Karar 4.6'daki rapor bu koşulla verilir (onaylandı, 19 Aralık 2026).
+   - "Bütün gerçek sayılar" durumunun yer tutucu metni bunun neden olduğunu da açıklar: küçük deneylerde kabul
+     edilebilir farklı atama sayısı azdır. Bu yüzden hiçbir sonuç, tesadüfen ortaya çıkabilecek sonuçlardan yeterince
+     ayrışamaz.
 
 ### 5.2 Ayrılma testi (Ö4)
 
@@ -509,10 +515,16 @@ Gösterim: b = 1…B referans atamaları. τ̂ gözlenen istatistiktir.
 
 ### 5.4 Eşleştirme ve yeniden üretim (Ö6)
 
-**Karar:**
-- Kimlik sütunu varsa eşleştirme kimlikle yapılır. Kimlik sütunu v0.3.1'de `kimlik_sutunu`, v0.3.0'da "id"
-  rolüdür.
-- Kimlik sütunu yoksa satırlar özgün sırada olmalıdır. Bütün özgün sütunlar satır satır karşılaştırılır.
+**Karar** (proje sahibi, 19 Aralık 2026; ilk kararın yerini alır):
+- Bütün dosyalarda özgün sıra `Satır no` ile kurulur. Kimlik sütunu eşleştirmede kullanılmaz.
+- `Satır no`, 1..N'in her sayısını bir kez içermelidir. İçermiyorsa analiz durur ve nedenini yazar. Burada N,
+  Atama sayfasındaki kişi satırlarının sayısıdır.
+- Sıralamadan sonra bütün özgün sütunlar ve grup sütunu hücre hücre karşılaştırılır. Fark varsa analiz durur.
+- **Desteklenen sürümler.** Denetim (19 Aralık 2026):
+  - GitHub'da yayımlanan sürümler yalnızca v0.2.0 (13 Aralık 2026) ve v0.3.0'dır (16 Aralık 2026).
+  - v0.1.0 yalnızca bir etikettir (Faz 1, Rust çekirdeği); Release'i yoktur, dışarıya verilmedi.
+  - Bu yüzden v0.2.0'dan eski bir araç sürümüyle üretilmiş dosya açık bir "desteklenmiyor" iletisiyle durur. 4.1
+    madde 3 buna göre düzeltildi.
 
 **Denetim sonucu** (proje sahibinin sorusu; çekirdek kodundan, 19 Aralık 2026):
 - **Yeniden üretim satır sırasına bağlıdır.** Her tabakanın üyeleri satır sırasıyla dizilir ve Fisher–Yates
@@ -522,8 +534,7 @@ Gösterim: b = 1…B referans atamaları. τ̂ gözlenen istatistiktir.
   satır numarası (`io/sonuc.rs`, `SUTUN_SATIR_NO`). Bu sütun v0.2.0, v0.3.0 ve v0.3.1 dosyalarında bulunur.
   Kimlikle ya da başka bir sütunla sıralanmış bir dosyada özgün sıra, `Satır no`'ya göre sıralanarak geri
   kurulabilir. Kullanıcı bu sütunu silmediyse ya da değiştirmediyse bu yol hep açıktır.
-- Bu bulgu karar değildir. Kimlik sütunu olmayan dosyada "özgün sırada olmalı" kuralı yerine `Satır no` ile
-  sıralama kullanılabilir. **Karar bekliyor.**
+- Bu bulgu üzerine yukarıdaki karar verildi.
 
 ### 5.5 Analiz akışı ve dosya denetimi (Ö7)
 
@@ -545,12 +556,12 @@ Gösterim: b = 1…B referans atamaları. τ̂ gözlenen istatistiktir.
 
 ### 5.6 Ön çekim (Ö8)
 
-- Ön çekim şu üç koşuldan biri gerçekleşince durur:
+- Ön çekim şu üç koşuldan hangisi önce gelirse onunla durur (KARAR VERİLDİ, 19 Aralık 2026):
   - 100 kabul edilmiş atamaya ulaşmak;
-  - **öneri:** 100.000 denemeye ulaşmak;
-  - **öneri:** 60 saniye geçmesi.
+  - 100.000 denemeye ulaşmak;
+  - 60 saniye geçmesi.
 
-  Sayılar onaya bağlıdır. 100.000 deneme, 1.000 kişide yaklaşık 4,4 saniye sürer ve pₐ = 0,001'de beklenen
+  100.000 deneme, 1.000 kişide yaklaşık 4,4 saniye sürer ve pₐ = 0,001'de beklenen
   100 kabulü karşılar. 60 saniyelik sınır büyük dosyalar içindir; ön çekim yalnızca süre tahminini etkiler,
   sonucu etkilemez.
 - Hiç kabul edilmiş atama çıkmazsa analiz durur ve nedenini yazar.
@@ -599,8 +610,13 @@ SE = 2 · √(p̃(1 − p̃)/B), p̃ = min(p₊(0), p₋(0)). Karar 5.3'teki "|p
 - **K11:** Karar 3.1'deki V tanımı düzeltildi.
 - **K12:**
   - Biçim düzeltmeleri yapıldı.
-  - **Histogram (öneri, onaya bağlı):** tanımlı atamaların D_b(Y) değerleri, yani τ₀ = 0'daki istatistik,
-    gözlenen τ̂'yı da içeren aralıkta 40 eşit genişlikli sınıfla çizilir. Her zaman uç atamaların sayısı ayrıca
-    yazılır.
-  - **Blok büyüklüğü (öneri):** 500. 10.000'i tam böler, bu yüzden son blok eksik kalmaz. Ön çekim bir bloğun
-    ortasında durabilir; durma kuralı belirlenimcidir.
+  - **Histogram (KARAR VERİLDİ, 19 Aralık 2026).**
+    - 40 eşit genişlikli sınıf.
+    - Çizilen: τ₀ = 0'da referans atamaların istatistikleri, D_b(Y). Gözlenen değer τ̂ işaretlenir.
+    - Sınıflar, bu değerlerin ve gözlenen değerin en küçüğünden en büyüğüne uzanır.
+    - Tanımsız atamaların sayısı ayrıca yazılır.
+  - **Blok büyüklüğü (KARAR VERİLDİ, 19 Aralık 2026):** 100 atama, yani 100 blok.
+    - Gerekçe (proje sahibi): reddetmeli örneklemede blok süreleri değişkendir. 500'lük blokla 8 çekirdekte son
+      turda işçilerin yarısı boşta kalır.
+    - 10.000'i tam böler, bu yüzden son blok eksik kalmaz.
+    - Ön çekim bir bloğun ortasında durabilir; durma kuralı belirlenimcidir.

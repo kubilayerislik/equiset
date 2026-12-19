@@ -62,6 +62,8 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
 - Komutlar `set -o pipefail` ile çalışır ve çıkış kodu açıkça yazdırılır.
 - Dosyalar düzenleme aracıyla değiştirilir; `sed` ve Python ile dosya yeniden yazılmaz.
 - Uygulayıcı alt ajan başlatmaz. Yerelde Firefox koşturulmaz.
+- **İstenmemiş kural yok** (proje sahibi, 19 Aralık 2026): görevde istenmemiş bir kural ya da davranış
+  uygulanmadan önce durulur ve proje sahibine sorulur; önce yapılıp sonra bildirilmez.
 - Uygulayıcı her commit'ten sonra `v031` dalını push eder (proje sahibi, 17 Aralık 2026): iş bilgisayardan
   bağımsız korunur, CI her parçayı erkenden çalıştırır. Yalnızca `origin v031`; `--force`, main, etiket ve Release
   kapsam dışıdır. Görev 11'in onay kapısı değişmez: altın dosya farkı onaydan önce commit ya da push edilmez.
@@ -676,8 +678,26 @@ Proje sahibinin düzeltme listesi (17 Aralık 2026):
     birlikte (Görev 18 ve 20).
 - **Pilottan sonraya kalanlar:** APA kutusunun metni, Karar sütununun dili, Ort./SS ya da *M*/*SD* seçimi ve
   kılavuz PDF'inin yeniden üretilmesi (tek sefer).
+- **Pilottan bağımsız kısım yapıldı:** commit'ler `56bdc51..91a7382`, gözden geçirme onaylı.
+- **Gözden geçirme sonrası kararlar (proje sahibi, 19 Aralık 2026; karar verildi):**
+  - [ ] **4.1 düzeltmesi (şimdi).** `docs/kullanim-kilavuzu.md` 4.1'deki "kapalı bilgi APA tablosuna girmez"
+    cümlesi v0.3.1 davranışını anlatır: kapalı bilgi dengelenmez, ama "APA tablosunda göster" açıksa tabloda yer
+    alır. 4.4 ve 6.5 ile tutarlı olur.
+  - [ ] **Dosya adı cümlesinin kesin metni (şimdi):** "APA tablosu için 0,05 dışında bir anlamlılık düzeyi
+    seçtiyseniz dosya adının sonuna bu düzey de eklenir; örneğin 0,01 için -alfa-0.01." (Yukarıdaki önerilen
+    metnin yerine geçer.)
+  - [ ] **Başlık satırı bağlaçla bitmez (şimdi, kural genişler).** Bölüm başlığında satır sonunda kalamayacak
+    sözcükler: "ve", "ile", "veya" ve "ya da"nın "ya"sı. Test her biri için. **v0.4.0 notu:** İngilizce
+    kılavuzda karşılıkları "and", "or", "with".
+  - **"Son iki paragraf aynı sayfada" kuralı kalır.**
+  - **4. bölümün kısa son sayfası şimdi düzeltilmez;** pilot sonrası metinler bölümü yeniden akıtacak.
+  - **İstenmemiş kural yasağı:** bundan sonra istenmemiş bir kural ya da davranış uygulanmadan önce proje
+    sahibine sorulur (Global Constraints'e de yazıldı).
 - [ ] **Sonra:** kılavuz v0.3.1 dosyasından yeniden üretilir; bütün sayfalar denetlenir (bölüm içinde üçte birden
-  büyük boşluk yok, başlık + giriş + görsel aynı sayfada), iki derlemenin SHA-256'sı aynı.
+  büyük boşluk yok, başlık + giriş + görsel aynı sayfada), iki derlemenin SHA-256'sı aynı. Son derlemenin kontrol
+  listesine ek (proje sahibi, 19 Aralık 2026): **hiçbir bölüm kısa bir son sayfayla bitmez;** gerekirse önce metin
+  kısaltılır, yazı boyutu ve boşluklar küçültülmez. Son derleme raporu "son iki paragraf aynı sayfada" kuralının
+  kısa bir son sayfaya yol açıp açmadığını da söyler.
 
 ### Task 15: Excel dosya adında α (spec §6.1; Görev 12'den hemen sonra, Görev 11'den önce)
 

@@ -100,7 +100,7 @@ Hangi bilgileri açmalısınız? Sonucu etkileyebileceğini düşündüğünüz,
 **Kapalı bir bilgiye ne olur?**
 
 - Gruplar oluşturulurken kullanılmaz.
-- Sonuç ekranındaki bilgi listesine, denge grafiğine ve APA tablosuna girmez. Excel dosyasındaki Denge raporu ve APA sayfalarında da yer almaz.
+- Sonuç ekranındaki bilgi listesine ve denge grafiğine girmez; Excel dosyasındaki Denge raporu sayfasında da yer almaz. Satırındaki "APA tablosunda göster" kutusu açıksa APA tablosunda ve Excel'in APA sayfalarında yer alır; adının yanındaki dipnot, dengelemede kullanılmadığını söyler.
 - Bilgisi eksik kişileri gruplara almama seçeneğini seçtiyseniz (bkz. 5.1<!-- çapa: eksik-kisiler -->), kapalı bir bilgideki boş hücre kişiyi dışarıda bırakmaz. Yalnızca açık bilgilerdeki boş hücreler sayılır.
 - Excel dosyasının Atama sayfasında olduğu gibi durur. Sütun silinmez, değerleri değişmez.
 

@@ -64,9 +64,9 @@ Kişi sayısını kendi listenizle karşılaştırın. Tutmuyorsa sayfa ya da ba
 
 - Dosyada birden çok sayfa varsa sayfa adının yanında bir [[değiştir]] bağlantısı çıkar; doğru sayfayı seçin.
 - <!-- çapa: baslik-satiri -->
-  ③ Başlıklar ilk satırda değilse, [[Başlık satırı: 1 · değiştir]] satırındaki [[değiştir]] ile başlıkların bulunduğu satırın numarasını yazın.
+  ② Başlıklar ilk satırda değilse, [[Başlık satırı: 1 · değiştir]] satırındaki [[değiştir]] ile başlıkların bulunduğu satırın numarasını yazın.
 
-② [[Başka dosya]] ile başka bir dosya seçebilirsiniz. ④ Her şey doğruysa [[Devam]] düğmesine basın.
+③ [[Başka dosya]] ile başka bir dosya seçebilirsiniz. ④ Her şey doğruysa [[Devam]] düğmesine basın.
 
 ## 4. Adım 2 · Bilgiler
 
@@ -318,11 +318,11 @@ Ne yapmalısınız?
 ① Grafiğin başlığı Sonuç kartındaki hükümle aynı şeyi söyler: {{3 bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.}} Altındaki cümle grafiğin nasıl okunacağını özetler: {{Nokta ortadaki çizgiye ne kadar yakınsa iki grup o bilgide o kadar benzer. Gölgeli alan: ihmal edilebilir fark.}}
 
 - <!-- çapa: grafik-satirlari -->
-  Her satır bir bilgi ya da bir seçenektir. ③ İl gibi seçenekli bilgilerde her seçenek ayrı satırdadır (İstanbul, İzmir, …).
-- ② Ortadaki gölgeli şerit ihmal edilebilir fark alanıdır ([[ihmal edilebilir fark (±0,1)]]). Şeridin içindeki mavi noktalar: iki grup o satırda çok yakın.
+  Her satır bir bilgi ya da bir seçenektir. ② İl gibi seçenekli bilgilerde her seçenek ayrı satırdadır (İstanbul, İzmir, …).
+- ③ Ortadaki gölgeli şerit ihmal edilebilir fark alanıdır ([[ihmal edilebilir fark (±0,1)]]). Şeridin içindeki mavi noktalar: iki grup o satırda çok yakın.
 - Şeridin dışındaki turuncu ▲ üçgenler: küçük fark var.
-- ⑤ Yön: sol yarı [[Deney grubunda daha fazla]], sağ yarı [[Kontrol grubunda daha fazla]] anlamına gelir. Örneğin Bursa'nın üçgeni soldadır: Bursa'dan gelen kişiler Deney grubunda daha fazla.
-- ④ Sağdaki sütunlar sayıları verir: [[Fark]] (standartlaştırılmış fark), sonra iki grubun değerleri. Sayı bilgilerinde ortalama, seçeneklerde yüzde yazar.
+- ④ Yön: sol yarı [[Deney grubunda daha fazla]], sağ yarı [[Kontrol grubunda daha fazla]] anlamına gelir. Örneğin Bursa'nın üçgeni soldadır: Bursa'dan gelen kişiler Deney grubunda daha fazla.
+- ⑤ Sağdaki sütunlar sayıları verir: [[Fark]] (standartlaştırılmış fark), sonra iki grubun değerleri. Sayı bilgilerinde ortalama, seçeneklerde yüzde yazar.
 - Yaş · eksik satırı, yaşı boş olan kişilerin oranını karşılaştırır.
 - Eşit dağıtılan bilgiler en altta ayrı bir başlık altında görünür ([[BİREBİR EŞİT DAĞITILAN BİLGİLER]]).
 

@@ -1,0 +1,106 @@
+// Kılavuz görsellerindeki numaralı işaretlerin tek listesi: görsel üreticisi (gorseller.gorsel.ts) her görselin
+// işaretlerini buradan alır; kılavuz denetimi (kilavuz.test.ts) metindeki işaret sırasını buna göre denetler.
+// Tarayıcı gerektirmez.
+import type { Isaret } from './isaret.ts';
+
+/** turVaryanti()'nin eklediği sütun (varyantlar.ts). */
+export const TUR_BASLIGI = 'Ön test';
+
+export const tid = (ad: string): string => `[data-testid="${ad}"]`;
+export const satirSecici = (baslik: string): string => `[data-testid="bilgi-satiri"][data-baslik="${baslik}"]`;
+
+const turuDegistir = `${satirSecici(TUR_BASLIGI)} button:has-text("türü değiştir")`;
+
+/**
+ * Görselin adı (`<ad>.png`) → işaretleri. Kural (proje sahibi, 17 Aralık 2026): her görselin işaretleri metinde
+ * ilk geçtikleri sırayla artar (①, ②, ③…); numara değişirse görselde ve metinde birlikte değişir.
+ */
+export const GORSEL_ISARETLERI: Readonly<Record<string, readonly Isaret[]>> = {
+  'dosya-ekrani': [
+    { secici: tid('birakma-alani'), numara: 1, yer: 'sol' },
+    { secici: tid('ornek-karti'), numara: 2, yer: 'sol' },
+    { secici: 'role=button[name="Önceki bir çalışmanın ayarlarını kullan"]', numara: 3, yer: 'sol' },
+    { secici: tid('devam-nedeni'), numara: 4, yer: 'sol' },
+  ],
+  'dosya-ornek-karti': [
+    { secici: `${tid('ornek-karti')} table`, numara: 1, yer: 'sol' },
+    { secici: `${tid('ornek-karti')} ul`, numara: 2, yer: 'sol' },
+    { secici: 'role=button[name="Örnek dosyayı indir"]', numara: 3, yer: 'sol' },
+  ],
+  'dosya-yuklendi': [
+    { secici: tid('dosya-karti'), numara: 1, yer: 'sol' },
+    { secici: 'role=button[name="Başlık satırı değiştir"]', numara: 2, yer: 'sag' },
+    { secici: 'role=button[name="Başka dosya"]', numara: 3, yer: 'sol' },
+    { secici: tid('devam'), numara: 4, yer: 'sol' },
+  ],
+  'bilgiler-liste': [
+    { secici: tid('kimlik-satiri'), numara: 1, yer: 'sol' },
+    { secici: `${satirSecici('Yaş')} [role="switch"]`, numara: 2, yer: 'sol' },
+    { secici: `${satirSecici('Yaş')} button:has-text("türü değiştir")`, numara: 3, yer: 'sag' },
+    { secici: `${satirSecici('Cinsiyet')} label`, numara: 4, yer: 'sol' },
+    { secici: tid('tumu-durumu'), numara: 5, yer: 'sol' },
+  ],
+  'bilgiler-esit-dagit': [{ secici: `${satirSecici('Cinsiyet')} label`, numara: 1, yer: 'sol' }],
+  'gruplar-ekrani': [
+    { secici: 'role=textbox[name="Birinci grubun adı"]', numara: 1, yer: 'sol' },
+    { secici: 'role=spinbutton[name="Birinci grubun kişi sayısı"]', numara: 2, yer: 'sol' },
+    { secici: 'role=button[name="Eşit böl"]', numara: 3, yer: 'sol' },
+    { secici: 'summary:has-text("Gelişmiş")', numara: 4, yer: 'sol' },
+    { secici: tid('devam'), numara: 5, yer: 'sol' },
+  ],
+  'gruplar-gelismis': [
+    { secici: tid('hassasiyet-basligi'), numara: 1, yer: 'sol' },
+    { secici: 'role=group[name="Bilgisi eksik kişiler"]', numara: 2, yer: 'sol' },
+    { secici: 'role=textbox[name="Başlangıç sayısı"]', numara: 3, yer: 'sol' },
+  ],
+  'sonuc-karti': [
+    { secici: 'h1', numara: 1, yer: 'sol' },
+    { secici: tid('grup-sayilari'), numara: 2, yer: 'sol' },
+    { secici: 'role=button[name="Excel\'i indir"]', numara: 3, yer: 'sol' },
+    { secici: 'role=button[name="Bu ayarları sonraki çalışma için kaydet"]', numara: 4, yer: 'sol' },
+    { secici: `${tid('durum-satiri')} >> nth=0`, numara: 5, yer: 'sol' },
+    { secici: 'summary:has-text("Ayrıntılı denge raporu")', numara: 6, yer: 'sol' },
+  ],
+  'sonuc-grafik': [
+    { secici: tid('grafik-basligi'), numara: 1, yer: 'sol' },
+    { secici: `${tid('love-satiri')} >> nth=0`, numara: 2, yer: 'sol' },
+    // Etiket tam genişlikte bir kutu (metin ortada); işaret gölgeli şeridin kendisine konur.
+    { secici: tid('love-serit'), numara: 3, yer: 'sol' },
+    { secici: tid('love-yon-sol'), numara: 4, yer: 'sol' },
+    { secici: `${tid('love-sutun-basligi')}:has-text("Fark")`, numara: 5, yer: 'sag' },
+  ],
+  'sonuc-apa': [
+    { secici: '#apa-tablosu [role="group"]', numara: 1, yer: 'sol' },
+    { secici: '#apa-tablosu button:has-text("Tabloyu kopyala")', numara: 2, yer: 'sag' },
+    { secici: tid('apa-tablo'), numara: 3, yer: 'sol' },
+  ],
+  'sonuc-teknik-ozet': [{ secici: `${tid('teknik-ozet')} .font-mono`, numara: 1, yer: 'sag' }],
+  'sablon-bandi': [
+    { secici: tid('sablon-bandi'), numara: 1, yer: 'sol' },
+    { secici: `${satirSecici(TUR_BASLIGI)} ${tid('rozet')}`, numara: 2, yer: 'sag' },
+    { secici: `role=button[name="Onayla: ${TUR_BASLIGI}"]`, numara: 3, yer: 'sol' },
+  ],
+  'varyant-kimlik': [
+    { secici: tid('kimlik-sorusu'), numara: 1, yer: 'sol' },
+    { secici: `${tid('kimlik-sorusu')} button:has-text("Öğrenci No")`, numara: 2, yer: 'sag' },
+  ],
+  'varyant-tur-once': [{ secici: turuDegistir, numara: 1, yer: 'sag' }],
+  'varyant-tur-sonra': [{ secici: turuDegistir, numara: 1, yer: 'sag' }],
+  'varyant-ondalik': [{ secici: tid('ayirici-sorusu'), numara: 1, yer: 'sol' }],
+  'varyant-diger': [
+    { secici: tid('diger-onerisi'), numara: 1, yer: 'sol' },
+    { secici: `${tid('diger-onerisi')} button`, numara: 2, yer: 'sag' },
+  ],
+  'varyant-sabit': [
+    { secici: tid('sabit-aciklama'), numara: 1, yer: 'ust' },
+    { secici: `${satirSecici('Şube')} [role="switch"]`, numara: 2, yer: 'ust' },
+    { secici: `${satirSecici('Şube')} ${tid('sutun-uyarisi')}`, numara: 3, yer: 'sol' },
+  ],
+};
+
+/** Görselin işaretleri; listede olmayan görsel hatadır (üretici sessizce işaretsiz görüntü almasın). */
+export function gorselIsaretleri(ad: string): Isaret[] {
+  const liste = GORSEL_ISARETLERI[ad];
+  if (liste === undefined) throw new Error(`${ad}: GORSEL_ISARETLERI'nde yok (web/kilavuz/gorsel-isaretleri.ts)`);
+  return [...liste];
+}

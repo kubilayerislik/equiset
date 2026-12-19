@@ -10,6 +10,7 @@ import {
   kilavuzBasligiOku,
   type Metinler,
 } from './denetim.ts';
+import { GORSEL_ISARETLERI, gorselIsaretleri } from './gorsel-isaretleri.ts';
 import { DEPO_KOKU, YAYIMLANAN_SHA256 } from './html.ts';
 
 const DOCS = path.join(DEPO_KOKU, 'docs');
@@ -114,6 +115,74 @@ test('türü değiştir iki yönüyle anlatılır', () => {
     '"türü değiştir" bölümünde onaylı tür önerisi kuralı yok',
   );
   assert.doesNotMatch(md(), /türü nasıl tahmin ettiği/);
+});
+
+/**
+ * Görselin açıklaması: görselden hemen önceki paragraf (girişi; ör. 4.2'de varyant-tur-sonra'nın işareti
+ * "…① [[türü değiştir]] bağlantısına basınca tür [[Sayı]] olur:" cümlesindedir) ve görselden sonraki metin,
+ * sonraki görsele ya da başlığa kadar. Kod içindeki işaretler sayılmaz.
+ */
+function gorselAciklamalari(metin: string): { ad: string; aciklama: string }[] {
+  const satirlar = metin.split('\n');
+  const gorselMi = (s: string): boolean => /^!\[[^\]]*\]\([^)]+\)\s*$/.test(s.trim());
+  const sonuc: { ad: string; aciklama: string }[] = [];
+  satirlar.forEach((s, i) => {
+    if (!gorselMi(s)) return;
+    const yol = /\]\(([^)\s]+)/.exec(s)?.[1] ?? '';
+    // Giriş: görselden önceki boş satırla ayrılmış blok (çapa yorumları hariç), paragrafsa.
+    let k = i - 1;
+    while (k >= 0 && (satirlar[k] ?? '').trim() === '') k--;
+    const giris: string[] = [];
+    for (; k >= 0 && (satirlar[k] ?? '').trim() !== ''; k--) giris.unshift(satirlar[k] as string);
+    const paragraf = giris.filter((g) => !/^<!--.*-->$/.test(g.trim()));
+    const girisMetni = paragraf.length > 0 && !/^(#|!\[|>|- |\d+\.|\|)/.test(paragraf[0]?.trim() ?? '') ? paragraf.join('\n') : '';
+    const sonra: string[] = [];
+    for (let j = i + 1; j < satirlar.length; j++) {
+      const t = satirlar[j] as string;
+      if (gorselMi(t) || /^#{2,3} /.test(t)) break;
+      sonra.push(t);
+    }
+    const aciklama = `${girisMetni}\n${sonra.join('\n')}`.replace(/`[^`]*`/g, '');
+    sonuc.push({ ad: path.basename(decodeURI(yol), '.png'), aciklama });
+  });
+  return sonuc;
+}
+
+/** Açıklamada ilk geçiş sırasıyla işaret numaraları (①–⑳ → 1–20). */
+const ilkGecisSirasi = (aciklama: string): number[] =>
+  [...new Set([...aciklama.matchAll(/[①-⑳]/g)].map((m) => m[0].charCodeAt(0) - 0x2460 + 1))];
+
+/** Görselin işaret sırası hatası; uygunsa `undefined`. `uretici`: görseldeki işaret numaraları. */
+function isaretSirasiHatasi(ad: string, uretici: number[], aciklama: string): string | undefined {
+  const sira = ilkGecisSirasi(aciklama);
+  const beklenen = [...uretici].sort((a, b) => a - b);
+  const kume = beklenen.join(',');
+  if (kume !== beklenen.map((_, i) => i + 1).join(',')) return `${ad}: görseldeki işaretler 1'den ardışık değil (${kume})`;
+  const eksik = beklenen.filter((n) => !sira.includes(n));
+  const fazla = sira.filter((n) => !beklenen.includes(n));
+  if (eksik.length > 0 || fazla.length > 0) {
+    return `${ad}: metinde eksik işaret [${eksik.join(',')}], görselde olmayan işaret [${fazla.join(',')}]`;
+  }
+  if (sira.join(',') !== kume) return `${ad}: işaretler metinde ilk geçiş sırasıyla artmıyor (${sira.join(',')})`;
+  return undefined;
+}
+
+test('isaret_sirasi_kurali: eksik, fazla ve sırasız işaret görselin adıyla hata verir; girişteki işaret sayılır', () => {
+  assert.equal(isaretSirasiHatasi('a', [1, 2, 3], 'x ① y ② ③ ① tekrar.'), undefined);
+  assert.match(isaretSirasiHatasi('a', [1, 2, 3], '① ③ ②') ?? '', /^a: .*sırasıyla artmıyor \(1,3,2\)/);
+  assert.match(isaretSirasiHatasi('b', [1, 2], '①') ?? '', /^b: metinde eksik işaret \[2\]/);
+  assert.match(isaretSirasiHatasi('c', [1], '① ②') ?? '', /^c: .*görselde olmayan işaret \[2\]/);
+  const md = 'Giriş ① basınca:\n\n![a](g/x.png "X")\n\nSonra.\n\n### 1.1 B\n\n① başka bölüm.\n';
+  assert.deepEqual(gorselAciklamalari(md), [{ ad: 'x', aciklama: 'Giriş ① basınca:\n\nSonra.\n' }]);
+});
+
+test('isaret_sirasi: her görselin işaretleri metinde ilk geçtikleri sırayla artar (①, ②, ③…)', () => {
+  const aciklamalar = gorselAciklamalari(md());
+  assert.equal(aciklamalar.length, Object.keys(GORSEL_ISARETLERI).length, 'her görselin işaret listesi olmalı');
+  const hatalar = aciklamalar
+    .map(({ ad, aciklama }) => isaretSirasiHatasi(ad, gorselIsaretleri(ad).map((i) => i.numara), aciklama))
+    .filter((h): h is string => h !== undefined);
+  assert.deepEqual(hatalar, []);
 });
 
 test('ekran okuyucu etiketi kılavuzda geçmez', () => {

@@ -57,13 +57,14 @@ v0.3.1 → v0.4.0 (İngilizce) → v0.5.0 (analiz modu) → v1.0.0
 ### v0.5.0 — Analiz modu (deney sonrası randomizasyon testi)
 
 - **Kapsam:**
-  - Kaynaklar: `docs/kilavuz.md` §2.11 ve `docs/plan.md` "Deney sonrası analiz: randomizasyon testi".
+  - Kaynaklar: tasarım belgesi `docs/superpowers/specs/2026-12-18-v050-analiz-modu-design.md` (main'de);
+    ayrıca `docs/kilavuz.md` §2.11 ve `docs/plan.md` "Deney sonrası analiz: randomizasyon testi".
   - Kullanıcı sonuç dosyasına bir sonuç sütunu ekler ve dosyayı analiz modunda açar.
   - Araç atamayı yeniden üretir ve sürümü denetler. Aynı ölçütle (aynı tabakalar, aynı a) B kabul edilebilir
     atama üretir.
   - Etkiyi, *p* değerini, güven aralığını ve randomizasyon dağılımını gösterir.
   - İki dilde çalışır.
-  - Yöntem kararları tasarım belgesinde verilir (2026-12-18'de başlatıldı):
+  - Yöntem kararları tasarım belgesinde verildi (19 Aralık 2026):
     - ayrılan katılımcılar ve eksik sonuçlar;
     - test istatistiği;
     - atanmayan kişiler;
@@ -72,8 +73,10 @@ v0.3.1 → v0.4.0 (İngilizce) → v0.5.0 (analiz modu) → v1.0.0
 - **Kapı:**
   - *p* ve güven aralığı R'daki bağımsız bir uygulamayla doğrulanır (CI'daki R doğrulaması gibi).
   - Sabit etki altında güven aralığının kapsama oranı benzetimle ölçülür.
-  - Farklı sürümde açılan dosya için uyarı vardır.
-  - pₐ = 0,001'de varsayılan B ile süre ölçülür ve tasarımda belirlenen sınırın içindedir.
+  - Sürüm denetimi (tasarım belgesi 4.1, madde 3): v0.2.0 ve sonraki sürümlerin dosyaları açılır; daha eski bir
+    sürümle üretilmiş dosya "desteklenmiyor" iletisiyle durur.
+  - pₐ = 0,001'de B = 10.000 ile süre ölçülür ve Karar 5'teki süre tablosuyla karşılaştırılır; 10 dakikayı aşan
+    tahminde onay istenir.
   - Altın dosyalar ve üç tarayıcıda e2e yeşildir.
 
 ### v1.0.0 — Tamamlanmış sürüm
@@ -100,7 +103,7 @@ Faz 1'den kalan bu on yer şu aşamalarda doldurulur:
 
 | # | Yer | Ne yazılacak | Aşama |
 |---|---|---|---|
-| 1 | §6.4 Yeniden üretim için gereken sürüm | Eski atamayı yeniden üretmek için o sürümün HTML'i; arşivden doğru sürümü bulma. Analiz modunun farklı sürüm uyarısı v0.5.0'da eklenir | v0.3.1 (uyarı cümlesi v0.5.0) |
+| 1 | §6.4 Yeniden üretim için gereken sürüm | Atamanın kendisini yeniden çalıştırmak için o sürümün HTML'i; arşivden doğru sürümü bulma. Analiz modu eski dosyaları kendisi açar (v0.2.0 ve sonrası; tasarım belgesi 4.4, Ö7); bu cümle v0.5.0'da eklenir | v0.3.1 (analiz cümlesi v0.5.0) |
 | 2 | §6.5 SHA-256 ile doğrulama | `.sha256` özetiyle kopyayı doğrulama (Windows, macOS); girdi özetini Parametreler'le karşılaştırma | v0.3.1 |
 | 3 | §7 giriş ("Kullanım adımları") | Sihirbazın beş adımının özeti; ayrıntı için kullanım kılavuzu | v0.3.1 (Görev 18'den sonra) |
 | 4 | §7, adım 1 "Dosya" | Adımın davranışı ve kuralları | v0.3.1 |

@@ -358,7 +358,7 @@ Atamayla ilgili uyarılar varsa (örneğin eşit dağıtım yapılamadıysa) tek
 
 ## 7. Excel çıktısı
 
-[[Excel'i indir]] düğmesi `equiset-sonuc-<dosya adı>-<tarih>.xlsx` adında bir dosya indirir. Örnek dosyada adı `equiset-sonuc-equiset-ornek-2026-12-16.xlsx` olur. APA tablosu için 0,05 dışında bir anlamlılık düzeyi seçtiyseniz adın sonuna bu da eklenir, örneğin `-alfa-0.01`. Dosyada beş sayfa var:
+[[Excel'i indir]] düğmesi `equiset-sonuc-<dosya adı>-<tarih>.xlsx` adında bir dosya indirir. Örnek dosyada adı `equiset-sonuc-equiset-ornek-2026-12-16.xlsx` olur. APA tablosu için 0,05 dışında bir anlamlılık düzeyi seçtiyseniz dosya adının sonuna bu düzey de eklenir; örneğin 0,01 için `-alfa-0.01`. Dosyada beş sayfa var:
 
 | Sayfa | Ne için? |
 | --- | --- |

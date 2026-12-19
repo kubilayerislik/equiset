@@ -75,6 +75,16 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
     edilmez.
   - "CI yeşil" kararı bekleme komutunun çıkış koduna değil, koşu bittikten sonra
     `gh run view <id> --json status,conclusion` ile okunan sonuca dayanır: `completed` ve `success`.
+  - **İstisna (proje sahibi, 19 Aralık 2026; karar verildi):** yalnızca plan, spec ya da karar kaydı değiştiren
+    commit'ler, önceki commit'in CI'ı sürerken de push edilebilir. Koşullar:
+    - Push, koşmakta olan bir CI'ı iptal etmez. Denetim (19 Aralık 2026): `.github/workflows/ci.yml` ve
+      `dogrulama.yml`'de `concurrency` ayarı yok; GitHub bu durumda önceki koşuyu iptal etmez (`0e19db1`'in koşusu
+      `c6cf968` push'undan sonra da sürdü). Bir iş akışına `concurrency` / `cancel-in-progress` eklenirse (ör.
+      Görev 21) istisna o iş akışı için geçersiz olur ve yeniden onaya gelir.
+    - Önceki commit'in CI sonucu yine ayrıca okunur; kırmızıysa iş durur.
+    - Kod, test, altın dosya ya da kılavuz kaynağı (`docs/kullanim-kilavuzu.md`, `web/kilavuz/`) değiştiren
+      commit'ler için bekleme kuralı aynen geçerlidir.
+    - v031 main'e birleşirken bu istisna CLAUDE.md'ye de eklenir (aşağıda "Sonraki belge PR'ına kalanlar").
 - **Sürüm** Görev 1'den önce, ayrı bir commit'te `0.3.1-dev` yapıldı: üç crate, `web/package.json`,
   `lib.rs` sürüm testi. Derleme çıktısı `equiset-v0.3.1-dev.html` olur; Parametreler'in `arac_surumu`
   alanına `0.3.1-dev` yazılır. Yayımlanırken `0.3.1` olur. Kılavuz araçlarındaki `0.3.0`
@@ -907,6 +917,10 @@ main'de. Aşağıdaki CLAUDE.md maddesi bu yüzden kapandı. Kılavuz dizgisi ma
   v031'de, main birleştirildikten sonra, ya da v0.5.0 dalında) `docs/v100-yol-haritasi.md`'deki v0.5.0
   "Kaynaklar" maddesine şu cümle eklenir: "§2.11 v0.5.0'da güncellenene kadar çelişkide tasarım belgesi
   geçerlidir." Dosya v031'de henüz yok; v031 main'i içerdiğinde ya da v0.5.0 dalı açıldığında yapılır.
+- [ ] **CLAUDE.md'ye CI bekleme istisnası (proje sahibi, 19 Aralık 2026).** v031 main'e birleşirken eklenir:
+  yalnızca plan, spec ya da karar kaydı değiştiren commit'ler önceki commit'in CI'ı sürerken push edilebilir;
+  push koşan CI'ı iptal etmemeli (iş akışlarında `cancel-in-progress` yok); önceki CI sonucu yine okunur,
+  kırmızıysa iş durur; kod, test, altın dosya ve kılavuz kaynağı için bekleme kuralı aynen geçerli.
 
 - CLAUDE.md'ye iki kalıcı kural (proje sahibi, 17 Aralık 2026):
   - main'e birleştirme ya da push, etiket ve Release işlemleri için açık onay. İstek tek mesajda: ne yapılacak,

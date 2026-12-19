@@ -908,6 +908,45 @@ gelen kapalı bilgilerin *p* değerlerini değiştiriyor.
   yenilemede proje sahibinin onayıyla yenilenir. O zamana kadar değişen altınlar geçiş modunda bekler; geçiş
   APA sayfalarını yalnızca kapalı satırlar için atlayacak kadar dar tutulur.
 
+## Pilot sonrası (proje sahibi, 19 Aralık 2026; karar verildi)
+
+Pilot kapandı; kayıt `docs/pilot-kaydi.md`'de. Pilotlar v0.3.0 ile yapıldı, yeni hata bildirilmedi. v0.5.0
+(`v050` dalı) v0.3.1 yayımlandıktan sonra başlar.
+
+- [ ] **Görev 22: §10 metin tablosu (onay kapısı).** Tek bir tabloda, her madde için:
+  - yeri (ekran ya da dosya);
+  - v0.3.0 metni;
+  - bugünkü v0.3.1 metni;
+  - önerilen kesin metin.
+
+  Tablonun en üstünde pilottaki üç yer durur:
+  - a) 2. adımdaki anahtar;
+  - b) "Tür değiştir" düğmesi;
+  - c) "Her grubu birebir eşit dağıt".
+
+  Her biri için ekrandaki metnin, kılavuza bakmadan, ilgili soruyu yanıtlayıp yanıtlamadığı gösterilir:
+  - a) "Bu açık/kapalı olursa ne olur?"
+  - b) "Bu düğme neyi değiştirir?"
+  - c) "Bu kutu işaretlenirse ne olur?"
+
+  Yanıtlamıyorsa en çok bir iki cümlelik bir ekran içi açıklama önerilir. Kaynak kullanım kılavuzunun 4.1, 4.2 ve
+  4.3 metinleridir. Katılımcıların bildireceği yeni maddeler tabloya eklenir. **Onaydan önce hiçbir metin
+  uygulanmaz.**
+- [ ] **Görev 23: Denge grafiği seçenekleri (onay kapısı).**
+  - 2–3 seçenek önerilir; her biri için örnek dosyayla bir ekran görüntüsü hazırlanır.
+  - Önce v0.3.0 tasarım belgesindeki (`2026-12-14-v030-apa-denge-grafigi-design.md`) kararlar okunur; zaten
+    yapılanlar yeniden önerilmez.
+  - Her seçeneğin hangi metinleri değiştirdiği yazılır.
+  - Katılımcıların yanıtı gelince seçenekler buna göre daraltılır.
+  - Grafik değişikliği v0.3.1'e girer. Kılavuz görselleri yalnızca bir kez üretilir.
+- **Onaylardan sonra sıra:**
+  1. metinler ve grafik;
+  2. Görev 19;
+  3. altın dosyaların tek seferde yenilenmesi (onayla);
+  4. geçiş modunun kaldırılması;
+  5. kılavuzun yeniden üretilmesi (kısa son sayfa denetimi dahil);
+  6. son inceleme ve yayım (her adım onayla).
+
 ## Sürüm öncesi elle denetim
 
 - [ ] Windows: indirilmemiş bir sonuç varken Dosya adımındaki sayfa listesini açıp Enter ile başka bir sayfa seç;

@@ -189,6 +189,8 @@ Bir sütunda bazı sayılar nokta, bazıları virgül kullanıyorsa program soru
 
 Bu kopyaya herkeste aynı değeri olan bir Şube sütunu eklendi. ① Satırda {{Herkeste aynı değer var; dengelemeye katılamaz.}} yazar. ② Anahtar kapalı ve soluktur; açılamaz. ③ Altta bir bilgi kutusu çıkar: {{“Şube” sütununda herkeste aynı değer var; bu sütun dengelemeye bir şey katmaz.}} Bir şey yapmanız gerekmez.
 
+**Kimlik numarasına benzeyen sütun.** Bazı sütunlarda her kişinin değeri başkadır, ama bu sütunlar kişileri tanıtan sütun değildir: TC kimlik numarası, telefon numarası, uzun öğrenci numaraları ya da küçük bir listede ad soyad ve e-posta gibi. Program iki tür sütunu kimlik numarasına benzer sayar: bütün değerleri birbirinden farklı, ondalıksız ve en az 9 basamaklı sayı sütunlarını; her seçeneği yalnızca bir kişide geçen seçenek sütunlarını. Böyle bir sütun kapalı gelir, yani dengelenmez. Kapalı satırlarda bilginin APA tablosunda gösterilip gösterilmeyeceğini seçen bir kutu vardır; bu sütunda kutu işaretsiz gelir ve satırda nedeni yazar. İki nedeni var. Rastgele bir numarayı dengelemek gruplara anlamsız bir koşul ekler ve gerçek bilgilerin dengesini zayıflatır. Bu sütundaki her değer yalnızca bir kişide geçtiği için sütun tabloda gösterilirse kişiler tanınabilir; APA tablosu ise makalenize girer. Program yanıldıysa ikisini de değiştirebilirsiniz: anahtarı açarsanız bilgi dengelenir ve tabloya girer; anahtarı kapalı bırakıp kutuyu işaretlerseniz bilgi dengelenmez ama tabloda gösterilir. Önceki bir çalışmanın ayarlarını kullandığınızda her sütun o ayarlarda kaydedilen seçimle gelir.
+
 **Kişileri tanıtan sütun sorusu.** Önceki bir çalışmanın ayarlarını kullanırken (bkz. 8.2) yeni dosyada kişileri tanıtabilecek ikinci bir sütun varsa program hangisini kullanacağınızı sorar.
 
 ![Kişileri tanıtan sütun sorusu: Kimlik ve Öğrenci No düğmeleri](kullanim-kilavuzu/gorseller/varyant-kimlik.png "Adım 2: Kişileri tanıtan sütun sorusu")
@@ -338,7 +340,7 @@ Grafiğin altında, makalenize koyabileceğiniz APA 7 biçiminde bir tablo var.
 
 ② [[Tabloyu kopyala]]: tabloyu biçimiyle panoya alır. Word'e yapıştırınca eğik yazılar ve çizgiler korunur.
 
-③ Tablo: her bilgi için iki grubun değerleri, test, *p* ve SMD (standartlaştırılmış fark). Tablonun altındaki not, kısaltmaları ve testleri açıklar. Eşit dağıtılan bilgilerin yanında küçük bir "a" vardır; dipnotu bu bilgilerin grup büyüklükleriyle orantılı dağıtıldığını söyler.
+③ Tablo: her bilgi için iki grubun değerleri, test, *p* ve SMD (standartlaştırılmış fark). Tablonun altındaki not, kısaltmaları ve testleri açıklar. Eşit dağıtılan bilgiler ve dengelemede kullanılmayan bilgiler, adlarının yanındaki küçük bir harfle kendi dipnotlarına bağlanır; dipnot o harfin ne anlama geldiğini söyler. Harfler tablodaki sıraya göre verilir: tabloda ilk geçen dipnot "a", ikincisi "b" olur. Bu yüzden aynı harf her tabloda aynı anlama gelmeyebilir.
 
 Tablodaki *p* değerlerine göre "gruplar eşit" ya da "değil" diye karar vermeyin. Ekrandaki not bunu söyler: {{p-değerleri yalnızca betimleyicidir}}. Dengeyi SMD sütununa bakarak değerlendirin. Ayrıntı: [docs/kilavuz.md](kilavuz.md#27-standartlaştırılmış-ortalama-farkı-smd-ve-01-eşiği), [docs/kilavuz.md](kilavuz.md#28-p-değerinin-denge-raporundaki-ikincil-rolü) ve [docs/kilavuz.md](kilavuz.md#62-denge-raporu-sayfası).
 
@@ -356,7 +358,7 @@ Atamayla ilgili uyarılar varsa (örneğin eşit dağıtım yapılamadıysa) tek
 
 ## 7. Excel çıktısı
 
-[[Excel'i indir]] düğmesi `equiset-sonuc-<dosya adı>-<tarih>.xlsx` adında bir dosya indirir. Örnek dosyada adı `equiset-sonuc-equiset-ornek-2026-12-16.xlsx` olur. Dosyada beş sayfa var:
+[[Excel'i indir]] düğmesi `equiset-sonuc-<dosya adı>-<tarih>.xlsx` adında bir dosya indirir. Örnek dosyada adı `equiset-sonuc-equiset-ornek-2026-12-16.xlsx` olur. APA tablosu için 0,05 dışında bir anlamlılık düzeyi seçtiyseniz adın sonuna bu da eklenir, örneğin `-alfa-0.01`. Dosyada beş sayfa var:
 
 | Sayfa | Ne için? |
 | --- | --- |

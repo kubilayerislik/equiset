@@ -854,6 +854,40 @@ function konumlar(md: string, desen: string): { ad: string; sayfa: number; y: nu
   return olcum.map(([ad, sayfa, y]) => ({ ad, sayfa, y }));
 }
 
+test('listeden_sonra_paragraf_araligi: her tür listeden sonra gelen paragrafın üstünde paragraf aralığı var', () => {
+  const md = [
+    '## 1. Deneme', '',
+    'Ilkpar bir paragraf.', '', 'Ikincipar ikinci paragraf.', '',
+    '- ① İşaretli madde.', '- Sonmadde düz madde.', '',
+    'Sonrapara işaretli listeden sonra.', '',
+    '- Düz madde.', '- Sonmaddeb son madde.', '',
+    'Sonraparb düz listeden sonra.', '',
+    '1. Numaralı.', '2. Sonmaddec son.', '',
+    'Sonraparc numaralı listeden sonra.', '',
+  ].join('\n');
+  const typ = cevir(md);
+  const y = new Map((derle<[string, number][]>(typ,
+    '#show regex("(Ilkpar|Ikincipar|Sonmadde[bc]?|Sonrapar[abc])\\\\b"): it => [#it#metadata(it.text)<lp>]',
+    'query(<lp>).map(m => (m.value, m.location().position().y.pt()))') ?? []));
+  const aralik = (y.get('Ikincipar') as number) - (y.get('Ilkpar') as number);
+  for (const [liste, par] of [['Sonmadde', 'Sonrapara'], ['Sonmaddeb', 'Sonraparb'], ['Sonmaddec', 'Sonraparc']]) {
+    const fark = (y.get(par as string) as number) - (y.get(liste as string) as number);
+    assert.ok(Math.abs(fark - aralik) < 0.05, `${liste} → ${par}: ${fark.toFixed(2)} pt; paragraf aralığı ${aralik.toFixed(2)} pt`);
+  }
+  // İşaretli maddeler (#isaretli-madde, #madde) tek bir liste bloğunda; aralık bu bloğun altındadır.
+  assert.match(typ, /#isaretli-liste\[\n#isaretli-madde\(1\)\[İşaretli madde\.\]\n#madde\[Sonmadde düz madde\.\]\n\]/);
+});
+
+test('bolum_sonu_iki_paragraf: bölümün son iki düz paragrafı bolum-sonu bloğunda; başka bloklar sarılmaz', () => {
+  const typ = cevir([
+    '## 1. A', '', 'Bir.', '', 'Iki.', '', 'Uc.', '',
+    '## 2. B', '', 'Tek.', '', '- madde', '',
+    '## 3. C', '', 'Once.', '', '> [!NOTE]', '> Kutu.', '', 'Son.', '',
+  ].join('\n'));
+  assert.ok(typ.includes('Bir.\n\n#bolum-sonu[\nIki.\n\nUc.\n]\n'), typ);
+  assert.equal(typ.match(/#bolum-sonu\[/g)?.length, 1, typ);
+});
+
 test('on_cumle_yapiskan: "…:" ile biten paragraf ardından gelen liste ya da şekille aynı sayfada kalır', () => {
   // Çevirici: yalnızca iki noktayla biten ve ardından liste ya da şekil gelen paragraf.
   assert.ok(cevir('## 1. A\n\nŞunları söyler:\n\n- bir\n- iki\n').includes('#on-cumle[Şunları söyler:]'));
@@ -1086,7 +1120,8 @@ const bosluklar = (typ: string): SayfaBoslugu[] => {
 
 test('bosluk_sinifi: bölüm, kısım ve ekten önceki sayfa ile son sayfa "bölüm sonu"; diğer büyük boşluk hatadır', () => {
   const dolu = Array.from({ length: 30 }, () => 'Dolgu satırı.').join('\n\n');
-  const md = `# Baslik\n\nGiriş.\n\n## Hızlı başlangıç\n\nx\n\n## 1. Bir\n\n${dolu}\n\nSAYFAKES\n\nSon.\n\n## 2. İki\n\nx\n\n## 9. Ek\n\nKısa.\n\nSAYFAKES\n\n### Grup\n\nSon.\n`;
+  // 1. bölüm liste maddesiyle biter: son iki düz paragraf bolum-sonu bloğuna girer, SAYFAKES (sayfa sonu) bloğa girmesin.
+  const md = `# Baslik\n\nGiriş.\n\n## Hızlı başlangıç\n\nx\n\n## 1. Bir\n\n${dolu}\n\nSAYFAKES\n\n- Son.\n\n## 2. İki\n\nx\n\n## 9. Ek\n\nKısa.\n\nSAYFAKES\n\n### Grup\n\nSon.\n`;
   const b = bosluklar(cevir(md).replace(/^SAYFAKES\n/gm, '#pagebreak()\n'));
   // 1: giriş; 2: Kısım I açılışı; 3–4: 1. bölüm; 5: 2. bölüm; 6: Ekler açılışı; 7–8: Ek A.
   assert.deepEqual(b.map((x) => [x.sayfa, x.sinif, x.oran > 1 / 3]), [

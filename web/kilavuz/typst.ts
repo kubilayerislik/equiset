@@ -302,9 +302,19 @@ class Cevirici {
     const govde: string[] = [];
     let kisim: Kisim | null = null;
     let numaraliGoruldu = false;
+    // Bölüm sonu: bölümün son iki çıktısı düz paragrafsa birlikte `#bolum-sonu` bloğuna girer (kilavuz.typ).
+    const duzParagraflar = new Set<number>();
+    const bolumuKapat = (): void => {
+      const n = govde.length;
+      if (n >= 2 && duzParagraflar.has(n - 1) && duzParagraflar.has(n - 2)) {
+        govde.splice(n - 2, 2, `#bolum-sonu[\n${govde[n - 2]}\n${govde[n - 1]}]\n`);
+      }
+      duzParagraflar.clear();
+    };
 
     for (let i = 0; i < jetonlar.length; i++) {
       const j = jetonlar[i] as Token;
+      if (j.type === 'heading' && (j as Tokens.Heading).depth === 2) bolumuKapat();
       if (j.type === 'heading') {
         const h = j as Tokens.Heading;
         const metin = duzMetin(h.tokens).trim();
@@ -366,9 +376,14 @@ class Cevirici {
         continue;
       }
       const { cikti, atla } = this.blok(jetonlar, i);
-      if (cikti !== null) hedef.push(cikti);
+      if (cikti !== null) {
+        hedef.push(cikti);
+        const duz = j.type === 'paragraph' && atla === 0 && !cikti.startsWith('#sekil(') && !cikti.startsWith('#on-cumle[');
+        if (duz && hedef === govde && this.bolum?.sayi != null) duzParagraflar.add(govde.length - 1);
+      }
       i += atla;
     }
+    bolumuKapat();
     for (const ad of this.capalar.keys()) {
       if (!this.dizilenCapalar.has(ad)) {
         throw new Error(`bu öğeye çapa konamaz (paragraf, madde ya da uyarı kutusu olmalı): ${ad}`);
@@ -640,9 +655,11 @@ class Cevirici {
       return { n, icerik: this.maddeIcerigi(m.tokens) };
     });
     if (!l.ordered && maddeler.some((m) => m.n !== null)) {
-      return maddeler
+      // Maddeler tek bir liste bloğunda: ardından gelen paragrafın üstünde paragraf aralığı olur (isaretli-liste).
+      const ic = maddeler
         .map((m) => (m.n === null ? `#madde[${m.icerik}]\n` : `#isaretli-madde(${m.n})[${m.icerik}]\n`))
         .join('');
+      return `#isaretli-liste[\n${ic}]\n`;
     }
     const ogeler = maddeler.map((m) => `[${m.n === null ? m.icerik : `#isaret(${m.n}); ${m.icerik}`}]`).join(', ');
     if (l.ordered) {

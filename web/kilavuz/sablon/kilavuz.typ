@@ -96,6 +96,19 @@
 #let paragraf-araligi = 0.95em
 #let on-cumle(govde) = block(sticky: true, above: paragraf-araligi, below: paragraf-araligi, govde)
 
+// İşaretli maddelerin (ve aynı listedeki düz maddelerin) listesi. Maddelerin kendi aralığı 0,55em; listeden
+// sonra gelen paragrafın üstünde ise gövdedeki gibi paragraf aralığı olur (Typst'in #list'i gibi). Kural
+// bütün kılavuzdadır: düz ve numaralı listeler bunu zaten yapar.
+#let isaretli-liste(govde) = block(above: 0.55em, below: paragraf-araligi, govde)
+
+// Bölümün son iki düz paragrafı (typst.ts): bölümün son sayfasında son paragraf tek kalmasın, önceki paragraf da
+// ikiye bölünüp birkaç satırı bölüm sonu sayfasına düşmesin. İkisi birlikte metin alanının üçte birinden kısaysa
+// bölünmez bir blok olur (sayfa sonuna en çok o kadar boşluk bırakabilir); uzunsa olağan dizilir. Bağlam ister.
+#let bolum-sonu(govde) = context {
+  let boy = measure(block(width: sayfa-duzeni.metin-genisligi, govde)).height
+  if boy < sayfa-duzeni.metin-yuksekligi / 3 { block(breakable: false, govde) } else { govde }
+}
+
 // İşaretli maddelerle aynı listedeki düz madde: aynı hizada, dairenin yerinde madde noktası.
 #let madde(govde) = block(above: 0.55em, below: 0.55em,
   grid(columns: (1.35em, 1fr), column-gutter: 0.35em,

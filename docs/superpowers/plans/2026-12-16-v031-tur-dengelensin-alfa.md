@@ -956,13 +956,17 @@ Pilot kapandı; kayıt `docs/pilot-kaydi.md`'de. Pilotlar v0.3.0 ile yapıldı, 
   - **Çekirdek APA metinleri: seçenek A (proje sahibi, 20 Aralık 2026; karar verildi).** Görev 24 yalnızca
     arayüz metinlerini ve kılavuzun kaynak metnini kapsar. Çekirdek APA metinleri Görev 24b'dedir; geçiş modu
     genişletilmez, hiçbir test gevşetilmez.
-- [ ] **Görev 24b: Çekirdek APA metinleri** (ayrı commit; Görev 19'dan sonra, altın yenilemesinden hemen önce).
+- [ ] **Görev 24b: Çekirdek APA metinleri ve altın yenilemesi, tek commit** (Görev 19'dan sonra).
   - Kapsam: "Ort. (SS)" (yalnızca Türkçe tablo), Not cümlesi (TR ve EN), "orantılı dağıtım yapılamadı" ve EN
     " Stratified allocation was not possible.", dipnot metinleri.
-  - Sıra (proje sahibi, 20 Aralık 2026): Görev 19 → çekirdek APA metinleri (ayrı commit) → altın dosyaların tek
-    seferde yenilenmesi.
-  - **Açık soru (proje sahibine soruldu, 20 Aralık 2026):** Bu commit'te altın dosyalar değişmezse altın test APA
-    sayfalarında düşer ve commit'in CI'ı kırmızı olur. Ne yapılacağı proje sahibinin kararıdır.
+  - **Akış (proje sahibi, 20 Aralık 2026; karar verildi, 2. yol; açık soru kapandı).** "Ayrı commit" isteği geri
+    alındı; iki değişikliği birbirinden ayıran şey, sınıflandırılmış fark raporudur.
+    1. Görev 19 tamamlanmış ve CI'ı yeşil.
+    2. Çekirdek APA metinleri yerelde değiştirilir; push edilmez.
+    3. Altın test yerelde çalıştırılır. Fark, aşağıdaki iki sınıfa ayrılarak proje sahibine getirilir. Raporda
+       Atama ve Denge raporunun değişmediği de yer alır.
+    4. Onaydan sonra metinler ve yenilenen altın dosyalar tek commit olur. Commit mesajında iki sınıf ve her
+       sınıfın hücre sayısı yazılır. Ardından push edilir; CI yeşil olmalıdır.
 - [ ] **Altın yenilemesinin onay isteği (proje sahibi, 20 Aralık 2026; karar verildi).**
   - Altın farkı, değişen her hücre sınıflandırılarak getirilir. Her hücre şu iki sınıftan birine girmelidir:
     1. Metin tablosundaki onaylı bir metin değişikliği: "Ort. (SS)", Not cümlesi, "orantılı dağıtım", dipnot.

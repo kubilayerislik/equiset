@@ -181,7 +181,7 @@ for (const kip of KIPLER) {
       await adim(page, 2);
       await page
         .locator('[data-testid="bilgi-satiri"][data-baslik="İl"]')
-        .getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' })
+        .getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' })
         .check();
       await devam(page).click();
       await adim(page, 3);
@@ -241,7 +241,7 @@ for (const kip of KIPLER) {
       await adim(page, 2);
       await page
         .locator('[data-testid="bilgi-satiri"][data-baslik="Kod"]')
-        .getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' })
+        .getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' })
         .check();
       await devam(page).click();
       await adim(page, 3);
@@ -253,7 +253,7 @@ for (const kip of KIPLER) {
       await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261212');
       await olustur(page);
       const kodSatiri = page.locator('[data-testid="durum-satiri"][data-baslik="Kod"]');
-      const uyariRozeti = kodSatiri.getByText('· birebir eşit dağıtılamadı');
+      const uyariRozeti = kodSatiri.getByText('· orantılı dağıtılamadı');
       await expect(uyariRozeti).toBeVisible();
       await expect(uyariRozeti).toHaveClass(/bg-warning-bg/);
       await expect(uyariRozeti).toHaveClass(/text-warning/);

@@ -122,7 +122,7 @@ const SENARYOLAR: Senaryo[] = [
       // tabaka birleşmesi doğmaz.
       await il.getByTestId('diger-onerisi').getByRole('button', { name: 'Ayrı tut' }).click();
       await expect(il.getByTestId('diger-onerisi')).toContainText('ayrı tutulacak');
-      await il.getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' }).check();
+      await il.getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' }).check();
     },
     gruplar: async (page) => {
       // 50 + 50: Trabzon (6 kişi; 6 · 50 < 600) küçük kalır ve çekirdek onu "Az kişili seçenekler"
@@ -135,7 +135,7 @@ const SENARYOLAR: Senaryo[] = [
     },
     sonuc: async (page) => {
       await expect(page.locator('body')).toContainText(
-        '“Trabzon” seçeneğinde az kişi olduğu için “Bursa” ile birlikte eşit dağıtıldı.',
+        '“Trabzon” seçeneğinde az kişi olduğu için “Bursa” ile birlikte orantılı dağıtıldı.',
       );
     },
     beklenen: {

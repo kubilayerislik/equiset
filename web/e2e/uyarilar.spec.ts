@@ -70,10 +70,10 @@ async function goruntu(page: Page, ad: string) {
 }
 
 const tabaka = (page: Page, baslik: string) =>
-  satir(page, baslik).getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' }).check();
+  satir(page, baslik).getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' }).check();
 
 const OLCUT_SON =
-  'Seçtiğiniz bilgiler ya herkeste aynı ya da birebir eşit dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.';
+  'Seçtiğiniz bilgiler ya herkeste aynı ya da orantılı dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.';
 
 test('OLCUT_YOK: tabakasız', async ({ page }) => {
   // v0.3.1: herkeste aynı sütun şablonla da açık kalamaz (kullanılamaz, kilitli). Tek değer +
@@ -106,7 +106,7 @@ test('OLCUT_YOK: tabakalı', async ({ page }) => {
   await sonucaGit(page, xlsxDosyasi('olcut-yok-tabakali.xlsx', s), (p) => tabaka(p, 'Cinsiyet'));
   await raporuAc(page);
   await expect(page.getByTestId('uyari-listesi')).toContainText(
-    `Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre birebir eşit dağıtıldı; geri kalanı rastgele belirlendi. ${OLCUT_SON}`,
+    `Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre orantılı dağıtıldı; geri kalanı rastgele belirlendi. ${OLCUT_SON}`,
   );
   await goruntu(page, '2-olcut-yok-tabakali');
 });
@@ -136,8 +136,8 @@ test('TABAKALAMA_KAPALI', async ({ page }) => {
   });
   await raporuAc(page);
   const ortak =
-    'bazı seçenekler çok az kişide olduğu için gruplar bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. Birebir eşitlik gerekiyorsa az kişili seçenekleri birleştirmeyi ya da birebir eşit dağıtımı daha az bilgiyle yapmayı deneyin.';
-  const tek = `“Kod” bilgisine göre birebir eşit dağıtım yapılamadı: ${ortak}`;
+    'bazı seçenekler çok az kişide olduğu için gruplar bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. Orantılı dağıtım gerekiyorsa az kişili seçenekleri birleştirmeyi ya da daha az bilgide işaretlemeyi deneyin.';
+  const tek = `“Kod” bilgisine göre orantılı dağıtım yapılamadı: ${ortak}`;
   await expect(page.getByTestId('uyari-listesi')).toContainText(tek);
   await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Kod"]')).toContainText(tek);
   // Çöktüğünde ekranda yalnız TABAKALAMA_KAPALI kalır; çıktı dosyası ikisini de taşır.

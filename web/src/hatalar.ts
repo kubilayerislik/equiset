@@ -165,7 +165,7 @@ export type UyariBaglami = {
 };
 
 /**
- * `TABAKALAMA_KAPALI` metni; `bilgiler` birebir eşit dağıtılamayan sütunların başlıklarıdır.
+ * `TABAKALAMA_KAPALI` metni; `bilgiler` orantılı dağıtılamayan sütunların başlıklarıdır.
  * Boşsa ya da verilmezse bilgi adı yazılmaz. Sonuç ekranı çöken tabaka satırının altında da
  * bu cümleyi (o sütunla) gösterir.
  */
@@ -173,10 +173,10 @@ export function tabakalamaKapaliMetni(bilgiler: string[] = []): string {
   const coklu = bilgiler.length > 1;
   const bas =
     bilgiler.length === 0
-      ? 'Birebir eşit dağıtım yapılamadı'
-      : `${veListesi(bilgiler)} ${coklu ? 'bilgilerine' : 'bilgisine'} göre birebir eşit dağıtım yapılamadı`;
+      ? 'Orantılı dağıtım yapılamadı'
+      : `${veListesi(bilgiler)} ${coklu ? 'bilgilerine' : 'bilgisine'} göre orantılı dağıtım yapılamadı`;
   const bunlar = coklu ? 'Bu bilgiler' : 'Bu bilgi';
-  return `${bas}: bazı seçenekler çok az kişide olduğu için gruplar ${coklu ? 'bu bilgilere' : 'bu bilgiye'} göre bölünemedi. ${bunlar} yine de diğerleriyle birlikte dengelendi. Birebir eşitlik gerekiyorsa az kişili seçenekleri birleştirmeyi ya da birebir eşit dağıtımı daha az bilgiyle yapmayı deneyin.`;
+  return `${bas}: bazı seçenekler çok az kişide olduğu için gruplar ${coklu ? 'bu bilgilere' : 'bu bilgiye'} göre bölünemedi. ${bunlar} yine de diğerleriyle birlikte dengelendi. Orantılı dağıtım gerekiyorsa az kişili seçenekleri birleştirmeyi ya da daha az bilgide işaretlemeyi deneyin.`;
 }
 
 /** Bilgiler ekranında herkeste aynı değer olan sütunun anahtarının yanındaki metin. */
@@ -253,9 +253,9 @@ const KUCUKLER_ARTI = KUCUKLER + ' + ';
 /**
  * Tabakalama tek tabakaya çöktüğünde (hedef "Tüm katılımcılar") birleştirme uyarısının metni.
  * `TABAKALAMA_KAPALI` ile aynı uyarı listesinde yan yana çıktığı için aynı cümle yinelenmez;
- * yalnız birebir eşit dağıtılamadığını ve nedenini söyler.
+ * yalnız orantılı dağıtılamadığını ve nedenini söyler.
  */
-const BIRLESTIRME_COKTU = 'Seçeneklerde gruplara bölünecek kadar kişi olmadığı için bu bilgi birebir eşit dağıtılamadı.';
+const BIRLESTIRME_COKTU = 'Seçeneklerde gruplara bölünecek kadar kişi olmadığı için bu bilgi orantılı dağıtılamadı.';
 
 /**
  * `TABAKA_BIRLESTIRILDI` için düz cümle ("tabaka" kelimesi geçmez); Sonuç ekranı ve uyarı
@@ -277,11 +277,11 @@ export function birlestirmeMetni(u: { ozgun: string[]; hedef: string }): string 
   if (kucukler.length === 0) return null;
   const tek = kucukler.length === 1;
   const neden = `${veListesi(kucukler)} ${tek ? 'seçeneğinde' : 'seçeneklerinde'} az kişi olduğu için`;
-  if (ortak !== null) return `${neden} ${tirnak(ortak)} ile birlikte eşit dağıtıldı.`;
+  if (ortak !== null) return `${neden} ${tirnak(ortak)} ile birlikte orantılı dağıtıldı.`;
   const ad = tirnak(KUCUKLER);
   return tek
-    ? `${neden} bu seçenek ${ad} adıyla ayrı olarak eşit dağıtıldı.`
-    : `${neden} bu seçenekler ${ad} adıyla birlikte eşit dağıtıldı.`;
+    ? `${neden} bu seçenek ${ad} adıyla ayrı olarak orantılı dağıtıldı.`
+    : `${neden} bu seçenekler ${ad} adıyla birlikte orantılı dağıtıldı.`;
 }
 
 function liste(ogeler: string[], sinir = 10): string {
@@ -312,7 +312,7 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
   SABIT_SUTUN: (u) => `${tirnak(u.sutun)} sütununda herkeste aynı değer var; bu sütun dengelemeye bir şey katmaz.`,
   BOS_SUTUN: (u) => `${tirnak(u.sutun)} sütununda hiç değer yok.`,
   COK_DUZEYLI: (u) =>
-    `${tirnak(u.sutun)} sütununda ${sayi(u.duzey_sayisi)} farklı seçenek var. Az kişili seçenekleri birleştirmeyi ya da bu sütunu kullanmamayı düşünün.`,
+    `${tirnak(u.sutun)} sütununda ${sayi(u.duzey_sayisi)} farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirin ya da bu bilgiyi kapalı bırakın.`,
   NADIR_DUZEY: (u) =>
     `${tirnak(u.sutun)} sütununda çok az kişide görülen seçenekler var: ${liste(u.duzeyler)}. Bunları birleştirmeyi düşünün.`,
   BIRLESIK_HUCRE: (u) =>
@@ -343,9 +343,9 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
     const ilk = !baglam
       ? 'Dengelenecek ek bir bilgi kalmadığı için gruplar ek bir denge araması yapılmadan oluşturuldu.'
       : baglam.tabakaSutunlari.length > 0 && baglam.tabakalamaEtkin !== false
-        ? 'Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre birebir eşit dağıtıldı; geri kalanı rastgele belirlendi.'
+        ? 'Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre orantılı dağıtıldı; geri kalanı rastgele belirlendi.'
         : 'Dengelenecek bir bilgi kalmadığı için gruplar yalnızca rastgele oluşturuldu.';
-    return `${ilk} Seçtiğiniz bilgiler ya herkeste aynı ya da birebir eşit dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.`;
+    return `${ilk} Seçtiğiniz bilgiler ya herkeste aynı ya da orantılı dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.`;
   },
   RANK_DUSUK: () =>
     'Seçtiğiniz bilgilerden bazıları birbirini tekrarlıyor: biri bilinince diğeri de biliniyor. Bunlar dengelemeye bir kez katıldı; bu sonucu etkilemez. İsterseniz tekrarlayan bilgilerden birini kapatabilirsiniz.',

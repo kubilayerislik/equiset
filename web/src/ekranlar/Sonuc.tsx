@@ -63,11 +63,11 @@ function DurumSatiri({ d }: { d: BilgiDurumu }) {
       <div className="min-w-0">
         <div className="break-words">
           {d.degisken}
-          {d.tabaka === 'etkin' && <span className={KUCUK}> · birebir eşit dağıtıldı</span>}
+          {d.tabaka === 'etkin' && <span className={KUCUK}> · orantılı dağıtıldı</span>}
           {d.tabaka === 'cokmus' && (
             <>
               {' '}
-              <span className="rounded-full bg-warning-bg px-2 py-[2px] text-sm text-warning">· birebir eşit dağıtılamadı</span>
+              <span className="rounded-full bg-warning-bg px-2 py-[2px] text-sm text-warning">· orantılı dağıtılamadı</span>
             </>
           )}
         </div>

@@ -101,7 +101,7 @@ test('belirsiz ayırıcı: soru ve okunuş düğmeleri; seçim sonrası çelişk
   await expect(devam).toBeDisabled();
   await satir(page, 'Puan').getByRole('button', { name: 'türü değiştir: Puan' }).click();
   await expect(satir(page, 'Puan')).toContainText('20 seçenek');
-  await expect(satir(page, 'Puan').getByText('Her seçeneği gruplara birebir eşit dağıt')).toBeVisible();
+  await expect(satir(page, 'Puan').getByText('Her seçeneği gruplara orantılı dağıt')).toBeVisible();
   await expect(devam).toBeEnabled();
   await devam.click();
   await expect(page).toHaveURL(/#adim-3$/);
@@ -116,28 +116,34 @@ test('Tümü anahtarı hepsini kapatıp açar; durum metni; hiç bilgi yoksa Dev
   await expect(satir(page, 'Cinsiyet')).toContainText('2 seçenek');
   await expect(satir(page, 'Yaş')).toContainText('Sayı');
   const durum = page.getByTestId('tumu-durumu');
-  await expect(durum).toHaveText('Tümü açık');
+  await expect(durum).toHaveText('Açık: 5 / 5');
   await expect(tumu(page)).toHaveAttribute('aria-checked', 'true');
 
   await tumu(page).click();
-  await expect(durum).toHaveText('Tümü kapalı');
+  await expect(durum).toHaveText('Açık: 0 / 5');
   await expect(tumu(page)).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByTestId('devam')).toBeDisabled();
   await expect(page.getByTestId('devam-nedeni')).toHaveText('En az bir bilgi seçin.');
   // Kapalı kategorikte tabaka kutusu yok.
   await expect(
-    satir(page, 'Cinsiyet').getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' }),
+    satir(page, 'Cinsiyet').getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' }),
   ).toHaveCount(0);
 
   await tumu(page).click();
-  await expect(durum).toHaveText('Tümü açık');
+  await expect(durum).toHaveText('Açık: 5 / 5');
   await anahtar(page, 'Şube').click();
-  await expect(durum).toHaveText('4 / 5 açık');
+  await expect(durum).toHaveText('Açık: 4 / 5');
   await expect(tumu(page)).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByTestId('devam')).toBeEnabled();
 
-  const tabaka = satir(page, 'Cinsiyet').getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' });
+  const tabaka = satir(page, 'Cinsiyet').getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' });
   await expect(tabaka).not.toBeChecked();
+  // Kutunun altındaki yardım satırı (metin tablosu c); kutunun açıklaması olarak bağlı.
+  const yardim =
+    'İşaretlenirse bu bilginin her seçeneğindeki kişiler iki gruba, grup büyüklükleriyle orantılı dağıtılır (gruplar eşitse eşit sayıda; tam bölünmüyorsa bir kişi fark olabilir). İşaretlenmezse bilgi yine dengelenir, ama oranlar arasında küçük farklar kalabilir.';
+  await expect(satir(page, 'Cinsiyet').getByTestId('esit-dagit-yardimi')).toHaveText(yardim);
+  await expect(tabaka).toHaveAccessibleDescription(yardim);
+  await expect(satir(page, 'Yaş').getByTestId('esit-dagit-yardimi')).toHaveCount(0);
   await tabaka.check();
   await expect(tabaka).toBeChecked();
 });
@@ -220,7 +226,9 @@ test('"Diğer" önerisi: Ayrı tut / Birleştir; çok düzeyli sütunun uyarıs�
   await bilgilereGec(page, testdata('cok-duzeyli.xlsx'));
   const meslek = satir(page, 'Meslek');
   await expect(anahtar(page, 'Meslek')).toHaveAttribute('aria-checked', 'false');
-  await expect(meslek).toContainText('“Meslek” sütununda 40 farklı seçenek var.');
+  await expect(meslek.getByTestId('sutun-uyarisi')).toHaveText(
+    '“Meslek” sütununda 40 farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirin ya da bu bilgiyi kapalı bırakın.',
+  );
 });
 
 test('şablonla: bilgi bandı, "Yeni" rozeti; onaylanmadan Devam pasif', async ({ page }) => {
@@ -421,7 +429,7 @@ test('herkeste aynı sütun: anahtar kapalı ve pasif, açıklama yazılı; Tüm
   await expect(page.locator('#sabit-2')).toHaveText('Herkeste aynı değer var; dengelemeye katılamaz.');
   await expect(satir(page, 'Şube')).toContainText('Herkeste aynı değer var; dengelemeye katılamaz.');
   await expect(satir(page, 'Yaş')).not.toContainText('Herkeste aynı değer var');
-  await expect(page.getByTestId('tumu-durumu')).toHaveText('Tümü açık');
+  await expect(page.getByTestId('tumu-durumu')).toHaveText('Açık: 1 / 1');
   await tumu(page).click();
   await tumu(page).click();
   await expect(sabit).toHaveAttribute('aria-checked', 'false');
@@ -441,7 +449,7 @@ test('boş sütun kilitli; tek dolu seçenek + boş hücreli sütun açılabilir
   await expect(gonullu).toHaveAttribute('aria-checked', 'true');
   // Tek seçenekli sütun "çok seçenek" bilgisi almaz.
   await expect(satir(page, 'Gönüllü').getByTestId('cok-secenek-bilgisi')).toHaveCount(0);
-  await expect(page.getByTestId('tumu-durumu')).toHaveText('Tümü açık');
+  await expect(page.getByTestId('tumu-durumu')).toHaveText('Açık: 2 / 2');
 });
 
 // Görev 17: tek dolu değer + boş hücreli sütun herkeste aynı değildir (spec §7.1); satırın altında
@@ -596,6 +604,10 @@ test('kimlik benzeri sütun kapalı başlar; "APA tablosunda göster" kutusu ve 
   await expect(anahtar(page, 'Telefon')).toHaveAttribute('aria-checked', 'false');
   await expect(kutu('TC')).not.toBeChecked();
   await expect(tc.getByTestId('apa-nedeni')).toHaveText(KIMLIK_BENZERI_NEDENI);
+  // Metin tablosu 10.
+  expect(KIMLIK_BENZERI_NEDENI).toBe(
+    'Bu sütundaki her değer yalnızca bir kişide geçiyor; tabloda gösterilirse kişiler tanınabilir. Bu yüzden kapalı başladı.',
+  );
   // Açık satırda kutu yok.
   await expect(anahtar(page, 'Gelir')).toHaveAttribute('aria-checked', 'true');
   await expect(kutu('Gelir')).toHaveCount(0);

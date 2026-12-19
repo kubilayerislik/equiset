@@ -26,7 +26,7 @@ type Role = "id" | "unused" | "numeric" | "categorical" | "stratum";
 
 const ADLAR: [string, string] = ["Deney", "Kontrol"];
 const SABIT =
-  "Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara birebir eşit dağıt” seçeneğini kullanın.";
+  "Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara orantılı dağıt” seçeneğini kullanın.";
 
 /** Rol kısaltmasıyla yapılandırma: kimlik ve kapalı bilgi kullanılamaz + kapalı; tabaka eşit dağıtılır. */
 function yapilandirma(sutunlar: [string, Role][]): AllocationConfig {
@@ -132,6 +132,8 @@ test("gösterge satırı hükme katılır (Eksik: <ad>)", () => {
   assert.equal(d[0].durum, "kucuk_fark");
   assert.equal(d[0].tabaka, "yok");
   assert.ok(d[0].aciklama?.endsWith(SABIT));
+  // Metin tablosu 7d-1: bilginin adı tırnak içinde ("Eksik: " öneki olmadan).
+  assert.equal(d[0].aciklama, `“Yaş” bilgisi boş olan kişiler Deney grubunda biraz daha fazla (%20 / %14). ${SABIT}`);
 });
 
 test("smd: null satır hükme katılmaz; smd_isareti kullanılmaz", () => {
@@ -214,7 +216,7 @@ test("TABAKA_BIRLESTIRILDI → birleştirme metni", () => {
   assert.equal(d[0].tabaka, "etkin");
   assert.equal(
     d[0].birlestirme,
-    "“Bursa”, “Trabzon” ve “Rize” seçeneklerinde az kişi olduğu için bu seçenekler “Az kişili seçenekler” adıyla birlikte eşit dağıtıldı.",
+    "“Bursa”, “Trabzon” ve “Rize” seçeneklerinde az kişi olduğu için bu seçenekler “Az kişili seçenekler” adıyla birlikte orantılı dağıtıldı.",
   );
 });
 
@@ -227,7 +229,7 @@ test("başka uyarılar birleştirme metnini etkilemez", () => {
   ];
   assert.equal(
     bilgiDurumlari(r, c, u, ADLAR)[0].birlestirme,
-    "“Bursa” seçeneğinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.",
+    "“Bursa” seçeneğinde az kişi olduğu için “İzmir” ile birlikte orantılı dağıtıldı.",
   );
 });
 
@@ -236,7 +238,7 @@ test("OLCUT_YOK ya da r = 0 → nötr başlık, iki alt cümle", () => {
   assert.deepEqual(hukum(tabakali, [{ kod: "OLCUT_YOK" }], KRITER), {
     baslik: "● Gruplar oluşturuldu",
     tur: "notr",
-    alt: "Seçilen bilgiler birebir eşit dağıtıldı; ek denge araması yapılmadı.",
+    alt: "Seçilen bilgiler orantılı dağıtıldı; ek denge araması yapılmadı.",
   });
   const rastgele = "Gruplar rastgele oluşturuldu; dengelenecek bilgi bulunmadı.";
   assert.deepEqual(hukum([durum("Yaş", "kucuk_fark")], [], { ...KRITER, r: 0 }), {

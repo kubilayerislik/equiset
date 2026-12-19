@@ -28,7 +28,10 @@ import {
   ANAHTAR_DURUMU,
   APA_GOSTER_ETIKETI,
   BILGILER_ALT_SATIRI,
+  ESIT_DAGIT_ETIKETI,
+  ESIT_DAGIT_YARDIMI,
   KULLANILAMAZ_TURU,
+  TUMU_DURUMU,
   TUR_YARDIMI,
 } from '../metinler-v031';
 import type { ColumnSchema } from '../tipler/cekirdek/ColumnSchema';
@@ -294,10 +297,14 @@ function BilgiSatiri({
                   type="checkbox"
                   className="accent-accent"
                   checked={b.tabaka}
+                  aria-describedby={`esit-dagit-yardimi-${b.index}`}
                   onChange={(e) => gonder({ tur: 'tabakaDegistir', index: b.index, tabaka: e.currentTarget.checked })}
                 />
-                Her seçeneği gruplara birebir eşit dağıt
+                {ESIT_DAGIT_ETIKETI}
               </label>
+              <span id={`esit-dagit-yardimi-${b.index}`} data-testid="esit-dagit-yardimi" className="mt-0.5 block">
+                {ESIT_DAGIT_YARDIMI}
+              </span>
             </>
           )}
           {apaKutusu && (
@@ -548,11 +555,7 @@ export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
   const adaylar = liste.filter((b) => kilitNedeni(durum, b.index) === null);
   const acikSayisi = adaylar.filter((b) => b.acik).length;
   const hepsiAcik = adaylar.length > 0 && acikSayisi === adaylar.length;
-  const tumuMetni = hepsiAcik
-    ? 'Tümü açık'
-    : acikSayisi === 0
-      ? 'Tümü kapalı'
-      : `${acikSayisi} / ${adaylar.length} açık`;
+  const tumuMetni = TUMU_DURUMU(acikSayisi, adaylar.length);
 
   // Uyarılar sütunlarına dağıtılır; sütunsuz (ya da listede olmayan sütunu anan) uyarılar üstte.
   const sutunUyarilari = new Map<string, Uyari[]>();

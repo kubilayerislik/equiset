@@ -13,6 +13,19 @@ export const BILGILER_ALT_SATIRI =
  */
 export const ANAHTAR_DURUMU = (acik: boolean): string => (acik ? 'dengelenir' : 'dengelenmez');
 
+/** Açık ve seçenekli satırdaki orantılı dağıtma kutusunun etiketi (metin tablosu c). */
+export const ESIT_DAGIT_ETIKETI = 'Her seçeneği gruplara orantılı dağıt';
+
+/** Orantılı dağıtma kutusunun altındaki yardım satırı (metin tablosu c). */
+export const ESIT_DAGIT_YARDIMI =
+  'İşaretlenirse bu bilginin her seçeneğindeki kişiler iki gruba, grup büyüklükleriyle orantılı dağıtılır (gruplar eşitse eşit sayıda; tam bölünmüyorsa bir kişi fark olabilir). İşaretlenmezse bilgi yine dengelenir, ama oranlar arasında küçük farklar kalabilir.';
+
+/**
+ * "Tümü" anahtarının yanındaki yazı (metin tablosu 7d-2): üç durumda tek kalıp, "Açık: 3 / 4";
+ * hepsi açıkken "Açık: 4 / 4", hepsi kapalıyken "Açık: 0 / 4".
+ */
+export const TUMU_DURUMU = (acik: number, toplam: number): string => `Açık: ${acik} / ${toplam}`;
+
 /** Kapalı ve önerisi kullanılamaz olan sütunun tür yazısı (metin tablosu bölüm 4, 1. gözlem). */
 export const KULLANILAMAZ_TURU = 'kullanılamaz';
 
@@ -34,11 +47,11 @@ export const YENI_DOSYA_SORUSU_ALFA = (alfa: Alfa): string =>
   `α = ${alfaMetni(alfa)} ile yazılan Excel'i indirmediniz. Yine de yeni dosyaya geçilsin mi?`;
 
 /**
- * Kimlik benzeri sütunun (bütün dolu hücreler ondalıksız, farklı, en az 9 basamak; §13) satırında,
- * sütun kapalı ve "APA tablosunda göster" kutusu kapalıyken görünen neden (§10/10). Sütunun neden
- * kapalı başladığını da açıklar (proje sahibi, 18 Aralık 2026: aynı metin olabilir).
+ * Kimlik benzeri sütunun (§13) satırında, sütun kapalı ve "APA tablosunda göster" kutusu kapalıyken
+ * görünen neden (§10/10; metin tablosu 10). Sütunun neden kapalı başladığını da açıklar.
  */
-export const KIMLIK_BENZERI_NEDENI = 'Kimlik numarasına benzediği için tabloya alınmadı.';
+export const KIMLIK_BENZERI_NEDENI =
+  'Bu sütundaki her değer yalnızca bir kişide geçiyor; tabloda gösterilirse kişiler tanınabilir. Bu yüzden kapalı başladı.';
 
 /** Kapalı satırlardaki "APA tablosunda göster" kutusunun etiketi (§13). */
 export const APA_GOSTER_ETIKETI = 'APA tablosunda göster';

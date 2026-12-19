@@ -30,7 +30,7 @@ async function gruplaraGec(page: Page, dosya: string | ReturnType<typeof xlsxDos
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-2$/);
   if (ilTabaka)
-    await satir(page, 'İl').getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' }).check();
+    await satir(page, 'İl').getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' }).check();
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-3$/);
   await expect(page.getByTestId('devam')).toBeEnabled({ timeout: okumaSuresi });
@@ -81,7 +81,7 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
 
   await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 300 kişi · Kontrol 300 kişi');
   const il = page.locator('[data-testid="durum-satiri"][data-baslik="İl"]');
-  await expect(il).toContainText('birebir eşit dağıtıldı');
+  await expect(il).toContainText('orantılı dağıtıldı');
   await expect(page.getByTestId('tekrar-uyarisi')).toHaveCount(0);
   // İstatistik terimleri yalnız katlı raporun içinde.
   await expect(page.getByText(/SMD|p-değer/).filter({ visible: true })).toHaveCount(0);
@@ -459,7 +459,7 @@ test('küçük fark: açıklama cümlesi ve öneri Sonuç ekranında görünür 
   await expect(cumle).toBeVisible();
   // Sabit başlangıç sayısıyla Deney 2 Evet / 8 Hayır, Kontrol 3 Evet / 7 Hayır alır.
   await expect(cumle).toHaveText(
-    '“Hayır” seçeneği Deney grubunda biraz daha fazla (%80 / %70). Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara birebir eşit dağıt” seçeneğini kullanın.',
+    '“Hayır” seçeneği Deney grubunda biraz daha fazla (%80 / %70). Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara orantılı dağıt” seçeneğini kullanın.',
   );
 });
 

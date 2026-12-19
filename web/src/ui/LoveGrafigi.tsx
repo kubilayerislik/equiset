@@ -242,7 +242,7 @@ export function LoveGrafigi({
           {tabaka.length > 0 && (
             <>
               <div className="col-start-1 mt-3.5 mb-1 text-xs tracking-[0.04em] break-words text-ink-2 uppercase">
-                Birebir eşit dağıtılan bilgiler
+                Orantılı dağıtılan bilgiler
               </div>
               {tabaka.map(ciz)}
             </>

@@ -281,11 +281,11 @@
     aciklama
   }
 }
-// Paragraf gövde genişliğinde, kendi yazı tipiyle dizildiğinde en çok iki satır mı? Ölçülen yükseklik üç
+// Paragraf `genislik`te, kendi yazı tipiyle dizildiğinde en çok iki satır mı? Ölçülen yükseklik üç
 // satırınkiyle karşılaştırılır; yarım satırlık pay, satır yüksekliğindeki küçük farkları (kod, etiket) karşılar.
 // Bağlam ister.
-#let _en-cok-iki-satir(paragraf) = {
-  let boy(icerik) = measure(block(width: sayfa-duzeni.metin-genisligi, icerik)).height
+#let _en-cok-iki-satir(paragraf, genislik) = {
+  let boy(icerik) = measure(block(width: genislik, icerik)).height
   boy(paragraf) < boy[X\ X\ X] - boy[X] / 2
 }
 // `giris`: görselden hemen önceki paragraf; `iki-nokta`: "…:" ile bitiyor (on-cumle). Giriş en çok iki
@@ -293,6 +293,10 @@
 // birlikte sonraki sayfaya geçer. Böyle bir görsel kayan öğe olmaz (başlığından koparırdı): önünde bekleyen
 // kayan görsel varsa önce o yerleşir (flush). Daha uzun giriş sıradan paragraf gibi dizilir ve bölünebilir.
 // Aralıklar iki durumda da aynıdır.
+// Giriş, görselin dizildiği kabın genişliğinde ölçülür (liste maddesinde, kutuda daha dar): kabın genişliği
+// akışta yer kaplamayan bir `layout` ile <sekil-genislik> olarak bırakılır. Giriş ve görsel birlikte bir
+// sayfaya sığmıyorsa (metin alanının %90'ı; kayan şekildeki sınırla aynı) bağlanmaz: bağlansa blok hiçbir
+// sayfaya sığmaz, başlık önceki sayfada yalnız kalırdı. O zaman giriş sıradan paragraf olur, başlık ona yapışır.
 #let sekil(yol, no, alt, genis: true, degistirilmis: false, alt-metni: none, giris: none, iki-nokta: false, aciklama: none) = {
   let ayri = {
     // İşaret kartın üst aralığının (1,2em) altına konur: zayıf aralık kartınkiyle birleşir (şekil yerinde
@@ -305,16 +309,23 @@
     _sekil-yerlesimi(yol, no, alt, genis, degistirilmis, alt-metni, aciklama)
   }
   if giris == none { return ayri }
-  context if _en-cok-iki-satir(giris) {
-    place.flush()
-    block(width: 100%, breakable: false, above: if iki-nokta { paragraf-araligi } else { auto }, below: 1.2em, {
+  place(layout(boyut => [#metadata(boyut.width) <sekil-genislik>]))
+  context {
+    let olculen = query(selector(<sekil-genislik>).before(here()))
+    let genislik = if olculen.len() == 0 { sayfa-duzeni.metin-genisligi } else { olculen.last().value }
+    let bagli = {
       par(giris)
       _sekil-karti(yol, no, alt, genis, degistirilmis, alt-metni)
-    })
-    aciklama
-  } else {
-    if iki-nokta { on-cumle(giris) } else { par(giris) }
-    ayri
+    }
+    let sigar = measure(block(width: genislik, bagli)).height < sayfa-duzeni.metin-yuksekligi * 0.9
+    if sigar and _en-cok-iki-satir(giris, genislik) {
+      place.flush()
+      block(width: 100%, breakable: false, above: if iki-nokta { paragraf-araligi } else { auto }, below: 1.2em, bagli)
+      aciklama
+    } else {
+      if iki-nokta { on-cumle(giris) } else { par(giris) }
+      ayri
+    }
   }
 }
 

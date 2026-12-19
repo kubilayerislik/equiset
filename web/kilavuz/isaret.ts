@@ -223,7 +223,7 @@ export async function metinKutulari(page: Page): Promise<MetinKutusu[]> {
       if (!a.checkVisibility() || deger === '' || a.type === 'checkbox' || a.type === 'file') continue;
       const b = a.getBoundingClientRect();
       const c = getComputedStyle(a);
-      ekle(deger,b.left + parseFloat(c.paddingLeft), b.top + parseFloat(c.paddingTop),
+      ekle(deger, b.left + parseFloat(c.paddingLeft), b.top + parseFloat(c.paddingTop),
         b.right - parseFloat(c.paddingRight), b.bottom - parseFloat(c.paddingBottom));
     }
     return sonuc;

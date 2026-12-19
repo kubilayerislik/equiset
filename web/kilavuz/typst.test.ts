@@ -1014,6 +1014,68 @@ test('gorsele_yapisik_giris_siniri: üç satırlık paragraf ve araya liste gire
   }
 });
 
+test('gorsele_yapisik_giris_uc_satir_iki_nokta: iki noktayla biten üç satırlık giriş görsele bağlanmaz ama ondan ve başlığından ayrılmaz', () => {
+  const uc = `${IKI_SATIR.replace(' Sonsoz@.', ';')} bu paragraf ise sürer, sürer ve metin genişliğinde dizildiğinde ikinci satıra da sığmaz, ancak üçüncü satırda şöyle biter Sonsoz@:`;
+  // Çevirici: giriş iki noktayla bitiyor (on-cumle); şablon üç satırı bağlamaz, sayfa sonunda yapışık tutar.
+  assert.match(cevir(`## 1. A\n\n${uc.replaceAll('@', 'a')}\n\n![a](${G}dosya-yuklendi.png "Resim")\n`), /, iki-nokta: true\)/);
+  const olcum = girisliSekiller(uc, 8);
+  const tasinan = olcum.filter((o) => o.sekil > o.dolgu);
+  assert.ok(tasinan.length >= 4, `görsel sonraki sayfaya geçmedi: ${JSON.stringify(olcum)}`);
+  for (const o of olcum) assert.deepEqual([o.baslik, o.bas, o.son], [o.sekil, o.sekil, o.sekil], JSON.stringify(o));
+});
+
+/** Yüksekliği genişliğinin 1,6 katı olan yer tutucu SVG ile bölüm: dolgu, alt bölüm başlığı, iki satırlık giriş, görsel. */
+function uzunGorselliBelge(dizin: string, dolgu: number): string {
+  writeFileSync(path.join(dizin, 'uzun.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="160"><rect width="100" height="160" fill="#ddd"/></svg>');
+  const svg = `/${path.relative(DEPO_KOKU, path.join(dizin, 'uzun.svg')).split(path.sep).join('/')}`;
+  return [
+    '#import "/web/kilavuz/sablon/kilavuz.typ": *',
+    '#show heading: none',
+    '#show regex("Basligi|Kisagiris|Sonsoz"): it => [#it#metadata(it.text)<uz>]',
+    '#show: kilavuz',
+    '#bolum(1, "Bölüm")',
+    '', ...Array.from({ length: dolgu }, () => ['Dolgu satırı.', '']).flat(),
+    '#altbolum("1.1", "Basligi")', '',
+    `#sekil("${svg}", "1.1", "Uzun", giris: [${IKI_SATIR.replaceAll('@', '')}])`, '',
+    'Sonra gelen metin.', '',
+  ].join('\n');
+}
+
+test('gorsele_yapisik_giris_sayfadan_uzun: başlık, giriş ve görsel birlikte bir sayfadan uzunsa başlık girişle kalır, yalnız kalmaz', () => {
+  const ust = path.join(DEPO_KOKU, 'web', 'dist-kilavuz');
+  mkdirSync(ust, { recursive: true });
+  const UST_KENAR = 26 * (72 / 25.4);
+  for (const dolgu of [3, 12, 24]) {
+    const dizin = mkdtempSync(path.join(ust, 'uzun-'));
+    try {
+      const giris = path.join(dizin, 'b.typ');
+      writeFileSync(giris, uzunGorselliBelge(dizin, dolgu));
+      const yerler = typstDegerlendir(giris,
+        'query(<uz>).filter(m => m.location().position().y > ' + `${UST_KENAR}pt).map(m => (m.value, m.location().page()))`) as [string, number][];
+      const sayfa = (ad: string): number[] => yerler.filter(([a]) => a === ad).map(([, s]) => s);
+      assert.deepEqual(sayfa('Basligi').length, 1, `dolgu ${dolgu}: ${JSON.stringify(yerler)}`);
+      assert.deepEqual([...sayfa('Basligi'), ...sayfa('Sonsoz')], [sayfa('Kisagiris')[0], sayfa('Kisagiris')[0]],
+        `dolgu ${dolgu}: başlık girişten ayrıldı: ${JSON.stringify(yerler)}`);
+    } finally {
+      rmSync(dizin, { recursive: true, force: true });
+    }
+  }
+});
+
+test('gorsele_yapisik_giris_liste_icinde: liste içindeki görselin girişi maddenin genişliğinde ölçülür', () => {
+  // 27 sözcük: metin genişliğinde (442 pt) iki satır, işaretli maddenin içinde (424 pt) üç satır.
+  const SOZ = ['görselden', 'önce', 'gelen', 'giriş', 'cümlesi', 'satır', 'sayar'];
+  const giris = `Kisagiris ${Array.from({ length: 27 }, (_, i) => SOZ[i % SOZ.length]).join(' ')} Sonsoz.`;
+  const sekil = `#sekil("/docs/${G}varyant-tur-once.png", "1.1", "R", giris: [${giris}])`;
+  const bas = ['#import "/web/kilavuz/sablon/kilavuz.typ": *', '#show: kilavuz', '#bolum(1, "A")', ''];
+  // Bağlanmayan giriş ayrı dizilir; şeklin önüne <sekil-oncesi> işareti konur.
+  const ayriMi = (typ: string): boolean => (derle<number>(typ, '', 'query(<sekil-oncesi>).len()') ?? 0) === 1;
+  assert.equal(ayriMi([...bas, sekil, ''].join('\n')), false, 'metin genişliğinde iki satırlık giriş bağlanmalı');
+  assert.equal(ayriMi([...bas, '#isaretli-liste[', '#isaretli-madde(1)[Madde.', '', sekil, ']', ']', ''].join('\n')), true,
+    'maddenin içinde üç satır tutan giriş bağlanmamalı');
+});
+
 test('gorsele_yapisik_giris_olculur: sınır karakter sayısı değil, gerçek yazı tipinde ölçülen satırdır', () => {
   // İkisi de 170 karakterden uzun; dar harflisi iki, geniş harflisi üç satır tutar.
   const paragraf = (soz: string): string => `Kisagiris@ ${`${soz} `.repeat(30)}Sonsoz@.`;

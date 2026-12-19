@@ -699,6 +699,14 @@ Proje sahibinin düzeltme listesi (17 Aralık 2026):
   - [ ] **Başlık satırı bağlaçla bitmez (şimdi, kural genişler).** Bölüm başlığında satır sonunda kalamayacak
     sözcükler: "ve", "ile", "veya" ve "ya da"nın "ya"sı. Test her biri için. **v0.4.0 notu:** İngilizce
     kılavuzda karşılıkları "and", "or", "with".
+  - **Bölünmez boşluk yedeği kalır (proje sahibi, 19 Aralık 2026; karar verildi).** Başlık iki dengeli satıra
+    bölünemediğinde bağlaç sonraki sözcüğe bölünmez boşlukla bağlanır (`0e19db1`).
+  - [ ] **Test ikiye ayrılır (Görev 21'den sonra; gevşetilmiş denetim geri alınır):**
+    - Dengeli bölünebilen bir başlık: "tam iki satır" denetimi geri gelir.
+    - Dengeli bölünemeyen bir başlık için ayrı test: satır sayısı serbest; hiçbir satır "ve", "ile", "veya" ya da
+      "ya" ile bitmez.
+  - **Kılavuz 4.1–4.4–6.5 tutarlılığı:** proje sahibi okudu, tutarlı (19 Aralık 2026). Düzeltme turunun gözden
+    geçirmesinde açık kalan bu ⚠️ maddesi kapandı.
   - **"Son iki paragraf aynı sayfada" kuralı kalır.**
   - **4. bölümün kısa son sayfası şimdi düzeltilmez;** pilot sonrası metinler bölümü yeniden akıtacak.
   - **İstenmemiş kural yasağı:** bundan sonra istenmemiş bir kural ya da davranış uygulanmadan önce proje
@@ -917,6 +925,9 @@ main'de. Aşağıdaki CLAUDE.md maddesi bu yüzden kapandı. Kılavuz dizgisi ma
   v031'de, main birleştirildikten sonra, ya da v0.5.0 dalında) `docs/v100-yol-haritasi.md`'deki v0.5.0
   "Kaynaklar" maddesine şu cümle eklenir: "§2.11 v0.5.0'da güncellenene kadar çelişkide tasarım belgesi
   geçerlidir." Dosya v031'de henüz yok; v031 main'i içerdiğinde ya da v0.5.0 dalı açıldığında yapılır.
+- **Ertelenen (proje sahibi notu, 19 Aralık 2026):** başlık bağlaç kuralı bugün yalnızca küçük harfli "ve", "ile",
+  "veya", "ya"yı tanır; "ya" için ardından "da" gelmesine bakılmaz. Büyük harfli bağlaçlar ileride kurala alınırsa
+  küçük harfe çevirme Türkçe kurallarıyla yapılır (İ→i, I→ı).
 - [ ] **CLAUDE.md'ye CI bekleme istisnası (proje sahibi, 19 Aralık 2026).** v031 main'e birleşirken eklenir:
   yalnızca plan, spec ya da karar kaydı değiştiren commit'ler önceki commit'in CI'ı sürerken push edilebilir;
   push koşan CI'ı iptal etmemeli (iş akışlarında `cancel-in-progress` yok); önceki CI sonucu yine okunur,

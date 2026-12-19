@@ -953,9 +953,22 @@ Pilot kapandı; kayıt `docs/pilot-kaydi.md`'de. Pilotlar v0.3.0 ile yapıldı, 
   - a'da 900 pikselin altında "dengelenir / dengelenmez" yazısı gizlenir. e2e iki genişlikte denetler.
   - Bölüm 4'teki 1. gözlem: kapalı ve kullanılamaz sütunda tür yazısı "kullanılamaz" olur. Önce düşen bir test
     yazılır.
-  - **Altın dosyalar:** APA metinleri altın dosyaların APA sayfalarını değiştirir. Yenileme sıranın 3. adımında,
-    tek seferde ve onayla yapılır. O zamana kadar ne yapılacağı proje sahibine soruldu (20 Aralık 2026). Yanıt
-    gelene kadar çekirdek APA metinleri commit edilmez; arayüz metinleri edilir.
+  - **Çekirdek APA metinleri: seçenek A (proje sahibi, 20 Aralık 2026; karar verildi).** Görev 24 yalnızca
+    arayüz metinlerini ve kılavuzun kaynak metnini kapsar. Çekirdek APA metinleri Görev 24b'dedir; geçiş modu
+    genişletilmez, hiçbir test gevşetilmez.
+- [ ] **Görev 24b: Çekirdek APA metinleri** (ayrı commit; Görev 19'dan sonra, altın yenilemesinden hemen önce).
+  - Kapsam: "Ort. (SS)" (yalnızca Türkçe tablo), Not cümlesi (TR ve EN), "orantılı dağıtım yapılamadı" ve EN
+    " Stratified allocation was not possible.", dipnot metinleri.
+  - Sıra (proje sahibi, 20 Aralık 2026): Görev 19 → çekirdek APA metinleri (ayrı commit) → altın dosyaların tek
+    seferde yenilenmesi.
+  - **Açık soru (proje sahibine soruldu, 20 Aralık 2026):** Bu commit'te altın dosyalar değişmezse altın test APA
+    sayfalarında düşer ve commit'in CI'ı kırmızı olur. Ne yapılacağı proje sahibinin kararıdır.
+- [ ] **Altın yenilemesinin onay isteği (proje sahibi, 20 Aralık 2026; karar verildi).**
+  - Altın farkı, değişen her hücre sınıflandırılarak getirilir. Her hücre şu iki sınıftan birine girmelidir:
+    1. Metin tablosundaki onaylı bir metin değişikliği: "Ort. (SS)", Not cümlesi, "orantılı dağıtım", dipnot.
+    2. Görev 19'dan gelen, kapalı bir satırdaki *p* değeri.
+  - Hiçbir sınıfa girmeyen tek bir hücre bile varsa yenileme yapılmaz; durulur ve proje sahibine gösterilir.
+  - Atama ve Denge raporu sayfalarının değişmediği ayrıca doğrulanır.
 - [ ] **Görev 25: Denge grafiği, seçenek C** (karar verildi, 20 Aralık 2026).
   - **Özet önce:** grafiğin yerinde, yalnızca küçük farkı olan satırlar düz cümlelerle listelenir. Örnek: "İl ·
     İstanbul: Kontrol grubunda daha fazla (Deney %22,2 · Kontrol %29,6)".

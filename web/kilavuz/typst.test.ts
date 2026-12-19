@@ -322,6 +322,48 @@ test('kontrol_listesi_kutusu: görev maddeli alıntı KONTROL LİSTESİ kutusu o
   });
 });
 
+// ---- Bölüm başlıkları ----
+
+test('bolum_basligi_dengeli: iki satıra kırılan bölüm başlığı dengeli kırılır, satır "ve" ile bitmez; içindekiler, kısım sayfası ve üst bilgi tek satır', () => {
+  const typ = mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK);
+  type Soz = [string, number, number];
+  const [sozler, acilis, acilis8] = derle<[Soz[], number, number]>(typ,
+    // Görünmez PDF yer imi başlıkları (place(hide(heading))) yerleşimi etkilemez; ölçüme girmesinler.
+    '#show heading: none\n' +
+      '#show regex("\\\\b(Sık|sorular|ve|giderme|Aynı|üretmek|ayarları|kullanmak)\\\\b"): it => [#it#metadata(it.text)<bsoz>]',
+    '(query(<bsoz>).map(m => (m.value, m.location().page(), m.location().position().y.pt())),' +
+      ' ..("A", "8").map(n => query(<baslik>).filter(m => m.value.tur == "bolum" and m.value.no == n).first().location().page()))',
+  ) as [Soz[], number, number];
+  // Yalnızca başlıktaki sözcükler: aynı sayfada "Sık" ile "giderme" birlikte geçen yerler (başlık kopyaları).
+  const yerler = (bas: string, son: string): { sayfa: number; bas: number; son: number }[] => {
+    const sonuc: { sayfa: number; bas: number; son: number }[] = [];
+    for (const [ad, sayfa, y] of sozler) {
+      if (ad !== bas) continue;
+      const sonraki = sozler.find(([a, s, y2]) => a === son && s === sayfa && y2 >= y - 1 && y2 - y < 100);
+      if (sonraki) sonuc.push({ sayfa, bas: y, son: sonraki[2] });
+    }
+    return sonuc;
+  };
+  const sss = yerler('Sık', 'giderme');
+  assert.ok(sss.length >= 4, `başlık kopyaları (içindekiler, kısım, açılış, üst bilgi): ${JSON.stringify(sss)}`);
+  const iri = sss.filter((k) => k.sayfa === acilis);
+  assert.equal(iri.length, 1, `açılışta iki satırlı başlık: ${JSON.stringify(sss)}`);
+  const k = iri[0] as { bas: number; son: number };
+  const satir = (ad: string): number => (sozler.find(([a, s, y]) => a === ad && s === acilis && y >= k.bas - 1 && y <= k.son + 1) as Soz)[2];
+  assert.equal(satir('sorular'), k.bas, 'açılışta "Sık sorulan sorular" ilk satırda');
+  assert.equal(satir('ve'), k.son, 'açılışta "ve sorun giderme" ikinci satırda');
+  assert.ok(k.son > k.bas, 'açılışta başlık iki satır');
+  // İçindekiler, kısım sayfası ve üst bilgi: tek satır.
+  const digerleri = sss.filter((x) => x.sayfa !== acilis);
+  assert.ok(digerleri.length >= 3, `içindekiler, kısım sayfası, üst bilgi: ${JSON.stringify(digerleri)}`);
+  for (const x of digerleri) assert.equal(x.son, x.bas, `s. ${x.sayfa}: başlık tek satır olmalı`);
+  // 8. bölüm açılışı: "…üretmek ve / ayarları…" değil, "…üretmek / ve ayarları…" (başlık sayfanın ilk sözcükleri).
+  const ilkGecis = (ad: string): number => (sozler.find(([a, s]) => a === ad && s === acilis8) as Soz)[2];
+  assert.ok(ilkGecis('ve') > ilkGecis('üretmek'), '8. bölüm: "ve" ikinci satırda olmalı');
+  assert.equal(ilkGecis('ve'), ilkGecis('ayarları'));
+  assert.equal(ilkGecis('Aynı'), ilkGecis('üretmek'));
+});
+
 // ---- Görseller ----
 
 test('gorsel_basliksiz_hata: başlıksız görsel yolu yazan hatayla durur', () => {

@@ -330,6 +330,26 @@
     _cubuk()
   })
 }
+// Bölüm açılışındaki iri başlık: metin genişliğine sığmazsa iki satıra dengeli kırılır. Kırılma yeri, uzun
+// satırı en kısa yapan sözcük arasıdır; bir satır bağlaçla ("ve", "ile", "ya", "veya") bitmez ("Sık sorulan
+// sorular / ve sorun giderme", "…ve sorun / giderme" değil). İki satıra sığmıyorsa olağan kırılma kalır.
+// İçindekiler, kısım sayfası ve üst bilgi başlığı kendi yerlerinde olduğu gibi (tek satır) yazar. Bağlam ister.
+#let _dengeli-baslik(ad, bicim) = {
+  let genislik(s) = measure(bicim(s)).width
+  let sinir = sayfa-duzeni.metin-genisligi
+  if genislik(ad) <= sinir { return bicim(ad) }
+  let sozler = ad.split(" ")
+  let baglaclar = ("ve", "ile", "ya", "veya")
+  let en-iyi = none
+  for i in range(1, sozler.len()) {
+    if sozler.at(i - 1) in baglaclar { continue }
+    let (bir, iki) = (sozler.slice(0, i).join(" "), sozler.slice(i).join(" "))
+    let uzun = calc.max(genislik(bir), genislik(iki))
+    if uzun <= sinir and (en-iyi == none or uzun < en-iyi.uzun) { en-iyi = (uzun: uzun, bir: bir, iki: iki) }
+  }
+  if en-iyi == none { bicim(ad) } else { bicim(en-iyi.bir + "\n" + en-iyi.iki) }
+}
+
 #let bolum(no, ad, ust: none) = {
   if no == none { return _bolum-sayfada(ad) }
   pagebreak(weak: true)
@@ -355,7 +375,8 @@
     text(font: sans, weight: "semibold", size: 8.5pt, tracking: 1.6pt, fill: renk.vurgu, buyuk(etiket-metni))
     v(2mm)
   }
-  text(font: sans, weight: "bold", size: 26pt, fill: renk.murekkep, ad)
+  context _dengeli-baslik(ad, s => text(font: sans, weight: "bold", size: 26pt, fill: renk.murekkep,
+    s.split("\n").join(linebreak())))
   v(1mm)
   _cubuk()
   v(5mm)

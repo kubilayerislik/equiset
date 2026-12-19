@@ -142,6 +142,37 @@ test('Tümü anahtarı hepsini kapatıp açar; durum metni; hiç bilgi yoksa Dev
   await expect(tabaka).toBeChecked();
 });
 
+// Görev 24 (metin tablosu a, b): başlığın altındaki iki satır; anahtarın yanındaki durum yazısı
+// 900 pikselde ve üstünde görünür, altında gizlenir (yalnızca alt satır kalır). Erişilebilir ad değişmez.
+test('başlık altı iki satır; anahtarın yanında "dengelenir / dengelenmez", 900 pikselin altında gizli', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await bilgilereGec(page, testdata('ornek-kucuk.xlsx'));
+  await expect(page.getByTestId('bilgiler-alt-satiri')).toHaveText(
+    'Açık bilgiler iki grupta benzer olacak şekilde dağıtılır. Kapalı bilgiler gruplar oluşturulurken kullanılmaz; “APA tablosunda göster” işaretliyse tabloda yine yer alır.',
+  );
+  await expect(page.getByTestId('tur-yardimi')).toHaveText(
+    '“türü değiştir”, bilginin sayı mı seçenek mi sayılacağını belirler: Sayıda iki grubun ortalaması, seçenekte her seçeneğin oranı karşılaştırılır. Puan ve yaş gibi miktarlar sayı; okul ya da il kodu gibi adlar seçenek olmalıdır.',
+  );
+  const yas = satir(page, 'Yaş').getByTestId('anahtar-durumu');
+  await expect(yas).toBeVisible();
+  await expect(yas).toHaveText('dengelenir');
+  await anahtar(page, 'Yaş').click();
+  await expect(anahtar(page, 'Yaş')).toHaveAttribute('aria-checked', 'false');
+  await expect(yas).toHaveText('dengelenmez');
+  // Ekran okuyucu durumu anahtardan (aria-checked) duyar; yazı yinelenmez, ad aynı kalır.
+  await expect(anahtar(page, 'Yaş')).toHaveAccessibleName('Yaş dengelensin');
+  await expect(yas).toHaveAttribute('aria-hidden', 'true');
+
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect(yas).toBeHidden();
+  await expect(page.getByTestId('anahtar-durumu').first()).toBeHidden();
+  await expect(page.getByTestId('bilgiler-alt-satiri')).toBeVisible();
+  await expect(page.getByTestId('tur-yardimi')).toBeVisible();
+
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(yas).toBeVisible();
+});
+
 test('kişileri tanıtan sütun değiştirilir; yoksa satır numarası metni ve "seç"', async ({ page }) => {
   await bilgilereGec(page, testdata('ornek-kucuk.xlsx'));
   const ust = page.getByTestId('kimlik-satiri');
@@ -459,6 +490,33 @@ test('tarih ve 20\'den fazla seçenekli sütun: açılınca seçenek sayısı bi
   await anahtar(page, 'Meslek').click();
   await expect(meslek.getByTestId('cok-secenek-bilgisi')).toHaveCount(0);
   await expect(meslek).toContainText(uyari);
+});
+
+// Görev 24 (metin tablosu bölüm 4, 1. gözlem): kapalı ve kullanılamaz sütunda tür yazısı
+// "kullanılamaz"; açılınca seçenek sayısı, kapatılınca yine "kullanılamaz".
+test('kapalı ve kullanılamaz sütunda tür yazısı "kullanılamaz"', async ({ page }) => {
+  await bilgilereGec(page, testdata('eksik-veri.xlsx'));
+  const tarih = satir(page, 'Kayıt tarihi');
+  await expect(anahtar(page, 'Kayıt tarihi')).toHaveAttribute('aria-checked', 'false');
+  await expect(tarih).toContainText('kullanılamaz · türü değiştir');
+  await expect(tarih).not.toContainText('seçenek · türü değiştir');
+  await anahtar(page, 'Kayıt tarihi').click();
+  await expect(tarih).toContainText('40 seçenek · türü değiştir');
+  await expect(tarih).not.toContainText('kullanılamaz');
+  await anahtar(page, 'Kayıt tarihi').click();
+  await expect(tarih).toContainText('kullanılamaz · türü değiştir');
+
+  await page.goto('about:blank');
+  await bilgilereGec(page, testdata('cok-duzeyli.xlsx'));
+  await expect(anahtar(page, 'Meslek')).toHaveAttribute('aria-checked', 'false');
+  await expect(satir(page, 'Meslek')).toContainText('kullanılamaz · türü değiştir');
+
+  // Boş (kilitli) sütun da kapalı ve kullanılamaz; kapalı ama kullanılabilir sütun türünü gösterir.
+  await page.goto('about:blank');
+  await bilgilereGec(page, bosSutunluDosya());
+  await expect(satir(page, 'Not')).toContainText('kullanılamaz · türü değiştir');
+  await expect(anahtar(page, 'Gönüllü')).toHaveAttribute('aria-checked', 'false');
+  await expect(satir(page, 'Gönüllü')).toContainText('1 seçenek · türü değiştir');
 });
 
 test('kapalı sayı sütununda ondalık sorusu cevaplanabilir; Devam etkin kalır', async ({ page }) => {

@@ -23,8 +23,14 @@ import {
 } from '../model/durum';
 import { baslikSoruEki, ondalikSorusu, sayiOkunusu } from '../model/sayi-okunusu';
 import { sayiOlmayanUyarisi } from '../model/sayi-olmayan';
-import { digerBirlestirmeleri } from '../model/yapilandirma';
-import { APA_GOSTER_ETIKETI } from '../metinler-v031';
+import { digerBirlestirmeleri, sutunTuru } from '../model/yapilandirma';
+import {
+  ANAHTAR_DURUMU,
+  APA_GOSTER_ETIKETI,
+  BILGILER_ALT_SATIRI,
+  KULLANILAMAZ_TURU,
+  TUR_YARDIMI,
+} from '../metinler-v031';
 import type { ColumnSchema } from '../tipler/cekirdek/ColumnSchema';
 import type { OndalikAyirici } from '../tipler/cekirdek/OndalikAyirici';
 import type { Uyari } from '../tipler/cekirdek/Uyari';
@@ -200,7 +206,10 @@ function BilgiSatiri({
   const ondalik = sutun?.ondalik;
   const belirsiz = typeof ondalik === 'object' && 'Belirsiz' in ondalik ? ondalik.Belirsiz : null;
   const celiski = typeof ondalik === 'object' && 'Celiski' in ondalik ? ondalik.Celiski : null;
-  const tur = kategorik ? `${sutun?.distinct ?? 0} seçenek` : 'Sayı';
+  // Kapalı ve önerisi kullanılamaz olan sütun yapılandırmaya `kullanilamaz` gider; tür yazısı da
+  // bunu söyler (metin tablosu bölüm 4, 1. gözlem).
+  const tur =
+    sutunTuru(b) === 'kullanilamaz' ? KULLANILAMAZ_TURU : kategorik ? `${sutun?.distinct ?? 0} seçenek` : 'Sayı';
   const diger = digerBirlestirmeleri(durum, b.index).length > 0;
   const cokSecenek = cokSecenekBilgisi(durum, b);
   // "APA tablosunda göster" yalnız kapalı satırda (§13); kimlik benzeri sütunda neden satırı.
@@ -325,6 +334,12 @@ function BilgiSatiri({
           {kilit === 'bos' ? BOS_SUTUN_ACIKLAMASI : SABIT_SUTUN_ACIKLAMASI}
         </span>
       )}
+      {/* Görünür durum yazısı (metin tablosu a); 900 pikselin altında gizli. Ekran okuyucu durumu
+          anahtarın aria-checked'inden duyar, yazı yinelenmesin diye aria-hidden. */}
+      <span data-testid="anahtar-durumu" aria-hidden="true" className="hidden text-sm text-ink-2 min-[900px]:inline">
+
+        {ANAHTAR_DURUMU(b.acik)}
+      </span>
       <Anahtar
         acik={b.acik}
         etiket={`${b.baslik} dengelensin`}
@@ -582,7 +597,12 @@ export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
       <h1 className="mb-2 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-bold tracking-[-0.02em]">
         Hangi bilgiler dengelensin?
       </h1>
-      <p className="mb-7 text-[17px] text-ink-2">Açık olan bilgiler iki grupta benzer olacak şekilde dağıtılır.</p>
+      <p data-testid="bilgiler-alt-satiri" className="mb-2 text-[17px] text-ink-2">
+        {BILGILER_ALT_SATIRI}
+      </p>
+      <p data-testid="tur-yardimi" className="mb-7 text-[15px] text-ink-2">
+        {TUR_YARDIMI}
+      </p>
       <SablonBandi durum={durum} />
       {genel.length > 0 && (
         <div data-testid="genel-uyarilar" className="mb-3.5 rounded-[14px] bg-info-bg px-4 py-3 text-[15px] text-info">

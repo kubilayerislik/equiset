@@ -1,7 +1,24 @@
-// v0.3.1'in pilot sonrası kesinleşecek arayüz metinleri (tasarım §10). Hepsi yer tutucudur;
-// kesin metin geldiğinde yalnızca burası değişir. Çekirdek tarafındaki karşılığı
-// crates/core/src/apa/metinler.rs.
+// v0.3.1'in pilot sonrası kesinleşen arayüz metinleri (tasarım §10; metin tablosu
+// 2026-12-20-v031-metin-tablosu.md, "Kararlar", proje sahibi 20 Aralık 2026). Çekirdek tarafındaki
+// karşılığı crates/core/src/apa/metinler.rs.
 import type { Alfa } from './tipler/cekirdek/Alfa.ts';
+
+/** Bilgiler adımında başlığın altındaki satır (metin tablosu a). */
+export const BILGILER_ALT_SATIRI =
+  'Açık bilgiler iki grupta benzer olacak şekilde dağıtılır. Kapalı bilgiler gruplar oluşturulurken kullanılmaz; “APA tablosunda göster” işaretliyse tabloda yine yer alır.';
+
+/**
+ * Bilgi satırındaki anahtarın yanında görünür durum yazısı (metin tablosu a). 900 pikselin altında
+ * gizlenir; ekran okuyucu durumu anahtarın kendisinden duyar.
+ */
+export const ANAHTAR_DURUMU = (acik: boolean): string => (acik ? 'dengelenir' : 'dengelenmez');
+
+/** Kapalı ve önerisi kullanılamaz olan sütunun tür yazısı (metin tablosu bölüm 4, 1. gözlem). */
+export const KULLANILAMAZ_TURU = 'kullanılamaz';
+
+/** Bilgiler adımında başlığın altındaki ikinci satır: "türü değiştir"in açıklaması (metin tablosu b). */
+export const TUR_YARDIMI =
+  '“türü değiştir”, bilginin sayı mı seçenek mi sayılacağını belirler: Sayıda iki grubun ortalaması, seçenekte her seçeneğin oranı karşılaştırılır. Puan ve yaş gibi miktarlar sayı; okul ya da il kodu gibi adlar seçenek olmalıdır.';
 
 /** Sonuç ekranında APA tablosunun üstündeki α seçiminin etiketi (§6.1). */
 export const ALFA_ETIKETI = 'Anlamlılık düzeyi (α)';

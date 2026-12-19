@@ -1,7 +1,40 @@
 # v0.3.1 §10 metin tablosu (Görev 22; onay bekliyor)
 
-Kayıt: 20 Aralık 2026. Durum: **öneri.** Onaydan önce hiçbir metin uygulanmaz. Katılımcıların bildireceği yeni
+Kayıt: 20 Aralık 2026. Durum: **KARAR VERİLDİ (proje sahibi, 20 Aralık 2026).** Bağlayıcı olan, aşağıdaki
+"Kararlar" bölümüdür; bölüm 1–4'teki öneriler yalnızca gerekçe olarak kalır. Katılımcıların bildireceği yeni
 maddeler bu tabloya eklenir.
+
+## Kararlar (kesin metinler)
+
+- **a) Anahtar.**
+  - Başlığın altındaki satır: "Açık bilgiler iki grupta benzer olacak şekilde dağıtılır. Kapalı bilgiler gruplar
+    oluşturulurken kullanılmaz; “APA tablosunda göster” işaretliyse tabloda yine yer alır."
+  - Anahtarın yanında görünür durum yazısı: "dengelenir" / "dengelenmez". 900 pikselin altında bu yazı gizlenir;
+    yalnızca alt satır kalır.
+- **b) "türü değiştir"**, başlığın altındaki ikinci satır: "“türü değiştir”, bilginin sayı mı seçenek mi
+  sayılacağını belirler: Sayıda iki grubun ortalaması, seçenekte her seçeneğin oranı karşılaştırılır. Puan ve yaş
+  gibi miktarlar sayı; okul ya da il kodu gibi adlar seçenek olmalıdır."
+- **c) Eşit dağıtma kutusu.**
+  - Etiket: "Her seçeneği gruplara orantılı dağıt".
+  - Yardım satırı: "İşaretlenirse bu bilginin her seçeneğindeki kişiler iki gruba, grup büyüklükleriyle orantılı
+    dağıtılır (gruplar eşitse eşit sayıda; tam bölünmüyorsa bir kişi fark olabilir). İşaretlenmezse bilgi yine
+    dengelenir, ama oranlar arasında küçük farklar kalabilir."
+  - Bölüm 3'teki yerler "orantılı dağıtıldı / orantılı dağıtılamadı / orantılı dağıtım" olarak değişir.
+    Bölüm 3'teki "paylaştır-" önerilerinin yerine bu sözcükler kullanılır.
+  - İngilizce APA Not'u: " Stratified allocation was not possible."
+- **2.** Türkçe tabloda ", Ort. (SS)"; İngilizce tabloda ", *M* (*SD*)".
+- **3.** ",735" yazımı kalır.
+- **4. Not cümlesi.** CONSORT ibaresi çıkar.
+  - TR: "Gruplar yeniden rastgeleleme ile oluşturulduğu için *p* değerleri betimleyicidir; dengeyi SMD gösterir.
+    Dengelenen değişkenlerde *p* değerleri yükselme eğilimindedir; dengelemede kullanılmayan değişkenlerde ise
+    gerçek bir fark olmasa da testlerin yaklaşık *α* oranında anlamlı çıkması beklenir."
+  - EN: "Because groups were formed by rerandomization, *p* values are descriptive; balance is shown by the SMD.
+    For balanced variables, *p* values tend to be high; for variables not used for balancing, about *α* of the tests
+    are expected to be significant even when there is no true difference."
+- **1, 5, 6, 7d-1, 7d-2, 9a, 9b, 10 ve öteki yer tutucular:** bölüm 2'deki önerildiği gibi.
+- **Bölüm 4.**
+  - 1. gözlem düzeltilir: kapalı ve kullanılamaz sütunda tür yazısı "kullanılamaz" olur.
+  - 2. gözlem bilinçli davranış olarak kalır.
 
 - **Kaynaklar:**
   - spec §10 (`2026-12-16-v031-tur-dengelensin-alfa-design.md`);

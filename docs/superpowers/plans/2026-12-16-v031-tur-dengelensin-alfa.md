@@ -939,6 +939,42 @@ Pilot kapandı; kayıt `docs/pilot-kaydi.md`'de. Pilotlar v0.3.0 ile yapıldı, 
   - Her seçeneğin hangi metinleri değiştirdiği yazılır.
   - Katılımcıların yanıtı gelince seçenekler buna göre daraltılır.
   - Grafik değişikliği v0.3.1'e girer. Kılavuz görselleri yalnızca bir kez üretilir.
+  - **Yapıldı (20 Aralık 2026):** seçenekler `docs/superpowers/specs/2026-12-20-grafik-secenekleri/`'de.
+- **Görev 22 ve 23 onaylandı (proje sahibi, 20 Aralık 2026; karar verildi).**
+  - Kesin metinler `docs/superpowers/specs/2026-12-20-v031-metin-tablosu.md`'nin "Kararlar" bölümündedir.
+  - Grafikte seçenek C kabul edildi.
+- [ ] **Görev 24: Metinlerin uygulanması.** Metin tablosundaki "Kararlar"ın hepsi uygulanır:
+  - arayüz (a, b, c, 7d-1, 7d-2, 9b, 10, bölüm 3'teki yerler, bölüm 4'teki 1. gözlem);
+  - çekirdek APA metinleri (Ort. (SS), Not cümlesi, "orantılı dağıtım yapılamadı" ve EN karşılıkları);
+  - metni harfi harfine sabitleyen testler (`metin-tablosu-olgular.md` bölüm 3'teki liste).
+
+  Kurallar:
+  - Kullanım kılavuzunun kaynak metni aynı görevde güncellenir; PDF yeniden üretilmez (sıradaki 5. adım).
+  - a'da 900 pikselin altında "dengelenir / dengelenmez" yazısı gizlenir. e2e iki genişlikte denetler.
+  - Bölüm 4'teki 1. gözlem: kapalı ve kullanılamaz sütunda tür yazısı "kullanılamaz" olur. Önce düşen bir test
+    yazılır.
+  - **Altın dosyalar:** APA metinleri altın dosyaların APA sayfalarını değiştirir. Yenileme sıranın 3. adımında,
+    tek seferde ve onayla yapılır. O zamana kadar ne yapılacağı proje sahibine soruldu (20 Aralık 2026). Yanıt
+    gelene kadar çekirdek APA metinleri commit edilmez; arayüz metinleri edilir.
+- [ ] **Görev 25: Denge grafiği, seçenek C** (karar verildi, 20 Aralık 2026).
+  - **Özet önce:** grafiğin yerinde, yalnızca küçük farkı olan satırlar düz cümlelerle listelenir. Örnek: "İl ·
+    İstanbul: Kontrol grubunda daha fazla (Deney %22,2 · Kontrol %29,6)".
+    - Ardından: "Grafikteki diğer N satırda iki grup birbirine çok yakın."
+    - Eksik göstergesi satırları 7d-1 kalıbıyla yazılır: "“Yaş” bilgisi boş olanlar: …".
+    - En çok 10 satır gösterilir; kalanlar için "ve N satır daha (ayrıntılı grafikte)" yazılır.
+    - Satır sırası grafikteki ve tablodaki sırayla aynıdır.
+  - **Ayrıntılı grafik:** bugünkü grafik "Ayrıntılı grafik" başlığı altında katlı durur.
+    - **Eksen yönü düzeltilir; v0.3.0 tasarımındaki aynalama kararı kalkar.**
+      - Eksi solda, artı sağda; etiketler işaretlidir (−0,2 … 0,2).
+      - Sol altta "Kontrol grubunda daha fazla", sağ altta "Deney grubunda daha fazla" yazar (kullanıcının grup
+        etiketleriyle).
+      - Fark sütunundaki işaret ile noktanın yönü her satırda uyuşur. Bunu bir test denetler.
+    - Katlı grafikte ▲ için tek satırlık açıklama: "▲ küçük fark (|fark| ≥ 0,1)".
+  - Başlık cümlesi, erişilebilirlik (`aria-describedby`) ve "Aynı bilgiler aşağıdaki tabloda" bağlantısı kalır.
+  - Katılımcıların yanıtı gelirse ince ayar yapılır; ana yön değişmez.
+  - Kullanım kılavuzunun 6.4 bölümü ve görselleri buna göre yeniden yazılır. Görseller sıranın 5. adımında, tek
+    seferde üretilir.
+  - Deneme kodu (`scratchpad/grafik-deneme`) yalnızca fikir kaynağıdır; kod yeniden yazılır.
 - **Onaylardan sonra sıra:**
   1. metinler ve grafik;
   2. Görev 19;

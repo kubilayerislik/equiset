@@ -16,7 +16,7 @@ Araç, katılımcı listesi içeren bir Excel dosyasını demografik özellikler
 | Ölçek | Dosya başına 600+ katılımcı; hedef 10.000 kişiye kadar akıcı çalışma |
 | Ekip | Rust ve TypeScript bilen geliştiriciler |
 
-Tahmini süre: v1.0 için 8–10 hafta, analiz modu için 2–3 hafta daha.
+Tahmini süre: v1.0 için 8–10 hafta, analiz modu için 2–3 hafta daha (ilk tahmin; analiz modu ve İngilizce arayüz v1.0'a girer, bkz. [`docs/v100-yol-haritasi.md`](v100-yol-haritasi.md)).
 
 ## Kapsam ve gereksinimler
 
@@ -265,7 +265,7 @@ Sürekli entegrasyon her değişiklikte tüm katmanları koşar ve derlenmiş HT
 
 ## Yol haritası
 
-v1.0 yaklaşık 8–10 haftada, deney sonrası analiz modu (v1.1) 2–3 hafta sonra hazır olur. Süreler tahmindir ve ekip büyüklüğüne göre değişir.
+Deney sonrası analiz modu ve İngilizce arayüz v1.0'a girer; v1.0 her şeyin tamamlandığı sürümdür (proje sahibi kararı, 18 Aralık 2026). Aşamalar ve kapı ölçütleri: [`docs/v100-yol-haritasi.md`](v100-yol-haritasi.md).
 
 &#91;embedded content: Yol haritası · 5 faz, 3 kapı\]
 

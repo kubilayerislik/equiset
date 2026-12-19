@@ -10,7 +10,7 @@ Formüllerde şu gösterim kullanılır: T deney grubu, C kontrol grubu, n_T ve 
 
 ## 1. Araç ne yapar, ne yapmaz
 
-**Ne yapar.** Equiset, katılımcı listesi içeren bir Excel dosyasını (xlsx, xls, xlsb ya da ods) deney ve kontrol grubuna ayırır. Ayırma tabakalı yeniden rastgeleleme ile yapılır: rastgele atamalar, önceden belirlenen bir denge ölçütünü sağlayan ilk atama bulunana kadar tekrarlanır. Sonuç beş sayfalı bir Excel dosyası olarak indirilir (Atama, Denge raporu, Parametreler, APA Tablo, APA Table). Deney bittikten sonra aynı dosyaya bir sonuç sütunu eklenerek analiz modunda randomizasyon testi yapılabilir (v1.1).
+**Ne yapar.** Equiset, katılımcı listesi içeren bir Excel dosyasını (xlsx, xls, xlsb ya da ods) deney ve kontrol grubuna ayırır. Ayırma tabakalı yeniden rastgeleleme ile yapılır: rastgele atamalar, önceden belirlenen bir denge ölçütünü sağlayan ilk atama bulunana kadar tekrarlanır. Sonuç beş sayfalı bir Excel dosyası olarak indirilir (Atama, Denge raporu, Parametreler, APA Tablo, APA Table). Deney bittikten sonra aynı dosyaya bir sonuç sütunu eklenerek analiz modunda randomizasyon testi yapılabilir (v1.0).
 
 **Verileriniz bilgisayarınızdan çıkmaz.** Equiset tek bir HTML dosyasıdır (`equiset-v<sürüm>.html`). Çift tıklanınca tarayıcıda internet olmadan açılır. Hiçbir ağ isteği yapmaz; dosyanız yalnızca tarayıcının belleğinde işlenir ve hiçbir yere gönderilmez.
 
@@ -21,7 +21,7 @@ Formüllerde şu gösterim kullanılır: T deney grubu, C kontrol grubu, n_T ve 
 - İki grup (deney ve kontrol). Grup büyüklükleri ayrı ayrı girilir; toplamları katılımcı sayısından az olabilir, kalanlar rastgele seçilir ve "Atanmadı" olarak işaretlenir.
 - Bir ya da birkaç kategorik sütunla tabakalama.
 - Denge raporu: her değişken için grup ortalamaları ya da oranları, SMD ve p-değeri.
-- Deney sonrası analiz: randomizasyon testi ve güven aralığı (v1.1).
+- Deney sonrası analiz: randomizasyon testi ve güven aralığı (v1.0).
 
 **Ne yapmaz (v1).**
 

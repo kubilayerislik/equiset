@@ -364,6 +364,38 @@ test('bolum_basligi_dengeli: iki satıra kırılan bölüm başlığı dengeli k
   assert.equal(ilkGecis('Aynı'), ilkGecis('üretmek'));
 });
 
+test('bolum_basligi_baglac: bölüm başlığının satırı "ve", "ile", "veya" ya da "ya da"nın "ya"sıyla bitmez', () => {
+  const basliklar: [string, string][] = [
+    // Kural olmasa en dengeli kırılma bağlaçtan sonradır ("ile" ve "veya"da 367 pt'ye karşı 403 ve 434 pt).
+    ['ve', 'Ayarların kaydedilmesi ve yeniden kullanılması kolaydır'],
+    ['ile', 'Ayarların kaydedilmesi ile yeniden kullanılması kolaydır'],
+    ['veya', 'Ayarların kaydedilmesi veya yeniden kullanılması kolaydır'],
+    ['ya', 'Katılımcıların gruplara ayrılması ya da sonuçların yeniden üretilmesi'],
+  ];
+  const typ = [
+    '#import "/web/kilavuz/sablon/kilavuz.typ": *',
+    '#show heading: none',
+    '#show regex("\\\\p{L}+"): it => [#it#metadata(it.text)<bk>]',
+    '#show: kilavuz',
+    ...basliklar.map(([, b], i) => `#bolum(${i + 1}, "${b}")\n\nMetin.\n`),
+  ].join('\n');
+  const sozler = derle<[string, number, number][]>(typ, '',
+    'query(<bk>).map(m => (m.value, m.location().page(), m.location().position().y.pt()))') ?? [];
+  basliklar.forEach(([baglac, baslik]) => {
+    const ilk = baslik.split(' ')[0] as string;
+    // Açılış sayfasındaki ilk geçiş: başlığın sözcükleri sırayla.
+    const bas = sozler.findIndex(([s]) => s === ilk);
+    const satir = sozler.slice(bas, bas + baslik.split(' ').length);
+    assert.deepEqual(satir.map(([s]) => s), baslik.split(' '), `${baslik}: ölçülemedi`);
+    const ys = [...new Set(satir.map(([, , y]) => y))];
+    // "ya da" başlığı iki satıra dengeli sığmaz ("…ayrılması ya da" 442 pt'yi aşar): olağan kırılma, üç satır.
+    assert.ok(ys.length >= 2, `${baslik}: başlık kırılmalı`);
+    const i = satir.findIndex(([s]) => s === baglac);
+    assert.equal(satir[i]?.[2], satir[i + 1]?.[2], `${baslik}: satır "${baglac}" ile bitiyor: ${JSON.stringify(satir)}`);
+    sozler.splice(bas, satir.length);
+  });
+});
+
 // ---- Görseller ----
 
 test('gorsel_basliksiz_hata: başlıksız görsel yolu yazan hatayla durur', () => {

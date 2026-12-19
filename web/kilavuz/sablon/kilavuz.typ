@@ -361,15 +361,17 @@
   })
 }
 // Bölüm açılışındaki iri başlık: metin genişliğine sığmazsa iki satıra dengeli kırılır. Kırılma yeri, uzun
-// satırı en kısa yapan sözcük arasıdır; bir satır bağlaçla ("ve", "ile", "ya", "veya") bitmez ("Sık sorulan
-// sorular / ve sorun giderme", "…ve sorun / giderme" değil). İki satıra sığmıyorsa olağan kırılma kalır.
+// satırı en kısa yapan sözcük arasıdır; bir satır bağlaçla ("ve", "ile", "veya", "ya da"nın "ya"sı) bitmez
+// ("Sık sorulan sorular / ve sorun giderme", "…ve sorun / giderme" değil; proje sahibinin kuralı). İki
+// satıra dengeli sığmıyorsa olağan kırılma kalır; bağlaç orada da satır sonunda kalmaz.
 // İçindekiler, kısım sayfası ve üst bilgi başlığı kendi yerlerinde olduğu gibi (tek satır) yazar. Bağlam ister.
 #let _dengeli-baslik(ad, bicim) = {
   let genislik(s) = measure(bicim(s)).width
   let sinir = sayfa-duzeni.metin-genisligi
   if genislik(ad) <= sinir { return bicim(ad) }
   let sozler = ad.split(" ")
-  let baglaclar = ("ve", "ile", "ya", "veya")
+  // "ya": "ya da"nın ilk sözcüğü.
+  let baglaclar = ("ve", "ile", "veya", "ya")
   let en-iyi = none
   for i in range(1, sozler.len()) {
     if sozler.at(i - 1) in baglaclar { continue }
@@ -377,7 +379,10 @@
     let uzun = calc.max(genislik(bir), genislik(iki))
     if uzun <= sinir and (en-iyi == none or uzun < en-iyi.uzun) { en-iyi = (uzun: uzun, bir: bir, iki: iki) }
   }
-  if en-iyi == none { bicim(ad) } else { bicim(en-iyi.bir + "\n" + en-iyi.iki) }
+  // İki satıra dengeli sığmıyorsa olağan kırılma; bağlaç orada da satır sonunda kalmasın diye sonraki
+  // sözcüğe bölünmez boşlukla bağlanır.
+  let bagli = range(sozler.len()).map(i => sozler.at(i) + if i == sozler.len() - 1 { "" } else if sozler.at(i) in baglaclar { "\u{a0}" } else { " " }).join()
+  if en-iyi == none { bicim(bagli) } else { bicim(en-iyi.bir + "\n" + en-iyi.iki) }
 }
 
 #let bolum(no, ad, ust: none) = {

@@ -364,35 +364,54 @@ test('bolum_basligi_dengeli: iki satıra kırılan bölüm başlığı dengeli k
   assert.equal(ilkGecis('Aynı'), ilkGecis('üretmek'));
 });
 
-test('bolum_basligi_baglac: bölüm başlığının satırı "ve", "ile", "veya" ya da "ya da"nın "ya"sıyla bitmez', () => {
-  const basliklar: [string, string][] = [
-    // Kural olmasa en dengeli kırılma bağlaçtan sonradır ("ile" ve "veya"da 367 pt'ye karşı 403 ve 434 pt).
-    ['ve', 'Ayarların kaydedilmesi ve yeniden kullanılması kolaydır'],
-    ['ile', 'Ayarların kaydedilmesi ile yeniden kullanılması kolaydır'],
-    ['veya', 'Ayarların kaydedilmesi veya yeniden kullanılması kolaydır'],
-    ['ya', 'Katılımcıların gruplara ayrılması ya da sonuçların yeniden üretilmesi'],
-  ];
+const BAGLACLAR = ['ve', 'ile', 'veya', 'ya'];
+
+/** Her başlık bir bölüm açılışında dizilir; başlığın satırları (her satır sözcük listesi) döner. */
+function baslikSatirlari(basliklar: string[]): string[][][] {
   const typ = [
     '#import "/web/kilavuz/sablon/kilavuz.typ": *',
     '#show heading: none',
     '#show regex("\\\\p{L}+"): it => [#it#metadata(it.text)<bk>]',
     '#show: kilavuz',
-    ...basliklar.map(([, b], i) => `#bolum(${i + 1}, "${b}")\n\nMetin.\n`),
+    ...basliklar.map((b, i) => `#bolum(${i + 1}, "${b}")\n\nMetin.\n`),
   ].join('\n');
   const sozler = derle<[string, number, number][]>(typ, '',
     'query(<bk>).map(m => (m.value, m.location().page(), m.location().position().y.pt()))') ?? [];
-  basliklar.forEach(([baglac, baslik]) => {
-    const ilk = baslik.split(' ')[0] as string;
-    // Açılış sayfasındaki ilk geçiş: başlığın sözcükleri sırayla.
-    const bas = sozler.findIndex(([s]) => s === ilk);
-    const satir = sozler.slice(bas, bas + baslik.split(' ').length);
-    assert.deepEqual(satir.map(([s]) => s), baslik.split(' '), `${baslik}: ölçülemedi`);
-    const ys = [...new Set(satir.map(([, , y]) => y))];
-    // "ya da" başlığı iki satıra dengeli sığmaz ("…ayrılması ya da" 442 pt'yi aşar): olağan kırılma, üç satır.
-    assert.ok(ys.length >= 2, `${baslik}: başlık kırılmalı`);
-    const i = satir.findIndex(([s]) => s === baglac);
-    assert.equal(satir[i]?.[2], satir[i + 1]?.[2], `${baslik}: satır "${baglac}" ile bitiyor: ${JSON.stringify(satir)}`);
-    sozler.splice(bas, satir.length);
+  return basliklar.map((baslik) => {
+    // Açılış sayfasındaki ilk geçiş: başlığın sözcükleri sırayla (bölümler sırayla dizilir).
+    const bas = sozler.findIndex(([s]) => s === baslik.split(' ')[0]);
+    const olculen = sozler.splice(bas, baslik.split(' ').length);
+    assert.deepEqual(olculen.map(([s]) => s), baslik.split(' '), `${baslik}: ölçülemedi`);
+    const satirlar: string[][] = [];
+    olculen.forEach(([s, , y], i) => {
+      if (i === 0 || y !== olculen[i - 1]?.[2]) satirlar.push([]);
+      satirlar.at(-1)?.push(s);
+    });
+    return satirlar;
+  });
+}
+
+test('bolum_basligi_baglac: dengeli bölünebilen başlık tam iki satır; satır "ve", "ile", "veya" ile bitmez', () => {
+  // Kural olmasa en dengeli kırılma bağlaçtan sonradır ("ile" ve "veya"da 367 pt'ye karşı 403 ve 434 pt).
+  const basliklar = ['ve', 'ile', 'veya'].map((b) => `Ayarların kaydedilmesi ${b} yeniden kullanılması kolaydır`);
+  baslikSatirlari(basliklar).forEach((satirlar, i) => {
+    assert.deepEqual(satirlar, [['Ayarların', 'kaydedilmesi'], [['ve', 'ile', 'veya'][i] as string, 'yeniden', 'kullanılması', 'kolaydır']],
+      `${basliklar[i]}: ${JSON.stringify(satirlar)}`);
+  });
+});
+
+test('bolum_basligi_baglac_dengesiz: iki satıra dengeli sığmayan başlıkta satır sayısı serbest, hiçbir satır bağlaçla bitmez', () => {
+  // İkisi de iki satıra dengeli bölünemez: ilkinde "…ayrılması ya da" metin genişliğini (442 pt) aşar, ikincisi
+  // iki satırdan uzundur. Olağan kırılmada bağlaç sonraki sözcüğe bölünmez boşlukla bağlıdır.
+  const basliklar = [
+    'Katılımcıların gruplara ayrılması ya da sonuçların yeniden üretilmesi',
+    'Katılımcı listesinin hazırlanması ve okunması ile grupların oluşturulması veya sonuçların indirilmesi ya da ayarların yeniden kullanılması',
+  ];
+  baslikSatirlari(basliklar).forEach((satirlar, i) => {
+    assert.ok(satirlar.length >= 2, `${basliklar[i]}: başlık kırılmalı`);
+    for (const satir of satirlar.slice(0, -1)) {
+      assert.ok(!BAGLACLAR.includes(satir.at(-1) as string), `${basliklar[i]}: satır "${satir.at(-1)}" ile bitiyor: ${JSON.stringify(satirlar)}`);
+    }
   });
 });
 

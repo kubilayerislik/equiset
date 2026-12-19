@@ -900,6 +900,14 @@ gelen kapalı bilgilerin *p* değerlerini değiştiriyor.
 Durum (18 Aralık 2026): CLAUDE.md'deki iki kural PR #13'te (yol haritası belge PR'ı). Kılavuz dizgisi maddeleri
 kod ve test gerektirdiği için o PR'a alınmadı; Görev 14'te yapılır.
 
+Durum (19 Aralık 2026): PR #13 main'e birleşti (`3b46c51`); CLAUDE.md kuralları ve `docs/v100-yol-haritasi.md`
+main'de. Aşağıdaki CLAUDE.md maddesi bu yüzden kapandı. Kılavuz dizgisi maddeleri Görev 14'te yapıldı.
+
+- [ ] **Yol haritası notu (proje sahibi, 19 Aralık 2026).** Sonraki ilk belge commit'inde (ayrı PR gerekmez;
+  v031'de, main birleştirildikten sonra, ya da v0.5.0 dalında) `docs/v100-yol-haritasi.md`'deki v0.5.0
+  "Kaynaklar" maddesine şu cümle eklenir: "§2.11 v0.5.0'da güncellenene kadar çelişkide tasarım belgesi
+  geçerlidir." Dosya v031'de henüz yok; v031 main'i içerdiğinde ya da v0.5.0 dalı açıldığında yapılır.
+
 - CLAUDE.md'ye iki kalıcı kural (proje sahibi, 17 Aralık 2026):
   - main'e birleştirme ya da push, etiket ve Release işlemleri için açık onay. İstek tek mesajda: ne yapılacak,
     commit ya da SHA, CI durumu, komutlar. "Evet" denmeden işlem yapılmaz.

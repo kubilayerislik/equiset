@@ -26,13 +26,20 @@ jobs:
       - name: wasm-pack
         run: cargo install wasm-pack --locked --version "$WASM_PACK_VERSION"
 
+      - name: binaryen arşiv önbelleği
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/binaryen-${{ env.BINARYEN_RELEASE_TAG }}-x86_64-linux.tar.gz
+          key: binaryen-${{ env.BINARYEN_VERSION }}-${{ env.BINARYEN_SHA256 }}
+
       - name: binaryen (wasm-opt)
         run: |
           set -euo pipefail
           arsiv="binaryen-${BINARYEN_RELEASE_TAG}-x86_64-linux.tar.gz"
           url="https://github.com/WebAssembly/binaryen/releases/download/${BINARYEN_RELEASE_TAG}/${arsiv}"
           cd "$RUNNER_TEMP"
-          curl -fsSL -o "$arsiv" "$url"
+          # Önbellekte yoksa indirilir; önbellekten gelse de aşağıdaki SHA-256 denetimi her çalışmada yapılır.
+          test -f "$arsiv" || curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 -o "$arsiv" "$url"
           # Bütünlük: açmadan önce tools.env'deki BINARYEN_SHA256 ile karşılaştır.
           echo "${BINARYEN_SHA256}  ${arsiv}" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/binaryen"
@@ -40,13 +47,20 @@ jobs:
           echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"
 
       # Kullanım kılavuzu şablon testleri (pnpm test:unit) Typst 0.15.1 gerektirir.
+      - name: Typst arşiv önbelleği
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/typst-x86_64-unknown-linux-musl.tar.xz
+          key: typst-${{ env.TYPST_VERSION }}-${{ env.TYPST_SHA256 }}
+
       - name: Typst
         run: |
           set -euo pipefail
           arsiv="typst-x86_64-unknown-linux-musl.tar.xz"
           url="https://github.com/typst/typst/releases/download/${TYPST_VERSION}/${arsiv}"
           cd "$RUNNER_TEMP"
-          curl -fsSL -o "$arsiv" "$url"
+          # Önbellekte yoksa indirilir; önbellekten gelse de aşağıdaki SHA-256 denetimi her çalışmada yapılır.
+          test -f "$arsiv" || curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 -o "$arsiv" "$url"
           # Bütünlük: açmadan önce tools.env'deki TYPST_SHA256 ile karşılaştır.
           echo "${TYPST_SHA256}  ${arsiv}" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/typst"
@@ -187,13 +201,20 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: wasmtime arşiv önbelleği
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/wasmtime-${{ env.WASMTIME_VERSION }}-x86_64-linux.tar.xz
+          key: wasmtime-${{ env.WASMTIME_VERSION }}-${{ env.WASMTIME_SHA256 }}
+
       - name: wasmtime
         run: |
           set -euo pipefail
           arsiv="wasmtime-${WASMTIME_VERSION}-x86_64-linux.tar.xz"
           url="https://github.com/bytecodealliance/wasmtime/releases/download/${WASMTIME_VERSION}/${arsiv}"
           cd "$RUNNER_TEMP"
-          curl -fsSL -o "$arsiv" "$url"
+          # Önbellekte yoksa indirilir; önbellekten gelse de aşağıdaki SHA-256 denetimi her çalışmada yapılır.
+          test -f "$arsiv" || curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 -o "$arsiv" "$url"
           # Bütünlük: açmadan önce tools.env'deki WASMTIME_SHA256 ile karşılaştır.
           echo "${WASMTIME_SHA256}  ${arsiv}" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/wasmtime"

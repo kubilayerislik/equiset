@@ -170,27 +170,34 @@ test('durulmayan_yerlesim_hata: Typst\'in "did not converge" uyarısı derlemeyi
 });
 
 // ---- "Sayfa düzeni kararlı değil" iletisi (spec §9) ----
-// Yinelenebilir örnek: bölüm açılışı, 60 sözcüklük paragraf, üç satırdan uzun girişli tam genişlikte bir şekil
-// ve ardından metin. Şeklin genişliği %91 iken kart, sayfanın kalanına sığmakla sığmamak arasındaki 1,2em'lik
-// pencereye düşer: sığınca sayfada kalır ve imleç kartın üst aralığının altına iner, bu kez sığmaz sayılıp
-// kayar, imleç yukarı çıkar, yine sığar… (gerçek kılavuzda 3. bölümün başına iki satır eklenince olan budur).
-// %60'ta kart rahatça sığar ve belge durulur.
+// Her bölüm: bölüm açılışı, 60 sözcüklük paragraf, üç satırdan uzun girişli bir şekil ve ardından metin.
+// Yinelenebilir kararsız örnek ('salinim'): şeklin önündeki bir `#context`, şeklin kendi kararını okur; şekil
+// yerinde kalmışsa 120 sözcük ekler (kart artık sığmaz, altta üçte birden büyük boşluk kalır, şekil kayar),
+// kaymışsa eklemez (kart sığar, yerinde kalır)… Kararsızlığın kaynağı şeklin kararıdır: şekil sabitlenince belge
+// durulur. (Eski örnek %91 genişlikti; kartın üst aralığı iki kez sayıldığı için kararsızdı, artık kararlı:
+// kart_boyu_ust_aralik.) %60'ta, `#context` olmadan, kart rahatça sığar ve belge durulur.
 
 const SOZCUKLER = 'dolgu sözcük metin satır deneme yerleşim sayfa paragraf'.split(' ');
 const sozcukler = (n: number): string => Array.from({ length: n }, (_, i) => SOZCUKLER[i % SOZCUKLER.length]).join(' ') + '.';
-const KARARSIZ = 91;
+const KARARSIZ = 'salinim';
 const KARARLI = 60;
 
-/** Her bölüm için şeklin genişliği (%); bölümler 1'den numaralanır. */
-function bolumluBelge(genislikler: number[]): string[] {
+/** Her bölüm için şeklin genişliği (%) ya da kararsız örnek; bölümler 1'den numaralanır. */
+function bolumluBelge(bolumler: (number | typeof KARARSIZ)[]): string[] {
   return [
     '#import "/web/kilavuz/sablon/kilavuz.typ": *',
     '#show: kilavuz',
-    ...genislikler.flatMap((g, i) => [
-      `#bolum(${i + 1}, "Bölüm adı ${i + 1}")`, '', sozcukler(60), '',
-      `#sekil("/docs/kullanim-kilavuzu/gorseller/dosya-ekrani.png", "${i + 1}.1", "Ekran", genis: ${g}%, giris: [${sozcukler(60)}])`,
-      '', sozcukler(80), '',
-    ]),
+    ...bolumler.flatMap((b, i) => {
+      const no = `${i + 1}.1`;
+      const salinim = b === KARARSIZ
+        ? [`#context if query(<sekil-kayan>).filter(m => m.value == "${no}").len() == 0 [${sozcukler(120)}] else []`, '']
+        : [];
+      return [
+        `#bolum(${i + 1}, "Bölüm adı ${i + 1}")`, '', sozcukler(60), '', ...salinim,
+        `#sekil("/docs/kullanim-kilavuzu/gorseller/dosya-ekrani.png", "${no}", "Ekran", genis: ${b === KARARSIZ ? 70 : b}%, giris: [${sozcukler(60)}])`,
+        '', sozcukler(80), '',
+      ];
+    }),
   ];
 }
 
@@ -277,9 +284,9 @@ test('kararsiz_yerlesim_sekilsiz: şekil kararı değişmiyorsa aralık Typst\'i
 /**
  * Şekilden gelmeyen kararsızlık (gözden geçirmenin örneği): 1. bölümde bir `#context`, sonraki bir etiket eşiğin
  * üstündeyse 40 sözcük ekler; ekleyince etiket aşağı iner ve sözcükler kalkar, etiket yukarı çıkar… Ardındaki
- * %70'lik şeklin kararı da bu yüzden gidip gelir, ama kararsızlığın kaynağı yalnız şekil değildir: şekil sabitlense
- * de belge durulmaz. (Şekil %80 ve etiket bloğun hemen ardındaysa şekli sabitlemek yeter; o durumda şekil gerçekten
- * döngünün parçasıdır ve tek yer söylenir.)
+ * %78'lik şeklin kararı da bu yüzden gidip gelir, ama kararsızlığın kaynağı yalnız şekil değildir: şekil sabitlense
+ * de belge durulmaz. (Kartın üst aralığı bir kez sayıldığından beri şeklin kararı bu salınımla yalnızca %76–80
+ * arasında değişir; dışında ileti "hiçbir şeklin yerleşim kararı değişmiyor" der.)
  */
 function salinimliBelge(): string[] {
   return [
@@ -288,7 +295,7 @@ function salinimliBelge(): string[] {
     '#bolum(1, "Bölüm adı 1")', '', sozcukler(60), '',
     `#context { let p = query(<hedef>).first().location().position().y; if p < 330pt { [${sozcukler(40)}] } else { [] } }`,
     '', sozcukler(20), '', '#metadata(0) <hedef>', '', '.', '',
-    `#sekil("/docs/kullanim-kilavuzu/gorseller/dosya-ekrani.png", "1.1", "Ekran", genis: 70%, giris: [${sozcukler(60)}])`,
+    `#sekil("/docs/kullanim-kilavuzu/gorseller/dosya-ekrani.png", "1.1", "Ekran", genis: 78%, giris: [${sozcukler(60)}])`,
     '', sozcukler(200), '',
   ];
 }
@@ -325,6 +332,20 @@ test('durulmayan_pdf_kalmaz: durulmayan derleme çıktıyı yazmaz; önceki iyi 
   } finally {
     rmSync(dizin, { recursive: true, force: true });
   }
+});
+
+/**
+ * Kartın üst aralığı (1,2em) bir kez sayılır: şeklin önündeki işaret her durumda aralığın altındadır. Eskiden
+ * `kart-boyu` işaret aralığın altındayken de 1,2em ekliyordu; kartın sayfanın kalanına sığıp sığmadığı yerinde
+ * kalınca başka, kayınca başka ölçülüyordu ve aradaki 13 puntoluk pencerede yerleşim gidip geliyordu (ör. %91).
+ * Şeklin genişliği taranır: her belge durulur ve yerinde kalan kart metin alanının altını aşmaz.
+ */
+test('kart_boyu_ust_aralik: kartın üst aralığı bir kez sayılır; genişlik taranınca her belge durulur', () => {
+  const kararsiz: number[] = [];
+  for (let g = 80; g <= 100; g++) {
+    if (derlemeIletisi(`tarama${g}`, bolumluBelge([g])) !== undefined) kararsiz.push(g);
+  }
+  assert.deepEqual(kararsiz, [], `durulmayan genişlikler (%): ${kararsiz.join(', ')}`);
 });
 
 test('kararli_belge_iletisiz: aynı belge kararlı genişliklerle hatasız derlenir', () => {

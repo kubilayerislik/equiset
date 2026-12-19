@@ -258,7 +258,8 @@
 #let _sekil-yerlesimi(yol, no, alt, genis, degistirilmis, alt-metni, aciklama) = context {
   let kart = _sekil-karti(yol, no, alt, genis, degistirilmis, alt-metni)
   let konum = query(selector(<sekil-oncesi>).before(here())).last().location().position()
-  let kart-boyu = measure(block(width: sayfa-duzeni.metin-genisligi, kart)).height + 1.2em.to-absolute()
+  // İşaret kartın üst aralığının altındadır (sekil, `v(1.2em, weak: true)`): kartın gereksindiği yer yalnızca boyudur.
+  let kart-boyu = measure(block(width: sayfa-duzeni.metin-genisligi, kart)).height
   let birim-boyu = measure(block(width: sayfa-duzeni.metin-genisligi, { kart; aciklama })).height
   let bekleyen = query(selector(<sekil-kayan>).before(here()))
   let onceki-bekliyor = bekleyen.len() > 0 and bekleyen.last().location().page() > konum.page
@@ -294,7 +295,12 @@
 // Aralıklar iki durumda da aynıdır.
 #let sekil(yol, no, alt, genis: true, degistirilmis: false, alt-metni: none, giris: none, iki-nokta: false, aciklama: none) = {
   let ayri = {
-    // place: işaret akışta yer kaplamaz ve sonraki karta bağlanmaz; önceki metnin bittiği yerde kalır.
+    // İşaret kartın üst aralığının (1,2em) altına konur: zayıf aralık kartınkiyle birleşir (şekil yerinde
+    // kalınca kartın üstü işaretin yeridir), şekil kayınca da aynı yerde kalır. Böylece `kart-boyu` aralığı
+    // iki kez saymaz ve karar şeklin kendi durumuna (yerinde ya da kayan) bağlı olmaz; eskiden aralık yerinde
+    // kalan şekilde iki kez sayılıyor, sığma sınırındaki 13 puntoluk pencerede yerleşim gidip geliyordu.
+    v(1.2em, weak: true)
+    // place: işaret akışta yer kaplamaz ve sonraki karta bağlanmaz.
     place([#metadata(no) <sekil-oncesi>])
     _sekil-yerlesimi(yol, no, alt, genis, degistirilmis, alt-metni, aciklama)
   }

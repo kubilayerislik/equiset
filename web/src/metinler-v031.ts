@@ -33,6 +33,30 @@ export const KULLANILAMAZ_TURU = 'kullanılamaz';
 export const TUR_YARDIMI =
   '“türü değiştir”, bilginin sayı mı seçenek mi sayılacağını belirler: Sayıda iki grubun ortalaması, seçenekte her seçeneğin oranı karşılaştırılır. Puan ve yaş gibi miktarlar sayı; okul ya da il kodu gibi adlar seçenek olmalıdır.';
 
+/**
+ * Denge grafiğinin özeti (Görev 25, seçenek C): grafiğin yerinde yalnızca küçük farklı satırlar düz
+ * cümlelerle yazılır, ör. "İl · İstanbul: Kontrol grubunda daha fazla (Deney %22,2 · Kontrol %29,6)".
+ * Yön yazısı grafiğinkiyle aynıdır (`GRAFIK_METINLERI.yon`); değerler çekirdeğin `grafik` metinleri.
+ */
+export const OZET_DEGERLERI = (adlar: [string, string], deney: string, kontrol: string): string =>
+  `(${adlar[0]} ${deney} · ${adlar[1]} ${kontrol})`;
+
+/** Özette eksik göstergesi satırının adı (metin tablosu 7d-1 kalıbı): "“Yaş” bilgisi boş olanlar". */
+export const OZET_GOSTERGE_ETIKETI = (bilgi: string): string => `“${bilgi}” bilgisi boş olanlar`;
+
+/** Özette küçük farklı satırlardan sonra: grafiğin öteki satırları. */
+export const OZET_YAKIN = (n: number): string =>
+  `Grafikteki diğer ${n.toLocaleString('tr-TR')} satırda iki grup birbirine çok yakın.`;
+
+/** Özet en çok 10 satır yazar; kalan küçük farklı satırların sayısı. */
+export const OZET_KALAN = (n: number): string => `ve ${n.toLocaleString('tr-TR')} satır daha (ayrıntılı grafikte)`;
+
+/** Grafiği saran kapalı bölümün başlığı. */
+export const AYRINTILI_GRAFIK = 'Ayrıntılı grafik';
+
+/** Kapalı bölümün içinde ▲'nın tek satırlık açıklaması. */
+export const GRAFIK_ISARET_ACIKLAMASI = '▲ küçük fark (|fark| ≥ 0,1)';
+
 /** Sonuç ekranında APA tablosunun üstündeki α seçiminin etiketi (§6.1). */
 export const ALFA_ETIKETI = 'Anlamlılık düzeyi (α)';
 

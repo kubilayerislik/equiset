@@ -36,6 +36,13 @@ async function gruplaraGec(page: Page, dosya: string | ReturnType<typeof xlsxDos
   await expect(page.getByTestId('devam')).toBeEnabled({ timeout: okumaSuresi });
 }
 
+/** Ayrıntılı denge raporunu ve içindeki kapalı "Ayrıntılı grafik" bölümünü açar. */
+async function grafigiAc(page: Page) {
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await page.locator('summary', { hasText: 'Ayrıntılı grafik' }).click();
+  await expect(page.getByTestId('love-grafigi')).toBeVisible();
+}
+
 async function olustur(page: Page) {
   await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 60_000 });
   await page.getByTestId('devam').click();
@@ -90,7 +97,7 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   await expect(page.locator('main .bg-accent')).toHaveCount(1);
 
   // Ayrıntılı denge raporu.
-  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await grafigiAc(page);
   await expect(page.getByTestId('love-satiri').first()).toBeVisible();
   expect(await page.getByTestId('love-satiri').count()).toBeGreaterThan(0);
   await expect(
@@ -358,7 +365,7 @@ function onSecenekliDosya() {
 test('Love grafiği: 8\'den fazla seçenekli bilgi klavyeyle katlanır ve açılır (aria-expanded, aria-controls)', async ({ page }) => {
   await gruplaraGec(page, onSecenekliDosya(), false);
   await olustur(page);
-  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await grafigiAc(page);
   const dugme = page.getByRole('button', { name: /^Bölüm · 10 seçenek$/ });
   await expect(dugme).toBeVisible();
   const hedef = page.locator(`[id="${await dugme.getAttribute('aria-controls')}"]`);
@@ -385,7 +392,7 @@ test('Love grafiği: 8\'den fazla seçenekli bilgi klavyeyle katlanır ve açıl
 test('Love grafiği: eksen etiketleri 390 ve 1280 px genişlikte çakışmaz, merkezler en az 40 px arayla', async ({ page }) => {
   await gruplaraGec(page, onSecenekliDosya(), false);
   await olustur(page);
-  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await grafigiAc(page);
   const etiketler = page.getByTestId('love-etiketi');
   await expect(etiketler.first()).toBeVisible();
   const olc = () =>
@@ -502,7 +509,7 @@ test('denge grafiği: başlık cümlesi, eksi solda artı sağda, işaretli ekse
   await normalVeSabitTohum(page);
   await olustur(page);
   const h1 = await page.getByRole('heading', { level: 1 }).textContent();
-  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await grafigiAc(page);
 
   // Başlık cümlesi kartla aynı bilgiyi söyler ve grafiğin erişilebilir açıklamasıdır.
   const baslik = page.getByTestId('grafik-basligi');
@@ -622,7 +629,7 @@ type Yon = 'sol' | 'sıfır' | 'sağ';
 
 test('denge grafiği: Fark sütunundaki işaret ile noktanın yönü her satırda uyuşur (proje sahibinin testi)', async ({ page }) => {
   await ornekSonucu(page);
-  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await grafigiAc(page);
   await expect(page.getByTestId('love-satiri').first()).toBeVisible();
   for (const genislik of [940, 390]) {
     await page.setViewportSize({ width: genislik, height: 900 });
@@ -659,6 +666,71 @@ test('denge grafiği: Fark sütunundaki işaret ile noktanın yönü her satırd
     expect(beklenen.some((b) => b.endsWith('sol'))).toBe(true);
     expect(beklenen.some((b) => b.endsWith('sağ'))).toBe(true);
   }
+});
+
+test('denge grafiği özeti: küçük farklı satırlar cümleyle, grafikle aynı sırada; grafik kapalı "Ayrıntılı grafik" bölümünde', async ({ page }) => {
+  await ornekSonucu(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  const baslik = page.getByTestId('grafik-basligi');
+  await expect(baslik).toHaveText('3 bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.');
+  const satirlar = page.getByTestId('ozet-satiri');
+  // Cümle; satır başındaki ▲ ekran okuyucudan gizli bir işarettir.
+  await expect(satirlar.getByTestId('ozet-cumlesi')).toHaveText([
+    'İl · İstanbul: Kontrol grubunda daha fazla (Deney %22,2 · Kontrol %29,6)',
+    'İl · İzmir: Kontrol grubunda daha fazla (Deney %22,2 · Kontrol %29,6)',
+    'İl · Bursa: Deney grubunda daha fazla (Deney %18,5 · Kontrol %11,1)',
+    'İl · Antalya: Deney grubunda daha fazla (Deney %14,8 · Kontrol %11,1)',
+    'Öğrenim · Doktora: Deney grubunda daha fazla (Deney %25,9 · Kontrol %18,5)',
+    'Öğrenim · Lise: Kontrol grubunda daha fazla (Deney %14,8 · Kontrol %22,2)',
+    'Yaş: Deney grubunda daha fazla (Deney 44,08 · Kontrol 41,96)',
+    '“Yaş” bilgisi boş olanlar: Kontrol grubunda daha fazla (Deney %3,7 · Kontrol %7,4)',
+  ]);
+  await expect(page.getByTestId('ozet-yakin')).toHaveText('Grafikteki diğer 5 satırda iki grup birbirine çok yakın.');
+  await expect(page.getByTestId('ozet-kalan')).toHaveCount(0);
+  // Liste gerçek bir <ul>; ekran okuyucu grafikten önce okur.
+  await expect(page.getByRole('list').filter({ has: satirlar.first() })).toHaveCount(1);
+
+  // Grafik kapalı başlar; tablo bağlantısı bölümün dışında görünür.
+  const bolum = page.getByTestId('ayrintili-grafik');
+  await expect(bolum).not.toHaveAttribute('open');
+  await expect(page.getByTestId('love-grafigi')).toBeHidden();
+  await expect(page.getByTestId('grafik-yonergesi')).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Aynı bilgiler aşağıdaki tabloda' })).toBeVisible();
+
+  // Klavyeyle açılır: yönerge, ▲ açıklaması ve grafik; grafiğin açıklaması başlık cümlesi.
+  const ozetBasligi = page.locator('summary', { hasText: 'Ayrıntılı grafik' });
+  await ozetBasligi.focus();
+  await page.keyboard.press('Enter');
+  await expect(bolum).toHaveAttribute('open');
+  await expect(page.getByTestId('grafik-isaret-aciklamasi')).toHaveText('▲ küçük fark (|fark| ≥ 0,1)');
+  await expect(page.getByTestId('grafik-yonergesi')).toBeVisible();
+  const grafik = page.getByTestId('love-grafigi');
+  await expect(grafik).toBeVisible();
+  await expect(grafik).toHaveAttribute('aria-describedby', (await baslik.getAttribute('id'))!);
+
+  // Sıra grafikteki ▲ satırlarının sırasıyla aynı (grafikte seçenek adı bilgi başlığının altında).
+  const grafikteki = await grafik.getByTestId('love-satiri').evaluateAll((l) =>
+    l
+      .filter((s) => s.querySelector('[data-testid="love-fark"]')?.textContent?.startsWith('▲'))
+      .map((s) => s.querySelector('[data-testid="love-okunan"]')!.textContent!.split(':')[0]),
+  );
+  expect(grafikteki).toEqual(['İl, İstanbul', 'İl, İzmir', 'İl, Bursa', 'İl, Antalya', 'Öğrenim, Doktora', 'Öğrenim, Lise', 'Yaş', 'Yaş · eksik']);
+  // Orantılı dağıtılan bilgiler grafikte kalır.
+  await expect(grafik).toContainText('Orantılı dağıtılan bilgiler');
+});
+
+test('denge grafiği özeti: küçük fark yoksa yalnız başlık cümlesi; grafik yine kapalı bölümde', async ({ page }) => {
+  await gruplaraGec(page, TABAKALI, true);
+  await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+  await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261211');
+  await olustur(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('● Gruplar dengeli');
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await expect(page.getByTestId('grafik-basligi')).toHaveText('Bütün bilgilerde iki grup birbirine çok yakın.');
+  await expect(page.getByTestId('grafik-ozeti')).toHaveCount(0);
+  await expect(page.getByTestId('ozet-yakin')).toHaveCount(0);
+  await expect(page.getByTestId('ayrintili-grafik')).toBeVisible();
+  await expect(page.getByTestId('love-grafigi')).toBeHidden();
 });
 
 test('α: aynı dosyanın başlık satırı değişince korunur; yeni dosyada (seçme, bırakma, "Yeni dosyayla başla") 0,05\'e döner', async ({ page }) => {

@@ -7,6 +7,7 @@ import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import { birlestirmeMetni, GRAFIK_METINLERI } from "../hatalar.ts";
+import { OZET_GOSTERGE_ETIKETI } from "../metinler-v031.ts";
 
 /** |SMD| bu değerden küçük değilse "küçük fark" (çekirdekteki `SMD_ESIGI`). */
 const SMD_ESIGI = 0.1;
@@ -315,6 +316,41 @@ export function loveSatirlari(
     (g) => g.tabaka,
     (g) => g.maxSmd,
   );
+}
+
+/** Denge grafiğinin özetinde en çok bu kadar satır yazılır (Görev 25). */
+const OZET_EN_COK = 10;
+
+/** Özetin bir satırı: grafikteki küçük farklı (▲) bir satır; değerler `grafik[sira]`'dan okunur. */
+export type OzetSatiri = { etiket: string; deneyFazla: boolean; sira: number };
+
+/**
+ * `satirlar`: ilk 10 küçük farklı satır; `kalan`: yazılmayan küçük farklı satır sayısı; `yakin`:
+ * grafiğin öteki satırları (SMD'si tanımlı ve |SMD| < 0,1).
+ */
+export type GrafikOzeti = { satirlar: OzetSatiri[]; kalan: number; yakin: number };
+
+/** Özet satırının adı: "İl · İstanbul", "Yaş" ya da eksik göstergesinde "“Yaş” bilgisi boş olanlar". */
+function ozetEtiketi(degisken: string, s: RaporSatiri | undefined): string {
+  if (s?.tur === "Gosterge") return OZET_GOSTERGE_ETIKETI(degisken);
+  if (s?.tur === "Duzey") return `${degisken} · ${s.duzey ?? ""}`;
+  return degisken;
+}
+
+/**
+ * Denge grafiğinin özeti (Görev 25, seçenek C): grafikteki küçük farklı satırlar, grafikle aynı
+ * sırada (`loveSatirlari`); tabaka bilgilerinin satırları da grafikteki gibi sonda.
+ */
+export function grafikOzeti(gruplar: LoveGrup[], rapor: BalanceReport): GrafikOzeti {
+  const farkli: OzetSatiri[] = [];
+  let yakin = 0;
+  for (const g of gruplar)
+    for (const s of g.satirlar) {
+      if (s.isaret)
+        farkli.push({ etiket: ozetEtiketi(g.degisken, rapor.satirlar[s.sira]), deneyFazla: (s.smd as number) > 0, sira: s.sira });
+      else if (s.smd !== null && Number.isFinite(s.smd)) yakin++;
+    }
+  return { satirlar: farkli.slice(0, OZET_EN_COK), kalan: Math.max(0, farkli.length - OZET_EN_COK), yakin };
 }
 
 /** Türkçe sayı: ondalık virgül, binlik nokta, eksi "−"; `null` ya da sonlu değilse "—". */

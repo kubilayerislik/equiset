@@ -21,7 +21,7 @@ type Durum = { ekran: string; tema: Tema; ihlal: number; belirsiz: number; belir
 
 /** Her kipin kayıtları ayrı tutulur: yeniden denemede çiftlenmez (kip başına test başında sıfırlanır). */
 const kayitlar = new Map<string, Durum[]>();
-const BEKLENEN_DURUM = 18;
+const BEKLENEN_DURUM = 19;
 /** Temaya göre gövde arka planı: iki temanın gerçekten farklı boyandığı kanıtlanır. */
 const govdeRenkleri: Partial<Record<Tema, string>> = {};
 const ihlalMetinleri: string[] = [];
@@ -191,6 +191,7 @@ for (const kip of KIPLER) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('● Gruplar dengeli');
       await d('Sonuç: dengeli');
       await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+      await page.locator('summary', { hasText: 'Ayrıntılı grafik' }).click();
       await expect(page.getByTestId('love-satiri').first()).toBeVisible();
       await expect(page.getByTestId('rapor-tablosu')).toBeVisible();
       await d('Sonuç: ayrıntılı rapor açık (Love grafiği, tablo)');
@@ -229,6 +230,9 @@ for (const kip of KIPLER) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(/küçük fark var$/);
       await d('Sonuç: küçük fark (warning rozetleri)');
       await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+      await expect(page.getByTestId('ozet-satiri').first()).toBeVisible();
+      await d('Sonuç: küçük fark, ayrıntılı rapor açık, grafik özeti');
+      await page.locator('summary', { hasText: 'Ayrıntılı grafik' }).click();
       await expect(page.getByTestId('love-satiri').first()).toBeVisible();
       await d('Sonuç: küçük fark, ayrıntılı rapor açık');
 

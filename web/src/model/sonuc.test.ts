@@ -15,11 +15,20 @@ import {
   eksenEtiketMetni,
   farkAyrintilari,
   grafikBasligi,
+  grafikOzeti,
   hukum,
   loveSatirlari,
   sayiBicim,
   type BilgiDurumu,
 } from "./sonuc.ts";
+import {
+  AYRINTILI_GRAFIK,
+  GRAFIK_ISARET_ACIKLAMASI,
+  OZET_DEGERLERI,
+  OZET_GOSTERGE_ETIKETI,
+  OZET_KALAN,
+  OZET_YAKIN,
+} from "../metinler-v031.ts";
 
 /** Testlerin sütun kısaltması (v0.3.0 rol adları; çekirdekte artık serileştirilmiyor). */
 type Role = "id" | "unused" | "numeric" | "categorical" | "stratum";
@@ -325,6 +334,74 @@ test("Love: katlama, 2 düzey, gösterge, sıralama, tabaka sonda", () => {
     g[4].satirlar.map((s) => s.etiket),
     ["Bursa", "Ankara", "Rize"],
   );
+});
+
+test("grafikOzeti: yalnız küçük farklı satırlar, grafik sırasıyla; etiketler; en çok 10; yakın satır sayısı", () => {
+  const c = yapilandirma([
+    ["İl", "stratum"],
+    ["Bölüm", "categorical"],
+    ["Cinsiyet", "categorical"],
+    ["Yaş", "numeric"],
+    ["Not", "numeric"],
+  ]);
+  const r = rapor([
+    oranli("İl", "Bursa", "Duzey", 0.12),
+    oranli("İl", "Rize", "Duzey", -0.12),
+    oranli("Bölüm", "A", "Duzey", -0.13),
+    oranli("Bölüm", "B", "Duzey", 0.05),
+    oranli("Bölüm", "C", "Duzey", 0.13),
+    oranli("Cinsiyet", "Erkek", "Duzey", 0.2),
+    oranli("Cinsiyet", "Kadın", "Duzey", -0.2),
+    sayisal("Yaş", -0.15),
+    oranli("Eksik: Yaş", null, "Gosterge", 0.11),
+    sayisal("Not", null),
+  ]);
+  const g = loveSatirlari(r, c);
+  const o = grafikOzeti(g, r);
+  // Grafik sırası: Cinsiyet (0,2), Yaş (0,15), Bölüm (0,13), Not, sonra tabaka İl.
+  assert.deepEqual(o.satirlar, [
+    { etiket: "Cinsiyet · Erkek", deneyFazla: true, sira: 5 },
+    { etiket: "Yaş", deneyFazla: false, sira: 7 },
+    { etiket: "“Yaş” bilgisi boş olanlar", deneyFazla: true, sira: 8 },
+    { etiket: "Bölüm · A", deneyFazla: false, sira: 2 },
+    { etiket: "Bölüm · C", deneyFazla: true, sira: 4 },
+    // İki düzeyli bilgide grafikteki gibi yalnız ilk düzey.
+    { etiket: "İl · Bursa", deneyFazla: true, sira: 0 },
+  ]);
+  const sira = g.flatMap((x) => x.satirlar.filter((s) => s.isaret).map((s) => s.sira));
+  assert.deepEqual(
+    o.satirlar.map((s) => s.sira),
+    sira,
+  );
+  // Bölüm · B yakın; Not'un SMD'si tanımsız, sayılmaz.
+  assert.equal(o.yakin, 1);
+  assert.equal(o.kalan, 0);
+
+  // 10'dan fazla: ilk 10 yazılır, kalanı sayılır.
+  const cok = rapor(Array.from({ length: 13 }, (_, i) => oranli("Kod", `K${i + 1}`, "Duzey", i % 2 === 0 ? 0.2 : 0.01)));
+  const ck = yapilandirma([["Kod", "categorical"]]);
+  const ok = grafikOzeti(loveSatirlari(cok, ck), cok);
+  assert.equal(ok.satirlar.length, 7);
+  assert.equal(ok.kalan, 0);
+  const cok2 = rapor(Array.from({ length: 13 }, (_, i) => oranli("Kod", `K${i + 1}`, "Duzey", i === 5 ? 0.01 : 0.2)));
+  const ok2 = grafikOzeti(loveSatirlari(cok2, ck), cok2);
+  assert.equal(ok2.satirlar.length, 10);
+  assert.deepEqual(ok2.satirlar.map((s) => s.etiket).slice(0, 6), ["Kod · K1", "Kod · K2", "Kod · K3", "Kod · K4", "Kod · K5", "Kod · K7"]);
+  assert.equal(ok2.kalan, 2);
+  assert.equal(ok2.yakin, 1);
+
+  // Küçük fark yok: liste boş.
+  const yakin = rapor([sayisal("Yaş", 0.02)]);
+  assert.deepEqual(grafikOzeti(loveSatirlari(yakin, yapilandirma([["Yaş", "numeric"]])), yakin), { satirlar: [], kalan: 0, yakin: 1 });
+});
+
+test("özet metinleri", () => {
+  assert.equal(OZET_DEGERLERI(ADLAR, "%22,2", "%29,6"), "(Deney %22,2 · Kontrol %29,6)");
+  assert.equal(OZET_GOSTERGE_ETIKETI("Yaş"), "“Yaş” bilgisi boş olanlar");
+  assert.equal(OZET_YAKIN(5), "Grafikteki diğer 5 satırda iki grup birbirine çok yakın.");
+  assert.equal(OZET_KALAN(1234), "ve 1.234 satır daha (ayrıntılı grafikte)");
+  assert.equal(AYRINTILI_GRAFIK, "Ayrıntılı grafik");
+  assert.equal(GRAFIK_ISARET_ACIKLAMASI, "▲ küçük fark (|fark| ≥ 0,1)");
 });
 
 test("sayiBicim", () => {

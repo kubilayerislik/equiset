@@ -111,6 +111,9 @@ test('α seçimi: Karar başlığı ve kopyalanan tablo değişir; ayrıntılı 
   await sonucaGec(page);
   await expect(alfa(page, '0,05')).toHaveAttribute('aria-pressed', 'true');
   await expect(kararBasligi(page)).toHaveText('Karar (α = ,05)');
+  // Grafik kapalı bölümde: metni karşılaştırılabilsin diye açılır.
+  await page.locator('summary', { hasText: 'Ayrıntılı grafik' }).click();
+  await expect(page.getByTestId('love-grafigi')).toBeVisible();
 
   const degismeyen = async () => ({
     sayilar: await page.getByTestId('grup-sayilari').innerText(),

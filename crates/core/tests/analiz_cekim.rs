@@ -262,9 +262,43 @@ fn yapisal_denetim(t: &Tasarim, deney: &[bool]) {
     }
 }
 
+/// Eşit olasılık ve denklik testlerinin çekici arayüzü: `KosulluCekici` ve negatif kontrol
+/// varyantları (Görev 3b) aynı denetimden geçer.
+trait Cekici {
+    fn dene(&mut self) -> bool;
+    fn deney_mi(&self) -> &[bool];
+    fn son_m(&self) -> f64;
+}
+
+impl Cekici for KosulluCekici<'_> {
+    fn dene(&mut self) -> bool {
+        KosulluCekici::dene(self)
+    }
+    fn deney_mi(&self) -> &[bool] {
+        KosulluCekici::deney_mi(self)
+    }
+    fn son_m(&self) -> f64 {
+        KosulluCekici::son_m(self)
+    }
+}
+
 /// Plan Görev 3, `cekici_esit_olasilikli` (proje sahibi, 20 Aralık 2026). |K| × 200 kabul;
 /// Denetim 1: K dışında bölünme çıkmaz; Denetim 2: ki-kare uyumu, df = |K| − 1, p ≥ 0,001.
 fn esit_olasilikli(ad: &str, t: &Tasarim, beklenen_k: usize, beklenen_bolunme: usize) {
+    let mut cekici = KosulluCekici::blok(t, analiz_tohumu(t.sonuc.config.seed), 0);
+    let (_, _, p) = ki_kare(ad, t, &mut cekici, beklenen_k, beklenen_bolunme);
+    assert!(p >= KI_KARE_ESIGI, "{ad}: p = {p}");
+}
+
+/// `esit_olasilikli`'nin sayımı ve ki-kare uyumu, verilen çekiciyle: |K| × 200 kabul; K dışında
+/// bölünme çıkmadığı ve yapısal kurallar her kabulde denetlenir. `(ki-kare, df, p)` döner.
+fn ki_kare(
+    ad: &str,
+    t: &Tasarim,
+    cekici: &mut impl Cekici,
+    beklenen_k: usize,
+    beklenen_bolunme: usize,
+) -> (f64, f64, f64) {
     let tum = butun_bolunmeler(t);
     assert_eq!(tum.len(), beklenen_bolunme, "{ad}: bölünme sayısı");
     let k_kumesi = kabul_edilebilir(t);
@@ -273,7 +307,6 @@ fn esit_olasilikli(ad: &str, t: &Tasarim, beklenen_k: usize, beklenen_bolunme: u
     assert_eq!(t.sonuc.kriter.a, Some(ESIK_A), "{ad}: a");
     assert!(k_kumesi.len() >= 15, "{ad}: |K| < 15");
     let kabul = k_kumesi.len() * KABUL_BASINA;
-    let mut cekici = KosulluCekici::blok(t, analiz_tohumu(t.sonuc.config.seed), 0);
     let mut sayac: HashMap<u64, u64> = HashMap::new();
     let mut deneme = 0u64;
     let mut alinan = 0usize;
@@ -310,7 +343,7 @@ fn esit_olasilikli(ad: &str, t: &Tasarim, beklenen_k: usize, beklenen_bolunme: u
         t.sonuc.kriter.a.unwrap(),
         k_kumesi.len()
     );
-    assert!(p >= KI_KARE_ESIGI, "{ad}: p = {p}");
+    (ki, df, p)
 }
 
 /// Bölünme başına ortalama kabul sayısı.
@@ -435,6 +468,60 @@ fn ondalikli_kisiler(n: usize, tohum: u64, tabakalar: &[&'static str]) -> Vec<Ki
 /// sırasını, aynı bölünmeleri ve aynı M bitlerini verir. İlk kabul, gözlenen atamadır: çekim
 /// sırası ve M Parametreler'dekiyle bit düzeyinde aynı. Veri ondalıklıdır (diyadik değil).
 fn denklik(ad: &str, kisiler: &[Kisi], n_t: u32, n_c: u32, tohum: u64) {
+    let f = denklik_karsilastir(ad, kisiler, n_t, n_c, tohum, false);
+    assert_eq!(
+        f.kabul_farki, 0,
+        "{ad}: kabul farklı (ilk: {:?})",
+        f.ilk_fark
+    );
+    assert_eq!(f.m_farki, 0, "{ad}: M farklı (ilk: {:?})", f.ilk_fark);
+    assert_eq!(
+        f.bolunme_farki, 0,
+        "{ad}: bölünme farklı (ilk: {:?})",
+        f.ilk_fark
+    );
+    assert!(f.ilk_kabul_gozlenen, "{ad}: gözlenen");
+    assert!(f.ilk_kabul_m_parametreler, "{ad}: gözlenen M, Parametreler");
+    assert_eq!(f.ilk_kabul, Some(f.parametre_cekim), "{ad}: ilk kabul");
+    assert!(f.kabul > 10, "{ad}: {}", f.kabul);
+    // Veri toplama sırasını gerçekten sınıyor: dosya sırasıyla M bazı çekimlerde farklı.
+    assert!(f.sira_farki > 0, "{ad}: veri sıraya duyarsız");
+}
+
+/// Denklik karşılaştırmasının sayımları (her çekimde çekici ile `Allocator` karşılaştırılır).
+struct Farklar {
+    /// Kabul kararı farklı çekim sayısı.
+    kabul_farki: u32,
+    /// M bitleri farklı çekim sayısı.
+    m_farki: u32,
+    /// Bölünmesi farklı çekim sayısı.
+    bolunme_farki: u32,
+    /// İlk farklı çekim (kabul, M ya da bölünme).
+    ilk_fark: Option<u64>,
+    /// Bölünmenin dosya sırasıyla M'si tasarımın M'sinden farklı çekim sayısı.
+    sira_farki: u32,
+    /// Çekicinin kabul sayısı.
+    kabul: u32,
+    /// Çekicinin ilk kabulünün çekim sırası.
+    ilk_kabul: Option<u64>,
+    /// İlk kabulde bölünme gözlenen atama mı.
+    ilk_kabul_gozlenen: bool,
+    /// İlk kabulde M, Parametreler'deki M ile bit düzeyinde aynı mı.
+    ilk_kabul_m_parametreler: bool,
+    /// Parametreler'deki çekim sırası.
+    parametre_cekim: u64,
+}
+
+/// Denklik karşılaştırması: `dosya_sirasi` ise çekici, M'yi eski dosya sırasıyla toplayan
+/// negatif kontrol varyantıdır ([`DosyaSirasiCekici`]).
+fn denklik_karsilastir(
+    ad: &str,
+    kisiler: &[Kisi],
+    n_t: u32,
+    n_c: u32,
+    tohum: u64,
+    dosya_sirasi: bool,
+) -> Farklar {
     let (girdi, config) =
         girdi_ve_yapilandirma(kisiler, n_t, n_c, AcceptanceProb::P05, tohum, true);
     let (t, d) = tasarim_ve_dosya(&girdi, config.clone());
@@ -443,51 +530,78 @@ fn denklik(ad: &str, kisiler: &[Kisi], n_t: u32, n_c: u32, tohum: u64) {
     let mut a = Allocator::new(&girdi, config).unwrap();
     let esik = a.kriter().a;
     assert!(esik.is_some(), "{ad}: r > 0 olmalı");
-    let mut c = KosulluCekici::tasarim_akisiyla(&t);
-    let mut ilk_kabul = None;
-    let mut kabul = 0u32;
-    let mut sira_farki = 0u32;
+    let dogru = KosulluCekici::tasarim_akisiyla(&t);
+    let mut c: Box<dyn Cekici + '_> = if dosya_sirasi {
+        Box::new(DosyaSirasiCekici {
+            c: dogru,
+            t: &t,
+            son_m: f64::NAN,
+        })
+    } else {
+        Box::new(dogru)
+    };
+    let mut f = Farklar {
+        kabul_farki: 0,
+        m_farki: 0,
+        bolunme_farki: 0,
+        ilk_fark: None,
+        sira_farki: 0,
+        kabul: 0,
+        ilk_kabul: None,
+        ilk_kabul_gozlenen: false,
+        ilk_kabul_m_parametreler: false,
+        parametre_cekim: d.parametreler.atama.cekim,
+    };
     for cekim in 1..=DENKLIK_CEKIM {
         let m_tasarim = a.cekim_m();
         let gruplar = a.cekim_gruplari();
         let k_tasarim = esik.is_none_or(|e| m_tasarim <= e);
         let k = c.dene();
-        assert_eq!(k, k_tasarim, "{ad}: çekim {cekim} kabul");
-        assert_eq!(
-            c.son_m().to_bits(),
-            m_tasarim.to_bits(),
-            "{ad}: çekim {cekim} M"
-        );
         let deney: Vec<bool> = gruplar.iter().map(|&g| g == Grup::Deney).collect();
-        assert_eq!(c.deney_mi(), &deney[..], "{ad}: çekim {cekim} bölünme");
+        let farklar = [
+            (k != k_tasarim, &mut f.kabul_farki),
+            (c.son_m().to_bits() != m_tasarim.to_bits(), &mut f.m_farki),
+            (c.deney_mi() != &deney[..], &mut f.bolunme_farki),
+        ];
+        let mut fark = false;
+        for (var, sayac) in farklar {
+            if var {
+                *sayac += 1;
+                fark = true;
+            }
+        }
+        if fark && f.ilk_fark.is_none() {
+            f.ilk_fark = Some(cekim);
+        }
         if m_bolunme(&t, c.deney_mi()).to_bits() != m_tasarim.to_bits() {
-            sira_farki += 1;
+            f.sira_farki += 1;
         }
         if k {
-            kabul += 1;
-            if ilk_kabul.is_none() {
-                ilk_kabul = Some(cekim);
-                assert_eq!(c.deney_mi(), &t.gozlenen_deney[..], "{ad}: gözlenen");
-                assert_eq!(
-                    c.son_m().to_bits(),
-                    d.parametreler.atama.m.to_bits(),
-                    "{ad}: gözlenen M, Parametreler"
-                );
+            f.kabul += 1;
+            if f.ilk_kabul.is_none() {
+                f.ilk_kabul = Some(cekim);
+                f.ilk_kabul_gozlenen = c.deney_mi() == &t.gozlenen_deney[..];
+                f.ilk_kabul_m_parametreler =
+                    c.son_m().to_bits() == d.parametreler.atama.m.to_bits();
             }
         }
     }
-    assert_eq!(
-        ilk_kabul,
-        Some(d.parametreler.atama.cekim),
-        "{ad}: ilk kabul"
-    );
     println!(
-        "{ad}: {DENKLIK_CEKIM} çekim, {kabul} kabul, ilk kabul {}, dosya sırasıyla M'si farklı çekim {sira_farki}",
-        d.parametreler.atama.cekim
+        "{ad}{}: {DENKLIK_CEKIM} çekim, {} kabul, ilk kabul {:?} (Parametreler {}), M'si farklı çekim {}, kabulü farklı çekim {}, bölünmesi farklı çekim {}, dosya sırasıyla M'si farklı çekim {}",
+        if dosya_sirasi {
+            " [dosya sırası varyantı]"
+        } else {
+            ""
+        },
+        f.kabul,
+        f.ilk_kabul,
+        f.parametre_cekim,
+        f.m_farki,
+        f.kabul_farki,
+        f.bolunme_farki,
+        f.sira_farki
     );
-    assert!(kabul > 10, "{ad}: {kabul}");
-    // Veri toplama sırasını gerçekten sınıyor: dosya sırasıyla M bazı çekimlerde farklı.
-    assert!(sira_farki > 0, "{ad}: veri sıraya duyarsız");
+    f
 }
 
 /// Denklik testindeki çekim sayısı.
@@ -517,6 +631,120 @@ fn cekici_tasarimla_denk_tabakali() {
 
 /// Denklik testlerinin atama tohumu.
 const TOHUM_DENKLIK: u64 = 31_415;
+
+// --- Negatif kontroller (Görev 3b; proje sahibi, 20 Aralık 2026) ---
+//
+// Bozulmuş çekici varyantları yalnızca bu test dosyasındadır (test-helpers ile derlenen
+// `KosulluCekici::tasarim_akisiyla` ve `m_bolunme`'yi kullanır); ürün kodu değişmez. Her biri,
+// doğru çekiciyle geçen testin bu kusuru gerçekten yakaladığını gösterir.
+
+/// Bilerek yanlı çekici: gözlenen bölünmeyi (K'de) iki kat sık verir. Doğru çekici gözlenen
+/// bölünmeyi kabul ettiğinde, bir sonraki `dene` çekim yapmadan aynı bölünmeyi bir kez daha
+/// kabul eder.
+struct YanliCekici<'a> {
+    c: KosulluCekici<'a>,
+    hedef: &'a [bool],
+    tekrar: bool,
+}
+
+impl Cekici for YanliCekici<'_> {
+    fn dene(&mut self) -> bool {
+        if self.tekrar {
+            self.tekrar = false;
+            return true;
+        }
+        let k = self.c.dene();
+        if k && self.c.deney_mi() == self.hedef {
+            self.tekrar = true;
+        }
+        k
+    }
+    fn deney_mi(&self) -> &[bool] {
+        self.c.deney_mi()
+    }
+    fn son_m(&self) -> f64 {
+        self.c.son_m()
+    }
+}
+
+/// M'yi eski sabit dosya sırasıyla toplayan çekici: karıştırma doğru çekicininkiyle aynıdır;
+/// M, her tabakada önce Deney'dekiler, sonra Kontrol'dekiler, ikisi de dosya sırasıyla toplanarak
+/// hesaplanır (`m_bolunme`) ve kabul bu M'ye göre verilir.
+struct DosyaSirasiCekici<'a> {
+    c: KosulluCekici<'a>,
+    t: &'a Tasarim,
+    son_m: f64,
+}
+
+impl Cekici for DosyaSirasiCekici<'_> {
+    fn dene(&mut self) -> bool {
+        self.c.dene();
+        let m = m_bolunme(self.t, self.c.deney_mi());
+        self.son_m = m;
+        self.t.sonuc.kriter.r == 0 || self.t.sonuc.kriter.a.is_none_or(|a| m <= a)
+    }
+    fn deney_mi(&self) -> &[bool] {
+        self.c.deney_mi()
+    }
+    fn son_m(&self) -> f64 {
+        self.son_m
+    }
+}
+
+/// Negatif kontrol 1: yanlı çekiciyle eşit olasılık testinin üç senaryosu (aynı tohumlar, aynı
+/// kabul sayıları) p < 0,001 verir.
+#[test]
+fn negatif_kontrol_yanli_cekici_esit_olasilik() {
+    let senaryolar: [(&str, Tasarim, usize, usize); 3] = [
+        ("A (10 kişi, tek tabaka) [yanlı]", senaryo_a(), K_A, 252),
+        ("B (12 kişi, 10 atanan) [yanlı]", senaryo_b(), K_B, 252),
+        ("C (iki tabaka) [yanlı]", senaryo_c(), K_C, 400),
+    ];
+    for (ad, t, k, bolunme) in &senaryolar {
+        let mut c = YanliCekici {
+            c: KosulluCekici::blok(t, analiz_tohumu(t.sonuc.config.seed), 0),
+            hedef: &t.gozlenen_deney,
+            tekrar: false,
+        };
+        let (ki, df, p) = ki_kare(ad, t, &mut c, *k, *bolunme);
+        println!("{ad}: negatif kontrol ki-kare = {ki:.4}, df = {df}, p = {p:.3e}");
+        assert!(
+            p < NEGATIF_KONTROL_ESIGI,
+            "{ad}: yanlılık yakalanmadı, p = {p}"
+        );
+    }
+}
+
+/// Negatif kontrolün eşiği: yanlı çekicide p bunun altında kalmalı.
+const NEGATIF_KONTROL_ESIGI: f64 = 0.001;
+
+/// Negatif kontrol 2: M'yi dosya sırasıyla toplayan çekiciyle denklik karşılaştırması M farkını
+/// yakalar. Bölünmeler aynı kalır (karıştırma aynı); farklı M veren çekim sayısı plandaki
+/// değerdir.
+#[test]
+fn negatif_kontrol_dosya_sirasi_denklik() {
+    let durumlar: [(&str, Vec<Kisi>, u32, u32, u32); 2] = [
+        (
+            "tabakasız (16 kişi, 8/8)",
+            ondalikli_kisiler(16, 0x5EED_0001, &[]),
+            8,
+            8,
+            2_391,
+        ),
+        (
+            "tabakalı (2 × 10 kişi, 5/5)",
+            ondalikli_kisiler(20, 0x5EED_0002, &["Sabah", "Akşam"]),
+            10,
+            10,
+            2_476,
+        ),
+    ];
+    for (ad, kisiler, n_t, n_c, beklenen) in &durumlar {
+        let f = denklik_karsilastir(ad, kisiler, *n_t, *n_c, TOHUM_DENKLIK, true);
+        assert_eq!(f.bolunme_farki, 0, "{ad}: bölünmeler aynı olmalı");
+        assert_eq!(f.m_farki, *beklenen, "{ad}: M'si farklı çekim sayısı");
+    }
+}
 
 fn senaryo_r_sifir() -> Tasarim {
     let k: Vec<Kisi> = (0..10).map(|i| kisi(f64::from(i), 1.0)).collect();

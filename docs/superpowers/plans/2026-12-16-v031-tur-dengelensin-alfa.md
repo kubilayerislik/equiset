@@ -1352,6 +1352,13 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
       - altıdan fazla sütun (taşma);
       - çakışan eksikler (ek cümle var);
       - çakışmasız eksikler (ek cümle yok).
+  - **Görev 32 düzeltme kararları** (proje sahibi, 20 Aralık 2026):
+    1. **Uç yüzdeler doğal biçimde yazılır:** "(listenin %1'inden azı)" ve "(listenin %99'undan fazlası)".
+       - Bu iki uç biçim önceki "%1'den az" ve "%99'dan fazla" kararının yerini alır.
+       - Test: 1'den 99'a kadar her tam yüzdenin iyelik eki (%43'ü, %40'ı, %50'si, %70'i, %10'u, %6'sı …) ve iki uç
+         biçim, beklenen metinle karşılaştırılır.
+       - Beklenen ekler testte elle yazılmış bir tablodan gelir; eki üreten işlevden türetilmez.
+    2. **`web/src/model/durum.test.ts` dosya listesine eklenir.** Yeni alan zorunlu olur.
 
 ### Task 33: Şube satırında anahtarın kayması (proje sahibi kararı, 20 Aralık 2026; kılavuzun B aşamasından önce)
 

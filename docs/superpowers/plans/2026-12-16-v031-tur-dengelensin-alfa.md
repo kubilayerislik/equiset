@@ -1197,6 +1197,11 @@ v050 Görev 6). Yürütme: küçük bir görev, kendi gözden geçirmesiyle.
       Hedef kuralı aynıdır: doğrudan yazılmış ve depo dışındaysa serbesttir.
     - **Testler:** her yeni madde için en az bir ret ve bir izin testi.
     - **Yalnızca adı geçen yazma çağrısı** reddedilmeye devam eder.
+    - **`.claude/**`'ye kopyalama:** `cp`, `mv`, `install` ve `rsync` için uzantı süzgeci uygulanmaz; ikili ya da
+      uzantısız dosya da reddedilir (yeniden gözden geçirmenin bulgusu, kararın uygulanması).
+    - **Ek yazma çağrıları eklenmez** (proje sahibi, 20 Aralık 2026; karar verildi). Bunlar node'un asenkron
+      türevleri, `openSync`, `Path.rename`/`replace` ve `os.link`/`symlink`. Gerekçe: kanca kazara ihlalleri
+      durdurmak içindir; gözlenen ihlal biçimleri kapsanıyor. Yeni bir biçimde ihlal görülürse eklenir.
   - **Sonra:**
     1. kısa bir yeniden gözden geçirme;
     2. son fark, testler ve komutlarla tek bir onay isteği;

@@ -87,6 +87,8 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
     - Uygulayıcı her commit'ten önce yereldeki tam test takımını çalıştırır (değişmedi).
     - Her commit'ten sonra push edilir. CI beklenmeden sonraki commit'e geçilebilir.
     - Herhangi bir CI koşusu kırmızı biterse yeni kod push'u durur; önce o düzeltilir.
+    - **Hangi commit'e bakılır** (proje sahibi, 20 Aralık 2026): aşağıdaki "son commit", CI'ın koştuğu son
+      commit'tir. Yalnızca `docs/superpowers/**` değiştiren commit'lerde CI koşmaz (Görev 26).
     - Görev "tamamlandı" sayılmak için iki koşul gerekir: son commit'in CI'ı yeşil olmalı ve görevin hiçbir
       commit'inde çözülmemiş kırmızı koşu kalmamalı. Gözden geçirme ondan sonra başlar.
     - Şu işlerden önce CI'ın yeşil okunması aynen geçerlidir: altın dosya yenilemesi, main'e birleştirme, etiket
@@ -1051,6 +1053,35 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
   5. kılavuzun yeniden üretilmesi (kısa son sayfa denetimi dahil);
   6. son inceleme ve yayım (her adım onayla).
 
+### Task 26: CI hızlandırma (A ve D; proje sahibi kararı, 20 Aralık 2026)
+
+Gerekçe (ölçüm, 20 Aralık 2026, son 5 başarılı koşu):
+- `ci` işi ortalama 1.182 sn sürüyor; bunun 1.001 sn'si e2e (webkit ≈ 370, firefox ≈ 318, chromium ≈ 280 sn).
+- 17 Aralık'tan bu yana v031'deki 93 commit'in 38'i yalnızca `docs/superpowers/` değiştirdi.
+
+Yürütme: tek uygulayıcı, kendi gözden geçirmesiyle. Paralel çalışma kuralı geçerli; en fazla iki uygulayıcı ve
+ayrık dosyalar.
+
+**Files:** `.github/workflows/ci.yml`. Gerekirse `scripts/ci-yerel.sh` ve `scripts/olcum-ozeti.mjs`.
+`web/playwright.config.ts` değişmez.
+
+- [ ] **A. e2e tarayıcı başına üç paralel işe bölünür.**
+  - HTML bir kez, derleme işinde derlenir. e2e işleri aynı dosyayı yapıttan alır.
+  - Yapıt adı (`equiset-yapit`) ve içeriği değişmez; yayım akışındaki SHA denetimi aynen çalışır.
+  - e2e test sayısı koruması üç işin sonuçlarını birleştirerek denetler.
+  - Ölçüm özeti ve ölçüm yapıtları tarayıcı başına korunur.
+  - Playwright `workers: 1` değişmez. Bu ayarın nedeni (ölçüm testleri, iptal tohumu vb.) görev raporuna yazılır.
+  - B (Playwright konteyneri ya da bağımlılık önbelleği) yalnızca A'dan sonra ölçümle gerekçelenirse ele alınır.
+- [ ] **D. Belge commit'lerinde CI koşmaz.**
+  - Yalnızca `docs/superpowers/**` değişen push'larda `ci` iş akışı koşmaz (`paths-ignore`). Bu iş akışı `ci`,
+    `istatistik` ve `wasm-esitlik` işlerini içerir.
+  - Kılavuz kaynağı (`docs/kullanim-kilavuzu*`), `web/kilavuz/` ve `docs/kilavuz.md` CI'dan geçmeye devam eder.
+- **C. `pull_request` tetikleyicisi kalır.**
+- [ ] **Doğrulama:**
+  - Aynı commit'te yeni düzenin derlediği HTML'in SHA'sı, bugünkü CI'ın verdiği SHA ile aynıdır.
+  - Yeni düzenin ilk koşusunun iş ve adım süreleri raporlanır.
+  - Yalnızca `docs/superpowers/` değiştiren bir deneme commit'inin CI'ı tetiklemediği gösterilir.
+
 ## Sürüm öncesi elle denetim
 
 - [ ] Windows: indirilmemiş bir sonuç varken Dosya adımındaki sayfa listesini açıp Enter ile başka bir sayfa seç;
@@ -1078,7 +1109,8 @@ main'de. Aşağıdaki CLAUDE.md maddesi bu yüzden kapandı. Kılavuz dizgisi ma
   - her commit'ten önce yerelde tam takım;
   - push'tan sonra CI beklenmeden devam;
   - kırmızı bir koşu yeni kod push'unu durdurur;
-  - görev ancak son commit'in CI'ı yeşilken ve çözülmemiş kırmızı koşu yokken tamamlanır;
+  - görev ancak son commit'in CI'ı yeşilken ve çözülmemiş kırmızı koşu yokken tamamlanır; "son commit", CI'ın
+    koştuğu son commit'tir (yalnızca `docs/superpowers/**` değiştiren commit'lerde CI koşmaz);
   - altın yenilemesi, main'e birleştirme, etiket ve Release öncesinde CI yeşil okunur.
 
 - CLAUDE.md'ye iki kalıcı kural (proje sahibi, 17 Aralık 2026):

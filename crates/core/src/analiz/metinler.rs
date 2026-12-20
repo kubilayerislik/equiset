@@ -108,5 +108,12 @@ pub const HISTOGRAM_YOK: &str = "Gruplar küçük olduğu için randomizasyon da
 pub const KUCUK_ORNEK_UYARISI: &str = "Gruplar küçük olduğu için bu dosyadaki toplam değerler bile \
      tek tek kişilerin sonuçlarını ele verebilir. Paylaşırken dikkat edin.";
 
+/// YER TUTUCU (S2, proje sahibi, 20 Aralık 2026; kesin metni proje sahibi sonra onaylar): analiz
+/// örneğinde denge verilmediğinde (`AnalizSonucu::analiz_ornegi_dengesi_yok`) Excel'de ve ekranda
+/// onun yerine yazılan cümle.
+pub const ANALIZ_ORNEGI_DENGESI_YOK: &str = "Analiz örneğinde denge, gruplar küçük olduğu ya da \
+     gruplardan ayrılan kişi az olduğu için gösterilmiyor; az sayıda kişinin bilgisi tek tek \
+     görülebilirdi.";
+
 /// İç hata.
 pub const IC_HATA: &str = "İç hata";

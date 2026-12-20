@@ -22,6 +22,9 @@
 //! - K2: bir grupta [`KUCUK_ORNEK`]'ten (10) az kişi varsa histogram verilmez.
 //! - K3: analiz örneğinde dengede yalnızca SMD'ler ve kişi sayıları bulunur.
 //! - K5: bir grupta 10'dan az kişi varsa `kucuk_ornek_uyarisi` açıktır.
+//! - S2: analiz örneğinde denge, bir grupta [`KUCUK_ORNEK`]'ten (10) az kişi varsa ya da analiz
+//!   örneğinin dışında [`DENGE_AZ_AYRILAN`]'dan (5) az atanmış kişi kalıyorsa verilmez
+//!   (`analiz_ornegi_dengesi_yok`); verildiğinde SMD'ler 2 ondalığa yuvarlanır (`smd_yuvarla`).
 
 use std::sync::Arc;
 
@@ -41,7 +44,9 @@ use crate::analiz::ozet::{
 use crate::analiz::sonuc::{SonucTuru, sonuc_degerleri};
 use crate::analiz::tasarim::{Tasarim, tasarim_kur};
 use crate::analiz::wwc::{Sinif, wwc_siniflandir};
-use crate::analiz::{AnalizAlfa, BLOK, BLOK_SAYISI, HISTOGRAM_SINIF, KUCUK_GRUP, KUCUK_ORNEK};
+use crate::analiz::{
+    AnalizAlfa, BLOK, BLOK_SAYISI, DENGE_AZ_AYRILAN, HISTOGRAM_SINIF, KUCUK_GRUP, KUCUK_ORNEK,
+};
 use crate::balance::{BalanceReport, Ozet, SatirTuru};
 use crate::rng::analiz_tohumu;
 
@@ -102,6 +107,16 @@ pub enum TauYokNedeni {
     TumTabakalarDustu,
 }
 
+/// Analiz örneğinde dengenin verilmeme nedeni (koruma kuralı S2). Excel ve ekran onun yerine
+/// [`crate::analiz::metinler::ANALIZ_ORNEGI_DENGESI_YOK`] cümlesini yazar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum DengeYokNedeni {
+    /// Analiz örneğinde gruplardan birinde [`KUCUK_ORNEK`]'ten (10) az kişi var ya da analiz
+    /// örneğinin dışında kalan atanmış kişi sayısı [`DENGE_AZ_AYRILAN`]'dan (5) az. İki durum
+    /// aynı cümleyle bildirildiği için tek bir neden vardır.
+    KucukSayilar,
+}
+
 /// Randomizasyon dağılımının histogramı (spec K12): τ₀ = 0'da tanımlı referans atamalarının
 /// D_b(Y) değerleri, 40 eşit genişlikli sınıf.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -152,7 +167,8 @@ pub struct GrupOzetleri {
 }
 
 /// Analiz örneğinde denge (K3): yalnızca SMD'ler ve kişi sayıları. `denge_raporu`'nun ortalama,
-/// oran, sayı, test, M, eşik ve çekim alanları taşınmaz.
+/// oran, sayı, test, M, eşik ve çekim alanları taşınmaz. SMD'ler 2 ondalığa yuvarlanmıştır (S2,
+/// `smd_yuvarla`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AnalizOrnegiDengesi {
     /// Analiz örneğinde Deney'deki kişi sayısı.
@@ -176,6 +192,57 @@ pub struct DengeSatiri {
     pub smd: Option<f64>,
 }
 
+/// SMD'yi 2 ondalığa yuvarlar (koruma kuralı S2).
+///
+/// **Kural: ondalık değerde, yarım sıfırdan uzağa.** "Ondalık değer", f64'ün Rust'ın `Display`
+/// biçimiyle yazılan en kısa, geri okunduğunda aynı f64'ü veren ondalık gösterimidir (ör. 1.005,
+/// 0.1 + 0.2 için 0.30000000000000004). Bu gösterimin 3. ondalık basamağı 5 ya da büyükse mutlak
+/// değer yukarı (sıfırdan uzağa), değilse aşağı kesilir; işaret korunur (−0.004 → −0).
+/// Ardından 2 ondalıklı metin `str::parse` ile okunur; ayrıştırma doğru yuvarladığı için saklanan
+/// değer o 2 ondalıklı sayıya en yakın f64'tür.
+///
+/// `(x * 100).round() / 100` kullanılmaz: çarpım ikili yuvarlama getirir ve yarımın hangi yana
+/// düştüğünü değiştirebilir (0.285 · 100 = 28.499999999999996). Burada bütün adımlar ondalık
+/// basamaklar üzerinde ve tam sayı aritmetiğiyle yapılır; sonuç platformdan bağımsızdır.
+/// NaN ve sonsuz olduğu gibi döner (denge raporunda SMD ya sonludur ya da `None`).
+fn smd_yuvarla(x: f64) -> f64 {
+    if !x.is_finite() {
+        return x;
+    }
+    let metin = format!("{}", x.abs());
+    let (tam, ondalik) = metin.split_once('.').unwrap_or((&metin, ""));
+    let mut ondalik_basamak = ondalik.bytes().chain(std::iter::repeat(b'0'));
+    let ilk_iki: Vec<u8> = ondalik_basamak.by_ref().take(2).collect();
+    let yukari = ondalik_basamak.next().is_some_and(|b| b >= b'5');
+    // Tam kısım ve ilk iki ondalık basamak, tek bir basamak dizisi; gerekirse 1 eklenir.
+    let mut basamaklar: Vec<u8> = tam.bytes().chain(ilk_iki).collect();
+    if yukari {
+        let mut i = basamaklar.len();
+        loop {
+            if i == 0 {
+                basamaklar.insert(0, b'1');
+                break;
+            }
+            i -= 1;
+            if basamaklar[i] == b'9' {
+                basamaklar[i] = b'0';
+            } else {
+                basamaklar[i] += 1;
+                break;
+            }
+        }
+    }
+    let (t, o) = basamaklar.split_at(basamaklar.len() - 2);
+    let isaret = if x.is_sign_negative() { "-" } else { "" };
+    let yeni = format!(
+        "{isaret}{}.{}",
+        String::from_utf8_lossy(t),
+        String::from_utf8_lossy(o)
+    );
+    yeni.parse()
+        .unwrap_or_else(|_| unreachable!("basamaklardan kurulan metin sayıdır: {yeni}"))
+}
+
 impl AnalizOrnegiDengesi {
     fn daralt(r: &BalanceReport) -> AnalizOrnegiDengesi {
         let n = |o: &Ozet| match o {
@@ -193,7 +260,7 @@ impl AnalizOrnegiDengesi {
                     tur: s.tur,
                     n_deney: n(&s.deney),
                     n_kontrol: n(&s.kontrol),
-                    smd: s.smd,
+                    smd: s.smd.map(smd_yuvarla),
                 })
                 .collect(),
         }
@@ -277,8 +344,14 @@ pub struct AnalizSonucu {
     pub sure_sn: f64,
     pub ayrilma: Ayrilma,
     /// Analiz örneğinde denge (Karar 1 madde 4): ayrılma varsa ve τ̂ tanımlıysa. K3: yalnızca
-    /// SMD'ler ve kişi sayıları.
+    /// SMD'ler ve kişi sayıları; SMD'ler 2 ondalığa yuvarlanmıştır (S2). S2: gruplardan birinde
+    /// 10'dan az kişi varsa ya da analiz örneğinin dışında 5'ten az atanmış kişi kalıyorsa `None`
+    /// ve neden `analiz_ornegi_dengesi_yok`'tadır.
     pub analiz_ornegi_dengesi: Option<AnalizOrnegiDengesi>,
+    /// S2 yüzünden denge verilmediyse neden; Excel ve ekran onun yerine
+    /// [`crate::analiz::metinler::ANALIZ_ORNEGI_DENGESI_YOK`] yazar. Ayrılma yokken ya da τ̂
+    /// tanımsızken denge zaten yoktur; o zaman bu da `None`'dır.
+    pub analiz_ornegi_dengesi_yok: Option<DengeYokNedeni>,
     /// Plan sırasıyla.
     pub tabakalar: Vec<TabakaSatiri>,
     /// En az bir tabakası düşen referans ataması sayısı (proje sahibi, 20 Aralık 2026).
@@ -586,15 +659,19 @@ impl Analiz {
         };
 
         // Analiz örneğinde denge: ayrılma varsa (analize girmeyen atanan var) ve τ̂ tanımlıysa.
-        let ayrilma_var =
-            analize_giren.deney + analize_giren.kontrol != atanan.deney + atanan.kontrol;
-        let analiz_ornegi_dengesi = if tau_hat.is_some() && ayrilma_var {
-            Some(AnalizOrnegiDengesi::daralt(&analiz_ornegi_dengesi(
-                t, &maske,
-            )?))
-        } else {
-            None
-        };
+        // S2: bu durumda da gruplardan birinde 10'dan az kişi varsa ya da dışarıda kalan atanmış
+        // kişi (ayrılanlar ve düşen tabakalardakiler) 5'ten azsa verilmez; nedeni yazılır.
+        let disarida =
+            (atanan.deney + atanan.kontrol) - (analize_giren.deney + analize_giren.kontrol);
+        let (analiz_ornegi_dengesi, analiz_ornegi_dengesi_yok) =
+            if tau_hat.is_none() || disarida == 0 {
+                (None, None)
+            } else if en_kucuk_grup < KUCUK_ORNEK || disarida < DENGE_AZ_AYRILAN {
+                (None, Some(DengeYokNedeni::KucukSayilar))
+            } else {
+                let rapor = analiz_ornegi_dengesi(t, &maske)?;
+                (Some(AnalizOrnegiDengesi::daralt(&rapor)), None)
+            };
 
         // Tabakalar (koruma ilkesi: yalnızca sayılar, ağırlık, düştü mü).
         let m_top: u64 = o.m_s.iter().map(|&m| u64::from(m)).sum();
@@ -648,6 +725,7 @@ impl Analiz {
             sure_sn,
             ayrilma,
             analiz_ornegi_dengesi,
+            analiz_ornegi_dengesi_yok,
             tabakalar,
             dusen_cekilis,
             atanmayan_degerli: self.atanmayan_degerli,
@@ -677,6 +755,39 @@ mod tests {
     fn wwc_tam_yuzde_iyimser_sinir() {
         assert_eq!(ayrilma_wwc(43, 80, 45, 80).unwrap(), (Yuksek, Dusuk));
         assert_eq!(ayrilma_wwc(45, 80, 43, 80).unwrap(), (Yuksek, Dusuk));
+    }
+
+    /// S2 yuvarlaması: ondalık gösterimde 3. basamak 5 ya da büyükse sıfırdan uzağa; sonuç 2
+    /// ondalıklı sayıya en yakın f64'tür (bit düzeyinde, ondalık metnin ayrıştırılmasıyla aynı).
+    #[test]
+    fn smd_yuvarla_kurali() {
+        let durumlar: [(f64, &str); 18] = [
+            (0.0, "0"),
+            (0.1234, "0.12"),
+            (0.1250, "0.13"),  // tam yarım (ikili gösterimde de tam): sıfırdan uzağa
+            (-0.125, "-0.13"), // eksi yarım: sıfırdan uzağa
+            (0.375, "0.38"),   // tam yarım
+            (0.124_999_9, "0.12"),
+            (1.005, "1.01"), // ondalık gösterimi 1.005: yarım sayılır (x · 100 = 100.49999999999999 değil)
+            (0.285, "0.29"), // x · 100 = 28.499999999999996 olurdu
+            (-1.005, "-1.01"),
+            (0.995, "1"), // taşma
+            (-9.996, "-10"),
+            (0.004_999, "0"),
+            (-0.004, "-0"), // işaret korunur
+            (1.0, "1"),
+            (2.5, "2.5"),
+            (0.1 + 0.2, "0.3"), // 0.30000000000000004
+            (123.456_7, "123.46"),
+            (1e-20, "0"),
+        ];
+        for (x, beklenen) in durumlar {
+            let y = smd_yuvarla(x);
+            let b: f64 = beklenen.parse().unwrap();
+            assert_eq!(y.to_bits(), b.to_bits(), "{x} → {y}, beklenen {beklenen}");
+        }
+        assert!(smd_yuvarla(f64::NAN).is_nan());
+        assert_eq!(smd_yuvarla(f64::INFINITY), f64::INFINITY);
     }
 
     /// Sınıflar [sınır k, sınır k + 1); son sınıf kapalı; uçlar ve iç sınırlar doğru sınıfa düşer.

@@ -18,8 +18,8 @@ use serde::{Deserialize, Serialize};
 pub use crate::rng::analiz_tohumu;
 pub use akis::{
     AYRILMA_EPSILON, Analiz, AnalizIstegi, AnalizOrnegiDengesi, AnalizSonucu, Ayrilma, BlokSonucu,
-    DengeSatiri, Etki, FarkTuru, GrupOzetleri, GrupSayilari, HerZamanUc, Histogram, OnCekimOzeti,
-    Sayimlar, TabakaSatiri, TauYokNedeni,
+    DengeSatiri, DengeYokNedeni, Etki, FarkTuru, GrupOzetleri, GrupSayilari, HerZamanUc, Histogram,
+    OnCekimOzeti, Sayimlar, TabakaSatiri, TauYokNedeni,
 };
 pub use cekim::{KosulluCekici, OnCekim, OnCekimDurumu, SureAraligi, SureTahmini, sure_tahmini};
 pub use cikarim::{
@@ -48,11 +48,17 @@ pub const SURE_ONAY_SN: f64 = 600.0;
 pub const HISTOGRAM_SINIF: usize = 40;
 /// Küçük grup: analize girenlerde bir grupta bundan az kişi.
 pub const KUCUK_GRUP: u32 = 3;
-/// Küçük örnek (koruma kuralları K2 ve K5): analiz örneğinde gruplardan birinde bundan az kişi
-/// varsa histogram verilmez ve küçük örnek uyarısı açılır.
+/// Küçük örnek (koruma kuralları K2, K5 ve S2): analiz örneğinde gruplardan birinde bundan az kişi
+/// varsa histogram verilmez, küçük örnek uyarısı açılır ve analiz örneğinde denge verilmez.
 ///
 /// Eşik 10, proje sahibinin kararıdır; bir standarda dayanmaz.
 pub const KUCUK_ORNEK: u32 = 10;
+/// Az ayrılan (koruma kuralı S2): analiz örneğinin dışında kalan atanmış kişi sayısı bundan azsa
+/// analiz örneğinde denge verilmez. Sayıya sonucu olmayanlar (ayrılanlar) ve düşen tabakalardaki
+/// kişiler dahildir.
+///
+/// Eşik proje sahibinin kararıdır; bir standarda dayanmaz.
+pub const DENGE_AZ_AYRILAN: u32 = 5;
 
 /// Analiz α'sı (denge α'sından ayrı); varsayılan 0,05.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

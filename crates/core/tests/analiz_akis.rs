@@ -14,8 +14,10 @@ mod senaryolar;
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::analiz::{
-    Analiz, AnalizAlfa, AnalizHatasi, AnalizIstegi, AnalizSonucu, Aralik, BlokSonucu, FarkTuru,
-    SonucTuru, TauYokNedeni, analiz_dosyasi_oku,
+    Analiz, AnalizAlfa, AnalizHatasi, AnalizIstegi, AnalizSonucu, Aralik, BlokSonucu,
+    DENGE_AZ_AYRILAN, DengeYokNedeni, FarkTuru, KUCUK_ORNEK, Kaynak, Ornek, SonucTuru,
+    TauYokNedeni, analiz_dosyasi_oku, analiz_ornegi, analiz_ornegi_dengesi, sonuc_degerleri,
+    tasarim_kur, tau,
 };
 use equiset_core::{Allocator, sonuc_yaz};
 use rand_chacha::ChaCha20Rng;
@@ -301,6 +303,16 @@ fn tutarli(s: &AnalizSonucu) {
             assert!(s.kucuk_ornek_uyarisi);
         }
     }
+    // S2: denge yalnızca τ̂ tanımlı, ayrılma var, iki grup ≥ 10 ve dışarıda ≥ 5 kişi iken verilir;
+    // ayrılma varken öbür durumlarda neden yazılır.
+    let disarida = a.deney + a.kontrol - g.deney - g.kontrol;
+    let temel = s.etki.is_some() && disarida > 0;
+    let s2 = en_kucuk < KUCUK_ORNEK || disarida < DENGE_AZ_AYRILAN;
+    assert_eq!(s.analiz_ornegi_dengesi.is_some(), temel && !s2);
+    assert_eq!(
+        s.analiz_ornegi_dengesi_yok,
+        (temel && s2).then_some(DengeYokNedeni::KucukSayilar)
+    );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -432,9 +444,13 @@ fn ayni_sonuc_bit() {
     assert_eq!(a, b);
     let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
     tutarli(&s);
-    // Ayrılma var: analiz örneğinde denge verilir.
+    // Ayrılma var, ama gruplar 10'dan küçük: S2'ye göre denge verilmez, nedeni yazılır.
     assert!(s.ayrilma.genel > 0.0);
-    assert!(s.analiz_ornegi_dengesi.is_some());
+    assert!(s.analiz_ornegi_dengesi.is_none());
+    assert_eq!(
+        s.analiz_ornegi_dengesi_yok,
+        Some(DengeYokNedeni::KucukSayilar)
+    );
 }
 
 /// Tabakalı tasarımda bir tabakada yalnızca iki Deney kişisinin sonucu var: gözlenen atamada tabaka
@@ -702,6 +718,7 @@ fn k2_k5_kucuk_ornek() {
             "sure_sn",
             "ayrilma",
             "analiz_ornegi_dengesi",
+            "analiz_ornegi_dengesi_yok",
             "tabakalar",
             "dusen_cekilis",
             "atanmayan_degerli",
@@ -711,11 +728,12 @@ fn k2_k5_kucuk_ornek() {
     tek_y_yok(&v, &y);
 }
 
-/// K3: tek kişinin ayrıldığı senaryoda analiz örneğinde denge yalnızca SMD'leri ve kişi
-/// sayılarını taşır (satırın adı ve türü tanım içindir); ortalama, oran, sayı, p, M ve benzeri yok.
+/// K3: analiz örneğinde denge yalnızca SMD'leri ve kişi sayılarını taşır (satırın adı ve türü
+/// tanım içindir); ortalama, oran, sayı, p, M ve benzeri yok. S2'den sonra tek kişinin ayrıldığı
+/// senaryoda denge hiç verilmez (`s2_dort_kisi_disarida`); burada tabakali-600'de 5 kişi ayrılır.
 #[test]
 fn k3_denge_yalniz_smd_ve_sayi() {
-    let (dosya, _) = kucuk_ornek(10, 9);
+    let dosya = tabakali_bosluklu(|sira, g| sira < 2 || (g == G::Deney && sira == 2));
     let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
     let v = json(&s);
     let d = &v["analiz_ornegi_dengesi"];
@@ -723,7 +741,7 @@ fn k3_denge_yalniz_smd_ve_sayi() {
     assert_eq!(anahtarlar(d), sirali(&["n_deney", "n_kontrol", "satirlar"]));
     assert_eq!(
         (d["n_deney"].as_u64(), d["n_kontrol"].as_u64()),
-        (Some(10), Some(9))
+        (Some(97), Some(98))
     );
     let satirlar = d["satirlar"].as_array().unwrap();
     assert!(!satirlar.is_empty());
@@ -757,7 +775,149 @@ fn buyuk_ornek_hepsi_var() {
         etki["histogram"]["sikliklar"].as_array().map(Vec::len),
         Some(40)
     );
+    // Ayrılma yok: denge zaten verilmez; S2 nedeni de yazılmaz.
     assert!(v["analiz_ornegi_dengesi"].is_null());
+    assert!(v["analiz_ornegi_dengesi_yok"].is_null());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Koruma kuralı S2: analiz örneğinde denge (proje sahibi, 20 Aralık 2026; Görev 8b).
+// ---------------------------------------------------------------------------------------------
+
+/// tabakali-600'e sayı sonucu ekler; `bos(sira, g)` doğruysa hücre boştur (kişi ayrılmıştır).
+/// `sira`: kişinin kendi grubundaki sırası (0 tabanlı, dosya sırasıyla).
+fn tabakali_bosluklu(mut bos: impl FnMut(usize, G) -> bool) -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(21);
+    let (mut d, mut k) = (0usize, 0usize);
+    sonuc_ekle(&tabakali_600(), |_, g| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        let sira = match g {
+            G::Deney => {
+                d += 1;
+                d - 1
+            }
+            G::Kontrol => {
+                k += 1;
+                k - 1
+            }
+            G::Atanmadi => return None,
+        };
+        (!bos(sira, g)).then_some(e)
+    })
+}
+
+/// Analiz örneğinin dışında kalan atanmış kişi sayısı (ayrılanlar ve düşen tabakalardakiler).
+fn disarida(s: &AnalizSonucu) -> u32 {
+    let (a, g) = (s.sayimlar.atanan, s.sayimlar.analize_giren);
+    a.deney + a.kontrol - g.deney - g.kontrol
+}
+
+/// Ondalık gösteriminde en çok 2 ondalık basamak var.
+fn en_cok_iki_ondalik(x: f64) -> bool {
+    format!("{x}")
+        .split_once('.')
+        .is_none_or(|(_, ondalik)| ondalik.len() <= 2)
+}
+
+/// S2: analiz örneğinde Deney'de 9 kişi (Kontrol ≥ 10, dışarıda ≥ 5): denge yok, nedeni var.
+/// Eşikte (10 kişi) denge verilir.
+#[test]
+fn s2_dokuz_kisilik_grup() {
+    for (n, var) in [(9, false), (10, true)] {
+        let dosya = tabakali_bosluklu(|sira, g| g == G::Deney && sira >= n);
+        let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+        tutarli(&s);
+        let g = s.sayimlar.analize_giren;
+        println!("Deney {n}: analiz örneği {g:?}, dışarıda {}", disarida(&s));
+        assert_eq!(g.deney, n as u32);
+        assert!(g.kontrol >= 10, "{g:?}");
+        assert!(disarida(&s) >= 5);
+        assert!(s.etki.is_some());
+        assert_eq!(s.analiz_ornegi_dengesi.is_some(), var, "{n}");
+        assert_eq!(
+            s.analiz_ornegi_dengesi_yok,
+            (!var).then_some(DengeYokNedeni::KucukSayilar),
+            "{n}"
+        );
+    }
+}
+
+/// S2: iki grup da ≥ 10 iken analiz örneğinin dışında 4 kişi kalıyor (2 Deney, 2 Kontrol
+/// ayrıldı; tabaka düşmüyor): denge yok, nedeni var. JSON'da denge `null`dır.
+#[test]
+fn s2_dort_kisi_disarida() {
+    let dosya = tabakali_bosluklu(|sira, _| sira < 2);
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    tutarli(&s);
+    assert!(s.tabakalar.iter().all(|t| !t.dustu));
+    assert_eq!(disarida(&s), 4);
+    assert_eq!(
+        (
+            s.sayimlar.analize_giren.deney,
+            s.sayimlar.analize_giren.kontrol
+        ),
+        (98, 98)
+    );
+    assert!(s.analiz_ornegi_dengesi.is_none());
+    assert_eq!(
+        s.analiz_ornegi_dengesi_yok,
+        Some(DengeYokNedeni::KucukSayilar)
+    );
+    let v = json(&s);
+    assert!(v["analiz_ornegi_dengesi"].is_null());
+    assert_eq!(v["analiz_ornegi_dengesi_yok"], "KucukSayilar");
+}
+
+/// S2, eşikte: dışarıda tam 5 kişi (3 Deney, 2 Kontrol), iki grup ≥ 10: denge verilir, neden
+/// yok; her SMD'nin ondalık gösteriminde en çok 2 basamak var.
+#[test]
+fn s2_bes_kisi_disarida_gosterilir() {
+    let dosya = tabakali_bosluklu(|sira, g| sira < 2 || (g == G::Deney && sira == 2));
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    tutarli(&s);
+    assert!(s.tabakalar.iter().all(|t| !t.dustu));
+    assert_eq!(disarida(&s), 5);
+    assert!(s.analiz_ornegi_dengesi_yok.is_none());
+    let d = s.analiz_ornegi_dengesi.as_ref().expect("denge yok");
+    assert_eq!((d.n_deney, d.n_kontrol), (97, 98));
+    let smd: Vec<f64> = d.satirlar.iter().filter_map(|r| r.smd).collect();
+    assert!(!smd.is_empty());
+    for x in smd {
+        assert!(en_cok_iki_ondalik(x), "{x}");
+    }
+}
+
+/// S2: sonuçtaki SMD'ler, aynı analiz örneğinin yuvarlanmamış denge raporundaki SMD'lerin 2
+/// ondalığa yuvarlanmış hâlidir: fark en çok 0,005'tir ve en az bir SMD değişmiştir (tam değer
+/// taşınmaz).
+#[test]
+fn s2_smd_yuvarlanmis() {
+    let dosya = tabakali_bosluklu(|sira, g| sira < 2 || (g == G::Deney && sira == 2));
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    let d = s.analiz_ornegi_dengesi.as_ref().expect("denge yok");
+    // Yuvarlanmamış rapor, açık API'den.
+    let ad = analiz_dosyasi_oku(&dosya).unwrap();
+    let t = tasarim_kur(&ad).unwrap();
+    let y = sonuc_degerleri(&ad, SUTUN, SonucTuru::Sayi).unwrap();
+    let o = Ornek::kur(&t, &y);
+    let th = tau(&o, &t.gozlenen_deney, Kaynak::Y).expect("tanımlı");
+    let ham = analiz_ornegi_dengesi(&t, &analiz_ornegi(&o, &th)).unwrap();
+    assert_eq!(ham.satirlar.len(), d.satirlar.len());
+    let mut degisen = 0;
+    for (h, r) in ham.satirlar.iter().zip(&d.satirlar) {
+        assert_eq!((&h.degisken, &h.duzey), (&r.degisken, &r.duzey));
+        match (h.smd, r.smd) {
+            (Some(h), Some(r)) => {
+                assert!((h - r).abs() <= 0.005 + 1e-12, "{h} → {r}");
+                assert!(en_cok_iki_ondalik(r), "{r}");
+                degisen += usize::from(h.to_bits() != r.to_bits());
+            }
+            (None, None) => {}
+            diger => panic!("{}: {diger:?}", h.degisken),
+        }
+    }
+    println!("{degisen} / {} SMD yuvarlanınca değişti", d.satirlar.len());
+    assert!(degisen > 0);
 }
 
 /// Bloklar herhangi bir işçide çalışır: `Analiz` iş parçacıkları arasında paylaşılabilir, sonuçlar

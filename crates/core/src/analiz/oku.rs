@@ -36,10 +36,11 @@ pub struct AnalizDosyasi {
     pub gruplar: Vec<Grup>,
     /// Dört ek sütundan sonraki başlıklar (sonuç sütunu adayları).
     pub adaylar: Vec<String>,
-    /// `aday_hucreleri[j][i]`: `adaylar[j]` sütununun sayfa satırı `i`'deki hücresi.
+    /// `aday_hucreleri[j][i]`: `adaylar[j]` sütununun sayfa satırı `i`'deki hücresi. Excel hata
+    /// hücreleri `Cell::Error` olarak korunur.
     pub aday_hucreleri: Vec<Vec<Cell>>,
-    /// Sayfa satırı sırasıyla: kimlik sütunu varsa onun metni, yoksa `Satır no`. Yalnızca
-    /// listeleme içindir; eşleştirme `Satır no` ile yapılır.
+    /// Sayfa satırı sırasıyla: kimlik sütunu varsa ve hücre doluysa onun metni, değilse
+    /// "Satır N" (`Satır no`). Yalnızca listeleme içindir; eşleştirme `Satır no` ile yapılır.
     pub kimlikler: Vec<String>,
 }
 
@@ -68,12 +69,23 @@ fn surum_coz(s: &str) -> Option<(u64, u64, u64)> {
     parcalar.next().is_none().then_some(surum)
 }
 
+fn kitap_ac(xlsx: &[u8]) -> Result<Xlsx<Cursor<&[u8]>>, AnalizHatasi> {
+    open_workbook_from_rs(Cursor::new(xlsx)).map_err(|e: calamine::XlsxError| {
+        AnalizHatasi::Cekirdek(CoreError::Okunamadi(e.to_string()))
+    })
+}
+
+/// Atama sayfasının ham aralığı. `parse_sheet` hata hücrelerini boşalttığı için aday sütunların
+/// hata hücreleri buradan geri alınır (spec §4.1 madde 8: eksik sayılan tek şey boş hücredir).
+fn atama_ham(xlsx: &[u8]) -> Result<calamine::Range<Data>, AnalizHatasi> {
+    kitap_ac(xlsx)?
+        .worksheet_range(SAYFA_ATAMA)
+        .map_err(|e| AnalizHatasi::Cekirdek(CoreError::Okunamadi(e.to_string())))
+}
+
 /// Parametreler sayfasındaki `arac_surumu` satırının değeri (C sütunu).
 fn arac_surumu_oku(xlsx: &[u8]) -> Result<String, AnalizHatasi> {
-    let mut kitap: Xlsx<_> =
-        open_workbook_from_rs(Cursor::new(xlsx)).map_err(|e: calamine::XlsxError| {
-            AnalizHatasi::Cekirdek(CoreError::Okunamadi(e.to_string()))
-        })?;
+    let mut kitap = kitap_ac(xlsx)?;
     let aralik = kitap
         .worksheet_range(SAYFA_PARAMETRELER)
         .map_err(|_| parametre_hatasi(format!("\"{SAYFA_PARAMETRELER}\" sayfası yok")))?;
@@ -124,23 +136,50 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
         .checked_sub(ek_adlar.len())
         .filter(|&n| basliklar[n..].iter().eq(ek_adlar))
         .ok_or_else(|| parametre_hatasi("atama_basliklari ek sütunlarla bitmiyor"))?;
-    if ham.headers.len() < basliklar.len() || ham.headers[..basliklar.len()] != basliklar[..] {
-        let ilk_fark = basliklar
-            .iter()
-            .zip(ham.headers.iter().map(Some).chain(std::iter::repeat(None)))
-            .find(|(b, h)| *h != Some(*b))
-            .map(|(b, _)| b.as_str())
-            .unwrap_or_default();
+    // Katı düzen (proje sahibi, 20 Aralık 2026): ileti beklenen ve bulunan ilk farklı sütunu
+    // adıyla yazar.
+    if let Some((beklenen, bulunan)) = basliklar
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b, ham.headers.get(i)))
+        .find(|(b, h)| *h != Some(*b))
+    {
         return Err(AnalizHatasi::AnalizYenidenUretilemedi {
-            neden: format!("{} (\u{201c}{ilk_fark}\u{201d})", m::SUTUNLAR_UYUSMUYOR),
+            neden: format!(
+                "{}: {} \u{201c}{beklenen}\u{201d}, {} \u{201c}{}\u{201d}. {}",
+                m::SUTUNLAR_UYUSMUYOR,
+                m::SUTUN_BEKLENEN,
+                m::SUTUN_BULUNAN,
+                bulunan.map_or(m::SUTUN_YOK, String::as_str),
+                m::SONUC_SUTUNU_EN_SAGA
+            ),
         });
     }
     let (i_satir_no, i_grup) = (n, n + 1);
 
+    // Aday sütunlardaki hata hücreleri (`parse_sheet` boşaltır) ham aralıktan geri alınır.
+    let ham_aralik = atama_ham(xlsx)?;
+    let ilk_sutun = ham_aralik.start().map_or(0, |(_, c)| c);
+    let mut satirlar_ham = ham.rows;
+    for satir in &mut satirlar_ham {
+        for (j, c) in satir.cells.iter_mut().enumerate().skip(basliklar.len()) {
+            if *c != Cell::Empty {
+                continue;
+            }
+            let konum = (
+                satir.excel_row.saturating_sub(1),
+                ilk_sutun.saturating_add(j as u32),
+            );
+            if let Some(Data::Error(e)) = ham_aralik.get_value(konum) {
+                *c = Cell::Error(e.to_string());
+            }
+        }
+    }
+
     // `Satır no`: birbirinden farklı pozitif tam sayılar.
     let mut gorulen: BTreeMap<u32, u32> = BTreeMap::new();
-    let mut satirlar: Vec<(u32, ParsedRow)> = Vec::with_capacity(ham.rows.len());
-    for satir in ham.rows {
+    let mut satirlar: Vec<(u32, ParsedRow)> = Vec::with_capacity(satirlar_ham.len());
+    for satir in satirlar_ham {
         let c = &satir.cells[i_satir_no];
         let hata = |neden| AnalizHatasi::AnalizSatirNo {
             satir: satir.excel_row,
@@ -189,9 +228,10 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
     };
     let kimlikler = satirlar
         .iter()
-        .map(|(no, s)| match kimlik {
-            Some(k) => hucre_metni(&s.cells[k]),
-            None => no.to_string(),
+        .map(|(no, s)| match kimlik.map(|k| &s.cells[k]) {
+            Some(c) if *c != Cell::Empty => hucre_metni(c),
+            // Kimlik sütunu yok ya da hücre boş: "Satır N" (proje sahibi, 20 Aralık 2026).
+            _ => format!("{} {no}", m::SATIR),
         })
         .collect();
 

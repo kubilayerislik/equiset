@@ -26,6 +26,28 @@ pub const GRUP_TANINMIYOR: &str = "Grup sütununda tanınmayan etiket";
 /// Atama sayfasının özgün ve ek sütunları sonuç dosyasındakiyle aynı değil.
 pub const SUTUNLAR_UYUSMUYOR: &str =
     "Atama sayfasının sütunları, aracın yazdığı sütunlarla aynı sırada değil";
+/// İlk farklı sütun: beklenen sütunun adından önce.
+pub const SUTUN_BEKLENEN: &str = "beklenen";
+/// İlk farklı sütun: bulunan sütunun adından önce.
+pub const SUTUN_BULUNAN: &str = "bulunan";
+/// Beklenen konumda sütun yok.
+pub const SUTUN_YOK: &str = "(sütun yok)";
+/// Sonuç sütununun yeri.
+pub const SONUC_SUTUNU_EN_SAGA: &str = "Sonuç sütununu en sağa, aracın eklediği dört sütundan \
+     (Satır no, Grup, Tabaka, Atanmama nedeni) sonra ekleyin; özgün sütunların yerini ve adını \
+     değiştirmeyin.";
+
+/// Kimlik yerine `Satır no` gösterilirken önek ("Satır 17").
+pub const SATIR: &str = "Satır";
+
+// Sorunlu hücreler listesinde görünmeyen değerlerin adı (düzeltme turu 1).
+
+/// Yalnızca boşluk içeren metin.
+pub const DEGER_BOSLUK: &str = "(yalnızca boşluk)";
+/// Formülün verdiği boş metin.
+pub const DEGER_BOS_METIN: &str = "(formülden boş metin)";
+/// Tarih hücresi.
+pub const DEGER_TARIH: &str = "(tarih)";
 
 // 4.1 madde 8: sayı olmayan değer iletisi.
 

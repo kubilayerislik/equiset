@@ -4,14 +4,16 @@
 //! (25 satır; 10 deney, 10 kontrol, 5 atanmadı; kimlik sütunu "Kimlik"). Sonuç sütunu test içinde
 //! Atama sayfasına eklenir; diğer sayfalar değerleriyle aynen kopyalanır.
 
-use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
+use calamine::{
+    CellErrorType, Data, ExcelDateTime, ExcelDateTimeType, Reader, Xlsx, open_workbook_from_rs,
+};
 use equiset_core::analiz::{
     AnalizAlfa, AnalizDosyasi, AnalizHatasi, B, BLOK, BLOK_SAYISI, HISTOGRAM_SINIF, KUCUK_GRUP,
-    ON_CEKIM_DENEME, ON_CEKIM_KABUL, SatirNoNedeni, SonucTuru, analiz_dosyasi_oku, onerilen_tur,
-    sonuc_degerleri,
+    ON_CEKIM_DENEME, ON_CEKIM_KABUL, SatirNoNedeni, SonucTuru, analiz_dosyasi_oku, metinler,
+    onerilen_tur, sonuc_degerleri,
 };
 use equiset_core::{Cell, Grup};
-use rust_xlsxwriter::Workbook;
+use rust_xlsxwriter::{Format, Formula, Workbook};
 use sha2::{Digest, Sha256};
 use std::io::Cursor;
 use std::path::PathBuf;
@@ -55,9 +57,12 @@ fn kitap_oku(xlsx: &[u8]) -> Vec<(String, Vec<Vec<Data>>)> {
     sayfalar
 }
 
-/// Sayfaları değerleriyle yazar (biçimler kopyalanmaz).
+/// Sayfaları değerleriyle yazar (biçimler kopyalanmaz). Değeri yazılamayan hücreler formülün
+/// saklanan sonucuyla yazılır: hata hücresi (`#N/A` …) hata sonuçlu bir formülle, boş metin
+/// `=""` formülüyle. Tarih hücresi tarih biçimli sayıdır.
 fn kitap_yaz(sayfalar: &[(String, Vec<Vec<Data>>)]) -> Vec<u8> {
     let mut wb = Workbook::new();
+    let tarih = Format::new().set_num_format("yyyy-mm-dd");
     for (ad, izgara) in sayfalar {
         let ws = wb.add_worksheet();
         ws.set_name(ad).unwrap();
@@ -65,7 +70,16 @@ fn kitap_yaz(sayfalar: &[(String, Vec<Vec<Data>>)]) -> Vec<u8> {
             for (c, d) in satir.iter().enumerate() {
                 let (r, c) = (r as u32, c as u16);
                 match d {
-                    Data::Empty | Data::Error(_) => {}
+                    Data::Empty => {}
+                    Data::Error(e) => {
+                        ws.write_formula(r, c, Formula::new("=NA()").set_result(e.to_string()))
+                            .unwrap();
+                    }
+                    Data::String(s) if s.is_empty() => {
+                        // rust_xlsxwriter boş sonucu "0" yazar; yer tutucu sonra boşaltılır.
+                        let f = Formula::new("=\"\"").set_result(BOS_METIN_YER_TUTUCU);
+                        ws.write_formula(r, c, f).unwrap();
+                    }
                     Data::String(s) => {
                         ws.write_string(r, c, s).unwrap();
                     }
@@ -79,7 +93,8 @@ fn kitap_yaz(sayfalar: &[(String, Vec<Vec<Data>>)]) -> Vec<u8> {
                         ws.write_boolean(r, c, *b).unwrap();
                     }
                     Data::DateTime(t) => {
-                        ws.write_number(r, c, t.as_f64()).unwrap();
+                        ws.write_number_with_format(r, c, t.as_f64(), &tarih)
+                            .unwrap();
                     }
                     Data::DateTimeIso(s) | Data::DurationIso(s) => {
                         ws.write_string(r, c, s).unwrap();
@@ -88,7 +103,34 @@ fn kitap_yaz(sayfalar: &[(String, Vec<Vec<Data>>)]) -> Vec<u8> {
             }
         }
     }
-    wb.save_to_buffer().unwrap()
+    bos_metinleri_bosalt(wb.save_to_buffer().unwrap())
+}
+
+/// `=""` formülünün saklanan sonucu için yer tutucu (`t="str"` yazılır).
+const BOS_METIN_YER_TUTUCU: &str = "BOS_METIN_YER_TUTUCU";
+
+/// Sayfa XML'lerindeki `<v>BOS_METIN_YER_TUTUCU</v>` sonuçlarını `<v></v>` yapar: Excel'in
+/// `=""` formülü için yazdığı biçim (calamine `Data::String("")` okur).
+fn bos_metinleri_bosalt(xlsx: Vec<u8>) -> Vec<u8> {
+    use std::io::{Read, Write};
+    let aranan = format!("<v>{BOS_METIN_YER_TUTUCU}</v>");
+    let mut kaynak = zip::ZipArchive::new(Cursor::new(xlsx)).unwrap();
+    let mut yazici = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let secenek = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    for i in 0..kaynak.len() {
+        let mut dosya = kaynak.by_index(i).unwrap();
+        let ad = dosya.name().unwrap().to_string();
+        let mut icerik = Vec::new();
+        dosya.read_to_end(&mut icerik).unwrap();
+        if ad.starts_with("xl/worksheets/") {
+            let metin = String::from_utf8(icerik).unwrap();
+            icerik = metin.replace(&aranan, "<v></v>").into_bytes();
+        }
+        yazici.start_file(ad, secenek).unwrap();
+        yazici.write_all(&icerik).unwrap();
+    }
+    yazici.finish().unwrap().into_inner()
 }
 
 /// Bir sayfanın ızgarasını (başlık satırı dahil) değiştirir; diğer sayfalar aynen kopyalanır.
@@ -113,6 +155,14 @@ fn veri(c: &Cell) -> Data {
         Cell::Float(f) => Data::Float(*f),
         Cell::Int(i) => Data::Int(*i),
         Cell::Bool(b) => Data::Bool(*b),
+        Cell::DateTime(f) => {
+            Data::DateTime(ExcelDateTime::new(*f, ExcelDateTimeType::DateTime, false))
+        }
+        Cell::Error(e) => Data::Error(match e.as_str() {
+            "#N/A" => CellErrorType::NA,
+            "#DIV/0!" => CellErrorType::Div0,
+            diger => panic!("testte kullanılmıyor: {diger}"),
+        }),
         diger => panic!("testte kullanılmıyor: {diger:?}"),
     }
 }
@@ -430,8 +480,101 @@ fn kimliksiz_satir_no() {
     let b = sutun_ekle(&fikstur(V030), "Kaygı", &sayilar(25));
     let d = oku(&kimliksiz(&b));
     assert_eq!(d.parametreler.config.kimlik_sutunu, None);
-    assert_eq!(d.kimlikler[0], "2");
-    assert_eq!(d.kimlikler[24], "26");
+    assert_eq!(d.kimlikler[0], "Satır 2");
+    assert_eq!(d.kimlikler[24], "Satır 26");
+}
+
+/// Kimlik sütunu var ama hücre boşsa da "Satır N" gösterilir (düzeltme turu 1).
+#[test]
+fn bos_kimlik_satir_no() {
+    let ham = fikstur(V030);
+    let etiketler = grup_etiketleri(&ham);
+    let i = etiketler.iter().position(|e| e != "Atanmadı").unwrap();
+    let mut degerler = sayilar(25);
+    degerler[i] = Cell::String("yok".into());
+    let b = sutun_ekle(&ham, "Kaygı", &degerler);
+    let x = atama_degistir(&b, |izgara| izgara[i + 1][0] = Data::Empty);
+    let d = oku(&x);
+    let satir = i as u32 + 2;
+    assert_eq!(d.kimlikler[i], format!("Satır {satir}"));
+    assert_eq!(d.kimlikler[i + 1], format!("K{:03}", i + 2));
+    match sonuc_degerleri(&d, "Kaygı", SonucTuru::Sayi).unwrap_err() {
+        AnalizHatasi::AnalizSayiDegil { hucreler, .. } => {
+            assert_eq!(hucreler, [(format!("Satır {satir}"), "yok".to_string())]);
+        }
+        diger => panic!("{diger:?}"),
+    }
+}
+
+/// Excel hata hücreleri (`#N/A`, `#DIV/0!`) eksik sayılmaz: sayı değildir, kendi metinleriyle
+/// listelenir ve analizi durdurur (spec §4.1 madde 8; düzeltme turu 1).
+#[test]
+fn hata_hucresi_sayi_degil() {
+    let ham = fikstur(V030);
+    let etiketler = grup_etiketleri(&ham);
+    let atananlar: Vec<usize> = (0..25).filter(|&i| etiketler[i] != "Atanmadı").collect();
+    let mut degerler = sayilar(25);
+    degerler[atananlar[0]] = Cell::Error("#N/A".into());
+    degerler[atananlar[1]] = Cell::Error("#DIV/0!".into());
+    let d = oku(&sutun_ekle(&ham, "Kaygı", &degerler));
+    for tur in [SonucTuru::Sayi, SonucTuru::EvetHayir] {
+        let e = sonuc_degerleri(&d, "Kaygı", tur).unwrap_err();
+        let hucreler = match &e {
+            AnalizHatasi::AnalizSayiDegil { hucreler, .. }
+            | AnalizHatasi::AnalizIkiDegerliKod { hucreler, .. } => hucreler.clone(),
+            diger => panic!("{diger:?}"),
+        };
+        let ilk_iki: Vec<(String, String)> = hucreler.into_iter().take(2).collect();
+        assert_eq!(
+            ilk_iki,
+            [
+                (etiketler_kimlik(atananlar[0]), "#N/A".to_string()),
+                (etiketler_kimlik(atananlar[1]), "#DIV/0!".to_string()),
+            ],
+            "{tur:?}"
+        );
+    }
+    // Yalnızca hata hücreli bir sütun 0/1 önerilmez.
+    assert_eq!(onerilen_tur(&d.aday_hucreleri[0]), SonucTuru::Sayi);
+}
+
+/// Görünmeyen değerler listede adıyla yazılır (düzeltme turu 1).
+#[test]
+fn gorunmeyen_degerlerin_adi() {
+    let ham = fikstur(V030);
+    let etiketler = grup_etiketleri(&ham);
+    let atananlar: Vec<usize> = (0..25).filter(|&i| etiketler[i] != "Atanmadı").collect();
+    let mut degerler = sayilar(25);
+    degerler[atananlar[0]] = Cell::String("   ".into());
+    degerler[atananlar[1]] = Cell::String(String::new());
+    degerler[atananlar[2]] = Cell::DateTime(45_000.0);
+    let d = oku(&sutun_ekle(&ham, "Kaygı", &degerler));
+    match sonuc_degerleri(&d, "Kaygı", SonucTuru::Sayi).unwrap_err() {
+        AnalizHatasi::AnalizSayiDegil { hucreler, kalan } => {
+            assert_eq!(
+                hucreler,
+                [
+                    (
+                        etiketler_kimlik(atananlar[0]),
+                        metinler::DEGER_BOSLUK.to_string()
+                    ),
+                    (
+                        etiketler_kimlik(atananlar[1]),
+                        metinler::DEGER_BOS_METIN.to_string()
+                    ),
+                    (
+                        etiketler_kimlik(atananlar[2]),
+                        metinler::DEGER_TARIH.to_string()
+                    ),
+                ]
+            );
+            assert_eq!(kalan, 0);
+        }
+        diger => panic!("{diger:?}"),
+    }
+    assert_eq!(metinler::DEGER_BOSLUK, "(yalnızca boşluk)");
+    assert_eq!(metinler::DEGER_BOS_METIN, "(formülden boş metin)");
+    assert_eq!(metinler::DEGER_TARIH, "(tarih)");
 }
 
 /// Parametreler JSON'unda (sürüm 1) kimlik sütununun rolünü `unused` yapar.
@@ -558,11 +701,40 @@ fn ozgun_sutunlar_arasina_eklenmis() {
             satir.insert(3, Data::Float(1.0));
         }
     });
-    let e = analiz_dosyasi_oku(&x).unwrap_err();
-    assert!(
-        matches!(&e, AnalizHatasi::AnalizYenidenUretilemedi { neden } if neden.contains("Öğrenim düzeyi")),
-        "{e:?}"
+    sutun_hatasi(&x, "Öğrenim düzeyi", "Kaygı");
+}
+
+/// Katı sütun düzeni (düzeltme turu 1): ileti beklenen ve bulunan ilk farklı sütunu adıyla
+/// yazar ve sonuç sütununun en sağa, dört araç sütunundan sonra eklenmesini söyler.
+fn sutun_hatasi(xlsx: &[u8], beklenen: &str, bulunan: &str) {
+    let e = analiz_dosyasi_oku(xlsx).unwrap_err();
+    let AnalizHatasi::AnalizYenidenUretilemedi { neden } = &e else {
+        panic!("{e:?}");
+    };
+    let beklenen = format!(
+        "{} \u{201c}{beklenen}\u{201d}, {} \u{201c}{bulunan}\u{201d}",
+        metinler::SUTUN_BEKLENEN,
+        metinler::SUTUN_BULUNAN
     );
+    assert!(neden.contains(&beklenen), "{neden}");
+    assert!(neden.contains(metinler::SONUC_SUTUNU_EN_SAGA), "{neden}");
+    assert!(e.to_string().contains(&beklenen), "{e}");
+}
+
+/// Araç sütunu silinmiş: yerine gelen sütun ya da sütun yokluğu adıyla yazılır.
+#[test]
+fn arac_sutunu_silinmis() {
+    let sil = |izgara: &mut Vec<Vec<Data>>| {
+        for satir in izgara.iter_mut() {
+            if satir.len() > 9 {
+                satir.remove(9);
+            }
+        }
+    };
+    let b = sutun_ekle(&fikstur(V030), "Kaygı", &sayilar(25));
+    sutun_hatasi(&atama_degistir(&b, sil), "Atanmama nedeni", "Kaygı");
+    let x = atama_degistir(&fikstur(V030), sil);
+    sutun_hatasi(&x, "Atanmama nedeni", metinler::SUTUN_YOK);
 }
 
 /// Tanınmayan grup etiketi yeniden üretilemez.

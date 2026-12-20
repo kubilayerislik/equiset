@@ -5,6 +5,7 @@
 
 use crate::Cell;
 use crate::analiz::hata::AnalizHatasi;
+use crate::analiz::metinler as m;
 use crate::analiz::oku::{AnalizDosyasi, hucre_metni};
 use crate::kriter::Grup;
 
@@ -32,6 +33,17 @@ fn sayi(c: &Cell) -> Option<f64> {
         Cell::Float(f) if f.is_finite() => Some(*f),
         Cell::Int(i) => Some(*i as f64),
         _ => None,
+    }
+}
+
+/// Sorunlu hücreler listesindeki değer: görünmeyen değerler adıyla, hata hücreleri kendi
+/// metniyle (`#N/A`), öbürleri hücre metniyle (proje sahibi, 20 Aralık 2026).
+fn liste_degeri(c: &Cell) -> String {
+    match c {
+        Cell::String(s) if s.is_empty() => m::DEGER_BOS_METIN.to_string(),
+        Cell::String(s) if s.trim().is_empty() => m::DEGER_BOSLUK.to_string(),
+        Cell::DateTime(_) | Cell::DateTimeIso(_) => m::DEGER_TARIH.to_string(),
+        diger => hucre_metni(diger),
     }
 }
 
@@ -102,7 +114,7 @@ pub fn sonuc_degerleri(
             Some(v) => y.push(Some(v)),
             None => {
                 if sorunlu.len() < LISTE_SINIRI {
-                    sorunlu.push((d.kimlikler[i].clone(), hucre_metni(c)));
+                    sorunlu.push((d.kimlikler[i].clone(), liste_degeri(c)));
                 } else {
                     kalan += 1;
                 }

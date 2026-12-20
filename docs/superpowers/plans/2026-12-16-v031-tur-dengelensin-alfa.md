@@ -1648,6 +1648,15 @@ kapatılır.
        - reddedilir: `cd /tmp && echo x > a.txt` ve `export TMPDIR=docs; cd web && echo x > "$TMPDIR/a"`.
   2. **Tırnak içindeki sözcükler** (örneğin commit mesajındaki "eval" ya da "case") anahtar sözcük sayılmaz. Bu
      ucuz değilse bilinen sınır olarak yazılır.
+  3. **Mutlak yol olan düz atama** (proje sahibi, 20 Aralık 2026). En üst düzeyde, koşulsuz ve değeri düz yazılmış
+     mutlak bir yol olan atama, komutta `cd` olsa da mutlak yol gibi değerlendirilir.
+     - Yol önce normalleştirilir (`..` çözülür), sonra depo dışında mı diye denetlenir.
+     - Değeri göreli olan atama (`f=docs/a.md`), komutta `cd` varken bilinmez sayılır.
+     - Testler:
+       - `f=/tmp/a.log; cd web && echo x > "$f"` serbesttir;
+       - `f=docs/a.md; cd web && echo x > "$f"` reddedilir;
+       - `f=/tmp/../<depo yolu>/docs/a.md; echo x > "$f"` reddedilir.
+     - Güvenlik gözden geçirmesi bu kuralı da kapsar. Koşullu onay (B) ölçütüyle geçerlidir.
 
 ### Task 34: Kancanın kapsam dışı kalan yazma yolları (düşük öncelik; proje sahibi kararı, 20 Aralık 2026; v0.3.1 yayımını bekletmez)
 

@@ -347,7 +347,7 @@ Ayrıntılı denge raporundaki grafik kendi başına okunacak biçimde tasarlanm
 - **Başlık cümlesi:** grafiğin üstündeki cümle, Sonuç kartındaki hükümle aynıdır (ör. gruplar dengeli ya da küçük fark var).
 - **Orta çizgi ve nokta:** her satırdaki nokta SMD'yi gösterir. Nokta orta çizgiye yakınsa gruplar o değişkende benzerdir.
 - **Gölgeli şerit:** orta çizginin iki yanındaki ±0,1'lik şerit ihmal edilebilir fark bölgesidir; şeridin içindeki noktalar ihmal edilebilir fark demektir.
-- **Yön:** SMD deney eksi kontrol olduğundan negatif değerler sola, pozitif değerler sağa çizilir; grafik aynalı değildir. Sol altta "{kontrol} grubunda daha fazla", sağ altta "{deney} grubunda daha fazla" yazar. Eksen etiketleri işaretlidir (ör. −0,2, 0, 0,2).
+- **Yön (aynalı grafik):** SMD deney eksi kontrol olduğundan pozitif değerler sola, negatif değerler sağa çizilir. Sol yarı "{deney} grubunda daha fazla", sağ yarı "{kontrol} grubunda daha fazla" anlamına gelir. Eksen etiketleri işaretsizdir.
 - **Değer sütunları:** satırın sağında Fark, deney ve kontrol değerleri APA tablosundaki sırayla yazılır.
 - **▲ işareti:** |SMD| ≥ 0,1 olan satırı gösterir. Bu işaret yalnızca bilgidir; yeniden çalıştırma gerekçesi olamaz (bkz. 5.1). ▲ işareti yuvarlanmamış değere göre konur; bu yüzden ▲'sız bir satırda fark '0,100' görünebilir.
 

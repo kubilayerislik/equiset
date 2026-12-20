@@ -149,7 +149,7 @@ export const EKSIK_DOKUMU_RASTGELE = (n: string): string =>
   `Öteki ${n} kişi, grup sayıları listeden az olduğu için rastgele seçimle dışarıda kaldı.`;
 
 /** Sıfıra yuvarlanan (ama sıfır olmayan) yüzde. */
-export const YUZDE_BIRDEN_AZ = "%1'den az";
+export const YUZDE_BIRDEN_AZ = "%1'inden azı";
 
 /** 100'e yuvarlanan, ama herkesi kapsamayan yüzde. */
-export const YUZDE_DOKSAN_DOKUZDAN_FAZLA = "%99'dan fazla";
+export const YUZDE_DOKSAN_DOKUZDAN_FAZLA = "%99'undan fazlası";

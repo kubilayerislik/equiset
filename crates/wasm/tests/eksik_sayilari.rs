@@ -7,7 +7,7 @@ mod ortak;
 use equiset_core::Role::{Categorical, Id, Numeric};
 use equiset_core::uyari::Uyari;
 use equiset_core::{
-    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, Cell, MissingMethod,
+    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, Cell, MissingMethod, Tur,
     parse_sheet,
 };
 use equiset_wasm::SonucView;
@@ -18,8 +18,9 @@ use rust_xlsxwriter::Workbook;
 const SAYFA: &str = "Liste";
 const SATIR: u32 = 60;
 
-/// 60 satır: Kimlik, Cinsiyet (boşsuz), Yaş (sayı; 23–25. satırlar boş), Burs (Evet/Hayır;
-/// 0–23. satırlar boş). 23. satırda hem Yaş hem Burs boş: dışarıda 24 + 3 − 1 = 26 kişi.
+/// 60 satır: Kimlik, Cinsiyet (boşsuz), Yaş (sayı; 23–25. satırlar boş, 40. satırda sayı olmayan
+/// metin "bilinmiyor"), Burs (Evet/Hayır; 0–23. satırlar boş). 23. satırda hem Yaş hem Burs boş;
+/// çekirdek metin hücresini de eksik sayar: Yaş 4, Burs 24, dışarıda 24 + 4 − 1 = 27 kişi.
 fn dosya() -> Vec<u8> {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
@@ -32,7 +33,9 @@ fn dosya() -> Vec<u8> {
         ws.write_string(r, 0, format!("K{:03}", i + 1)).unwrap();
         ws.write_string(r, 1, if i % 2 == 0 { "Kadın" } else { "Erkek" })
             .unwrap();
-        if !(23..=25).contains(&i) {
+        if i == 40 {
+            ws.write_string(r, 2, "bilinmiyor").unwrap();
+        } else if !(23..=25).contains(&i) {
             ws.write_number(r, 2, f64::from(20 + i % 30)).unwrap();
         }
         if i >= 24 {
@@ -75,7 +78,21 @@ fn cekirdek_sonucu(b: &[u8], c: &AllocationConfig) -> AllocationResult {
     a.finish().unwrap()
 }
 
-/// Çekirdeğin dışarıda bıraktığı satırlardan, dengelenen her sütunda hücresi boş olanların
+/// Bu testin eksik kuralı, çekirdekten bağımsız yazılmış: boş hücre (ya da satırda hücre yok)
+/// eksiktir; sayı türündeki sütunda sayıya çevrilemeyen metin ve mantıksal değer de eksiktir
+/// (çekirdek bunları `SAYI_OLMAYAN_DEGER` ile bildirir ve eksik sayar).
+fn eksik_mi(h: Option<&Cell>, tur: Tur) -> bool {
+    match h {
+        None | Some(Cell::Empty) => true,
+        Some(Cell::String(s)) if tur == Tur::Sayi => {
+            s.trim().replace(',', ".").parse::<f64>().is_err()
+        }
+        Some(Cell::Bool(_)) => tur == Tur::Sayi,
+        Some(_) => false,
+    }
+}
+
+/// Çekirdeğin dışarıda bıraktığı satırlardan, dengelenen her sütunda hücresi eksik olanların
 /// sayısı (sütun sırasıyla, sıfırlar atlanır).
 fn disaridakilerin_eksikleri(r: &AllocationResult) -> Vec<(String, u32)> {
     r.config
@@ -87,12 +104,7 @@ fn disaridakilerin_eksikleri(r: &AllocationResult) -> Vec<(String, u32)> {
                 .kodlama
                 .excluded
                 .iter()
-                .filter(|&&s| {
-                    r.sayfa.rows[s as usize]
-                        .cells
-                        .get(c.index as usize)
-                        .is_none_or(|h| matches!(h, Cell::Empty))
-                })
+                .filter(|&&s| eksik_mi(r.sayfa.rows[s as usize].cells.get(c.index as usize), c.tur))
                 .count() as u32;
             (c.header.clone(), n)
         })
@@ -117,23 +129,28 @@ fn uyari_sayisi(r: &AllocationResult) -> Option<u32> {
 #[test]
 fn gruplara_almada_sayilar_cekirdegin_disarida_biraktiklariyla_ayni() {
     let b = dosya();
-    for n in [17, 12] {
+    for n in [16, 12] {
         let c = yapilandirma(&b, n, MissingMethod::ExcludeRows);
         let s = wasm_sonucu(&b, &c);
         let r = cekirdek_sonucu(&b, &c);
+        // Metin hücresi yolu gerçekten çalıştı: çekirdek 42. Excel satırını "sayı olmayan" saydı.
+        assert!(r.uyarilar.iter().any(|u| matches!(
+            u,
+            Uyari::SayiOlmayanDeger { sutun, satirlar } if sutun == "Yaş" && satirlar == &[42]
+        )));
         // Toplam: çekirdeğin dışarıda bıraktığı kişi sayısı, uyarının sayısıyla aynı.
-        assert_eq!(r.kodlama.excluded.len(), 26, "{n}");
-        assert_eq!(uyari_sayisi(&r), Some(26), "{n}");
+        assert_eq!(r.kodlama.excluded.len(), 27, "{n}");
+        assert_eq!(uyari_sayisi(&r), Some(27), "{n}");
         // Sütun başına: dosya sırasıyla, eksiksiz Cinsiyet yok.
         assert_eq!(
             ciftler(&s),
-            [("Yaş".to_string(), 3), ("Burs".to_string(), 24)],
+            [("Yaş".to_string(), 4), ("Burs".to_string(), 24)],
             "{n}"
         );
         assert_eq!(ciftler(&s), disaridakilerin_eksikleri(&r));
         // Bir kişi iki sütunda eksik: sütun toplamı dışarıda kalanlardan büyük.
         let toplam: u32 = s.eksik_sayilari.iter().map(|e| e.sayi).sum();
-        assert_eq!(toplam, 27);
+        assert_eq!(toplam, 28);
     }
 }
 
@@ -152,7 +169,7 @@ fn kimse_disarida_degilse_bos() {
     for s in &mut c.columns {
         if s.header != "Cinsiyet" {
             s.dengelensin = false;
-            s.tur = equiset_core::Tur::Kullanilamaz;
+            s.tur = Tur::Kullanilamaz;
         }
     }
     let s = wasm_sonucu(&b, &c);
@@ -163,9 +180,9 @@ fn kimse_disarida_degilse_bos() {
 #[test]
 fn serilestirme_bicimi() {
     let b = dosya();
-    let s = wasm_sonucu(&b, &yapilandirma(&b, 17, MissingMethod::ExcludeRows));
+    let s = wasm_sonucu(&b, &yapilandirma(&b, 16, MissingMethod::ExcludeRows));
     assert_eq!(
         serde_json::to_value(&s.eksik_sayilari).unwrap(),
-        serde_json::json!([{ "bilgi": "Yaş", "sayi": 3 }, { "bilgi": "Burs", "sayi": 24 }])
+        serde_json::json!([{ "bilgi": "Yaş", "sayi": 4 }, { "bilgi": "Burs", "sayi": 24 }])
     );
 }

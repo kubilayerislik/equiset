@@ -80,7 +80,7 @@ export function yuzdeEki(n: number): string {
 
 /**
  * `pay / payda` yüzdesi, tam sayıya yuvarlanıp ekiyle: "%43'ü". Sıfıra yuvarlanan sıfırdan büyük
- * oran "%1'den az", 100'e yuvarlanan ama herkesi kapsamayan oran "%99'dan fazla" yazılır.
+ * oran "%1'inden azı", 100'e yuvarlanan ama herkesi kapsamayan oran "%99'undan fazlası" yazılır.
  */
 export function yuzdeMetni(pay: number, payda: number): string {
   const y = Math.round((pay * 100) / payda);

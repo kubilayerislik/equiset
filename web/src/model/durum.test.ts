@@ -116,6 +116,12 @@ const GRAFIK: GrafikDegeri[] = [
   { fark: "0,100", kontrol: "1,00", deney: "1,10", p: ",049", deney_ozet: "1,10 (0,50)", kontrol_ozet: "1,00 (0,40)" },
 ];
 
+/** Görev 32: sütun başına eksik sayıları ("gruplara alma"). */
+const EKSIK_SAYILARI = [
+  { bilgi: "Yaş", sayi: 3 },
+  { bilgi: "Burs", sayi: 24 },
+];
+
 function bitti(d: Durum): Durum {
   return indirge(d, {
     tur: "calismaBitti",
@@ -124,14 +130,16 @@ function bitti(d: Durum): Durum {
     kriter: { k: 0, k_etkin: 0, r: 0, k_etkin_denge: 0, r_denge: 0, sabit_sutunlar: [], a: null, p_a: 0.01 },
     sonuclar: SONUCLAR,
     grafik: GRAFIK,
+    eksikSayilari: EKSIK_SAYILARI,
     yapilandirma: {} as AllocationConfig,
   });
 }
 
-test("calismaBitti: üç α'nın sonuçları ve grafik sonuca geçer", () => {
+test("calismaBitti: üç α'nın sonuçları, grafik ve eksik sayıları sonuca geçer", () => {
   const d = bitti(oku());
   assert.equal(d.sonuc?.sonuclar, SONUCLAR);
   assert.equal(d.sonuc?.grafik, GRAFIK);
+  assert.equal(d.sonuc?.eksikSayilari, EKSIK_SAYILARI);
 });
 
 // --- Varsayılanlar ---

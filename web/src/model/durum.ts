@@ -189,8 +189,7 @@ export type Eylem =
       kriter: KriterOzeti;
       sonuclar: Record<Alfa, AlfaSonucu>;
       grafik: GrafikDegeri[];
-      /** Verilmezse boş: döküm satırı görünmez (App her zaman verir). */
-      eksikSayilari?: EksikSayisi[];
+      eksikSayilari: EksikSayisi[];
       yapilandirma: AllocationConfig;
     }
   | { tur: "calismaIptal" }
@@ -551,7 +550,7 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
           kriter: e.kriter,
           sonuclar: e.sonuclar,
           grafik: e.grafik,
-          eksikSayilari: e.eksikSayilari ?? [],
+          eksikSayilari: e.eksikSayilari,
           yapilandirma: e.yapilandirma,
           alfa: d.sonAlfa,
           indirilenler: [],

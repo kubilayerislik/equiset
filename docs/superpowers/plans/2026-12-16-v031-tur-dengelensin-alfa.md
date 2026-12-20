@@ -1657,6 +1657,29 @@ kapatılır.
        - `f=docs/a.md; cd web && echo x > "$f"` reddedilir;
        - `f=/tmp/../<depo yolu>/docs/a.md; echo x > "$f"` reddedilir.
      - Güvenlik gözden geçirmesi bu kuralı da kapsar. Koşullu onay (B) ölçütüyle geçerlidir.
+- **Üçüncü güvenlik gözden geçirmesinin sonucu** (20 Aralık 2026).
+  - Kazara oluşabilecek atlatma kalmadı.
+  - Canlı kancaya göre gerileme yok.
+  - Sık kullanılan komutlarda yanlış ret var; bu yüzden (B) sağlanmadı:
+    - heredoc ile `mktemp`/`$TMPDIR` kullanan komutlar;
+    - döngü değişkeni ya da `$$` ile `/tmp`'ye yazan komutlar;
+    - `cd` varken mutlak yollu düz atama.
+- **Düzeltme turu 4 kararları** (proje sahibi, 20 Aralık 2026):
+  1. **Mutlak yollu atama kuralı,** gözden geçiricinin üç notuyla:
+     - `~` yalnızca tırnaksızsa genişletilir;
+     - değerinde `*`, `?` ya da `[` olan atamaya kural uygulanmaz;
+     - birden çok kez atanmış değişken bilinmez kalır.
+  2. **Anahtar sözcük taraması,** heredoc gövdeleri çıkarılmış metin üzerinde yapılır.
+  3. **Döngü değişkeni ve `$$`, seçenek (a):**
+     - Yalnızca düz sözcükler üzerinde dönen bir döngüde (`for i in 1 2 3`) her değer yerine konarak ayrı ayrı
+       denetlenir.
+     - Glob, `$(…)` ya da değişken üzerinde dönen döngülerin değişkeni bilinmez kalır.
+     - `$$` bir sayı olarak değerlendirilir.
+     - Testler:
+       - serbest: `for i in 1 2 3; do cargo test > /tmp/run$i.log; done` ve `> /tmp/run-$$.log`;
+       - reddedilir: `for i in a ../docs/x; do echo x > /tmp/$i.md; done` ve `for f in *.md; do echo x > $f; done`.
+  4. **Çift tırnak içindeki `$(…)`** de taranır.
+  - **Sonrası.** Düzeltmeye özel güvenlik gözden geçirmesi yapılır. Koşullu onay (B) ölçütüyle geçerlidir.
 
 ### Task 34: Kancanın kapsam dışı kalan yazma yolları (düşük öncelik; proje sahibi kararı, 20 Aralık 2026; v0.3.1 yayımını bekletmez)
 

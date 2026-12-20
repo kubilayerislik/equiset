@@ -992,10 +992,9 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
       seçicileri bölüm açıldıktan sonra görünür.
     - **Özet cümlesinin okunuşu:** eksik göstergesi kalıbı, "Grafikteki diğer N satırda …", "ve N satır daha
       (ayrıntılı grafikte)" ve orantılı bilgiler için eklenen gri satır.
-    - **④ yön maddesi tersine döner:**
-      - sol yarı "Kontrol grubunda daha fazla", sağ yarı "Deney grubunda daha fazla";
-      - "Bursa'nın üçgeni soldadır" cümlesi "sağdadır" olur;
-      - eksen etiketleri işaretlidir.
+    - **④ yön maddesi** (20 Aralık 2026'da düzeltildi, Görev 27): yön v0.3.0'daki gibi kalır (deney solda,
+      etiketler işaretsiz). Kılavuza yalnızca bir şey eklenir: grafiğin yanındaki Fark sütunu işaretsizdir
+      (mutlak değer); işaretli SMD APA tablosundadır.
     - **▲ açıklama satırı** anılır: "▲ küçük fark (|fark| ≥ 0,1)".
     - **Grup başlığı:** "Orantılı dağıtılan bilgiler" (büyük harfli görünümü "ORANTILI DAĞITILAN BİLGİLER").
     - **6.3'teki Yaş satırı:** "bunu grafikteki Yaş satırında görürsünüz" cümlesi özet listesini de anar.
@@ -1024,7 +1023,8 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
            - Bu bilgilerde ▲ varsa özetin sonuna tek bir gri satır eklenir (yer tutucu): "Orantılı dağıtılan
              bilgilerde tam bölünemeyen kişilerden kalan küçük farklar var; ayrıntılı grafikte."
            - Test: başlık "bütün bilgilerde çok yakın" derken özette ▲ satırı çıkmaz.
-         - `docs/kilavuz.md:350` güncellenir: eksen yönü eksi solda, artı sağda; etiketler işaretli.
+         - ~~`docs/kilavuz.md:350` güncellenir: eksen yönü eksi solda, artı sağda; etiketler işaretli.~~ Görev
+           27'ye taşındı (eksen kararı değişti, 20 Aralık 2026).
          - Özet listesine `role="list"` eklenir (WebKit/VoiceOver; Görev 25'in gözden geçirmesi).
          - Değer sütunlarının sırası (Fark, Deney, Kontrol) değişmez.
       2. Çekirdekteki 33 yer Görev 24b'ye girer. `1c-cokme`'deki iki hücre, yenileme raporunda "onaylı metin
@@ -1077,6 +1077,31 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
   4. geçiş modunun kaldırılması;
   5. kılavuzun yeniden üretilmesi (kısa son sayfa denetimi dahil);
   6. son inceleme ve yayım (her adım onayla).
+
+### Task 27: Aynalı eksen geri gelir, Fark sütunu işaretsiz (proje sahibi kararı, 20 Aralık 2026; Görev 24c'den sonra)
+
+Gerekçe (proje sahibi): grafiğin iki yanı, yanındaki Deney | Kontrol sütunlarıyla aynı yönde olsun. Görev 25'in
+eksen düzeltmesi bu görevle geri alınır.
+
+- [ ] **Eksen:**
+  - deney solda, kontrol sağda;
+  - eksen etiketleri işaretsiz (0,2 · 0,1 · 0 · 0,1 · 0,2);
+  - sol altta "{deney} grubunda daha fazla", sağ altta "{kontrol} grubunda daha fazla", kullanıcının grup
+    etiketleriyle.
+- [ ] **Fark sütunu:** grafiğin yanındaki Fark sütunu mutlak değerle yazılır (İstanbul "0,170"). APA tablosundaki
+  işaretli SMD değişmez. Ayrıntılı tablodaki SMD de değişmez; ayrıntılı tablo değişirse bu bir sapmadır ve
+  durulup sorulur.
+- [ ] **Yön testi uyarlanır:**
+  - Her satırda nokta, değeri büyük olan grubun yanında durur.
+  - Fark sütunundaki sayı, noktanın merkeze uzaklığıyla tutarlıdır.
+  - Test önce bugünkü (aynasız) grafikte düşer.
+- **Değişmeyenler:** Görev 25'in öteki parçaları (özet listesi, ▲ açıklaması, eksik göstergesi satırları, sıra
+  kuralı) ve Görev 24c'deki değişiklikler.
+- [ ] **Belgeler:**
+  - `docs/kilavuz.md:350` bu düzene göre yazılır.
+  - v0.3.0 tasarım belgesindeki not zaten düzeltildi.
+  - Kullanım kılavuzu 6.4'ün "④ yön maddesi tersine döner" notu kalkar: yön v0.3.0'daki gibidir, yalnızca Fark
+    sütunu işaretsizdir. Bu, bekleyen yamaya 5. adımda eklenecekler listesinde düzeltilir.
 
 ### Task 26: CI hızlandırma (A ve D; proje sahibi kararı, 20 Aralık 2026)
 

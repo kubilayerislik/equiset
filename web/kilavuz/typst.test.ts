@@ -452,7 +452,7 @@ test('sekil_numaralari_bolum_basina: numara bölüm başına; dar görsel genis:
     '',
     '## 4. Adım 2 · Bilgiler',
     '',
-    `![Eşit dağıt kutusu alt metni](${G}bilgiler-esit-dagit.png "Adım 2: Eşit dağıt")`,
+    `![Orantılı dağıt kutusu alt metni](${G}bilgiler-esit-dagit.png "Adım 2: Orantılı dağıt")`,
     '',
   ].join('\n');
   const typ = cevir(md);
@@ -465,12 +465,12 @@ test('sekil_numaralari_bolum_basina: numara bölüm başına; dar görsel genis:
   assert.ok(typ.includes(`#sekil("/docs/${G}dosya-yuklendi.png", "3.2", `), typ);
   assert.ok(
     typ.includes(
-      `#sekil("/docs/${G}bilgiler-esit-dagit.png", "4.1", "Adım 2: Eşit dağıt", genis: false, alt-metni: "Eşit dağıt kutusu alt metni")`,
+      `#sekil("/docs/${G}bilgiler-esit-dagit.png", "4.1", "Adım 2: Orantılı dağıt", genis: false, alt-metni: "Orantılı dağıt kutusu alt metni")`,
     ),
     typ,
   );
   const altlar = derle<(string | null)[]>(typ, '', 'query(image).map(i => i.alt)');
-  assert.deepEqual(altlar, ['Dosya ekranı alt metni', 'Dosya yüklendi alt metni', 'Eşit dağıt kutusu alt metni']);
+  assert.deepEqual(altlar, ['Dosya ekranı alt metni', 'Dosya yüklendi alt metni', 'Orantılı dağıt kutusu alt metni']);
 });
 
 // ---- Kısımlar, başlıklar, SSS ve sözlük ----

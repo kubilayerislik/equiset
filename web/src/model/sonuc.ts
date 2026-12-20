@@ -325,10 +325,12 @@ const OZET_EN_COK = 10;
 export type OzetSatiri = { etiket: string; deneyFazla: boolean; sira: number };
 
 /**
- * `satirlar`: ilk 10 küçük farklı satır; `kalan`: yazılmayan küçük farklı satır sayısı; `yakin`:
- * grafiğin öteki satırları (SMD'si tanımlı ve |SMD| < 0,1).
+ * `satirlar`: orantılı dağıtılmayan bilgilerin ilk 10 küçük farklı satırı; `kalan`: bunlardan
+ * yazılmayanların sayısı; `yakin`: grafiğin öteki satırları (SMD'si tanımlı ve |SMD| < 0,1;
+ * orantılı dağıtılanlarınki dahil); `orantiliFark`: orantılı dağıtılan bir bilgide ▲ var (Görev 24c:
+ * bu satırlar özete girmez, yerlerine tek gri satır yazılır).
  */
-export type GrafikOzeti = { satirlar: OzetSatiri[]; kalan: number; yakin: number };
+export type GrafikOzeti = { satirlar: OzetSatiri[]; kalan: number; yakin: number; orantiliFark: boolean };
 
 /** Özet satırının adı: "İl · İstanbul", "Yaş" ya da eksik göstergesinde "“Yaş” bilgisi boş olanlar". */
 function ozetEtiketi(degisken: string, s: RaporSatiri | undefined): string {
@@ -339,18 +341,26 @@ function ozetEtiketi(degisken: string, s: RaporSatiri | undefined): string {
 
 /**
  * Denge grafiğinin özeti (Görev 25, seçenek C): grafikteki küçük farklı satırlar, grafikle aynı
- * sırada (`loveSatirlari`); tabaka bilgilerinin satırları da grafikteki gibi sonda.
+ * sırada (`loveSatirlari`). Orantılı dağıtılan bilgilerin ▲ satırları özete girmez (Görev 24c);
+ * ayrıntılı grafikte kendi başlıkları altında kalır. Başlık cümlesi de onları saymaz.
  */
 export function grafikOzeti(gruplar: LoveGrup[], rapor: BalanceReport): GrafikOzeti {
   const farkli: OzetSatiri[] = [];
   let yakin = 0;
+  let orantiliFark = false;
   for (const g of gruplar)
     for (const s of g.satirlar) {
-      if (s.isaret)
+      if (s.isaret && g.tabaka) orantiliFark = true;
+      else if (s.isaret)
         farkli.push({ etiket: ozetEtiketi(g.degisken, rapor.satirlar[s.sira]), deneyFazla: (s.smd as number) > 0, sira: s.sira });
       else if (s.smd !== null && Number.isFinite(s.smd)) yakin++;
     }
-  return { satirlar: farkli.slice(0, OZET_EN_COK), kalan: Math.max(0, farkli.length - OZET_EN_COK), yakin };
+  return {
+    satirlar: farkli.slice(0, OZET_EN_COK),
+    kalan: Math.max(0, farkli.length - OZET_EN_COK),
+    yakin,
+    orantiliFark,
+  };
 }
 
 /** Türkçe sayı: ondalık virgül, binlik nokta, eksi "−"; `null` ya da sonlu değilse "—". */

@@ -689,6 +689,9 @@ test('denge grafiği özeti: küçük farklı satırlar cümleyle, grafikle ayn�
   await expect(page.getByTestId('ozet-kalan')).toHaveCount(0);
   // Liste gerçek bir <ul>; ekran okuyucu grafikten önce okur.
   await expect(page.getByRole('list').filter({ has: satirlar.first() })).toHaveCount(1);
+  // `list-none` listesi WebKit/VoiceOver'da liste anlamını yitirmesin (Görev 24c).
+  await expect(page.getByTestId('grafik-ozeti')).toHaveAttribute('role', 'list');
+  await expect(page.getByTestId('ozet-orantili')).toHaveCount(0);
 
   // Grafik kapalı başlar; tablo bağlantısı bölümün dışında görünür.
   const bolum = page.getByTestId('ayrintili-grafik');
@@ -731,6 +734,47 @@ test('denge grafiği özeti: küçük fark yoksa yalnız başlık cümlesi; graf
   await expect(page.getByTestId('ozet-yakin')).toHaveCount(0);
   await expect(page.getByTestId('ayrintili-grafik')).toBeVisible();
   await expect(page.getByTestId('love-grafigi')).toBeHidden();
+});
+
+// Görev 24c: orantılı dağıtılan bilgilerin ▲ satırları özete girmez; grafikte kendi başlıkları
+// altında kalır ve özetin sonunda tek gri satır yazılır. 20 kişi (sentetik), "Sigara" 5 Evet / 15
+// Hayır ve bir sayı sütunu: tek sayıdaki "Evet" orantılı dağıtılsa da 3 / 2 bölünür; Sigara'da ▲
+// kalır, Puan dengelenir.
+test('denge grafiği özeti: orantılı dağıtılan bilgilerin ▲ satırları özete girmez; başlık “Bütün bilgilerde…” derken ▲ satırı yok, gri satır var', async ({ page }) => {
+  await page.goto(htmlYolu);
+  const satirlar: Hucre[][] = [['Kimlik', 'Sigara', 'Puan']];
+  for (let i = 0; i < 20; i++) satirlar.push([`K${String(i + 1).padStart(2, '0')}`, i % 4 === 0 ? 'Evet' : 'Hayır', i + 1]);
+  await page.getByTestId('dosya-girdi').setInputFiles(xlsxDosyasi('tabaka-kucuk-fark.xlsx', satirlar));
+  await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await satir(page, 'Sigara').getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' }).check();
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,01', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(KUCUK_FARK_TOHUMU);
+  await olustur(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await expect(page.getByTestId('grafik-basligi')).toHaveText('Bütün bilgilerde iki grup birbirine çok yakın.');
+  await expect(page.getByTestId('ozet-satiri')).toHaveCount(0);
+  await expect(page.getByTestId('grafik-ozeti')).toHaveCount(0);
+  await expect(page.getByTestId('ozet-yakin')).toHaveCount(0);
+  await expect(page.getByTestId('ozet-orantili')).toHaveText(
+    'Orantılı dağıtılan bilgilerde tam bölünemeyen kişilerden kalan küçük farklar var; ayrıntılı grafikte.',
+  );
+  // Ayrıntılı grafikte Sigara ▲ ile "Orantılı dağıtılan bilgiler" başlığı altında kalır.
+  await page.locator('summary', { hasText: 'Ayrıntılı grafik' }).click();
+  const grafik = page.getByTestId('love-grafigi');
+  await expect(grafik).toBeVisible();
+  await expect(grafik).toContainText('Orantılı dağıtılan bilgiler');
+  const isaretliler = await grafik.getByTestId('love-satiri').evaluateAll((l) =>
+    l
+      .filter((s) => s.querySelector('[data-testid="love-fark"]')?.textContent?.startsWith('▲'))
+      .map((s) => s.querySelector('[data-testid="love-okunan"]')!.textContent!.split(':')[0]),
+  );
+  expect(isaretliler.length).toBeGreaterThan(0);
+  expect(isaretliler.every((o) => o.startsWith('Sigara'))).toBe(true);
 });
 
 test('α: aynı dosyanın başlık satırı değişince korunur; yeni dosyada (seçme, bırakma, "Yeni dosyayla başla") 0,05\'e döner', async ({ page }) => {

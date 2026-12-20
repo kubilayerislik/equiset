@@ -506,25 +506,62 @@ test('kapalı ve kullanılamaz sütunda tür yazısı "kullanılamaz"', async ({
   await bilgilereGec(page, testdata('eksik-veri.xlsx'));
   const tarih = satir(page, 'Kayıt tarihi');
   await expect(anahtar(page, 'Kayıt tarihi')).toHaveAttribute('aria-checked', 'false');
-  await expect(tarih).toContainText('kullanılamaz · türü değiştir');
-  await expect(tarih).not.toContainText('seçenek · türü değiştir');
+  await expect(tarih).toContainText('kullanılamaz');
+  await expect(tarih).not.toContainText('seçenek');
   await anahtar(page, 'Kayıt tarihi').click();
   await expect(tarih).toContainText('40 seçenek · türü değiştir');
   await expect(tarih).not.toContainText('kullanılamaz');
   await anahtar(page, 'Kayıt tarihi').click();
-  await expect(tarih).toContainText('kullanılamaz · türü değiştir');
+  await expect(tarih).toContainText('kullanılamaz');
 
   await page.goto('about:blank');
   await bilgilereGec(page, testdata('cok-duzeyli.xlsx'));
   await expect(anahtar(page, 'Meslek')).toHaveAttribute('aria-checked', 'false');
-  await expect(satir(page, 'Meslek')).toContainText('kullanılamaz · türü değiştir');
+  await expect(satir(page, 'Meslek')).toContainText('kullanılamaz');
 
   // Boş (kilitli) sütun da kapalı ve kullanılamaz; kapalı ama kullanılabilir sütun türünü gösterir.
   await page.goto('about:blank');
   await bilgilereGec(page, bosSutunluDosya());
-  await expect(satir(page, 'Not')).toContainText('kullanılamaz · türü değiştir');
+  await expect(satir(page, 'Not')).toContainText('kullanılamaz');
   await expect(anahtar(page, 'Gönüllü')).toHaveAttribute('aria-checked', 'false');
   await expect(satir(page, 'Gönüllü')).toContainText('1 seçenek · türü değiştir');
+});
+
+// Görev 24c: "türü değiştir" yalnızca türü "kullanılamaz" olan satırlarda gizlenir.
+test('"türü değiştir" türü "kullanılamaz" olan satırda yok', async ({ page }) => {
+  await bilgilereGec(page, testdata('eksik-veri.xlsx'));
+  const tarih = satir(page, 'Kayıt tarihi');
+  await expect(anahtar(page, 'Kayıt tarihi')).toHaveAttribute('aria-checked', 'false');
+  await expect(tarih).toContainText('kullanılamaz');
+  await expect(tarih.getByRole('button', { name: 'türü değiştir: Kayıt tarihi' })).toHaveCount(0);
+  await expect(tarih).not.toContainText('türü değiştir');
+  // Açılınca tür seçenek olur; bağlantı görünür, kapatılınca yine gizlenir.
+  await anahtar(page, 'Kayıt tarihi').click();
+  await expect(tarih.getByRole('button', { name: 'türü değiştir: Kayıt tarihi' })).toBeVisible();
+  await anahtar(page, 'Kayıt tarihi').click();
+  await expect(tarih.getByRole('button', { name: 'türü değiştir: Kayıt tarihi' })).toHaveCount(0);
+
+  // Boş (kilitli) sütun: kapalı ve kullanılamaz.
+  await page.goto('about:blank');
+  await bilgilereGec(page, bosSutunluDosya());
+  await expect(satir(page, 'Not')).toContainText('kullanılamaz');
+  await expect(satir(page, 'Not').getByRole('button', { name: 'türü değiştir: Not' })).toHaveCount(0);
+});
+
+test('"türü değiştir" kapalı ama kullanılabilir satırda kalır; tür APA gösterimini belirler', async ({ page }) => {
+  await bilgilereGec(page, testdata('eksik-veri.xlsx'));
+  const gelir = satir(page, 'Gelir');
+  await anahtar(page, 'Gelir').click();
+  await expect(anahtar(page, 'Gelir')).toHaveAttribute('aria-checked', 'false');
+  await expect(gelir).toContainText('Sayı · türü değiştir');
+  await gelir.getByRole('button', { name: 'türü değiştir: Gelir' }).click();
+  await expect(gelir).toContainText('seçenek · türü değiştir');
+  await expect(gelir).not.toContainText('kullanılamaz');
+
+  await page.goto('about:blank');
+  await bilgilereGec(page, bosSutunluDosya());
+  await expect(anahtar(page, 'Gönüllü')).toHaveAttribute('aria-checked', 'false');
+  await expect(satir(page, 'Gönüllü').getByRole('button', { name: 'türü değiştir: Gönüllü' })).toBeVisible();
 });
 
 test('kapalı sayı sütununda ondalık sorusu cevaplanabilir; Devam etkin kalır', async ({ page }) => {

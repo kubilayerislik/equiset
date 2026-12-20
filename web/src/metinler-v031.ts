@@ -51,6 +51,13 @@ export const OZET_YAKIN = (n: number): string =>
 /** Özet en çok 10 satır yazar; kalan küçük farklı satırların sayısı. */
 export const OZET_KALAN = (n: number): string => `ve ${n.toLocaleString('tr-TR')} satır daha (ayrıntılı grafikte)`;
 
+/**
+ * Özetin sonunda tek gri satır (Görev 24c; yer tutucu): orantılı dağıtılan bilgilerin ▲ satırları
+ * özete girmez, ayrıntılı grafikte kendi başlıkları altında kalır; bu bilgilerde ▲ varsa yazılır.
+ */
+export const OZET_ORANTILI =
+  'Orantılı dağıtılan bilgilerde tam bölünemeyen kişilerden kalan küçük farklar var; ayrıntılı grafikte.';
+
 /** Grafiği saran kapalı bölümün başlığı. */
 export const AYRINTILI_GRAFIK = 'Ayrıntılı grafik';
 

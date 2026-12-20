@@ -15,7 +15,7 @@
 // içeriğe bağlı (auto) iz yok; her satır ızgarası aynı genişlikte aynı sütunları kurar.
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { GRAFIK_METINLERI as M } from '../hatalar';
-import { AYRINTILI_GRAFIK, GRAFIK_ISARET_ACIKLAMASI, OZET_DEGERLERI, OZET_KALAN, OZET_YAKIN } from '../metinler-v031';
+import { AYRINTILI_GRAFIK, GRAFIK_ISARET_ACIKLAMASI, OZET_DEGERLERI, OZET_KALAN, OZET_ORANTILI, OZET_YAKIN } from '../metinler-v031';
 import {
   eksenEtiketleri,
   eksenEtiketMetni,
@@ -167,40 +167,51 @@ function tabloyaGit(e: MouseEvent<HTMLAnchorElement>) {
 
 /**
  * Özet (Görev 25, seçenek C): küçük farklı satırlar düz cümlelerle, grafikle aynı sırada; en çok 10,
- * kalanı "ve N satır daha"; ardından öteki satırlar için tek cümle. Küçük farklı satır yoksa yazılmaz
- * (başlık cümlesi yeter).
+ * kalanı "ve N satır daha"; ardından öteki satırlar için tek cümle. Küçük farklı satır yoksa liste ve
+ * o cümle yazılmaz (başlık cümlesi yeter). Orantılı dağıtılan bilgilerin ▲ satırları listeye girmez;
+ * bu bilgilerde ▲ varsa sonda tek gri satır yazılır (Görev 24c). `role="list"`: `list-none` listesi
+ * WebKit/VoiceOver'da liste anlamını yitirmesin.
  */
 function Ozet({ ozet, grafik, adlar }: { ozet: GrafikOzeti; grafik: GrafikDegeri[]; adlar: [string, string] }) {
-  if (ozet.satirlar.length === 0) return null;
+  if (ozet.satirlar.length === 0 && !ozet.orantiliFark) return null;
   return (
     <div className="flex flex-col gap-2 text-[15px]">
-      <ul data-testid="grafik-ozeti" className="m-0 flex list-none flex-col gap-1.5 p-0">
-        {ozet.satirlar.map((o) => {
-          const g = grafik[o.sira] ?? { deney: '—', kontrol: '—' };
-          return (
-            <li key={o.sira} data-testid="ozet-satiri" className="flex gap-2">
-              <span aria-hidden="true" className="text-warning">
-                ▲
+      {ozet.satirlar.length > 0 && (
+        <>
+          <ul data-testid="grafik-ozeti" role="list" className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {ozet.satirlar.map((o) => {
+              const g = grafik[o.sira] ?? { deney: '—', kontrol: '—' };
+              return (
+                <li key={o.sira} data-testid="ozet-satiri" className="flex gap-2">
+                  <span aria-hidden="true" className="text-warning">
+                    ▲
+                  </span>
+                  <span data-testid="ozet-cumlesi" className="min-w-0 break-words">
+                    <span className="font-medium text-ink">{o.etiket}</span>: {M.yon(o.deneyFazla ? adlar[0] : adlar[1])}{' '}
+                    <span className="text-ink-2">{OZET_DEGERLERI(adlar, g.deney, g.kontrol)}</span>
+                  </span>
+                </li>
+              );
+            })}
+            {ozet.kalan > 0 && (
+              <li data-testid="ozet-kalan" className="pl-6 text-ink-2">
+                {OZET_KALAN(ozet.kalan)}
+              </li>
+            )}
+          </ul>
+          {ozet.yakin > 0 && (
+            <p className="m-0 flex gap-2 text-ink-2">
+              <span aria-hidden="true" className="text-success">
+                ●
               </span>
-              <span data-testid="ozet-cumlesi" className="min-w-0 break-words">
-                <span className="font-medium text-ink">{o.etiket}</span>: {M.yon(o.deneyFazla ? adlar[0] : adlar[1])}{' '}
-                <span className="text-ink-2">{OZET_DEGERLERI(adlar, g.deney, g.kontrol)}</span>
-              </span>
-            </li>
-          );
-        })}
-        {ozet.kalan > 0 && (
-          <li data-testid="ozet-kalan" className="pl-6 text-ink-2">
-            {OZET_KALAN(ozet.kalan)}
-          </li>
-        )}
-      </ul>
-      {ozet.yakin > 0 && (
-        <p className="m-0 flex gap-2 text-ink-2">
-          <span aria-hidden="true" className="text-success">
-            ●
-          </span>
-          <span data-testid="ozet-yakin">{OZET_YAKIN(ozet.yakin)}</span>
+              <span data-testid="ozet-yakin">{OZET_YAKIN(ozet.yakin)}</span>
+            </p>
+          )}
+        </>
+      )}
+      {ozet.orantiliFark && (
+        <p data-testid="ozet-orantili" className="m-0 text-ink-2">
+          {OZET_ORANTILI}
         </p>
       )}
     </div>

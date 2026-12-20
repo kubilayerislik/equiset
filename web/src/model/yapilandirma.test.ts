@@ -208,7 +208,7 @@ test("yapilandirma_dogrulama_kurallarina_uyar", () => {
     },
   });
   const n = d.bilgiler.length;
-  // Her sütunda her eylem dizisi: aç, kapat, tür değiştir, eşit dağıt, kimlik yap; birlikte ve
+  // Her sütunda her eylem dizisi: aç, kapat, tür değiştir, orantılı dağıt, kimlik yap; birlikte ve
   // ayrı ayrı. Her durumun yapılandırması çekirdek doğrulamasından geçmeli.
   const diziler = (i: number): Eylem[][] => [
     [{ tur: "bilgiAc", index: i }],
@@ -236,7 +236,7 @@ test("yapilandirma_dogrulama_kurallarina_uyar", () => {
   for (let i = 0; i < n; i++)
     for (const [k, dizi] of diziler(i).entries()) {
       cekirdekDogrular(bayt, uygula(d, ...dizi), `sütun ${i}, dizi ${k}`);
-      // Hepsi açık ve eşit dağıtılan bir durumun üstüne de.
+      // Hepsi açık ve orantılı dağıtılan bir durumun üstüne de.
       const hepsi = uygula(
         d,
         { tur: "tumunuAcKapa" },

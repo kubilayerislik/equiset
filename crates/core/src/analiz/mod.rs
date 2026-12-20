@@ -3,6 +3,7 @@
 
 pub mod cekim;
 pub mod hata;
+pub mod istatistik;
 pub mod metinler;
 pub mod oku;
 pub mod sonuc;
@@ -14,6 +15,7 @@ use serde::{Deserialize, Serialize};
 pub use crate::rng::analiz_tohumu;
 pub use cekim::{KosulluCekici, OnCekim, OnCekimDurumu, SureAraligi, SureTahmini, sure_tahmini};
 pub use hata::{AnalizHatasi, SatirNoNedeni};
+pub use istatistik::{CekimKaydi, Kaynak, Ornek, Tau, ayrilma_farki, kaydet, tau};
 pub use oku::{AnalizDosyasi, analiz_dosyasi_oku};
 pub use sonuc::{SonucDegerleri, SonucTuru, onerilen_tur, sonuc_degerleri};
 pub use tasarim::{Tasarim, tasarim_kur};

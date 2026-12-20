@@ -1116,6 +1116,47 @@ eksen düzeltmesi bu görevle geri alınır.
   - Kullanım kılavuzu 6.4'ün "④ yön maddesi tersine döner" notu kalkar: yön v0.3.0'daki gibidir, yalnızca Fark
     sütunu işaretsizdir. Bu, bekleyen yamaya 5. adımda eklenecekler listesinde düzeltilir.
 
+### Task 28: Kabukla dosya yazmayı engelleyen kanca (proje sahibi kararı, 20 Aralık 2026; Görev 27 kapandıktan sonra)
+
+Gerekçe: "dosyalar yalnızca düzenleme aracıyla değiştirilir" kuralının ihlali üç kez görüldü (Görev 14, Görev 20,
+v050 Görev 6). Yürütme: küçük bir görev, kendi gözden geçirmesiyle.
+
+**Files:** `.claude/settings.json` (depoda), `scripts/kanca/kabuk-yazma.mjs`, `scripts/kanca/kabuk-yazma.test.mjs`.
+
+- [ ] **Kanca.** PreToolUse kancası, matcher `Bash`. Komut metni betiğe verilir. Betik reddederken çıkış kodu
+  2'yle çıkar ve şu iletiyi yazar: "Depo içindeki `<yol>` dosyasına kabukla yazılamaz (proje kuralı: dosyalar
+  yalnızca düzenleme aracıyla değiştirilir). Edit ya da Write aracını kullanın. Geçici dosyalar için scratchpad
+  klasörünü ya da /tmp'yi kullanabilirsiniz."
+- [ ] **Reddedilenler:**
+  - Hedefi depo içinde olan şu yazmalar:
+    - `sed -i` / `sed --in-place`, `perl -i`;
+    - `tee` (`-a` dahil);
+    - `>` ve `>>` yönlendirmeleri;
+    - bir dosyaya yönlendirilen heredoc.
+  - `cp`, `mv`, `install`, `rsync`: hedef depo içindeyse ve uzantı metin türündeyse reddedilir. Metin türleri:
+    `.rs .ts .tsx .js .mjs .md .json .typ .R .yml .yaml .toml .css .html .txt .csv`. İkili uzantılar
+    (`.png .jpg .pdf .xlsx .ttf .otf .woff2` vb.) serbesttir. `git mv` serbesttir.
+  - `node -e`, `python -c`, `python3 -c`: komut metninde `writeFileSync`, `appendFileSync`, `createWriteStream`,
+    `write_text`, `write_bytes` ya da yazma kipiyle `open(` varsa reddedilir.
+- [ ] **Serbest olanlar:**
+  - depo dışındaki yollar: `/tmp`, `/private/tmp`, scratchpad, `$RUNNER_TEMP`;
+  - `/dev/null`, `2>&1`, `>&2`;
+  - `git check-ignore` ile yoksayılan yollar;
+  - yönlendirilmeyen heredoc (`git commit -m "$(cat <<'EOF' …)"`);
+  - `sed -n` ve öteki okumalar;
+  - derleme komutları (`pnpm`, `cargo`, `rustfmt`).
+
+  Tırnaklı dizgiler ve heredoc gövdeleri taramadan önce atılır.
+- [ ] **Çökmede engellemez.** Betik beklenmedik bir hatayla çökerse 2 dışında bir çıkış koduyla çıkar. Komut
+  engellenmez, uyarı görünür. Bunun da testi olur.
+- [ ] **Testler** (`pnpm test:unit` içinde): reddedilmesi gereken komutlar, izinli komutlar, tırnak içindeki `>`.
+  Kaçak denemeleri de sınanır:
+  - /tmp'de yazıp `cp` ile depoya koymak;
+  - satır içi `writeFileSync`.
+- [ ] **Etkinleşme.** Kanca depodaki `.claude/settings.json`'a girer. Etkin olması için proje sahibinden `/hooks`
+  onayı istenir.
+- **Bilinen sınır:** kanca bir betiğin kendi içinde yaptığı yazmaları göremez. Bir korkuluktur, kum havuzu değildir.
+
 ### Task 26: CI hızlandırma (A ve D; proje sahibi kararı, 20 Aralık 2026)
 
 Gerekçe (ölçüm, 20 Aralık 2026, son 5 başarılı koşu):

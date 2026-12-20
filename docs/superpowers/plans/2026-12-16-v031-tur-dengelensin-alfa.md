@@ -1081,6 +1081,14 @@ ayrık dosyalar.
   - Aynı commit'te yeni düzenin derlediği HTML'in SHA'sı, bugünkü CI'ın verdiği SHA ile aynıdır.
   - Yeni düzenin ilk koşusunun iş ve adım süreleri raporlanır.
   - Yalnızca `docs/superpowers/` değiştiren bir deneme commit'inin CI'ı tetiklemediği gösterilir.
+- **Düzen (proje sahibi, 20 Aralık 2026; onaylandı):** Görev 26, ayrı bir dalda (`ci-hizlandirma`, güncel
+  `origin/v031`'den) ve ayrı bir worktree'de çalışır. Çalışan iki uygulayıcıdan biri bitince başlar. Gözden
+  geçirmeden sonra v031'e birleştirilir.
+- [ ] **Birleşmeden sonra** (proje sahibi, 20 Aralık 2026). Birleşmiş v031'in ilk CI koşusunda doğrulananlar:
+  - e2e test sayısı koruması, Görev 25'in eklediği testler dahil, üç tarayıcıda beklenen sayıyı buluyor;
+  - toplam e2e test sayısı = birleşmeden önceki v031 koşusundaki sayı + Görev 25'in eklediği testler.
+
+  Ardından v050 güncel v031 ile eşitlenir; v050 de yeni CI düzeniyle koşar.
 
 ## Sürüm öncesi elle denetim
 

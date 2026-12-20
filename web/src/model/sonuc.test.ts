@@ -518,21 +518,26 @@ test("eksenEtiketleri: üst kademeler 2 ve 5; aralık kuralı geniş eksende de 
   assert.deepEqual(eksenEtiketleri(0.2, 159), [-0.2, 0, 0.2]);
 });
 
-test("eksenEtiketMetni: işaretsiz mutlak değer (aynalı grafik); 0,1'in katı değilse 2 ondalık", () => {
+test("eksenEtiketMetni: işaretli (eksi solda, artı sağda); 0,1'in katı değilse 2 ondalık", () => {
   const metinler = (sinir: number, w: number) => eksenEtiketleri(sinir, w).map(eksenEtiketMetni);
-  assert.deepEqual(metinler(0.2, 320), ["0,2", "0,1", "0", "0,1", "0,2"]);
-  // Uç etiket yedeği (−r, 0, r) de işaretsiz.
-  assert.deepEqual(metinler(0.45, 150), ["0,45", "0", "0,45"]);
-  assert.deepEqual(metinler(1.95, 150), ["1,95", "0", "1,95"]);
+  assert.deepEqual(metinler(0.2, 320), ["−0,2", "−0,1", "0", "0,1", "0,2"]);
+  // Uç etiket yedeği (−r, 0, r) de işaretli.
+  assert.deepEqual(metinler(0.45, 150), ["−0,45", "0", "0,45"]);
+  assert.deepEqual(metinler(1.95, 150), ["−1,95", "0", "1,95"]);
   // 0,35 @ 140 px: adım 0,2 yeter, uçlar etiketlenmez.
-  assert.deepEqual(metinler(0.35, 140), ["0,2", "0", "0,2"]);
+  assert.deepEqual(metinler(0.35, 140), ["−0,2", "0", "0,2"]);
   assert.equal(eksenEtiketMetni(0.3), "0,3");
-  assert.equal(eksenEtiketMetni(-0.1), "0,1");
+  assert.equal(eksenEtiketMetni(-0.1), "−0,1");
   assert.equal(eksenEtiketMetni(2), "2,0");
   assert.equal(eksenEtiketMetni(0), "0");
+  // Soldakiler (negatif) "−" ile, sağdakiler işaretsiz; ASCII eksi yok.
   for (const r of [0.2, 0.35, 0.75, 2.3, 4.5])
     for (const w of [60, 140, 320, 1200])
-      for (const m of metinler(r, w)) assert.ok(!m.includes("−") && !m.includes("-"), `${r}@${w}: ${m}`);
+      for (const v of eksenEtiketleri(r, w)) {
+        const m = eksenEtiketMetni(v);
+        assert.ok(!m.includes("-"), `${r}@${w}: ${m}`);
+        assert.equal(m.startsWith("−"), v < 0, `${r}@${w}: ${v} → ${m}`);
+      }
 });
 
 const HEPSI = "Bütün bilgilerde iki grup birbirine çok yakın.";

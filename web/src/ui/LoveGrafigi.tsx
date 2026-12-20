@@ -1,8 +1,9 @@
 // Denge (Love) grafiği (v0.3.0 tasarım §6): başlık cümlesi ve yönerge; bilgi/seçenek başına satır;
 // ±0,1 aralığında bütün satırları kesen TEK gölgeli şerit (`surface-2`) ve tek sıfır çizgisi;
-// noktalar `accent`, |SMD| ≥ 0,1 `warning` ▲. Grafik aynalıdır: SMD her yerde deney − kontrol,
-// ama pozitif fark sıfırın SOLUNA (deney), negatif SAĞINA (kontrol) çizilir; eksen etiketleri
-// işaretsiz. Sağda değer sütunları Fark, deney, kontrol (APA tablosuyla aynı sıra); değerler
+// noktalar `accent`, |SMD| ≥ 0,1 `warning` ▲. SMD her yerde deney − kontrol; negatif fark sıfırın
+// SOLUNA (kontrol grubunda daha fazla), pozitif SAĞINA (deney grubunda daha fazla) çizilir; eksen
+// etiketleri işaretli (Görev 25; v0.3.0'ın aynalı ekseni kalktı). Sağda değer sütunları Fark, deney,
+// kontrol (APA tablosuyla aynı sıra); değerler
 // çekirdeğin `grafik` dizisinden olduğu gibi yazılır (burada sayı biçimlenmez). 900 px altında
 // deney/kontrol sütunları gizlenir.
 //
@@ -20,8 +21,8 @@ const IZGARA =
   'grid grid-cols-[minmax(72px,220px)_minmax(120px,320px)_64px] min-[900px]:grid-cols-[minmax(72px,220px)_minmax(120px,320px)_64px_96px_96px] items-center gap-x-2.5 text-[13px]';
 const DEGER = 'hidden min-[900px]:block text-right tabular-nums [overflow-wrap:anywhere]';
 
-/** Aynalı konum: pozitif SMD solda. */
-const konum = (smd: number, r: number) => `${((-smd + r) / (2 * r)) * 100}%`;
+/** Yatay konum: negatif SMD solda, pozitif sağda. */
+const konum = (smd: number, r: number) => `${((smd + r) / (2 * r)) * 100}%`;
 
 type Ortak = { r: number; grafik: GrafikDegeri[]; adlar: [string, string] };
 
@@ -195,8 +196,7 @@ export function LoveGrafigi({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // Aynalı eksende pozitif değerler solda: DOM sırası soldan sağa olsun diye ters çevrilir.
-  const isaretler = eksenEtiketleri(r, genislik).reverse();
+  const isaretler = eksenEtiketleri(r, genislik);
   const bandSol = `${((r - BAND) / (2 * r)) * 100}%`;
   const bandGenislik = `${(BAND / r) * 100}%`;
   return (
@@ -248,7 +248,7 @@ export function LoveGrafigi({
             </>
           )}
         </div>
-        {/* Eksen: işaretsiz etiketler, yön yazıları, eksen adı. */}
+        {/* Eksen: işaretli etiketler, yön yazıları (solda kontrol, sağda deney), eksen adı. */}
         <div className={`${IZGARA} mt-1 text-xs text-ink-2`} aria-hidden="true">
           <div />
           <div ref={eksenRef} className="relative h-4" data-testid="love-ekseni">
@@ -268,10 +268,10 @@ export function LoveGrafigi({
           <div />
           <div className="flex">
             <span data-testid="love-yon-sol" className="w-1/2 pr-1.5 text-center break-words">
-              {M.yon(adlar[0])}
+              {M.yon(adlar[1])}
             </span>
             <span data-testid="love-yon-sag" className="w-1/2 pl-1.5 text-center break-words">
-              {M.yon(adlar[1])}
+              {M.yon(adlar[0])}
             </span>
           </div>
         </div>

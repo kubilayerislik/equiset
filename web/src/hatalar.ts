@@ -218,7 +218,7 @@ export const APA_METINLERI = {
 
 /**
  * Denge grafiği (v0.3.0 tasarım §6): başlık cümlesi, yönerge, şerit, eksen ve yön yazıları.
- * Grafik aynalıdır: SMD deney − kontrol; pozitif fark solda (deney), negatif sağda (kontrol).
+ * SMD deney − kontrol; negatif fark solda (kontrol), pozitif sağda (deney) (Görev 25).
  */
 export const GRAFIK_METINLERI = {
   hepsiYakin: 'Bütün bilgilerde iki grup birbirine çok yakın.',

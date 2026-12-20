@@ -413,10 +413,13 @@ test('Love grafiği: eksen etiketleri 390 ve 1280 px genişlikte çakışmaz, me
   }
   expect(sonuc[390].eksen).toBeLessThan(sonuc[1280].eksen);
   expect(sonuc[390].sayi).toBeLessThanOrEqual(sonuc[1280].sayi);
-  // Aynalı eksen: etiketler işaretsiz ve sıfırın iki yanında simetrik (aynı metinler).
+  // Eksi solda, artı sağda: etiketler işaretli ve sıfırın iki yanında simetrik ("−0,2 … 0,2").
   const metinler = await etiketler.allTextContents();
-  for (const m of metinler) expect(m).not.toMatch(/[−-]/);
-  expect(metinler).toEqual([...metinler].reverse());
+  const sifir = metinler.indexOf('0');
+  expect(sifir, metinler.join(' ')).toBeGreaterThan(0);
+  for (const m of metinler.slice(0, sifir)) expect(m).toMatch(/^−/);
+  for (const m of metinler.slice(sifir + 1)) expect(m).toMatch(/^\d/);
+  expect(metinler.map((m) => m.replace('−', ''))).toEqual([...metinler].reverse().map((m) => m.replace('−', '')));
 });
 
 /**
@@ -492,7 +495,7 @@ const grafikOlc = (page: Page) =>
     };
   });
 
-test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön yazıları, sütunlar ve tek şerit', async ({ page }) => {
+test('denge grafiği: başlık cümlesi, eksi solda artı sağda, işaretli eksen, yön yazıları, sütunlar ve tek şerit', async ({ page }) => {
   await gruplaraGec(page, kucukFarkDosyasi(), false);
   await page.getByRole('textbox', { name: 'Birinci grubun adı' }).fill(UZUN_DENEY);
   await page.getByRole('textbox', { name: 'İkinci grubun adı' }).fill(UZUN_KONTROL);
@@ -515,17 +518,19 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
   await expect(page.getByTestId('love-serit-etiketi')).toHaveText('ihmal edilebilir fark (±0,1)');
   await expect(page.getByTestId('love-eksen-adi')).toHaveText('Standartlaştırılmış ortalama farkı');
 
-  // Yön yazıları kullanıcının etiketleriyle, oksuz: solda deney, sağda kontrol.
-  await expect(page.getByTestId('love-yon-sol')).toHaveText(`${UZUN_DENEY} grubunda daha fazla`);
-  await expect(page.getByTestId('love-yon-sag')).toHaveText(`${UZUN_KONTROL} grubunda daha fazla`);
+  // Yön yazıları kullanıcının etiketleriyle, oksuz: solda kontrol, sağda deney (SMD = deney − kontrol).
+  await expect(page.getByTestId('love-yon-sol')).toHaveText(`${UZUN_KONTROL} grubunda daha fazla`);
+  await expect(page.getByTestId('love-yon-sag')).toHaveText(`${UZUN_DENEY} grubunda daha fazla`);
   // Sütun başlıkları: Fark, deney, kontrol (oksuz).
   await expect(page.getByTestId('love-sutun-basligi')).toHaveText(['Fark', UZUN_DENEY, UZUN_KONTROL]);
 
-  // Eksen etiketleri işaretsiz.
+  // Eksen etiketleri işaretli: soldakiler eksi, sağdakiler artı (işaretsiz yazılır).
   const etiketler = await page.getByTestId('love-etiketi').allTextContents();
   expect(etiketler.length).toBeGreaterThanOrEqual(3);
-  for (const e of etiketler) expect(e).not.toMatch(/[−-]/);
   expect(etiketler).toContain('0');
+  const sifirSirasi = etiketler.indexOf('0');
+  for (const e of etiketler.slice(0, sifirSirasi)) expect(e).toMatch(/^−\d/);
+  for (const e of etiketler.slice(sifirSirasi + 1)) expect(e).toMatch(/^\d/);
 
   const o = await grafikOlc(page);
   expect(o.metin).not.toMatch(/[←→]/);
@@ -541,13 +546,13 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
   expect(o.serit.sol).toBeLessThan(o.sifir.orta);
   expect(o.serit.sag).toBeGreaterThan(o.sifir.orta);
 
-  // Proje sahibinin testi: pozitif SMD (deney − kontrol) sıfırın solunda, negatif sağında.
+  // Pozitif SMD (deney − kontrol) sıfırın sağında, negatif solunda.
   const pozitif = o.isaretler.filter((i) => i.smd > 0);
   const negatif = o.isaretler.filter((i) => i.smd < 0);
   expect(pozitif.length, JSON.stringify(o.isaretler)).toBeGreaterThan(0);
   expect(negatif.length, JSON.stringify(o.isaretler)).toBeGreaterThan(0);
-  for (const i of pozitif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(o.sifir.orta - 1);
-  for (const i of negatif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(o.sifir.orta + 1);
+  for (const i of pozitif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(o.sifir.orta + 1);
+  for (const i of negatif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(o.sifir.orta - 1);
 
   // Sigara satırı: ▲ uyarı renginde; Fark metni çekirdeğin değeri (APA tablosundaki SMD ile aynı).
   const sigara = page.getByTestId('love-satiri').filter({ hasText: 'Sigara · Hayır' });
@@ -590,8 +595,70 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
   const darNegatif = dar.isaretler.filter((x) => x.smd < 0);
   expect(darPozitif.length, JSON.stringify(dar.isaretler)).toBeGreaterThan(0);
   expect(darNegatif.length, JSON.stringify(dar.isaretler)).toBeGreaterThan(0);
-  for (const i of darPozitif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(dar.sifir.orta - 1);
-  for (const i of darNegatif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(dar.sifir.orta + 1);
+  for (const i of darPozitif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(dar.sifir.orta + 1);
+  for (const i of darNegatif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(dar.sifir.orta - 1);
+});
+
+const ORNEK_DOSYA = testdata('equiset-ornek.xlsx');
+
+/** Örnek dosya, kılavuzdaki akışla: Cinsiyet orantılı dağıtılır, 0,01 hassasiyet, başlangıç sayısı 20261216. */
+async function ornekSonucu(page: Page) {
+  await page.goto(htmlYolu);
+  await page.getByTestId('dosya-girdi').setInputFiles(ORNEK_DOSYA);
+  await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await satir(page, 'Cinsiyet').getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' }).check();
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,01', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261216');
+  await olustur(page);
+}
+
+/** Bir satırın yönü: Fark metninin işaretinden ya da noktanın sıfıra göre yerinden. */
+type Yon = 'sol' | 'sıfır' | 'sağ';
+
+test('denge grafiği: Fark sütunundaki işaret ile noktanın yönü her satırda uyuşur (proje sahibinin testi)', async ({ page }) => {
+  await ornekSonucu(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await expect(page.getByTestId('love-satiri').first()).toBeVisible();
+  for (const genislik of [940, 390]) {
+    await page.setViewportSize({ width: genislik, height: 900 });
+    const satirlar = await page.getByTestId('love-grafigi').evaluate((g) => {
+      const orta = (e: Element) => {
+        const b = e.getBoundingClientRect();
+        return (b.left + b.right) / 2;
+      };
+      const sifir = orta(g.querySelector('[data-testid="love-sifir"]')!);
+      return [...g.querySelectorAll('[data-testid="love-satiri"]')].map((s) => {
+        const isaret = s.querySelector('[data-testid="love-isaret"]');
+        return {
+          okunan: s.querySelector('[data-testid="love-okunan"]')?.textContent ?? '',
+          fark: s.querySelector('[data-testid="love-fark"]')?.textContent ?? '',
+          x: isaret ? orta(isaret) - sifir : null,
+        };
+      });
+    });
+    // Örnekte bütün satırlar açık; iki yönde de satır var.
+    expect(satirlar.length).toBeGreaterThanOrEqual(10);
+    const beklenen: string[] = [];
+    const gercek: string[] = [];
+    for (const s of satirlar) {
+      const metin = s.fark.replace('▲ ', '');
+      expect(metin, s.okunan).toMatch(/^−?\d,\d{3}$/);
+      const isaretYonu: Yon = /^−?0,000$/.test(metin) ? 'sıfır' : metin.startsWith('−') ? 'sol' : 'sağ';
+      expect(s.x, s.okunan).not.toBeNull();
+      const x = s.x!;
+      const noktaYonu: Yon = Math.abs(x) < 0.5 ? 'sıfır' : x < 0 ? 'sol' : 'sağ';
+      beklenen.push(`${s.okunan} → ${isaretYonu}`);
+      gercek.push(`${s.okunan} → ${noktaYonu}`);
+    }
+    expect(gercek, `${genislik} px`).toEqual(beklenen);
+    expect(beklenen.some((b) => b.endsWith('sol'))).toBe(true);
+    expect(beklenen.some((b) => b.endsWith('sağ'))).toBe(true);
+  }
 });
 
 test('α: aynı dosyanın başlık satırı değişince korunur; yeni dosyada (seçme, bırakma, "Yeni dosyayla başla") 0,05\'e döner', async ({ page }) => {

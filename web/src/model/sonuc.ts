@@ -337,14 +337,14 @@ export function eksenSiniri(gruplar: LoveGrup[]): number {
 }
 
 /**
- * Eksen etiketi metni, işaretsiz (grafik aynalı: iki yanda da sıfırdan uzaklık): |v|; 0,1'in
- * katıysa 1, değilse 2 ondalık (ör. "0,45"); 0 için "0".
+ * Eksen etiketi metni, işaretli (Görev 25: eksi solda, artı sağda): negatifte "−", pozitifte
+ * işaretsiz; 0,1'in katıysa 1, değilse 2 ondalık (ör. "−0,45"); 0 için "0".
  */
 export function eksenEtiketMetni(v: number): string {
   if (v === 0) return "0";
   const m = Math.abs(v);
   const onda = Math.abs(m * 10 - Math.round(m * 10)) < 1e-9 ? 1 : 2;
-  return sayiBicim(m, onda);
+  return sayiBicim(v, onda);
 }
 
 /**

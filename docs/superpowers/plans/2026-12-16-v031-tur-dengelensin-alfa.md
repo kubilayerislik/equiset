@@ -1694,6 +1694,27 @@ kapatılır.
   değişiklik commit farkında görünür.
 - **Onay kuralı:** Görev 30'daki gibidir. Ayrı klasör ve dalda çalışılır; commit'ten önce proje sahibinin onayı
   alınır.
+- **Görev 30'dan kalan bilinen sınırlar** (dört güvenlik gözden geçirmesi; hepsi "yalnızca bilerek"). Tam liste
+  `task-30-review-d3.md` §8'dedir ve Görev 30'un kayıt alanına kopyalanmıştır. Bunlardan önce yapılması önerilen
+  ikisi ucuzdur:
+  - kapanan tırnaktan sonra değişken adının devam etmesi (`"$f"docs/a.md`, `$fdocs` diye okunuyor;
+    kabuk-yazma.mjs:329-334, :529-531);
+  - `((…))` ya da `$[…]` içindeki `<<` işaretinin heredoc sanılması (:120-124, :156). Düzeltme: bu yapılar aritmetik
+    olarak atlanır.
+
+  Öteki sınırlar:
+  - gizli yeniden atamalar (`time f=`, `print -v`, `${f::=}` …);
+  - kılık değiştirmiş `cd`/`eval` (`$x docs`, `$'\x63d'` …);
+  - hiç ayrıştırılmayan kod;
+  - aynı komutta oluşturulan sembolik bağlantı;
+  - sembolik bağlantıdan sonra gelen `..`;
+  - çok derin iç içe yapı. Bu durumda kanca çöker ve komutu engellemez; canlı kanca da böyle.
+- **Görev 30'un sıkı seçimlerinden doğan retler** (bilinçli; kararlar gereği). Gözden geçirici ilkini en gerçekçi
+  bulgu olarak işaretledi:
+  - `cd` varken `OUT=$TMPDIR/x; cd web && … > "$OUT"`;
+  - `cd … && LOG=/tmp/x && …`;
+  - `/tmp` yolunda `$RANDOM`;
+  - C biçimli `for ((…))`.
 
 **Yapılacaklar:**
 - [ ] Satır içi koddaki hedef yolda ters eğik çizgi (kaçış dizisi) varsa yol "hesaplanmış hedef" sayılır ve

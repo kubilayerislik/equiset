@@ -1104,6 +1104,14 @@ eksen düzeltmesi bu görevle geri alınır.
   - ▲ olan satırlarda başa "küçük fark" eklenir.
   - Metinler yer tutucudur ve `metinler-v031.ts`'te durur.
   - Test: üç durum (deneyde fazla, kontrolde fazla, eşit).
+- [ ] **Görev 27 düzeltmesi: ekran okuyucu metni** (proje sahibi, 20 Aralık 2026; karar verildi; Görev 27'nin
+  gözden geçirme bulgularıyla aynı turda).
+  - Değerler de okunur, özet listesiyle aynı sırada. Grup adları kullanıcının etiketlerinden gelir. Örnek: "İl,
+    İstanbul: küçük fark; fark 0,170; Kontrol grubunda daha fazla (Deney %22,2, Kontrol %29,6)."
+  - Fark tanımsızsa ("—") yön söylenmez. Değer varsa okunur; yoksa "—" yerine "değer yok" okunur. Örnek: "Yaş:
+    fark hesaplanamadı (Deney 44,08, Kontrol değer yok)." Sahibin örneğinde "Kontrol —" yazıyordu; "değer yok"
+    kuralına göre okunur biçimi budur.
+  - Testler dört durumu kapsar: deneyde fazla, kontrolde fazla, eşit, tanımsız.
 - [ ] **Yön testi uyarlanır:**
   - Her satırda nokta, değeri büyük olan grubun yanında durur.
   - Fark sütunundaki sayı, noktanın merkeze uzaklığıyla tutarlıdır.
@@ -1156,6 +1164,18 @@ v050 Görev 6). Yürütme: küçük bir görev, kendi gözden geçirmesiyle.
 - [ ] **Etkinleşme.** Kanca depodaki `.claude/settings.json`'a girer. Etkin olması için proje sahibinden `/hooks`
   onayı istenir.
 - **Bilinen sınır:** kanca bir betiğin kendi içinde yaptığı yazmaları göremez. Bir korkuluktur, kum havuzu değildir.
+
+### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
+
+Gerekçe: Görev 27'nin `b64f8c1` koşusu düştü. 10 seçenekli Love testi sabit bir tohumla koşmuyor; bu yüzden bir
+satırın ▲ alıp almadığı koşudan koşuya değişiyordu.
+
+- [ ] **Tarama.** Sonucu atamaya bağlı olan bütün e2e testleri taranır. Tohumsuz olup sonucu atamaya bağlı
+  olanlar listelenir.
+- [ ] **Sabitleme.** Bu testlerin her biri sabit bir tohumla çalışır.
+- [ ] **10 seçenekli test.** Tohum sabitlenince bugünkü test, ▲ olan satırı ve ▲ olmayan satırı ayrı ayrı ve kesin
+  olarak denetler. Gevşek filtre kalkar.
+- Bu görev hiçbir testi atlamaz ya da gevşetmez; liste rapora yazılır.
 
 ### Task 26: CI hızlandırma (A ve D; proje sahibi kararı, 20 Aralık 2026)
 

@@ -35,6 +35,9 @@ maddeler bu tabloya eklenir.
 - **`TABAKALAMA_KAPALI` son cümlesi** (proje sahibi, 20 Aralık 2026): "Orantılı dağıtım gerekiyorsa az kişili
   seçenekleri birleştirmeyi ya da “orantılı dağıt” kutusunu daha az bilgide işaretlemeyi deneyin."
 - **Kilitli satırlarda** "dengelenmez" yazısı kalır (proje sahibi, 20 Aralık 2026).
+- **Denge grafiği özetinin gri satırı** (proje sahibi, 20 Aralık 2026). Orantılı dağıtılan bilgilerde ▲ varsa
+  eklenir; özet listesi doluyken de boşken de aynı metin kullanılır: "Orantılı dağıtılan bilgilerde, kişiler tam
+  bölünemediği için kaçınılmaz küçük farklar kaldı; ayrıntılı grafikte görebilirsiniz."
 - **Bölüm 4.**
   - 1. gözlem düzeltilir: kapalı ve kullanılamaz sütunda tür yazısı "kullanılamaz" olur.
   - 2. gözlem bilinçli davranış olarak kalır.

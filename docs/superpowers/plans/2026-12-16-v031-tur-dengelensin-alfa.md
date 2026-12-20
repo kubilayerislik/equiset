@@ -1023,6 +1023,11 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
            - Bu bilgilerde ▲ varsa özetin sonuna tek bir gri satır eklenir (yer tutucu): "Orantılı dağıtılan
              bilgilerde tam bölünemeyen kişilerden kalan küçük farklar var; ayrıntılı grafikte."
            - Test: başlık "bütün bilgilerde çok yakın" derken özette ▲ satırı çıkmaz.
+           - [ ] **Görev 24c düzeltmesi** (proje sahibi, 20 Aralık 2026; karar verildi). Gri satır, özet listesi
+             boşken de gösterilir. Metin değişir; doluyken de boşken de aynı metin kullanılır: "Orantılı dağıtılan
+             bilgilerde, kişiler tam bölünemediği için kaçınılmaz küçük farklar kaldı; ayrıntılı grafikte
+             görebilirsiniz." Test: liste boş, başlık "bütün bilgilerde çok yakın", altında yalnızca bu satır
+             var. Görev 24c'nin gözden geçirmesinden çıkacak düzeltmelerle aynı turda yapılır.
          - ~~`docs/kilavuz.md:350` güncellenir: eksen yönü eksi solda, artı sağda; etiketler işaretli.~~ Görev
            27'ye taşındı (eksen kararı değişti, 20 Aralık 2026).
          - Özet listesine `role="list"` eklenir (WebKit/VoiceOver; Görev 25'in gözden geçirmesi).

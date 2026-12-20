@@ -114,8 +114,6 @@ pub struct Histogram {
 pub struct Etki {
     /// τ̂: tabaka ağırlıklı fark (0/1 sonuçta oranlar farkı).
     pub tau: f64,
-    /// ε = 10⁻⁹ · max(1, maxᵢ |Yᵢ|), analize girenler üzerinden.
-    pub epsilon: f64,
     /// τ₀ = 0'da p₊, p₋ ve p.
     pub p: PDegerleri,
     /// p(0) ≤ α.
@@ -274,6 +272,33 @@ fn histogram(degerler: &[f64], gozlenen: f64, tanimsiz: u32) -> Histogram {
     }
 }
 
+/// WWC sınıfı (temkinli, iyimser), gruplara göre eksik ve atanan sayılarından (düzeltme turu 1).
+///
+/// İki yüzde de tam sayı pay ve paydadan tek bölmeyle hesaplanır:
+/// - genel = 100 · (e_T + e_C) / (n_T + n_C);
+/// - |fark| = 100 · |e_T · n_C − e_C · n_T| / (n_T · n_C).
+///
+/// Pay ve payda 2⁵³'ten küçük tam sayılar olduğu için kayan noktada tamdır; IEEE bölmesi doğru
+/// yuvarlandığından gerçek değer tam sayı (ya da tam gösterilebilen) bir yüzdeyse sonuç tam o
+/// sayıdır. Önce oranı bölüp 100 ile çarpmak bunu güvence etmez (100 · 0,14 = 14.000000000000002)
+/// ve tablonun komşu satırını seçtirir.
+fn ayrilma_wwc(
+    eksik_t: u32,
+    atanan_t: u32,
+    eksik_c: u32,
+    atanan_c: u32,
+) -> Result<(Sinif, Sinif), AnalizHatasi> {
+    let (e_t, n_t, e_c, n_c) = (
+        u64::from(eksik_t),
+        u64::from(atanan_t),
+        u64::from(eksik_c),
+        u64::from(atanan_c),
+    );
+    let genel = (100 * (e_t + e_c)) as f64 / (n_t + n_c) as f64;
+    let fark = (100 * (e_t * n_c).abs_diff(e_c * n_t)) as f64 / (n_t * n_c) as f64;
+    wwc_siniflandir(genel, fark)
+}
+
 impl Analiz {
     /// Okuma → yeniden üretim → M denetimi → sonuç değerleri (spec §4.1 madde 3).
     pub fn kur(xlsx: &[u8], istek: AnalizIstegi) -> Result<Analiz, AnalizHatasi> {
@@ -301,7 +326,11 @@ impl Analiz {
     }
 
     /// i. referans bloğu: blok akışıyla (`(1 << 32) | i`) 100 kabul edilmiş atama. Saf: aynı i
-    /// her zaman aynı sonucu verir; ön çekimden bağımsızdır.
+    /// her zaman aynı sonucu verir; sonucu ön çekime bağlı değildir.
+    ///
+    /// **Ön koşul:** ön çekimde en az bir kabul olmuş olmalıdır (`on_cekim().durum().kabul > 0`).
+    /// Blok 100 kabul gelene kadar çeker ve deneme sınırı yoktur. Kabul oranı çok küçükse, ön
+    /// çekimin bunu bildirmesi (spec §5.6) beklenmeden çağrılan blok çok uzun sürebilir.
     pub fn blok(&self, i: u32) -> BlokSonucu {
         let mut c = KosulluCekici::blok(&self.tasarim, self.analiz_tohumu, i);
         let mut kayitlar = Vec::with_capacity(BLOK as usize);
@@ -422,7 +451,12 @@ impl Analiz {
         let atanan_top = f64::from(atanan.deney + atanan.kontrol);
         let genel = (atanan_top - f64::from(sonuclu.deney + sonuclu.kontrol)) / atanan_top;
         let fark = ayrilma_farki(o, gozlenen);
-        let (wwc_temkinli, wwc_iyimser) = wwc_siniflandir(100.0 * genel, 100.0 * fark.abs())?;
+        let (wwc_temkinli, wwc_iyimser) = ayrilma_wwc(
+            atanan.deney - sonuclu.deney,
+            atanan.deney,
+            atanan.kontrol - sonuclu.kontrol,
+            atanan.kontrol,
+        )?;
         let ayrilma = Ayrilma {
             genel,
             fark,
@@ -455,7 +489,6 @@ impl Analiz {
                 let d_b: Vec<f64> = kayitlar.iter().filter_map(|k| k.d_y).collect();
                 let etki = Etki {
                     tau: th.deger,
-                    epsilon: eps,
                     p,
                     anlamli: p.p <= alfa,
                     mc_se: se,
@@ -542,6 +575,25 @@ impl Analiz {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use Sinif::{Dusuk, Yuksek};
+
+    /// Tam yüzdeli ayrılmada WWC sınıfı tablonun tam satırından alınır (düzeltme turu 1).
+    /// 100/100, eksik 17 ve 11: genel %14, fark 6,0 puan; satır 14'ün temkinli sınırı 6,0 → düşük.
+    /// Eski hesap (100 · k/n) 14.000000000000002 verip satır 15'in 5,9'unu kullanıyordu.
+    #[test]
+    fn wwc_tam_yuzde_temkinli_sinir() {
+        assert_eq!(ayrilma_wwc(17, 100, 11, 100).unwrap(), (Dusuk, Dusuk));
+        assert_eq!(ayrilma_wwc(11, 100, 17, 100).unwrap(), (Dusuk, Dusuk));
+    }
+
+    /// İkinci sınır durumu, iyimser sınırda: 80/80, eksik 43 ve 45: genel %55, fark 2,5 puan;
+    /// satır 55'in iyimser sınırı 2,6 → düşük (temkinli 0,3 → yüksek). Eski hesap
+    /// 55.00000000000001 verip satır 56'nın 2,3'ünü kullanıyordu.
+    #[test]
+    fn wwc_tam_yuzde_iyimser_sinir() {
+        assert_eq!(ayrilma_wwc(43, 80, 45, 80).unwrap(), (Yuksek, Dusuk));
+        assert_eq!(ayrilma_wwc(45, 80, 43, 80).unwrap(), (Yuksek, Dusuk));
+    }
 
     /// Sınıflar [sınır k, sınır k + 1); son sınıf kapalı; uçlar ve iç sınırlar doğru sınıfa düşer.
     #[test]

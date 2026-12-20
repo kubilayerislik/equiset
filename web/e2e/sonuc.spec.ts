@@ -372,7 +372,7 @@ test('Love grafiği: 8\'den fazla seçenekli bilgi klavyeyle katlanır ve açıl
   await expect(dugme).toBeVisible();
   const hedef = page.locator(`[id="${await dugme.getAttribute('aria-controls')}"]`);
   await expect(hedef).toHaveCount(1);
-  const duzey = page.getByTestId('love-okunan').filter({ hasText: /^Bölüm, B1: fark / });
+  const duzey = page.getByTestId('love-okunan').filter({ hasText: /^Bölüm, B1: (küçük fark; )?fark / });
 
   const durum = async () => (await dugme.getAttribute('aria-expanded')) === 'true';
   const ilk = await durum();

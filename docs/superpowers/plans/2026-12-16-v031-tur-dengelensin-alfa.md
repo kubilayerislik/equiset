@@ -1455,6 +1455,22 @@ kapatılır.
    - [ ] Test: yukarıdaki dört biçim reddedilir. Aynı komutta düz bir atamayla kurulan değişken çözülür; çözülemeyen
      değişkenli hedef "hesaplanmış hedef" sayılır ve reddedilir.
 
+**Karar: Görev 30 öne alınır** (proje sahibi, 20 Aralık 2026).
+- İlk boşalan uygulayıcı yerinde, ayrı klasör (`../equiset-g30`) ve dalda (`gorev30`) yapılır.
+- **Kapsam, hepsi bir arada:**
+  - **Bulgu 5, değişkenli hedef:**
+    - aynı komuttaki düz atamalar çözülür;
+    - kancanın kendi ortamındaki değişkenler çözülür (`$TMPDIR`, `$HOME`, `$RUNNER_TEMP` vb.);
+    - döngü değişkeni, `$(…)` ve çözülemeyen öteki biçimler reddedilir.
+  - **Testler:**
+    - reddedilenler: `f=… && perl -0pi … $f`, `sed -i … $f`, `echo x > $f` ve `for f in …; do sed -i … $f; done`;
+    - serbest olan: `echo x > $TMPDIR/a`.
+  - **Daha önce kararlaştırılanlar:**
+    - ters eğik çizgili yol "hesaplanmış hedef" sayılır;
+    - iç içe `.git` depo içi sayılır;
+    - `check-ignore` yalnızca 0 döndürürse yol "yoksayılmış" sayılır.
+- **Commit'ten önce** fark, testler ve örnek komutlar proje sahibine gelir.
+
 **Yapılacaklar:**
 - [ ] Satır içi koddaki hedef yolda ters eğik çizgi (kaçış dizisi) varsa yol "hesaplanmış hedef" sayılır ve
   reddedilir. Bu, bütün kalıplar için geçerlidir (bulgu 1 ve 3).

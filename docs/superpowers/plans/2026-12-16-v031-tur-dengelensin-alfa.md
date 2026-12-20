@@ -1394,6 +1394,17 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
     - Test: 899 ve 1280 pikselde tek satır, 901 pikselde en çok 2 satır, üç genişlikte de anahtarın konumu.
       Ölçülen satır sayıları test çıktısına yazılır.
     - Kılavuz testleri düşerse kılavuza dokunulmaz; durulur ve bildirilir. Kılavuz B aşamasında güncellenir.
+  - **Ölçüm** (uygulayıcı, 20 Aralık 2026). Ek CSS ile de hedefler tutmadı: 1280 pikselde 2 satır (en çok 250 piksel
+    kalıyor, 251 gerekiyor), 901 pikselde 3 satır.
+  - **Son karar** (proje sahibi, 20 Aralık 2026). Bu karar ek CSS kararının ve ara metnin yerini alır.
+    - Açıklama "Herkeste aynı değer." olur.
+    - Ek CSS değişikliği yapılmaz; ilk commit'teki yerleşim düzeltmesi yeterlidir.
+    - Testler:
+      - 899, 901 ve 1280 pikselde açıklama tek satırdır;
+      - üç genişlikte de anahtarın konumu denetlenir;
+      - ölçülen satır sayıları test çıktısına yazılır.
+    - Metin tablosunun Kararlar bölümü güncellendi.
+    - Ardından `gorev33` v031'e birleştirilir ve temizlik yapılır.
 
 ### Task 31 A aşaması kararları (proje sahibi, 20 Aralık 2026; `kilavuz-a`, B'den önce)
 

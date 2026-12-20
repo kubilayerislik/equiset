@@ -1367,6 +1367,13 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
 - **Sıra.** Önce testi yaz, sonra yalnızca CSS'i düzelt.
 - **Pencere genişlikleri.** 900 pikselin hemen altında, hemen üstünde ve 1280 pikselde denenir.
 - **Başlangıç.** Hatanın ne zaman başladığı bulunur ve raporlanır: Görev 31a mı, öncesi mi.
+- **Sayı olmayan değer uyarısına ek** (proje sahibi, 20 Aralık 2026). CSS düzeltmesiyle karışmasın diye **ayrı bir
+  commit** olur.
+  - Eksik veri yöntemi "gruplara alma" iken `SAYI_OLMAYAN_DEGER` cümlesinin sonuna şu eklenir: "Bilgisi eksik
+    kişiler gruplara alınmayacağı için bu kişiler de dışarıda kalacak."
+  - Öteki yöntemde metin aynı kalır.
+  - Uyarı her zaman o anki yöntem ayarına göre kurulur; yöntem değişince güncellenir.
+  - Testler: iki yöntem; yöntem değiştirildikten sonra Bilgiler adımına dönüş.
 
 ### Task 31 A aşaması kararları (proje sahibi, 20 Aralık 2026; `kilavuz-a`, B'den önce)
 
@@ -1389,6 +1396,10 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
      birini daha az sıkı tutabilir ve her bilgi, bu sütun da dahil, daha gevşek dengelenir. Az kişili seçenekleri
      dosyanızda birleştirin (örneğin “Diğer” altında) ya da bu bilgiyi kapalı bırakın."
 5. **Sıra (proje sahibi, 20 Aralık 2026).** Görev 32 → Görev 33 → A düzeltmeleri → B aşaması.
+6. **SSS, sayı olmayan değerler** (proje sahibi, 20 Aralık 2026; B aşamasında yapılır). 9. bölümdeki "Sayı olmayan
+   değerlerin boş sayılacağını söylüyor." maddesinin sonuna şu eklenir: "«Bilgisi eksik kişiler» için
+   [[Gruplara alma]] seçiliyse bu kişiler gruplara alınmaz ve Sonuç ekranındaki eksik bilgi dökümünde o sütunun
+   sayısına katılır."
    - Görev 32, `gorev32` dalında ve `../equiset-g32` çalışma klasöründe yapılır.
    - Görev 32 ile v050 Görev 9 paralel yürür; ikisinin dosya listeleri ayrıktır.
 4. **Madde 7'nin yorumu.** Uygulayıcının yorumu doğru: 6.5, Sonuç ekranındaki APA bölümü.

@@ -363,9 +363,9 @@ pub fn tumu() -> Vec<Sen> {
 /// Kapalı bilgili APA senaryosunun seçenekleri.
 #[derive(Clone, Copy, Default)]
 pub struct KapaliSecenek {
-    /// `Il` eşit dağıtılır (tabaka); değilse dengelenen düz seçenek.
+    /// `Il` orantılı dağıtılır (tabaka); değilse dengelenen düz seçenek.
     pub tabaka: bool,
-    /// `Cinsiyet` eşit dağıtılır (tabaka; dosyada kapalı bilgilerden sonra gelir).
+    /// `Cinsiyet` orantılı dağıtılır (tabaka; dosyada kapalı bilgilerden sonra gelir).
     pub tabaka_cinsiyet: bool,
     /// Kapalı `Boy`'da boş hücreler.
     pub bos_boy: bool,

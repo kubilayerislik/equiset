@@ -74,7 +74,7 @@ fn json_oku(bytes: &[u8]) -> Result<Sablon, CoreError> {
 
 /// Başlıklar tekil (kırpılmış), birleştirmeler ve etiketler geçerli; tür ve dengeleme alanları
 /// yapılandırmanın kurallarına uyar (`AllocationConfig::dogrula`); kimlik başlığı sütunlarda
-/// bulunur, dengelenmez ve eşit dağıtılmaz.
+/// bulunur, dengelenmez ve orantılı dağıtılmaz.
 fn dogrula(s: &Sablon) -> Result<(), CoreError> {
     let mut gorulen = BTreeSet::new();
     for c in &s.sutunlar {
@@ -84,13 +84,13 @@ fn dogrula(s: &Sablon) -> Result<(), CoreError> {
         }
         if c.esit_dagit && c.tur != Some(Tur::Secenek) {
             return Err(okunamadi(format!(
-                "{}: eşit dağıtılan bilgi seçenekli olmalı",
+                "{}: orantılı dağıtılan bilgi seçenekli olmalı",
                 c.baslik
             )));
         }
         if c.esit_dagit && !c.dengelensin {
             return Err(okunamadi(format!(
-                "{}: eşit dağıtılan bilgi dengelenmeli",
+                "{}: orantılı dağıtılan bilgi dengelenmeli",
                 c.baslik
             )));
         }

@@ -7,7 +7,7 @@ use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::apa::ApaBicimi::{En, TrNokta, TrVirgul};
 use equiset_core::apa::metinler::{
     DIPNOT_KAPALI_EN, DIPNOT_KAPALI_TR, KARAR_ANLAMLI_EN, KARAR_ANLAMLI_TR, KARAR_ANLAMSIZ_EN,
-    KARAR_ANLAMSIZ_TR, NOT_EKSIK_EN, NOT_EKSIK_TR, NOT_KARAR_EN, NOT_KARAR_TR,
+    KARAR_ANLAMSIZ_TR, NOT_EKSIK_EN, NOT_EKSIK_TR, NOT_P_EN, NOT_P_TR,
 };
 use equiset_core::apa::{
     ApaBicimi, ApaTablosu, Hucre, Parca, apa_tablosu, grafik_degerleri, p_degeri, p_degeri_alfa,
@@ -32,6 +32,12 @@ const SMD: usize = 6;
 
 fn metin(h: &Hucre) -> String {
     h.iter().map(|p| p.metin.as_str()).collect()
+}
+
+/// Sayı satırının adının eki, işaretsiz (§10/2): Türkçe tablolarda "Ort. (SS)", İngilizcede
+/// "M (SD)".
+fn sayi_eki(b: ApaBicimi) -> &'static str {
+    if b == En { ", M (SD)" } else { ", Ort. (SS)" }
 }
 
 fn italik_var(h: &Hucre, m: &str) -> bool {
@@ -189,8 +195,11 @@ fn ornek_kucuk_tr_virgul() {
 
     // İlk sayısal satır.
     let s = rap.iter().find(|s| s.tur == SatirTuru::Sayisal).unwrap();
-    let (_, h) = satir_bul(&t, &format!("{}, M (SD)", s.degisken));
-    assert!(italik_var(&h[0], "M") && italik_var(&h[0], "SD"));
+    let (_, h) = satir_bul(&t, &format!("{}, Ort. (SS)", s.degisken));
+    assert!(h[0].iter().all(|p| !p.italik), "Ort. (SS) italik değil");
+    let ten = apa_tablosu(&r, En);
+    let (_, hen) = satir_bul(&ten, &format!("{}, M (SD)", s.degisken));
+    assert!(italik_var(&hen[0], "M") && italik_var(&hen[0], "SD"));
     for (ozet, hucre) in [(&s.deney, &h[1]), (&s.kontrol, &h[2])] {
         let Ozet::Sayisal { ortalama, ss, .. } = ozet else {
             panic!("sayısal özet değil")
@@ -285,8 +294,9 @@ fn ornek_kucuk_tr_virgul() {
     );
     assert!(italik_var(&t.not, "t") && italik_var(&t.not, "p"));
     assert!(not.contains(
-        " Gruplar yeniden rastgeleleme ile oluşturulduğundan p değerleri betimleyicidir; denge için SMD'ye bakılmalıdır."
+        " Gruplar yeniden rastgeleleme ile oluşturulduğu için p değerleri betimleyicidir; dengeyi SMD gösterir. Dengelenen değişkenlerde p değerleri yükselme eğilimindedir; dengelemede kullanılmayan değişkenlerde ise gerçek bir fark olmasa da testlerin yaklaşık α oranında anlamlı çıkması beklenir."
     ));
+    assert!(!not.contains("CONSORT"));
     let k = atanmayan(&r);
     assert_eq!(
         not.contains(&format!(
@@ -347,16 +357,16 @@ fn tabakali_600_etkin() {
         assert!(t.dipnotlar[0][0].ust_simge && t.dipnotlar[0][0].metin == "a");
         assert_eq!(metin(&t.dipnotlar[0]), format!("a{dipnot}"));
         let not = metin(&t.not);
-        assert!(!not.contains("Birebir eşit dağıtım yapılamadı."));
-        assert!(!not.contains("Exact equal allocation"));
+        assert!(!not.contains("Orantılı dağıtım yapılamadı."));
+        assert!(!not.contains("Stratified allocation"));
     }
 
     // Çökme: dipnot yok, Not'ta tek cümle.
     let r = senaryolar::cokme();
     assert!(r.uyarilar.contains(&Uyari::TabakalamaKapali));
     for (b, cumle) in [
-        (TrVirgul, " Birebir eşit dağıtım yapılamadı."),
-        (En, " Exact equal allocation was not possible."),
+        (TrVirgul, " Orantılı dağıtım yapılamadı."),
+        (En, " Stratified allocation was not possible."),
     ] {
         let t = apa_tablosu(&r, b);
         assert!(t.dipnotlar.is_empty());
@@ -441,7 +451,8 @@ fn eksik_veri_ortalama() {
             .satirlar
             .windows(2)
             .filter(|w| {
-                metin(&w[0].hucreler[0]).ends_with(", M (SD)") && metin(&w[1].hucreler[0]) == etiket
+                metin(&w[0].hucreler[0]).ends_with(sayi_eki(b))
+                    && metin(&w[1].hucreler[0]) == etiket
             })
             .count();
         assert_eq!(eksik_satirlari, gostergeli.len());
@@ -460,7 +471,7 @@ fn eksik_veri_ortalama() {
             assert!(adlar.iter().all(|a| !a.contains("Eksik")), "{adlar:?}");
         }
         for s in rap.iter().filter(|s| s.tur == SatirTuru::Sayisal) {
-            let (i, _) = satir_bul(&t, &format!("{}, M (SD)", s.degisken));
+            let (i, _) = satir_bul(&t, &format!("{}{}", s.degisken, sayi_eki(b)));
             let sonraki = t.satirlar.get(i + 1).map(|x| metin(&x.hucreler[0]));
             let var = gostergeli.contains(&s.degisken.as_str());
             assert_eq!(sonraki.as_deref() == Some(etiket), var, "{}", s.degisken);
@@ -531,7 +542,7 @@ fn en_bicimi() {
     assert!(beklenen(En).contains(',') && beklenen(En).contains('.'));
     for b in BICIMLER {
         let t = apa_tablosu(&r, b);
-        let (_, h) = satir_bul(&t, "Gelir, M (SD)");
+        let (_, h) = satir_bul(&t, &format!("Gelir{}", sayi_eki(b)));
         assert!(metin(&h[1]).starts_with(&format!("{} (", beklenen(b))));
     }
     assert!(beklenen(TrVirgul).starts_with("18.") || beklenen(TrVirgul).starts_with("19."));
@@ -548,7 +559,7 @@ fn en_bicimi() {
         .iter()
         .find(|s| s.tur == SatirTuru::Sayisal)
         .unwrap();
-    let (_, h) = satir_bul(&tn, &format!("{}, M (SD)", s.degisken));
+    let (_, h) = satir_bul(&tn, &format!("{}, Ort. (SS)", s.degisken));
     assert_eq!(metin(&h[SMD]), sayi(s.smd, 3, TrNokta));
     assert!(metin(&h[1]).contains('.'));
     assert!(metin(&tn.not).starts_with("Not. "));
@@ -672,7 +683,7 @@ fn tanimsiz_degerler_tire() {
     let r = sabit_girdisi();
     for b in BICIMLER {
         let t = apa_tablosu(&r, b);
-        let (_, h) = satir_bul(&t, "Sabit, M (SD)");
+        let (_, h) = satir_bul(&t, &format!("Sabit{}", sayi_eki(b)));
         assert_eq!(
             metin(&h[1]),
             format!("{} ({})", sayi(Some(5.0), 2, b), sayi(Some(0.0), 2, b))
@@ -712,7 +723,7 @@ fn tanimsiz_degerler_tire() {
             // seçenek değişkeninin satırında Test, Karar, p.
             for s in &t.satirlar {
                 let ad = metin(&s.hucreler[0]);
-                let dolu: &[usize] = if ad.ends_with(", M (SD)") {
+                let dolu: &[usize] = if ad.ends_with(sayi_eki(b)) {
                     &[1, 2, 3, 4, 5, 6]
                 } else if s.girinti {
                     &[1, 2, 6]
@@ -939,14 +950,16 @@ fn karar_ham_p_ile_karsilastirilir() {
         .unwrap()
         .degisken
         .clone();
-    for (ad, etiket) in [
-        (sayisal.clone(), format!("{sayisal}, M (SD)")),
-        (kategorik.clone(), kategorik.clone()),
-    ] {
+    for (ad, sayi_mi) in [(sayisal.clone(), true), (kategorik.clone(), false)] {
         for (p, anlamli, p_metni) in [(0.0504, false, ".050"), (0.0496, true, ".0496")] {
             let r2 = p_ile(&r, &ad, Some(p));
             for b in BICIMLER {
                 let t = apa_tablosu(&r2, b);
+                let etiket = if sayi_mi {
+                    format!("{ad}{}", sayi_eki(b))
+                } else {
+                    ad.clone()
+                };
                 let (_, h) = satir_bul(&t, &etiket);
                 let (evet, hayir) = karar_metinleri(b);
                 assert_eq!(
@@ -1045,7 +1058,7 @@ fn karar_p_tanimsiz_tire() {
     let r = sabit_girdisi();
     for b in BICIMLER {
         let t = apa_tablosu(&r, b);
-        let (_, h) = satir_bul(&t, "Sabit, M (SD)");
+        let (_, h) = satir_bul(&t, &format!("Sabit{}", sayi_eki(b)));
         assert_eq!(metin(&h[TEST]), "—");
         assert_eq!(metin(&h[KARAR]), "—");
         assert_eq!(metin(&h[P]), "—");
@@ -1140,14 +1153,14 @@ fn kapali_bilgi_dosya_sirasinda_ve_dipnotlu() {
             ana_satirlar(&t),
             [
                 "Il[a]",
-                "Boy[b], M (SD)",
-                "Yas, M (SD)",
+                format!("Boy[b]{}", sayi_eki(b)).as_str(),
+                format!("Yas{}", sayi_eki(b)).as_str(),
                 "Bolge[b]",
                 "Cinsiyet"
             ]
         );
         // Kapalı sayının eksik satırı ve kapalı seçeneğin seçenekleri yerlerinde.
-        let (i, h) = satir_bul(&t, "Boyb, M (SD)");
+        let (i, h) = satir_bul(&t, &format!("Boyb{}", sayi_eki(b)));
         assert!(t.satirlar[i + 1].girinti);
         assert!(metin(&t.satirlar[i + 1].hucreler[0]).ends_with(", n (%)"));
         let boy = r
@@ -1182,14 +1195,15 @@ fn kapali_bilgi_dosya_sirasinda_ve_dipnotlu() {
         assert!(t.dipnotlar[1][0].ust_simge && t.dipnotlar[1][0].metin == "b");
         assert_eq!(metin(&t.dipnotlar[1]), format!("b {kapali_dipnotu}"));
 
-        // Not: p/SMD cümlesinin hemen ardından Karar cümlesi.
+        // Not: test cümlelerinin ardından birleşik Not cümlesi.
         let not = metin(&t.not);
-        let (psmd, karar) = if b == En {
-            ("balance should be judged by SMD.", isaretsiz(NOT_KARAR_EN))
+        let (testler, p_cumlesi) = if b == En {
+            ("chi-square test.", isaretsiz(NOT_P_EN))
         } else {
-            ("denge için SMD'ye bakılmalıdır.", isaretsiz(NOT_KARAR_TR))
+            ("karşılaştırılmıştır.", isaretsiz(NOT_P_TR))
         };
-        assert!(not.contains(&format!("{psmd} {karar}")), "{not}");
+        let i = not.find(&format!(" {p_cumlesi}")).expect(&not);
+        assert!(not.find(testler).unwrap() < i, "{not}");
         assert!(italik_var(&t.not, "α"));
     }
     // Dengelenen satırların kendi aralarındaki sırası raporla aynı.
@@ -1241,8 +1255,8 @@ fn tabaka_yokken_kapali_dipnot_a() {
             ana_satirlar(&t),
             [
                 "Il",
-                "Boy[a], M (SD)",
-                "Yas, M (SD)",
+                format!("Boy[a]{}", sayi_eki(b)).as_str(),
+                format!("Yas{}", sayi_eki(b)).as_str(),
                 "Bolge[a]",
                 "Cinsiyet"
             ]
@@ -1256,16 +1270,16 @@ fn tabaka_yokken_kapali_dipnot_a() {
 }
 
 /// Dipnot harfleri tablodaki ilk geçiş sırasıyla verilir (spec §7.4, proje sahibi 18 Aralık 2026):
-/// "a" eşit dağıtıma bağlı değildir. Kapalı bilgi eşit dağıtılandan önce geliyorsa "a" kapalınındır;
-/// tersi sırada "a" eşit dağıtılanındır.
+/// "a" orantılı dağıtıma bağlı değildir. Kapalı bilgi orantılı dağıtılandan önce geliyorsa "a"
+/// kapalınındır; tersi sırada "a" orantılı dağıtılanındır.
 #[test]
 fn dipnot_harfleri_tablodaki_ilk_gecis_sirasiyla() {
-    // Kapalı bilgi (Boy) eşit dağıtılandan (Cinsiyet) önce.
+    // Kapalı bilgi (Boy) orantılı dağıtılandan (Cinsiyet) önce.
     let kapali_once = kapali_senaryo(KapaliSecenek {
         tabaka_cinsiyet: true,
         ..Default::default()
     });
-    // Eşit dağıtılan (Il) kapalı bilgiden (Boy) önce.
+    // Orantılı dağıtılan (Il) kapalı bilgiden (Boy) önce.
     let tabaka_once = kapali_senaryo(KapaliSecenek {
         tabaka: true,
         ..Default::default()
@@ -1287,8 +1301,8 @@ fn dipnot_harfleri_tablodaki_ilk_gecis_sirasiyla() {
             ana_satirlar(&t),
             [
                 "Il",
-                "Boy[a], M (SD)",
-                "Yas, M (SD)",
+                format!("Boy[a]{}", sayi_eki(b)).as_str(),
+                format!("Yas{}", sayi_eki(b)).as_str(),
                 "Bolge[a]",
                 "Cinsiyet[b]"
             ]
@@ -1302,8 +1316,8 @@ fn dipnot_harfleri_tablodaki_ilk_gecis_sirasiyla() {
             ana_satirlar(&t),
             [
                 "Il[a]",
-                "Boy[b], M (SD)",
-                "Yas, M (SD)",
+                format!("Boy[b]{}", sayi_eki(b)).as_str(),
+                format!("Yas{}", sayi_eki(b)).as_str(),
                 "Bolge[b]",
                 "Cinsiyet"
             ]
@@ -1360,7 +1374,7 @@ fn eksik_varsa_not_cumlesi_var_yoksa_yok() {
         ..Default::default()
     });
     let not = metin(&apa_tablosu(&r, TrVirgul).not);
-    let k = not.find(&isaretsiz(NOT_KARAR_TR)).unwrap();
+    let k = not.find(&isaretsiz(NOT_P_TR)).unwrap();
     assert!(not.find(NOT_EKSIK_TR).unwrap() > k, "{not}");
 }
 
@@ -1390,8 +1404,8 @@ fn kimlik_sutunu_tabloya_girmez() {
             ana_satirlar(&t),
             [
                 "Il",
-                "Boy[a], M (SD)",
-                "Yas, M (SD)",
+                format!("Boy[a]{}", sayi_eki(b)).as_str(),
+                format!("Yas{}", sayi_eki(b)).as_str(),
                 "Bolge[a]",
                 "Cinsiyet"
             ]

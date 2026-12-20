@@ -94,7 +94,7 @@ fn kural_ihlali(c: AllocationConfig, beklenen: &str) {
 fn esit_dagit_sayi_turunde_reddedilir() {
     let mut c = yapilandirma();
     c.columns[1].esit_dagit = true;
-    kural_ihlali(c, "Yaş: eşit dağıtılan bilgi seçenekli olmalı");
+    kural_ihlali(c, "Yaş: orantılı dağıtılan bilgi seçenekli olmalı");
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn esit_dagit_kapali_bilgide_reddedilir() {
     let mut c = yapilandirma();
     c.columns[3].tur = Secenek;
     c.columns[3].esit_dagit = true;
-    kural_ihlali(c, "Öğrenim düzeyi: eşit dağıtılan bilgi dengelenmeli");
+    kural_ihlali(c, "Öğrenim düzeyi: orantılı dağıtılan bilgi dengelenmeli");
 }
 
 #[test]
@@ -125,7 +125,7 @@ fn kimlik_esit_dagitilamaz() {
     let mut c = yapilandirma();
     c.columns[0].tur = Secenek;
     c.columns[0].esit_dagit = true;
-    kural_ihlali(c, "Kimlik: kişileri tanıtan sütun eşit dağıtılamaz");
+    kural_ihlali(c, "Kimlik: kişileri tanıtan sütun orantılı dağıtılamaz");
 }
 
 #[test]

@@ -284,7 +284,7 @@ fn eslestirme_kullanilamaz_sablon_dosyadan_yeniden_onerilir() {
     );
 }
 
-/// Şablonda `secenek`/`sayi` + açık (eşit dağıt dahil), dosya `kullanilamaz` öneriyor
+/// Şablonda `secenek`/`sayi` + açık (orantılı dağıt dahil), dosya `kullanilamaz` öneriyor
 /// (sütun boş ya da sabit): sütun kullanılamaz ve kapalı olur, gözden geçirilir.
 #[test]
 fn eslestirme_sablon_secenek_dosya_kullanilamaz() {

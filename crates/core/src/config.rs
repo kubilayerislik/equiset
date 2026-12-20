@@ -55,7 +55,7 @@ pub struct ColumnSpec {
     pub tur: Tur,
     /// Atamada dengelenir (kodlanır).
     pub dengelensin: bool,
-    /// Seçenekleri gruplara eşit dağıtılır (tabaka); `tur = secenek` ve `dengelensin` ister.
+    /// Seçenekleri gruplara orantılı dağıtılır (tabaka); `tur = secenek` ve `dengelensin` ister.
     pub esit_dagit: bool,
     pub merges: Vec<LevelMerge>,
     /// Sayı metinlerinin ondalık ayırıcısı; yoksa `otomatik` okunur.
@@ -139,7 +139,7 @@ impl ColumnSpec {
 }
 
 impl AllocationConfig {
-    /// Sütunun kodlama rolü: kimlik → `Id`; kapalı → `Unused`; eşit dağıtılan → `Stratum`;
+    /// Sütunun kodlama rolü: kimlik → `Id`; kapalı → `Unused`; orantılı dağıtılan → `Stratum`;
     /// sayı → `Numeric`; seçenek → `Categorical`.
     pub fn kodlama_rolu(&self, c: &ColumnSpec) -> Role {
         c.rol(self.kimlik_sutunu)
@@ -162,7 +162,7 @@ impl AllocationConfig {
             }
             if c.esit_dagit {
                 return gecersiz(format!(
-                    "{}: kişileri tanıtan sütun eşit dağıtılamaz",
+                    "{}: kişileri tanıtan sütun orantılı dağıtılamaz",
                     c.header
                 ));
             }
@@ -170,12 +170,15 @@ impl AllocationConfig {
         for c in &self.columns {
             if c.esit_dagit && c.tur != Tur::Secenek {
                 return gecersiz(format!(
-                    "{}: eşit dağıtılan bilgi seçenekli olmalı",
+                    "{}: orantılı dağıtılan bilgi seçenekli olmalı",
                     c.header
                 ));
             }
             if c.esit_dagit && !c.dengelensin {
-                return gecersiz(format!("{}: eşit dağıtılan bilgi dengelenmeli", c.header));
+                return gecersiz(format!(
+                    "{}: orantılı dağıtılan bilgi dengelenmeli",
+                    c.header
+                ));
             }
             if c.tur == Tur::Kullanilamaz && c.dengelensin {
                 return gecersiz(format!("{}: kullanılamaz bilgi dengelenemez", c.header));

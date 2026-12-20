@@ -6,8 +6,8 @@
 use super::bicim::{ApaBicimi, alfa_metni, p_degeri, p_degeri_alfa, sayi, yuzde};
 use super::metinler::{
     DIPNOT_KAPALI_EN, DIPNOT_KAPALI_TR, KARAR_ANLAMLI_EN, KARAR_ANLAMLI_TR, KARAR_ANLAMSIZ_EN,
-    KARAR_ANLAMSIZ_TR, KARAR_BASLIK_EN, KARAR_BASLIK_TR, NOT_EKSIK_EN, NOT_EKSIK_TR, NOT_KARAR_EN,
-    NOT_KARAR_TR,
+    KARAR_ANLAMSIZ_TR, KARAR_BASLIK_EN, KARAR_BASLIK_TR, NOT_EKSIK_EN, NOT_EKSIK_TR, NOT_P_EN,
+    NOT_P_TR, SAYI_SATIRI_EN, SAYI_SATIRI_TR,
 };
 use super::{ApaSatiri, ApaTablosu, GrafikDegeri, Hucre, Parca};
 use crate::balance::{Ozet, RaporSatiri, SatirTuru, TestSonucu, TestTuru};
@@ -337,7 +337,7 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
                     satirlar.push(ApaSatiri {
                         girinti: false,
                         hucreler: [
-                            ad.isaretli(", *M* (*SD*)").bitir(),
+                            ad.isaretli(dil.sec(SAYI_SATIRI_TR, SAYI_SATIRI_EN)).bitir(),
                             ozet_hucresi(&s.deney, b),
                             ozet_hucresi(&s.kontrol, b),
                             test_hucresi(t, 0, b, &dil),
@@ -459,19 +459,15 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
             ))
         };
     }
-    not = not.isaretli(dil.sec(
-        " Gruplar yeniden rastgeleleme ile oluşturulduğundan *p* değerleri betimleyicidir; denge için SMD'ye bakılmalıdır.",
-        " Because groups were formed by rerandomization, *p* values are descriptive; balance should be judged by SMD.",
-    ));
-    // Karar açıklaması (yer tutucu, §7.5) ve eksik cümlesi (yer tutucu, §7.3).
-    not = not.duz(" ").isaretli(dil.sec(NOT_KARAR_TR, NOT_KARAR_EN));
+    // Birleşik Not cümlesi (§7.5, §10/4) ve eksik cümlesi (§7.3).
+    not = not.duz(" ").isaretli(dil.sec(NOT_P_TR, NOT_P_EN));
     if eksik_var {
         not = not.duz(" ").duz(dil.sec(NOT_EKSIK_TR, NOT_EKSIK_EN));
     }
     if tabaka_cokmus {
         not = not.duz(dil.sec(
-            " Birebir eşit dağıtım yapılamadı.",
-            " Exact equal allocation was not possible.",
+            " Orantılı dağıtım yapılamadı.",
+            " Stratified allocation was not possible.",
         ));
     }
     let k = atanmayan_sayisi(r);

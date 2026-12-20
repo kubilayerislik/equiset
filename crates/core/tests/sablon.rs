@@ -157,15 +157,15 @@ fn v2_dogrulama_kurallari() {
         s.kimlik_sutunu = Some("Okul no".into())
     });
     reddedilir("kimlik dengelenemez", &|s| s.sutunlar[0].dengelensin = true);
-    reddedilir("kimlik eşit dağıtılamaz", &|s| {
+    reddedilir("kimlik orantılı dağıtılamaz", &|s| {
         s.sutunlar[0].tur = Some(Tur::Secenek);
         s.sutunlar[0].dengelensin = true;
         s.sutunlar[0].esit_dagit = true;
     });
-    reddedilir("eşit dağıt seçenek ister", &|s| {
+    reddedilir("orantılı dağıt seçenek ister", &|s| {
         s.sutunlar[1].esit_dagit = true
     });
-    reddedilir("eşit dağıt dengelensin ister", &|s| {
+    reddedilir("orantılı dağıt dengelensin ister", &|s| {
         s.sutunlar[2].dengelensin = false
     });
     reddedilir("kullanılamaz dengelenemez", &|s| {

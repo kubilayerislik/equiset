@@ -6,7 +6,7 @@ use equiset_core::{ColumnSpec, Role, Tur};
 
 /// Rolün v0.3.1 karşılığı: `Id` ve `Unused` → kullanılamaz + kapalı (kimlik ayrıca
 /// `kimlik_sutunu`'na yazılır, bkz. `kimlik`); `Numeric` → sayı + açık; `Categorical` → seçenek
-/// + açık; `Stratum` → seçenek + açık + eşit dağıt.
+/// + açık; `Stratum` → seçenek + açık + orantılı dağıt.
 pub fn sutun(index: u32, header: impl Into<String>, rol: Role) -> ColumnSpec {
     let (tur, dengelensin, esit_dagit) = match rol {
         Role::Id | Role::Unused => (Tur::Kullanilamaz, false, false),

@@ -1,5 +1,6 @@
-//! APA tablosunun pilot sonrası kesinleşecek metinleri (tasarım §10). Hepsi yer tutucudur;
-//! kesin metin geldiğinde yalnızca burası değişir. '*' ile çevrili bölümler italik yazılır.
+//! APA tablosunun pilot sonrası kesinleşen metinleri (tasarım §10). Kesin metinler
+//! `docs/superpowers/specs/2026-12-20-v031-metin-tablosu.md`'nin "Kararlar" bölümündedir (proje
+//! sahibi, 20 Aralık 2026). '*' ile çevrili bölümler italik yazılır.
 
 /// Karar sütununun başlığı; ardından " (*α* = .05)" gelir (§10/1).
 pub const KARAR_BASLIK_TR: &str = "Karar";
@@ -15,6 +16,11 @@ pub const KARAR_ANLAMLI_EN: &str = "Significant";
 /// Ham *p* ≥ α, İngilizce.
 pub const KARAR_ANLAMSIZ_EN: &str = "Not significant";
 
+/// Sayı satırının adının eki (§10/2): Türkçe tabloda "Ort. (SS)".
+pub const SAYI_SATIRI_TR: &str = ", Ort. (SS)";
+/// Sayı satırının adının eki, İngilizce tabloda "*M* (*SD*)".
+pub const SAYI_SATIRI_EN: &str = ", *M* (*SD*)";
+
 /// Tabloda herhangi bir bilgide eksik varsa Not'a eklenen cümle (§7.3, §10/5).
 pub const NOT_EKSIK_TR: &str = "Özetler, ilgili bilgisi olan katılımcılarla hesaplanmıştır.";
 /// Eksik cümlesi, İngilizce.
@@ -25,10 +31,8 @@ pub const DIPNOT_KAPALI_TR: &str = "Bu değişkenler dengelemede kullanılmamı�
 /// Kapalı bilgilerin dipnotu, İngilizce.
 pub const DIPNOT_KAPALI_EN: &str = "These variables were not used for balancing.";
 
-/// Karar sütununun açıklaması; Not'ta bugünkü *p*/SMD cümlesinin hemen ardından gelir (§7.5).
-/// Geçici cümle, pilot sonrası kesinleşecek (§10/4: *p*/SMD ve CONSORT cümleleriyle tek cümlede
-/// birleşecek). İçerik şartı: dengelenen bilgilerde *p* tasarım gereği yüksektir; dengelemede
-/// kullanılmayan bilgilerde gerçek bir fark olmasa da yaklaşık α oranında "anlamlı" sonuç beklenir.
-pub const NOT_KARAR_TR: &str = "Karar sütunu *p* değerini *α* ile karşılaştırır; dengelenen değişkenlerde *p* değerleri tasarım gereği yüksektir, dengelemede kullanılmayan değişkenlerde ise gruplar arasında gerçek bir fark olmasa da testlerin yaklaşık *α* oranında anlamlı çıkması beklenir.";
-/// Karar açıklaması, İngilizce; pilot sonrası kesinleşecek.
-pub const NOT_KARAR_EN: &str = "The Decision column compares *p* with *α*; for balanced variables, *p* values are high by design, whereas for variables not used for balancing, about *α* of the tests are expected to be significant even when there is no true difference between the groups.";
+/// Birleşik Not cümlesi (§7.5, §10/4): *p* değerlerinin betimleyici olduğu, dengeyi SMD'nin
+/// gösterdiği ve Karar sütununun nasıl okunacağı. Not'ta test cümlelerinden sonra gelir.
+pub const NOT_P_TR: &str = "Gruplar yeniden rastgeleleme ile oluşturulduğu için *p* değerleri betimleyicidir; dengeyi SMD gösterir. Dengelenen değişkenlerde *p* değerleri yükselme eğilimindedir; dengelemede kullanılmayan değişkenlerde ise gerçek bir fark olmasa da testlerin yaklaşık *α* oranında anlamlı çıkması beklenir.";
+/// Birleşik Not cümlesi, İngilizce.
+pub const NOT_P_EN: &str = "Because groups were formed by rerandomization, *p* values are descriptive; balance is shown by the SMD. For balanced variables, *p* values tend to be high; for variables not used for balancing, about *α* of the tests are expected to be significant even when there is no true difference.";

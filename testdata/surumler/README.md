@@ -54,7 +54,7 @@ Eski sürümlerin ürettiği sonuç dosyaları; yeni sürümlerin bunları okuya
 Bu üç fikstür `bicim_surumu` 1'dir (sütunlarda `role` alanı). `parametreler_oku` sürüm 1'in `config`'ini
 `crates/core/src/io/eski.rs` içindeki tek çeviriden (`rol_cevir`, spec §5) geçirir: `id` →
 `kimlik_sutunu`; `numeric` → sayı + dengelensin; `categorical` → seçenek + dengelensin; `stratum` →
-seçenek + dengelensin + eşit dağıt; `unused` ve kimliğin türü → `kullanilamaz`, kapalı; `alfa` = 0,05.
+seçenek + dengelensin + orantılı dağıt; `unused` ve kimliğin türü → `kullanilamaz`, kapalı; `alfa` = 0,05.
 Birden fazla `id` reddedilir. `tests/parametreler.rs` (`v010_v020_v030_fikstur_okunur`,
 `fiksturler_donmus`) üçünü de sınar.
 

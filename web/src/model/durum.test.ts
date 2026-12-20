@@ -14,6 +14,7 @@ import {
   apaKutusuVar,
   kimlikBenzeriNedeni,
   kilitNedeni,
+  tekDegerBosIletisi,
   tekrarUyarisiMetni,
   yeniDosyaSorusu,
   type AlfaSonucu,
@@ -21,7 +22,12 @@ import {
   type Eylem,
 } from "./durum.ts";
 import { yapilandirmaKur } from "./yapilandirma.ts";
-import { COK_SECENEK_BILGISI, KIMLIK_BENZERI_NEDENI, YENI_DOSYA_SORUSU_ALFA } from "../metinler-v031.ts";
+import {
+  COK_SECENEK_BILGISI,
+  KIMLIK_BENZERI_NEDENI,
+  TEK_DEGER_BOS_ILETISI,
+  YENI_DOSYA_SORUSU_ALFA,
+} from "../metinler-v031.ts";
 import type { ColumnSchema } from "../tipler/cekirdek/ColumnSchema.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
@@ -302,6 +308,37 @@ test("bos_ve_sabit_sutun_kilitli", () => {
   assert.deepEqual(sutunAyari(d, 4), ["secenek", true, false]);
   d = indirge(d, { tur: "bilgiKapa", index: 4 });
   assert.deepEqual(sutunAyari(d, 4), ["secenek", false, false]);
+});
+
+// Görev 31a: tek değerli ve boş hücreli sütunun satırının altında ileti; sütun adı ve değer dosyadan.
+test("tek değer + boş hücreli sütunda ileti; iki değer + boş ve boşsuz tek değerde yok", () => {
+  const s = sema(
+    [
+      sutun(0, "Kimlik", { kimlik_adayi: true }),
+      sutun(1, "Burs", { distinct: 1, missing: 5, levels: [["Evet", 20]] }),
+      sutun(2, "Kulüp", { distinct: 2, missing: 5, levels: [["A", 12], ["B", 8]] }),
+      sutun(3, "Şube", { tur: "kullanilamaz", distinct: 1, levels: [["A", 25]] }),
+      sutun(4, "Boş", { tur: "kullanilamaz", distinct: 0, missing: 25 }),
+    ],
+    25,
+  );
+  let d = oku(s);
+  const ileti = (index: number) => tekDegerBosIletisi(d, d.bilgiler[index]);
+  assert.equal(
+    ileti(1),
+    "“Burs” sütununda tek bir değer (“Evet”) ve boş hücreler var. Boş hücreler eksik sayılır. Boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın.",
+  );
+  assert.equal(ileti(1), TEK_DEGER_BOS_ILETISI("Burs", "Evet"));
+  assert.equal(ileti(2), null);
+  assert.equal(ileti(3), null);
+  assert.equal(ileti(4), null);
+  // Boşsuz tek değer: Görev 17'nin "herkeste aynı" kilidi sürer; tek değer + boş kilitli değil.
+  assert.equal(kilitNedeni(d, 3), "sabit");
+  assert.equal(kilitNedeni(d, 1), null);
+  // İleti sütunun açık ya da kapalı olmasına bağlı değildir.
+  d = indirge(d, { tur: "bilgiAc", index: 1 });
+  assert.equal(d.bilgiler[1].acik, true);
+  assert.equal(ileti(1), TEK_DEGER_BOS_ILETISI("Burs", "Evet"));
 });
 
 test("şablonda kapalı seçenek olan tek dolu + boş sütun kapalı seçenek kalır", () => {

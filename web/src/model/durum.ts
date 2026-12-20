@@ -16,7 +16,12 @@ import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { Tur } from "../tipler/cekirdek/Tur.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
-import { COK_SECENEK_BILGISI, KIMLIK_BENZERI_NEDENI, YENI_DOSYA_SORUSU_ALFA } from "../metinler-v031.ts";
+import {
+  COK_SECENEK_BILGISI,
+  KIMLIK_BENZERI_NEDENI,
+  TEK_DEGER_BOS_ILETISI,
+  YENI_DOSYA_SORUSU_ALFA,
+} from "../metinler-v031.ts";
 import { tohumDenetle } from "./tohum.ts";
 import { sabitSutunlar } from "./sonuc.ts";
 import { birlestirmeler, kalanIstegi, sablondanUygula, sutunTuru } from "./yapilandirma.ts";
@@ -375,6 +380,18 @@ export function kimlikBenzeriNedeni(d: Durum, b: BilgiAyari): string | null {
   if (!apaKutusuVar(d, b) || b.apaGoster) return null;
   const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
   return c?.kimlik_benzeri ? KIMLIK_BENZERI_NEDENI : null;
+}
+
+/**
+ * Tek değerli ve boş hücreli sütunun satırının altındaki ileti (Görev 31a); yoksa `null`. Koşul
+ * şemadan gelir: `distinct === 1 && missing > 0` (Görev 17'nin "herkeste aynı sayılmaz" durumu;
+ * `sabitSutunlar`ın tümleyeni). Değer, çekirdeğin `levels` listesindeki tek düzeydir.
+ */
+export function tekDegerBosIletisi(d: Durum, b: BilgiAyari): string | null {
+  const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
+  if (!c || c.distinct !== 1 || c.missing === 0) return null;
+  const deger = c.levels[0]?.[0];
+  return deger === undefined ? null : TEK_DEGER_BOS_ILETISI(c.header, deger);
 }
 
 /** Açık sütunun birleştirmelerden sonra kalan seçenek sayısı (her birleştirme tek seçenek olur). */

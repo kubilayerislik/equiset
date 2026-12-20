@@ -90,3 +90,16 @@ export function sabitSutunluDosya() {
   for (let i = 0; i < 24; i++) satirlar.push([kimlik(i), 18 + ((i * 7) % 40), 'A']);
   return xlsxDosyasi('sabit-sutunlu.xlsx', satirlar);
 }
+
+/**
+ * Görev 31a: `Burs` tek değer (“Evet”) ve boş hücreler; `Kulüp` iki değer ve boş hücreler; `Şube`
+ * herkeste aynı, boşsuz.
+ */
+export function tekDegerBosDosyasi() {
+  const satirlar: Hucre[][] = [['Kimlik', 'Yaş', 'Burs', 'Kulüp', 'Şube']];
+  for (let i = 0; i < 24; i++) {
+    const kulup: Hucre = i % 4 === 0 ? null : i % 2 === 0 ? 'Satranç' : 'Müzik';
+    satirlar.push([kimlik(i), 18 + ((i * 7) % 40), i % 3 === 0 ? null : 'Evet', kulup, 'A']);
+  }
+  return xlsxDosyasi('tek-deger-bos.xlsx', satirlar);
+}

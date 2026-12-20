@@ -113,6 +113,13 @@ export const YENI_DOSYA_SORUSU_ALFA = (alfa: Alfa): string =>
 export const KIMLIK_BENZERI_NEDENI =
   'Bu sütundaki her değer yalnızca bir kişide geçiyor; tabloda gösterilirse kişiler tanınabilir. Bu yüzden kapalı başladı.';
 
+/**
+ * Tek değerli ve boş hücreli sütunun satırının altındaki ileti (Görev 31a; proje sahibi, 20 Aralık
+ * 2026; yer tutucu). Sütun adı ve değer dosyadakilerdir.
+ */
+export const TEK_DEGER_BOS_ILETISI = (sutun: string, deger: string): string =>
+  `“${sutun}” sütununda tek bir değer (“${deger}”) ve boş hücreler var. Boş hücreler eksik sayılır. Boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın.`;
+
 /** Kapalı satırlardaki "APA tablosunda göster" kutusunun etiketi (§13). */
 export const APA_GOSTER_ETIKETI = 'APA tablosunda göster';
 

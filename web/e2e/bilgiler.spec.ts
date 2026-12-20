@@ -12,6 +12,7 @@ import {
   kimlikBenzeriSecenekDosyasi,
   kimlikDosyasi,
   sabitSutunluDosya,
+  tekDegerBosDosyasi,
 } from './fikstur/bilgiler.ts';
 import AxeBuilder from '@axe-core/playwright';
 import { COK_SECENEK_BILGISI, KIMLIK_BENZERI_NEDENI } from '../src/metinler-v031.ts';
@@ -469,6 +470,34 @@ test('tek dolu değer + boş hücreli sütunda "herkeste aynı" uyarısı yok; a
 
   await bilgilereGec(page, sabitSutunluDosya());
   await expect(satir(page, 'Şube').getByTestId('sutun-uyarisi')).toContainText('herkeste aynı değer var');
+});
+
+// Görev 31a: tek değer + boş hücreli sütunun altında ileti (sütun adı ve değer dosyadan); iki değer +
+// boşta ileti yok; boşsuz tek değerde Görev 17'nin "herkeste aynı" kilidi değişmez.
+test('tek değer + boş hücreli sütunda ileti; iki değer + boşta yok; boşsuz tek değer kilitli', async ({ page }) => {
+  await bilgilereGec(page, tekDegerBosDosyasi());
+  const burs = satir(page, 'Burs');
+  const ileti = burs.getByTestId('tek-deger-bos-iletisi');
+  await expect(ileti).toHaveText(
+    '“Burs” sütununda tek bir değer (“Evet”) ve boş hücreler var. Boş hücreler eksik sayılır. Boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın.',
+  );
+  await expect(ileti).toBeVisible();
+  await expect(burs).not.toContainText('herkeste aynı');
+  // Satır açılınca da ileti kalır.
+  await anahtar(page, 'Burs').click();
+  await expect(anahtar(page, 'Burs')).toHaveAttribute('aria-checked', 'true');
+  await expect(ileti).toHaveCount(1);
+
+  await expect(satir(page, 'Kulüp')).toBeVisible();
+  await expect(satir(page, 'Kulüp').getByTestId('tek-deger-bos-iletisi')).toHaveCount(0);
+  await expect(page.getByTestId('tek-deger-bos-iletisi')).toHaveCount(1);
+
+  const sube = anahtar(page, 'Şube');
+  await expect(sube).toHaveAttribute('aria-checked', 'false');
+  await expect(sube).toBeDisabled();
+  await expect(satir(page, 'Şube').getByTestId('sabit-aciklama')).toHaveText('Herkeste aynı değer var; dengelemeye katılamaz.');
+  await expect(satir(page, 'Şube').getByTestId('sutun-uyarisi')).toContainText('herkeste aynı değer var');
+  await expect(satir(page, 'Şube').getByTestId('tek-deger-bos-iletisi')).toHaveCount(0);
 });
 
 test('tarih ve 20\'den fazla seçenekli sütun: açılınca seçenek sayısı bilgisi görünür, kapatılınca kaybolur', async ({ page }) => {

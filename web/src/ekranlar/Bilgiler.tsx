@@ -17,6 +17,7 @@ import {
   kilitNedeni,
   kimlikBenzeriNedeni,
   ondalikDenetimi,
+  tekDegerBosIletisi,
   type BilgiAyari,
   type Durum,
   type Eylem,
@@ -218,6 +219,8 @@ function BilgiSatiri({
   // "APA tablosunda göster" yalnız kapalı satırda (§13); kimlik benzeri sütunda neden satırı.
   const apaKutusu = apaKutusuVar(durum, b);
   const apaNedeni = kimlikBenzeriNedeni(durum, b);
+  // Tek değer + boş hücreli sütun (Görev 31a): boşların eksik sayıldığını söyleyen ileti.
+  const tekDegerBos = tekDegerBosIletisi(durum, b);
   // "Diğer" önerisi varken aynı seçenekleri anan nadir düzey uyarısı yinelenmez; çok seçenek
   // bilgisi görünürken aynı sütunun çok düzeyli uyarısı da yinelenmez.
   // Sayı olmayan değer uyarısı sütunun şimdiki türüne göre sütun verisinden kurulur; şemadaki
@@ -249,6 +252,11 @@ function BilgiSatiri({
       />
     ),
     b.acik && kategorik && <DigerOnerisi key="diger" durum={durum} b={b} gonder={gonder} />,
+    tekDegerBos && (
+      <p key="tek-deger-bos" data-testid="tek-deger-bos-iletisi" className={`m-0 ${BILGI_KUTUSU}`}>
+        {tekDegerBos}
+      </p>
+    ),
     cokSecenek && (
       <p key="cok-secenek" data-testid="cok-secenek-bilgisi" className={`m-0 ${BILGI_KUTUSU}`}>
         {cokSecenek}

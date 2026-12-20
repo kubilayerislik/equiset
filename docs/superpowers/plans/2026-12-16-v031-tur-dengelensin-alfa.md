@@ -1546,6 +1546,17 @@ kapatılır.
     Bu koşullarla commit, CI, v031'e birleştirme, üç komutla canlı gösterim ve temizlik onaylıdır. Koşullar
     sağlanmazsa proje sahibine getirilir.
 
+- **Uygulayıcının iki yorumu üzerine kararlar** (proje sahibi, 20 Aralık 2026):
+  1. **`cd`'nin geçerli olduğu yer.** `cd` yalnızca kendi `&&` zincirinde geçerlidir. Ardından `|| exit` geliyorsa
+     komutun sonuna kadar geçerlidir. Bu yorum onaylandı, bir düzeltmeyle:
+     - `|| return`, yalnızca bir `function` gövdesinin içindeyse `|| exit` gibi sayılır.
+     - En üst düzeyde `return` çalışmayı durdurmaz; orada `cd`'den sonraki göreli hedef reddedilir.
+     - Test: en üst düzeyde `cd docs || return; echo x > a.md` reddedilir. Aynı komut bir `function` gövdesi
+       içindeyse kurala göre değerlendirilir.
+  2. **`&&`'den sonraki atama.** Atama zincir bitene kadar kesin, sonra bilinmezdir. Onaylandı; kabuğun gerçek
+     davranışıyla aynıdır.
+  - Bu düzeltme güvenlik gözden geçirmesine dahil edilir. Koşullu onay aynı koşullarla geçerlidir.
+
 ### Task 34: Kancanın kapsam dışı kalan yazma yolları (düşük öncelik; proje sahibi kararı, 20 Aralık 2026; v0.3.1 yayımını bekletmez)
 
 - **Kapsam:**

@@ -1,0 +1,312 @@
+//! Analiz R doğrulamasının senaryoları (Görev 9): örnek (`analiz_girdileri`) ve
+//! `dogrulama_analiz` testi aynı kodu kullanır. Tümü sentetiktir; atama ve sonuç değerleri sabit
+//! tohumlardan gelir.
+//!
+//! Senaryolar (girdi dosyaları `validation/girdiler/analiz_<ad>-*.csv`):
+//! - `tabakasiz`: `ornek-kucuk` (10/10, tabakasız), ayrılma yok, τ = 1,5 eklenmiş sayı sonucu;
+//! - `tabakali`: `tabakali-600` (30/30), tabakaya ve gruba göre değişen ayrılma, τ = 1;
+//! - `bos_tabaka`: aynı tasarım; ilk tabakanın Kontrol grubu tamamen ayrılmış (gözlenen
+//!   atamada tabaka düşer), öbür tabakalarda hafif ayrılma, τ = 1;
+//! - `kucuk`: `ornek-kucuk`, yalnızca 2 Deney ve 3 Kontrol kişisinin sonucu var. Her zaman uç
+//!   atamaların iki türü de (tanımsız ve gözlenen gibi bölünme) yüzlerce kez oluşur; aralık bütün
+//!   gerçek sayılardır; K1, K2 ve K5 açıktır.
+#![allow(dead_code)]
+
+#[path = "../senaryolar/mod.rs"]
+mod senaryolar;
+
+use std::io::Cursor;
+
+use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
+use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
+use equiset_core::analiz::{
+    Analiz, AnalizAlfa, AnalizIstegi, AnalizSonucu, BlokSonucu, SonucTuru, analiz_dosyasi_oku,
+};
+use equiset_core::{Allocator, sonuc_yaz};
+use rand_chacha::ChaCha20Rng;
+use rand_chacha::rand_core::SeedableRng;
+use rust_xlsxwriter::{Format, Formula, Workbook};
+
+/// Sonuç sütununun başlığı.
+pub const SUTUN: &str = "Son test";
+
+/// Bir analiz senaryosu: sonuç sütunu eklenmiş sonuç dosyası ve istek.
+pub struct AnalizSen {
+    pub ad: &'static str,
+    pub xlsx: Vec<u8>,
+    pub istek: AnalizIstegi,
+}
+
+/// Satırın grubu (Atama sayfasındaki Grup hücresinden).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum G {
+    Deney,
+    Kontrol,
+    Atanmadi,
+}
+
+fn ornek_kucuk() -> Vec<u8> {
+    senaryolar::testdata("surumler/v0.3.0-ornek-kucuk-sonuc.xlsx")
+}
+
+/// `tabakali-600`, R doğrulamasındaki "tabakali" senaryosunun rolleriyle ve 30/30 ile atanır.
+fn tabakali_60() -> Vec<u8> {
+    let b = senaryolar::testdata("tabakali-600.xlsx");
+    let roller = [
+        Id,
+        Numeric,
+        Numeric,
+        Numeric,
+        Categorical,
+        Categorical,
+        Stratum,
+        Unused,
+    ];
+    let c = senaryolar::yapilandirma(&b, "Sheet1", &roller, 30, 30, senaryolar::TOHUM);
+    let mut a = Allocator::new(&b, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    sonuc_yaz(&a.finish().unwrap()).unwrap()
+}
+
+/// Çalışma kitabının bütün sayfaları, sırasıyla; ızgara (0, 0)'dan başlar.
+fn kitap_oku(xlsx: &[u8]) -> Vec<(String, Vec<Vec<Data>>)> {
+    let mut kitap: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx)).unwrap();
+    let mut sayfalar = Vec::new();
+    for ad in kitap.sheet_names() {
+        let aralik = kitap.worksheet_range(&ad).unwrap();
+        let mut izgara: Vec<Vec<Data>> = Vec::new();
+        if let Some((r0, c0)) = aralik.start() {
+            for (r, c, d) in aralik.used_cells() {
+                let (r, c) = (r0 as usize + r, c0 as usize + c);
+                if izgara.len() <= r {
+                    izgara.resize(r + 1, Vec::new());
+                }
+                if izgara[r].len() <= c {
+                    izgara[r].resize(c + 1, Data::Empty);
+                }
+                izgara[r][c] = d.clone();
+            }
+        }
+        sayfalar.push((ad, izgara));
+    }
+    sayfalar
+}
+
+/// Sayfaları değerleriyle yazar (biçimler kopyalanmaz; tarih hücresi tarih biçimli sayıdır).
+fn kitap_yaz(sayfalar: &[(String, Vec<Vec<Data>>)]) -> Vec<u8> {
+    let mut wb = Workbook::new();
+    let tarih = Format::new().set_num_format("yyyy-mm-dd");
+    for (ad, izgara) in sayfalar {
+        let ws = wb.add_worksheet();
+        ws.set_name(ad).unwrap();
+        for (r, satir) in izgara.iter().enumerate() {
+            for (c, d) in satir.iter().enumerate() {
+                let (r, c) = (r as u32, c as u16);
+                match d {
+                    Data::Empty => {}
+                    Data::Error(e) => {
+                        ws.write_formula(r, c, Formula::new("=NA()").set_result(e.to_string()))
+                            .unwrap();
+                    }
+                    Data::String(s) => {
+                        ws.write_string(r, c, s).unwrap();
+                    }
+                    Data::Float(f) => {
+                        ws.write_number(r, c, *f).unwrap();
+                    }
+                    Data::Int(i) => {
+                        ws.write_number(r, c, *i as f64).unwrap();
+                    }
+                    Data::Bool(b) => {
+                        ws.write_boolean(r, c, *b).unwrap();
+                    }
+                    Data::DateTime(t) => {
+                        ws.write_number_with_format(r, c, t.as_f64(), &tarih)
+                            .unwrap();
+                    }
+                    Data::DateTimeIso(s) | Data::DurationIso(s) => {
+                        ws.write_string(r, c, s).unwrap();
+                    }
+                }
+            }
+        }
+    }
+    wb.save_to_buffer().unwrap()
+}
+
+/// Atama sayfasının en sağına `SUTUN` başlıklı sonuç sütunu ekler. `deger(i, g, tabaka)`: dosyadaki
+/// i. kişi satırının (0 tabanlı) değeri; `tabaka` satırın Tabaka hücresinin metnidir; `None` boş
+/// hücredir.
+fn sonuc_ekle(xlsx: &[u8], mut deger: impl FnMut(usize, G, &str) -> Option<f64>) -> Vec<u8> {
+    let p = analiz_dosyasi_oku(xlsx).unwrap().parametreler;
+    let (deney, kontrol) = p.config.group_labels.clone();
+    let grup_basligi = p.atama_sutunlari.grup.clone();
+    let tabaka_basligi = p.atama_sutunlari.tabaka.clone();
+    let mut sayfalar = kitap_oku(xlsx);
+    let izgara = &mut sayfalar
+        .iter_mut()
+        .find(|(ad, _)| ad == "Atama")
+        .expect("Atama yok")
+        .1;
+    let genislik = izgara.iter().map(Vec::len).max().unwrap();
+    for satir in izgara.iter_mut() {
+        satir.resize(genislik, Data::Empty);
+    }
+    let j = izgara[0]
+        .iter()
+        .position(|h| *h == Data::String(grup_basligi.clone()))
+        .expect("Grup sütunu yok");
+    let jt = izgara[0]
+        .iter()
+        .position(|h| *h == Data::String(tabaka_basligi.clone()))
+        .expect("Tabaka sütunu yok");
+    izgara[0].push(Data::String(SUTUN.into()));
+    for (i, satir) in izgara[1..].iter_mut().enumerate() {
+        let g = match &satir[j] {
+            Data::String(s) if *s == deney => G::Deney,
+            Data::String(s) if *s == kontrol => G::Kontrol,
+            _ => G::Atanmadi,
+        };
+        let tabaka = match &satir[jt] {
+            Data::String(s) => s.clone(),
+            _ => String::new(),
+        };
+        satir.push(deger(i, g, &tabaka).map_or(Data::Empty, Data::Float));
+    }
+    kitap_yaz(&sayfalar)
+}
+
+/// Sentetik gürültü: 12 tekdüze değerin toplamı − 6 (yaklaşık standart normal).
+fn gurultu(r: &mut ChaCha20Rng) -> f64 {
+    (0..12).map(|_| senaryolar::tekduze(r)).sum::<f64>() - 6.0
+}
+
+fn istek() -> AnalizIstegi {
+    AnalizIstegi {
+        sutun: SUTUN.into(),
+        tur: SonucTuru::Sayi,
+        alfa: AnalizAlfa::Bes,
+    }
+}
+
+/// Tabakasız, ayrılmasız: 50 + 2·gürültü + 1,5·W.
+fn tabakasiz() -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(9_001);
+    sonuc_ekle(&ornek_kucuk(), |_, g, _| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        match g {
+            G::Deney => Some(e + 1.5),
+            G::Kontrol => Some(e),
+            G::Atanmadi => None,
+        }
+    })
+}
+
+/// Tabakalı, tabakaya ve gruba göre değişen ayrılma: tabakalar ilk görülme sırasıyla numaralanır;
+/// k. tabakada Deney kişisinin sonucu (0,05 + 0,04·k), Kontrol kişisininki (0,10 + 0,02·k)
+/// olasılıkla boştur (k 0'dan). Sonuç: 50 + 2·gürültü + k + W.
+fn tabakali() -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(9_002);
+    let mut tabakalar: Vec<String> = Vec::new();
+    sonuc_ekle(&tabakali_60(), |_, g, tabaka| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        let u = senaryolar::tekduze(&mut r);
+        if g == G::Atanmadi {
+            return None;
+        }
+        let k = match tabakalar.iter().position(|t| t == tabaka) {
+            Some(k) => k,
+            None => {
+                tabakalar.push(tabaka.to_string());
+                tabakalar.len() - 1
+            }
+        } as f64;
+        let (eksik, etki) = match g {
+            G::Deney => (0.05 + 0.04 * k, 1.0),
+            _ => (0.10 + 0.02 * k, 0.0),
+        };
+        (u >= eksik).then_some(e + k + etki)
+    })
+}
+
+/// Boş tabakalı: ilk görülen tabakanın Kontrol grubunun hepsi ayrılmış, Deney grubundan yalnızca
+/// ilk iki kişinin sonucu var. Gözlenen atamada tabaka düşer; referans atamalarında iki kişi aynı
+/// gruba düştükçe düşer, ayrı gruplara düştükçe kalır (kısmi düşme). Öbür kişilerin sonucu
+/// 0,1 olasılıkla boş. Sonuç: 50 + 2·gürültü + W.
+fn bos_tabaka() -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(9_003);
+    let mut ilk: Option<String> = None;
+    let mut ilk_deney = 0u32;
+    sonuc_ekle(&tabakali_60(), |_, g, tabaka| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        let u = senaryolar::tekduze(&mut r);
+        if g == G::Atanmadi {
+            return None;
+        }
+        let ilk = ilk.get_or_insert_with(|| tabaka.to_string());
+        if tabaka == ilk {
+            if g == G::Kontrol {
+                return None;
+            }
+            ilk_deney += 1;
+            return (ilk_deney <= 2).then_some(e + 1.0);
+        }
+        let etki = if g == G::Deney { 1.0 } else { 0.0 };
+        (u >= 0.1).then_some(e + etki)
+    })
+}
+
+/// Küçük: yalnızca ilk 2 Deney ve ilk 3 Kontrol kişisinin sonucu var (kişi başına farklı,
+/// tam sayı olmayan değerler).
+fn kucuk() -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(9_004);
+    let (mut d, mut k) = (0u32, 0u32);
+    sonuc_ekle(&ornek_kucuk(), |_, g, _| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        match g {
+            G::Deney => {
+                d += 1;
+                (d <= 2).then_some(e + 1.0)
+            }
+            G::Kontrol => {
+                k += 1;
+                (k <= 3).then_some(e)
+            }
+            G::Atanmadi => None,
+        }
+    })
+}
+
+/// Bütün senaryolar, sabit sırayla.
+pub fn tumu() -> Vec<AnalizSen> {
+    vec![
+        AnalizSen {
+            ad: "tabakasiz",
+            xlsx: tabakasiz(),
+            istek: istek(),
+        },
+        AnalizSen {
+            ad: "tabakali",
+            xlsx: tabakali(),
+            istek: istek(),
+        },
+        AnalizSen {
+            ad: "bos_tabaka",
+            xlsx: bos_tabaka(),
+            istek: istek(),
+        },
+        AnalizSen {
+            ad: "kucuk",
+            xlsx: kucuk(),
+            istek: istek(),
+        },
+    ]
+}
+
+/// Bütün akış, tek işçide: ön çekim bitene kadar, bloklar 0..100 sırasıyla, `bitir`.
+pub fn calistir(xlsx: &[u8], istek: AnalizIstegi) -> AnalizSonucu {
+    let mut a = Analiz::kur(xlsx, istek).unwrap_or_else(|e| panic!("{e}"));
+    while !a.on_cekim().step(1_000).bitti {}
+    let bloklar: Vec<BlokSonucu> = (0..100).map(|i| a.blok(i)).collect();
+    a.bitir(bloklar, 0.0).unwrap_or_else(|e| panic!("{e}"))
+}

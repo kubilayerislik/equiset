@@ -18,7 +18,7 @@ args <- commandArgs(trailingOnly = TRUE)
 yeni <- if (length(args) >= 1) args[1] else {
   d <- tempfile("equiset-dogrulama-")
   dir.create(d)
-  for (b in c("kriter.R", "matematik.R", "denge.R")) {
+  for (b in c("kriter.R", "matematik.R", "denge.R", "analiz.R")) {
     durum <- system2(file.path(R.home("bin"), "Rscript"), c(shQuote(file.path(kok, b)), shQuote(d)),
                      stdout = FALSE)
     if (durum != 0) stop(sprintf("%s çalışmadı", b))
@@ -27,7 +27,7 @@ yeni <- if (length(args) >= 1) args[1] else {
 }
 
 hata <- 0
-for (dosya in c("kriter.json", "matematik.json", "denge.json")) {
+for (dosya in c("kriter.json", "matematik.json", "denge.json", "analiz.json")) {
   eski <- json_oku(file.path(kok, "beklenen", dosya))
   yeni_j <- json_oku(file.path(yeni, dosya))
   if (!identical(eski$ozetler, yeni_j$ozetler)) {

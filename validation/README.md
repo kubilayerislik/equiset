@@ -17,14 +17,16 @@ R 4.6.1, yalnızca base + stats.
 ```sh
 # 1. Girdiler (Allocator ile sabit tohumdan atama; validation/girdiler/ altına yazılır)
 cargo run -p equiset-core --example dogrulama_girdileri
+cargo run -p equiset-core --example analiz_girdileri
 
 # 2. Beklenen değerler (validation/beklenen/ altına yazılır)
 Rscript validation/kriter.R
 Rscript validation/matematik.R
 Rscript validation/denge.R
+Rscript validation/analiz.R
 
 # 3. Denetim
-cargo test -p equiset-core --test dogrulama --test dogrulama_denge
+cargo test -p equiset-core --test dogrulama --test dogrulama_denge --test dogrulama_analiz
 Rscript validation/karsilastir.R     # betikleri geçici dizine yazdırıp depodakiyle karşılaştırır
 ```
 
@@ -57,6 +59,29 @@ betiklerin SHA-256 özetleridir; Rust testi bunları diskle karşılaştırır v
   Rust testi (`dogrulama_denge`): p saf göreli `1e-9` (R < 1e-12 ise Rust < 1e-12), SMD/t/X² için
   `|Δ| ≤ 1e-9·max(|y|, 1e-6)`, df saf göreli `1e-9`, permütasyon p'si için
   `|Δ| ≤ 4·sqrt(p(1−p)/10000) + 1e-4` (Rust B = 10000, R B = 1e6); test türü birebir.
+- **Analiz modu (v0.5.0, Görev 9).** `girdiler/analiz_<ad>-{kisi,atama,ozet}.csv`
+  (`crates/core/examples/analiz_girdileri.rs`; yalnızca `test-helpers` özelliğiyle derlenir, dev
+  bağımlılığı bunu açar). Senaryolar `crates/core/tests/analiz_senaryolar/mod.rs` içinde kurulur;
+  örnek ve `dogrulama_analiz` testi aynı kodu kullanır:
+  `tabakasiz` (ornek-kucuk 10/10, ayrılma yok), `tabakali` (tabakali-600 30/30, tabakaya ve gruba göre
+  değişen ayrılma), `bos_tabaka` (aynı tasarım; bir tabakanın Kontrol grubu tamamen ayrılmış, Deney'de
+  iki sonuç: gözlenen atamada düşer, referans atamalarının yaklaşık yarısında düşer),
+  `kucuk` (ornek-kucuk, 2 Deney + 3 Kontrol sonucu: iki türden her zaman uç atama, bütün gerçek
+  sayılar aralığı, K1/K2/K5 açık). Hepsi sayı sonucu, α = 0,05.
+  - `-kisi.csv`: atanan her kişi, persons sırasıyla: `tabaka` (plan dizini), `grup` (`T`/`C`), `y`
+    (`{:.17e}` ya da `NA`).
+  - `-atama.csv`: çekirdeğin çektiği B = 10.000 kabul edilmiş referans ataması (`KosulluCekici::blok`,
+    blok 0..100, kabul sırasıyla); satır başına kişi başına bir karakter (`1` Deney, `0` Kontrol).
+  - `-ozet.csv`: `tabaka_sayisi`, `alfa`, `b`.
+  - `analiz.R` bunlardan bağımsız olarak hesaplar: τ̂, D_b, c_b, her zaman uç (genişletilmiş tanım),
+    p₊, p₋, p, aralık (kökler ile ve sayımla, iki ayrı anahtar), ayrılma p'si, WWC sınıfları, grup
+    özetleri, g, histogram, sayaçlar. Anahtar `<senaryo>|<alan>`; çekirdeğin vermediği değerin anahtarı
+    yoktur, varlık `*_var` alanlarında 0/1'dir. Analiz örneğinde denge (K3) denetlenmez.
+  - Rust testi (`dogrulama_analiz`) aynı senaryoları uçtan uca `Analiz` ile çalıştırır. Birebir:
+    sayımlar, p₊/p₋/p, en küçük p, ayrılma p'leri, bayraklar, WWC sınıfları, varlık alanları, histogram
+    sıklıkları. Göreli `1e-9` (y = 0 ise x = 0): τ̂, aralık sınırları, g, grup ortalaması ve SS'si, MC SE,
+    ayrılma oranı ve farkı, tasarım ağırlıkları. Histogram sınırları: `|Δ| ≤ 1e-9·max(|y|, son − ilk)`.
+    R'da olup çekirdekte karşılığı olmayan anahtar da hatadır.
 - `kriter.R`, `matematik.R`: JSON üretir (`[çıktı_dizini]` verilebilir). `kriter.R` 1e-9 senaryolarında
   özdeğer boşluğu koşulunu (`bosluk_tamam`) da yazar.
 - `karsilastir.R`: depodaki JSON'u yeni üretilenle karşılaştırır (özetler birebir); değerler anahtara göre

@@ -10,7 +10,10 @@ on:
       - 'crates/core/src/**'
       - 'crates/core/Cargo.toml'
       - 'crates/core/examples/dogrulama_girdileri.rs'
+      - 'crates/core/examples/analiz_girdileri.rs'
       - 'crates/core/tests/senaryolar/**'
+      - 'crates/core/tests/analiz_senaryolar/**'
+      - 'crates/core/tests/dogrulama_analiz.rs'
       - 'Cargo.lock'
       - '.github/workflows/dogrulama.yml'
   pull_request:
@@ -20,7 +23,10 @@ on:
       - 'crates/core/src/**'
       - 'crates/core/Cargo.toml'
       - 'crates/core/examples/dogrulama_girdileri.rs'
+      - 'crates/core/examples/analiz_girdileri.rs'
       - 'crates/core/tests/senaryolar/**'
+      - 'crates/core/tests/analiz_senaryolar/**'
+      - 'crates/core/tests/dogrulama_analiz.rs'
       - 'Cargo.lock'
       - '.github/workflows/dogrulama.yml'
   workflow_dispatch:
@@ -48,6 +54,7 @@ jobs:
       - name: Girdileri yeniden üret ve değişmediğini denetle
         run: |
           cargo run --locked -p equiset-core --example dogrulama_girdileri
+          cargo run --locked -p equiset-core --example analiz_girdileri
           git diff --exit-code validation/girdiler
           test -z "$(git status --porcelain validation/girdiler)"
 
@@ -58,7 +65,8 @@ jobs:
           Rscript validation/kriter.R "$gecici"
           Rscript validation/matematik.R "$gecici"
           Rscript validation/denge.R "$gecici"
+          Rscript validation/analiz.R "$gecici"
           Rscript validation/karsilastir.R "$gecici"
 
       - name: Rust doğrulama testi
-        run: cargo test --locked -p equiset-core --test dogrulama --test dogrulama_denge
+        run: cargo test --locked -p equiset-core --test dogrulama --test dogrulama_denge --test dogrulama_analiz

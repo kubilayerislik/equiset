@@ -421,6 +421,38 @@ test('sayı olmayan değerler okuma sırasında sütunun altında görünür; ka
   await expect(uyari).toHaveCount(0);
 });
 
+// Görev 33 (proje sahibi, 20 Aralık 2026): uyarı o anki eksik veri yöntemiyle kurulur; Gruplar
+// adımında yöntem değişip Bilgiler'e dönülünce metin güncellenir.
+test('sayı olmayan değer uyarısı: "Gruplara alma" seçilip Bilgiler\'e dönülünce ek cümle; geri alınınca kalkar', async ({
+  page,
+}) => {
+  await bilgilereGec(page, bilinmiyorDosyasi());
+  const temel = '3 kişide “Gelir” yerine “bilinmiyor” yazıyor. Bu kişilerin “Gelir” bilgisi boş sayılacak.';
+  const ek = 'Bilgisi eksik kişiler gruplara alınmayacağı için bu kişiler de dışarıda kalacak.';
+  const uyari = satir(page, 'Gelir').getByTestId('sutun-uyarisi');
+  await page.getByRole('button', { name: 'türü değiştir: Gelir' }).click();
+  // Varsayılan yöntem "Gruplara al": metin değişmez.
+  await expect(uyari).toHaveText(temel);
+
+  const yontemSec = async (ad: 'Gruplara al' | 'Gruplara alma') => {
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-3$/);
+    const gelismis = page.locator('details', { has: page.locator('summary', { hasText: 'Gelişmiş' }) });
+    if (!(await gelismis.evaluate((el) => (el as HTMLDetailsElement).open)))
+      await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+    const grup = page.getByRole('group', { name: 'Bilgisi eksik kişiler' });
+    await grup.getByRole('button', { name: ad, exact: true }).click();
+    await expect(grup.getByRole('button', { name: ad, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Geri' }).click();
+    await expect(page).toHaveURL(/#adim-2$/);
+  };
+
+  await yontemSec('Gruplara alma');
+  await expect(uyari).toHaveText(`${temel} ${ek}`);
+  await yontemSec('Gruplara al');
+  await expect(uyari).toHaveText(temel);
+});
+
 test('herkeste aynı sütun: anahtar kapalı ve pasif, açıklama yazılı; Tümü açmaz', async ({ page }) => {
   await bilgilereGec(page, sabitSutunluDosya());
   const sabit = anahtar(page, 'Şube');

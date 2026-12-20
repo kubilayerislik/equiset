@@ -1,6 +1,7 @@
 // Bütün hata ve uyarı metinleri (tasarım §8, yerleşim B). Arayüzde sabit metinle hata yazılmaz.
 // Metinler sorunu ve kullanıcının yapacağı şeyi söyler; istatistik terimi içermez.
 import type { HataKodu } from './tipler/cekirdek/HataKodu';
+import type { MissingMethod } from './tipler/cekirdek/MissingMethod';
 import type { Uyari } from './tipler/cekirdek/Uyari';
 import type { ISTEMCI_HATA_KODLARI, WasmIstemciHatasi } from './wasm-istemci-cekirdek';
 
@@ -286,8 +287,11 @@ function liste(ogeler: string[], sinir = 10): string {
   return kalan > 0 ? `${ilk} ve ${sayi(kalan)} tane daha` : ilk;
 }
 
-/** Okuma sırasında bilinen sayı olmayan değerler (`ColumnSchema`); satır listesi yerine geçer. */
-export type SayiOlmayanAyrinti = { sayi: number; ornek: string; tekDeger: boolean };
+/**
+ * Okuma sırasında bilinen sayı olmayan değerler (`ColumnSchema`); satır listesi yerine geçer.
+ * `eksik` o anki eksik veri yöntemidir (Görev 33): "Gruplara alma"da cümleye ek gelir.
+ */
+export type SayiOlmayanAyrinti = { sayi: number; ornek: string; tekDeger: boolean; eksik: MissingMethod };
 
 type UyariBicimi<K extends Uyari['kod']> = (
   u: Extract<Uyari, { kod: K }>,
@@ -327,7 +331,11 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
     const ne = ayrinti.tekDeger
       ? `${tirnak(kisalt(ayrinti.ornek))} yazıyor`
       : `sayı olmayan bir değer yazıyor (örneğin ${tirnak(kisalt(ayrinti.ornek))})`;
-    return `${sayi(ayrinti.sayi)} kişide ${tirnak(u.sutun)} yerine ${ne}. Bu kişilerin ${tirnak(u.sutun)} bilgisi boş sayılacak.`;
+    const disarida =
+      ayrinti.eksik === 'exclude_rows'
+        ? ' Bilgisi eksik kişiler gruplara alınmayacağı için bu kişiler de dışarıda kalacak.'
+        : '';
+    return `${sayi(ayrinti.sayi)} kişide ${tirnak(u.sutun)} yerine ${ne}. Bu kişilerin ${tirnak(u.sutun)} bilgisi boş sayılacak.${disarida}`;
   },
   EKSIK_NEDENIYLE_DISARIDA: (u, adlar) =>
     adlar

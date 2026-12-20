@@ -1331,6 +1331,27 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
     - Bir test, ekrandaki toplamın ve sütun başına sayıların çekirdeğin gerçekten dışarıda bıraktıklarıyla aynı
       olduğunu gösterir. Bir kişinin birden fazla sütunda eksik olduğu durum da teste dahildir.
     - Yer, yüzde paydası ve rastgele dışarıda kalanlar kararları geçerlidir.
+  - **Uygulayıcının sorusu üzerine kararlar** (proje sahibi, 20 Aralık 2026):
+    - **Dosya listesine eklenenler:** `web/src/protocol.ts`, `web/src/wasm-istemci-cekirdek.ts` ve
+      `web/src/wasm-istemci-cekirdek.test.ts`. Gerekçe: Worker iletisi, sonuçtan yalnızca belirli alanları
+      kopyalıyor.
+    - **Alan.** Sütun adı ve sayıdan oluşan bir liste. Yalnızca "gruplara alma" yönteminde dolar ve yalnızca eksiği
+      olan sütunları içerir.
+    - **Görünüm:**
+      1. Sıfıra yuvarlanan yüzde "%1'den az" diye yazılır.
+      2. Herkes dışarıda değilken 100'e yuvarlanan yüzde "%99'dan fazla" diye yazılır.
+      3. Rastgele dışarıda kalanlar cümlesi aynı satırın sonuna gelir.
+      4. Sütun adı, dosyadaki başlık metnidir.
+      5. Noktalama: "…: A 5, B 4, C 1 ve 2 bilgi daha."
+      6. "Bir kişi birden fazla bilgide eksik olabilir." cümlesi yalnızca sütun sayılarının toplamı dışarıda kalan
+         kişi sayısından büyükse görünür.
+    - **Testler:**
+      - %1'den az;
+      - %99'dan fazla;
+      - tek sütun;
+      - altıdan fazla sütun (taşma);
+      - çakışan eksikler (ek cümle var);
+      - çakışmasız eksikler (ek cümle yok).
 
 ### Task 33: Şube satırında anahtarın kayması (proje sahibi kararı, 20 Aralık 2026; kılavuzun B aşamasından önce)
 

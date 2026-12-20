@@ -7,7 +7,7 @@ import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import { birlestirmeMetni, GRAFIK_METINLERI } from "../hatalar.ts";
-import { GRAFIK_OKUNAN, GRAFIK_OKUNAN_AYNI, OZET_GOSTERGE_ETIKETI } from "../metinler-v031.ts";
+import { GRAFIK_DEGER_YOK, GRAFIK_OKUNAN, GRAFIK_OKUNAN_AYNI, OZET_GOSTERGE_ETIKETI } from "../metinler-v031.ts";
 
 /** |SMD| bu değerden küçük değilse "küçük fark" (çekirdekteki `SMD_ESIGI`). */
 const SMD_ESIGI = 0.1;
@@ -402,18 +402,33 @@ export function farkMutlak(metin: string): string {
 }
 
 /**
- * Grafik satırının ekran okuyucu metni (Görev 27): işaretsiz Fark ve yön sözle. Yön çekirdeğin SMD
- * metninin (deney − kontrol) işaretinden: eksi → kontrol, artı → deney, sıfır → "iki grupta aynı";
- * Fark tanımsızsa yön yok. `adlar` [deney, kontrol] etiketleri.
+ * Grafik satırının ekran okuyucu metni (Görev 27): işaretsiz Fark, yön sözle ve değerler. Yön çekirdeğin
+ * SMD metninin (deney − kontrol) işaretinden: eksi → kontrol, artı → deney, sıfır → "iki grupta aynı".
+ * Fark tanımsızsa ("—") "fark hesaplanamadı", yön yok. `adlar` [deney, kontrol] etiketleri; `degerler`
+ * [deney, kontrol] çekirdek metinleri ("—" → "değer yok"), katlı başlık satırında `null`.
  */
-export function grafikOkunan(ad: string, fark: string, adlar: [string, string], kucukFark: boolean): string {
+export function grafikOkunan(
+  ad: string,
+  fark: string,
+  adlar: [string, string],
+  kucukFark: boolean,
+  degerler: [string, string] | null,
+): string {
   const mutlak = farkMutlak(fark);
-  const yon = !/\d/.test(mutlak)
+  const tanimli = /\d/.test(mutlak);
+  const yon = !tanimli
     ? null
     : /^[0.,]+$/.test(mutlak)
       ? GRAFIK_OKUNAN_AYNI
       : GRAFIK_METINLERI.yon(mutlak === fark ? adlar[0] : adlar[1]);
-  return GRAFIK_OKUNAN(ad, mutlak, yon, kucukFark);
+  const oku = (d: string) => (d === "—" ? GRAFIK_DEGER_YOK : d);
+  return GRAFIK_OKUNAN(
+    ad,
+    tanimli ? mutlak : null,
+    yon,
+    kucukFark,
+    degerler === null ? null : [adlar[0], oku(degerler[0]), adlar[1], oku(degerler[1])],
+  );
 }
 
 /**

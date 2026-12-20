@@ -102,7 +102,8 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   expect(await page.getByTestId('love-satiri').count()).toBeGreaterThan(0);
   await expect(
     page.getByTestId('love-okunan').filter({
-      hasText: /^Yaş: (küçük fark; )?fark \d,\d{3}; (Deney grubunda daha fazla|Kontrol grubunda daha fazla|iki grupta aynı)\.$/,
+      hasText:
+        /^Yaş: (küçük fark; )?fark \d,\d{3}; (Deney grubunda daha fazla|Kontrol grubunda daha fazla|iki grupta aynı) \(Deney \d+,\d{2}, Kontrol \d+,\d{2}\)\.$/,
     }),
   ).toHaveCount(1);
   // Ayrıntılı tablo: SMD ve p üç ondalık, p baştaki sıfırsız (çekirdeğin metni).
@@ -577,7 +578,9 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
   const smd = Number(await sigara.getByTestId('love-isaret').getAttribute('data-smd'));
   expect(isaretliFark.startsWith('−'), `APA ${isaretliFark}, SMD ${smd}`).toBe(smd < 0);
   await expect(sigara.getByTestId('love-okunan')).toHaveText(
-    `Sigara · Hayır: küçük fark; fark ${farkMetni}; ${smd > 0 ? UZUN_DENEY : UZUN_KONTROL} grubunda daha fazla.`,
+    new RegExp(
+      `^Sigara · Hayır: küçük fark; fark ${farkMetni}; ${smd > 0 ? UZUN_DENEY : UZUN_KONTROL} grubunda daha fazla \\(${UZUN_DENEY} %\\d+,\\d, ${UZUN_KONTROL} %\\d+,\\d\\)\\.$`,
+    ),
   );
 
   // Tabloya bağlantı adresi değiştirmez, tabloyu gösterir.
@@ -646,13 +649,17 @@ test('denge grafiği: nokta değeri büyük grubun yanında; Fark sütunu işare
   // Ekran okuyucu metni (proje sahibi kararı): işaretsiz Fark ve yön sözle; üç durum.
   const okunan = page.getByTestId('love-okunan');
   await expect.soft(okunan.filter({ hasText: /^İl, Bursa:/ })).toHaveText(
-    'İl, Bursa: küçük fark; fark 0,210; Deney grubunda daha fazla.',
+    'İl, Bursa: küçük fark; fark 0,210; Deney grubunda daha fazla (Deney %18,5, Kontrol %11,1).',
   );
   await expect.soft(okunan.filter({ hasText: /^İl, İstanbul:/ })).toHaveText(
-    'İl, İstanbul: küçük fark; fark 0,170; Kontrol grubunda daha fazla.',
+    'İl, İstanbul: küçük fark; fark 0,170; Kontrol grubunda daha fazla (Deney %22,2, Kontrol %29,6).',
   );
-  await expect.soft(okunan.filter({ hasText: /^Öğrenim, Lisans:/ })).toHaveText('Öğrenim, Lisans: fark 0,000; iki grupta aynı.');
-  await expect.soft(okunan.filter({ hasText: /^İl, Ankara:/ })).toHaveText('İl, Ankara: fark 0,092; Deney grubunda daha fazla.');
+  await expect.soft(okunan.filter({ hasText: /^Öğrenim, Lisans:/ })).toHaveText(
+    'Öğrenim, Lisans: fark 0,000; iki grupta aynı (Deney %25,9, Kontrol %25,9).',
+  );
+  await expect.soft(okunan.filter({ hasText: /^İl, Ankara:/ })).toHaveText(
+    'İl, Ankara: fark 0,092; Deney grubunda daha fazla (Deney %22,2, Kontrol %18,5).',
+  );
   for (const genislik of [940, 390]) {
     await page.setViewportSize({ width: genislik, height: 900 });
     const olcum = await page.getByTestId('love-grafigi').evaluate((g) => {

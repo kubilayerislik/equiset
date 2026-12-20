@@ -685,19 +685,45 @@ test("farkMutlak: çekirdeğin SMD metninden baştaki eksi kalkar; yeniden yuvar
   assert.equal(farkMutlak("—"), "—");
 });
 
-test("grafikOkunan: işaretsiz Fark ve yön sözle; deneyde fazla, kontrolde fazla, eşit (Görev 27)", () => {
+test("grafikOkunan: işaretsiz Fark, yön sözle ve değerler; deneyde fazla, kontrolde fazla, eşit, tanımsız (Görev 27)", () => {
   const adlar: [string, string] = ["Müdahale", "Bekleme"];
   // Deneyde fazla (SMD pozitif).
-  assert.equal(grafikOkunan("İl · Bursa", "0,210", adlar, true), "İl · Bursa: küçük fark; fark 0,210; Müdahale grubunda daha fazla.");
+  assert.equal(
+    grafikOkunan("İl, Bursa", "0,210", adlar, true, ["%18,5", "%11,1"]),
+    "İl, Bursa: küçük fark; fark 0,210; Müdahale grubunda daha fazla (Müdahale %18,5, Bekleme %11,1).",
+  );
   // Kontrolde fazla (SMD negatif; U+2212 ya da ASCII eksi).
-  assert.equal(grafikOkunan("İl · İstanbul", "−0,170", adlar, true), "İl · İstanbul: küçük fark; fark 0,170; Bekleme grubunda daha fazla.");
-  assert.equal(grafikOkunan("Yaş", "-0,050", adlar, false), "Yaş: fark 0,050; Bekleme grubunda daha fazla.");
+  assert.equal(
+    grafikOkunan("İl, İstanbul", "−0,170", ["Deney", "Kontrol"], true, ["%22,2", "%29,6"]),
+    "İl, İstanbul: küçük fark; fark 0,170; Kontrol grubunda daha fazla (Deney %22,2, Kontrol %29,6).",
+  );
+  assert.equal(
+    grafikOkunan("Yaş", "-0,050", adlar, false, ["41,20", "41,90"]),
+    "Yaş: fark 0,050; Bekleme grubunda daha fazla (Müdahale 41,20, Bekleme 41,90).",
+  );
   // Eşit.
-  assert.equal(grafikOkunan("Öğrenim, Lisans", "0,000", adlar, false), "Öğrenim, Lisans: fark 0,000; iki grupta aynı.");
-  assert.equal(grafikOkunan("Öğrenim, Lisans", "−0,000", adlar, false), "Öğrenim, Lisans: fark 0,000; iki grupta aynı.");
-  // ▲ olmayan satırda "küçük fark" yok; Fark tanımsızsa yön yazılmaz.
-  assert.equal(grafikOkunan("Ankara", "0,092", ["Deney", "Kontrol"], false), "Ankara: fark 0,092; Deney grubunda daha fazla.");
-  assert.equal(grafikOkunan("Sabit", "—", adlar, false), "Sabit: fark —.");
+  assert.equal(
+    grafikOkunan("Öğrenim, Lisans", "0,000", adlar, false, ["%25,9", "%25,9"]),
+    "Öğrenim, Lisans: fark 0,000; iki grupta aynı (Müdahale %25,9, Bekleme %25,9).",
+  );
+  assert.equal(
+    grafikOkunan("Öğrenim, Lisans", "−0,000", adlar, false, ["%25,9", "%25,9"]),
+    "Öğrenim, Lisans: fark 0,000; iki grupta aynı (Müdahale %25,9, Bekleme %25,9).",
+  );
+  // Tanımsız: yön yok; olan değer okunur, "—" yerine "değer yok".
+  assert.equal(
+    grafikOkunan("Yaş", "—", ["Deney", "Kontrol"], false, ["44,08", "—"]),
+    "Yaş: fark hesaplanamadı (Deney 44,08, Kontrol değer yok).",
+  );
+  assert.equal(grafikOkunan("Sabit", "—", adlar, false, ["—", "—"]), "Sabit: fark hesaplanamadı (Müdahale değer yok, Bekleme değer yok).");
+  // ▲ olmayan satırda "küçük fark" yok.
+  assert.equal(
+    grafikOkunan("Ankara", "0,092", ["Deney", "Kontrol"], false, ["%22,2", "%18,5"]),
+    "Ankara: fark 0,092; Deney grubunda daha fazla (Deney %22,2, Kontrol %18,5).",
+  );
+  // Katlı bilginin başlık satırı (değer sütunu yok): değerler okunmaz.
+  assert.equal(grafikOkunan("Bölüm", "−0,120", adlar, true, null), "Bölüm: küçük fark; fark 0,120; Bekleme grubunda daha fazla.");
+  assert.equal(grafikOkunan("Bölüm", "—", adlar, false, null), "Bölüm: fark hesaplanamadı.");
 });
 
 const HEPSI = "Bütün bilgilerde iki grup birbirine çok yakın.";

@@ -66,16 +66,32 @@ export const AYRINTILI_GRAFIK = 'Ayrıntılı grafik';
 export const GRAFIK_ISARET_ACIKLAMASI = '▲ küçük fark (|fark| ≥ 0,1)';
 
 /**
- * Grafik satırının ekran okuyucu metni (Görev 27; proje sahibi kararı, yer tutucu): işaretsiz Fark ve
- * yön sözle, özet listesiyle aynı dille. `yon`: "{grup} grubunda daha fazla" (`GRAFIK_METINLERI.yon`),
- * Fark 0 ise `GRAFIK_OKUNAN_AYNI`; Fark tanımsızsa ("—") `null`. ▲ satırlarda adın ardından "küçük fark".
- * Ör. "İl · İstanbul: küçük fark; fark 0,170; Kontrol grubunda daha fazla."
+ * Grafik satırının ekran okuyucu metni (Görev 27 ve düzeltmesi; proje sahibi kararı, yer tutucu):
+ * işaretsiz Fark, yön sözle ve değerler, özet listesiyle aynı dil ve sıra. `fark` işaretsiz metin ya da
+ * tanımsızsa `null` ("fark hesaplanamadı"; yön söylenmez). `yon`: "{grup} grubunda daha fazla"
+ * (`GRAFIK_METINLERI.yon`), Fark 0 ise `GRAFIK_OKUNAN_AYNI`. `degerler`: [deney adı, değer, kontrol adı,
+ * değer] (eksik değer `GRAFIK_DEGER_YOK`); katlı bilginin başlık satırında değer sütunu olmadığından `null`.
+ * ▲ satırlarda adın ardından "küçük fark".
+ * Ör. "İl, İstanbul: küçük fark; fark 0,170; Kontrol grubunda daha fazla (Deney %22,2, Kontrol %29,6)."
+ * Ör. "Yaş: fark hesaplanamadı (Deney 44,08, Kontrol değer yok)."
  */
-export const GRAFIK_OKUNAN = (ad: string, fark: string, yon: string | null, kucukFark: boolean): string =>
-  `${ad}: ${kucukFark ? 'küçük fark; ' : ''}fark ${fark}${yon === null ? '' : `; ${yon}`}.`;
+export const GRAFIK_OKUNAN = (
+  ad: string,
+  fark: string | null,
+  yon: string | null,
+  kucukFark: boolean,
+  degerler: [string, string, string, string] | null,
+): string => {
+  const govde = fark === null ? 'fark hesaplanamadı' : `fark ${fark}${yon === null ? '' : `; ${yon}`}`;
+  const parantez = degerler === null ? '' : ` (${degerler[0]} ${degerler[1]}, ${degerler[2]} ${degerler[3]})`;
+  return `${ad}: ${kucukFark ? 'küçük fark; ' : ''}${govde}${parantez}.`;
+};
 
 /** Fark 0 olan satırın yön yerine yazılan metni. */
 export const GRAFIK_OKUNAN_AYNI = 'iki grupta aynı';
+
+/** Ekran okuyucu metninde eksik değerin ("—") okunuşu. */
+export const GRAFIK_DEGER_YOK = 'değer yok';
 
 /** Sonuç ekranında APA tablosunun üstündeki α seçiminin etiketi (§6.1). */
 export const ALFA_ETIKETI = 'Anlamlılık düzeyi (α)';

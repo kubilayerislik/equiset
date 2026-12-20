@@ -77,7 +77,7 @@ function Satir({ etiket, ad, s, girinti, o }: { etiket: string; ad: string; s: L
   return (
     <div data-testid="love-satiri" className={`${IZGARA} col-span-full min-h-[24px]`}>
       <span data-testid="love-okunan" className="sr-only">
-        {grafikOkunan(ad, g.fark, o.adlar, s.isaret)}
+        {grafikOkunan(ad, g.fark, o.adlar, s.isaret, [g.deney, g.kontrol])}
       </span>
       <div aria-hidden="true" className={`min-w-0 break-words ${girinti ? 'pl-4 text-ink-2' : ''}`}>
         {etiket}
@@ -116,7 +116,7 @@ function Grup({ g, o, acik, onDegistir }: { g: LoveGrup; o: Ortak; acik: boolean
       <div data-testid={katli ? 'love-satiri' : undefined} className={`${IZGARA} col-span-full min-h-[24px]`}>
         {katli && (
           <span data-testid="love-okunan" className="sr-only">
-            {grafikOkunan(g.degisken, fark, o.adlar, isaret)}
+            {grafikOkunan(g.degisken, fark, o.adlar, isaret, null)}
           </span>
         )}
         <div className="min-w-0 break-words font-medium">

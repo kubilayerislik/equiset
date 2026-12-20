@@ -224,8 +224,9 @@ function BilgiSatiri({
   // "Diğer" önerisi varken aynı seçenekleri anan nadir düzey uyarısı yinelenmez; çok seçenek
   // bilgisi görünürken aynı sütunun çok düzeyli uyarısı da yinelenmez.
   // Sayı olmayan değer uyarısı sütunun şimdiki türüne göre sütun verisinden kurulur; şemadaki
-  // kopyası (yalnız önerilen tür sayıysa gelir) yinelenmesin diye burada elenir.
-  const sayiOlmayan = sayiOlmayanUyarisi(sutun, b);
+  // kopyası (yalnız önerilen tür sayıysa gelir) yinelenmesin diye burada elenir. Metin o anki
+  // eksik veri yöntemiyle kurulur (Görev 33).
+  const sayiOlmayan = sayiOlmayanUyarisi(sutun, b, durum.gelismis.eksik);
   const gosterilenUyarilar = uyarilar.filter(
     (u) =>
       !(diger && u.kod === 'NADIR_DUZEY') &&
@@ -351,7 +352,7 @@ function BilgiSatiri({
         </button>
       )}
       {kilit && (
-        <span id={`sabit-${b.index}`} data-testid="sabit-aciklama" className="text-sm text-ink-2">
+        <span id={`sabit-${b.index}`} data-testid="sabit-aciklama" className="min-w-0 flex-1 text-right text-sm text-ink-2">
           {kilit === 'bos' ? BOS_SUTUN_ACIKLAMASI : SABIT_SUTUN_ACIKLAMASI}
         </span>
       )}

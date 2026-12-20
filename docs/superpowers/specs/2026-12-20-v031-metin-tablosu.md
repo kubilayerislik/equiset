@@ -41,6 +41,16 @@ maddeler bu tabloya eklenir.
 - **Bölüm 4.**
   - 1. gözlem düzeltilir: kapalı ve kullanılamaz sütunda tür yazısı "kullanılamaz" olur.
   - 2. gözlem bilinçli davranış olarak kalır.
+- **Kilitli satırın açıklaması (Görev 33; proje sahibi, 20 Aralık 2026).** `SABIT_SUTUN_ACIKLAMASI` kısaltılır:
+  - eski: "Herkeste aynı değer var; dengelemeye katılamaz."
+  - yeni: "Herkeste aynı değer."
+
+  Bu karar, ilk kısaltma kararının ("Herkeste aynı; dengelemeye katılamaz.") yerini alır.
+
+  Gerekçe: Dar satırda eski metin 3–4 satıra kırılıyordu. Ara metin de 901 ve 1280 pikselde yalnızca CSS ile tek
+  satıra sığmadı; ölçüm planda, Görev 33'te. "Dengelemeye katılamaz" bilgisini yanındaki "dengelenmez" durum
+  yazısı veriyor. Kılavuzdaki 4.4 alıntısı (`docs/kullanim-kilavuzu.md:190`)
+  A düzeltmelerinde yeni metne uyarlanır.
 
 - **Kaynaklar:**
   - spec §10 (`2026-12-16-v031-tur-dengelensin-alfa-design.md`);

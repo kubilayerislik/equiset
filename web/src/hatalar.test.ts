@@ -354,18 +354,40 @@ test('hataNesnesi: tipli hata korunur; başka değerler BILINMEYEN olur', () => 
 test('SAYI_OLMAYAN_DEGER: okuma ayrıntısı varsa tasarım cümlesi, yoksa satır listesi', () => {
   const u: Uyari = { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'Gelir', satirlar: [3, 5, 9] };
   assert.equal(
-    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: true }),
+    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: true, eksik: 'mean_indicator' }),
     '3 kişide “Gelir” yerine “bilinmiyor” yazıyor. Bu kişilerin “Gelir” bilgisi boş sayılacak.',
   );
   // Değerler birbirinden farklıysa tek değer yazılmaz.
   assert.equal(
-    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: false }),
+    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: false, eksik: 'mean_indicator' }),
     '3 kişide “Gelir” yerine sayı olmayan bir değer yazıyor (örneğin “bilinmiyor”). Bu kişilerin “Gelir” bilgisi boş sayılacak.',
   );
   // Sayı satır listesinden değil, okuma sayısından gelir (liste en çok 10 satırdır).
-  assert.ok(uyariMetni(u, undefined, { sayi: 1200, ornek: 'x', tekDeger: true }).startsWith('1.200 kişide'));
+  assert.ok(
+    uyariMetni(u, undefined, { sayi: 1200, ornek: 'x', tekDeger: true, eksik: 'mean_indicator' }).startsWith('1.200 kişide'),
+  );
   // Uzun örnek kırpılır, vekil çiftler bölünmez.
   const uzun = '😀'.repeat(40);
-  assert.ok(uyariMetni(u, undefined, { sayi: 2, ornek: uzun, tekDeger: true }).includes(`“${'😀'.repeat(30)}…”`));
+  assert.ok(
+    uyariMetni(u, undefined, { sayi: 2, ornek: uzun, tekDeger: true, eksik: 'mean_indicator' }).includes(
+      `“${'😀'.repeat(30)}…”`,
+    ),
+  );
+  assert.equal(uyariMetni(u), '“Gelir” sütununda sayı olmayan değerler eksik sayıldı (satır 3, 5, 9).');
+});
+
+// Görev 33 (proje sahibi, 20 Aralık 2026): eksik veri yöntemi "Gruplara alma" iken cümlenin sonuna ek;
+// öteki yöntemde metin aynı kalır (yukarıdaki test).
+test('SAYI_OLMAYAN_DEGER: "Gruplara alma" yönteminde dışarıda kalma cümlesi eklenir', () => {
+  const u: Uyari = { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'Gelir', satirlar: [3, 5, 9] };
+  assert.equal(
+    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: true, eksik: 'exclude_rows' }),
+    '3 kişide “Gelir” yerine “bilinmiyor” yazıyor. Bu kişilerin “Gelir” bilgisi boş sayılacak. Bilgisi eksik kişiler gruplara alınmayacağı için bu kişiler de dışarıda kalacak.',
+  );
+  assert.equal(
+    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: false, eksik: 'exclude_rows' }),
+    '3 kişide “Gelir” yerine sayı olmayan bir değer yazıyor (örneğin “bilinmiyor”). Bu kişilerin “Gelir” bilgisi boş sayılacak. Bilgisi eksik kişiler gruplara alınmayacağı için bu kişiler de dışarıda kalacak.',
+  );
+  // Ayrıntısız (satır listeli) metin yöntemden bağımsızdır.
   assert.equal(uyariMetni(u), '“Gelir” sütununda sayı olmayan değerler eksik sayıldı (satır 3, 5, 9).');
 });

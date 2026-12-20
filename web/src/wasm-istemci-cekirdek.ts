@@ -1,6 +1,6 @@
 // WasmIstemcisi çekirdeği: Vite'a özgü içe aktarma yoktur (yalnız tip içe aktarımları),
 // böylece sahte bir kanal ile Node'un yerleşik test koşucusunda sınanabilir.
-import type { InspectResult, SonucAlfaView, SonucView } from './generated/wasm-pkg/equiset_wasm';
+import type { EksikSayisiView, InspectResult, SonucAlfaView, SonucView } from './generated/wasm-pkg/equiset_wasm';
 import type { Istek, Yanit } from './protocol';
 import type { Alfa } from './tipler/cekirdek/Alfa';
 import type { AllocationConfig } from './tipler/cekirdek/AllocationConfig';
@@ -81,6 +81,11 @@ export type AtamaSonucu = {
    * JSON metni: `{ tr_virgul, tr_nokta, en }`, her biri tipler/cekirdek/ApaTablosu.ts).
    */
   sonuclar: SonucAlfaView[];
+  /**
+   * Eksik bilgi yüzünden gruplara alınmayanların sütun başına sayısı (Görev 32): yalnızca "gruplara
+   * alma" yönteminde dolar; dosya sırasıyla, yalnızca eksiği olan sütunlar.
+   */
+  eksik_sayilari: EksikSayisiView[];
 };
 
 /** Ölçüm işareti (yalnız ilk başlatma için); performance yoksa ya da işaret zaten varsa hiçbir şey yapmaz. */
@@ -123,7 +128,16 @@ export function isciHataYaniti(id: number | null, h: unknown): Yanit {
  */
 export function atamaBittiYaniti(id: number, s: SonucView): [Yanit, Transferable[]] {
   return [
-    { tur: 'atamaBitti', id, rapor: s.rapor, uyarilar: s.uyarilar, kriter: s.kriter, grafik: s.grafik, sonuclar: s.sonuclar },
+    {
+      tur: 'atamaBitti',
+      id,
+      rapor: s.rapor,
+      uyarilar: s.uyarilar,
+      kriter: s.kriter,
+      grafik: s.grafik,
+      sonuclar: s.sonuclar,
+      eksik_sayilari: s.eksik_sayilari,
+    },
     s.sonuclar.map((o) => o.xlsx.buffer as ArrayBuffer),
   ];
 }
@@ -638,6 +652,7 @@ export class WasmIstemcisi {
           kriter: y.kriter,
           grafik: y.grafik,
           sonuclar: y.sonuclar,
+          eksik_sayilari: y.eksik_sayilari,
         } as never);
         return;
       }

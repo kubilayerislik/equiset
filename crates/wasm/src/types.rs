@@ -62,6 +62,18 @@ pub struct SonucView {
     pub grafik: String,
     /// `Alfa::HEPSI` sırasıyla: 0.05, 0.01, 0.001.
     pub sonuclar: Vec<SonucAlfaView>,
+    /// Eksik bilgi yüzünden gruplara alınmayanların sütun başına sayısı (Görev 32). Yalnızca
+    /// "gruplara alma" (`exclude_rows`) yönteminde dolar; o yöntemde çekirdeğin sütun eksik sayısı
+    /// dışarıda kalanlar arasında o sütunda eksik olanların sayısına eşittir. Dengelenen sütunların
+    /// dosya sırasıyla, yalnızca `sayi > 0` olanlar; başka yöntemde boş.
+    pub eksik_sayilari: Vec<EksikSayisiView>,
+}
+
+/// Bir sütunun eksik sayısı: `bilgi` dosyadaki başlık metnidir.
+#[derive(Debug, Clone, PartialEq, Tsify, Serialize)]
+pub struct EksikSayisiView {
+    pub bilgi: String,
+    pub sayi: u32,
 }
 
 /// Bir α için sonuç dosyası ve APA tabloları.

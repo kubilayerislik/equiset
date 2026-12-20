@@ -1305,6 +1305,144 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
     2026): boş hücre eksik sayılmaya devam eder. Gerekçe: pilotta geri bildirim yok; "boş = hayır" tahmini veri
     uydurmak olur. Kılavuz 4.4 bunu bir cümleyle anlatır. Ekrandaki metin ayrıca sahibe sunuldu.
 
+### Task 32: Eksik veri yüzünden dışarıda kalanlar satırı (proje sahibi kararı, 20 Aralık 2026; ilke olarak; kılavuzun B aşamasından önce)
+
+- **İlke.** Sonuç ekranında, eksik bilgi yüzünden gruplara alınmayan kişi varsa ayrı bir satır gösterilir. Yer
+  tutucu metin: "Eksik bilgi yüzünden 42 kişi (listenin %35'i) gruplara alınmadı: Burs 40, Yaş 3. Bir kişi birden
+  fazla bilgide eksik olabilir."
+- **Sıralama ve sınır.** Sütunlar eksik sayısına göre azalan sırada yazılır. En çok 5 sütun yazılır; kalanlar için
+  "ve N bilgi daha" eklenir.
+- [ ] **Önce rapor (uygulamadan).** Şunlar ekran görüntüsüyle proje sahibine getirilir:
+  - kullanıcının bugün Sonuç ekranında ve Excel'de (Parametreler, APA Not'u) bu durumda tam olarak ne gördüğü;
+  - satırın nereye konacağı (Sonuç kartı mı, uyarı listesi mi) ve hangi dosyalara dokunacağı;
+  - çekirdeğe ya da altın dosyalara dokunması gerekip gerekmediği. Gerekiyorsa durulur.
+- Kılavuzun A aşamasına 6.2 için not düşüldü: satır onaylanınca kılavuzda anlatılır.
+- [x] Önce rapor: `docs/superpowers/specs/2026-12-20-gorev32-rapor/` (`353d8c4`).
+- **Kararlar** (proje sahibi, 20 Aralık 2026):
+  - **Yer.** Satır, Sonuç kartında "gruba alınmayan N" satırının hemen altında, onun dökümü olarak durur.
+  - **Yüzdenin paydası.** Listedeki bütün satır sayısıdır (Parametreler'deki `n_toplam`).
+  - **Rastgele dışarıda kalanlar.** Döküm cümlesi: "Öteki N kişi, grup sayıları listeden az olduğu için rastgele
+    seçimle dışarıda kaldı."
+    - "rastgele seçilmedi" ifadesi kullanılmaz, çünkü ters anlaşılabilir.
+    - Cümle yalnızca iki neden birlikte varsa gösterilir: eksik veri yüzünden dışarıda kalan kişi var ve rastgele
+      dışarıda kalan kişi var.
+  - **Veri yolu: W** (proje sahibi, 20 Aralık 2026).
+    - Sütun başına eksik sayıları çekirdekten WASM sonucuna bir alan olarak eklenir (`crates/wasm`).
+    - Bir test, ekrandaki toplamın ve sütun başına sayıların çekirdeğin gerçekten dışarıda bıraktıklarıyla aynı
+      olduğunu gösterir. Bir kişinin birden fazla sütunda eksik olduğu durum da teste dahildir.
+    - Yer, yüzde paydası ve rastgele dışarıda kalanlar kararları geçerlidir.
+  - **Uygulayıcının sorusu üzerine kararlar** (proje sahibi, 20 Aralık 2026):
+    - **Dosya listesine eklenenler:** `web/src/protocol.ts`, `web/src/wasm-istemci-cekirdek.ts` ve
+      `web/src/wasm-istemci-cekirdek.test.ts`. Gerekçe: Worker iletisi, sonuçtan yalnızca belirli alanları
+      kopyalıyor.
+    - **Alan.** Sütun adı ve sayıdan oluşan bir liste. Yalnızca "gruplara alma" yönteminde dolar ve yalnızca eksiği
+      olan sütunları içerir.
+    - **Görünüm:**
+      1. Sıfıra yuvarlanan yüzde "%1'den az" diye yazılır.
+      2. Herkes dışarıda değilken 100'e yuvarlanan yüzde "%99'dan fazla" diye yazılır.
+      3. Rastgele dışarıda kalanlar cümlesi aynı satırın sonuna gelir.
+      4. Sütun adı, dosyadaki başlık metnidir.
+      5. Noktalama: "…: A 5, B 4, C 1 ve 2 bilgi daha."
+      6. "Bir kişi birden fazla bilgide eksik olabilir." cümlesi yalnızca sütun sayılarının toplamı dışarıda kalan
+         kişi sayısından büyükse görünür.
+    - **Testler:**
+      - %1'den az;
+      - %99'dan fazla;
+      - tek sütun;
+      - altıdan fazla sütun (taşma);
+      - çakışan eksikler (ek cümle var);
+      - çakışmasız eksikler (ek cümle yok).
+  - **Görev 32 düzeltme kararları** (proje sahibi, 20 Aralık 2026):
+    1. **Uç yüzdeler doğal biçimde yazılır:** "(listenin %1'inden azı)" ve "(listenin %99'undan fazlası)".
+       - Bu iki uç biçim önceki "%1'den az" ve "%99'dan fazla" kararının yerini alır.
+       - Test: 1'den 99'a kadar her tam yüzdenin iyelik eki (%43'ü, %40'ı, %50'si, %70'i, %10'u, %6'sı …) ve iki uç
+         biçim, beklenen metinle karşılaştırılır.
+       - Beklenen ekler testte elle yazılmış bir tablodan gelir; eki üreten işlevden türetilmez.
+    2. **`web/src/model/durum.test.ts` dosya listesine eklenir.** Yeni alan zorunlu olur.
+
+### Task 33: Şube satırında anahtarın kayması (proje sahibi kararı, 20 Aralık 2026; kılavuzun B aşamasından önce)
+
+- **Sorun.** Bilgiler adımında, herkeste aynı değeri olan bir sütunun satırında açma/kapama anahtarı sağda
+  durmuyor, kendi satırına düşüyor. Kılavuz görseli: `varyant-sabit.png`, 1280 px.
+- **Sıra.** Önce testi yaz, sonra yalnızca CSS'i düzelt.
+- **Pencere genişlikleri.** 900 pikselin hemen altında, hemen üstünde ve 1280 pikselde denenir.
+- **Başlangıç.** Hatanın ne zaman başladığı bulunur ve raporlanır: Görev 31a mı, öncesi mi.
+- **Sayı olmayan değer uyarısına ek** (proje sahibi, 20 Aralık 2026). CSS düzeltmesiyle karışmasın diye **ayrı bir
+  commit** olur.
+  - Eksik veri yöntemi "gruplara alma" iken `SAYI_OLMAYAN_DEGER` cümlesinin sonuna şu eklenir: "Bilgisi eksik
+    kişiler gruplara alınmayacağı için bu kişiler de dışarıda kalacak."
+  - Öteki yöntemde metin aynı kalır.
+  - Uyarı her zaman o anki yöntem ayarına göre kurulur; yöntem değişince güncellenir.
+  - Testler: iki yöntem; yöntem değiştirildikten sonra Bilgiler adımına dönüş.
+- **Görev 33 kararları** (proje sahibi, 20 Aralık 2026):
+  1. **Kilitli satırın açıklaması kısaltılır:** "Herkeste aynı; dengelemeye katılamaz." (metin tablosu, Kararlar).
+     - Bu, `gorev33` dalında küçük bir commit olur.
+     - Üç genişlik testi yeniden koşar ve dar satırda metnin tek satırda kaldığı denetlenir.
+     - Kılavuzun 4.4 alıntısı A düzeltmelerinde güncellenir.
+  2. **Sonuç ekranı.** Sayı olmayan değer metnine "gruplara alma" eki konmaz; Görev 32'nin dökümü bu kişileri zaten
+     sayıyor.
+  3. **Ardından** `gorev33` v031'e `--no-ff` ile birleştirilir. CI yeşil okununca dal ve klasör temizlenir.
+  - **Ölçüm** (uygulayıcı, 20 Aralık 2026). Kısa metin yalnızca CSS ile 901 pikselde tek satıra sığmaz: tek satır
+    için yaklaşık 251 piksel gerekiyor, kalan yer yaklaşık 201 piksel. 1280 pikselde de bugünkü CSS'le 3 satıra
+    kırılır.
+  - **Karar yinelendi** (proje sahibi, 20 Aralık 2026). Açıklama yerinde kalır ve kısalır (b). Sütun adının altına
+    taşınmaz (c), çünkü o zaman anahtardan uzaklaşır.
+  - **Ek CSS değişikliği** (proje sahibi, 20 Aralık 2026). Görev 33 içinde, şimdi yapılır.
+    - 900 piksel ve üstünde kilitli satırın açıklaması daha geniş bir alan alır.
+    - 1280 pikselde açıklama tek satırda kalır; 901 pikselde en çok 2 satır kabul edilir.
+    - Anahtarın yeri değişmez.
+    - Test: 899 ve 1280 pikselde tek satır, 901 pikselde en çok 2 satır, üç genişlikte de anahtarın konumu.
+      Ölçülen satır sayıları test çıktısına yazılır.
+    - Kılavuz testleri düşerse kılavuza dokunulmaz; durulur ve bildirilir. Kılavuz B aşamasında güncellenir.
+  - **Ölçüm** (uygulayıcı, 20 Aralık 2026). Ek CSS ile de hedefler tutmadı: 1280 pikselde 2 satır (en çok 250 piksel
+    kalıyor, 251 gerekiyor), 901 pikselde 3 satır.
+  - **Son karar** (proje sahibi, 20 Aralık 2026). Bu karar ek CSS kararının ve ara metnin yerini alır.
+    - Açıklama "Herkeste aynı değer." olur.
+    - Ek CSS değişikliği yapılmaz; ilk commit'teki yerleşim düzeltmesi yeterlidir.
+    - Testler:
+      - 899, 901 ve 1280 pikselde açıklama tek satırdır;
+      - üç genişlikte de anahtarın konumu denetlenir;
+      - ölçülen satır sayıları test çıktısına yazılır.
+    - Metin tablosunun Kararlar bölümü güncellendi.
+    - Ardından `gorev33` v031'e birleştirilir ve temizlik yapılır.
+  - **Ölçüm ve düzeltme** (proje sahibi, 20 Aralık 2026). "Herkeste aynı değer." 899 ve 1280 pikselde 1 satır, 901
+    pikselde 2 satır çıktı. Ad bloğu en az 79,1, açıklama 132,5 piksel istiyor; kalan yer yaklaşık 201 piksel.
+    - **Karar: seçenek 1.** Test 899 ve 1280 pikselde tek satırı, 901 pikselde en çok 2 satırı ve üç genişlikte de
+      anahtarın konumunu denetler.
+    - **Ardından sırayla:**
+      1. commit, push ve CI;
+      2. CI yeşilse `gorev33` v031'e `--no-ff` ile birleştirilir;
+      3. birleştirmenin CI'ı yeşil okununca dal ve klasör temizlenir.
+
+### Task 31 A aşaması kararları (proje sahibi, 20 Aralık 2026; `kilavuz-a`, B'den önce)
+
+1. **5. bölümün kısa son sayfası.** Adımlar sırayla uygulanır:
+   1. Tekrar kısaltmaları yapılır. Grup adı kuralları ana metinden çıkmaz: tek cümleye iner ve "(ayrıntı: SSS)"
+      diye bağlanır.
+   2. Yetmezse ölçülür ve raporlanır: bölümdeki görsellerden biri, içindeki en küçük yazı 6 puntonun altına
+      düşmeden küçültülebiliyor mu?
+   3. Yine yetmezse kontrol listesi ve ÖNEMLİ kutusu için önerilen metinler, eski ve yeni hâliyle proje sahibine
+      gelir. Sahibi seçer. Hiçbiri uygun değilse kısa sayfa bilinen sorun olarak yazılır.
+2. **Küçük yazılı iki görsel.** `bilgiler-liste` ve `sablon-bandi` `KIRILMA_IZINLERI`'ne eklenir ve dar
+   pencereden yeniden alınır. En küçük yazının baskıda en az 6 punto olduğu ölçülüp raporlanır; değilse proje
+   sahibine dönülür.
+3. **`COK_DUZEYLI` için SSS maddesi.** SSS'ye kısa bir madde eklenir; metni önce proje sahibine gelir. Özü: her
+   seçenek ayrı bir denge koşulu sayılır; koşul arttıkça her bilgi daha gevşek dengelenir; az kişili seçenekleri
+   birleştirmek bunu önler.
+   - **Onaylı metin** (proje sahibi, 20 Aralık 2026). 9. bölüm, "Bilgiler" alt başlığına aynen girer:
+     "**{{… farklı seçenek var}} uyarısı çıkıyor.** Program bir bilgiyi dengelerken her seçeneği ayrı bir denge
+     koşulu sayar; 23 seçenekli bir sütun yirmiden fazla ayrı koşul demektir. Koşul sayısı arttıkça program her
+     birini daha az sıkı tutabilir ve her bilgi, bu sütun da dahil, daha gevşek dengelenir. Az kişili seçenekleri
+     dosyanızda birleştirin (örneğin “Diğer” altında) ya da bu bilgiyi kapalı bırakın."
+5. **Sıra (proje sahibi, 20 Aralık 2026).** Görev 32 → Görev 33 → A düzeltmeleri → B aşaması.
+6. **SSS, sayı olmayan değerler** (proje sahibi, 20 Aralık 2026; B aşamasında yapılır). 9. bölümdeki "Sayı olmayan
+   değerlerin boş sayılacağını söylüyor." maddesinin sonuna şu eklenir: "«Bilgisi eksik kişiler» için
+   [[Gruplara alma]] seçiliyse bu kişiler gruplara alınmaz ve Sonuç ekranındaki eksik bilgi dökümünde o sütunun
+   sayısına katılır."
+   - Görev 32, `gorev32` dalında ve `../equiset-g32` çalışma klasöründe yapılır.
+   - Görev 32 ile v050 Görev 9 paralel yürür; ikisinin dosya listeleri ayrıktır.
+4. **Madde 7'nin yorumu.** Uygulayıcının yorumu doğru: 6.5, Sonuç ekranındaki APA bölümü.
+
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
 
 Gerekçe: Görev 27'nin `b64f8c1` koşusu düştü. 10 seçenekli Love testi sabit bir tohumla koşmuyor; bu yüzden bir
@@ -1358,6 +1496,204 @@ kapatılır.
      kuralları uygulanır.
    - Betiğin beklenmedik çöküşünde komutu engellememe ilkesi aynen kalır. Bu ikisi ayrı durumlardır.
    - [ ] Test: `check-ignore` hata verdiğinde metin dosyasına yönlendirme reddedilir.
+
+**Gerçek bir ihlalden çıkan bulgu (20 Aralık 2026; v050 Görev 9):**
+5. [YÜKSEK, kazara oluştu] Kabuk değişkeniyle verilen hedef denetlenmiyor.
+   - Görev 9'un uygulayıcısı şu komutu çalıştırdı:
+     `cd …/equiset-v050 && f=crates/core/tests/analiz_senaryolar/mod.rs && perl -0pi -e '…' $f`
+   - Kanca hiçbir ileti vermedi ve dosya kabukla değişti.
+   - Betik doğrudan çağrılarak denendi (20 Aralık 2026). Değişken hedefli şu biçimlerin hepsi geçiyor (çıkış 0):
+     - `f=…; perl -pi -e … $f`;
+     - `f=…; sed -i '' … $f`;
+     - `f=docs/a.md; echo x > $f`.
+   - `perl -0pi` biçimi ise değişkensiz kullanıldığında engelleniyor (çıkış 2). Açık birleşik bayrakta değil,
+     değişkenle verilen hedefte.
+   - Bu yol bilerek kurulmadan da, düzenli komut yazarken ortaya çıkıyor. Bu yüzden öteki bulgulardan farklıdır.
+   - [ ] Test: yukarıdaki dört biçim reddedilir. Aynı komutta düz bir atamayla kurulan değişken çözülür; çözülemeyen
+     değişkenli hedef "hesaplanmış hedef" sayılır ve reddedilir.
+
+**Karar: Görev 30 öne alınır** (proje sahibi, 20 Aralık 2026).
+- İlk boşalan uygulayıcı yerinde, ayrı klasör (`../equiset-g30`) ve dalda (`gorev30`) yapılır.
+- **Kapsam, hepsi bir arada:**
+  - **Bulgu 5, değişkenli hedef:**
+    - aynı komuttaki düz atamalar çözülür;
+    - kancanın kendi ortamındaki değişkenler çözülür (`$TMPDIR`, `$HOME`, `$RUNNER_TEMP` vb.);
+    - döngü değişkeni, `$(…)` ve çözülemeyen öteki biçimler reddedilir.
+  - **Testler:**
+    - reddedilenler: `f=… && perl -0pi … $f`, `sed -i … $f`, `echo x > $f` ve `for f in …; do sed -i … $f; done`;
+    - serbest olan: `echo x > $TMPDIR/a`.
+  - **Daha önce kararlaştırılanlar:**
+    - ters eğik çizgili yol "hesaplanmış hedef" sayılır;
+    - iç içe `.git` depo içi sayılır;
+    - `check-ignore` yalnızca 0 döndürürse yol "yoksayılmış" sayılır.
+- **Commit'ten önce** fark, testler ve örnek komutlar proje sahibine gelir.
+- **Kararlar** (proje sahibi, 20 Aralık 2026):
+  1. **Dört sıkı seçim kalır:**
+     - `export`/`source` sonrasında değişken çözülmez;
+     - hedefte `$(…)` reddedilir;
+     - `$$` reddedilir;
+     - tek tırnak içindeki `$` değişken gibi çözülür.
+
+     `$(…)` için `/tmp` gevşetmesi yapılmaz.
+  2. **Ret iletisi doğrudan yazılmış bir örnek içerir:** "… Yolu doğrudan yazın (örneğin /tmp/equiset-log.txt) ya
+     da Edit veya Write aracını kullanın." Metin yer tutucudur.
+  3. **Koşullu onay.** İki koşul aranır:
+     - bağımsız güvenlik gözden geçirmesi kritik ya da önemli bulgu getirmez;
+     - yanlış ret ölçümünde sık kullanılan geliştirici komutlarından (cargo, pnpm, git, gh, rustup, node betikleri)
+       hiçbiri reddedilmez.
+
+     İkisi de sağlanırsa şunlar onaylıdır:
+     - `gorev30`'da commit ve push;
+     - CI `completed`/`success` okununca v031'e `--no-ff` birleştirme ve push;
+     - birleştirmeden sonra canlı kancanın üç komutla gösterilmesi:
+       - `f=docs/a.md; echo x > $f` reddedilir;
+       - `echo x > $TMPDIR/a` serbesttir;
+       - `cat docs/kullanim-kilavuzu.md` serbesttir;
+     - raporlar kayıt alanına kopyalandıktan sonra dalın (yerel ve GitHub) ve `../equiset-g30` klasörünün
+       kaldırılması.
+
+     Gözden geçirme önemli bir bulgu ya da yanlış ret getirirse commit edilmez; proje sahibine getirilir.
+- **Güvenlik gözden geçirmesinin sonucu** (20 Aralık 2026): koşullar sağlanmadı, commit edilmedi. Bulgular:
+  - `$_` ile `mkdir -p docs/new && cd $_ && echo x > a.md` geçiyor;
+  - iki gerileme var;
+  - koşullu atama yapılmış sayılıyor;
+  - `t=$(mktemp); git diff > "$t"` reddediliyor.
+- **Düzeltme kararları** (proje sahibi, 20 Aralık 2026):
+  - **(a) Düzeltme turu, commit'siz:**
+    - `$_`, `OLDPWD` ve `cd -` bilinmez sayılır.
+    - İki gerileme giderilir: dizi atamasında ve `${…}` içinde tırnak ve kaçış izlenir.
+    - Koşullu atama ya da `cd` (`&&`, `||`, `if`/`else` dalı, boru hattı) değişkeni ve çalışma klasörünü bilinmez
+      yapar.
+    - `case` dallarındaki ve `function` gövdelerindeki komutlar denetlenir.
+    - Başarısız olabilecek bir `cd` başarılı varsayılmaz.
+    - Tek tırnak içindeki `'$X'` değişken olarak çözülmez.
+  - **(b) `mktemp` istisnası.** `$(mktemp)` ve `$(mktemp -d)`, argümansız ya da yalnızca `-d` ile kullanıldığında
+    geçici klasör sayılır.
+    - İstisna şu durumlarda uygulanmaz:
+      - şablon verildiğinde;
+      - `-p` ya da `--tmpdir` verildiğinde;
+      - aynı komutta `TMPDIR` yeniden atanmışsa.
+    - Testler:
+      - `t=$(mktemp); git diff > "$t"` serbesttir;
+      - `export TMPDIR=docs; t=$(mktemp); echo x > "$t"` reddedilir.
+  - **(c) Görev 34** açılır (aşağıda).
+  - **Sonrası.** Düzeltme turundan sonra güvenlik gözden geçirmesi yeniden yapılır. Koşullu onay aynı koşullarla
+    geçerlidir:
+    - kritik ya da önemli bulgu olmamalı;
+    - sık kullanılan geliştirici komutlarından hiçbiri reddedilmemeli; `mktemp` kalıbı da buna dahildir.
+
+    Bu koşullarla commit, CI, v031'e birleştirme, üç komutla canlı gösterim ve temizlik onaylıdır. Koşullar
+    sağlanmazsa proje sahibine getirilir.
+
+- **Uygulayıcının iki yorumu üzerine kararlar** (proje sahibi, 20 Aralık 2026):
+  1. **`cd`'nin geçerli olduğu yer.** `cd` yalnızca kendi `&&` zincirinde geçerlidir. Ardından `|| exit` geliyorsa
+     komutun sonuna kadar geçerlidir. Bu yorum onaylandı, bir düzeltmeyle:
+     - `|| return`, yalnızca bir `function` gövdesinin içindeyse `|| exit` gibi sayılır.
+     - En üst düzeyde `return` çalışmayı durdurmaz; orada `cd`'den sonraki göreli hedef reddedilir.
+     - Test: en üst düzeyde `cd docs || return; echo x > a.md` reddedilir. Aynı komut bir `function` gövdesi
+       içindeyse kurala göre değerlendirilir.
+  2. **`&&`'den sonraki atama.** Atama zincir bitene kadar kesin, sonra bilinmezdir. Onaylandı; kabuğun gerçek
+     davranışıyla aynıdır.
+  - Bu düzeltme güvenlik gözden geçirmesine dahil edilir. Koşullu onay aynı koşullarla geçerlidir.
+- **İkinci güvenlik gözden geçirmesinin sonucu** (20 Aralık 2026): koşullar sağlanmadı, commit edilmedi. 7 önemli
+  bulgu çıktı, hepsi modelin kenarlarında:
+  1. `&&`/`||`'den sonra gelen `{ }` grubu koşullu sayılmıyor;
+  2. fonksiyon ve döngü gövdeleri tanımlandıkları andaki durumla denetleniyor;
+  3. `! cd` ve `|| exit | cat` biçimleri;
+  4. tırnak içindeki bir anahtar sözcük bloğu erken kapatıyor;
+  5. `$(…)` içindeki bir `case` deseni ayracı erken kapatıyor;
+  6. `cd` yalnızca dar biçimleriyle izleniyor;
+  7. zsh yönlendirmeleri tanınmıyor.
+
+  Makinedeki kabuk zsh 5.9'dur; kanca ise bash'e göre yazılmıştır.
+- **Karar: yaklaşım tersine çevrilir** (proje sahibi, 20 Aralık 2026).
+  - **(A) Kanca yalnızca açıkça tanıdığı biçimlerde durum izler; geri kalan her şey bilinmez sayılır.**
+    - **cd.** Tercih edilen sade biçimde `cd` hiç izlenmez.
+      - Komutta `cd`, `pushd`, `popd`, `builtin cd` ya da `eval` varsa göreli ve değişkenli yazma hedefleri
+        reddedilir.
+      - `cd`'siz komutlarda göreli hedefler, eskisi gibi oturumun çalışma klasörüne göre çözülür.
+    - **Değişkenler.** Yalnızca şunlar çözülür:
+      - en üst düzeyde koşulsuz düz atama;
+      - kancanın kendi ortamındaki değişkenler;
+      - `$(mktemp)` istisnası.
+
+      Şunlar değişkenleri bilinmez yapar: `{ }` grubu, `!`, `function`, döngü gövdesi, `$(…)` içinde `case` ve
+      koşullu atama.
+    - **zsh.** `>|`, `>>|`, `>!`, `&>|`, `&|` ve `<>` biçimleri eklenir. zsh'nin MULTIOS davranışı nedeniyle bir
+      komuttaki her yönlendirme hedefi ayrı ayrı denetlenir.
+    - **Yedek yol.** Yanlış ret ölçümü sık kullanılan komutlarda ret gösterirse sade biçimden dar `cd` izlemesine
+      dönülür. Dar izlemede yalnızca en üst düzeyde düz `cd`, onun `&&` zinciri ya da ardından gelen `|| exit` izlenir.
+      Bu dönüş raporlanır.
+    - **Testler.** Şunlar reddedilir:
+      - `cd /tmp || return; echo x > a.md`;
+      - `echo x > /tmp/a > docs/b.md`.
+  - **(B) Onay ölçütü:**
+    - kazara yazılabilecek hiçbir atlatma kalmamalı;
+    - canlı kancaya göre hiçbir gerileme olmamalı;
+    - sık kullanılan komutlarda yanlış ret olmamalı. Bu komutlar: cargo, pnpm, git, gh, rustup, node betikleri,
+      `mktemp` kalıbı ve `/tmp`'ye yönlendirme.
+
+    Gözden geçirici her bulguyu "kazara olası" ya da "yalnızca bilerek" diye ayırır. "Yalnızca bilerek" olanlar
+    planda "bilinen sınır" listesine yazılır ve Görev 34'e eklenir.
+  - **Koşullu onay** (B) ölçütüyle geçerlidir. Ölçüt sağlanırsa şunlar yapılır: commit, CI, v031'e birleştirme,
+    canlı gösterim ve temizlik. Sağlanmazsa proje sahibine getirilir.
+- **İkinci düzeltme turunun ardından iki ek karar** (proje sahibi, 20 Aralık 2026). İkisi de üçüncü güvenlik
+  gözden geçirmesine dahil edilir; koşullu onay (B) ölçütüyle geçerlidir.
+  1. **Mutlak yola çözülen değişken.** Değişkenli hedef kancanın ortamından (`$TMPDIR`, `$HOME` vb.) ya da
+     `$(mktemp)`'ten mutlak bir yola çözülüyorsa, komutta `cd` olsa da mutlak yol gibi değerlendirilir.
+     - `cd` yalnızca göreli hedefleri ve çözülemeyen değişkenleri etkiler.
+     - Değişken aynı komutta yeniden atanmışsa bilinmez kalır.
+     - Testler:
+       - serbest: `cd web && pnpm test > "$TMPDIR/w.log"` ve `t=$(mktemp); cd web && pnpm test > "$t"`;
+       - reddedilir: `cd /tmp && echo x > a.txt` ve `export TMPDIR=docs; cd web && echo x > "$TMPDIR/a"`.
+  2. **Tırnak içindeki sözcükler** (örneğin commit mesajındaki "eval" ya da "case") anahtar sözcük sayılmaz. Bu
+     ucuz değilse bilinen sınır olarak yazılır.
+  3. **Mutlak yol olan düz atama** (proje sahibi, 20 Aralık 2026). En üst düzeyde, koşulsuz ve değeri düz yazılmış
+     mutlak bir yol olan atama, komutta `cd` olsa da mutlak yol gibi değerlendirilir.
+     - Yol önce normalleştirilir (`..` çözülür), sonra depo dışında mı diye denetlenir.
+     - Değeri göreli olan atama (`f=docs/a.md`), komutta `cd` varken bilinmez sayılır.
+     - Testler:
+       - `f=/tmp/a.log; cd web && echo x > "$f"` serbesttir;
+       - `f=docs/a.md; cd web && echo x > "$f"` reddedilir;
+       - `f=/tmp/../<depo yolu>/docs/a.md; echo x > "$f"` reddedilir.
+     - Güvenlik gözden geçirmesi bu kuralı da kapsar. Koşullu onay (B) ölçütüyle geçerlidir.
+- **Üçüncü güvenlik gözden geçirmesinin sonucu** (20 Aralık 2026).
+  - Kazara oluşabilecek atlatma kalmadı.
+  - Canlı kancaya göre gerileme yok.
+  - Sık kullanılan komutlarda yanlış ret var; bu yüzden (B) sağlanmadı:
+    - heredoc ile `mktemp`/`$TMPDIR` kullanan komutlar;
+    - döngü değişkeni ya da `$$` ile `/tmp`'ye yazan komutlar;
+    - `cd` varken mutlak yollu düz atama.
+- **Düzeltme turu 4 kararları** (proje sahibi, 20 Aralık 2026):
+  1. **Mutlak yollu atama kuralı,** gözden geçiricinin üç notuyla:
+     - `~` yalnızca tırnaksızsa genişletilir;
+     - değerinde `*`, `?` ya da `[` olan atamaya kural uygulanmaz;
+     - birden çok kez atanmış değişken bilinmez kalır.
+  2. **Anahtar sözcük taraması,** heredoc gövdeleri çıkarılmış metin üzerinde yapılır.
+  3. **Döngü değişkeni ve `$$`, seçenek (a):**
+     - Yalnızca düz sözcükler üzerinde dönen bir döngüde (`for i in 1 2 3`) her değer yerine konarak ayrı ayrı
+       denetlenir.
+     - Glob, `$(…)` ya da değişken üzerinde dönen döngülerin değişkeni bilinmez kalır.
+     - `$$` bir sayı olarak değerlendirilir.
+     - Testler:
+       - serbest: `for i in 1 2 3; do cargo test > /tmp/run$i.log; done` ve `> /tmp/run-$$.log`;
+       - reddedilir: `for i in a ../docs/x; do echo x > /tmp/$i.md; done` ve `for f in *.md; do echo x > $f; done`.
+  4. **Çift tırnak içindeki `$(…)`** de taranır.
+  - **Sonrası.** Düzeltmeye özel güvenlik gözden geçirmesi yapılır. Koşullu onay (B) ölçütüyle geçerlidir.
+
+### Task 34: Kancanın kapsam dışı kalan yazma yolları (düşük öncelik; proje sahibi kararı, 20 Aralık 2026; v0.3.1 yayımını bekletmez)
+
+- **Kapsam:**
+  - `xargs … sed -i`;
+  - `find -exec sed -i`;
+  - `python3 - <<EOF`;
+  - `bash -c` ve `sh -c`; içteki komut aynı kurallarla denetlenir;
+  - `dd of=`;
+  - `sort -o`.
+- **Kapsam dışı:** `git apply`, `checkout`, `restore` ve `merge`. Bunlar sürüm denetimi işlemleridir; yaptıkları
+  değişiklik commit farkında görünür.
+- **Onay kuralı:** Görev 30'daki gibidir. Ayrı klasör ve dalda çalışılır; commit'ten önce proje sahibinin onayı
+  alınır.
 
 **Yapılacaklar:**
 - [ ] Satır içi koddaki hedef yolda ters eğik çizgi (kaçış dizisi) varsa yol "hesaplanmış hedef" sayılır ve

@@ -8,6 +8,9 @@ import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import {
   bilgiDurumlari,
   ekranUyarilari,
+  eksikDokumu,
+  yuzdeEki,
+  yuzdeMetni,
   sabitAtananlar,
   sabitSutunlar,
   eksenSiniri,
@@ -834,4 +837,129 @@ test("grafikBasligi ve Sonuç kartı aynı bilgi kümesine dayanır: kart 'iyi' 
     else iyiDegil++;
   }
   assert.ok(iyi >= 3 && iyiDegil >= 3);
+});
+
+// --- Görev 32: eksik veri yüzünden dışarıda kalanlar satırı ---
+
+/**
+ * 1'den 99'a her tam yüzdenin ekli yazımı, elle yazılmış tablo (proje sahibi kararı, 20 Aralık 2026):
+ * ek üreten işlevden ya da bir kuraldan türetilmez.
+ */
+const YUZDE_TABLOSU: Record<number, string> = {
+  1: "%1'i", 2: "%2'si", 3: "%3'ü", 4: "%4'ü", 5: "%5'i", 6: "%6'sı", 7: "%7'si", 8: "%8'i", 9: "%9'u",
+  10: "%10'u", 11: "%11'i", 12: "%12'si", 13: "%13'ü", 14: "%14'ü", 15: "%15'i", 16: "%16'sı", 17: "%17'si",
+  18: "%18'i", 19: "%19'u", 20: "%20'si", 21: "%21'i", 22: "%22'si", 23: "%23'ü", 24: "%24'ü", 25: "%25'i",
+  26: "%26'sı", 27: "%27'si", 28: "%28'i", 29: "%29'u", 30: "%30'u", 31: "%31'i", 32: "%32'si", 33: "%33'ü",
+  34: "%34'ü", 35: "%35'i", 36: "%36'sı", 37: "%37'si", 38: "%38'i", 39: "%39'u", 40: "%40'ı", 41: "%41'i",
+  42: "%42'si", 43: "%43'ü", 44: "%44'ü", 45: "%45'i", 46: "%46'sı", 47: "%47'si", 48: "%48'i", 49: "%49'u",
+  50: "%50'si", 51: "%51'i", 52: "%52'si", 53: "%53'ü", 54: "%54'ü", 55: "%55'i", 56: "%56'sı", 57: "%57'si",
+  58: "%58'i", 59: "%59'u", 60: "%60'ı", 61: "%61'i", 62: "%62'si", 63: "%63'ü", 64: "%64'ü", 65: "%65'i",
+  66: "%66'sı", 67: "%67'si", 68: "%68'i", 69: "%69'u", 70: "%70'i", 71: "%71'i", 72: "%72'si", 73: "%73'ü",
+  74: "%74'ü", 75: "%75'i", 76: "%76'sı", 77: "%77'si", 78: "%78'i", 79: "%79'u", 80: "%80'i", 81: "%81'i",
+  82: "%82'si", 83: "%83'ü", 84: "%84'ü", 85: "%85'i", 86: "%86'sı", 87: "%87'si", 88: "%88'i", 89: "%89'u",
+  90: "%90'ı", 91: "%91'i", 92: "%92'si", 93: "%93'ü", 94: "%94'ü", 95: "%95'i", 96: "%96'sı", 97: "%97'si",
+  98: "%98'i", 99: "%99'u",
+};
+
+test("yuzdeMetni: 1'den 99'a her tam yüzde elle yazılmış tablodaki ekle", () => {
+  assert.equal(Object.keys(YUZDE_TABLOSU).length, 99);
+  for (let n = 1; n <= 99; n++) assert.equal(yuzdeMetni(n, 100), YUZDE_TABLOSU[n], String(n));
+  assert.equal(yuzdeEki(100), "ü");
+});
+
+test("yuzdeMetni: tam sayıya yuvarlanır; sıfıra yuvarlanan %1'inden azı, 100'e yuvarlanan (herkes değilse) %99'undan fazlası", () => {
+  assert.equal(yuzdeMetni(26, 60), "%43'ü");
+  assert.equal(yuzdeMetni(42, 120), "%35'i");
+  assert.equal(yuzdeMetni(24, 60), "%40'ı");
+  assert.equal(yuzdeMetni(30, 60), "%50'si");
+  assert.equal(yuzdeMetni(6, 100), "%6'sı");
+  assert.equal(yuzdeMetni(1, 200), "%1'i");
+  assert.equal(yuzdeMetni(4, 1000), "%1'inden azı");
+  assert.equal(yuzdeMetni(996, 1000), "%99'undan fazlası");
+  assert.equal(yuzdeMetni(60, 60), "%100'ü");
+});
+
+const eksikUyarisi = (sayi: number): Uyari => ({ kod: "EKSIK_NEDENIYLE_DISARIDA", sayi });
+
+test("eksikDokumu: Burs 24, Yaş 3, bir kişi ikisinde eksik; 17/17 → rastgele cümlesi yok", () => {
+  assert.equal(
+    eksikDokumu({
+      eksikSayilari: [{ bilgi: "Yaş", sayi: 3 }, { bilgi: "Burs", sayi: 24 }],
+      uyarilar: [eksikUyarisi(26)],
+      toplam: 60,
+      disarida: 26,
+    }),
+    "Eksik bilgi yüzünden 26 kişi (listenin %43'ü) gruplara alınmadı: Burs 24, Yaş 3. Bir kişi birden fazla bilgide eksik olabilir.",
+  );
+});
+
+test("eksikDokumu: 12/12 → iki neden birlikte, rastgele cümlesi aynı satırın sonunda", () => {
+  assert.equal(
+    eksikDokumu({
+      eksikSayilari: [{ bilgi: "Yaş", sayi: 3 }, { bilgi: "Burs", sayi: 24 }],
+      uyarilar: [eksikUyarisi(26)],
+      toplam: 60,
+      disarida: 36,
+    }),
+    "Eksik bilgi yüzünden 26 kişi (listenin %43'ü) gruplara alınmadı: Burs 24, Yaş 3. Bir kişi birden fazla bilgide eksik olabilir. Öteki 10 kişi, grup sayıları listeden az olduğu için rastgele seçimle dışarıda kaldı.",
+  );
+});
+
+test("eksikDokumu: eksik yüzünden kimse dışarıda değilse ya da başka yöntemde satır yok", () => {
+  // Kimse dışarıda değil.
+  assert.equal(eksikDokumu({ eksikSayilari: [], uyarilar: [], toplam: 60, disarida: 0 }), null);
+  // Yalnızca rastgele dışarıda kalanlar (başka yöntem: sayılar boş, uyarı yok).
+  assert.equal(eksikDokumu({ eksikSayilari: [], uyarilar: [], toplam: 60, disarida: 20 }), null);
+});
+
+test("eksikDokumu: tek sütun, çakışma yok → ek cümle yok", () => {
+  assert.equal(
+    eksikDokumu({ eksikSayilari: [{ bilgi: "Burs", sayi: 24 }], uyarilar: [eksikUyarisi(24)], toplam: 60, disarida: 24 }),
+    "Eksik bilgi yüzünden 24 kişi (listenin %40'ı) gruplara alınmadı: Burs 24.",
+  );
+});
+
+test("eksikDokumu: çakışmasız eksikler (toplam = dışarıda kalan) → ek cümle yok", () => {
+  assert.equal(
+    eksikDokumu({
+      eksikSayilari: [{ bilgi: "Yaş", sayi: 3 }, { bilgi: "Burs", sayi: 23 }],
+      uyarilar: [eksikUyarisi(26)],
+      toplam: 60,
+      disarida: 26,
+    }),
+    "Eksik bilgi yüzünden 26 kişi (listenin %43'ü) gruplara alınmadı: Burs 23, Yaş 3.",
+  );
+});
+
+test("eksikDokumu: altıdan fazla sütun → azalan sıra (eşitlikte dosya sırası), en çok 5, \"ve N bilgi daha\"", () => {
+  const eksikSayilari = [
+    { bilgi: "A", sayi: 1 },
+    { bilgi: "B", sayi: 5 },
+    { bilgi: "C", sayi: 2 },
+    { bilgi: "D", sayi: 5 },
+    { bilgi: "E", sayi: 1 },
+    { bilgi: "F", sayi: 3 },
+    { bilgi: "G", sayi: 1 },
+  ];
+  assert.equal(
+    eksikDokumu({ eksikSayilari, uyarilar: [eksikUyarisi(10)], toplam: 60, disarida: 10 }),
+    "Eksik bilgi yüzünden 10 kişi (listenin %17'si) gruplara alınmadı: B 5, D 5, F 3, C 2, A 1 ve 2 bilgi daha. Bir kişi birden fazla bilgide eksik olabilir.",
+  );
+  // Girdi değişmez.
+  assert.deepEqual(eksikSayilari.map((e) => e.bilgi), ["A", "B", "C", "D", "E", "F", "G"]);
+});
+
+test("eksikDokumu: %1'inden azı, %99'undan fazlası ve binlik ayırıcı", () => {
+  assert.equal(
+    eksikDokumu({ eksikSayilari: [{ bilgi: "Yaş", sayi: 4 }], uyarilar: [eksikUyarisi(4)], toplam: 1000, disarida: 4 }),
+    "Eksik bilgi yüzünden 4 kişi (listenin %1'inden azı) gruplara alınmadı: Yaş 4.",
+  );
+  assert.equal(
+    eksikDokumu({ eksikSayilari: [{ bilgi: "Yaş", sayi: 996 }], uyarilar: [eksikUyarisi(996)], toplam: 1000, disarida: 996 }),
+    "Eksik bilgi yüzünden 996 kişi (listenin %99'undan fazlası) gruplara alınmadı: Yaş 996.",
+  );
+  assert.equal(
+    eksikDokumu({ eksikSayilari: [{ bilgi: "Gelir", sayi: 1500 }], uyarilar: [eksikUyarisi(1500)], toplam: 2000, disarida: 1500 }),
+    "Eksik bilgi yüzünden 1.500 kişi (listenin %75'i) gruplara alınmadı: Gelir 1.500.",
+  );
 });

@@ -11,7 +11,7 @@ import { indir } from '../indir';
 import { ALFA_INDIRME_NOTU } from '../metinler-v031';
 import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
 import { indirilmemisSonucVar, seciliIndirildi, tekrarUyarisiMetni, yeniDosyaSorusu } from '../model/durum';
-import { bilgiDurumlari, ekranUyarilari, farkAyrintilari, grafikBasligi, grafikOzeti, hukum, loveSatirlari, sabitAtananlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
+import { bilgiDurumlari, ekranUyarilari, eksikDokumu, farkAyrintilari, grafikBasligi, grafikOzeti, hukum, loveSatirlari, sabitAtananlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
 import { yeniTohum } from '../model/tohum';
 import type { Alfa } from '../tipler/cekirdek/Alfa';
 import type { GrafikDegeri } from '../tipler/cekirdek/GrafikDegeri';
@@ -158,6 +158,8 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   const { n_t, n_c, m, a, r, cekim } = rapor.genel;
   const toplam = durum.dosya?.sema.n_rows ?? n_t + n_c;
   const disarida = Math.max(0, toplam - n_t - n_c);
+  /** "gruba alınmayan N"nın dökümü (Görev 32): eksik bilgi yüzünden dışarıda kalan yoksa `null`. */
+  const dokum = eksikDokumu({ eksikSayilari: sonuc.eksikSayilari, uyarilar, toplam, disarida });
 
   function excelIndir() {
     indir(secili.xlsx, sonucDosyaAdi(yapilandirma.input_name, yapilandirma.created_at_unix_ms, sonuc!.alfa));
@@ -212,10 +214,15 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
           {h.baslik}
         </h1>
         {h.alt && <p className="m-0 mb-1 text-[17px] text-ink-2">{h.alt}</p>}
-        <p data-testid="grup-sayilari" className="m-0 mb-6 text-[17px] text-ink-2">
+        <p data-testid="grup-sayilari" className={`m-0 ${dokum ? 'mb-1.5' : 'mb-6'} text-[17px] text-ink-2`}>
           {adlar[0]} {sayi(n_t)} kişi · {adlar[1]} {sayi(n_c)} kişi
           {disarida > 0 && ` · gruba alınmayan ${sayi(disarida)}`}
         </p>
+        {dokum && (
+          <p data-testid="eksik-dokumu" className={`m-0 mb-6 max-w-[60ch] ${KUCUK}`}>
+            {dokum}
+          </p>
+        )}
         <button
           type="button"
           onClick={excelIndir}

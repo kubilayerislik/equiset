@@ -9,16 +9,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Karşılaştırma büyük/küçük harfe duyarsızdır (düzeltme turu 1): küme küçük harfle tutulur.
 export const METIN_UZANTILARI = new Set([
-  '.rs', '.ts', '.tsx', '.js', '.mjs', '.md', '.json', '.typ', '.R',
+  '.rs', '.ts', '.tsx', '.js', '.mjs', '.md', '.json', '.typ', '.r',
   '.yml', '.yaml', '.toml', '.css', '.html', '.txt', '.csv',
 ]);
 
+const KURAL =
+  '(proje kuralı: dosyalar yalnızca düzenleme aracıyla değiştirilir). Edit ya da Write aracını kullanın. ' +
+  "Geçici dosyalar için scratchpad klasörünü ya da /tmp'yi kullanabilirsiniz.";
+
 export function ileti(yol) {
+  return `Depo içindeki \`${yol}\` dosyasına kabukla yazılamaz ${KURAL}`;
+}
+
+// Satır içi kod (node -e / python -c) iletileri. Düzeltme turu 1; metinler yer tutucu.
+export function iletiKod(yol) {
+  return `Satır içi kodla (node -e / python -c) depo içindeki \`${yol}\` dosyasına yazılamaz ${KURAL}`;
+}
+
+export function iletiHesaplanmis(cagri) {
   return (
-    `Depo içindeki \`${yol}\` dosyasına kabukla yazılamaz (proje kuralı: dosyalar yalnızca düzenleme ` +
-    'aracıyla değiştirilir). Edit ya da Write aracını kullanın. Geçici dosyalar için scratchpad klasörünü ' +
-    "ya da /tmp'yi kullanabilirsiniz."
+    `Satır içi kodun \`${cagri}\` ile yazdığı hedef doğrudan yazılmış bir yol değil; kanca hedefin depo dışında ` +
+    'olduğunu doğrulayamaz. Yolu doğrudan yazın (örneğin /tmp ya da scratchpad altında) ya da Edit veya Write ' +
+    'aracını kullanın.'
   );
 }
 
@@ -279,9 +293,12 @@ const RSYNC_UZUN_ARGLI = new Set([
   '--temp-dir', '--backup-dir', '--suffix', '--chmod', '--chown', '--compare-dest', '--copy-dest',
   '--link-dest', '--partial-dir', '--log-file',
 ]);
-const KOD_YAZMA = /\b(writeFileSync|appendFileSync|createWriteStream|write_text|write_bytes)\b/;
+// Satır içi yazma çağrıları. Ek kararlar: node fs.writeFile (fs.promises / fsp / promises biçimleri dahil),
+// copyFileSync, renameSync, cpSync; python shutil.copy/copy2/copyfile/copytree/move, os.rename/replace.
+const KOD_YAZMA =
+  /\b(writeFileSync|appendFileSync|createWriteStream|writeFile|copyFileSync|renameSync|cpSync|shutil\.(?:copy2|copyfile|copytree|copy|move)|os\.(?:rename|replace)|write_text|write_bytes)\b/;
+const HEDEF_IKINCI = /^(copyFileSync|renameSync|cpSync|shutil\.|os\.)/;
 const YAZMA_KIPI = /^(?=.*[wax+])[rwxabt+]{1,3}$/;
-const SATIR_ICI = '(satır içi kod)';
 
 export function adaylariBul(komutMetni, cwd) {
   const adaylar = [];
@@ -336,8 +353,8 @@ function komutuIncele(komut, cwd, adaylar) {
   if (ad === 'perl') return perl(arg, cwd, adaylar);
   if (ad === 'tee') return tee(arg, cwd, adaylar);
   if (ad in KOPYA_ARGLI) return kopya(ad, arg, cwd, adaylar);
-  if (ad === 'node' || ad === 'nodejs') return satirIci(arg, new Set(['-e', '--eval', '-p', '--print']), new Set(['-r', '--require', '--import', '--loader', '-C']), adaylar);
-  if (/^python(3(\.\d+)*)?$/.test(ad)) return satirIci(arg, new Set(['-c']), new Set(['-W', '-X']), adaylar);
+  if (ad === 'node' || ad === 'nodejs') return satirIci(arg, new Set(['-e', '--eval', '-p', '--print']), new Set(['-r', '--require', '--import', '--loader', '-C']), cwd, adaylar);
+  if (/^python(3(\.\d+)*)?$/.test(ad)) return satirIci(arg, new Set(['-c']), new Set(['-W', '-X']), cwd, adaylar);
 }
 
 function sed(arg, cwd, adaylar) {
@@ -452,7 +469,7 @@ function kopya(ad, arg, cwd, adaylar) {
   }
 }
 
-function satirIci(arg, kodSecenekleri, argliSecenekler, adaylar) {
+function satirIci(arg, kodSecenekleri, argliSecenekler, cwd, adaylar) {
   for (let k = 0; k < arg.length; k++) {
     const a = arg[k].deger;
     let kod = null;
@@ -462,23 +479,33 @@ function satirIci(arg, kodSecenekleri, argliSecenekler, adaylar) {
     else if (a.startsWith('-')) continue;
     else return; // betik dosyası: sonraki argümanlar betiğindir
     if (kod !== null) {
-      const yol = kodYazmasi(kod);
-      if (yol !== null) adaylar.push({ tur: 'kod', yol });
+      for (const { cagri, yol } of kodYazmalari(kod)) adaylar.push({ tur: 'kod', cagri, yol, cwd });
       return;
     }
   }
 }
 
-// Satır içi kodda yazma varsa hedef yolunu (bulunamazsa SATIR_ICI) döndürür; yoksa null.
-export function kodYazmasi(kod) {
-  const m = KOD_YAZMA.exec(kod);
-  if (m) {
+// Satır içi koddaki her yazma için { cagri, yol } döndürür. yol, hedef doğrudan yazılmış bir dizgiyse o
+// dizgidir; değişken ya da hesaplanmış bir ifadeyse null (düzeltme turu 1: null hedef reddedilir).
+export function kodYazmalari(kod) {
+  const sonuc = [];
+  const yazmaRe = new RegExp(KOD_YAZMA.source, 'g');
+  let m;
+  while ((m = yazmaRe.exec(kod)) !== null) {
+    let p = null;
     if (m[1].startsWith('write_')) {
-      const p = /Path\s*\(\s*(['"])([^'"]*)\1\s*\)\s*\.\s*$/.exec(kod.slice(0, m.index));
-      return p ? p[2] : SATIR_ICI;
+      p = /Path\s*\(\s*(['"])([^'"]*)\1\s*\)\s*\.\s*$/.exec(kod.slice(0, m.index));
+    } else {
+      // Kopyalama/taşımada hedef ikinci argümandır (ek kararlar); öteki çağrılarda ilk argüman.
+      const sonra = kod.slice(m.index + m[1].length);
+      const ac = /^\s*\(/.exec(sonra);
+      if (ac) {
+        const arg = virgulleBol(parantezIci(sonra, ac[0].length))[HEDEF_IKINCI.test(m[1]) ? 1 : 0];
+        p = arg === undefined ? null : /^\s*(['"`])([^'"`]*)\1\s*$/.exec(arg);
+        if (p && p[1] === '`' && p[2].includes('${')) p = null;
+      }
     }
-    const p = /^\s*\(\s*(['"`])([^'"`]*)\1/.exec(kod.slice(m.index + m[1].length));
-    return p ? p[2] : SATIR_ICI;
+    sonuc.push({ cagri: m[1], yol: p ? p[2] : null });
   }
   const acRe = /(\.?)\bopen\s*\(/g;
   let o;
@@ -494,14 +521,12 @@ export function kodYazmasi(kod) {
       if (l && YAZMA_KIPI.test(l[2])) yazma = true;
     });
     if (!yazma) continue;
-    if (yontem) {
-      const p = /Path\s*\(\s*(['"])([^'"]*)\1\s*\)\s*\.$/.exec(kod.slice(0, o.index + 1));
-      return p ? p[2] : SATIR_ICI;
-    }
-    const l = /^\s*(['"])([^'"]*)\1\s*$/.exec(parcalar[0] ?? '');
-    return l ? l[2] : SATIR_ICI;
+    let p;
+    if (yontem) p = /Path\s*\(\s*(['"])([^'"]*)\1\s*\)\s*\.$/.exec(kod.slice(0, o.index + 1));
+    else p = /^\s*(['"])([^'"]*)\1\s*$/.exec(parcalar[0] ?? '');
+    sonuc.push({ cagri: 'open', yol: p ? p[2] : null });
   }
-  return null;
+  return sonuc;
 }
 
 function parantezIci(s, bas) {
@@ -572,34 +597,94 @@ function git(cwd, ...arg) {
   return spawnSync('git', ['-C', cwd, ...arg], { encoding: 'utf8', timeout: 5000 });
 }
 
-function depoKoku(cwd) {
-  const r = git(cwd, 'rev-parse', '--show-toplevel');
-  if (r.status !== 0 || !r.stdout.trim()) return null;
-  return gercekYol(r.stdout.trim());
+// Var olan en yakın klasörün gerçek yolu; bulunamazsa null.
+function enYakinKlasor(p) {
+  let ust = p;
+  for (;;) {
+    try {
+      const g = fs.realpathSync.native(ust);
+      if (fs.statSync(g).isDirectory()) return g;
+    } catch {
+      // yok: bir üste çık
+    }
+    const yukari = path.dirname(ust);
+    if (yukari === ust) return null;
+    ust = yukari;
+  }
 }
 
-// Reddedilecek ilk yolu (depo köküne göre) döndürür; yoksa null.
+// "Depo içi" = kancanın cwd'sindeki deponun `git worktree list`'teki bütün çalışma klasörleri
+// (düzeltme turu 1). Depo değilse ya da git yanıt vermezse null.
+function calismaKlasorleri(cwd) {
+  const r = git(cwd, 'worktree', 'list', '--porcelain');
+  if (r.status !== 0) return null;
+  const kokler = new Set(
+    r.stdout.split('\n').filter((s) => s.startsWith('worktree ')).map((s) => gercekYol(s.slice('worktree '.length))),
+  );
+  return kokler.size ? kokler : null;
+}
+
+// Reddedilecekse ileti metnini, değilse null döndürür.
 export function denetle(girdi) {
   const komut = girdi?.tool_input?.command;
   if (girdi?.tool_name !== 'Bash' || typeof komut !== 'string') return null;
   const cwd = girdi.tool_input.cwd ?? girdi.cwd ?? process.cwd();
   const adaylar = adaylariBul(komut, cwd);
   if (!adaylar.length) return null;
-  const kok = depoKoku(cwd);
-  if (kok === null) return null;
+  const kokler = calismaKlasorleri(cwd);
+  if (kokler === null) return null;
+
+  // Her hedefin çalışma klasörü kendi var olan en yakın klasöründen bulunur (klasör başına bir git çağrısı).
+  const kokOnbellek = new Map();
+  const kokBul = (klasor) => {
+    if (!kokOnbellek.has(klasor)) {
+      const r = git(klasor, 'rev-parse', '--show-toplevel');
+      kokOnbellek.set(klasor, r.status === 0 && r.stdout.trim() ? gercekYol(r.stdout.trim()) : null);
+    }
+    return kokOnbellek.get(klasor);
+  };
+  const cwdKlasoru = enYakinKlasor(path.resolve(cwd));
+  const anaKok = cwdKlasoru && kokBul(cwdKlasoru);
   const yoksayilan = new Map();
+
+  // Depo içinde ve yoksayılmayan bir hedefse iletide gösterilecek yolu döndürür; değilse null.
+  const depoIciYol = (ham, hedefCwd, kopya = false) => {
+    const mutlak = gercekYol(path.resolve(hedefCwd, ham));
+    // Ek kararlar: herhangi bir çalışma klasörünün .git ya da .claude alanı, git yoksaysa da reddedilir.
+    // Bu iki alanda kopyalamada uzantı süzgeci de uygulanmaz.
+    for (const kok of kokler) {
+      const goreli = path.relative(kok, mutlak);
+      const ilk = goreli.split(path.sep)[0];
+      if (ilk === '.git' || ilk === '.claude') return kok === anaKok ? goreli : mutlak;
+    }
+    if (kopya && !METIN_UZANTILARI.has(path.extname(mutlak).toLowerCase())) return null;
+    const klasor = enYakinKlasor(path.dirname(mutlak));
+    const kok = klasor && kokBul(klasor);
+    if (!kok || !kokler.has(kok)) return null;
+    const goreli = path.relative(kok, mutlak);
+    if (goreli === '' || goreli.startsWith('..') || path.isAbsolute(goreli)) return null;
+    if (!yoksayilan.has(mutlak)) {
+      // 0: yoksayılıyor, 1: yoksayılmıyor. Başka her sonuç (zaman aşımı, hata) belirsizdir; çökmede
+      // engellememe ilkesiyle komut engellenmez.
+      const durum = git(kok, 'check-ignore', '-q', '--', mutlak).status;
+      yoksayilan.set(mutlak, durum !== 1);
+    }
+    if (yoksayilan.get(mutlak)) return null;
+    return kok === anaKok ? goreli : mutlak;
+  };
+
   for (const a of adaylar) {
-    if (a.tur === 'kod') return a.yol;
+    if (a.tur === 'kod') {
+      if (a.yol === null) return iletiHesaplanmis(a.cagri);
+      const yol = depoIciYol(a.yol, a.cwd);
+      if (yol !== null) return iletiKod(yol);
+      continue;
+    }
     if (a.yol.ikame) continue;
     const ham = genislet(a.yol.deger);
     if (ham === '' || ham === '/dev/null') continue;
-    if (a.tur === 'kopya' && !METIN_UZANTILARI.has(path.extname(ham))) continue;
-    const mutlak = gercekYol(path.resolve(a.cwd, ham));
-    const goreli = path.relative(kok, mutlak);
-    if (goreli === '' || goreli.startsWith('..') || path.isAbsolute(goreli)) continue;
-    if (!yoksayilan.has(mutlak)) yoksayilan.set(mutlak, git(kok, 'check-ignore', '-q', '--', mutlak).status === 0);
-    if (yoksayilan.get(mutlak)) continue;
-    return goreli;
+    const yol = depoIciYol(ham, a.cwd, a.tur === 'kopya');
+    if (yol !== null) return ileti(yol);
   }
   return null;
 }
@@ -607,9 +692,9 @@ export function denetle(girdi) {
 function ana() {
   try {
     const girdi = JSON.parse(fs.readFileSync(0, 'utf8'));
-    const yol = denetle(girdi);
-    if (yol !== null) {
-      process.stderr.write(ileti(yol) + '\n');
+    const mesaj = denetle(girdi);
+    if (mesaj !== null) {
+      process.stderr.write(mesaj + '\n');
       process.exitCode = 2;
     }
   } catch (hata) {

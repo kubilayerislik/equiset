@@ -73,6 +73,14 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
     kuralı her dal için ayrı geçerlidir.
   - **Onay soruları tek mesajda.** Onay gerektiren sorular tek mesajda toplanır; her sorunun hangi dala ait
     olduğu yazılır.
+- **Kanca ve Claude ayarları onaysız commit edilmez** (proje sahibi, 20 Aralık 2026; karar verildi; v031
+  birleşirken CLAUDE.md'ye de eklenir). `.claude/**` ve `scripts/kanca/**` altındaki her değişiklik, main'e
+  birleştirme gibi, proje sahibinin açık onayı olmadan commit edilmez. Gerekçe: kancalar onaysız ve hemen kabuk
+  komutu çalıştırır. Onay isteği tek mesajda, farkı ve testleri göstererek yapılır.
+  - **Ek** (proje sahibi, 20 Aralık 2026): kural yalnızca commit'i değil, canlı kancanın okuduğu çalışma
+    klasöründeki değişikliği de kapsar. Bu dosyalar her zaman ayrı bir klasörde ve dalda geliştirilir (ör.
+    `gorev28`, v031'den). Betik testlerde doğrudan çağrılarak sınanır, canlı kanca üzerinden denenmez. Onaydan sonra
+    dal v031'e birleştirilir; kanca o anda güncellenir.
 - **İstenmemiş kural yok** (proje sahibi, 19 Aralık 2026): görevde istenmemiş bir kural ya da davranış
   uygulanmadan önce durulur ve proje sahibine sorulur; önce yapılıp sonra bildirilmez.
 - Uygulayıcı her commit'ten sonra `v031` dalını push eder (proje sahibi, 17 Aralık 2026): iş bilgisayardan
@@ -1161,9 +1169,44 @@ v050 Görev 6). Yürütme: küçük bir görev, kendi gözden geçirmesiyle.
   Kaçak denemeleri de sınanır:
   - /tmp'de yazıp `cp` ile depoya koymak;
   - satır içi `writeFileSync`.
-- [ ] **Etkinleşme.** Kanca depodaki `.claude/settings.json`'a girer. Etkin olması için proje sahibinden `/hooks`
-  onayı istenir.
+- [x] **Etkinleşme** (20 Aralık 2026'da düzeltildi, proje sahibi). Kanca depodaki `.claude/settings.json`'a girer.
+  Ayar dosyasındaki kanca değişiklikleri, Claude Code'un dosya izleyicisiyle kendiliğinden alınır; `/hooks` menüsü
+  yalnızca gösterir, onay adımı değildir. Kanca `f978f73` commit'iyle bu oturumda etkin oldu.
 - **Bilinen sınır:** kanca bir betiğin kendi içinde yaptığı yazmaları göremez. Bir korkuluktur, kum havuzu değildir.
+- **Yapıldı:** `f978f73`. Gözden geçirme "düzeltme gerekli" dedi.
+- [ ] **Düzeltme turu 1** (proje sahibi kararları, 20 Aralık 2026; karar verildi).
+  - **Satır içi `node -e` / `python -c` yazmaları:** hedef doğrudan yazılmış bir yolsa ve depo dışındaysa (`/tmp`,
+    scratchpad) izin verilir. Hedef bir değişken ya da hesaplanmış bir ifadeyse reddedilir. Ret iletisi satır içi
+    kod için doğru yeri söyler; "Depo içindeki /tmp/…" yazmaz.
+  - **Uzantı karşılaştırması** büyük/küçük harfe duyarsızdır (`.MD`, `.r`).
+  - **"Depo içi"nin tanımı:** `git worktree list`'teki bütün çalışma klasörleridir (`../equiset-v050` dahil). Her
+    hedefin deposu kendi klasöründen bulunur. Test, geçici bir çalışma klasörüyle yapılır.
+  - **Onay kuralı:** Bu tur `scripts/kanca/**` ve `.claude/**` dosyalarına dokunduğu için commit'ten önce proje
+    sahibinin açık onayı alınır (Global Constraints).
+  - **Durum:** Tur, `gorev28` dalında (`../equiset-g28`) yapıldı ve commit edilmedi. Yeniden gözden geçirme onayladı.
+  - [ ] **Ek kararlar** (proje sahibi, 20 Aralık 2026; karar verildi; aynı turda, `gorev28`'de):
+    - **`.git/**` altına kabukla yazma reddedilir.** Bugün `rev-parse` `.git` içinde başarısız olduğu için bu
+      yazmalar geçiyor.
+    - **Git'in yoksaydığı yollar serbest kalır.** Ancak `.claude/**` (`settings.local.json` dahil) ve `.git/**`,
+      yoksayılsalar da reddedilir.
+    - **Satır içi yazma listesi** yaygın türevlerle genişler:
+      - node: `fs.writeFile`, `fs.promises.writeFile`, `fs.copyFileSync`, `fs.renameSync`, `fs.cpSync`;
+      - python: `shutil.copy*`, `shutil.move`, `os.rename`, `os.replace`, `Path.write_text`,
+        `Path.write_bytes`.
+
+      Hedef kuralı aynıdır: doğrudan yazılmış ve depo dışındaysa serbesttir.
+    - **Testler:** her yeni madde için en az bir ret ve bir izin testi.
+    - **Yalnızca adı geçen yazma çağrısı** reddedilmeye devam eder.
+    - **`.claude/**`'ye kopyalama:** `cp`, `mv`, `install` ve `rsync` için uzantı süzgeci uygulanmaz; ikili ya da
+      uzantısız dosya da reddedilir (yeniden gözden geçirmenin bulgusu, kararın uygulanması).
+    - **Ek yazma çağrıları eklenmez** (proje sahibi, 20 Aralık 2026; karar verildi). Bunlar node'un asenkron
+      türevleri, `openSync`, `Path.rename`/`replace` ve `os.link`/`symlink`. Gerekçe: kanca kazara ihlalleri
+      durdurmak içindir; gözlenen ihlal biçimleri kapsanıyor. Yeni bir biçimde ihlal görülürse eklenir.
+  - **Sonra:**
+    1. kısa bir yeniden gözden geçirme;
+    2. son fark, testler ve komutlarla tek bir onay isteği;
+    3. onaydan sonra `gorev28`'de commit, push ve CI;
+    4. CI yeşilse v031'e birleştirme.
 
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
 
@@ -1183,6 +1226,37 @@ satırın ▲ alıp almadığı koşudan koşuya değişiyordu.
     tanımsız çıkar.
   - Test, ekran okuyucu metnini doğrular: "fark hesaplanamadı", yön yok.
   - Kurulamazsa nedeni rapora yazılır.
+
+### Task 30: Kanca güvenlik bulguları (düşük öncelik; proje sahibi kararı, 20 Aralık 2026)
+
+**Gerekçe:** Kanca bir kum havuzu değildir; kazara ihlalleri durdurmak içindir. Aşağıdaki yollar ancak bilerek
+kurulursa işler. Bu yüzden Görev 28'in birleştirmesi onaylanan sürümle sürdü. Bulgular ayrı, küçük bir turda
+kapatılır.
+
+**Onay kuralı:** ayrı klasör ve dal; betik testlerde doğrudan çağrılır; commit'ten önce proje sahibinin onayı
+(Global Constraints).
+
+**Bulgular** (otomatik güvenlik incelemesi, `gorev28` commit'i `34ebc70`, metinleri aynen):
+1. [MEDIUM] Parser differential / guard bypass. Satır içi koddaki düz hedef, `/^\s*(['"`])([^'"`]*)\1\s*$/`
+   kalıbıyla alınıyor; kaçış dizileri çözülmüyor. Öneri: "Only accept a literal target when it contains no
+   backslash (and no other escape or concatenation syntax). Otherwise set `yol = null` so the existing 'computed
+   target' rejection applies." Ek not: aynı komutta önce kurulan hedefler (ör. /tmp altında `ln -s`) komut
+   çalışmadan denetlenemez.
+2. [MEDIUM] Guard bypass (nested repository / submodule). Hedefin kökü `rev-parse --show-toplevel` ile
+   bulunuyor; arada iç içe bir `.git` varsa kök çalışma klasörlerinden biri olmuyor ve yol depo dışı sayılıyor.
+   Öneri: "First check whether the path is lexically/physically inside any root in `kokler` … Treat it as inside
+   the repo whenever it is under a worktree root, even if a nested .git is in between … Use rev-parse only to pick
+   which worktree the path belongs to, never to clear a path as outside."
+3. [MEDIUM] Parser differential (string-literal escapes in inline code). 1. bulgunun öteki kalıplardaki (`Path(…)`,
+   ikinci argüman) benzeri. Öneri: "Treat any literal path that contains a backslash (or any escape sequence) as
+   computed (yol = null, deny)."
+
+**Yapılacaklar:**
+- [ ] Satır içi koddaki hedef yolda ters eğik çizgi (kaçış dizisi) varsa yol "hesaplanmış hedef" sayılır ve
+  reddedilir. Bu, bütün kalıplar için geçerlidir (bulgu 1 ve 3).
+- [ ] Bir çalışma klasörünün altındaki her yol, arada iç içe bir `.git` (alt modül, iç içe depo) olsa da depo içi
+  sayılır (bulgu 2).
+- [ ] Her biri için güvenlik incelemesinin örnekleriyle birer ret testi. Testler önce düşer.
 
 ### Task 26: CI hızlandırma (A ve D; proje sahibi kararı, 20 Aralık 2026)
 
@@ -1260,6 +1334,10 @@ main'de. Aşağıdaki CLAUDE.md maddesi bu yüzden kapandı. Kılavuz dizgisi ma
 - **Ertelenen (proje sahibi notu, 19 Aralık 2026):** başlık bağlaç kuralı bugün yalnızca küçük harfli "ve", "ile",
   "veya", "ya"yı tanır; "ya" için ardından "da" gelmesine bakılmaz. Büyük harfli bağlaçlar ileride kurala alınırsa
   küçük harfe çevirme Türkçe kurallarıyla yapılır (İ→i, I→ı).
+- [ ] **CLAUDE.md'ye kanca onay kuralı (proje sahibi, 20 Aralık 2026).** v031 main'e birleşirken eklenir:
+  `.claude/**` ve `scripts/kanca/**` altındaki her değişiklik, proje sahibinin açık onayı olmadan commit edilmez.
+  Kural, canlı kancanın okuduğu çalışma klasöründeki değişikliği de kapsar. Bu dosyalar her zaman ayrı bir
+  klasörde geliştirilir.
 - [ ] **CLAUDE.md'ye paralel çalışma kuralı (proje sahibi, 20 Aralık 2026).** v031 main'e birleşirken Global
   Constraints'teki "Paralel çalışma kuralı" eklenir.
 - [ ] **CLAUDE.md'ye CI kuralı (proje sahibi, 20 Aralık 2026; 19 Aralık'taki belge commit'i istisnasının yerini

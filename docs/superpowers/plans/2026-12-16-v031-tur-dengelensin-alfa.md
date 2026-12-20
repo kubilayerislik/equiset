@@ -1382,6 +1382,11 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
   2. **Sonuç ekranı.** Sayı olmayan değer metnine "gruplara alma" eki konmaz; Görev 32'nin dökümü bu kişileri zaten
      sayıyor.
   3. **Ardından** `gorev33` v031'e `--no-ff` ile birleştirilir. CI yeşil okununca dal ve klasör temizlenir.
+  - **Ölçüm** (uygulayıcı, 20 Aralık 2026). Kısa metin yalnızca CSS ile 901 pikselde tek satıra sığmaz: tek satır
+    için yaklaşık 251 piksel gerekiyor, kalan yer yaklaşık 201 piksel. 1280 pikselde de bugünkü CSS'le 3 satıra
+    kırılır.
+  - **Karar yinelendi** (proje sahibi, 20 Aralık 2026). Açıklama yerinde kalır ve kısalır (b). Sütun adının altına
+    taşınmaz (c), çünkü o zaman anahtardan uzaklaşır.
 
 ### Task 31 A aşaması kararları (proje sahibi, 20 Aralık 2026; `kilavuz-a`, B'den önce)
 
@@ -1606,6 +1611,17 @@ kapatılır.
     planda "bilinen sınır" listesine yazılır ve Görev 34'e eklenir.
   - **Koşullu onay** (B) ölçütüyle geçerlidir. Ölçüt sağlanırsa şunlar yapılır: commit, CI, v031'e birleştirme,
     canlı gösterim ve temizlik. Sağlanmazsa proje sahibine getirilir.
+- **İkinci düzeltme turunun ardından iki ek karar** (proje sahibi, 20 Aralık 2026). İkisi de üçüncü güvenlik
+  gözden geçirmesine dahil edilir; koşullu onay (B) ölçütüyle geçerlidir.
+  1. **Mutlak yola çözülen değişken.** Değişkenli hedef kancanın ortamından (`$TMPDIR`, `$HOME` vb.) ya da
+     `$(mktemp)`'ten mutlak bir yola çözülüyorsa, komutta `cd` olsa da mutlak yol gibi değerlendirilir.
+     - `cd` yalnızca göreli hedefleri ve çözülemeyen değişkenleri etkiler.
+     - Değişken aynı komutta yeniden atanmışsa bilinmez kalır.
+     - Testler:
+       - serbest: `cd web && pnpm test > "$TMPDIR/w.log"` ve `t=$(mktemp); cd web && pnpm test > "$t"`;
+       - reddedilir: `cd /tmp && echo x > a.txt` ve `export TMPDIR=docs; cd web && echo x > "$TMPDIR/a"`.
+  2. **Tırnak içindeki sözcükler** (örneğin commit mesajındaki "eval" ya da "case") anahtar sözcük sayılmaz. Bu
+     ucuz değilse bilinen sınır olarak yazılır.
 
 ### Task 34: Kancanın kapsam dışı kalan yazma yolları (düşük öncelik; proje sahibi kararı, 20 Aralık 2026; v0.3.1 yayımını bekletmez)
 

@@ -101,7 +101,9 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   await expect(page.getByTestId('love-satiri').first()).toBeVisible();
   expect(await page.getByTestId('love-satiri').count()).toBeGreaterThan(0);
   await expect(
-    page.getByTestId('love-okunan').filter({ hasText: /^Yaş: fark −?\d,\d{3}, Deney \d+,\d{2}, Kontrol \d+,\d{2}$/ }),
+    page.getByTestId('love-okunan').filter({
+      hasText: /^Yaş: (küçük fark; )?fark \d,\d{3}; (Deney grubunda daha fazla|Kontrol grubunda daha fazla|iki grupta aynı)\.$/,
+    }),
   ).toHaveCount(1);
   // Ayrıntılı tablo: SMD ve p üç ondalık, p baştaki sıfırsız (çekirdeğin metni).
   const yasSatiri = page.getByTestId('rapor-tablosu').locator('tbody tr').filter({ has: page.locator('td:first-child', { hasText: /^Yaş$/ }) });
@@ -384,7 +386,11 @@ test('Love grafiği: 8\'den fazla seçenekli bilgi klavyeyle katlanır ve açıl
       await expect(duzey).toBeVisible();
     } else {
       await expect(hedef).toBeHidden();
-      await expect(page.getByTestId('love-okunan').filter({ hasText: /^Bölüm: fark −?\d,\d{3}$/ })).toBeVisible();
+      await expect(
+        page.getByTestId('love-okunan').filter({
+          hasText: /^Bölüm: (küçük fark; )?fark \d,\d{3}; (Deney grubunda daha fazla|Kontrol grubunda daha fazla|iki grupta aynı)\.$/,
+        }),
+      ).toBeVisible();
     }
   }
 });
@@ -420,13 +426,10 @@ test('Love grafiği: eksen etiketleri 390 ve 1280 px genişlikte çakışmaz, me
   }
   expect(sonuc[390].eksen).toBeLessThan(sonuc[1280].eksen);
   expect(sonuc[390].sayi).toBeLessThanOrEqual(sonuc[1280].sayi);
-  // Eksi solda, artı sağda: etiketler işaretli ve sıfırın iki yanında simetrik ("−0,2 … 0,2").
+  // Aynalı eksen (Görev 27): etiketler işaretsiz ve sıfırın iki yanında simetrik (aynı metinler).
   const metinler = await etiketler.allTextContents();
-  const sifir = metinler.indexOf('0');
-  expect(sifir, metinler.join(' ')).toBeGreaterThan(0);
-  for (const m of metinler.slice(0, sifir)) expect(m).toMatch(/^−/);
-  for (const m of metinler.slice(sifir + 1)) expect(m).toMatch(/^\d/);
-  expect(metinler.map((m) => m.replace('−', ''))).toEqual([...metinler].reverse().map((m) => m.replace('−', '')));
+  for (const m of metinler) expect(m).not.toMatch(/[−-]/);
+  expect(metinler).toEqual([...metinler].reverse());
 });
 
 /**
@@ -502,7 +505,7 @@ const grafikOlc = (page: Page) =>
     };
   });
 
-test('denge grafiği: başlık cümlesi, eksi solda artı sağda, işaretli eksen, yön yazıları, sütunlar ve tek şerit', async ({ page }) => {
+test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön yazıları, sütunlar ve tek şerit', async ({ page }) => {
   await gruplaraGec(page, kucukFarkDosyasi(), false);
   await page.getByRole('textbox', { name: 'Birinci grubun adı' }).fill(UZUN_DENEY);
   await page.getByRole('textbox', { name: 'İkinci grubun adı' }).fill(UZUN_KONTROL);
@@ -525,19 +528,17 @@ test('denge grafiği: başlık cümlesi, eksi solda artı sağda, işaretli ekse
   await expect(page.getByTestId('love-serit-etiketi')).toHaveText('ihmal edilebilir fark (±0,1)');
   await expect(page.getByTestId('love-eksen-adi')).toHaveText('Standartlaştırılmış ortalama farkı');
 
-  // Yön yazıları kullanıcının etiketleriyle, oksuz: solda kontrol, sağda deney (SMD = deney − kontrol).
-  await expect(page.getByTestId('love-yon-sol')).toHaveText(`${UZUN_KONTROL} grubunda daha fazla`);
-  await expect(page.getByTestId('love-yon-sag')).toHaveText(`${UZUN_DENEY} grubunda daha fazla`);
+  // Yön yazıları kullanıcının etiketleriyle, oksuz: solda deney, sağda kontrol (aynalı, Görev 27).
+  await expect(page.getByTestId('love-yon-sol')).toHaveText(`${UZUN_DENEY} grubunda daha fazla`);
+  await expect(page.getByTestId('love-yon-sag')).toHaveText(`${UZUN_KONTROL} grubunda daha fazla`);
   // Sütun başlıkları: Fark, deney, kontrol (oksuz).
   await expect(page.getByTestId('love-sutun-basligi')).toHaveText(['Fark', UZUN_DENEY, UZUN_KONTROL]);
 
-  // Eksen etiketleri işaretli: soldakiler eksi, sağdakiler artı (işaretsiz yazılır).
+  // Eksen etiketleri işaretsiz.
   const etiketler = await page.getByTestId('love-etiketi').allTextContents();
   expect(etiketler.length).toBeGreaterThanOrEqual(3);
+  for (const e of etiketler) expect(e).not.toMatch(/[−-]/);
   expect(etiketler).toContain('0');
-  const sifirSirasi = etiketler.indexOf('0');
-  for (const e of etiketler.slice(0, sifirSirasi)) expect(e).toMatch(/^−\d/);
-  for (const e of etiketler.slice(sifirSirasi + 1)) expect(e).toMatch(/^\d/);
 
   const o = await grafikOlc(page);
   expect(o.metin).not.toMatch(/[←→]/);
@@ -553,25 +554,30 @@ test('denge grafiği: başlık cümlesi, eksi solda artı sağda, işaretli ekse
   expect(o.serit.sol).toBeLessThan(o.sifir.orta);
   expect(o.serit.sag).toBeGreaterThan(o.sifir.orta);
 
-  // Pozitif SMD (deney − kontrol) sıfırın sağında, negatif solunda.
+  // Aynalı çizim: pozitif SMD (deney − kontrol) sıfırın solunda, negatif sağında.
   const pozitif = o.isaretler.filter((i) => i.smd > 0);
   const negatif = o.isaretler.filter((i) => i.smd < 0);
   expect(pozitif.length, JSON.stringify(o.isaretler)).toBeGreaterThan(0);
   expect(negatif.length, JSON.stringify(o.isaretler)).toBeGreaterThan(0);
-  for (const i of pozitif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(o.sifir.orta + 1);
-  for (const i of negatif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(o.sifir.orta - 1);
+  for (const i of pozitif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(o.sifir.orta - 1);
+  for (const i of negatif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(o.sifir.orta + 1);
 
-  // Sigara satırı: ▲ uyarı renginde; Fark metni çekirdeğin değeri (APA tablosundaki SMD ile aynı).
+  // Sigara satırı: ▲ uyarı renginde; Fark metni çekirdeğin değerinin mutlak değeri (Görev 27);
+  // APA tablosundaki işaretli SMD değişmez. Ekran okuyucu metni işaretsiz Fark ve yönü sözle verir.
   const sigara = page.getByTestId('love-satiri').filter({ hasText: 'Sigara · Hayır' });
   const fark = sigara.getByTestId('love-fark');
-  await expect(fark).toHaveText(/^▲ −?\d,\d{3}$/);
+  await expect(fark).toHaveText(/^▲ \d,\d{3}$/);
   await expect(fark).toHaveClass(/text-warning/);
   await expect(sigara.getByTestId('love-isaret')).toHaveText('▲');
   const farkMetni = (await fark.textContent())!.replace('▲ ', '');
   const apaSatiri = page.getByTestId('apa-tablo').locator('tbody tr', { hasText: 'Hayır' });
-  await expect(apaSatiri.locator('td').filter({ hasText: new RegExp(`^${farkMetni}$`) })).toHaveCount(1);
+  const apaFark = apaSatiri.locator('td').filter({ hasText: new RegExp(`^−?${farkMetni}$`) });
+  await expect(apaFark).toHaveCount(1);
+  const isaretliFark = (await apaFark.textContent())!;
+  const smd = Number(await sigara.getByTestId('love-isaret').getAttribute('data-smd'));
+  expect(isaretliFark.startsWith('−'), `APA ${isaretliFark}, SMD ${smd}`).toBe(smd < 0);
   await expect(sigara.getByTestId('love-okunan')).toHaveText(
-    new RegExp(`^Sigara · Hayır: fark ${farkMetni}, ${UZUN_DENEY} %\\d+,\\d, ${UZUN_KONTROL} %\\d+,\\d$`),
+    `Sigara · Hayır: küçük fark; fark ${farkMetni}; ${smd > 0 ? UZUN_DENEY : UZUN_KONTROL} grubunda daha fazla.`,
   );
 
   // Tabloya bağlantı adresi değiştirmez, tabloyu gösterir.
@@ -602,8 +608,8 @@ test('denge grafiği: başlık cümlesi, eksi solda artı sağda, işaretli ekse
   const darNegatif = dar.isaretler.filter((x) => x.smd < 0);
   expect(darPozitif.length, JSON.stringify(dar.isaretler)).toBeGreaterThan(0);
   expect(darNegatif.length, JSON.stringify(dar.isaretler)).toBeGreaterThan(0);
-  for (const i of darPozitif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(dar.sifir.orta + 1);
-  for (const i of darNegatif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(dar.sifir.orta - 1);
+  for (const i of darPozitif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(dar.sifir.orta - 1);
+  for (const i of darNegatif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(dar.sifir.orta + 1);
 });
 
 const ORNEK_DOSYA = testdata('equiset-ornek.xlsx');
@@ -624,47 +630,85 @@ async function ornekSonucu(page: Page) {
   await olustur(page);
 }
 
-/** Bir satırın yönü: Fark metninin işaretinden ya da noktanın sıfıra göre yerinden. */
+/** Bir satırın yönü: değeri büyük olan grubun yanı ya da noktanın sıfıra göre yeri. */
 type Yon = 'sol' | 'sıfır' | 'sağ';
 
-test('denge grafiği: Fark sütunundaki işaret ile noktanın yönü her satırda uyuşur (proje sahibinin testi)', async ({ page }) => {
+/** Çekirdeğin değer metni ("%22,2", "34,56", "1.234,5") sayıya; "—" → NaN. */
+const degerSayisi = (m: string) => Number(m.replace('%', '').replace(/\./g, '').replace(',', '.'));
+
+test('denge grafiği: nokta değeri büyük grubun yanında; Fark sütunu işaretsiz ve noktanın merkeze uzaklığıyla tutarlı (Görev 27)', async ({ page }) => {
   await ornekSonucu(page);
   await grafigiAc(page);
   await expect(page.getByTestId('love-satiri').first()).toBeVisible();
+  // Aynalı eksen: deney solda, kontrol sağda (kullanıcının etiketleriyle).
+  await expect.soft(page.getByTestId('love-yon-sol')).toHaveText('Deney grubunda daha fazla');
+  await expect.soft(page.getByTestId('love-yon-sag')).toHaveText('Kontrol grubunda daha fazla');
+  // Ekran okuyucu metni (proje sahibi kararı): işaretsiz Fark ve yön sözle; üç durum.
+  const okunan = page.getByTestId('love-okunan');
+  await expect.soft(okunan.filter({ hasText: /^İl, Bursa:/ })).toHaveText(
+    'İl, Bursa: küçük fark; fark 0,210; Deney grubunda daha fazla.',
+  );
+  await expect.soft(okunan.filter({ hasText: /^İl, İstanbul:/ })).toHaveText(
+    'İl, İstanbul: küçük fark; fark 0,170; Kontrol grubunda daha fazla.',
+  );
+  await expect.soft(okunan.filter({ hasText: /^Öğrenim, Lisans:/ })).toHaveText('Öğrenim, Lisans: fark 0,000; iki grupta aynı.');
+  await expect.soft(okunan.filter({ hasText: /^İl, Ankara:/ })).toHaveText('İl, Ankara: fark 0,092; Deney grubunda daha fazla.');
   for (const genislik of [940, 390]) {
     await page.setViewportSize({ width: genislik, height: 900 });
-    const satirlar = await page.getByTestId('love-grafigi').evaluate((g) => {
+    const olcum = await page.getByTestId('love-grafigi').evaluate((g) => {
       const orta = (e: Element) => {
         const b = e.getBoundingClientRect();
         return (b.left + b.right) / 2;
       };
       const sifir = orta(g.querySelector('[data-testid="love-sifir"]')!);
-      return [...g.querySelectorAll('[data-testid="love-satiri"]')].map((s) => {
-        const isaret = s.querySelector('[data-testid="love-isaret"]');
-        return {
-          okunan: s.querySelector('[data-testid="love-okunan"]')?.textContent ?? '',
-          fark: s.querySelector('[data-testid="love-fark"]')?.textContent ?? '',
-          x: isaret ? orta(isaret) - sifir : null,
-        };
-      });
+      return {
+        etiketler: [...g.querySelectorAll('[data-testid="love-etiketi"]')].map((e) => ({
+          metin: e.textContent ?? '',
+          x: orta(e) - sifir,
+        })),
+        satirlar: [...g.querySelectorAll('[data-testid="love-satiri"]')].map((s) => {
+          const isaret = s.querySelector('[data-testid="love-isaret"]');
+          return {
+            okunan: s.querySelector('[data-testid="love-okunan"]')?.textContent ?? '',
+            fark: s.querySelector('[data-testid="love-fark"]')?.textContent ?? '',
+            deney: s.querySelector('[data-testid="love-deney"]')?.textContent ?? '',
+            kontrol: s.querySelector('[data-testid="love-kontrol"]')?.textContent ?? '',
+            x: isaret ? orta(isaret) - sifir : null,
+          };
+        }),
+      };
     });
-    // Örnekte bütün satırlar açık; iki yönde de satır var.
-    expect(satirlar.length).toBeGreaterThanOrEqual(10);
+    // Piksel/birim ölçeği eksen etiketlerinden: etiket metni sıfırdan uzaklıktır (işaretsiz).
+    const enUzak = olcum.etiketler.reduce((a, b) => (Math.abs(b.x) > Math.abs(a.x) ? b : a));
+    const olcek = Math.abs(enUzak.x) / Math.abs(Number(enUzak.metin.replace('−', '-').replace(',', '.')));
+    expect(olcek, JSON.stringify(olcum.etiketler)).toBeGreaterThan(0);
+    // Örnekte bütün satırlar açık ve deney/kontrol değerleri var; iki yönde de satır var.
+    expect(olcum.satirlar.length).toBeGreaterThanOrEqual(10);
     const beklenen: string[] = [];
     const gercek: string[] = [];
-    for (const s of satirlar) {
-      const metin = s.fark.replace('▲ ', '');
-      expect(metin, s.okunan).toMatch(/^−?\d,\d{3}$/);
-      const isaretYonu: Yon = /^−?0,000$/.test(metin) ? 'sıfır' : metin.startsWith('−') ? 'sol' : 'sağ';
+    for (const s of olcum.satirlar) {
+      const d = degerSayisi(s.deney);
+      const k = degerSayisi(s.kontrol);
+      expect(Number.isFinite(d) && Number.isFinite(k), `${s.okunan}: ${s.deney} / ${s.kontrol}`).toBe(true);
       expect(s.x, s.okunan).not.toBeNull();
       const x = s.x!;
-      const noktaYonu: Yon = Math.abs(x) < 0.5 ? 'sıfır' : x < 0 ? 'sol' : 'sağ';
-      beklenen.push(`${s.okunan} → ${isaretYonu}`);
-      gercek.push(`${s.okunan} → ${noktaYonu}`);
+      const metin = s.fark.replace('▲ ', '');
+      // Büyük grubun yanı: deney solda, kontrol sağda. Değerler eşit yazılmışsa nokta sıfırda.
+      const buyuk: Yon = d > k ? 'sol' : d < k ? 'sağ' : 'sıfır';
+      const nokta: Yon = Math.abs(x) < 0.5 ? 'sıfır' : x < 0 ? 'sol' : 'sağ';
+      // Fark işaretsiz; noktanın merkeze uzaklığı |Fark| × ölçek (metin 3 ondalık: ±0,0005 ve 1 px pay).
+      const farkSayisi = Math.abs(Number(metin.replace('−', '-').replace(',', '.')));
+      const uzaklikTutarli = Math.abs(Math.abs(x) - farkSayisi * olcek) <= 0.0005 * olcek + 1;
+      beklenen.push(`${s.okunan} → ${buyuk}; Fark işaretsiz; uzaklık tutarlı`);
+      gercek.push(
+        `${s.okunan} → ${nokta}; Fark ${/^\d,\d{3}$/.test(metin) ? 'işaretsiz' : `"${metin}"`}; uzaklık ${
+          uzaklikTutarli ? 'tutarlı' : `${Math.abs(x).toFixed(1)} px ≠ ${(farkSayisi * olcek).toFixed(1)} px`
+        }`,
+      );
     }
-    expect(gercek, `${genislik} px`).toEqual(beklenen);
-    expect(beklenen.some((b) => b.endsWith('sol'))).toBe(true);
-    expect(beklenen.some((b) => b.endsWith('sağ'))).toBe(true);
+    expect.soft(gercek, `${genislik} px`).toEqual(beklenen);
+    expect(beklenen.some((b) => b.includes('→ sol;'))).toBe(true);
+    expect(beklenen.some((b) => b.includes('→ sağ;'))).toBe(true);
   }
 });
 

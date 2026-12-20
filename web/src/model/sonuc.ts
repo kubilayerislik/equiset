@@ -7,7 +7,7 @@ import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import { birlestirmeMetni, GRAFIK_METINLERI } from "../hatalar.ts";
-import { OZET_GOSTERGE_ETIKETI } from "../metinler-v031.ts";
+import { GRAFIK_OKUNAN, GRAFIK_OKUNAN_AYNI, OZET_GOSTERGE_ETIKETI } from "../metinler-v031.ts";
 
 /** |SMD| bu değerden küçük değilse "küçük fark" (çekirdekteki `SMD_ESIGI`). */
 const SMD_ESIGI = 0.1;
@@ -383,14 +383,37 @@ export function eksenSiniri(gruplar: LoveGrup[]): number {
 }
 
 /**
- * Eksen etiketi metni, işaretli (Görev 25: eksi solda, artı sağda): negatifte "−", pozitifte
- * işaretsiz; 0,1'in katıysa 1, değilse 2 ondalık (ör. "−0,45"); 0 için "0".
+ * Eksen etiketi metni, işaretsiz (grafik aynalı, Görev 27: iki yanda da sıfırdan uzaklık): |v|;
+ * 0,1'in katıysa 1, değilse 2 ondalık (ör. "0,45"); 0 için "0".
  */
 export function eksenEtiketMetni(v: number): string {
   if (v === 0) return "0";
   const m = Math.abs(v);
   const onda = Math.abs(m * 10 - Math.round(m * 10)) < 1e-9 ? 1 : 2;
-  return sayiBicim(v, onda);
+  return sayiBicim(m, onda);
+}
+
+/**
+ * Grafiğin yanındaki Fark sütunu için çekirdeğin SMD metninin mutlak değeri (Görev 27): baştaki
+ * "−" (U+2212) ya da "-" kalkar; sayı yeniden yuvarlanmaz. APA ve ayrıntılı tablo işaretli kalır.
+ */
+export function farkMutlak(metin: string): string {
+  return metin.replace(/^[−-]/, "");
+}
+
+/**
+ * Grafik satırının ekran okuyucu metni (Görev 27): işaretsiz Fark ve yön sözle. Yön çekirdeğin SMD
+ * metninin (deney − kontrol) işaretinden: eksi → kontrol, artı → deney, sıfır → "iki grupta aynı";
+ * Fark tanımsızsa yön yok. `adlar` [deney, kontrol] etiketleri.
+ */
+export function grafikOkunan(ad: string, fark: string, adlar: [string, string], kucukFark: boolean): string {
+  const mutlak = farkMutlak(fark);
+  const yon = !/\d/.test(mutlak)
+    ? null
+    : /^[0.,]+$/.test(mutlak)
+      ? GRAFIK_OKUNAN_AYNI
+      : GRAFIK_METINLERI.yon(mutlak === fark ? adlar[0] : adlar[1]);
+  return GRAFIK_OKUNAN(ad, mutlak, yon, kucukFark);
 }
 
 /**

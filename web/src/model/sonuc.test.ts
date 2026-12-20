@@ -13,6 +13,8 @@ import {
   eksenSiniri,
   eksenEtiketleri,
   eksenEtiketMetni,
+  farkMutlak,
+  grafikOkunan,
   farkAyrintilari,
   grafikBasligi,
   grafikOzeti,
@@ -657,26 +659,45 @@ test("eksenEtiketleri: üst kademeler 2 ve 5; aralık kuralı geniş eksende de 
   assert.deepEqual(eksenEtiketleri(0.2, 159), [-0.2, 0, 0.2]);
 });
 
-test("eksenEtiketMetni: işaretli (eksi solda, artı sağda); 0,1'in katı değilse 2 ondalık", () => {
+test("eksenEtiketMetni: işaretsiz mutlak değer (aynalı grafik, Görev 27); 0,1'in katı değilse 2 ondalık", () => {
   const metinler = (sinir: number, w: number) => eksenEtiketleri(sinir, w).map(eksenEtiketMetni);
-  assert.deepEqual(metinler(0.2, 320), ["−0,2", "−0,1", "0", "0,1", "0,2"]);
-  // Uç etiket yedeği (−r, 0, r) de işaretli.
-  assert.deepEqual(metinler(0.45, 150), ["−0,45", "0", "0,45"]);
-  assert.deepEqual(metinler(1.95, 150), ["−1,95", "0", "1,95"]);
+  assert.deepEqual(metinler(0.2, 320), ["0,2", "0,1", "0", "0,1", "0,2"]);
+  // Uç etiket yedeği (−r, 0, r) de işaretsiz.
+  assert.deepEqual(metinler(0.45, 150), ["0,45", "0", "0,45"]);
+  assert.deepEqual(metinler(1.95, 150), ["1,95", "0", "1,95"]);
   // 0,35 @ 140 px: adım 0,2 yeter, uçlar etiketlenmez.
-  assert.deepEqual(metinler(0.35, 140), ["−0,2", "0", "0,2"]);
+  assert.deepEqual(metinler(0.35, 140), ["0,2", "0", "0,2"]);
   assert.equal(eksenEtiketMetni(0.3), "0,3");
-  assert.equal(eksenEtiketMetni(-0.1), "−0,1");
+  assert.equal(eksenEtiketMetni(-0.1), "0,1");
   assert.equal(eksenEtiketMetni(2), "2,0");
   assert.equal(eksenEtiketMetni(0), "0");
-  // Soldakiler (negatif) "−" ile, sağdakiler işaretsiz; ASCII eksi yok.
   for (const r of [0.2, 0.35, 0.75, 2.3, 4.5])
     for (const w of [60, 140, 320, 1200])
-      for (const v of eksenEtiketleri(r, w)) {
-        const m = eksenEtiketMetni(v);
-        assert.ok(!m.includes("-"), `${r}@${w}: ${m}`);
-        assert.equal(m.startsWith("−"), v < 0, `${r}@${w}: ${v} → ${m}`);
-      }
+      for (const m of metinler(r, w)) assert.ok(!m.includes("−") && !m.includes("-"), `${r}@${w}: ${m}`);
+});
+
+test("farkMutlak: çekirdeğin SMD metninden baştaki eksi kalkar; yeniden yuvarlanmaz (Görev 27)", () => {
+  assert.equal(farkMutlak("−0,170"), "0,170");
+  assert.equal(farkMutlak("-0,170"), "0,170");
+  assert.equal(farkMutlak("0,170"), "0,170");
+  assert.equal(farkMutlak("−1,234"), "1,234");
+  assert.equal(farkMutlak("0,000"), "0,000");
+  assert.equal(farkMutlak("—"), "—");
+});
+
+test("grafikOkunan: işaretsiz Fark ve yön sözle; deneyde fazla, kontrolde fazla, eşit (Görev 27)", () => {
+  const adlar: [string, string] = ["Müdahale", "Bekleme"];
+  // Deneyde fazla (SMD pozitif).
+  assert.equal(grafikOkunan("İl · Bursa", "0,210", adlar, true), "İl · Bursa: küçük fark; fark 0,210; Müdahale grubunda daha fazla.");
+  // Kontrolde fazla (SMD negatif; U+2212 ya da ASCII eksi).
+  assert.equal(grafikOkunan("İl · İstanbul", "−0,170", adlar, true), "İl · İstanbul: küçük fark; fark 0,170; Bekleme grubunda daha fazla.");
+  assert.equal(grafikOkunan("Yaş", "-0,050", adlar, false), "Yaş: fark 0,050; Bekleme grubunda daha fazla.");
+  // Eşit.
+  assert.equal(grafikOkunan("Öğrenim, Lisans", "0,000", adlar, false), "Öğrenim, Lisans: fark 0,000; iki grupta aynı.");
+  assert.equal(grafikOkunan("Öğrenim, Lisans", "−0,000", adlar, false), "Öğrenim, Lisans: fark 0,000; iki grupta aynı.");
+  // ▲ olmayan satırda "küçük fark" yok; Fark tanımsızsa yön yazılmaz.
+  assert.equal(grafikOkunan("Ankara", "0,092", ["Deney", "Kontrol"], false), "Ankara: fark 0,092; Deney grubunda daha fazla.");
+  assert.equal(grafikOkunan("Sabit", "—", adlar, false), "Sabit: fark —.");
 });
 
 const HEPSI = "Bütün bilgilerde iki grup birbirine çok yakın.";

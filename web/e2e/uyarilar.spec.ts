@@ -174,7 +174,7 @@ test('şablonun açık tuttuğu herkeste aynı bilgi: kapalı, kilitli, gözden 
   await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Şube"]')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('● Gruplar dengeli');
   await page.getByText('Ayrıntılı denge raporu').click();
-  await expect(page.getByTestId('love-okunan').filter({ hasText: /^Yaş: fark / })).toHaveCount(1);
+  await expect(page.getByTestId('love-okunan').filter({ hasText: /^Yaş: (küçük fark; )?fark / })).toHaveCount(1);
   await expect(page.getByTestId('love-okunan').filter({ hasText: /^Şube/ })).toHaveCount(0);
 });
 
@@ -198,6 +198,6 @@ test('tek değer + boşlar: Bilgiler kilitlemez; "Gruplara alma" ile atananlarda
   await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Şube"]')).toContainText('— Herkeste aynı');
   await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Yaş"]')).not.toContainText('Herkeste aynı');
   await page.getByText('Ayrıntılı denge raporu').click();
-  await expect(page.getByTestId('love-okunan').filter({ hasText: /^Yaş: fark / })).toHaveCount(1);
+  await expect(page.getByTestId('love-okunan').filter({ hasText: /^Yaş: (küçük fark; )?fark / })).toHaveCount(1);
   await expect(page.getByTestId('love-okunan').filter({ hasText: /^Şube/ })).toHaveCount(0);
 });

@@ -181,7 +181,7 @@ export function tabakalamaKapaliMetni(bilgiler: string[] = []): string {
 }
 
 /** Bilgiler ekranında herkeste aynı değer olan sütunun anahtarının yanındaki metin. */
-export const SABIT_SUTUN_ACIKLAMASI = "Herkeste aynı değer var; dengelemeye katılamaz.";
+export const SABIT_SUTUN_ACIKLAMASI = "Herkeste aynı değer.";
 
 /** Bilgiler ekranında hiç değeri olmayan sütunun anahtarının yanındaki metin. */
 export const BOS_SUTUN_ACIKLAMASI = "Hiç değer yok; dengelemeye katılamaz.";

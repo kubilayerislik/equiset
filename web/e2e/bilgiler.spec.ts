@@ -459,8 +459,8 @@ test('herkeste aynı sütun: anahtar kapalı ve pasif, açıklama yazılı; Tüm
   await expect(sabit).toHaveAttribute('aria-checked', 'false');
   await expect(sabit).toBeDisabled();
   await expect(sabit).toHaveAttribute('aria-describedby', 'sabit-2');
-  await expect(page.locator('#sabit-2')).toHaveText('Herkeste aynı değer var; dengelemeye katılamaz.');
-  await expect(satir(page, 'Şube')).toContainText('Herkeste aynı değer var; dengelemeye katılamaz.');
+  await expect(page.locator('#sabit-2')).toHaveText('Herkeste aynı değer.');
+  await expect(satir(page, 'Şube')).toContainText('Herkeste aynı değer.');
   await expect(satir(page, 'Yaş')).not.toContainText('Herkeste aynı değer var');
   await expect(page.getByTestId('tumu-durumu')).toHaveText('Açık: 1 / 1');
   await tumu(page).click();
@@ -487,6 +487,9 @@ test('boş sütun kilitli; tek dolu seçenek + boş hücreli sütun açılabilir
 
 // Görev 33: herkeste aynı sütunun satırında anahtar, sütun adıyla aynı satırda ve sağ uçta durur;
 // altına düşmez. 900 px, Bilgiler listesinin iki sütuna geçtiği kırılma noktasıdır (`min-[900px]:`).
+// Açıklama (proje sahibi kararı, seçenek 1): 899 ve 1280 px'te tek satır; 901 px'te en çok 2 satır
+// (iki sütunlu listenin en dar satırında ad + açıklamaya ~201 px kalır; ad 79 + metin 132,5 px sığmaz).
+const EN_COK_SATIR: Record<number, number> = { 899: 1, 901: 2, 1280: 1 };
 for (const genislik of [899, 901, 1280]) {
   test(`herkeste aynı sütun: anahtar ad satırında, sağ uçta (${genislik} px)`, async ({ page }) => {
     await page.setViewportSize({ width: genislik, height: 900 });
@@ -511,6 +514,14 @@ for (const genislik of [899, 901, 1280]) {
     expect(anahtarKutusu.y + anahtarKutusu.height).toBeGreaterThan(adKutusu.y);
     // Sağ uç: anahtarın sağ kenarı satırın sağ kenarında.
     expect(Math.abs(anahtarKutusu.x + anahtarKutusu.width - (satirKutusu.x + satirKutusu.width))).toBeLessThanOrEqual(1);
+    const { yukseklik, satirYuksekligi } = await sube.getByTestId('sabit-aciklama').evaluate((el) => ({
+      yukseklik: el.getBoundingClientRect().height,
+      satirYuksekligi: parseFloat(getComputedStyle(el).lineHeight),
+    }));
+    expect(satirYuksekligi).toBeGreaterThan(0);
+    const enCok = EN_COK_SATIR[genislik]!;
+    console.log(`${genislik} px: açıklama ${Math.round(yukseklik / satirYuksekligi)} satır (en çok ${enCok})`);
+    expect(yukseklik).toBeLessThanOrEqual(satirYuksekligi * enCok + 1);
   });
 }
 
@@ -556,7 +567,7 @@ test('tek değer + boş hücreli sütunda ileti; iki değer + boşta yok; boşsu
   const sube = anahtar(page, 'Şube');
   await expect(sube).toHaveAttribute('aria-checked', 'false');
   await expect(sube).toBeDisabled();
-  await expect(satir(page, 'Şube').getByTestId('sabit-aciklama')).toHaveText('Herkeste aynı değer var; dengelemeye katılamaz.');
+  await expect(satir(page, 'Şube').getByTestId('sabit-aciklama')).toHaveText('Herkeste aynı değer.');
   await expect(satir(page, 'Şube').getByTestId('sutun-uyarisi')).toContainText('herkeste aynı değer var');
   await expect(satir(page, 'Şube').getByTestId('tek-deger-bos-iletisi')).toHaveCount(0);
 });

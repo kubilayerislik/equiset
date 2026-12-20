@@ -1478,6 +1478,20 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
         - (f) 6 puntoyu sağlarsa uygulanır: ① banda, ② ve ③ satıra bağlanır.
         - Sağlamazsa ölçümlerle proje sahibine getirilir. O durumda bu tek görsel için istisnaya proje sahibi karar
           verir.
+   - **Sonuç: (e) ve (f) tuttu.** Ölçümler:
+     - `bilgiler-liste`: 7,64 punto;
+     - `sablon-bandi` (yalnızca bant): 6,59 punto;
+     - `sablon-satiri`: 7,64 punto, rozet 6,55 punto.
+   - **Kararlar** (proje sahibi, 21 Aralık 2026):
+     1. **⑤ maddesi.** Numara kalkar ve "(listenin sağ üstünde)" eklenir.
+     2. **4.4.** Art arda iki görsel konur. Alt yazıları: "Adım 2: Önceki ayarlar uygulandı bandı" ve "Adım 2: Yeni
+        bilginin satırı".
+     3. **Test kuralı.** Art arda gelen görseller tek bir grup sayılır.
+   - **Commit raporu** 5. bölüm kararının iki koşulunun sonucunu yazar:
+     - (a) "Kişi sayısı tekse …" bilgisi kontrol listesinde kaldı mı;
+     - (b) "her grupta en az 2 kişi" programın gerçek bir kuralı mı. Kuralsa kodda nerede olduğu yazılır, değilse
+       metinden çıkarıldığı belirtilir.
+   - **Ardından** tek commit ve push yapılır; CI yeşil okununca bildirilir.
 6. **SSS, sayı olmayan değerler** (proje sahibi, 20 Aralık 2026; B aşamasında yapılır). 9. bölümdeki "Sayı olmayan
    değerlerin boş sayılacağını söylüyor." maddesinin sonuna şu eklenir: "«Bilgisi eksik kişiler» için
    [[Gruplara alma]] seçiliyse bu kişiler gruplara alınmaz ve Sonuç ekranındaki eksik bilgi dökümünde o sütunun

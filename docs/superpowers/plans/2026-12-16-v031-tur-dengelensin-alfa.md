@@ -1047,6 +1047,12 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
     - **Üç test verisinin adı** (`web/kilavuz/typst.test.ts:455, 468, 473`): yalnızca altın dosya adlarına ya da
       yollarına yansımıyorsa değiştirilir; yansıyorsa olduğu gibi kalır. Görev 24c'de denetlenir.
 - [ ] **Görev 24b: Çekirdek APA metinleri ve altın yenilemesi, tek commit** (Görev 19'dan sonra).
+  - **Altın yenileme ve kanca** (proje sahibi, 20 Aralık 2026; karar verildi). Altın dosyalar projenin kendi aracının
+    ürettiği çıktılardır.
+    - Araç dosyaları kendi içinde yazıyorsa (cargo/pnpm yenileme modu) bu, kanca kuralının kapsamında değildir.
+    - Yenileme komut satırında `>` ya da `tee` ile yazıyorsa üreticiye bir çıktı yolu seçeneği eklenir (ör.
+      `--cikti testdata/altin/…`). Bu değişiklik, commit'ten önce sahibe gösterilen farka girer.
+    - Kancayı atlatmak için başka bir yol (geçici dosya + `cp`, satır içi node) kullanılmaz.
   - Kapsam: "Ort. (SS)" (yalnızca Türkçe tablo), Not cümlesi (TR ve EN), "orantılı dağıtım yapılamadı" ve EN
     " Stratified allocation was not possible.", dipnot metinleri.
   - **Akış (proje sahibi, 20 Aralık 2026; karar verildi, 2. yol; açık soru kapandı).** "Ayrı commit" isteği geri
@@ -1255,7 +1261,12 @@ kapatılır.
 4. [MEDIUM] Fail-open on error. `check-ignore` 0 ya da 1 dışında bir durum döndürürse (hata ya da zaman aşımı) yol
    yoksayılmış sayılıyor. Bu, Görev 28'de onaylanan "çökme ve zaman aşımı engellemez" ilkesinin bilinçli sonucudur.
    İncelemenin önerisi: yalnızca 0 "yoksayılmış" sayılsın; öteki durumlar ya engellesin ya da yolu yoksayılmış
-   saymasın. Kararı proje sahibine aittir; bu tur açılınca sorulur.
+   saymasın.
+   - **Karar** (proje sahibi, 20 Aralık 2026; karar verildi): `check-ignore` yalnızca 0 döndürürse yol
+     "yoksayılmış" sayılır. Hata, zaman aşımı ya da başka bir durumda yol yoksayılmamış sayılır ve depo içi
+     kuralları uygulanır.
+   - Betiğin beklenmedik çöküşünde komutu engellememe ilkesi aynen kalır. Bu ikisi ayrı durumlardır.
+   - [ ] Test: `check-ignore` hata verdiğinde metin dosyasına yönlendirme reddedilir.
 
 **Yapılacaklar:**
 - [ ] Satır içi koddaki hedef yolda ters eğik çizgi (kaçış dizisi) varsa yol "hesaplanmış hedef" sayılır ve

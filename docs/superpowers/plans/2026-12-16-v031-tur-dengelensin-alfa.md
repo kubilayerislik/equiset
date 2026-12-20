@@ -1326,7 +1326,36 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
     - "rastgele seçilmedi" ifadesi kullanılmaz, çünkü ters anlaşılabilir.
     - Cümle yalnızca iki neden birlikte varsa gösterilir: eksik veri yüzünden dışarıda kalan kişi var ve rastgele
       dışarıda kalan kişi var.
-  - **Veri yolu (W ya da U).** Karar bekliyor.
+  - **Veri yolu: W** (proje sahibi, 20 Aralık 2026).
+    - Sütun başına eksik sayıları çekirdekten WASM sonucuna bir alan olarak eklenir (`crates/wasm`).
+    - Bir test, ekrandaki toplamın ve sütun başına sayıların çekirdeğin gerçekten dışarıda bıraktıklarıyla aynı
+      olduğunu gösterir. Bir kişinin birden fazla sütunda eksik olduğu durum da teste dahildir.
+    - Yer, yüzde paydası ve rastgele dışarıda kalanlar kararları geçerlidir.
+
+### Task 33: Şube satırında anahtarın kayması (proje sahibi kararı, 20 Aralık 2026; kılavuzun B aşamasından önce)
+
+- **Sorun.** Bilgiler adımında, herkeste aynı değeri olan bir sütunun satırında açma/kapama anahtarı sağda
+  durmuyor, kendi satırına düşüyor. Kılavuz görseli: `varyant-sabit.png`, 1280 px.
+- **Sıra.** Önce testi yaz, sonra yalnızca CSS'i düzelt.
+- **Pencere genişlikleri.** 900 pikselin hemen altında, hemen üstünde ve 1280 pikselde denenir.
+- **Başlangıç.** Hatanın ne zaman başladığı bulunur ve raporlanır: Görev 31a mı, öncesi mi.
+
+### Task 31 A aşaması kararları (proje sahibi, 20 Aralık 2026; `kilavuz-a`, B'den önce)
+
+1. **5. bölümün kısa son sayfası.** Adımlar sırayla uygulanır:
+   1. Tekrar kısaltmaları yapılır. Grup adı kuralları ana metinden çıkmaz: tek cümleye iner ve "(ayrıntı: SSS)"
+      diye bağlanır.
+   2. Yetmezse ölçülür ve raporlanır: bölümdeki görsellerden biri, içindeki en küçük yazı 6 puntonun altına
+      düşmeden küçültülebiliyor mu?
+   3. Yine yetmezse kontrol listesi ve ÖNEMLİ kutusu için önerilen metinler, eski ve yeni hâliyle proje sahibine
+      gelir. Sahibi seçer. Hiçbiri uygun değilse kısa sayfa bilinen sorun olarak yazılır.
+2. **Küçük yazılı iki görsel.** `bilgiler-liste` ve `sablon-bandi` `KIRILMA_IZINLERI`'ne eklenir ve dar
+   pencereden yeniden alınır. En küçük yazının baskıda en az 6 punto olduğu ölçülüp raporlanır; değilse proje
+   sahibine dönülür.
+3. **`COK_DUZEYLI` için SSS maddesi.** SSS'ye kısa bir madde eklenir; metni önce proje sahibine gelir. Özü: her
+   seçenek ayrı bir denge koşulu sayılır; koşul arttıkça her bilgi daha gevşek dengelenir; az kişili seçenekleri
+   birleştirmek bunu önler.
+4. **Madde 7'nin yorumu.** Uygulayıcının yorumu doğru: 6.5, Sonuç ekranındaki APA bölümü.
 
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
 

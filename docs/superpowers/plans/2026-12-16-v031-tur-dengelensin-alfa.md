@@ -1183,6 +1183,25 @@ v050 Görev 6). Yürütme: küçük bir görev, kendi gözden geçirmesiyle.
     hedefin deposu kendi klasöründen bulunur. Test, geçici bir çalışma klasörüyle yapılır.
   - **Onay kuralı:** Bu tur `scripts/kanca/**` ve `.claude/**` dosyalarına dokunduğu için commit'ten önce proje
     sahibinin açık onayı alınır (Global Constraints).
+  - **Durum:** Tur, `gorev28` dalında (`../equiset-g28`) yapıldı ve commit edilmedi. Yeniden gözden geçirme onayladı.
+  - [ ] **Ek kararlar** (proje sahibi, 20 Aralık 2026; karar verildi; aynı turda, `gorev28`'de):
+    - **`.git/**` altına kabukla yazma reddedilir.** Bugün `rev-parse` `.git` içinde başarısız olduğu için bu
+      yazmalar geçiyor.
+    - **Git'in yoksaydığı yollar serbest kalır.** Ancak `.claude/**` (`settings.local.json` dahil) ve `.git/**`,
+      yoksayılsalar da reddedilir.
+    - **Satır içi yazma listesi** yaygın türevlerle genişler:
+      - node: `fs.writeFile`, `fs.promises.writeFile`, `fs.copyFileSync`, `fs.renameSync`, `fs.cpSync`;
+      - python: `shutil.copy*`, `shutil.move`, `os.rename`, `os.replace`, `Path.write_text`,
+        `Path.write_bytes`.
+
+      Hedef kuralı aynıdır: doğrudan yazılmış ve depo dışındaysa serbesttir.
+    - **Testler:** her yeni madde için en az bir ret ve bir izin testi.
+    - **Yalnızca adı geçen yazma çağrısı** reddedilmeye devam eder.
+  - **Sonra:**
+    1. kısa bir yeniden gözden geçirme;
+    2. son fark, testler ve komutlarla tek bir onay isteği;
+    3. onaydan sonra `gorev28`'de commit, push ve CI;
+    4. CI yeşilse v031'e birleştirme.
 
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
 

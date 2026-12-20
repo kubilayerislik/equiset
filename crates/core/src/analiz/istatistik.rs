@@ -178,7 +178,29 @@ pub struct CekimKaydi {
 
 /// `deney` atamasının kaydı.
 pub fn kaydet(o: &Ornek, deney: &[bool]) -> CekimKaydi {
-    let d_y = tau(o, deney, Kaynak::Y).map(|t| t.deger);
+    kaydet_dusen(o, deney).0
+}
+
+/// Atama özeti (K4): `atananlar` (persons sırasıyla bütün atananlar) için Deney göstergelerinin
+/// (kişi başına bir bayt: 1 Deney, 0 Kontrol) SHA-256'sının ilk 8 baytı, küçük-endian.
+pub(crate) fn atama_ozeti(atananlar: impl IntoIterator<Item = u32>, deney: &[bool]) -> u64 {
+    let baytlar: Vec<u8> = atananlar
+        .into_iter()
+        .map(|p| u8::from(deney[p as usize]))
+        .collect();
+    let h = Sha256::digest(&baytlar);
+    let mut ilk = [0u8; 8];
+    ilk.copy_from_slice(&h[..8]);
+    u64::from_le_bytes(ilk)
+}
+
+/// `kaydet` ve bu atamada en az bir tabakanın düşüp düşmediği (bütün tabakaların düştüğü tanımsız
+/// atama dahil). Kayıt tabaka bilgisi taşımaz (Karar 5 madde 6 düzeltmesi); bu bilgi yalnızca
+/// "en az bir tabakası düşen çekiliş sayısı" sayacına gider (Görev 8).
+pub(crate) fn kaydet_dusen(o: &Ornek, deney: &[bool]) -> (CekimKaydi, bool) {
+    let t_y = tau(o, deney, Kaynak::Y);
+    let dusen_var = t_y.as_ref().is_none_or(|t| !t.dusen.is_empty());
+    let d_y = t_y.map(|t| t.deger);
     let c = tau(o, deney, Kaynak::W).map(|t| t.deger);
     // Her zaman uç (spec §5.1 madde 1, genişletilmiş tanım; Görev 5 düzeltme turu): bu atamada
     // düşmeyen tabakalarda sonucu olan herkes gözlenen grubunda. Tam sayı (bool)
@@ -194,19 +216,12 @@ pub fn kaydet(o: &Ornek, deney: &[bool]) -> CekimKaydi {
                 .all(|&(p, _)| deney[p as usize] == o.gozlenen_deney[p as usize])
     });
     debug_assert!(d_y.is_some() || her_zaman_uc);
-    let baytlar: Vec<u8> = o
-        .atananlar
-        .iter()
-        .map(|&(p, _)| u8::from(deney[p as usize]))
-        .collect();
-    let h = Sha256::digest(&baytlar);
-    let mut ilk = [0u8; 8];
-    ilk.copy_from_slice(&h[..8]);
-    CekimKaydi {
+    let kayit = CekimKaydi {
         d_y,
         c,
         ayrilma: ayrilma_farki(o, deney),
         her_zaman_uc,
-        ozet: u64::from_le_bytes(ilk),
-    }
+        ozet: atama_ozeti(o.atananlar.iter().map(|&(p, _)| p), deney),
+    };
+    (kayit, dusen_var)
 }

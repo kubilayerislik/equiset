@@ -1,0 +1,581 @@
+//! Uçtan uca analiz akışı (Görev 8; spec Karar 1–5, §4.2, §5.1–§5.11).
+//!
+//! **Çağrı sırası.**
+//! 1. [`Analiz::kur`]: okuma → yeniden üretim → M denetimi → sonuç değerleri.
+//! 2. [`Analiz::on_cekim`]: ön çekim (spec §5.6). Çağıran `step` ile ilerletir; 60 saniyelik
+//!    sınırı çağıran uygular. Süre tahmini `sure_tahmini` ile yapılır.
+//! 3. [`Analiz::blok`]: i. referans bloğu, 100 kabul edilmiş atama. Saf ve bağımsızdır; herhangi bir
+//!    işçide çalışır (Karar 5 madde 4).
+//! 4. [`Analiz::bitir`]: bloklar 0..100 sırasıyla birleştirilir; sonuç [`AnalizSonucu`]'dur.
+//!
+//! **Belirlenimcilik.** Aynı dosya + aynı analiz α'sı + aynı sürüm = bit düzeyinde aynı sonuç
+//! (Karar 5 madde 2). İşçi sayısı sonucu değiştirmez: her blok kendi akışıyla çeker ve bloklar
+//! indeks sırasıyla birleştirilir.
+//!
+//! **Koruma ilkesi.** Sonuç değerlerinden hesaplanan her istatistik grup ya da bütün örnek
+//! düzeyindedir. Tabaka satırlarında yalnızca kişi sayıları, ağırlıklar ve "düştü mü" bulunur.
+
+use std::sync::Arc;
+
+use serde::Serialize;
+
+use crate::VERSION;
+use crate::analiz::cekim::{KosulluCekici, OnCekim};
+use crate::analiz::cikarim::{
+    Aralik, PDegerleri, ayrilma_p_degerleri, en_kucuk_p, epsilon, guven_araligi, mc_se, p_degerleri,
+};
+use crate::analiz::hata::AnalizHatasi;
+use crate::analiz::istatistik::{CekimKaydi, Kaynak, Ornek, ayrilma_farki, kaydet_dusen, tau};
+use crate::analiz::oku::analiz_dosyasi_oku;
+use crate::analiz::ozet::{
+    GrupOzeti, analiz_ornegi, analiz_ornegi_dengesi, grup_ozetleri, hedges_g,
+};
+use crate::analiz::sonuc::{SonucTuru, sonuc_degerleri};
+use crate::analiz::tasarim::{Tasarim, tasarim_kur};
+use crate::analiz::wwc::{Sinif, wwc_siniflandir};
+use crate::analiz::{AnalizAlfa, BLOK, BLOK_SAYISI, HISTOGRAM_SINIF};
+use crate::balance::BalanceReport;
+use crate::rng::analiz_tohumu;
+
+/// Ayrılma testinin toleransı (proje sahibi, 20 Aralık 2026): ayrılma farkı oranlar farkıdır
+/// (|fark| ≤ 1), bu yüzden ölçek çarpanı yoktur.
+pub const AYRILMA_EPSILON: f64 = 1e-9;
+
+/// Analiz isteği: sonuç sütunu, türü ve analiz α'sı.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AnalizIstegi {
+    pub sutun: String,
+    pub tur: SonucTuru,
+    pub alfa: AnalizAlfa,
+}
+
+/// Bir referans bloğunun sonucu.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlokSonucu {
+    /// Blok dizini (0..100).
+    pub i: u32,
+    /// Bloğun deneme (çekim) sayısı, reddedilenler dahil.
+    pub deneme: u64,
+    /// Kabul edilen 100 atamanın kayıtları, kabul sırasıyla.
+    pub kayitlar: Vec<CekimKaydi>,
+    /// Bu bloğun kabul edilen atamalarından en az bir tabakası düşenlerin sayısı (bütün
+    /// tabakaların düştüğü tanımsız atamalar dahil). Kayıt tabaka bilgisi taşımadığı için ayrı
+    /// sayılır (Karar 5 madde 6 düzeltmesi, proje sahibi, 20 Aralık 2026).
+    pub dusen_cekilis: u32,
+}
+
+/// Gruplara göre kişi sayısı.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct GrupSayilari {
+    pub deney: u32,
+    pub kontrol: u32,
+}
+
+/// Özet akışı (spec §5.8): atanan → sonucu olan → analize giren, gruplara göre.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Sayimlar {
+    pub atanan: GrupSayilari,
+    pub sonuclu: GrupSayilari,
+    /// Sonucu olan ve gözlenen atamada düşmeyen bir tabakada olanlar.
+    pub analize_giren: GrupSayilari,
+}
+
+/// Farkın etiketi (spec §4.1 madde 5): 0/1 sonuçta "oranlar arasındaki fark".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum FarkTuru {
+    OrtalamaFarki,
+    OranFarki,
+}
+
+/// τ̂'nın verilmeme nedeni.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum TauYokNedeni {
+    /// Gözlenen atamada bütün tabakalar düştü (Karar 2, boş tabaka kuralı madde 4).
+    TumTabakalarDustu,
+}
+
+/// Randomizasyon dağılımının histogramı (spec K12): τ₀ = 0'da tanımlı referans atamalarının
+/// D_b(Y) değerleri, 40 eşit genişlikli sınıf.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Histogram {
+    /// 41 sınır, artan; ilki değerlerin ve τ̂'nın en küçüğü, sonuncusu en büyüğü. Sınıf k,
+    /// [sınır k, sınır k + 1) aralığıdır; son sınıf iki yandan kapalıdır.
+    pub sinirlar: Vec<f64>,
+    /// 40 sıklık; toplamı tanımlı kayıt sayısıdır (τ̂ sayılmaz).
+    pub sikliklar: Vec<u32>,
+    /// Gözlenen τ̂ (işaretlenir).
+    pub gozlenen: f64,
+    /// İstatistiği tanımsız referans ataması sayısı (histogramda yok).
+    pub tanimsiz: u32,
+}
+
+/// Etki ve *p* (gözlenen istatistik tanımlıyken).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Etki {
+    /// τ̂: tabaka ağırlıklı fark (0/1 sonuçta oranlar farkı).
+    pub tau: f64,
+    /// ε = 10⁻⁹ · max(1, maxᵢ |Yᵢ|), analize girenler üzerinden.
+    pub epsilon: f64,
+    /// τ₀ = 0'da p₊, p₋ ve p.
+    pub p: PDegerleri,
+    /// p(0) ≤ α.
+    pub anlamli: bool,
+    /// Monte Carlo SE = 2·√(p̃(1 − p̃)/B), p̃ = min(p₊(0), p₋(0)).
+    pub mc_se: f64,
+    /// |p − α| < 2·SE (Karar 5 madde 3).
+    pub duyarli: bool,
+    /// Kesin eşit kuyruklu aralık; 0/1 sonuçta `None` (spec §4.1 madde 5).
+    pub aralik: Option<Aralik>,
+    /// Deney grubunun analiz örneğindeki özeti.
+    pub deney: GrupOzeti,
+    /// Kontrol grubunun analiz örneğindeki özeti.
+    pub kontrol: GrupOzeti,
+    /// Hedges' g; 0/1 sonuçta, küçük grupta ya da SD_p = 0'da `None`.
+    pub g: Option<f64>,
+    pub histogram: Histogram,
+}
+
+/// Her zaman uç referans atamaları (spec §5.1 madde 1); A = `tanimsiz + ayni_bolunme`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct HerZamanUc {
+    /// İstatistiği tanımsız atamalar (bütün tabakalar düştü).
+    pub tanimsiz: u32,
+    /// Tanımlı ve düşmeyen tabakalarda sonucu olan herkesi gözlenen grubunda bırakan atamalar.
+    pub ayni_bolunme: u32,
+}
+
+/// Ön çekimin özeti.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct OnCekimOzeti {
+    pub deneme: u64,
+    pub kabul: u64,
+    /// kabul / deneme.
+    pub kabul_orani: f64,
+    /// Kabul edilen ön çekim atamaları arasında farklı atama sayısı (64 bitlik özetlerden).
+    pub farkli_atama: u32,
+}
+
+/// Ayrılma raporu (spec Karar 1 madde 2–3, §4.1 madde 2, §5.2).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Ayrilma {
+    /// Genel ayrılma: sonucu olmayan atanan / atanan (0–1).
+    pub genel: f64,
+    /// İşaretli fark: Deney'in ayrılma oranı − Kontrol'ün (−1…1).
+    pub fark: f64,
+    /// Ayrılma testi (ε = 1e-9; iki yönlü p, Karar 4 tanımı).
+    pub p: PDegerleri,
+    /// WWC sınıfı, temkinli sınırla (|fark| ile).
+    pub wwc_temkinli: Sinif,
+    /// WWC sınıfı, iyimser sınırla (|fark| ile).
+    pub wwc_iyimser: Sinif,
+}
+
+/// Tabakalar sayfasının bir satırı (koruma ilkesi: yalnızca sayılar, ağırlık, düştü mü).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TabakaSatiri {
+    pub etiket: String,
+    /// Tabakada atanan kişi sayısı.
+    pub m_s: u32,
+    /// Tasarım ağırlığı m_s / Σ m_s (yeniden ölçeklenmemiş).
+    pub w_s: f64,
+    pub atanan: GrupSayilari,
+    pub sonuclu: GrupSayilari,
+    /// Gözlenen atamada düştü mü (boş tabaka kuralı).
+    pub dustu: bool,
+}
+
+/// Analizin sonucu. Excel ve ekran yalnızca bunu okur.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AnalizSonucu {
+    pub istek: AnalizIstegi,
+    /// Analizi yapan araç sürümü.
+    pub surum: String,
+    pub dosya_sha256: String,
+    pub parmak_izi: String,
+    pub analiz_tohumu: u64,
+    /// Referans atama sayısı.
+    pub b: u32,
+    /// Analiz α'sının sayısal değeri.
+    pub alfa: f64,
+    pub sayimlar: Sayimlar,
+    pub fark_turu: FarkTuru,
+    /// Gözlenen istatistik tanımlıyken etki ve *p*; değilse `None` ve `tau_yok` nedeni.
+    pub etki: Option<Etki>,
+    pub tau_yok: Option<TauYokNedeni>,
+    /// Ulaşılabilir en küçük p: min(1, 2(1 + A)/(B + 1)).
+    pub en_kucuk_p: f64,
+    pub her_zaman_uc: HerZamanUc,
+    /// B referans ataması arasında farklı atama sayısı (64 bitlik özetlerden).
+    pub farkli_atama: u32,
+    pub on_cekim: OnCekimOzeti,
+    /// Çağıranın ölçtüğü süre (saniye).
+    pub sure_sn: f64,
+    pub ayrilma: Ayrilma,
+    /// Analiz örneğinde denge (Karar 1 madde 4): ayrılma varsa ve τ̂ tanımlıysa.
+    pub analiz_ornegi_dengesi: Option<BalanceReport>,
+    /// Plan sırasıyla.
+    pub tabakalar: Vec<TabakaSatiri>,
+    /// En az bir tabakası düşen referans ataması sayısı (proje sahibi, 20 Aralık 2026).
+    pub dusen_cekilis: u32,
+    /// `Atanmadı` satırlarındaki dolu sonuç hücresi sayısı (spec §4.1 madde 9).
+    pub atanmayan_degerli: u32,
+}
+
+/// Kurulmuş analiz: tasarım, analiz örneği ve ön çekim.
+pub struct Analiz {
+    istek: AnalizIstegi,
+    dosya_sha256: String,
+    tasarim: Arc<Tasarim>,
+    ornek: Ornek,
+    analiz_tohumu: u64,
+    atanmayan_degerli: u32,
+    on_cekim: OnCekim<'static>,
+}
+
+fn ic(ayrinti: impl Into<String>) -> AnalizHatasi {
+    AnalizHatasi::IcHata(ayrinti.into())
+}
+
+fn sayi(n: usize) -> u32 {
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+/// Farklı 64 bitlik özet sayısı.
+fn farkli(ozetler: impl Iterator<Item = u64>) -> u32 {
+    let mut v: Vec<u64> = ozetler.collect();
+    v.sort_unstable();
+    v.dedup();
+    sayi(v.len())
+}
+
+/// Histogram (spec K12): 40 eşit genişlikli sınıf, değerlerin ve gözlenen değerin en küçüğünden en
+/// büyüğüne. Sınır k = en küçük + k · (en büyük − en küçük) / 40; son sınır tam en büyüktür. Bir
+/// değer, kendisinden küçük ya da ona eşit iç sınırların sayısı kadarıncı sınıfa düşer; böylece
+/// sınıflar yazılan sınırlarla tutarlıdır ([sınır k, sınır k + 1), son sınıf kapalı).
+fn histogram(degerler: &[f64], gozlenen: f64, tanimsiz: u32) -> Histogram {
+    let (en_kucuk, en_buyuk) = degerler
+        .iter()
+        .fold((gozlenen, gozlenen), |(a, b), &x| (a.min(x), b.max(x)));
+    let genislik = (en_buyuk - en_kucuk) / HISTOGRAM_SINIF as f64;
+    let mut sinirlar: Vec<f64> = (0..HISTOGRAM_SINIF)
+        .map(|k| en_kucuk + genislik * k as f64)
+        .collect();
+    sinirlar.push(en_buyuk);
+    let mut sikliklar = vec![0u32; HISTOGRAM_SINIF];
+    let ic_sinirlar = &sinirlar[1..HISTOGRAM_SINIF];
+    for &x in degerler {
+        sikliklar[ic_sinirlar.partition_point(|&s| s <= x)] += 1;
+    }
+    Histogram {
+        sinirlar,
+        sikliklar,
+        gozlenen,
+        tanimsiz,
+    }
+}
+
+impl Analiz {
+    /// Okuma → yeniden üretim → M denetimi → sonuç değerleri (spec §4.1 madde 3).
+    pub fn kur(xlsx: &[u8], istek: AnalizIstegi) -> Result<Analiz, AnalizHatasi> {
+        let d = analiz_dosyasi_oku(xlsx)?;
+        let tasarim = tasarim_kur(&d)?;
+        let degerler = sonuc_degerleri(&d, &istek.sutun, istek.tur)?;
+        let ornek = Ornek::kur(&tasarim, &degerler);
+        let analiz_tohumu = analiz_tohumu(tasarim.sonuc.config.seed);
+        let tasarim = Arc::new(tasarim);
+        let on_cekim = OnCekim::paylasilan(Arc::clone(&tasarim), analiz_tohumu);
+        Ok(Analiz {
+            istek,
+            dosya_sha256: d.dosya_sha256,
+            tasarim,
+            ornek,
+            analiz_tohumu,
+            atanmayan_degerli: degerler.atanmayan_degerli,
+            on_cekim,
+        })
+    }
+
+    /// Ön çekim (kendi akışı; kabulleri B'ye sayılmaz). Çağıran `step` ile ilerletir.
+    pub fn on_cekim(&mut self) -> &mut OnCekim<'static> {
+        &mut self.on_cekim
+    }
+
+    /// i. referans bloğu: blok akışıyla (`(1 << 32) | i`) 100 kabul edilmiş atama. Saf: aynı i
+    /// her zaman aynı sonucu verir; ön çekimden bağımsızdır.
+    pub fn blok(&self, i: u32) -> BlokSonucu {
+        let mut c = KosulluCekici::blok(&self.tasarim, self.analiz_tohumu, i);
+        let mut kayitlar = Vec::with_capacity(BLOK as usize);
+        let (mut deneme, mut dusen_cekilis) = (0u64, 0u32);
+        while kayitlar.len() < BLOK as usize {
+            deneme += 1;
+            if c.dene() {
+                let (kayit, dusen) = kaydet_dusen(&self.ornek, c.deney_mi());
+                dusen_cekilis += u32::from(dusen);
+                kayitlar.push(kayit);
+            }
+        }
+        BlokSonucu {
+            i,
+            deneme,
+            kayitlar,
+            dusen_cekilis,
+        }
+    }
+
+    /// Blokları 0..100 sırasıyla birleştirir ve sonucu hesaplar.
+    ///
+    /// `IcHata`: blok sayısı 100 değilse, i. blok i değilse, bir blokta 100 kayıt yoksa, ön çekim
+    /// yapılmadıysa ya da `sure_sn` NaN veya negatifse. Ön çekimde kabul yoksa
+    /// `AnalizOnCekimKabulYok` (spec §5.6).
+    pub fn bitir(
+        self,
+        bloklar: Vec<BlokSonucu>,
+        sure_sn: f64,
+    ) -> Result<AnalizSonucu, AnalizHatasi> {
+        if bloklar.len() != BLOK_SAYISI as usize {
+            return Err(ic(format!(
+                "bitir: {} blok geldi, {BLOK_SAYISI} beklenirdi",
+                bloklar.len()
+            )));
+        }
+        for (i, b) in bloklar.iter().enumerate() {
+            if b.i as usize != i {
+                return Err(ic(format!("bitir: {i}. sırada blok {} var", b.i)));
+            }
+            if b.kayitlar.len() != BLOK as usize {
+                return Err(ic(format!(
+                    "bitir: blok {i}'de {} kayıt var, {BLOK} beklenirdi",
+                    b.kayitlar.len()
+                )));
+            }
+        }
+        let on = self.on_cekim.durum();
+        if on.deneme == 0 {
+            return Err(ic("bitir: ön çekim yapılmadı"));
+        }
+        if on.kabul == 0 {
+            return Err(AnalizHatasi::AnalizOnCekimKabulYok { deneme: on.deneme });
+        }
+        if sure_sn.is_nan() || sure_sn < 0.0 {
+            return Err(ic(format!("bitir: süre geçersiz ({sure_sn})")));
+        }
+
+        let dusen_cekilis = bloklar.iter().map(|b| b.dusen_cekilis).sum();
+        let kayitlar: Vec<CekimKaydi> = bloklar.into_iter().flat_map(|b| b.kayitlar).collect();
+        let b = sayi(kayitlar.len());
+        let alfa = self.istek.alfa.value();
+        let t = &*self.tasarim;
+        let o = &self.ornek;
+        let gozlenen = &t.gozlenen_deney;
+
+        // Her zaman uç kayıtlar ve en küçük ulaşılabilir p.
+        let tanimsiz = sayi(kayitlar.iter().filter(|k| k.d_y.is_none()).count());
+        let ayni_bolunme = sayi(
+            kayitlar
+                .iter()
+                .filter(|k| k.d_y.is_some() && k.her_zaman_uc)
+                .count(),
+        );
+        let her_zaman_uc = HerZamanUc {
+            tanimsiz,
+            ayni_bolunme,
+        };
+
+        // Gözlenen istatistik ve analiz örneği.
+        let tau_hat = tau(o, gozlenen, Kaynak::Y);
+        let maske = tau_hat
+            .as_ref()
+            .map_or_else(|| vec![false; gozlenen.len()], |th| analiz_ornegi(o, th));
+
+        // Sayımlar.
+        let grup_say = |kisiler: &mut dyn Iterator<Item = u32>| {
+            let mut g = GrupSayilari {
+                deney: 0,
+                kontrol: 0,
+            };
+            for p in kisiler {
+                if gozlenen[p as usize] {
+                    g.deney += 1;
+                } else {
+                    g.kontrol += 1;
+                }
+            }
+            g
+        };
+        let atanan = grup_say(&mut t.atanan.iter().flatten().copied());
+        let sonuclu = grup_say(&mut o.sonuclu.iter().flatten().map(|&(p, _)| p));
+        let analize_giren = grup_say(
+            &mut o
+                .sonuclu
+                .iter()
+                .flatten()
+                .map(|&(p, _)| p)
+                .filter(|&p| maske[p as usize]),
+        );
+        let sayimlar = Sayimlar {
+            atanan,
+            sonuclu,
+            analize_giren,
+        };
+
+        // Ayrılma (spec §5.2; ε = 1e-9, proje sahibi, 20 Aralık 2026).
+        let atanan_top = f64::from(atanan.deney + atanan.kontrol);
+        let genel = (atanan_top - f64::from(sonuclu.deney + sonuclu.kontrol)) / atanan_top;
+        let fark = ayrilma_farki(o, gozlenen);
+        let (wwc_temkinli, wwc_iyimser) = wwc_siniflandir(100.0 * genel, 100.0 * fark.abs())?;
+        let ayrilma = Ayrilma {
+            genel,
+            fark,
+            p: ayrilma_p_degerleri(&kayitlar, fark, AYRILMA_EPSILON),
+            wwc_temkinli,
+            wwc_iyimser,
+        };
+
+        // Etki ve p.
+        let (etki, tau_yok) = match &tau_hat {
+            Some(th) => {
+                let y_analiz: Vec<f64> = o
+                    .sonuclu
+                    .iter()
+                    .flatten()
+                    .filter(|&&(p, _)| maske[p as usize])
+                    .map(|&(_, y)| y)
+                    .collect();
+                let eps = epsilon(&y_analiz);
+                let p = p_degerleri(&kayitlar, th.deger, 0.0, eps);
+                let se = mc_se(&p, b);
+                let sayi_sonucu = self.istek.tur == SonucTuru::Sayi;
+                let aralik = sayi_sonucu.then(|| guven_araligi(&kayitlar, th.deger, eps, alfa));
+                let (deney, kontrol) = grup_ozetleri(o, gozlenen, th);
+                let g = if sayi_sonucu {
+                    hedges_g(th.deger, &deney, &kontrol)
+                } else {
+                    None
+                };
+                let d_b: Vec<f64> = kayitlar.iter().filter_map(|k| k.d_y).collect();
+                let etki = Etki {
+                    tau: th.deger,
+                    epsilon: eps,
+                    p,
+                    anlamli: p.p <= alfa,
+                    mc_se: se,
+                    duyarli: (p.p - alfa).abs() < 2.0 * se,
+                    aralik,
+                    deney,
+                    kontrol,
+                    g,
+                    histogram: histogram(&d_b, th.deger, tanimsiz),
+                };
+                (Some(etki), None)
+            }
+            None => (None, Some(TauYokNedeni::TumTabakalarDustu)),
+        };
+
+        // Analiz örneğinde denge: ayrılma varsa (analize girmeyen atanan var) ve τ̂ tanımlıysa.
+        let ayrilma_var =
+            analize_giren.deney + analize_giren.kontrol != atanan.deney + atanan.kontrol;
+        let analiz_ornegi_dengesi = if tau_hat.is_some() && ayrilma_var {
+            Some(analiz_ornegi_dengesi(t, &maske)?)
+        } else {
+            None
+        };
+
+        // Tabakalar (koruma ilkesi: yalnızca sayılar, ağırlık, düştü mü).
+        let m_top: u64 = o.m_s.iter().map(|&m| u64::from(m)).sum();
+        let tabakalar = t
+            .sonuc
+            .plan
+            .tabakalar
+            .iter()
+            .enumerate()
+            .map(|(s, tb)| {
+                let s32 = sayi(s);
+                TabakaSatiri {
+                    etiket: tb.etiket.clone(),
+                    m_s: o.m_s[s],
+                    w_s: f64::from(o.m_s[s]) / m_top as f64,
+                    atanan: grup_say(&mut t.atanan[s].iter().copied()),
+                    sonuclu: grup_say(&mut o.sonuclu[s].iter().map(|&(p, _)| p)),
+                    dustu: tau_hat
+                        .as_ref()
+                        .is_none_or(|th| th.dusen.binary_search(&s32).is_ok()),
+                }
+            })
+            .collect();
+
+        let farkli_atama = farkli(kayitlar.iter().map(|k| k.ozet));
+        let fark_turu = match self.istek.tur {
+            SonucTuru::Sayi => FarkTuru::OrtalamaFarki,
+            SonucTuru::EvetHayir => FarkTuru::OranFarki,
+        };
+        Ok(AnalizSonucu {
+            istek: self.istek,
+            surum: VERSION.to_string(),
+            dosya_sha256: self.dosya_sha256,
+            parmak_izi: t.parmak_izi.clone(),
+            analiz_tohumu: self.analiz_tohumu,
+            b,
+            alfa,
+            sayimlar,
+            fark_turu,
+            etki,
+            tau_yok,
+            en_kucuk_p: en_kucuk_p(tanimsiz + ayni_bolunme, b),
+            her_zaman_uc,
+            farkli_atama,
+            on_cekim: OnCekimOzeti {
+                deneme: on.deneme,
+                kabul: on.kabul,
+                kabul_orani: on.kabul as f64 / on.deneme as f64,
+                farkli_atama: farkli(self.on_cekim.ozetler().iter().copied()),
+            },
+            sure_sn,
+            ayrilma,
+            analiz_ornegi_dengesi,
+            tabakalar,
+            dusen_cekilis,
+            atanmayan_degerli: self.atanmayan_degerli,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Sınıflar [sınır k, sınır k + 1); son sınıf kapalı; uçlar ve iç sınırlar doğru sınıfa düşer.
+    #[test]
+    fn histogram_siniflari() {
+        // 0 … 40: genişlik 1; 0 → sınıf 0, 1 → sınıf 1 (sınırda), 39.5 → 39, 40 → 39 (kapalı uç).
+        let h = histogram(&[0.0, 1.0, 39.5, 40.0, 0.5], 20.0, 3);
+        assert_eq!(h.sinirlar.len(), 41);
+        assert_eq!(h.sinirlar[0], 0.0);
+        assert_eq!(h.sinirlar[1], 1.0);
+        assert_eq!(h.sinirlar[40], 40.0);
+        assert_eq!(h.sikliklar[0], 2);
+        assert_eq!(h.sikliklar[1], 1);
+        assert_eq!(h.sikliklar[39], 2);
+        assert_eq!(h.sikliklar.iter().sum::<u32>(), 5);
+        assert_eq!((h.gozlenen, h.tanimsiz), (20.0, 3));
+        // Gözlenen değer aralığı genişletir: değerler 0 … 1, gözlenen −1.
+        let h = histogram(&[0.0, 1.0], -1.0, 0);
+        assert_eq!((h.sinirlar[0], h.sinirlar[40]), (-1.0, 1.0));
+        assert_eq!(h.sikliklar.iter().sum::<u32>(), 2);
+        assert_eq!(h.sikliklar[20], 1);
+        assert_eq!(h.sikliklar[39], 1);
+    }
+
+    /// Bütün değerler ve gözlenen değer eşit (ör. sabit sonuç): sınırların hepsi aynı değerdir;
+    /// değerler kapalı son sınıfa düşer.
+    #[test]
+    fn histogram_tek_deger() {
+        let h = histogram(&[0.0, 0.0, 0.0], 0.0, 0);
+        assert!(h.sinirlar.iter().all(|&s| s == 0.0));
+        assert_eq!(h.sikliklar[39], 3);
+        assert_eq!(h.sikliklar.iter().sum::<u32>(), 3);
+        // Tanımlı kayıt yok: sıklıklar 0.
+        let h = histogram(&[], 2.5, 7);
+        assert!(h.sikliklar.iter().all(|&s| s == 0));
+        assert_eq!(h.tanimsiz, 7);
+    }
+}

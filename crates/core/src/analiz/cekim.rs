@@ -29,18 +29,37 @@
 //! `analiz_uretec(analiz_tohumu, OnCekim, 0)` ile. Ön çekim en çok 100 kabulde durduğu için
 //! (bir blok) yalnızca ön çekim bloğu 0 kullanılır.
 
+use std::sync::Arc;
+
 use rand_chacha::ChaCha20Rng;
 
 use crate::analiz::hata::AnalizHatasi;
+use crate::analiz::istatistik::atama_ozeti;
 use crate::analiz::tasarim::Tasarim;
 use crate::analiz::{B, ON_CEKIM_DENEME, ON_CEKIM_KABUL, SURE_ONAY_SN};
 use crate::math::clopper_pearson;
 use crate::rerand::{MTamponu, m_hesapla};
 use crate::rng::{AnalizAkisi, analiz_uretec, aralikli};
 
+/// Çekicinin tasarıma erişimi: ödünç (bloklar, testler) ya da paylaşılan (`Analiz`'in kendi
+/// içinde tuttuğu ön çekim; Görev 8). Çekim ikisinde de aynıdır.
+enum TasarimErisimi<'a> {
+    Odunc(&'a Tasarim),
+    Paylasilan(Arc<Tasarim>),
+}
+
+impl TasarimErisimi<'_> {
+    fn tasarim(&self) -> &Tasarim {
+        match self {
+            TasarimErisimi::Odunc(t) => t,
+            TasarimErisimi::Paylasilan(t) => t,
+        }
+    }
+}
+
 /// Koşullu referans çekici: atananlar sabitken tabaka içi yeniden bölünme ve M ≤ a kabulü.
 pub struct KosulluCekici<'a> {
-    t: &'a Tasarim,
+    t: TasarimErisimi<'a>,
     rng: ChaCha20Rng,
     /// Tabaka sırasıyla atananların dizisi; çekimler arasında karıştırılmış hâliyle sürer.
     diziler: Vec<Vec<u32>>,
@@ -53,6 +72,11 @@ pub struct KosulluCekici<'a> {
 impl<'a> KosulluCekici<'a> {
     /// `rng` ile çeken bir çekici kurar. Akışı çağıran seçer: bloklar için [`Self::blok`].
     pub fn new(t: &'a Tasarim, rng: ChaCha20Rng) -> KosulluCekici<'a> {
+        KosulluCekici::kur(TasarimErisimi::Odunc(t), rng)
+    }
+
+    fn kur(erisim: TasarimErisimi<'a>, rng: ChaCha20Rng) -> KosulluCekici<'a> {
+        let t = erisim.tasarim();
         debug_assert_eq!(t.atanan.len(), t.sonuc.plan.tabakalar.len());
         debug_assert!(
             t.atanan
@@ -60,12 +84,15 @@ impl<'a> KosulluCekici<'a> {
                 .zip(&t.sonuc.plan.tabakalar)
                 .all(|(a, tb)| a.len() == (tb.n_t + tb.n_c) as usize)
         );
+        let diziler = t.atanan.clone();
+        let deney = vec![false; t.gozlenen_deney.len()];
+        let tampon = MTamponu::new(t.sonuc.kodlama.k as usize);
         KosulluCekici {
-            t,
+            t: erisim,
             rng,
-            diziler: t.atanan.clone(),
-            deney: vec![false; t.gozlenen_deney.len()],
-            tampon: MTamponu::new(t.sonuc.kodlama.k as usize),
+            diziler,
+            deney,
+            tampon,
             son_m: f64::NAN,
         }
     }
@@ -77,7 +104,7 @@ impl<'a> KosulluCekici<'a> {
 
     /// Bir çekim yapar; M ≤ a ise ya da r = 0 ise `true`.
     pub fn dene(&mut self) -> bool {
-        let t = self.t;
+        let t = self.t.tasarim();
         let plan = &t.sonuc.plan;
         for (s, tb) in plan.tabakalar.iter().enumerate() {
             let dizi = &mut self.diziler[s];
@@ -173,19 +200,40 @@ pub struct OnCekimDurumu {
 pub struct OnCekim<'a> {
     cekici: KosulluCekici<'a>,
     durum: OnCekimDurumu,
+    /// Persons sırasıyla bütün atananlar (atama özeti için; `CekimKaydi::ozet` ile aynı bayt dizisi).
+    atananlar: Vec<u32>,
+    /// Kabul edilen ön çekim atamalarının 64 bitlik özetleri, kabul sırasıyla (Görev 8: ön çekimdeki
+    /// farklı atama sayısı).
+    ozetler: Vec<u64>,
 }
 
 impl<'a> OnCekim<'a> {
     /// Ön çekim bloğu 0'ın akışıyla (`(2 << 32) | 0`, anahtar analiz tohumu) kurar.
     pub fn new(t: &'a Tasarim, analiz_tohumu: u64) -> OnCekim<'a> {
+        OnCekim::kur(TasarimErisimi::Odunc(t), analiz_tohumu)
+    }
+
+    fn kur(erisim: TasarimErisimi<'a>, analiz_tohumu: u64) -> OnCekim<'a> {
+        let mut atananlar: Vec<u32> = erisim.tasarim().atanan.concat();
+        atananlar.sort_unstable();
         OnCekim {
-            cekici: KosulluCekici::new(t, analiz_uretec(analiz_tohumu, AnalizAkisi::OnCekim, 0)),
+            cekici: KosulluCekici::kur(
+                erisim,
+                analiz_uretec(analiz_tohumu, AnalizAkisi::OnCekim, 0),
+            ),
             durum: OnCekimDurumu {
                 deneme: 0,
                 kabul: 0,
                 bitti: false,
             },
+            atananlar,
+            ozetler: Vec::new(),
         }
+    }
+
+    /// Paylaşılan tasarımla kurar (`Analiz` ön çekimi kendi içinde tutar); çekim `new` ile aynıdır.
+    pub(crate) fn paylasilan(t: Arc<Tasarim>, analiz_tohumu: u64) -> OnCekim<'static> {
+        OnCekim::kur(TasarimErisimi::Paylasilan(t), analiz_tohumu)
     }
 
     /// En çok `azami_deneme` deneme yapar; bitince durur ve sonra çekim yapmaz.
@@ -196,11 +244,25 @@ impl<'a> OnCekim<'a> {
             self.durum.deneme += 1;
             if self.cekici.dene() {
                 self.durum.kabul += 1;
+                self.ozetler.push(atama_ozeti(
+                    self.atananlar.iter().copied(),
+                    self.cekici.deney_mi(),
+                ));
             }
             self.durum.bitti =
                 self.durum.kabul >= ON_CEKIM_KABUL || self.durum.deneme >= ON_CEKIM_DENEME;
         }
         self.durum
+    }
+
+    /// Şimdiye kadarki durum (çekim yapmaz).
+    pub fn durum(&self) -> OnCekimDurumu {
+        self.durum
+    }
+
+    /// Kabul edilen ön çekim atamalarının 64 bitlik özetleri, kabul sırasıyla.
+    pub fn ozetler(&self) -> &[u64] {
+        &self.ozetler
     }
 }
 

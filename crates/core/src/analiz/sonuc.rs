@@ -3,6 +3,8 @@
 //! Eksik sayılan tek şey boş hücredir. Sayı olmayan her değer analizi durdurur; tür kullanıcının
 //! seçimidir ve veriden çıkarılmaz, yalnızca önerilir.
 
+use serde::Serialize;
+
 use crate::Cell;
 use crate::analiz::hata::AnalizHatasi;
 use crate::analiz::metinler as m;
@@ -13,7 +15,7 @@ use crate::kriter::Grup;
 const LISTE_SINIRI: usize = 20;
 
 /// Sonuç türü: sayı ya da evet/hayır (0/1; 1 olayın gerçekleştiğini gösterir).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum SonucTuru {
     Sayi,
     EvetHayir,

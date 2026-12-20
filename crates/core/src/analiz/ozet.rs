@@ -16,6 +16,8 @@
 //!   hesaplanır: kaydırılmış ortalama x0 + Σ(x − x0)/n (x0 ilk değer), sonra iki geçiş. Sabit
 //!   dizide her fark tam 0 olduğundan ss tam 0 çıkar (K6, Review Focus 4).
 
+use serde::Serialize;
+
 use crate::analiz::KUCUK_GRUP;
 use crate::analiz::hata::AnalizHatasi;
 use crate::analiz::istatistik::{Ornek, Tau};
@@ -24,7 +26,7 @@ use crate::balance::{BalanceReport, denge_raporu};
 use crate::kriter::Grup;
 
 /// Bir grubun analiz örneğindeki özeti.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct GrupOzeti {
     /// Analiz örneğinde bu gruptaki kişi sayısı (sonucu olan, düşmeyen tabakada).
     pub n: u32,

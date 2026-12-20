@@ -4,10 +4,12 @@
 //! Aralık dışı girdi: `genel_yuzde` ya da `fark_yuzde_puan` NaN, sonsuz, 0'dan küçük ya da 100'den büyükse
 //! `AnalizHatasi::IcHata` döner (çağıranın iç tutarsızlığı; sessiz sınıflandırma yapılmaz).
 
+use serde::Serialize;
+
 use super::hata::AnalizHatasi;
 
 /// Ayrılma sınıfı.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum Sinif {
     Dusuk,
     Yuksek,

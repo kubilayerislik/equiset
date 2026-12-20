@@ -1,6 +1,7 @@
 //! Analiz modu (v0.5.0): sonuç dosyasına eklenen bir sonuç sütunundan koşullu randomizasyon
 //! testi. Saf Rust; arayüz içermez. Tasarım: `docs/superpowers/specs/2026-12-18-v050-analiz-modu-design.md`.
 
+pub mod akis;
 pub mod cekim;
 pub mod cikarim;
 pub mod hata;
@@ -15,6 +16,10 @@ pub mod wwc;
 use serde::{Deserialize, Serialize};
 
 pub use crate::rng::analiz_tohumu;
+pub use akis::{
+    AYRILMA_EPSILON, Analiz, AnalizIstegi, AnalizSonucu, Ayrilma, BlokSonucu, Etki, FarkTuru,
+    GrupSayilari, HerZamanUc, Histogram, OnCekimOzeti, Sayimlar, TabakaSatiri, TauYokNedeni,
+};
 pub use cekim::{KosulluCekici, OnCekim, OnCekimDurumu, SureAraligi, SureTahmini, sure_tahmini};
 pub use cikarim::{
     Aralik, PDegerleri, ayrilma_p_degerleri, en_kucuk_p, epsilon, guven_araligi, mc_se, p_degerleri,

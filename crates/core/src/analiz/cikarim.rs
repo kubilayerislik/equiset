@@ -24,6 +24,8 @@
 //! p₋ → (1 + A)/(B + 1) olur (−∞'da simetrik). Aralık ya iki yanı sonludur ya da bütün gerçek
 //! sayılardır; en küçük ulaşılabilir p tam olarak min(1, 2(1 + A)/(B + 1))'dir.
 
+use serde::Serialize;
+
 use crate::analiz::istatistik::CekimKaydi;
 
 /// ε = 10⁻⁹ · max(1, maxᵢ |Yᵢ|); maksimum analize giren kişilerin Y'leri üzerinden (spec §5.1
@@ -36,7 +38,7 @@ pub fn epsilon(y_analiz: &[f64]) -> f64 {
 }
 
 /// Tek yönlü p değerleri ve iki yönlü p (spec §5.1 madde 3).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct PDegerleri {
     /// p₊ = (1 + #{g ≥ −ε ya da her zaman uç}) / (B + 1).
     pub arti: f64,
@@ -47,7 +49,7 @@ pub struct PDegerleri {
 }
 
 /// Güven aralığı { τ₀ : p(τ₀) > α } (kapalı; spec §5.1 madde 4–5).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub enum Aralik {
     /// [alt, üst]; iki sınır da sonludur ve alt ≤ üst (spec K2).
     Sinirli { alt: f64, ust: f64 },

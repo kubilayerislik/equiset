@@ -22,6 +22,7 @@
 //! - K2: bir grupta [`KUCUK_ORNEK`]'ten (10) az kişi varsa histogram verilmez.
 //! - K3: analiz örneğinde dengede yalnızca SMD'ler ve grup toplamları bulunur.
 //! - K3a: atama anında bir grupta 10'dan az kişi olan seçenek satırları verilmez, sayılır.
+//! - K3b: tamamlayıcı gizleme; eksik bilgi göstergesi satırlarına aynı eşik (atama anı).
 //! - K5: bir grupta 10'dan az kişi varsa `kucuk_ornek_uyarisi` açıktır.
 //! - S2: analiz örneğinde denge, bir grupta [`KUCUK_ORNEK`]'ten (10) az kişi varsa ya da analiz
 //!   örneğinin dışında [`DENGE_AZ_AYRILAN`]'dan (5) az atanmış kişi kalıyorsa verilmez
@@ -172,10 +173,12 @@ pub struct GrupOzetleri {
 /// oran, sayı, test, M, eşik ve çekim alanları taşınmaz. SMD'ler 2 ondalığa yuvarlanmıştır (S2,
 /// `smd_yuvarla`).
 ///
-/// K3a: atama anında (ayrılmadan önce, bütün atanmış gruplarda) gruplardan birinde
-/// [`KUCUK_ORNEK`]'ten (10) az kişi olan seçenek satırları (`SatirTuru::Duzey`) verilmez; sayıları
-/// `az_kisili_secenek`'tedir. Satırlarda kişi sayısı yoktur; yalnızca grup toplamları vardır.
-/// Sayı sütunlarının ve eksik bilgi göstergelerinin satırları K3a'dan etkilenmez.
+/// K3a/K3b: atama anında (ayrılmadan önce, bütün atanmış gruplarda) gruplardan birinde
+/// [`KUCUK_ORNEK`]'ten (10) az kişi olan seçenek satırları (`SatirTuru::Duzey`) ve 10'dan az eksik
+/// olan eksik bilgi göstergesi satırları (`SatirTuru::Gosterge`) verilmez. Bir sütunda gizlenen
+/// seçenek varken gösterilen tek bir seçenek kalıyorsa o da verilmez (tamamlayıcı gizleme). Gizlenen
+/// bütün satırların sayısı `az_kisili_secenek`'tedir. Satırlarda kişi sayısı yoktur; yalnızca grup
+/// toplamları vardır. Sayı sütunlarının satırları değişmez (korumaları S2'dir).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AnalizOrnegiDengesi {
     /// Analiz örneğinde Deney'deki kişi sayısı.
@@ -184,7 +187,8 @@ pub struct AnalizOrnegiDengesi {
     pub n_kontrol: u32,
     /// Denge raporunun sırasıyla, K3a'nın verilmeyen seçenekleri dışındaki satırlar.
     pub satirlar: Vec<DengeSatiri>,
-    /// K3a: verilmeyen az kişili seçenek sayısı. Excel ve ekran "Az kişili N seçenek
+    /// K3a/K3b: verilmeyen satır sayısı (az kişili seçenekler, tamamlayıcı gizlenen seçenekler ve
+    /// az eksikli göstergeler). Excel ve ekran "Az kişili N seçenek
     /// gösterilmiyor." yazar ([`crate::analiz::metinler::AZ_KISILI_SECENEK_ONCE`]).
     pub az_kisili_secenek: u32,
 }
@@ -238,8 +242,13 @@ impl AnalizOrnegiDengesi {
                 "daralt: analiz örneği ve atama raporlarının satır sayısı farklı",
             ));
         }
-        let mut satirlar = Vec::with_capacity(r.satirlar.len());
-        let mut az_kisili_secenek = 0u32;
+        // 1. Eşik (K3a, K3b madde 2): seçenek ve eksik göstergesi satırları, ATAMA ANINDAKİ
+        //    sayılarla (`atama`) gruplardan birinde 10'dan azsa gizlenir. Analiz örneğinin
+        //    sayılarına bilerek bakılmaz (K3b madde 3): (i) ölçümde 10 kişilik bir seçenekte tek
+        //    bir ayrılmanın SMD kayması yuvarlama gürültüsünün içinde kalıyor; (ii) analiz
+        //    örneğine bakan bir eşik, satırın gizlenip gizlenmemesi üzerinden kimin ayrıldığını
+        //    gösterirdi.
+        let mut gizli = Vec::with_capacity(r.satirlar.len());
         for (s, a) in r.satirlar.iter().zip(&atama.satirlar) {
             if (&s.degisken, &s.duzey, s.tur) != (&a.degisken, &a.duzey, a.tur) {
                 return Err(ic(format!(
@@ -247,15 +256,44 @@ impl AnalizOrnegiDengesi {
                     s.degisken, a.degisken
                 )));
             }
-            if s.tur == SatirTuru::Duzey {
-                let sayi = |o: &Ozet| match o {
-                    Ozet::Oran { sayi, .. } => Ok(*sayi),
-                    Ozet::Sayisal { .. } => Err(ic("daralt: seçenek satırında sayısal özet")),
-                };
-                if sayi(&a.deney)?.min(sayi(&a.kontrol)?) < KUCUK_ORNEK {
-                    az_kisili_secenek += 1;
-                    continue;
+            let g = match a.tur {
+                SatirTuru::Sayisal => false,
+                SatirTuru::Duzey | SatirTuru::Gosterge => {
+                    let sayi = |o: &Ozet| match o {
+                        Ozet::Oran { sayi, .. } => Ok(*sayi),
+                        Ozet::Sayisal { .. } => {
+                            Err(ic("daralt: seçenek ya da gösterge satırında sayısal özet"))
+                        }
+                    };
+                    sayi(&a.deney)?.min(sayi(&a.kontrol)?) < KUCUK_ORNEK
                 }
+            };
+            gizli.push(g);
+        }
+        // 2. Tamamlayıcı gizleme (K3b madde 1): bir sütunun seçeneklerinden biri gizliyse ve
+        //    gösterilen tek bir seçenek kalıyorsa o da gizlenir (iki seçenekli sütunda ikisi
+        //    birden). Kalan tek satırın SMD'si, gizlenenlerin toplamını ele verirdi.
+        for (i, a) in atama.satirlar.iter().enumerate() {
+            if a.tur != SatirTuru::Duzey {
+                continue;
+            }
+            let ayni: Vec<usize> = (0..atama.satirlar.len())
+                .filter(|&j| {
+                    atama.satirlar[j].tur == SatirTuru::Duzey
+                        && atama.satirlar[j].degisken == a.degisken
+                })
+                .collect();
+            let gosterilen = ayni.iter().filter(|&&j| !gizli[j]).count();
+            if !gizli[i] && gosterilen == 1 && ayni.len() > 1 {
+                gizli[i] = true;
+            }
+        }
+        let mut satirlar = Vec::with_capacity(r.satirlar.len());
+        let mut az_kisili_secenek = 0u32;
+        for (s, &g) in r.satirlar.iter().zip(&gizli) {
+            if g {
+                az_kisili_secenek += 1;
+                continue;
             }
             satirlar.push(DengeSatiri {
                 degisken: s.degisken.clone(),

@@ -961,6 +961,171 @@ fn k3a_dokuz_on_gizli_on_on_gorunur() {
     );
 }
 
+// ---------------------------------------------------------------------------------------------
+// K3b, K3a'nın ekleri (proje sahibi, 20 Aralık 2026): tamamlayıcı gizleme, eksik göstergesi.
+// ---------------------------------------------------------------------------------------------
+
+/// K3b senaryosu, bir kez hesaplanır: 200 kişi, hepsi atanır (100/100), tabakasız.
+/// - X: eksiksiz sayı sütunu;
+/// - Y: 12 kişide eksik (atamada bir grupta en çok 6 eksik → gösterge gizli);
+/// - Z: 60 kişide eksik (iki grupta da ≥ 10 → gösterge görünür);
+/// - İki: "a" 15 kişi (bir grupta en çok 7), "b" 185 kişi;
+/// - Üç: "p" 12, "q" 14, "r" 174 kişi.
+///
+/// 3 Deney ve 2 Kontrol kişisi ayrılır (dışarıda 5). Dönen: sonuç ve atamanın denge raporu.
+fn k3b_senaryosu() -> &'static (AnalizSonucu, BalanceReport) {
+    static S: std::sync::OnceLock<(AnalizSonucu, BalanceReport)> = std::sync::OnceLock::new();
+    S.get_or_init(|| {
+        let mut wb = Workbook::new();
+        let ws = wb.add_worksheet();
+        ws.set_name("Sheet1").unwrap();
+        for (c, h) in ["Kimlik", "X", "Y", "Z", "İki", "Üç"].iter().enumerate() {
+            ws.write_string(0, c as u16, *h).unwrap();
+        }
+        for i in 0..200u32 {
+            let r = i + 1;
+            ws.write_string(r, 0, format!("K{i:03}")).unwrap();
+            ws.write_number(r, 1, f64::from((i * 37) % 101) / 3.0)
+                .unwrap();
+            // Eksikler kişilere yayılır (i'nin kalanına göre).
+            if i % 16 != 5 || i >= 192 {
+                ws.write_number(r, 2, f64::from((i * 53) % 97) / 7.0)
+                    .unwrap();
+            }
+            // Z: i % 10 ≥ 7 olan 60 kişide eksik.
+            if i % 10 < 7 {
+                ws.write_number(r, 3, f64::from((i * 29) % 89) / 5.0)
+                    .unwrap();
+            }
+            let iki = if i % 13 == 4 && i < 195 { "a" } else { "b" };
+            let uc = if i % 16 == 3 && i < 192 {
+                "p"
+            } else if i % 14 == 9 {
+                "q"
+            } else {
+                "r"
+            };
+            ws.write_string(r, 4, iki).unwrap();
+            ws.write_string(r, 5, uc).unwrap();
+        }
+        let b = wb.save_to_buffer().unwrap();
+        let roller = [Id, Numeric, Numeric, Numeric, Categorical, Categorical];
+        let c = senaryolar::yapilandirma(&b, "Sheet1", &roller, 100, 100, senaryolar::TOHUM);
+        let mut a = Allocator::new(&b, c).unwrap();
+        assert!(a.step(u32::MAX).unwrap().accepted);
+        let xlsx = sonuc_yaz(&a.finish().unwrap()).unwrap();
+        let mut r = ChaCha20Rng::seed_from_u64(24);
+        let (mut d, mut k) = (0, 0);
+        let dosya = sonuc_ekle(&xlsx, |_, g| {
+            let e = 50.0 + 2.0 * gurultu(&mut r);
+            let ayrildi = match g {
+                G::Atanmadi => return None,
+                G::Deney => {
+                    d += 1;
+                    d <= 3
+                }
+                G::Kontrol => {
+                    k += 1;
+                    k <= 2
+                }
+            };
+            (!ayrildi).then_some(e)
+        });
+        let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+        tutarli(&s);
+        assert_eq!(disarida(&s), 5);
+        let (_, atama) = ham_ve_atama(&dosya);
+        for a in &atama.satirlar {
+            if a.tur != SatirTuru::Sayisal {
+                println!(
+                    "atamada {} = {:?}: {:?}",
+                    a.degisken,
+                    a.duzey,
+                    secenek_sayilari(a)
+                );
+            }
+        }
+        (s, atama)
+    })
+}
+
+/// Atamada (Deney, Kontrol) sayıları; `duzey` `None` ise gösterge satırı.
+fn atama_sayisi(atama: &BalanceReport, degisken: &str, duzey: Option<&str>) -> (u32, u32) {
+    secenek_sayilari(
+        atama
+            .satirlar
+            .iter()
+            .find(|a| a.degisken == degisken && a.duzey.as_deref() == duzey)
+            .unwrap_or_else(|| panic!("{degisken} = {duzey:?} yok")),
+    )
+}
+
+fn gosteriliyor(s: &AnalizSonucu, degisken: &str, duzey: Option<&str>) -> bool {
+    s.analiz_ornegi_dengesi
+        .as_ref()
+        .expect("denge yok")
+        .satirlar
+        .iter()
+        .any(|r| r.degisken == degisken && r.duzey.as_deref() == duzey)
+}
+
+/// K3b madde 1: iki seçenekli sütunda bir seçenek 10'dan az ("a") → ikisi de gizlenir; özet
+/// satırı ikisini de sayar.
+#[test]
+fn k3b_iki_secenekli_ikisi_de_gizli() {
+    let (s, atama) = k3b_senaryosu();
+    let (a, b) = (
+        atama_sayisi(atama, "İki", Some("a")),
+        atama_sayisi(atama, "İki", Some("b")),
+    );
+    assert!(a.0.min(a.1) < 10, "{a:?}");
+    assert!(b.0.min(b.1) >= 10, "{b:?}");
+    assert!(!gosteriliyor(s, "İki", Some("a")));
+    assert!(
+        !gosteriliyor(s, "İki", Some("b")),
+        "tamamlayıcı seçenek gösteriliyor"
+    );
+    // Toplam: İki 2 + Üç 3 + Y göstergesi 1.
+    assert_eq!(
+        s.analiz_ornegi_dengesi.as_ref().unwrap().az_kisili_secenek,
+        6
+    );
+    // Sayı sütunları gösterilir.
+    for x in ["X", "Y", "Z"] {
+        assert!(gosteriliyor(s, x, None), "{x}");
+    }
+}
+
+/// K3b madde 1: üç seçenekli sütunda ikisi 10'dan az ("p", "q") → üçü de gizlenir.
+#[test]
+fn k3b_uc_secenekli_ucu_de_gizli() {
+    let (s, atama) = k3b_senaryosu();
+    for (dz, az) in [("p", true), ("q", true), ("r", false)] {
+        let n = atama_sayisi(atama, "Üç", Some(dz));
+        assert_eq!(n.0.min(n.1) < 10, az, "{dz}: {n:?}");
+        assert!(!gosteriliyor(s, "Üç", Some(dz)), "{dz} gösteriliyor");
+    }
+}
+
+/// K3b madde 2: atamada bir grupta 10'dan az eksik olan göstergenin (Y) satırı gizlenir; iki
+/// grupta da ≥ 10 eksik olan (Z) gösterilir.
+#[test]
+fn k3b_eksik_gostergesi_gizli() {
+    let (s, atama) = k3b_senaryosu();
+    let y = atama_sayisi(atama, "Eksik: Y", None);
+    let z = atama_sayisi(atama, "Eksik: Z", None);
+    assert!(y.0.min(y.1) < 10, "{y:?}");
+    assert!(z.0.min(z.1) >= 10, "{z:?}");
+    assert!(
+        !gosteriliyor(s, "Eksik: Y", None),
+        "Y göstergesi gösteriliyor"
+    );
+    assert!(
+        gosteriliyor(s, "Eksik: Z", None),
+        "Z göstergesi gösterilmiyor"
+    );
+}
+
 /// Kararlar madde 1: τ̂ tanımsızken (Deney'in hepsi ayrıldı; gruplar < 10, dışarıda 10) denge de
 /// S2 nedeni de yoktur.
 #[test]

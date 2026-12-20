@@ -18,7 +18,7 @@ async function sonucaGec(page: Page) {
   await expect(page).toHaveURL(/#adim-2$/);
   await page
     .locator('[data-testid="bilgi-satiri"][data-baslik="İl"]')
-    .getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' })
+    .getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' })
     .check();
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-3$/);

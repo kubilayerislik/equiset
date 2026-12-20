@@ -62,6 +62,17 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
 - Komutlar `set -o pipefail` ile çalışır ve çıkış kodu açıkça yazdırılır.
 - Dosyalar düzenleme aracıyla değiştirilir; `sed` ve Python ile dosya yeniden yazılmaz.
 - Uygulayıcı alt ajan başlatmaz. Yerelde Firefox koşturulmaz.
+- **Paralel çalışma kuralı** (proje sahibi, 20 Aralık 2026; karar verildi; v031 main'e birleşirken CLAUDE.md'ye
+  de eklenir). İki uygulayıcı aynı anda çalışabilir, şu koşullarla:
+  - **Ayrı worktree ve ayrı dal.** Her uygulayıcı kendi worktree'sinde ve kendi dalında çalışır. Worktree, işin
+    dayandığı daldan açılır (`worktree.baseRef = "head"` ya da `git worktree add … origin/v031`); main'den açılmaz.
+  - **Ayrık dosyalar.** İki uygulayıcı birden şunlara dokunamaz: altın dosyalar, kılavuz kaynağı, arayüz metin
+    dosyaları ya da aynı modül. Başlamadan önce iki görevin dosya listesi karşılaştırılır ve proje sahibine
+    gösterilir.
+  - **Ayrı CI ve gözden geçirme.** Her dalın kendi CI'ı ve kendi bağımsız gözden geçirmesi vardır. Kırmızı CI
+    kuralı her dal için ayrı geçerlidir.
+  - **Onay soruları tek mesajda.** Onay gerektiren sorular tek mesajda toplanır; her sorunun hangi dala ait
+    olduğu yazılır.
 - **İstenmemiş kural yok** (proje sahibi, 19 Aralık 2026): görevde istenmemiş bir kural ya da davranış
   uygulanmadan önce durulur ve proje sahibine sorulur; önce yapılıp sonra bildirilmez.
 - Uygulayıcı her commit'ten sonra `v031` dalını push eder (proje sahibi, 17 Aralık 2026): iş bilgisayardan
@@ -908,6 +919,129 @@ gelen kapalı bilgilerin *p* değerlerini değiştiriyor.
   yenilemede proje sahibinin onayıyla yenilenir. O zamana kadar değişen altınlar geçiş modunda bekler; geçiş
   APA sayfalarını yalnızca kapalı satırlar için atlayacak kadar dar tutulur.
 
+## Pilot sonrası (proje sahibi, 19 Aralık 2026; karar verildi)
+
+Pilot kapandı; kayıt `docs/pilot-kaydi.md`'de. Pilotlar v0.3.0 ile yapıldı, yeni hata bildirilmedi. v0.5.0
+(`v050` dalı) v0.3.1 yayımlandıktan sonra başlar. **Değişti (proje sahibi, 20 Aralık 2026):** v050'nin (a) çekirdek
+ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonrası işleriyle paralel başlar.
+
+- [ ] **Görev 22: §10 metin tablosu (onay kapısı).** Tek bir tabloda, her madde için:
+  - yeri (ekran ya da dosya);
+  - v0.3.0 metni;
+  - bugünkü v0.3.1 metni;
+  - önerilen kesin metin.
+
+  Tablonun en üstünde pilottaki üç yer durur:
+  - a) 2. adımdaki anahtar;
+  - b) "Tür değiştir" düğmesi;
+  - c) "Her grubu birebir eşit dağıt".
+
+  Her biri için ekrandaki metnin, kılavuza bakmadan, ilgili soruyu yanıtlayıp yanıtlamadığı gösterilir:
+  - a) "Bu açık/kapalı olursa ne olur?"
+  - b) "Bu düğme neyi değiştirir?"
+  - c) "Bu kutu işaretlenirse ne olur?"
+
+  Yanıtlamıyorsa en çok bir iki cümlelik bir ekran içi açıklama önerilir. Kaynak kullanım kılavuzunun 4.1, 4.2 ve
+  4.3 metinleridir. Katılımcıların bildireceği yeni maddeler tabloya eklenir. **Onaydan önce hiçbir metin
+  uygulanmaz.**
+- [ ] **Görev 23: Denge grafiği seçenekleri (onay kapısı).**
+  - 2–3 seçenek önerilir; her biri için örnek dosyayla bir ekran görüntüsü hazırlanır.
+  - Önce v0.3.0 tasarım belgesindeki (`2026-12-14-v030-apa-denge-grafigi-design.md`) kararlar okunur; zaten
+    yapılanlar yeniden önerilmez.
+  - Her seçeneğin hangi metinleri değiştirdiği yazılır.
+  - Katılımcıların yanıtı gelince seçenekler buna göre daraltılır.
+  - Grafik değişikliği v0.3.1'e girer. Kılavuz görselleri yalnızca bir kez üretilir.
+  - **Yapıldı (20 Aralık 2026):** seçenekler `docs/superpowers/specs/2026-12-20-grafik-secenekleri/`'de.
+- **Görev 22 ve 23 onaylandı (proje sahibi, 20 Aralık 2026; karar verildi).**
+  - Kesin metinler `docs/superpowers/specs/2026-12-20-v031-metin-tablosu.md`'nin "Kararlar" bölümündedir.
+  - Grafikte seçenek C kabul edildi.
+- [ ] **Görev 24: Metinlerin uygulanması.** Metin tablosundaki "Kararlar"ın hepsi uygulanır:
+  - arayüz (a, b, c, 7d-1, 7d-2, 9b, 10, bölüm 3'teki yerler, bölüm 4'teki 1. gözlem);
+  - çekirdek APA metinleri (Ort. (SS), Not cümlesi, "orantılı dağıtım yapılamadı" ve EN karşılıkları);
+  - metni harfi harfine sabitleyen testler (`metin-tablosu-olgular.md` bölüm 3'teki liste).
+
+  Kurallar:
+  - Kullanım kılavuzunun kaynak metni aynı görevde güncellenir; PDF yeniden üretilmez (sıradaki 5. adım).
+  - a'da 900 pikselin altında "dengelenir / dengelenmez" yazısı gizlenir. e2e iki genişlikte denetler.
+  - Bölüm 4'teki 1. gözlem: kapalı ve kullanılamaz sütunda tür yazısı "kullanılamaz" olur. Önce düşen bir test
+    yazılır.
+  - **Çekirdek APA metinleri: seçenek A (proje sahibi, 20 Aralık 2026; karar verildi).** Görev 24 yalnızca
+    arayüz metinlerini ve kılavuzun kaynak metnini kapsar. Çekirdek APA metinleri Görev 24b'dedir; geçiş modu
+    genişletilmez, hiçbir test gevşetilmez.
+- **Görev 24, arayüz kısmı yapıldı:** `a790886..bbfe110`, gözden geçirme onaylı. Kararlar (proje sahibi, 20 Aralık
+  2026; karar verildi):
+  - **Kılavuz kaynak yaması:** `docs/superpowers/plans/bekleyen/kilavuz-metin-gorev24.patch` olarak depoda durur;
+    kılavuzun kaynağına şimdi uygulanmaz. Sıranın 5. adımında, görsellerin yeniden üretilmesiyle ve Görev 25'in
+    kılavuz değişiklikleriyle birlikte yeniden uygulanır.
+  - [ ] **`TABAKALAMA_KAPALI` son cümlesi** metin tablosundaki kesin metne çevrilir (`web/src/hatalar.ts:179`
+    ve onu sabitleyen testler). Görev 25'ten sonra yapılır.
+  - Kilitli satırlarda "dengelenmez" yazısı kalır.
+  - [ ] **"türü değiştir" bağlantısı** (proje sahibi, 20 Aralık 2026; karar verildi): yalnızca türü "kullanılamaz"
+    olan satırlarda gizlenir. Kapalı ama kullanılabilir satırlarda kalır, çünkü tür APA tablosundaki gösterimi
+    (ortalama mı, oranlar mı) belirler. İki durum birer testle gösterilir. Görev 25'ten sonra yapılır.
+  - [ ] **"eşit dağıt" taraması** (proje sahibi, 20 Aralık 2026; karar verildi).
+    - `docs/kilavuz.md:313` "orantılı dağıtılıp" olur.
+    - Depoda (arayüz, çekirdek, docs, kılavuz kaynağı, testler) "eşit dağıt", "birebir eşit" ve "eşit dağıtım"
+      geçen her yer taranır ve iki sınıfa ayrılır:
+      - (a) orantılı dağıtımı anlatan yerler: değişir;
+      - (b) gerçekten eşitliği anlatan yerler (eşit büyüklükte gruplar gibi): kalır.
+    - Liste proje sahibine getirilir.
+    - Çekirdek ve altın dosyaya dokunan yerler Görev 24b'ye, kılavuz kaynağındakiler bekleyen yamaya girer.
+    - **Yapıldı ve onaylandı (proje sahibi, 20 Aralık 2026; karar verildi):** liste
+      `docs/superpowers/specs/2026-12-20-esit-dagit-taramasi.md`'dedir (`de6e948`). (b) sınıfındaki 15 yer ve
+      tarihli kayıt belgeleri değişmez. Sıra:
+      1. [ ] **Görev 24c, Görev 25'ten sonra tek commit:** arayüzdeki 10 yer, `docs/kilavuz.md:313`, "türü
+         değiştir" gizlemesi ve tabakalama uyarısının son cümlesi.
+      2. Çekirdekteki 33 yer Görev 24b'ye girer. `1c-cokme`'deki iki hücre, yenileme raporunda "onaylı metin
+         değişikliği" sınıfında görünür.
+      3. Kılavuz kaynağı bekleyen yamayla değişir. Görsellerin metin dosyası ve görsel üreticisinin etiketi 5.
+         adımda değişir.
+    - **Üç test verisinin adı** (`web/kilavuz/typst.test.ts:455, 468, 473`): yalnızca altın dosya adlarına ya da
+      yollarına yansımıyorsa değiştirilir; yansıyorsa olduğu gibi kalır. Görev 24c'de denetlenir.
+- [ ] **Görev 24b: Çekirdek APA metinleri ve altın yenilemesi, tek commit** (Görev 19'dan sonra).
+  - Kapsam: "Ort. (SS)" (yalnızca Türkçe tablo), Not cümlesi (TR ve EN), "orantılı dağıtım yapılamadı" ve EN
+    " Stratified allocation was not possible.", dipnot metinleri.
+  - **Akış (proje sahibi, 20 Aralık 2026; karar verildi, 2. yol; açık soru kapandı).** "Ayrı commit" isteği geri
+    alındı; iki değişikliği birbirinden ayıran şey, sınıflandırılmış fark raporudur.
+    1. Görev 19 tamamlanmış ve CI'ı yeşil.
+    2. Çekirdek APA metinleri yerelde değiştirilir; push edilmez.
+    3. Altın test yerelde çalıştırılır. Fark, aşağıdaki iki sınıfa ayrılarak proje sahibine getirilir. Raporda
+       Atama ve Denge raporunun değişmediği de yer alır.
+    4. Onaydan sonra metinler ve yenilenen altın dosyalar tek commit olur. Commit mesajında iki sınıf ve her
+       sınıfın hücre sayısı yazılır. Ardından push edilir; CI yeşil olmalıdır.
+- [ ] **Altın yenilemesinin onay isteği (proje sahibi, 20 Aralık 2026; karar verildi).**
+  - Altın farkı, değişen her hücre sınıflandırılarak getirilir. Her hücre şu iki sınıftan birine girmelidir:
+    1. Metin tablosundaki onaylı bir metin değişikliği: "Ort. (SS)", Not cümlesi, "orantılı dağıtım", dipnot.
+    2. Görev 19'dan gelen, kapalı bir satırdaki *p* değeri.
+  - Hiçbir sınıfa girmeyen tek bir hücre bile varsa yenileme yapılmaz; durulur ve proje sahibine gösterilir.
+  - Atama ve Denge raporu sayfalarının değişmediği ayrıca doğrulanır.
+- [ ] **Görev 25: Denge grafiği, seçenek C** (karar verildi, 20 Aralık 2026).
+  - **Özet önce:** grafiğin yerinde, yalnızca küçük farkı olan satırlar düz cümlelerle listelenir. Örnek: "İl ·
+    İstanbul: Kontrol grubunda daha fazla (Deney %22,2 · Kontrol %29,6)".
+    - Ardından: "Grafikteki diğer N satırda iki grup birbirine çok yakın."
+    - Eksik göstergesi satırları 7d-1 kalıbıyla yazılır: "“Yaş” bilgisi boş olanlar: …".
+    - En çok 10 satır gösterilir; kalanlar için "ve N satır daha (ayrıntılı grafikte)" yazılır.
+    - Satır sırası grafikteki ve tablodaki sırayla aynıdır.
+  - **Ayrıntılı grafik:** bugünkü grafik "Ayrıntılı grafik" başlığı altında katlı durur.
+    - **Eksen yönü düzeltilir; v0.3.0 tasarımındaki aynalama kararı kalkar.**
+      - Eksi solda, artı sağda; etiketler işaretlidir (−0,2 … 0,2).
+      - Sol altta "Kontrol grubunda daha fazla", sağ altta "Deney grubunda daha fazla" yazar (kullanıcının grup
+        etiketleriyle).
+      - Fark sütunundaki işaret ile noktanın yönü her satırda uyuşur. Bunu bir test denetler.
+    - Katlı grafikte ▲ için tek satırlık açıklama: "▲ küçük fark (|fark| ≥ 0,1)".
+  - Başlık cümlesi, erişilebilirlik (`aria-describedby`) ve "Aynı bilgiler aşağıdaki tabloda" bağlantısı kalır.
+  - Katılımcıların yanıtı gelirse ince ayar yapılır; ana yön değişmez.
+  - Kullanım kılavuzunun 6.4 bölümü ve görselleri buna göre yeniden yazılır. Görseller sıranın 5. adımında, tek
+    seferde üretilir.
+  - Deneme kodu (`scratchpad/grafik-deneme`) yalnızca fikir kaynağıdır; kod yeniden yazılır.
+- **Onaylardan sonra sıra:**
+  1. metinler ve grafik;
+  2. Görev 19;
+  3. altın dosyaların tek seferde yenilenmesi (onayla);
+  4. geçiş modunun kaldırılması;
+  5. kılavuzun yeniden üretilmesi (kısa son sayfa denetimi dahil);
+  6. son inceleme ve yayım (her adım onayla).
+
 ## Sürüm öncesi elle denetim
 
 - [ ] Windows: indirilmemiş bir sonuç varken Dosya adımındaki sayfa listesini açıp Enter ile başka bir sayfa seç;
@@ -928,6 +1062,8 @@ main'de. Aşağıdaki CLAUDE.md maddesi bu yüzden kapandı. Kılavuz dizgisi ma
 - **Ertelenen (proje sahibi notu, 19 Aralık 2026):** başlık bağlaç kuralı bugün yalnızca küçük harfli "ve", "ile",
   "veya", "ya"yı tanır; "ya" için ardından "da" gelmesine bakılmaz. Büyük harfli bağlaçlar ileride kurala alınırsa
   küçük harfe çevirme Türkçe kurallarıyla yapılır (İ→i, I→ı).
+- [ ] **CLAUDE.md'ye paralel çalışma kuralı (proje sahibi, 20 Aralık 2026).** v031 main'e birleşirken Global
+  Constraints'teki "Paralel çalışma kuralı" eklenir.
 - [ ] **CLAUDE.md'ye CI bekleme istisnası (proje sahibi, 19 Aralık 2026).** v031 main'e birleşirken eklenir:
   yalnızca plan, spec ya da karar kaydı değiştiren commit'ler önceki commit'in CI'ı sürerken push edilebilir;
   push koşan CI'ı iptal etmemeli (iş akışlarında `cancel-in-progress` yok); önceki CI sonucu yine okunur,

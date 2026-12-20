@@ -211,9 +211,9 @@ test('grup sayıları cümleye çevrilince teknik null; AZAMI_CEKIM_ASILDI ayrı
 });
 
 const TK_SON =
-  'Birebir eşitlik gerekiyorsa az kişili seçenekleri birleştirmeyi ya da birebir eşit dağıtımı daha az bilgiyle yapmayı deneyin.';
+  'Orantılı dağıtım gerekiyorsa az kişili seçenekleri birleştirmeyi ya da daha az bilgide işaretlemeyi deneyin.';
 const OLCUT_SON =
-  'Seçtiğiniz bilgiler ya herkeste aynı ya da birebir eşit dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.';
+  'Seçtiğiniz bilgiler ya herkeste aynı ya da orantılı dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.';
 
 test('tasarımda sabitlenen metinler birebir', () => {
   assert.equal(HATA_METINLERI.IPTAL_EDILDI, 'İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz.');
@@ -228,14 +228,14 @@ test('tasarımda sabitlenen metinler birebir', () => {
   );
   assert.equal(
     uyariMetni(olcut, undefined, undefined, { tabakaSutunlari: ['İl'] }),
-    `Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre birebir eşit dağıtıldı; geri kalanı rastgele belirlendi. ${OLCUT_SON}`,
+    `Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre orantılı dağıtıldı; geri kalanı rastgele belirlendi. ${OLCUT_SON}`,
   );
 });
 
-test('OLCUT_YOK: tabakalama çöktüyse "birebir eşit dağıtıldı" denmez', () => {
+test('OLCUT_YOK: tabakalama çöktüyse "orantılı dağıtıldı" denmez', () => {
   const m = uyariMetni({ kod: 'OLCUT_YOK' }, undefined, undefined, { tabakaSutunlari: ['İl'], tabakalamaEtkin: false });
   assert.equal(m, `Dengelenecek bir bilgi kalmadığı için gruplar yalnızca rastgele oluşturuldu. ${OLCUT_SON}`);
-  assert.ok(!m.includes('eşit dağıtıldı'));
+  assert.ok(!m.includes('orantılı dağıtıldı'));
 });
 
 test('TABAKALAMA_KAPALI metni: bağlamsız, tek ve çok sütun', () => {
@@ -243,18 +243,25 @@ test('TABAKALAMA_KAPALI metni: bağlamsız, tek ve çok sütun', () => {
   const ortak = 'bazı seçenekler çok az kişide olduğu için gruplar';
   assert.equal(
     uyariMetni(u),
-    `Birebir eşit dağıtım yapılamadı: ${ortak} bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. ${TK_SON}`,
+    `Orantılı dağıtım yapılamadı: ${ortak} bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. ${TK_SON}`,
   );
   assert.equal(TABAKALAMA_KAPALI_METNI, uyariMetni(u));
-  const tek = `“İl” bilgisine göre birebir eşit dağıtım yapılamadı: ${ortak} bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. ${TK_SON}`;
+  const tek = `“İl” bilgisine göre orantılı dağıtım yapılamadı: ${ortak} bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. ${TK_SON}`;
   assert.equal(uyariMetni(u, undefined, undefined, { tabakaSutunlari: ['İl'] }), tek);
   assert.equal(tabakalamaKapaliMetni(['İl']), tek);
   assert.equal(
     uyariMetni(u, undefined, undefined, { tabakaSutunlari: ['İl', 'Cinsiyet'] }),
-    `“İl” ve “Cinsiyet” bilgilerine göre birebir eşit dağıtım yapılamadı: ${ortak} bu bilgilere göre bölünemedi. Bu bilgiler yine de diğerleriyle birlikte dengelendi. ${TK_SON}`,
+    `“İl” ve “Cinsiyet” bilgilerine göre orantılı dağıtım yapılamadı: ${ortak} bu bilgilere göre bölünemedi. Bu bilgiler yine de diğerleriyle birlikte dengelendi. ${TK_SON}`,
   );
   // Bağlam var ama tabaka sütunu yok: bağlamsız biçim.
   assert.equal(uyariMetni(u, undefined, undefined, { tabakaSutunlari: [] }), uyariMetni(u));
+});
+
+test('COK_DUZEYLI metni (metin tablosu 9b)', () => {
+  assert.equal(
+    uyariMetni({ kod: 'COK_DUZEYLI', sutun: 'Okul', duzey_sayisi: 37 }),
+    '“Okul” sütununda 37 farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirin ya da bu bilgiyi kapalı bırakın.',
+  );
 });
 
 test('düzeltilen uyarı metinleri', () => {
@@ -281,38 +288,38 @@ const BIRLESTIRME_ORNEKLERI: { ozgun: string[]; hedef: string; normal: string | 
     ozgun: ['Bursa', 'Trabzon'],
     hedef: 'Az kişili seçenekler',
     normal: null,
-    beklenen: '“Bursa” ve “Trabzon” seçeneklerinde az kişi olduğu için bu seçenekler “Az kişili seçenekler” adıyla birlikte eşit dağıtıldı.',
+    beklenen: '“Bursa” ve “Trabzon” seçeneklerinde az kişi olduğu için bu seçenekler “Az kişili seçenekler” adıyla birlikte orantılı dağıtıldı.',
   },
   {
     ozgun: ['Bursa'],
     hedef: 'Az kişili seçenekler',
     normal: null,
-    beklenen: '“Bursa” seçeneğinde az kişi olduğu için bu seçenek “Az kişili seçenekler” adıyla ayrı olarak eşit dağıtıldı.',
+    beklenen: '“Bursa” seçeneğinde az kişi olduğu için bu seçenek “Az kişili seçenekler” adıyla ayrı olarak orantılı dağıtıldı.',
   },
   {
     ozgun: ['Trabzon', 'İzmir'],
     hedef: 'Az kişili seçenekler + İzmir',
     normal: 'İzmir',
-    beklenen: '“Trabzon” seçeneğinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.',
+    beklenen: '“Trabzon” seçeneğinde az kişi olduğu için “İzmir” ile birlikte orantılı dağıtıldı.',
   },
   {
     ozgun: ['Bursa', 'Rize', 'Trabzon', 'İzmir'],
     hedef: 'Az kişili seçenekler + İzmir',
     normal: 'İzmir',
-    beklenen: '“Bursa”, “Rize” ve “Trabzon” seçeneklerinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.',
+    beklenen: '“Bursa”, “Rize” ve “Trabzon” seçeneklerinde az kişi olduğu için “İzmir” ile birlikte orantılı dağıtıldı.',
   },
   {
     ozgun: ['Bursa × Erkek', 'Bursa × Kadın', 'İzmir × Kadın'],
     hedef: 'Az kişili seçenekler + İzmir × Kadın',
     normal: 'İzmir × Kadın',
     beklenen:
-      '“Bursa × Erkek” ve “Bursa × Kadın” seçeneklerinde az kişi olduğu için “İzmir × Kadın” ile birlikte eşit dağıtıldı.',
+      '“Bursa × Erkek” ve “Bursa × Kadın” seçeneklerinde az kişi olduğu için “İzmir × Kadın” ile birlikte orantılı dağıtıldı.',
   },
   {
     ozgun: ['Bursa', 'Trabzon', 'İzmir'],
     hedef: 'Tüm katılımcılar',
     normal: 'İzmir',
-    beklenen: 'Seçeneklerde gruplara bölünecek kadar kişi olmadığı için bu bilgi birebir eşit dağıtılamadı.',
+    beklenen: 'Seçeneklerde gruplara bölünecek kadar kişi olmadığı için bu bilgi orantılı dağıtılamadı.',
   },
 ];
 

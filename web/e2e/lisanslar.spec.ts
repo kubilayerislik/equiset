@@ -107,7 +107,7 @@ test('Dosya, Bilgiler, Gruplar ve Sonuç ekranlarında açılır; seçimler kayb
   await devam(page, 2);
   const esit = page
     .locator('[data-testid="bilgi-satiri"][data-baslik="İl"]')
-    .getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' });
+    .getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' });
   await esit.check();
   await acKapat(page, 2);
   await expect(esit).toBeChecked();

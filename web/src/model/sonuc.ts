@@ -14,7 +14,7 @@ const SMD_ESIGI = 0.1;
 const KATLAMA_DUZEY = 8;
 
 const ONERI =
-  "Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara birebir eşit dağıt” seçeneğini kullanın.";
+  "Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara orantılı dağıt” seçeneğini kullanın.";
 
 export type BilgiDurumu = {
   degisken: string;
@@ -156,7 +156,8 @@ function yuzde(x: number | null): string {
   return x === null ? "—" : "%" + Math.round(x * 100);
 }
 
-function aciklama(s: RaporSatiri, adlar: [string, string]): string {
+/** `bilgi`: satırın ait olduğu bilginin adı (eksik göstergesinde "Eksik: " öneki olmadan). */
+function aciklama(s: RaporSatiri, adlar: [string, string], bilgi: string): string {
   const deneyFazla = (s.smd as number) > 0;
   const grup = deneyFazla ? adlar[0] : adlar[1];
   const [a, b] = deneyFazla
@@ -166,7 +167,7 @@ function aciklama(s: RaporSatiri, adlar: [string, string]): string {
   if (s.tur === "Sayisal") ilk = `${grup} grubunda biraz daha yüksek.`;
   else if (s.tur === "Duzey")
     ilk = `“${s.duzey ?? ""}” seçeneği ${grup} grubunda biraz daha fazla (${yuzde(a)} / ${yuzde(b)}).`;
-  else ilk = `Bu bilgisi boş olan kişiler ${grup} grubunda biraz daha fazla (${yuzde(a)} / ${yuzde(b)}).`;
+  else ilk = `“${bilgi}” bilgisi boş olan kişiler ${grup} grubunda biraz daha fazla (${yuzde(a)} / ${yuzde(b)}).`;
   return `${ilk} ${ONERI}`;
 }
 
@@ -192,7 +193,7 @@ export function bilgiDurumlari(
       degisken: c.header,
       durum: ayni ? "herkeste_ayni" : fark ? "kucuk_fark" : "dengeli",
       tabaka: tabakaMi ? (cokmus ? "cokmus" : "etkin") : "yok",
-      aciklama: fark && en !== null ? aciklama(en, adlar) : null,
+      aciklama: fark && en !== null ? aciklama(en, adlar, c.header) : null,
       birlestirme: tabakaMi && !cokmus && birlesme !== "" ? birlesme : null,
     };
     return { d, smd: ayni ? null : (en?.smd ?? null) };
@@ -211,7 +212,7 @@ export function hukum(durumlar: BilgiDurumu[], uyarilar: Uyari[], kriter: Kriter
       baslik: "● Gruplar oluşturuldu",
       tur: "notr",
       alt: tabakaEtkin
-        ? "Seçilen bilgiler birebir eşit dağıtıldı; ek denge araması yapılmadı."
+        ? "Seçilen bilgiler orantılı dağıtıldı; ek denge araması yapılmadı."
         : "Gruplar rastgele oluşturuldu; dengelenecek bilgi bulunmadı.",
     };
   }
@@ -336,14 +337,14 @@ export function eksenSiniri(gruplar: LoveGrup[]): number {
 }
 
 /**
- * Eksen etiketi metni, işaretsiz (grafik aynalı: iki yanda da sıfırdan uzaklık): |v|; 0,1'in
- * katıysa 1, değilse 2 ondalık (ör. "0,45"); 0 için "0".
+ * Eksen etiketi metni, işaretli (Görev 25: eksi solda, artı sağda): negatifte "−", pozitifte
+ * işaretsiz; 0,1'in katıysa 1, değilse 2 ondalık (ör. "−0,45"); 0 için "0".
  */
 export function eksenEtiketMetni(v: number): string {
   if (v === 0) return "0";
   const m = Math.abs(v);
   const onda = Math.abs(m * 10 - Math.round(m * 10)) < 1e-9 ? 1 : 2;
-  return sayiBicim(m, onda);
+  return sayiBicim(v, onda);
 }
 
 /**

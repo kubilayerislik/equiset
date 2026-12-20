@@ -52,6 +52,12 @@ maddeler bu tabloya eklenir.
 - **Ad notu:** Pilot kaydındaki adlar ekrandakinden biraz farklı. Ekrandaki adlar şunlar:
   - "türü değiştir" bağlantısı;
   - "Her seçeneği gruplara birebir eşit dağıt" kutusu.
+- **v0.5.0 analiz modu, analiz örneğinde denge (K3a/K3b; proje sahibi, 21 Aralık 2026; yer tutucu).** Özet satırı:
+  "Az kişili seçenekleri korumak için N satır gösterilmiyor."
+  - Eski yer tutucu: "Az kişili N seçenek gösterilmiyor."
+  - Gerekçe: Sayım artık gizlenen eksik veri göstergesi satırlarını da kapsıyor. Yalnızca küçük bir seçeneği korumak
+    için gizlenen büyük seçenekleri de kapsıyor.
+  - Kod: `metinler::AZ_KISILI_SECENEK_ONCE` / `_SONRA`. Uygulama Görev 11'de, Excel metniyle birlikte yapılır.
 
 ## 1. Pilotta anlaşılmayan üç yer
 

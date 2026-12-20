@@ -228,7 +228,8 @@ fn bos_tabaka_duser() {
 /// aynıdır.
 /// D_b: A: 7 − 2 = 5, C: 10 − 4 = 6; (6 · 5 + 2 · 6) / 8 = 42 / 8 = 5.25.
 /// c_b: A ve C'de 1 − 0 = 1; (6 + 2) / 8 = 1 (tam). Bölünme gözlenenden farklıdır (9'un sahibi
-/// Kontrol'e geçti): kayıt her zaman uç değildir.
+/// Kontrol'e geçti), ama fark yalnızca b'de düşen B'dedir: genişletilmiş tanımla (spec §5.1
+/// madde 1, Görev 5 düzeltme turu) kayıt her zaman uçtur.
 #[test]
 fn dusen_tabaka_yalniz_cekimde() {
     let mut e = vec![Some("A"); 6];
@@ -269,7 +270,9 @@ fn dusen_tabaka_yalniz_cekimde() {
     let k = kaydet(&o, &cekim);
     assert_eq!(k.d_y, Some(5.25));
     assert_eq!(k.c.map(f64::to_bits), Some(1.0f64.to_bits()));
-    assert!(!k.her_zaman_uc);
+    // Görev 5 düzeltme turu (seçenek b): b'de kalan tabakalarda (A, C) sonucu olan herkes
+    // gözlenen grubunda; B'deki fark düşen tabakadadır. Kayıt her zaman uçtur.
+    assert!(k.her_zaman_uc);
 }
 
 /// Hepsi düşerse `None`, ve kayıt "her zaman uç"tur.

@@ -45,8 +45,10 @@ fn ayni_bolunme(d: f64) -> CekimKaydi {
     }
 }
 
-/// c = 1 ama her zaman uç değil (gözlenende kalan bir tabaka bu atamada düştü): sabit katkı.
-fn sabit(d: f64) -> CekimKaydi {
+/// c = 1 ama bayrağı yanlış. `kaydet` bunu üretmez: genişletilmiş tanımla (spec §5.1 madde 1,
+/// Görev 5 düzeltme turu) c = 1 olan her tanımlı kayıt her zaman uçtur. Çıkarım böyle bir kaydı
+/// da her zaman uç sayar.
+fn c_bir_isaretsiz(d: f64) -> CekimKaydi {
     CekimKaydi {
         d_y: Some(d),
         c: Some(1.0),
@@ -108,12 +110,12 @@ fn her_zaman_uc_sayisi(k: &[CekimKaydi]) -> u32 {
 /// | 5 | 1,5 | −0,2 | 0,5 | üst | 0,5 − 12 = −11,5: alt |
 /// | 6 | tanımsız | – | – | iki yön (her zaman uç) | iki yön |
 /// | 7 | 1 + 1e-10 | 0 | ≈ 1e-10 (ε içinde bağ) | iki yön | ≈ −10: alt |
-/// | 8 | 4 | 1 (her zaman uç değil) | 3 | üst (sabit) | 3: üst |
+/// | 8 | 4 | 0,6 | 3 | üst | 3 − 4 = −1: alt |
 /// | 9 | 5 | 0,4 | 4 | üst | 4 − 6 = −2: alt |
 ///
 /// τ₀ = 0: n₊ = 1 + 1 (kayıt 6) + 8 (1, 2, 3, 4, 5, 7, 8, 9) = 10,
 /// n₋ = 1 + 1 (kayıt 6) + 2 (bağlı 2 ve 7) = 4. p₊ = 10/10 = 1, p₋ = 4/10 = 0,4, p = min(1, 0,8) = 0,8.
-/// τ₀ = −10: n₊ = 1 + 1 + 1 (yalnızca 8) = 3, n₋ = 1 + 1 + 7 = 9. p₊ = 0,3, p₋ = 0,9, p = 0,6.
+/// τ₀ = −10: n₊ = 1 + 1 (yalnızca 6) = 2, n₋ = 1 + 1 + 8 = 10. p₊ = 0,2, p₋ = 1, p = 0,4.
 #[test]
 fn bilinen_kucuk_ornek() {
     let k = vec![
@@ -124,7 +126,7 @@ fn bilinen_kucuk_ornek() {
         kayit(1.5, -0.2),
         tanimsiz(),
         kayit(1.0 + 1e-10, 0.0),
-        sabit(4.0),
+        kayit(4.0, 0.6),
         kayit(5.0, 0.4),
     ];
     let eps = epsilon(&[1.0, -0.5]);
@@ -137,13 +139,13 @@ fn bilinen_kucuk_ornek() {
     assert_eq!(p0, sayimdan(10, 4, 9));
 
     let p10 = p_degerleri(&k, 1.0, -10.0, eps);
-    assert_eq!(p10.arti, 3.0 / 10.0);
-    assert_eq!(p10.eksi, 9.0 / 10.0);
-    assert_eq!(p10.p, 2.0 * (3.0 / 10.0));
+    assert_eq!(p10.arti, 2.0 / 10.0);
+    assert_eq!(p10.eksi, 10.0 / 10.0);
+    assert_eq!(p10.p, 2.0 * (2.0 / 10.0));
 
     // Başvuru sayımıyla aynı.
     assert_eq!(g_sayimi(&k, 1.0, 0.0, eps), (10, 4));
-    assert_eq!(g_sayimi(&k, 1.0, -10.0, eps), (3, 9));
+    assert_eq!(g_sayimi(&k, 1.0, -10.0, eps), (2, 10));
 
     // Bağ, ε dışına çıkınca yalnızca bir yönde sayılır: kayıt 7, a ≈ 2e-9 > ε.
     let mut k2 = k.clone();
@@ -262,7 +264,7 @@ fn ayrilma_testi() {
         tanimsiz(),
         ayni_bolunme(2.0),
         kayit(3.0, 0.2),
-        sabit(7.0),
+        c_bir_isaretsiz(7.0),
     ];
     for (r, a) in k.iter_mut().zip([-0.2, 0.1, 0.3, 0.0, 0.1 + 1e-12]) {
         r.ayrilma = a;
@@ -282,35 +284,65 @@ fn ayrilma_testi() {
     assert_eq!(p, p_degerleri(&eslenmis, 0.1, 0.0, 1e-9));
 }
 
-/// c = 1 olan, her zaman uç olmayan kayıtlar τ₀'a bağlı olmayan sabit katkı verir. Bunlar çoksa
-/// bir yan sınırsız olabilir (spec K2'nin varsaymadığı durum; aralık yine tam olarak
-/// {τ₀ : p(τ₀) > α} kümesidir ve `Sinirli`'de sonsuz bir sınırla gösterilir).
+/// c = 1 olan kayıtlar her zaman uçtur (spec §5.1 madde 1, genişletilmiş tanım; Görev 5
+/// düzeltme turu). Bayrağı yanlış gelse de çıkarım onları her zaman uç sayar. Böylece tek yanı
+/// sınırsız aralık oluşmaz ve en küçük p, en_kucuk_p(A, B)'dir ve τ₀ → ±∞'da ulaşılır.
 ///
-/// B = 100, A = 0: 30 sabit kayıt D = 10 > τ̂ = 0 (yalnızca üst), 70 kayıt D = b − 35, c = 0.
-/// n₊ ≥ 31 her τ₀'da: p₊ ≥ 31/101 > α/2 → alt sınır yok.
+/// (1) B = 100: 1 kayıt c = 1, D = 10 > τ̂ = 0; 99 kayıt D = b − 49, c = 0. A = 1:
+/// 2 · 2/101 ≈ 0,0396 ≤ 0,05 → iki yanı sonlu.
+/// (2) Aynı dizide 30 kayıt c = 1 (eski sürümde alt = −∞ veriyordu): A = 30, 2 · 31/101 > 0,05 →
+/// bütün gerçek sayılar.
 #[test]
-fn sabit_katkilar_tek_yan() {
-    let mut k: Vec<CekimKaydi> = (0..30).map(|_| sabit(10.0)).collect();
-    k.extend((0..70).map(|b| kayit(f64::from(b) - 35.0, 0.0)));
-    let a = guven_araligi(&k, 0.0, 1e-9, 0.05);
-    let Aralik::Sinirli { alt, ust } = a else {
-        panic!("sınırlı beklenir: {a:?}");
-    };
-    assert_eq!(alt, f64::NEG_INFINITY);
-    assert!(ust.is_finite());
-    for t in [-1e12, -50.0, 0.0, ust] {
-        assert!(p_degerleri(&k, 0.0, t, 1e-9).p > 0.05, "τ₀ = {t}");
+fn c_bir_her_zaman_uc() {
+    for isaretli in [true, false] {
+        let c_bir = |d| {
+            if isaretli {
+                ayni_bolunme(d)
+            } else {
+                c_bir_isaretsiz(d)
+            }
+        };
+        let mut k = vec![c_bir(10.0)];
+        k.extend((0..99).map(|b| kayit(f64::from(b) - 49.0, 0.0)));
+        let a = guven_araligi(&k, 0.0, 1e-9, 0.05);
+        let Aralik::Sinirli { alt, ust } = a else {
+            panic!("sınırlı beklenir: {a:?}");
+        };
+        assert!(alt.is_finite() && ust.is_finite() && alt <= ust, "{a:?}");
+        assert!(p_degerleri(&k, 0.0, alt, 1e-9).p > 0.05);
+        assert!(p_degerleri(&k, 0.0, alt.next_down(), 1e-9).p <= 0.05);
+        assert!(p_degerleri(&k, 0.0, ust, 1e-9).p > 0.05);
+        assert!(p_degerleri(&k, 0.0, ust.next_up(), 1e-9).p <= 0.05);
+        // En küçük p kesindir ve iki uçta ulaşılır.
+        for t in [-1e12, 1e12] {
+            assert_eq!(
+                p_degerleri(&k, 0.0, t, 1e-9).p,
+                en_kucuk_p(1, 100),
+                "τ₀ = {t}"
+            );
+        }
+
+        let mut k: Vec<CekimKaydi> = (0..30).map(|_| c_bir(10.0)).collect();
+        k.extend((0..70).map(|b| kayit(f64::from(b) - 35.0, 0.0)));
+        assert_eq!(guven_araligi(&k, 0.0, 1e-9, 0.05), Aralik::TumGercek);
+        for t in [-1e12, 1e12] {
+            assert_eq!(
+                p_degerleri(&k, 0.0, t, 1e-9).p,
+                en_kucuk_p(30, 100),
+                "τ₀ = {t}"
+            );
+        }
     }
-    assert!(p_degerleri(&k, 0.0, ust.next_up(), 1e-9).p <= 0.05);
 }
 
 // ---- proptest ----
 
 /// Rastgele kayıt dizisi: 50–500 kayıt; D ve τ̂ yarım tam sayılardan (çok bağ), bazıları ε
-/// içinde ya da hemen dışında; c < 1 değerleri, c = 1 (her zaman uç ya da sabit) ve tanımsızlar.
-fn kayit_stratejisi() -> impl Strategy<Value = CekimKaydi> {
+/// içinde ya da hemen dışında; c < 1 değerleri, c = 1 (her zaman uç) ve tanımsızlar.
+/// `isaretsiz_binde` > 0 ise binde o kadar kayıt c = 1 ama bayrağı yanlış gelir.
+fn kayit_stratejisi(isaretsiz_binde: u32) -> impl Strategy<Value = CekimKaydi> {
     let c_degerleri = prop::sample::select(vec![-1.0, -0.5, 0.0, 0.25, 0.5, 2.0 / 3.0, 0.75, 0.9]);
-    (0u32..1000, -8i32..=8, c_degerleri, 0u32..4).prop_map(|(tur, d, c, bag)| {
+    (0u32..1000, -8i32..=8, c_degerleri, 0u32..4).prop_map(move |(tur, d, c, bag)| {
         let d = f64::from(d) / 2.0;
         // ε = 4e-9: 3e-9 içeride, 6e-9 dışarıda.
         let d = match bag {
@@ -320,22 +352,54 @@ fn kayit_stratejisi() -> impl Strategy<Value = CekimKaydi> {
         };
         match tur {
             0..2 => tanimsiz(),
-            2..4 => ayni_bolunme(d),
-            4..6 => sabit(d),
+            2..6 => ayni_bolunme(d),
+            t if t < 6 + isaretsiz_binde => c_bir_isaretsiz(d),
             _ => kayit(d, c),
         }
     })
 }
 
-fn dizi_stratejisi() -> impl Strategy<Value = (Vec<CekimKaydi>, f64)> {
+fn dizi_stratejisi_ile(isaretsiz_binde: u32) -> impl Strategy<Value = (Vec<CekimKaydi>, f64)> {
     (
-        prop::collection::vec(kayit_stratejisi(), 50..=500),
+        prop::collection::vec(kayit_stratejisi(isaretsiz_binde), 50..=500),
         -10i32..=10,
     )
         .prop_map(|(k, t)| (k, f64::from(t) / 2.0))
 }
 
+fn dizi_stratejisi() -> impl Strategy<Value = (Vec<CekimKaydi>, f64)> {
+    dizi_stratejisi_ile(0)
+}
+
 const EPS_PROP: f64 = 4e-9;
+
+/// Spec formülüyle kökler, (−(D − τ̂) ∓ ε)/(1 − c), sıralı; yalnızca ızgarada köke yakın
+/// noktaları ayıklamak için.
+fn kokler(k: &[CekimKaydi], tau_hat: f64, eps: f64) -> Vec<f64> {
+    let mut v: Vec<f64> = k
+        .iter()
+        .filter(|r| !r.her_zaman_uc)
+        .filter_map(|r| Some((r.d_y?, r.c?)))
+        .flat_map(|(d, c)| {
+            [
+                (-(d - tau_hat) - eps) / (1.0 - c),
+                (-(d - tau_hat) + eps) / (1.0 - c),
+            ]
+        })
+        .collect();
+    v.sort_by(f64::total_cmp);
+    v
+}
+
+/// τ₀ sıralı köklerden birine göreli 1e-12'den yakın mı.
+fn koke_yakin(kokler: &[f64], tau0: f64) -> bool {
+    let i = kokler.partition_point(|&r| r < tau0);
+    [i.checked_sub(1), Some(i)]
+        .into_iter()
+        .flatten()
+        .filter_map(|j| kokler.get(j))
+        .any(|&r| (tau0 - r).abs() <= 1e-12 * r.abs().max(1.0))
+}
 
 /// Sabit tohum: CI belirlenimcidir. Tohum sabit olduğu için hata kaydı dosyası yazılmaz.
 fn yapilandirma(cases: u32, tohum: u64) -> ProptestConfig {
@@ -356,14 +420,13 @@ proptest! {
         let alfa = if alfa_bir { 0.01 } else { 0.05 };
         let b = k.len() as u32;
         let a = guven_araligi(&k, tau_hat, EPS_PROP, alfa);
-        let tum = en_kucuk_p(her_zaman_uc_sayisi(&k), b) > alfa;        prop_assert_eq!(tum, a == Aralik::TumGercek);
+        let tum = en_kucuk_p(her_zaman_uc_sayisi(&k), b) > alfa;
+        prop_assert_eq!(tum, a == Aralik::TumGercek);
         let (lo, hi, sinirlar) = match a {
             Aralik::TumGercek => (-100.0, 100.0, vec![]),
             Aralik::Sinirli { alt, ust } => {
-                let sonlu: Vec<f64> = [alt, ust].into_iter().filter(|x| x.is_finite()).collect();
-                let lo = sonlu.iter().copied().fold(f64::INFINITY, f64::min);
-                let hi = sonlu.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-                if sonlu.is_empty() { (-100.0, 100.0, sonlu) } else { (lo - 1.0, hi + 1.0, sonlu) }
+                prop_assert!(alt.is_finite() && ust.is_finite() && alt <= ust, "{:?}", a);
+                (alt - 1.0, ust + 1.0, vec![alt, ust])
             }
         };
         let mut noktalar: Vec<f64> = (0..=100_000)
@@ -373,13 +436,48 @@ proptest! {
             noktalar.extend([x, x - 1e-12, x + 1e-12, x.next_down(), x.next_up()]);
         }
         noktalar.extend([-1e9, 1e9]);
+        let kok = kokler(&k, tau_hat, EPS_PROP);
+        let mut bagimsiz = 0u32;
         for t in noktalar {
-            let p = p_degerleri(&k, tau_hat, t, EPS_PROP).p;
+            let pd = p_degerleri(&k, tau_hat, t, EPS_PROP);
             prop_assert_eq!(
-                p > alfa,
+                pd.p > alfa,
                 icinde(&a, t),
-                "τ₀ = {:e}, p = {}, aralık = {:?}", t, p, a
+                "τ₀ = {:e}, p = {}, aralık = {:?}", t, pd.p, a
             );
+            // Kök formülünün bağımsız denetimi: köke yakın olmayan noktada spec'in g sayımı.
+            if !koke_yakin(&kok, t) {
+                let (n_arti, n_eksi) = g_sayimi(&k, tau_hat, t, EPS_PROP);
+                prop_assert_eq!(pd, sayimdan(n_arti, n_eksi, k.len()), "τ₀ = {:e}", t);
+                bagimsiz += 1;
+            }
+        }
+        prop_assert!(bagimsiz >= 99_000,"bağımsız denetlenen nokta: {}", bagimsiz);
+    }
+}
+
+proptest! {
+    #![proptest_config(yapilandirma(256, 20_261_222))]
+    /// Tek yanı sınırsız aralık hiçbir rastgele girdide çıkmaz (Görev 5 düzeltme turu). Girdide
+    /// bayrağı yanlış c = 1 kayıtları da vardır (binde 20); çıkarım onları her zaman uç sayar.
+    /// Aralık ya `TumGercek` ya da iki yanı sonlu `Sinirli`dir; en küçük p kesindir ve τ₀ → ±∞'da
+    /// ulaşılır.
+    #[test]
+    fn tek_yan_sinirsiz_yok((k, tau_hat) in dizi_stratejisi_ile(20), alfa_bir in any::<bool>()) {
+        let alfa = if alfa_bir { 0.01 } else { 0.05 };
+        let b = k.len() as u32;
+        let a_uc = k.iter().filter(|r| r.her_zaman_uc || r.c == Some(1.0)).count() as u32;
+        let en_kucuk = en_kucuk_p(a_uc, b);
+        let a = guven_araligi(&k, tau_hat, EPS_PROP, alfa);
+        match a {
+            Aralik::TumGercek => prop_assert!(en_kucuk > alfa),
+            Aralik::Sinirli { alt, ust } => {
+                prop_assert!(en_kucuk <= alfa);
+                prop_assert!(alt.is_finite() && ust.is_finite() && alt <= ust, "{:?}", a);
+            }
+        }
+        for t in [-1e9, 1e9] {
+            prop_assert_eq!(p_degerleri(&k, tau_hat, t, EPS_PROP).p, en_kucuk, "τ₀ = {:e}", t);
         }
     }
 }
@@ -391,7 +489,8 @@ proptest! {
     fn sifir_denkligi((k, tau_hat) in dizi_stratejisi(), alfa_bir in any::<bool>()) {
         let alfa = if alfa_bir { 0.01 } else { 0.05 };
         let a = guven_araligi(&k, tau_hat, EPS_PROP, alfa);
-        let p0 = p_degerleri(&k, tau_hat, 0.0, EPS_PROP);        let (n_arti, n_eksi) = g_sayimi(&k, tau_hat, 0.0, EPS_PROP);
+        let p0 = p_degerleri(&k, tau_hat, 0.0, EPS_PROP);
+        let (n_arti, n_eksi) = g_sayimi(&k, tau_hat, 0.0, EPS_PROP);
         prop_assert_eq!(p0, sayimdan(n_arti, n_eksi, k.len()));
         prop_assert_eq!(!icinde(&a, 0.0), p0.p <= alfa, "p(0) = {}, aralık = {:?}", p0.p, a);
     }

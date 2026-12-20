@@ -166,8 +166,9 @@ pub struct CekimKaydi {
     pub c: Option<f64>,
     /// Ayrılma farkı (her atamada tanımlı).
     pub ayrilma: f64,
-    /// `d_y` tanımsızsa ya da sonucu olan her kişinin grubu gözlenen grubuyla aynıysa (tam
-    /// sayı karşılaştırması, §5.1 madde 1).
+    /// Bu atamada düşmeyen tabakalarda sonucu olan her kişinin grubu gözlenen grubuyla aynıysa
+    /// (tam sayı karşılaştırması; §5.1 madde 1, Görev 5 düzeltme turunda genişletildi). `d_y`
+    /// tanımsızsa (bütün tabakalar düştü) koşul sağlanır. Tanımlı kayıtta c = 1 ⇔ her zaman uç.
     pub her_zaman_uc: bool,
     /// Bütün atananların (persons sırasıyla) Deney göstergelerinin (kişi başına bir bayt: 1
     /// Deney, 0 Kontrol) SHA-256'sının ilk 8 baytı, küçük-endian (K4).
@@ -178,11 +179,20 @@ pub struct CekimKaydi {
 pub fn kaydet(o: &Ornek, deney: &[bool]) -> CekimKaydi {
     let d_y = tau(o, deney, Kaynak::Y).map(|t| t.deger);
     let c = tau(o, deney, Kaynak::W).map(|t| t.deger);
-    let ayni_bolunme = o
-        .sonuclu
-        .iter()
-        .flatten()
-        .all(|&(p, _)| deney[p as usize] == o.gozlenen_deney[p as usize]);
+    // Her zaman uç (spec §5.1 madde 1, genişletilmiş tanım; Görev 5 düzeltme turu): bu atamada
+    // düşmeyen tabakalarda sonucu olan herkes gözlenen grubunda. Tam sayı (bool)
+    // karşılaştırması. Bütün tabakalar düşerse (tanımsız) koşul boş yere sağlanır; gözlenenle aynı
+    // bölünme de bu koşulun özel durumudur.
+    let her_zaman_uc = o.sonuclu.iter().all(|kisiler| {
+        let deneyde = kisiler.iter().any(|&(p, _)| deney[p as usize]);
+        let kontrolde = kisiler.iter().any(|&(p, _)| !deney[p as usize]);
+        let duser = !(deneyde && kontrolde);
+        duser
+            || kisiler
+                .iter()
+                .all(|&(p, _)| deney[p as usize] == o.gozlenen_deney[p as usize])
+    });
+    debug_assert!(d_y.is_some() || her_zaman_uc);
     let baytlar: Vec<u8> = o
         .atananlar
         .iter()
@@ -195,7 +205,7 @@ pub fn kaydet(o: &Ornek, deney: &[bool]) -> CekimKaydi {
         d_y,
         c,
         ayrilma: ayrilma_farki(o, deney),
-        her_zaman_uc: d_y.is_none() || ayni_bolunme,
+        her_zaman_uc,
         ozet: u64::from_le_bytes(ilk),
     }
 }

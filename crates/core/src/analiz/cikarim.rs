@@ -2,7 +2,9 @@
 //! güven aralığı, en küçük ulaşılabilir p ve Monte Carlo standart hatası.
 //!
 //! **Tek işlev** (§5.1 madde 2): g_b(τ₀) = (D_b − τ̂) + τ₀ · (1 − c_b). "Üst uç" g ≥ −ε, "alt uç"
-//! g ≤ +ε. Her zaman uç kayıtlar (tanımsız ya da gözlenenle aynı bölünme) iki sayıma da girer.
+//! g ≤ +ε. Her zaman uç kayıtlar iki sayıma da girer: istatistiği tanımsız olanlar ve düşmeyen
+//! tabakalarda sonucu olan herkesi gözlenen grubunda bırakanlar (c_b = 1; §5.1 madde 1,
+//! Görev 5 düzeltme turunda genişletilmiş tanım).
 //!
 //! **Kökler.** c_b < 1 iken g_b, τ₀ ile artar. Bu yüzden:
 //! - g_b(τ₀) ≥ −ε ⇔ τ₀ ≥ r⁺_b = (−(D_b − τ̂) − ε) / (1 − c_b);
@@ -13,11 +15,14 @@
 //! τ₀ = 0'da kök karşılaştırması g'nin doğrudan karşılaştırmasıyla bit düzeyinde aynı sonucu
 //! verir: 0 ≥ r⁺ ⇔ −(D − τ̂) − ε ≤ 0 ⇔ D − τ̂ ≥ −ε (bölen pozitif; yuvarlama işareti korur).
 //!
-//! **c_b ≥ 1.** Gözlenen bölünmeyle aynı bölen atamalar her zaman uçtur. c_b = 1 olup her zaman
-//! uç olmayan kayıtlarda (gözlenende kalan bir tabaka bu atamada düşmüştür) g sabittir: katkı
-//! τ₀'a bağlı değildir ve D − τ̂'nın ±ε'a göre işaretiyle verilir. c_b matematikte ≤ 1'dir ve
-//! τ'nun hesap biçiminde (Σ m_s · fark / Σ m_s, fark ≤ 1) kayan noktada da 1'i aşmaz; yine de
-//! c_b > 1 gelirse eğim 0 alınır (c_b = 1 gibi sabit katkı), işaret ters dönmez.
+//! **c_b ≥ 1.** Tanımlı bir kayıtta c_b = 1 ⇔ kayıt her zaman uçtur (`kaydet` bayrağı tam sayı
+//! karşılaştırmasıyla koyar). Bayrağı yanlış gelen c_b ≥ 1 kaydı da her zaman uç sayılır;
+//! böylece hiçbir kayıt τ₀'dan bağımsız tek yönlü katkı vermez. c_b > 1 zaten oluşmaz: τ'nun
+//! hesap biçiminde (Σ m_s · fark / Σ m_s, fark ≤ 1) kayan noktada da c_b ≤ 1'dir.
+//!
+//! **K2.** Her kayıt ya her zaman uçtur ya da c_b < 1'dir. Bu yüzden τ₀ → +∞ iken p₊ → 1,
+//! p₋ → (1 + A)/(B + 1) olur (−∞'da simetrik). Aralık ya iki yanı sonludur ya da bütün gerçek
+//! sayılardır; en küçük ulaşılabilir p tam olarak min(1, 2(1 + A)/(B + 1))'dir.
 
 use crate::analiz::istatistik::CekimKaydi;
 
@@ -44,9 +49,7 @@ pub struct PDegerleri {
 /// Güven aralığı { τ₀ : p(τ₀) > α } (kapalı; spec §5.1 madde 4–5).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Aralik {
-    /// [alt, üst]. Spec K2'nin durumunda iki sınır da sonludur. c_b = 1 olup her zaman uç
-    /// olmayan kayıtların sabit katkısı bir yanı sınırsız yapabilir: o zaman o sınır ±∞'dur
-    /// (alt = −∞ ya da üst = +∞). Hiçbir τ₀'da p > α değilse alt > üst ya da alt = üst = ±∞'dur.
+    /// [alt, üst]; iki sınır da sonludur ve alt ≤ üst (spec K2).
     Sinirli { alt: f64, ust: f64 },
     /// Bütün gerçek sayılar: 2(1 + A)/(B + 1) > α.
     TumGercek,
@@ -56,23 +59,22 @@ pub enum Aralik {
 enum Katki {
     /// Her τ₀'da iki sayıma da girer.
     HerZamanUc,
-    /// τ₀'a bağlı değil: (üst sayıma girer mi, alt sayıma girer mi).
-    Sabit(bool, bool),
     /// Üst sayıma τ₀ ≥ r⁺, alt sayıma τ₀ ≤ r⁻ iken girer.
     Kok { arti: f64, eksi: f64 },
 }
 
 /// Bir kaydın katkısı: d = D_b, c = c_b. İki işlev de bunu kullanır; kökler bit düzeyinde aynıdır.
+/// c ≥ 1 her zaman uçtur (modül belgesi).
 fn katki(d: f64, c: f64, tau_hat: f64, eps: f64) -> Katki {
-    let a = d - tau_hat;
     if c < 1.0 {
+        let a = d - tau_hat;
         let egim = 1.0 - c;
         Katki::Kok {
             arti: (-a - eps) / egim,
             eksi: (-a + eps) / egim,
         }
     } else {
-        Katki::Sabit(a >= -eps, a <= eps)
+        Katki::HerZamanUc
     }
 }
 
@@ -99,7 +101,6 @@ fn sayimlar(katkilar: impl Iterator<Item = Katki>, tau0: f64) -> (u32, u32, u32)
         b += 1;
         let (u, l) = match k {
             Katki::HerZamanUc => (true, true),
-            Katki::Sabit(u, l) => (u, l),
             Katki::Kok { arti, eksi } => (tau0 >= arti, tau0 <= eksi),
         };
         arti += u32::from(u);
@@ -151,23 +152,17 @@ pub fn mc_se(p: &PDegerleri, b: u32) -> f64 {
 ///
 /// p > α ⇔ min(1, 2 · p₊) > α ve min(1, 2 · p₋) > α. n*, bu koşulu sağlayan en küçük sayımdır.
 /// - 2(1 + A)/(B + 1) > α ise her τ₀'da sağlanır: `TumGercek`.
-/// - Alt sınır: n₊(τ₀) = 1 + A + (sabit üst katkılar) + #{r⁺ ≤ τ₀} ≥ n* olan en küçük τ₀; yani
-///   k₊ = n* − (1 + A + sabit üst) olmak üzere sıralı r⁺'ların k₊. en küçüğü.
-/// - Üst sınır: simetrik; sıralı r⁻'ların k₋. en büyüğü.
-/// - k ≤ 0 ise o yan sınırsızdır (±∞); k kök sayısını aşarsa o yanda koşul hiç sağlanmaz.
+/// - Değilse k = n* − (1 + A) ≥ 1 ve k ≤ B − A (kök sayısı), çünkü n* ≤ B + 1.
+/// - Alt sınır: n₊(τ₀) = 1 + A + #{r⁺ ≤ τ₀} ≥ n* olan en küçük τ₀, yani sıralı r⁺'ların k.
+///   en küçüğü. Üst sınır: simetrik; sıralı r⁻'ların k. en büyüğü.
 pub fn guven_araligi(k: &[CekimKaydi], tau_hat: f64, eps: f64, alfa: f64) -> Aralik {
     let b = b_sayisi(k);
     let mut a = 0u32;
-    let (mut sabit_arti, mut sabit_eksi) = (0u32, 0u32);
     let mut kok_arti: Vec<f64> = Vec::with_capacity(k.len());
     let mut kok_eksi: Vec<f64> = Vec::with_capacity(k.len());
     for r in k {
         match kayit_katkisi(r, tau_hat, eps) {
             Katki::HerZamanUc => a += 1,
-            Katki::Sabit(u, l) => {
-                sabit_arti += u32::from(u);
-                sabit_eksi += u32::from(l);
-            }
             Katki::Kok { arti, eksi } => {
                 kok_arti.push(arti);
                 kok_eksi.push(eksi);
@@ -183,25 +178,23 @@ pub fn guven_araligi(k: &[CekimKaydi], tau_hat: f64, eps: f64, alfa: f64) -> Ara
         .unwrap_or(b.saturating_add(1));
     kok_arti.sort_by(f64::total_cmp);
     kok_eksi.sort_by(f64::total_cmp);
-    let gereken = |taban: u32| i64::from(n_yildiz) - i64::from(taban);
-    let k_arti = gereken(1 + a + sabit_arti);
-    let k_eksi = gereken(1 + a + sabit_eksi);
-    let alt = if k_arti <= 0 {
-        f64::NEG_INFINITY
-    } else {
-        usize::try_from(k_arti - 1)
-            .ok()
-            .and_then(|i| kok_arti.get(i).copied())
-            .unwrap_or(f64::INFINITY)
-    };
-    let ust = if k_eksi <= 0 {
-        f64::INFINITY
-    } else {
-        usize::try_from(k_eksi)
-            .ok()
-            .and_then(|i| kok_eksi.len().checked_sub(i))
-            .and_then(|i| kok_eksi.get(i).copied())
-            .unwrap_or(f64::NEG_INFINITY)
-    };
-    Aralik::Sinirli { alt, ust }
+    // 1 ≤ k ≤ kök sayısı (belgedeki gerekçe); dizinler bu yüzden her zaman geçerlidir.
+    let k_sira = n_yildiz.saturating_sub(a.saturating_add(1)) as usize;
+    let alt = k_sira.checked_sub(1).and_then(|i| kok_arti.get(i).copied());
+    let ust = kok_eksi
+        .len()
+        .checked_sub(k_sira)
+        .and_then(|i| kok_eksi.get(i).copied());
+    match (alt, ust) {
+        (Some(alt), Some(ust)) => {
+            debug_assert!(alt <= ust, "alt {alt} > üst {ust}");
+            Aralik::Sinirli { alt, ust }
+        }
+        // Erişilemez: k_sira ∈ [1, kök sayısı]. Yine de olursa hiçbir τ₀'ı dışlamayan temkinli
+        // sonuç döner.
+        _ => {
+            debug_assert!(false, "k = {k_sira}, kök sayısı = {}", kok_arti.len());
+            Aralik::TumGercek
+        }
+    }
 }

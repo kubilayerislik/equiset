@@ -3,13 +3,13 @@
 
 use equiset_core::apa::{ApaBicimi, ApaTablosu, apa_tablosu, grafik_degerleri};
 use equiset_core::{
-    Alfa, AllocationConfig, AllocationResult, Allocator, CoreError, KalanKisiIstegi, ParsedSheet,
-    Sablon, SheetSchema, alfa_ile, kalan_kisi, sablon_eslestir, sablon_oku, sablon_yaz,
-    sonlu_denetle, sonuc_yaz,
+    Alfa, AllocationConfig, AllocationResult, Allocator, CoreError, KalanKisiIstegi, MissingMethod,
+    ParsedSheet, Sablon, SheetSchema, alfa_ile, kalan_kisi, sablon_eslestir, sablon_oku,
+    sablon_yaz, sonlu_denetle, sonuc_yaz,
 };
 use serde::Serialize;
 
-use crate::types::{IlerlemeView, SonucAlfaView, SonucView, WasmHata};
+use crate::types::{EksikSayisiView, IlerlemeView, SonucAlfaView, SonucView, WasmHata};
 
 /// `SonucAlfaView.apa` JSON'u: üç biçimin tablo modeli.
 #[derive(Serialize)]
@@ -161,8 +161,27 @@ impl IcAtayici {
             kriter: json(&r.kriter)?,
             grafik: json(&grafik_degerleri(&r))?,
             sonuclar,
+            eksik_sayilari: eksik_sayilari(&r),
         })
     }
+}
+
+/// Görev 32: "gruplara alma" yönteminde dengelenen sütunların eksik sayıları (dosya sırasıyla,
+/// sıfırlar atlanır); başka yöntemde boş. Kodlama, dışarıda bırakmadan önce sayar ve o yöntemde
+/// eksiği olan her satır dışarıda kalır; sayı, dışarıda kalanlardan o sütunda eksik olanlardır.
+fn eksik_sayilari(r: &AllocationResult) -> Vec<EksikSayisiView> {
+    if r.config.missing != MissingMethod::ExcludeRows {
+        return Vec::new();
+    }
+    r.kodlama
+        .variables
+        .iter()
+        .filter(|v| v.missing > 0)
+        .map(|v| EksikSayisiView {
+            bilgi: v.header.clone(),
+            sayi: v.missing,
+        })
+        .collect()
 }
 
 /// `r.config.alfa` ile yazılmış sonuç dosyası ve üç APA biçimi.

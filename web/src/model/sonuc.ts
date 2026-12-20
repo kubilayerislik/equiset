@@ -7,7 +7,18 @@ import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import { birlestirmeMetni, GRAFIK_METINLERI } from "../hatalar.ts";
-import { GRAFIK_DEGER_YOK, GRAFIK_OKUNAN, GRAFIK_OKUNAN_AYNI, OZET_GOSTERGE_ETIKETI } from "../metinler-v031.ts";
+import {
+  EKSIK_DOKUMU,
+  EKSIK_DOKUMU_CAKISMA,
+  EKSIK_DOKUMU_KALAN,
+  EKSIK_DOKUMU_RASTGELE,
+  GRAFIK_DEGER_YOK,
+  GRAFIK_OKUNAN,
+  GRAFIK_OKUNAN_AYNI,
+  OZET_GOSTERGE_ETIKETI,
+  YUZDE_BIRDEN_AZ,
+  YUZDE_DOKSAN_DOKUZDAN_FAZLA,
+} from "../metinler-v031.ts";
 
 /** |SMD| bu değerden küçük değilse "küçük fark" (çekirdekteki `SMD_ESIGI`). */
 const SMD_ESIGI = 0.1;
@@ -45,6 +56,72 @@ export type LoveGrup = {
   maxSira: number | null;
   satirlar: LoveSatiri[];
 };
+
+/** Bir sütunun eksik sayısı (WASM sonucundaki `eksik_sayilari` öğesi; `bilgi` dosyadaki başlık). */
+export type EksikSayisi = { bilgi: string; sayi: number };
+
+/** Dökümde yazılan en çok sütun sayısı; kalanlar "ve N bilgi daha" olur. */
+const EKSIK_DOKUM_SINIRI = 5;
+
+const tr = (n: number) => n.toLocaleString("tr-TR");
+
+/** Birler ve onlar basamağının okunuşuna göre iyelik eki (bir → i, iki → si, …; on → u, yirmi → si, …). */
+const BIRLER_EKI = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
+const ONLAR_EKI = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
+
+/**
+ * Yüzde sayısından (1–100) sonra gelen iyelik eki: okunuşun son sözcüğüne göre ("%35'i", "%43'ü",
+ * "%40'ı", "%50'si", "%6'sı", "%100'ü").
+ */
+export function yuzdeEki(n: number): string {
+  if (n === 100) return "ü";
+  return n % 10 !== 0 ? BIRLER_EKI[n % 10] : ONLAR_EKI[n / 10];
+}
+
+/**
+ * `pay / payda` yüzdesi, tam sayıya yuvarlanıp ekiyle: "%43'ü". Sıfıra yuvarlanan sıfırdan büyük
+ * oran "%1'den az", 100'e yuvarlanan ama herkesi kapsamayan oran "%99'dan fazla" yazılır.
+ */
+export function yuzdeMetni(pay: number, payda: number): string {
+  const y = Math.round((pay * 100) / payda);
+  if (y === 0 && pay > 0) return YUZDE_BIRDEN_AZ;
+  if (y === 100 && pay < payda) return YUZDE_DOKSAN_DOKUZDAN_FAZLA;
+  return `%${y}'${yuzdeEki(y)}`;
+}
+
+/**
+ * Sonuç kartında "gruba alınmayan N" satırının altındaki döküm (Görev 32). Eksik bilgi yüzünden kimse
+ * dışarıda değilse (ya da yöntem "gruplara alma" değilse; o zaman uyarı da sayılar da yoktur) `null`.
+ * - Toplam `EKSIK_NEDENIYLE_DISARIDA` uyarısının sayısıdır; yüzdenin paydası listedeki satır sayısı.
+ * - Sütunlar eksik sayısına göre azalan sırada (eşitlikte dosya sırası), en çok 5; kalanlar
+ *   "ve N bilgi daha".
+ * - Sütun sayılarının toplamı dışarıda kalanlardan büyükse "Bir kişi birden fazla bilgide…" eklenir.
+ * - Rastgele seçimle dışarıda kalan da varsa (`disarida` > eksik yüzünden dışarıda kalan) onun cümlesi
+ *   aynı satırın sonuna eklenir.
+ */
+export function eksikDokumu(g: {
+  eksikSayilari: EksikSayisi[];
+  uyarilar: Uyari[];
+  /** Listedeki bütün satırlar. */
+  toplam: number;
+  /** Gruplara alınmayan bütün kişiler (eksik veri ve rastgele seçim). */
+  disarida: number;
+}): string | null {
+  const uyari = g.uyarilar.find((u) => u.kod === "EKSIK_NEDENIYLE_DISARIDA");
+  const kisi = uyari?.kod === "EKSIK_NEDENIYLE_DISARIDA" ? uyari.sayi : 0;
+  if (kisi === 0 || g.eksikSayilari.length === 0) return null;
+  // `sort` kararlıdır: eşit sayılar dosya sırasını korur.
+  const sirali = [...g.eksikSayilari].sort((x, y) => y.sayi - x.sayi);
+  const yazilan = sirali.slice(0, EKSIK_DOKUM_SINIRI).map((e) => `${e.bilgi} ${tr(e.sayi)}`);
+  const kalan = sirali.length - EKSIK_DOKUM_SINIRI;
+  const liste = kalan > 0 ? `${yazilan.join(", ")} ${EKSIK_DOKUMU_KALAN(tr(kalan))}` : yazilan.join(", ");
+  const parcalar = [EKSIK_DOKUMU(tr(kisi), yuzdeMetni(kisi, g.toplam), liste)];
+  const sutunToplami = g.eksikSayilari.reduce((t, e) => t + e.sayi, 0);
+  if (sutunToplami > kisi) parcalar.push(EKSIK_DOKUMU_CAKISMA);
+  const rastgele = g.disarida - kisi;
+  if (rastgele > 0) parcalar.push(EKSIK_DOKUMU_RASTGELE(tr(rastgele)));
+  return parcalar.join(" ");
+}
 
 /**
  * Sonuç ekranında gösterilecek uyarılar. Tabakalama tek tabakaya çöktüyse (`TABAKALAMA_KAPALI`)

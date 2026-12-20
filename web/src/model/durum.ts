@@ -23,7 +23,7 @@ import {
   YENI_DOSYA_SORUSU_ALFA,
 } from "../metinler-v031.ts";
 import { tohumDenetle } from "./tohum.ts";
-import { sabitSutunlar } from "./sonuc.ts";
+import { sabitSutunlar, type EksikSayisi } from "./sonuc.ts";
 import { birlestirmeler, kalanIstegi, sablondanUygula, sutunTuru } from "./yapilandirma.ts";
 
 export type Adim = 1 | 2 | 3 | 4 | 5;
@@ -113,6 +113,11 @@ export type SonucBilgisi = {
   sonuclar: Record<Alfa, AlfaSonucu>;
   /** Denge grafiğinin değer sütunları (rapor satırlarıyla aynı sıra). */
   grafik: GrafikDegeri[];
+  /**
+   * Eksik bilgi yüzünden gruplara alınmayanların sütun başına sayısı (Görev 32; çekirdekten, WASM
+   * sonucunun `eksik_sayilari` alanı). Yalnızca "gruplara alma" yönteminde dolar.
+   */
+  eksikSayilari: EksikSayisi[];
   /** Bu sonucu üreten yapılandırma (dosya adı tarihi, grup adları, hüküm). α'sı seçimi izlemez. */
   yapilandirma: AllocationConfig;
   /** Sonuç ekranında seçili α; atamayı etkilemez (v0.3.1 §6.1). */
@@ -184,6 +189,8 @@ export type Eylem =
       kriter: KriterOzeti;
       sonuclar: Record<Alfa, AlfaSonucu>;
       grafik: GrafikDegeri[];
+      /** Verilmezse boş: döküm satırı görünmez (App her zaman verir). */
+      eksikSayilari?: EksikSayisi[];
       yapilandirma: AllocationConfig;
     }
   | { tur: "calismaIptal" }
@@ -544,6 +551,7 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
           kriter: e.kriter,
           sonuclar: e.sonuclar,
           grafik: e.grafik,
+          eksikSayilari: e.eksikSayilari ?? [],
           yapilandirma: e.yapilandirma,
           alfa: d.sonAlfa,
           indirilenler: [],

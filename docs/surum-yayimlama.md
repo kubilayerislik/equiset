@@ -23,6 +23,16 @@ Derleme, lisansı eksik ya da izinli listede olmayan paketi adıyla yazar ve dur
 
 ## Birleştirme ve etiket
 
+- [ ] **HTML SHA zinciri** (proje sahibi, 20 Aralık 2026). `equiset-yapit`'teki HTML'in SHA-256'sı şu dört adımın
+  her birinde okunur ve aynı olmalıdır:
+  1. sürüm commit'i;
+  2. kılavuz commit'i (görseller, `metinler.json`, PDF);
+  3. main birleştirmesi;
+  4. etiket.
+
+  Farklıysa durulur ve proje sahibine bildirilir. Kılavuz dosyaları HTML derlemesine girmez; bu yüzden zincir
+  boyunca SHA değişmemelidir.
+
 - [ ] PR `main`'e birleştirme commit'iyle birleştirilir.
 - [ ] Birleştirme commit'ine açıklamalı etiket konur: `git tag -a v<sürüm> -m "Equiset v<sürüm> — <kısa özet>"`, ardından `git push origin v<sürüm>`.
 - [ ] Etiketin R doğrulaması (`dogrulama.yml`, `v*` etiketlerinde koşar) ve CI'ı yeşil.

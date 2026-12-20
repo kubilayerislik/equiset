@@ -1215,6 +1215,77 @@ v050 Görev 6). Yürütme: küçük bir görev, kendi gözden geçirmesiyle.
     3. onaydan sonra `gorev28`'de commit, push ve CI;
     4. CI yeşilse v031'e birleştirme.
 
+### Task 31: Kılavuzun yeniden üretilmesi, sıranın 5. adımı (proje sahibi kararı, 20 Aralık 2026; karar verildi)
+
+**İki aşama.**
+- **A. Kaynak ve doğrulama.**
+  - Bekleyen bütün kılavuz değişiklikleri uygulanır (aşağıdaki liste).
+  - Görsel üreticisi v0.3.1 ekranlarına uyarlanır.
+  - Deneme görselleri ve deneme PDF'iyle sayfa denetimi yapılır:
+    - bölüm içinde üçte birden büyük boşluk yok;
+    - başlık, giriş ve görsel aynı sayfada;
+    - hiçbir bölüm kısa bir son sayfayla bitmiyor;
+    - "son iki paragraf" kuralının kısa sayfaya yol açıp açmadığı raporlanır.
+  - Gerekirse önce metin kısaltılır; yazı boyutu ve boşluklar küçültülmez.
+- **B. Yayım adayında, tek sefer.**
+  - Sürüm 0.3.1'e çekilir (ayrı commit; onayla).
+  - O commit'in CI yapıtındaki HTML (`equiset-yapit`) görsellerin kaynağıdır. Yerel derleme kullanılmaz; yerel ve CI
+    SHA'ları farklıdır.
+  - `YAYIMLANAN_SHA256` bu yapıtın SHA'sı olur, `KILAVUZ_SURUMU` ise `0.3.1`.
+  - Görseller, `metinler.json` ve PDF bu dosyadan bir kez üretilip commit edilir.
+
+**A aşamasında CI'ın yeşil kalması** (proje sahibi şartı; yöntem uygulamadan önce sahibe sunuldu).
+
+**Etiket kuralı.** CI'daki "Kılavuz sürümünün etiketi" adımı ve `yontemKilavuzu`:
+- etiket varsa alınır;
+- etiket yoksa ve `KILAVUZ_SURUMU`, `web/package.json` sürümünün `-dev`'siz hâline eşitse, yöntem kılavuzu
+  çalışma ağacından okunur ve bir uyarı satırı yazılır;
+- öteki durumlarda adım düşer.
+
+Üç durum testle sınanır. Adım devre dışı bırakılmaz.
+
+**Baskı tarihi.** `BASKI_TARIHI` yayım günüdür. Yayım kayarsa yalnızca `BASKI_TARIHI` ile typst testindeki
+tarihler değişir ve PDF yeniden derlenir. Görseller, `metinler.json` ve HTML SHA'sı değişmez; PDF'in iki
+derlemede aynı SHA'yı verdiği yeniden doğrulanır.
+
+**B'de SHA zinciri.**
+1. Sürüm commit'i, 2. kılavuz commit'i, 3. main birleştirmesi, 4. etiket.
+2. HTML'in SHA'sı her adımda okunur ve aynı olmalıdır.
+3. Farklıysa durulur ve proje sahibine bildirilir.
+
+Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
+
+**Bekleyen kılavuz değişiklikleri, tek liste:**
+1. Görev 24'ün bekleyen yaması (`docs/superpowers/plans/bekleyen/kilavuz-metin-gorev24.patch`).
+2. Görev 24'ün 7d-1, 7d-2, 9b ve 10 metinleri (metin tablosu, Kararlar). Yamanın kapsayıp kapsamadığı denetlenir.
+3. Görev 24c:
+   - tabakalama uyarısının son cümlesi;
+   - gri satır metni;
+   - "kullanılamaz" yazısı;
+   - "türü değiştir"in yalnızca kullanılamaz satırda gizlenmesi.
+4. Görev 25'in 6.4 listesi ("Bekleyen yamaya 5. adımda eklenecek değişiklikler").
+5. Görev 27:
+   - ④ yönü v0.3.0'daki gibi kalır;
+   - Fark sütunu işaretsizdir;
+   - ekran okuyucu metni.
+6. Görev 24b:
+   - "Ort. (SS)";
+   - CONSORT'suz Not cümlesi;
+   - "Orantılı dağıtım yapılamadı".
+7. Görev 14'ün pilot sonrası kalanlarından APA kutusunun metni. Karar sütununun dili ("Fark anlamlı / anlamlı
+   değil") ve "Ort. (SS)" zaten karara bağlandı (metin tablosu, Kararlar); APA kutusunun metni bu kararlara göre
+   yazılır (proje sahibi, 20 Aralık 2026).
+8. Görev 18 ve 20: kimlik benzeri sütunların neden cümlesi (madde 10'un yeni metni).
+9. "Eşit dağıt" taramasının kılavuz satırları, görsellerin metin dosyası ve `gorseller.gorsel.ts:620`'deki eski
+   etiket.
+10. Kısa son sayfa kuralı ve "son iki paragraf" kuralının raporu.
+11. Kılavuzun ilk iki satırı (sürüm), `KILAVUZ_SURUMU`, `YAYIMLANAN_SHA256` ve `kilavuz.test.ts`'teki SHA
+    (`docs/surum-yayimlama.md`).
+12. Kılavuzdaki `{{…}}` ekran alıntılarının yeni `metinler.json`'la tutarlılığı.
+13. **Tek değerli ve boş hücreli sütun** (`docs/v031-istekler.md` §5.2). Soru kapandı (proje sahibi, 20 Aralık
+    2026): boş hücre eksik sayılmaya devam eder. Gerekçe: pilotta geri bildirim yok; "boş = hayır" tahmini veri
+    uydurmak olur. Kılavuz 4.4 bunu bir cümleyle anlatır. Ekrandaki metin ayrıca sahibe sunuldu.
+
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
 
 Gerekçe: Görev 27'nin `b64f8c1` koşusu düştü. 10 seçenekli Love testi sabit bir tohumla koşmuyor; bu yüzden bir

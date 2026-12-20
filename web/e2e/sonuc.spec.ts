@@ -990,3 +990,76 @@ test('Dosya ekranında indirilmemiş sonuç varken başka dosyaya geçmek onay i
   await expect(onay).toHaveCount(0);
   expect(await ayrilmaEngelli(page)).toBe(false);
 });
+
+// --- Görev 32: eksik veri yüzünden dışarıda kalanlar satırı ---
+
+/**
+ * 60 satır: Kimlik, Cinsiyet (boşsuz), Yaş (sayı; 24–26. kişiler boş), Burs (Evet/Hayır; ilk 24 kişi
+ * boş). 24. kişide hem Yaş hem Burs boş: "gruplara alma" ile 24 + 3 − 1 = 26 kişi dışarıda, 34 kişi kalır.
+ */
+function eksikDokumDosyasi() {
+  const satirlar: Hucre[][] = [['Kimlik', 'Cinsiyet', 'Yaş', 'Burs']];
+  for (let i = 0; i < 60; i++)
+    satirlar.push([
+      `K${String(i + 1).padStart(3, '0')}`,
+      i % 2 === 0 ? 'Kadın' : 'Erkek',
+      i >= 23 && i <= 25 ? null : 20 + ((i * 7) % 23),
+      i < 24 ? null : (i * 5) % 7 < 3 ? 'Evet' : 'Hayır',
+    ]);
+  return xlsxDosyasi('eksik-dokum.xlsx', satirlar);
+}
+
+const EKSIK_DOKUMU_17 =
+  "Eksik bilgi yüzünden 26 kişi (listenin %43'ü) gruplara alınmadı: Burs 24, Yaş 3. Bir kişi birden fazla bilgide eksik olabilir.";
+
+/** 0,05 hassasiyet ve sabit başlangıç sayısıyla "Bilgisi eksik kişiler: Gruplara alma" seçer; isteğe bağlı grup sayıları. */
+async function gruplaraAlma(page: Page, n?: number) {
+  await normalVeSabitTohum(page);
+  await page.getByRole('group', { name: 'Bilgisi eksik kişiler' }).getByRole('button', { name: 'Gruplara alma' }).click();
+  await expect(page.getByTestId('kisi-sayisi')).toHaveText(
+    '34 kişi gruplara ayrılabilir. (Bilgisi eksik 26 kişi gruplara alınmayacak.)',
+  );
+  if (n !== undefined)
+    for (const ad of ['Birinci grubun kişi sayısı', 'İkinci grubun kişi sayısı'])
+      await page.getByRole('spinbutton', { name: ad }).fill(String(n));
+}
+
+test('eksik veri dökümü 17/17: "gruba alınmayan 26"nın hemen altında, sütunlar azalan sırada; rastgele cümlesi yok', async ({ page }) => {
+  await gruplaraGec(page, eksikDokumDosyasi(), false);
+  await gruplaraAlma(page);
+  await olustur(page);
+  await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 17 kişi · Kontrol 17 kişi · gruba alınmayan 26');
+  // Ayrıntılı rapor kapalıyken görünür ve "gruba alınmayan" satırının hemen ardından gelir.
+  const dokum = page.locator('[data-testid="grup-sayilari"] + [data-testid="eksik-dokumu"]');
+  await expect(dokum).toBeVisible();
+  await expect(dokum).toHaveText(EKSIK_DOKUMU_17);
+});
+
+test('eksik veri dökümü 12/12: iki neden birlikte, rastgele cümlesi aynı satırın sonunda', async ({ page }) => {
+  await gruplaraGec(page, eksikDokumDosyasi(), false);
+  await gruplaraAlma(page, 12);
+  await olustur(page);
+  await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 12 kişi · Kontrol 12 kişi · gruba alınmayan 36');
+  await expect(page.getByTestId('eksik-dokumu')).toHaveText(
+    `${EKSIK_DOKUMU_17} Öteki 10 kişi, grup sayıları listeden az olduğu için rastgele seçimle dışarıda kaldı.`,
+  );
+});
+
+test('eksik veri dökümü yok: başka eksik veri yönteminde (yalnızca rastgele dışarıda kalanlar)', async ({ page }) => {
+  // Varsayılan yöntem: boş hücreli dosyada da herkes gruplara alınabilir; satır yok.
+  await gruplaraGec(page, eksikDokumDosyasi(), false);
+  await normalVeSabitTohum(page);
+  await page.getByRole('spinbutton', { name: 'Birinci grubun kişi sayısı' }).fill('25');
+  await page.getByRole('spinbutton', { name: 'İkinci grubun kişi sayısı' }).fill('25');
+  await olustur(page);
+  await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 25 kişi · Kontrol 25 kişi · gruba alınmayan 10');
+  await expect(page.getByTestId('eksik-dokumu')).toHaveCount(0);
+});
+
+test('eksik veri dökümü yok: "Gruplara alma" ile eksik yüzünden kimse dışarıda değilken', async ({ page }) => {
+  await gruplaraGec(page, kucukFarkDosyasi(), false);
+  await normalVeSabitTohum(page);
+  await page.getByRole('group', { name: 'Bilgisi eksik kişiler' }).getByRole('button', { name: 'Gruplara alma' }).click();
+  await olustur(page);
+  await expect(page.getByTestId('eksik-dokumu')).toHaveCount(0);
+});

@@ -188,6 +188,7 @@ export function App() {
               kriter: JSON.parse(s.kriter) as KriterOzeti,
               sonuclar: { '0.05': alfaSonucu('0.05'), '0.01': alfaSonucu('0.01'), '0.001': alfaSonucu('0.001') },
               grafik: JSON.parse(s.grafik) as GrafikDegeri[],
+              eksikSayilari: s.eksik_sayilari,
             };
           } catch (h) {
             bitmedi({ kod: 'IC_HATA', ayrinti: `Atama sonucu çözülemedi: ${String(h)}` });

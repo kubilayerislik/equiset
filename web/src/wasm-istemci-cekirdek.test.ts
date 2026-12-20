@@ -250,6 +250,11 @@ const SONUC = () => ({
     { alfa: '0.01' as const, xlsx: new Uint8Array([3]), apa: 'a01' },
     { alfa: '0.001' as const, xlsx: new Uint8Array([4, 5, 6]), apa: 'a001' },
   ],
+  // Görev 32: sütun başına eksik sayıları Worker'dan istemciye olduğu gibi geçer.
+  eksik_sayilari: [
+    { bilgi: 'Yaş', sayi: 3 },
+    { bilgi: 'Burs', sayi: 24 },
+  ],
 });
 
 test('atamaBittiYaniti: üç xlsx tamponu aktarılır, sıra korunur', () => {

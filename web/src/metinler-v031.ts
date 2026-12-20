@@ -129,3 +129,27 @@ export const APA_GOSTER_ETIKETI = 'APA tablosunda göster';
  */
 export const COK_SECENEK_BILGISI = (sutun: string, n: number): string =>
   `“${sutun}” ${n.toLocaleString('tr-TR')} farklı seçenek içeriyor. Bu kadar çok seçenek, öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirmeyi düşünün.`;
+
+/**
+ * Sonuç kartında "gruba alınmayan N" satırının altındaki döküm (Görev 32; proje sahibi, 20 Aralık 2026;
+ * yer tutucu). `kisi` biçimlenmiş sayı, `yuzde` "%43'ü" gibi ekli yüzde, `liste` "Burs 24, Yaş 3" gibi
+ * sütun listesi (gerekirse "ve N bilgi daha" ile).
+ */
+export const EKSIK_DOKUMU = (kisi: string, yuzde: string, liste: string): string =>
+  `Eksik bilgi yüzünden ${kisi} kişi (listenin ${yuzde}) gruplara alınmadı: ${liste}.`;
+
+/** Dökümde en çok 5 sütun yazılır; kalan sütunların sayısı. */
+export const EKSIK_DOKUMU_KALAN = (n: string): string => `ve ${n} bilgi daha`;
+
+/** Yalnızca sütun sayılarının toplamı dışarıda kalan kişi sayısından büyükse. */
+export const EKSIK_DOKUMU_CAKISMA = 'Bir kişi birden fazla bilgide eksik olabilir.';
+
+/** Aynı satırın sonunda; yalnızca eksik veri ve rastgele seçim yüzünden dışarıda kalan kişi birlikte varsa. */
+export const EKSIK_DOKUMU_RASTGELE = (n: string): string =>
+  `Öteki ${n} kişi, grup sayıları listeden az olduğu için rastgele seçimle dışarıda kaldı.`;
+
+/** Sıfıra yuvarlanan (ama sıfır olmayan) yüzde. */
+export const YUZDE_BIRDEN_AZ = "%1'inden azı";
+
+/** 100'e yuvarlanan, ama herkesi kapsamayan yüzde. */
+export const YUZDE_DOKSAN_DOKUZDAN_FAZLA = "%99'undan fazlası";

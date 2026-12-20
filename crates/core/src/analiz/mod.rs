@@ -1,0 +1,48 @@
+//! Analiz modu (v0.5.0): sonuç dosyasına eklenen bir sonuç sütunundan koşullu randomizasyon
+//! testi. Saf Rust; arayüz içermez. Tasarım: `docs/superpowers/specs/2026-12-18-v050-analiz-modu-design.md`.
+
+pub mod hata;
+pub mod metinler;
+pub mod oku;
+pub mod sonuc;
+
+use serde::{Deserialize, Serialize};
+
+pub use hata::{AnalizHatasi, SatirNoNedeni};
+pub use oku::{AnalizDosyasi, analiz_dosyasi_oku};
+pub use sonuc::{SonucDegerleri, SonucTuru, onerilen_tur, sonuc_degerleri};
+
+/// Referans atama sayısı (sabit).
+pub const B: u32 = 10_000;
+/// Bir bloktaki kabul edilmiş atama sayısı.
+pub const BLOK: u32 = 100;
+/// Blok sayısı (`BLOK * BLOK_SAYISI = B`).
+pub const BLOK_SAYISI: u32 = 100;
+/// Ön çekim en çok bu kadar kabulde durur.
+pub const ON_CEKIM_KABUL: u64 = 100;
+/// Ön çekim en çok bu kadar denemede durur.
+pub const ON_CEKIM_DENEME: u64 = 100_000;
+/// Randomizasyon dağılımı histogramının eşit genişlikli sınıf sayısı.
+pub const HISTOGRAM_SINIF: usize = 40;
+/// Küçük grup: analize girenlerde bir grupta bundan az kişi.
+pub const KUCUK_GRUP: u32 = 3;
+
+/// Analiz α'sı (denge α'sından ayrı); varsayılan 0,05.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum AnalizAlfa {
+    #[default]
+    #[serde(rename = "0.05")]
+    Bes,
+    #[serde(rename = "0.01")]
+    Bir,
+}
+
+impl AnalizAlfa {
+    /// Sayısal değer.
+    pub fn value(self) -> f64 {
+        match self {
+            AnalizAlfa::Bes => 0.05,
+            AnalizAlfa::Bir => 0.01,
+        }
+    }
+}

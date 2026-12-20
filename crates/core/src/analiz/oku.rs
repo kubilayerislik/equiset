@@ -1,0 +1,269 @@
+//! Sonuç dosyasını analiz için okuma: sürüm denetimi, Atama sayfası, `Satır no` kuralı ve grup
+//! etiketleri.
+//!
+//! `Satır no` kuralı (plan, 19 Aralık 2026): `Satır no`, girdi dosyasındaki Excel satır
+//! numarasıdır. Değerler birbirinden farklı pozitif tam sayılardır; değilse analiz durur. Dosya
+//! `Satır no`'ya göre artan sırada dizilir. Eksik ya da fazla satır burada değil, yeniden
+//! üretimde yakalanır.
+
+use std::collections::BTreeMap;
+use std::io::Cursor;
+
+use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
+use sha2::{Digest, Sha256};
+
+use crate::analiz::hata::{AnalizHatasi, SatirNoNedeni};
+use crate::analiz::metinler as m;
+use crate::io::sonuc::{GRUP_ATANMADI, SAYFA_ATAMA, SAYFA_PARAMETRELER};
+use crate::{Cell, CoreError, Grup, ParsedRow, ParsedSheet, SonucParametreleri};
+use crate::{parametreler_oku, parse_sheet};
+
+/// Analiz edilebilen en eski araç sürümü (spec §5.4).
+const EN_ESKI_SURUM: (u64, u64, u64) = (0, 2, 0);
+/// Parametreler'deki araç sürümü satırının anahtarı.
+const ANAHTAR_ARAC_SURUMU: &str = "arac_surumu";
+
+/// Analiz için okunmuş sonuç dosyası.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnalizDosyasi {
+    pub parametreler: SonucParametreleri,
+    /// Analize verilen dosyanın SHA-256'sı (küçük harfli onaltılık).
+    pub dosya_sha256: String,
+    /// Özgün sütunlar (`atama_basliklari` sırasıyla, dört ek sütun hariç); satırlar `Satır no`'ya
+    /// göre sıralı, `excel_row = Satır no`. Uyarı listesi boştur.
+    pub sayfa: ParsedSheet,
+    /// Sayfa satırı sırasıyla, Grup sütununun etiketinden.
+    pub gruplar: Vec<Grup>,
+    /// Dört ek sütundan sonraki başlıklar (sonuç sütunu adayları).
+    pub adaylar: Vec<String>,
+    /// `aday_hucreleri[j][i]`: `adaylar[j]` sütununun sayfa satırı `i`'deki hücresi.
+    pub aday_hucreleri: Vec<Vec<Cell>>,
+    /// Sayfa satırı sırasıyla: kimlik sütunu varsa onun metni, yoksa `Satır no`. Yalnızca
+    /// listeleme içindir; eşleştirme `Satır no` ile yapılır.
+    pub kimlikler: Vec<String>,
+}
+
+fn parametre_hatasi(ayrinti: impl Into<String>) -> AnalizHatasi {
+    AnalizHatasi::Cekirdek(CoreError::ParametrelerOkunamadi(ayrinti.into()))
+}
+
+/// Hücrenin listelemede ve iletilerde kullanılan metni.
+pub(crate) fn hucre_metni(c: &Cell) -> String {
+    match c {
+        Cell::Empty => String::new(),
+        Cell::String(s) | Cell::DateTimeIso(s) | Cell::DurationIso(s) | Cell::Error(s) => s.clone(),
+        Cell::Float(f) | Cell::DateTime(f) => f.to_string(),
+        Cell::Int(i) => i.to_string(),
+        Cell::Bool(true) => "DOĞRU".to_string(),
+        Cell::Bool(false) => "YANLIŞ".to_string(),
+    }
+}
+
+/// `"0.3.1-dev"` gibi bir sürüm metninin sayısal kısmı; ön sürüm ve derleme ekleri atılır.
+fn surum_coz(s: &str) -> Option<(u64, u64, u64)> {
+    let sayisal = s.trim().split(['-', '+']).next()?;
+    let mut parcalar = sayisal.split('.');
+    let mut sayi = || -> Option<u64> { parcalar.next()?.parse().ok() };
+    let surum = (sayi()?, sayi()?, sayi()?);
+    parcalar.next().is_none().then_some(surum)
+}
+
+/// Parametreler sayfasındaki `arac_surumu` satırının değeri (C sütunu).
+fn arac_surumu_oku(xlsx: &[u8]) -> Result<String, AnalizHatasi> {
+    let mut kitap: Xlsx<_> =
+        open_workbook_from_rs(Cursor::new(xlsx)).map_err(|e: calamine::XlsxError| {
+            AnalizHatasi::Cekirdek(CoreError::Okunamadi(e.to_string()))
+        })?;
+    let aralik = kitap
+        .worksheet_range(SAYFA_PARAMETRELER)
+        .map_err(|_| parametre_hatasi(format!("\"{SAYFA_PARAMETRELER}\" sayfası yok")))?;
+    for satir in aralik.rows() {
+        if matches!(satir.first(), Some(Data::String(a)) if a == ANAHTAR_ARAC_SURUMU) {
+            return match satir.get(2) {
+                Some(Data::String(s)) => Ok(s.clone()),
+                _ => Err(parametre_hatasi(format!(
+                    "{ANAHTAR_ARAC_SURUMU} değeri metin değil"
+                ))),
+            };
+        }
+    }
+    Err(parametre_hatasi(format!(
+        "{ANAHTAR_ARAC_SURUMU} satırı yok"
+    )))
+}
+
+/// `Satır no` hücresinin değeri: pozitif tam sayı (`u32`'ye sığan).
+fn satir_no_degeri(c: &Cell) -> Option<u32> {
+    let x = match c {
+        Cell::Float(f) => *f,
+        Cell::Int(i) => return u32::try_from(*i).ok().filter(|&n| n > 0),
+        _ => return None,
+    };
+    (x.is_finite() && x.fract() == 0.0 && x >= 1.0 && x <= f64::from(u32::MAX)).then_some(x as u32)
+}
+
+/// Sonuç dosyasını analiz için okur. Denetim sırası: sürüm (`arac_surumu`), Parametreler,
+/// Atama sayfasının sütunları, `Satır no`, grup etiketleri.
+pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
+    let surum = arac_surumu_oku(xlsx)?;
+    let sayisal = surum_coz(&surum)
+        .ok_or_else(|| parametre_hatasi(format!("{ANAHTAR_ARAC_SURUMU} çözülemedi: {surum}")))?;
+    if sayisal < EN_ESKI_SURUM {
+        return Err(AnalizHatasi::AnalizSurumDesteklenmiyor { surum });
+    }
+
+    let parametreler = parametreler_oku(xlsx)?;
+    let ham = parse_sheet(xlsx, SAYFA_ATAMA, 1)?;
+
+    // Sütunlar: özgün sütunlar, ardından dört ek sütun (`atama_basliklari`); sonra adaylar.
+    let ek = &parametreler.atama_sutunlari;
+    let basliklar = &parametreler.atama_basliklari;
+    let ek_adlar = [&ek.satir_no, &ek.grup, &ek.tabaka, &ek.neden];
+    let n = basliklar
+        .len()
+        .checked_sub(ek_adlar.len())
+        .filter(|&n| basliklar[n..].iter().eq(ek_adlar))
+        .ok_or_else(|| parametre_hatasi("atama_basliklari ek sütunlarla bitmiyor"))?;
+    if ham.headers.len() < basliklar.len() || ham.headers[..basliklar.len()] != basliklar[..] {
+        let ilk_fark = basliklar
+            .iter()
+            .zip(ham.headers.iter().map(Some).chain(std::iter::repeat(None)))
+            .find(|(b, h)| *h != Some(*b))
+            .map(|(b, _)| b.as_str())
+            .unwrap_or_default();
+        return Err(AnalizHatasi::AnalizYenidenUretilemedi {
+            neden: format!("{} (\u{201c}{ilk_fark}\u{201d})", m::SUTUNLAR_UYUSMUYOR),
+        });
+    }
+    let (i_satir_no, i_grup) = (n, n + 1);
+
+    // `Satır no`: birbirinden farklı pozitif tam sayılar.
+    let mut gorulen: BTreeMap<u32, u32> = BTreeMap::new();
+    let mut satirlar: Vec<(u32, ParsedRow)> = Vec::with_capacity(ham.rows.len());
+    for satir in ham.rows {
+        let c = &satir.cells[i_satir_no];
+        let hata = |neden| AnalizHatasi::AnalizSatirNo {
+            satir: satir.excel_row,
+            deger: hucre_metni(c),
+            neden,
+        };
+        let no = satir_no_degeri(c).ok_or_else(|| hata(SatirNoNedeni::PozitifTamSayiDegil))?;
+        if gorulen.insert(no, satir.excel_row).is_some() {
+            return Err(hata(SatirNoNedeni::Yinelenen));
+        }
+        satirlar.push((no, satir));
+    }
+    satirlar.sort_by_key(|(no, _)| *no);
+
+    // Grup etiketleri.
+    let (deney, kontrol) = &parametreler.config.group_labels;
+    let mut gruplar = Vec::with_capacity(satirlar.len());
+    for (_, satir) in &satirlar {
+        let g = match &satir.cells[i_grup] {
+            Cell::String(s) if s == deney => Grup::Deney,
+            Cell::String(s) if s == kontrol => Grup::Kontrol,
+            Cell::String(s) if s == GRUP_ATANMADI => Grup::Atanmadi,
+            diger => {
+                return Err(AnalizHatasi::AnalizYenidenUretilemedi {
+                    neden: format!(
+                        "{}: satır {}, \u{201c}{}\u{201d}",
+                        m::GRUP_TANINMIYOR,
+                        satir.excel_row,
+                        hucre_metni(diger)
+                    ),
+                });
+            }
+        };
+        gruplar.push(g);
+    }
+
+    // Kimlikler.
+    let kimlik = match parametreler.config.kimlik_sutunu {
+        Some(k) => Some(
+            usize::try_from(k)
+                .ok()
+                .filter(|&k| k < n)
+                .ok_or_else(|| parametre_hatasi(format!("kimlik sütunu {k} yok")))?,
+        ),
+        None => None,
+    };
+    let kimlikler = satirlar
+        .iter()
+        .map(|(no, s)| match kimlik {
+            Some(k) => hucre_metni(&s.cells[k]),
+            None => no.to_string(),
+        })
+        .collect();
+
+    let adaylar = ham.headers[basliklar.len()..].to_vec();
+    let aday_hucreleri = (basliklar.len()..ham.headers.len())
+        .map(|j| satirlar.iter().map(|(_, s)| s.cells[j].clone()).collect())
+        .collect();
+
+    let rows = satirlar
+        .into_iter()
+        .map(|(no, mut s)| {
+            s.cells.truncate(n);
+            ParsedRow {
+                excel_row: no,
+                cells: s.cells,
+            }
+        })
+        .collect();
+    let sayfa = ParsedSheet {
+        headers: basliklar[..n].to_vec(),
+        rows,
+        warnings: Vec::new(),
+    };
+
+    let dosya_sha256 = Sha256::digest(xlsx)
+        .iter()
+        .map(|x| format!("{x:02x}"))
+        .collect();
+
+    Ok(AnalizDosyasi {
+        parametreler,
+        dosya_sha256,
+        sayfa,
+        gruplar,
+        adaylar,
+        aday_hucreleri,
+        kimlikler,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn surum_metni_cozulur() {
+        assert_eq!(surum_coz("0.3.1-dev"), Some((0, 3, 1)));
+        assert_eq!(surum_coz("0.2.0"), Some((0, 2, 0)));
+        assert_eq!(surum_coz("1.10.2+abc"), Some((1, 10, 2)));
+        assert_eq!(surum_coz("0.2"), None);
+        assert_eq!(surum_coz("0.2.0.1"), None);
+        assert_eq!(surum_coz("v0.2.0"), None);
+        assert_eq!(surum_coz(""), None);
+    }
+
+    #[test]
+    fn surum_karsilastirma_sayisal() {
+        assert!(surum_coz("0.1.9").unwrap() < EN_ESKI_SURUM);
+        assert!(surum_coz("0.2.0-dev").unwrap() >= EN_ESKI_SURUM);
+        assert!(surum_coz("0.10.0").unwrap() > surum_coz("0.9.0").unwrap());
+    }
+
+    #[test]
+    fn satir_no_degerleri() {
+        assert_eq!(satir_no_degeri(&Cell::Float(2.0)), Some(2));
+        assert_eq!(satir_no_degeri(&Cell::Int(7)), Some(7));
+        assert_eq!(satir_no_degeri(&Cell::Float(0.0)), None);
+        assert_eq!(satir_no_degeri(&Cell::Float(-3.0)), None);
+        assert_eq!(satir_no_degeri(&Cell::Float(2.5)), None);
+        assert_eq!(satir_no_degeri(&Cell::Int(0)), None);
+        assert_eq!(satir_no_degeri(&Cell::String("2".into())), None);
+        assert_eq!(satir_no_degeri(&Cell::Empty), None);
+        assert_eq!(satir_no_degeri(&Cell::Float(1e12)), None);
+    }
+}

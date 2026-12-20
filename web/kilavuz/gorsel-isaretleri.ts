@@ -39,8 +39,9 @@ export const GORSEL_ISARETLERI: Readonly<Record<string, readonly Isaret[]>> = {
     // komşu sütunun başlığına yakın düşer).
     { secici: `${satirSecici('Yaş')} ${tid('anahtar-durumu')}`, numara: 2, yer: 'sol' },
     { secici: `${satirSecici('Yaş')} button:has-text("türü değiştir")`, numara: 3, yer: 'sag' },
-    { secici: `${satirSecici('Cinsiyet')} label`, numara: 4, yer: 'sol' },
-    { secici: tid('tumu-durumu'), numara: 5, yer: 'sol' },
+    // Görev 31 A kararları, madde 8 (e): görsel yalnız sol sütunu alır; ④ Öğrenim'in kutusunda. "Açık: 4 / 4"
+    // sayacı görselin dışında kalır (metinde numarasız anlatılır).
+    { secici: `${satirSecici('Öğrenim')} label`, numara: 4, yer: 'sol' },
   ],
   'bilgiler-esit-dagit': [{ secici: `${satirSecici('Cinsiyet')} label`, numara: 1, yer: 'sol' }],
   'gruplar-ekrani': [
@@ -90,8 +91,10 @@ export const GORSEL_ISARETLERI: Readonly<Record<string, readonly Isaret[]>> = {
     { secici: tid('apa-tablo'), numara: 4, yer: 'sol' },
   ],
   'sonuc-teknik-ozet': [{ secici: `${tid('teknik-ozet')} .font-mono`, numara: 1, yer: 'sag' }],
-  'sablon-bandi': [
-    { secici: tid('sablon-bandi'), numara: 1, yer: 'sol' },
+  // Görev 31 A kararları, madde 8 (f): bant ve yeni bilginin satırı iki ayrı görsel; işaretler ortak sırayla
+  // (① bantta, ② ve ③ satırda).
+  'sablon-bandi': [{ secici: tid('sablon-bandi'), numara: 1, yer: 'sol' }],
+  'sablon-satiri': [
     { secici: `${satirSecici(TUR_BASLIGI)} ${tid('rozet')}`, numara: 2, yer: 'sag' },
     // v0.3.1: düğmenin solunda orantılı dağıtma yardım satırı, sağında durum yazısı var; işaret üste konur.
     { secici: `role=button[name="Onayla: ${TUR_BASLIGI}"]`, numara: 3, yer: 'ust' },

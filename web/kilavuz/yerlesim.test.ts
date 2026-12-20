@@ -86,6 +86,26 @@ test('yerlesim_paragraf_yanindaki_dugme: sonraki satırın yanındaki düğme pa
   assert.deepEqual(karsilastir(yaninda, [uc, dugme('Ayarla', 200, 70)], true), { paragrafFarki: 1 });
 });
 
+test('yerlesim_komsu_izni: yalnız izinli görselde, kırılan paragrafın komşusu yanından üstüne/altına geçebilir', () => {
+  const iki = paragraf(['Bu küçük fark çoğu çalışma', 'için sorun değildir.'], 0, 30);
+  const uc = paragraf(['Bu küçük fark', 'çoğu çalışma için', 'sorun değildir.'], 0, 30);
+  const genisK = [iki, dugme('Ayarla', 250, 30)];
+  // Paragraf uzar; dikeyde ortalı düğme aşağı kayar: ilk satırla yan yana değil, altında.
+  const darK = [uc, dugme('Ayarla', 200, 60)];
+  const karsilastirK = (g: Oge[], d: Oge[], izin: boolean, komsu: boolean, ad: string) =>
+    yerlesimKarsilastir(ad, { bolge: GENIS_BOLGE, ogeler: g }, { bolge: DAR_BOLGE, ogeler: d }, izin, komsu);
+  assert.deepEqual(karsilastirK(genisK, darK, true, true, 'bilgiler-liste'), { paragrafFarki: 1 });
+  // Öteki görsellerde (kırılma izni olsa da komşu izni yok) aynı fark durdurur.
+  assert.throws(() => karsilastirK(genisK, darK, true, false, 'sonuc-karti'),
+    /sonuc-karti: .*"Ayarla" öğesinin 1280 px'te yan yana, solunda, dar pencerede (üstünde|altında)/s);
+  // Komşu izni, paragrafla ilgisi olmayan iki öğenin göreli konum değişikliğini kapsamaz.
+  const d = dar();
+  d[4] = dugme('Yeni dosya', 0, 150);
+  assert.throws(() => karsilastirK(genis(), d, true, true, 'bilgiler-liste'), /"Yeni dosya" öğesinin 1280 px'te yan yana, solunda, dar pencerede üstünde/);
+  // Komşu izni tek başına verilemez.
+  assert.throws(() => karsilastirK(genisK, darK, false, true, 'x'), /komşu izni yalnız kırılma izniyle/);
+});
+
 test('yerlesim_sutun_bolgeye_gore: satırında yalnız öğenin bölge genişliğinin %15 kadar kayması durdurur', () => {
   // Merkez: genişte 150/500 = 0,30; darda 0,45 ve 0,15.
   const yalniz = [dugme('Kaydet', 100, 0)];

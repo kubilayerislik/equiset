@@ -51,8 +51,8 @@ const PENCERELER: Record<string, number> = {
   'dosya-ekrani': 900,
   'dosya-ornek-karti': 900,
   'dosya-yuklendi': 900,
-  // v0.3.1'in iki yardım satırı ve orantılı dağıtma yardımı daha dar pencerede yeniden kırılır.
-  'bilgiler-liste': TAM_PENCERE,
+  // v0.3.1'in yardım satırları yeniden kırılır: kırılma ve komşu izinli (KIRILMA_IZINLERI, KOMSU_IZINLERI).
+  'bilgiler-liste': 1040,
   'bilgiler-esit-dagit': TAM_PENCERE,
   'gruplar-ekrani': 900,
   'gruplar-gelismis': TAM_PENCERE,
@@ -62,8 +62,10 @@ const PENCERELER: Record<string, number> = {
   'sonuc-grafik': 940,
   'sonuc-apa': TAM_PENCERE,
   'sonuc-teknik-ozet': 900,
-  // v0.3.1'in iki yardım satırı ve orantılı dağıtma yardımı daha dar pencerede yeniden kırılır.
-  'sablon-bandi': TAM_PENCERE,
+  // Görev 31 A kararları, madde 8 (f): bant ve yeni bilginin satırı iki görsel, yaklaşık 1040 px'ten (daha darında
+  // Onayla alt satıra iner). Satırın yardım metni yeniden kırılır: kırılma ve komşu izinli.
+  'sablon-bandi': 1040,
+  'sablon-satiri': 1040,
   'varyant-kimlik': 900,
   'varyant-tur-once': TAM_PENCERE,
   'varyant-tur-sonra': TAM_PENCERE,
@@ -72,7 +74,20 @@ const PENCERELER: Record<string, number> = {
   'varyant-sabit': TAM_PENCERE,
 };
 /** Proje sahibinin onayladığı izin: "paragraf içi satır kırılması serbest" (öğeler, sıra, satır ve sütunlar yine aynı). */
-const KIRILMA_IZINLERI = ['sonuc-karti'];
+const KIRILMA_IZINLERI = [
+  'sonuc-karti',
+  // Görev 31 A kararları (proje sahibi, 20 Aralık 2026): 1280 px'te baskıda en küçük yazı 6 puntonun altına
+  // iniyordu.
+  'bilgiler-liste',
+  'sablon-satiri',
+];
+/**
+ * Kırılma izninin genişletilmiş hâli (proje sahibi, 21 Aralık 2026; yalnız bilgiler-liste ve sablon-bandi'nin
+ * satırı, madde 8'den beri ayrı görsel sablon-satiri): izinle yeniden
+ * kırılan yardım satırının komşusu (dikeyde ortalı "dengelenir" yazısı, anahtar, Onayla) yanından üstüne ya da
+ * altına geçebilir. Öteki görsellerde denetim aynen kalır.
+ */
+const KOMSU_IZINLERI = ['bilgiler-liste', 'sablon-satiri'];
 const GORSEL_SAYISI = Object.keys(PENCERELER).length;
 /** playwright.kilavuz.config.ts'teki aygıt ölçeği (deviceScaleFactor). */
 const OLCEK = 2;
@@ -105,6 +120,12 @@ type Kirp = {
   sagBosluguKirp?: boolean;
   /** Öğe sayfa zemini üzerinde (kart içinde değil) duran bir bileşimse: kart sınırına kıstırma ve kenar denetimi yok. */
   sayfa?: boolean;
+  /**
+   * Yatay kırpım (Görev 31 A kararları, madde 8): kırpımın sağ kenarı `oge`nin sağ kenarı (`icerik` ise
+   * içindeki metnin en sağ noktası) + `pay`. İki sütunlu listede yalnız sol sütunu almak, bantta yalnız yazının
+   * kapladığı genişliği almak için.
+   */
+  sagSinir?: { oge: Locator; pay: number; icerik?: boolean };
 };
 /** Öğe görüntüsü (nesne payı, sayfa bileşimi değil): kart sınırına kıstırılır, kenarı denetlenir. */
 const kartaKirpilirMi = (kirp: Kirp): boolean => typeof kirp.pay !== 'number' && !kirp.sayfa;
@@ -166,7 +187,7 @@ async function pencereyiDaralt(page: Page, ad: string, kirp: Kirp) {
   await page.setViewportSize({ width: pencere, height: PENCERE_YUKSEKLIGI });
   const dar = await olc(pencere);
   const izin = KIRILMA_IZINLERI.includes(ad);
-  const { paragrafFarki } = yerlesimKarsilastir(ad, genis, dar, izin);
+  const { paragrafFarki } = yerlesimKarsilastir(ad, genis, dar, izin, KOMSU_IZINLERI.includes(ad));
   karsilastirilan.push(ad);
   const not = izin ? ` (izinli: paragraf içi satır kırılması, ${paragrafFarki} paragraf)` : '';
   console.log(`${ad}: ${pencere} px, yerleşim aynı${not}; ${genis.ogeler.length} öğe`);
@@ -415,6 +436,11 @@ async function kirpKutusu(page: Page, kirp: Kirp, ad: string): Promise<{ kutu: K
   let cy1 = Math.max(0, y1 - py);
   let cx2 = x2 + px;
   let cy2 = y2 + py;
+  if (kirp.sagSinir) {
+    const { oge, pay, icerik } = kirp.sagSinir;
+    const sag = icerik ? await icerikSagKenari(oge) : (await belgeKutusu(page, oge)).x2;
+    cx2 = Math.min(cx2, sag + pay);
+  }
   let kose = 0;
   if (kartaKirpilirMi(kirp)) {
     // Öğe görüntüsü: kırpım, öğeyi içeren kartın (yüzey rengi dolgulu kap) sınırına kıstırılır.
@@ -621,7 +647,13 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     page,
     'bilgiler-liste',
     liste,
-    { ogeler: [page.getByRole('heading', { level: 1 }), liste.locator('..')], pay: PAY },
+    // Görev 31 A kararları, madde 8 (e): yalnız sol sütun (Kimlik satırı, Yaş, Öğrenim); dar şekil olarak
+    // basılır, yazı 6 puntonun üstünde kalır. Sağ pay sütun aralığının (32 px) yarısı: sağ sütundan şerit kalmaz.
+    {
+      ogeler: [page.getByTestId('kimlik-satiri'), satir(page, 'Yaş'), satir(page, 'Öğrenim')],
+      pay: PAY,
+      sagSinir: { oge: satir(page, 'Yaş'), pay: 16 },
+    },
   );
 
   const cinsiyet = satir(page, 'Cinsiyet');
@@ -754,16 +786,16 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     await expect(onayla).toBeVisible();
     await expect(satir(s.p, TUR_BASLIGI).getByTestId('rozet')).toHaveText('Yeni');
     await metinKaydet(s.p, 'sablon-onayla');
+    // Görev 31 A kararları, madde 8 (f): iki görsel. (i) Yalnız bant, yazısının kapladığı genişlikte (sağda
+    // bandın iç dolgusu kadar pay); (ii) yeni bilginin satırı (listenin ilki; turBastaVaryanti), rozet ve
+    // Onayla ile. İkisi de dar şekil olarak basılır.
     await goruntu(
       s.p,
       'sablon-bandi',
       bant,
-      // v0.3.1'de satırlar yardım metinleriyle uzadı: görsel yalnız bandı ve yeni bilginin satırını (listenin
-      // ilki; turBastaVaryanti) alır. Bant sayfa zemininde, satır kartta: sayfa bileşimi (varyant-kimlik gibi).
-      { ogeler: [bant, satir(s.p, TUR_BASLIGI)], pay: DAR_PAY, sayfa: true },
-      // Tam ölçekte bütçeyi aşarsa yalnız bu görsel 1,5 ölçekle alınır.
-      1.5,
+      { ogeler: [bant], pay: DAR_PAY, sayfa: true, sagSinir: { oge: bant, pay: 16, icerik: true } },
     );
+    await satirGoruntusu(s.p, 'sablon-satiri', TUR_BASLIGI);
     await s.kapat();
   }
 

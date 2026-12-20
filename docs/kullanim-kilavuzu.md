@@ -81,7 +81,7 @@ Ekranda neler var:
 - ② Satırın sağındaki anahtar: bu bilginin dengelenip dengelenmeyeceğini seçer. Yanında durumu yazar: {{dengelenir}} ya da {{dengelenmez}}.
 - ③ [[türü değiştir]]: programın bu sütunu nasıl okuduğunu değiştirir.
 - ④ [[Her seçeneği gruplara orantılı dağıt]]: yalnızca seçenekli bilgilerde çıkan bir kutu.
-- ⑤ [[Açık: 4 / 4]] ve yanındaki anahtar: bütün bilgileri bir seferde açar ya da kapatır. Yanındaki yazı kaç bilginin açık olduğunu gösterir: açık sayısı / toplam. Hepsi açıkken [[Açık: 4 / 4]], hepsi kapalıyken "Açık: 0 / 4", bir kısmı açıkken örneğin "Açık: 3 / 4". Kişileri tanıtan sütun ve herkeste aynı değeri olan sütunlar bu sayıya girmez.
+- [[Açık: 4 / 4]] ve yanındaki anahtar (listenin sağ üstünde): bütün bilgileri bir seferde açar ya da kapatır. Yanındaki yazı kaç bilginin açık olduğunu gösterir: açık sayısı / toplam. Hepsi açıkken [[Açık: 4 / 4]], hepsi kapalıyken "Açık: 0 / 4", bir kısmı açıkken örneğin "Açık: 3 / 4". Kişileri tanıtan sütun ve herkeste aynı değeri olan sütunlar bu sayıya girmez.
 
 Bu adımda en çok karıştırılan üç şey anahtar, [[türü değiştir]] ve orantılı dağıtma kutusudur. Aşağıda her birini örnek dosyanın sütunlarıyla anlatıyoruz.
 
@@ -205,7 +205,9 @@ Bu kopyaya bir Öğrenci No sütunu eklendi. ① Soru: {{Kişileri tanıtan süt
 
 **Önceki ayarlarla gelen yeni bilgi ve Onayla.** Önceki bir çalışmanın ayarlarını kullandığınızda program ayarları sütun adlarına göre eşleştirir. Listenin üstünde {{Önceki ayarlar uygulandı.}} bandı çıkar. Dosyada önceki çalışmada olmayan bir sütun varsa sizden onay ister.
 
-![Önceki ayarlar uygulandı bandı, Ön test satırında Yeni rozeti ve Onayla düğmesi](kullanim-kilavuzu/gorseller/sablon-bandi.png "Adım 2: Önceki ayarlar uygulandı bandı")
+![Önceki ayarlar uygulandı bandı](kullanim-kilavuzu/gorseller/sablon-bandi.png "Adım 2: Önceki ayarlar uygulandı bandı")
+
+![Ön test satırı: Yeni rozeti ve Onayla düğmesi](kullanim-kilavuzu/gorseller/sablon-satiri.png "Adım 2: Yeni bilginin satırı")
 
 *Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*
 

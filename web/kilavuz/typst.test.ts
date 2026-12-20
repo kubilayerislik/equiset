@@ -1208,8 +1208,8 @@ test('gercek_yapisik_giris: kılavuzda en çok iki satırlık girişi olan her g
       ' gorseller: query(image).map(i => i.location().page()),' +
       ' basliklar: query(heading.where(level: 3)).map(h => (h.body.text.split(" ").first(), h.location().page())).to-dict())') as Olcum;
   const numaralar = [...typ.matchAll(/^#sekil\("[^"]+", "([^"]+)"/gm)].map((m) => m[1] as string);
-  assert.equal(numaralar.length, 19);
-  assert.equal(olcum.gorseller.length, 19);
+  assert.equal(numaralar.length, 20);
+  assert.equal(olcum.gorseller.length, 20);
   const bagli: string[] = [];
   for (const { no, basliktan } of girisler) {
     const sozler = olcum.sozler.filter((s) => s[0] === no);

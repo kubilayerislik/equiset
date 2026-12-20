@@ -82,11 +82,20 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
   - Yerelde geçip CI'da düşen test, iki ortam arasında bir fark demektir (Linux, Firefox, temiz kurulum). Fark
     bulunup adıyla yazılır; test atlanmaz, gevşetilmez, körlemesine yeniden çalıştırılmaz.
   - Düzeltme ayrı bir commit'tir; mesajında hangi commit'in CI'ını düzelttiği yazar.
-  - Her parça ayrı push edilir. Sonraki parça yerelde hazırlanabilir, ama öncekinin CI'ı yeşil olmadan commit
-    edilmez.
+  - ~~Her parça ayrı push edilir. Sonraki parça yerelde hazırlanabilir, ama öncekinin CI'ı yeşil olmadan commit
+    edilmez.~~ **Değişti (proje sahibi, 20 Aralık 2026; karar verildi).** Kural artık şöyle uygulanır:
+    - Uygulayıcı her commit'ten önce yereldeki tam test takımını çalıştırır (değişmedi).
+    - Her commit'ten sonra push edilir. CI beklenmeden sonraki commit'e geçilebilir.
+    - Herhangi bir CI koşusu kırmızı biterse yeni kod push'u durur; önce o düzeltilir.
+    - Görev "tamamlandı" sayılmak için iki koşul gerekir: son commit'in CI'ı yeşil olmalı ve görevin hiçbir
+      commit'inde çözülmemiş kırmızı koşu kalmamalı. Gözden geçirme ondan sonra başlar.
+    - Şu işlerden önce CI'ın yeşil okunması aynen geçerlidir: altın dosya yenilemesi, main'e birleştirme, etiket
+      ve Release.
   - "CI yeşil" kararı bekleme komutunun çıkış koduna değil, koşu bittikten sonra
     `gh run view <id> --json status,conclusion` ile okunan sonuca dayanır: `completed` ve `success`.
-  - **İstisna (proje sahibi, 19 Aralık 2026; karar verildi):** yalnızca plan, spec ya da karar kaydı değiştiren
+  - **İstisna (proje sahibi, 19 Aralık 2026; karar verildi; 20 Aralık 2026'da gereksizleşti):** 20 Aralık kuralı
+    CI'ı beklemeyi her commit için kaldırdığından bu istisnaya artık gerek yok. Metin kayıt için durur. Yalnızca
+    plan, spec ya da karar kaydı değiştiren
     commit'ler, önceki commit'in CI'ı sürerken de push edilebilir. Koşullar:
     - Push, koşmakta olan bir CI'ı iptal etmez. Denetim (19 Aralık 2026): `.github/workflows/ci.yml` ve
       `dogrulama.yml`'de `concurrency` ayarı yok; GitHub bu durumda önceki koşuyu iptal etmez (`0e19db1`'in koşusu
@@ -1064,10 +1073,13 @@ main'de. Aşağıdaki CLAUDE.md maddesi bu yüzden kapandı. Kılavuz dizgisi ma
   küçük harfe çevirme Türkçe kurallarıyla yapılır (İ→i, I→ı).
 - [ ] **CLAUDE.md'ye paralel çalışma kuralı (proje sahibi, 20 Aralık 2026).** v031 main'e birleşirken Global
   Constraints'teki "Paralel çalışma kuralı" eklenir.
-- [ ] **CLAUDE.md'ye CI bekleme istisnası (proje sahibi, 19 Aralık 2026).** v031 main'e birleşirken eklenir:
-  yalnızca plan, spec ya da karar kaydı değiştiren commit'ler önceki commit'in CI'ı sürerken push edilebilir;
-  push koşan CI'ı iptal etmemeli (iş akışlarında `cancel-in-progress` yok); önceki CI sonucu yine okunur,
-  kırmızıysa iş durur; kod, test, altın dosya ve kılavuz kaynağı için bekleme kuralı aynen geçerli.
+- [ ] **CLAUDE.md'ye CI kuralı (proje sahibi, 20 Aralık 2026; 19 Aralık'taki belge commit'i istisnasının yerini
+  alır, o istisna gereksizleşti).** v031 main'e birleşirken Global Constraints'teki 20 Aralık metni eklenir:
+  - her commit'ten önce yerelde tam takım;
+  - push'tan sonra CI beklenmeden devam;
+  - kırmızı bir koşu yeni kod push'unu durdurur;
+  - görev ancak son commit'in CI'ı yeşilken ve çözülmemiş kırmızı koşu yokken tamamlanır;
+  - altın yenilemesi, main'e birleştirme, etiket ve Release öncesinde CI yeşil okunur.
 
 - CLAUDE.md'ye iki kalıcı kural (proje sahibi, 17 Aralık 2026):
   - main'e birleştirme ya da push, etiket ve Release işlemleri için açık onay. İstek tek mesajda: ne yapılacak,

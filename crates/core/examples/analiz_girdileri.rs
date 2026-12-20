@@ -2,13 +2,16 @@
 //! `cargo run -p equiset-core --example analiz_girdileri`.
 //!
 //! Senaryolar `tests/analiz_senaryolar` içinde kurulur; `dogrulama_analiz` testi aynı kodu
-//! kullanır. Her senaryo için `validation/girdiler/` altına üç dosya yazılır:
-//! - `analiz_<ad>-kisi.csv`: atanan her kişi, persons sırasıyla: `tabaka` (plan dizini, 0'dan),
-//!   `grup` (gözlenen, `T`/`C`), `y` (`{:.17e}`; sonucu yoksa `NA`);
-//! - `analiz_<ad>-atama.csv`: B = 10.000 kabul edilmiş referans ataması, blok 0..100 ve blok içinde
-//!   kabul sırasıyla; satır başına `deney` sütununda kişi başına bir karakter (`1` Deney, `0`
-//!   Kontrol), `-kisi.csv`'deki sırayla;
-//! - `analiz_<ad>-ozet.csv`: `tabaka_sayisi`, `alfa`, `b`.
+//! kullanır. `validation/girdiler/` altına yazılanlar:
+//! - `analiz_<ad>-kisi.csv` (senaryo başına): atanan her kişi, persons sırasıyla: `tabaka` (plan
+//!   dizini, 0'dan), `grup` (gözlenen, `T`/`C`), `y` (`{:.17e}`; sonucu yoksa `NA`);
+//! - `analiz_<atama>-atama.csv` (tasarım başına; düzeltme turu 1, d): B = 10.000 kabul edilmiş
+//!   referans ataması, blok 0..100 ve blok içinde kabul sırasıyla; satır başına `deney` sütununda
+//!   kişi başına bir karakter (`1` Deney, `0` Kontrol), `-kisi.csv`'deki sırayla. Aynı tasarımı
+//!   paylaşan senaryoların atamaları burada yeniden çekilir ve dosyadakiyle bayt bayt aynı olduğu
+//!   denetlenir;
+//! - `analiz_<ad>-ozet.csv` (senaryo başına): `tabaka_sayisi`, `alfa`, `b`, `tur` (`sayi` ya da
+//!   `evet_hayir`), `atama` (atama dosyasının senaryo adı).
 //!
 //! Atamalar çekirdeğin kendi çekicisiyle (`KosulluCekici::blok`, analiz tohumu) çekilir; bu,
 //! `Analiz::blok`'un yaptığının aynısıdır. R betiği yalnızca bu dosyaları okur.
@@ -16,12 +19,13 @@
 #[cfg(not(feature = "test-helpers"))]
 compile_error!("analiz_girdileri yalnızca `test-helpers` özelliğiyle derlenir");
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use equiset_core::analiz::{
-    B, BLOK, BLOK_SAYISI, KosulluCekici, analiz_dosyasi_oku, analiz_tohumu, sonuc_degerleri,
-    tasarim_kur,
+    B, BLOK, BLOK_SAYISI, KosulluCekici, SonucTuru, analiz_dosyasi_oku, analiz_tohumu,
+    sonuc_degerleri, tasarim_kur,
 };
 
 #[path = "../tests/analiz_senaryolar/mod.rs"]
@@ -30,6 +34,8 @@ mod analiz_senaryolar;
 fn main() {
     let dizin = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../validation/girdiler");
     std::fs::create_dir_all(&dizin).unwrap();
+    // Atama dosyası adı → içerik (aynı tasarımı paylaşanlar için karşılaştırma).
+    let mut atamalar: BTreeMap<&'static str, String> = BTreeMap::new();
     for sen in analiz_senaryolar::tumu() {
         let d = analiz_dosyasi_oku(&sen.xlsx).unwrap();
         let t = tasarim_kur(&d).unwrap();
@@ -83,23 +89,45 @@ fn main() {
                 }
             }
         }
-        std::fs::write(dizin.join(format!("analiz_{}-atama.csv", sen.ad)), a).unwrap();
+        match atamalar.get(sen.atama) {
+            Some(onceki) => assert!(
+                *onceki == a,
+                "{}: atamalar {} senaryosununkilerle aynı değil",
+                sen.ad,
+                sen.atama
+            ),
+            None => {
+                assert_eq!(
+                    sen.ad, sen.atama,
+                    "{}: atama dosyasının sahibi önce gelmeli",
+                    sen.ad
+                );
+                std::fs::write(dizin.join(format!("analiz_{}-atama.csv", sen.ad)), &a).unwrap();
+                atamalar.insert(sen.atama, a);
+            }
+        }
 
+        let tur = match sen.istek.tur {
+            SonucTuru::Sayi => "sayi",
+            SonucTuru::EvetHayir => "evet_hayir",
+        };
         let o = format!(
-            "anahtar,deger\ntabaka_sayisi,{}\nalfa,{}\nb,{B}\n",
+            "anahtar,deger\ntabaka_sayisi,{}\nalfa,{}\nb,{B}\ntur,{tur}\natama,{}\n",
             t.atanan.len(),
-            sen.istek.alfa.value()
+            sen.istek.alfa.value(),
+            sen.atama
         );
         std::fs::write(dizin.join(format!("analiz_{}-ozet.csv", sen.ad)), o).unwrap();
         println!(
-            "analiz_{}: atanan = {}, sonucu olan = {}, tabaka = {}, deneme = {deneme}",
+            "analiz_{}: atanan = {}, sonucu olan = {}, tabaka = {}, deneme = {deneme}, atama = {}",
             sen.ad,
             atananlar.len(),
             atananlar
                 .iter()
                 .filter(|&&(p, _)| kisi_y[p as usize].is_some())
                 .count(),
-            t.atanan.len()
+            t.atanan.len(),
+            sen.atama
         );
     }
 }

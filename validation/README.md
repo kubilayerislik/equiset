@@ -59,7 +59,8 @@ betiklerin SHA-256 özetleridir; Rust testi bunları diskle karşılaştırır v
   Rust testi (`dogrulama_denge`): p saf göreli `1e-9` (R < 1e-12 ise Rust < 1e-12), SMD/t/X² için
   `|Δ| ≤ 1e-9·max(|y|, 1e-6)`, df saf göreli `1e-9`, permütasyon p'si için
   `|Δ| ≤ 4·sqrt(p(1−p)/10000) + 1e-4` (Rust B = 10000, R B = 1e6); test türü birebir.
-- **Analiz modu (v0.5.0, Görev 9).** `girdiler/analiz_<ad>-{kisi,atama,ozet}.csv`
+- **Analiz modu (v0.5.0, Görev 9).** `girdiler/analiz_<ad>-{kisi,ozet}.csv` (senaryo başına) ve
+  `girdiler/analiz_<atama>-atama.csv` (tasarım başına; `<atama>` `-ozet.csv`'dedir)
   (`crates/core/examples/analiz_girdileri.rs`; yalnızca `test-helpers` özelliğiyle derlenir, dev
   bağımlılığı bunu açar). Senaryolar `crates/core/tests/analiz_senaryolar/mod.rs` içinde kurulur;
   örnek ve `dogrulama_analiz` testi aynı kodu kullanır:
@@ -67,21 +68,34 @@ betiklerin SHA-256 özetleridir; Rust testi bunları diskle karşılaştırır v
   değişen ayrılma), `bos_tabaka` (aynı tasarım; bir tabakanın Kontrol grubu tamamen ayrılmış, Deney'de
   iki sonuç: gözlenen atamada düşer, referans atamalarının yaklaşık yarısında düşer),
   `kucuk` (ornek-kucuk, 2 Deney + 3 Kontrol sonucu: iki türden her zaman uç atama, bütün gerçek
-  sayılar aralığı, K1/K2/K5 açık). Hepsi sayı sonucu, α = 0,05.
+  sayılar aralığı, K1/K2/K5 açık), `genis_uc` (tabakali-600; iki tabakada birer Deney ve Kontrol
+  sonucu: gözlenen atamada duran bir tabakanın düştüğü ve kalanın gözlenen gibi bölündüğü çekişler;
+  genişletilmiş "her zaman uç" tanımının A'sı eski tanımınkinden büyüktür) ve `evet_hayir`
+  (tabakali-600, 0/1 sonuç: aralık ve g yok, oran farkı). α = 0,05.
+  `kucuk` `tabakasiz`'in, `bos_tabaka`/`genis_uc`/`evet_hayir` `tabakali`'nin atama dosyasını
+  kullanır; örnek, paylaşanların atamalarını yeniden çekip bayt bayt aynı olduğunu denetler.
   - `-kisi.csv`: atanan her kişi, persons sırasıyla: `tabaka` (plan dizini), `grup` (`T`/`C`), `y`
     (`{:.17e}` ya da `NA`).
   - `-atama.csv`: çekirdeğin çektiği B = 10.000 kabul edilmiş referans ataması (`KosulluCekici::blok`,
     blok 0..100, kabul sırasıyla); satır başına kişi başına bir karakter (`1` Deney, `0` Kontrol).
-  - `-ozet.csv`: `tabaka_sayisi`, `alfa`, `b`.
+  - `-ozet.csv`: `tabaka_sayisi`, `alfa`, `b`, `tur` (`sayi`/`evet_hayir`), `atama`.
   - `analiz.R` bunlardan bağımsız olarak hesaplar: τ̂, D_b, c_b, her zaman uç (genişletilmiş tanım),
     p₊, p₋, p, aralık (kökler ile ve sayımla, iki ayrı anahtar), ayrılma p'si, WWC sınıfları, grup
-    özetleri, g, histogram, sayaçlar. Anahtar `<senaryo>|<alan>`; çekirdeğin vermediği değerin anahtarı
-    yoktur, varlık `*_var` alanlarında 0/1'dir. Analiz örneğinde denge (K3) denetlenmez.
+    özetleri, g, histogram, sayaçlar, tabaka sayıları. Anahtar `<senaryo>|<alan>`; çekirdeğin vermediği
+    değerin anahtarı yoktur, varlık `*_var` alanlarında 0/1'dir. Analiz örneğinde denge (K3) denetlenmez.
+    `eski_tanim_a`: eski "her zaman uç" tanımının sayısı (tanımsız ya da sonucu olan herkes gözlenen
+    grubunda); Rust testi bunu CSV'den kendisi sayar.
+  - WWC tablosu spec §3'teki Tablo C.1'den alınmıştır. `wwc|NN|*`: genel ayrılma 22, 23, 44, 45, 57, 58,
+    65, 66 için her sınırın 0,1 puan altı, tam üstü ve 0,1 puan üstü; kişi sayıları
+    (`e_t`, `e_c`, `n_t` = `n_c` = 2000) ve R'ın sınıfları. Rust testi aynı tam sayılardan çekirdeğin
+    `wwc_siniflandir`'ını çağırır; sınıflar birebir.
   - Rust testi (`dogrulama_analiz`) aynı senaryoları uçtan uca `Analiz` ile çalıştırır. Birebir:
     sayımlar, p₊/p₋/p, en küçük p, ayrılma p'leri, bayraklar, WWC sınıfları, varlık alanları, histogram
-    sıklıkları. Göreli `1e-9` (y = 0 ise x = 0): τ̂, aralık sınırları, g, grup ortalaması ve SS'si, MC SE,
-    ayrılma oranı ve farkı, tasarım ağırlıkları. Histogram sınırları: `|Δ| ≤ 1e-9·max(|y|, son − ilk)`.
-    R'da olup çekirdekte karşılığı olmayan anahtar da hatadır.
+    sıklıkları, α, fark türü. Göreli `1e-9` (y = 0 ise x = 0): τ̂, aralık sınırları, g, grup ortalaması
+    ve SS'si, MC SE, ayrılma oranı ve farkı, tasarım ağırlıkları, histogramın gözlenen değeri.
+    Histogram sınırları: `|Δ| ≤ 1e-9·max(|y|, son − ilk)`. R'da olup çekirdekte karşılığı olmayan
+    anahtar da hatadır. `on_cekim`, `atanmayan_degerli`, `sure_sn` ve dosya/sürüm alanları R
+    girdisinden hesaplanamaz; karşılaştırılmaz.
 - `kriter.R`, `matematik.R`: JSON üretir (`[çıktı_dizini]` verilebilir). `kriter.R` 1e-9 senaryolarında
   özdeğer boşluğu koşulunu (`bosluk_tamam`) da yazar.
 - `karsilastir.R`: depodaki JSON'u yeni üretilenle karşılaştırır (özetler birebir); değerler anahtara göre

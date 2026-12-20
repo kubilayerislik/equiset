@@ -2,8 +2,9 @@
 # p, kesin eşit kuyruklu aralık (kökler ve sayımla, ayrı ayrı), ayrılma p'si, grup özetleri, g, WWC
 # sınıfları, histogram ve sayaçlar.
 # Kullanım: Rscript analiz.R [cikti_dizini]   (çıktı dizini verilmezse validation/beklenen/)
-# Girdi: girdiler/analiz_<ad>-{kisi,atama,ozet}.csv (crates/core/examples/analiz_girdileri.rs).
-# Anahtar: <senaryo>|<alan>. Çekirdeğin vermediği (None) değerin anahtarı yoktur; varlığı ayrıca
+# Girdi: girdiler/analiz_<ad>-{kisi,ozet}.csv ve analiz_<atama>-atama.csv (tasarım başına bir atama
+# dosyası; <atama> -ozet.csv'dedir) (crates/core/examples/analiz_girdileri.rs).
+# Anahtar: <senaryo>|<alan>. WWC sınır denetimleri wwc|<sıra>|<alan> altındadır. Çekirdeğin vermediği (None) değerin anahtarı yoktur; varlığı ayrıca
 # *_var alanlarında 0/1 olarak yazılır.
 #
 # Kurallar (spec §5.1–§5.2, Karar 2, Karar 4; plan Görev 9 notları):
@@ -33,15 +34,20 @@ args <- commandArgs(trailingOnly = TRUE)
 cikti <- if (length(args) >= 1) args[1] else file.path(kok, "beklenen")
 dir.create(cikti, showWarnings = FALSE, recursive = TRUE)
 
-senaryolar <- c("tabakasiz", "tabakali", "bos_tabaka", "kucuk")
+senaryolar <- c("tabakasiz", "tabakali", "bos_tabaka", "kucuk", "genis_uc", "evet_hayir")
 girdi <- file.path(kok, "girdiler")
 KUCUK_GRUP <- 3
 KUCUK_ORNEK <- 10
 SINIF <- 40
 AYRILMA_EPS <- 1e-9
 
-# WWC Tablo C.1 (Handbook 5.0, Aralık 2022, s. 150–151): genel ayrılma 0..65 için temkinli ve iyimser
-# sınırlar (yüzde puanı); temkinli NA: sınır yok.
+# WWC Tablo C.1: genel ayrılma 0..65 için temkinli ve iyimser sınırlar (yüzde puanı); temkinli NA:
+# sınır yok ("N/A"). Kaynak: tasarım belgesi docs/superpowers/specs/2026-12-18-v050-analiz-modu-design.md
+# (main), §3 "WWC ayrılma sınırları", Tablo C.1 — What Works Clearinghouse, Procedures and Standards
+# Handbook 5.0 (Aralık 2022 gözden geçirmesi), Appendix C, Table C.1, s. 150–151; PDF SHA-256
+# e603da1684993273e8cc3a4f7ebd76060261ef61107b8db9776c99efcfaf07ea. Değerler spec'teki tablodan
+# alınmıştır (çekirdekteki wwc.rs'den değil); 66 satırın spec ile aynı olduğu gözden geçirmede
+# mekanik olarak denetlendi (Görev 9 gözden geçirmesi, `identical` TRUE).
 WWC_TEMKINLI <- c(5.7, 5.8, 5.9, 5.9, 6.0, 6.1, 6.2, 6.3, 6.3, 6.3, 6.3, 6.2, 6.2, 6.1, 6.0, 5.9,
                   5.9, 5.8, 5.7, 5.5, 5.4, 5.3, 5.2, 5.1, 4.9, 4.8, 4.7, 4.5, 4.4, 4.3, 4.1, 4.0,
                   3.8, 3.6, 3.5, 3.3, 3.2, 3.1, 2.9, 2.8, 2.6, 2.5, 2.3, 2.1, 2.0, 1.8, 1.6, 1.5,
@@ -99,6 +105,7 @@ istatistik <- function(D, v, var, tab, m_s, W) {
 
 degerler <- list()
 ad <- ""
+atama_dosyalari <- character(0)
 ekle <- function(anahtar, deger) {
   stopifnot(length(deger) == 1, is.finite(deger))
   degerler[[paste0(ad, "|", anahtar)]] <<- as.numeric(deger)
@@ -107,10 +114,14 @@ ekle <- function(anahtar, deger) {
 for (ad in senaryolar) {
   kisi <- read.csv(file.path(girdi, paste0("analiz_", ad, "-kisi.csv")),
                    colClasses = c("integer", "character", "numeric"))
-  satirlar <- readLines(file.path(girdi, paste0("analiz_", ad, "-atama.csv")))[-1]
   oz <- read.csv(file.path(girdi, paste0("analiz_", ad, "-ozet.csv")), stringsAsFactors = FALSE)
   S <- as.integer(oz$deger[oz$anahtar == "tabaka_sayisi"])
   alfa <- as.numeric(oz$deger[oz$anahtar == "alfa"])
+  tur <- oz$deger[oz$anahtar == "tur"]
+  stopifnot(tur %in% c("sayi", "evet_hayir"))
+  sayi_sonucu <- tur == "sayi"
+  atama_adi <- oz$deger[oz$anahtar == "atama"]
+  satirlar <- readLines(file.path(girdi, paste0("analiz_", atama_adi, "-atama.csv")))[-1]
   B <- length(satirlar)
   stopifnot(B == as.integer(oz$deger[oz$anahtar == "b"]))
   N <- nrow(kisi)
@@ -121,6 +132,9 @@ for (ad in senaryolar) {
   W <- kisi$grup == "T"
   y <- kisi$y
   var <- !is.na(y)
+  if (!sayi_sonucu) stopifnot(all(y[var] %in% c(0, 1)))
+  ekle("alfa", alfa)
+  ekle("fark_turu", if (sayi_sonucu) 1 else 2)
   m_s <- vapply(seq_len(S), function(s) sum(tab == s - 1), numeric(1))
   # Her referans ataması tabakada gözlenen grup sayılarını korur.
   for (s in seq_len(S)) stopifnot(all(rowSums(D[, tab == s - 1, drop = FALSE]) == sum(W & tab == s - 1)))
@@ -145,6 +159,12 @@ for (ad in senaryolar) {
   stopifnot(all(c_b[!uc] < 1), all(c_b[!is.na(c_b) & uc] == 1))
   ekle("her_zaman_uc_tanimsiz", tanimsiz)
   ekle("her_zaman_uc_ayni_bolunme", ayni)
+  # Eski tanım (düzeltme turu 1, a): tanımsız ya da sonucu olan herkes, bütün tabakalarda, gözlenen
+  # grubunda. Çekirdek bunu vermez; Rust testi aynı sayıyı CSV'den kendisi sayar ve yeni A ile
+  # karşılaştırır.
+  ayni_eski <- rep(TRUE, B)
+  for (p in which(var)) ayni_eski <- ayni_eski & (D[, p] == W[p])
+  ekle("eski_tanim_a", sum(is.na(d_b) | ayni_eski))
   ekle("en_kucuk_p", min(1, 2 * ((1 + A) / (B + 1))))
   ekle("dusen_cekilis", sum(st_y$dusen))
   ekle("farkli_atama", length(unique(satirlar)))
@@ -163,6 +183,11 @@ for (ad in senaryolar) {
     ekle(sprintf("tabaka_%d_m_s", s - 1), m_s[s])
     ekle(sprintf("tabaka_%d_w_s", s - 1), m_s[s] / sum(m_s))
     ekle(sprintf("tabaka_%d_dustu", s - 1), as.numeric(!tau_var || !g0$tut[1, s]))
+    ts <- tab == s - 1
+    ekle(sprintf("tabaka_%d_atanan_deney", s - 1), sum(ts & W))
+    ekle(sprintf("tabaka_%d_atanan_kontrol", s - 1), sum(ts & !W))
+    ekle(sprintf("tabaka_%d_sonuclu_deney", s - 1), sum(ts & W & var))
+    ekle(sprintf("tabaka_%d_sonuclu_kontrol", s - 1), sum(ts & !W & var))
   }
 
   # Ayrılma (ağırlıksız, bütün tabakalar).
@@ -202,12 +227,15 @@ for (ad in senaryolar) {
     ekle("mc_se", se)
     ekle("duyarli", as.numeric(abs(p - alfa) < 2 * se))
 
-    # Aralık. (1) Kökler: alt = sıralı r⁺'ların k. en küçüğü, üst = sıralı r⁻'ların k. en büyüğü.
+    # Aralık (yalnızca sayı sonucunda; evet/hayır sonuçta verilmez, spec §4.1 madde 5).
+    # (1) Kökler: alt = sıralı r⁺'ların k. en küçüğü, üst = sıralı r⁻'ların k. en büyüğü.
     a <- d_b[tanimli] - tau_hat
     cc <- c_b[tanimli]
     r_arti <- (-a - eps) / (1 - cc)
     r_eksi <- (-a + eps) / (1 - cc)
-    if (min(1, 2 * ((1 + A) / (B + 1))) > alfa) {
+    if (!sayi_sonucu) {
+      # anahtar yok
+    } else if (min(1, 2 * ((1 + A) / (B + 1))) > alfa) {
       ekle("aralik_tur", 2)
     } else {
       ekle("aralik_tur", 1)
@@ -249,8 +277,10 @@ for (ad in senaryolar) {
       ekle("deney_ss", ss_d); ekle("kontrol_ss", ss_k)
       df <- n_d + n_k - 2
       sd_p <- sqrt(((n_d - 1) * ss_d^2 + (n_k - 1) * ss_k^2) / df)
-      ekle("g_var", as.numeric(sd_p > 0))
-      if (sd_p > 0) ekle("g", (1 - 3 / (4 * df - 1)) * tau_hat / sd_p)
+      # g yalnızca sayı sonucunda ve SD_p > 0 iken.
+      g_var <- sayi_sonucu && sd_p > 0
+      ekle("g_var", as.numeric(g_var))
+      if (g_var) ekle("g", (1 - 3 / (4 * df - 1)) * tau_hat / sd_p)
     }
 
     # Histogram (K2): 41 sınır, D_b'lerin ve τ̂'nın en küçüğünden en büyüğüne; sınıf k
@@ -267,17 +297,62 @@ for (ad in senaryolar) {
       for (j in seq_along(sinir)) ekle(sprintf("histogram_sinir_%02d", j - 1), sinir[j])
       for (j in seq_along(siklik)) ekle(sprintf("histogram_siklik_%02d", j - 1), siklik[j])
       ekle("histogram_tanimsiz", tanimsiz)
+      ekle("histogram_gozlenen", tau_hat)
     }
   }
+  atama_dosyalari <- union(atama_dosyalari, atama_adi)
   cat(sprintf("%-12s B = %d, A = %d (tanımsız %d), p = %s, %d anahtar\n", ad, B, A, tanimsiz,
               if (tau_var) format(degerler[[paste0(ad, "|p")]]) else "-",
               sum(startsWith(names(degerler), paste0(ad, "|")))))
 }
 
+# WWC sınır satırları (düzeltme turu 1, c): genel ayrılma 22, 23, 44, 45, 57, 58, 65, 66. Her sınırın
+# (temkinli ve iyimser) bir puan altı, tam üstü ve bir puan üstü (0,1 puan adımla; negatif fark
+# atlanır). Kişi sayıları n_T = n_C = 2000 tam sayılarıdır; yüzdeler çekirdekteki gibi tam sayı pay ve
+# paydadan tek bölmeyle hesaplanır: genel = 100(e_T + e_C)/(n_T + n_C) = (e_T + e_C)/40,
+# |fark| = 100|e_T n_C − e_C n_T|/(n_T n_C) = |e_T − e_C|/20. Rust testi aynı sayılarla çekirdeğin
+# wwc_siniflandir'ını çağırır. R burada ayrıca beklenen sınıfı tablodan bağımsız olarak denetler:
+# sınırda ya da altında düşük, üstünde yüksek; sınırı olmayanda yüksek.
+ad <- "wwc"
+n_wwc <- 2000
+sira <- 0
+for (genel in c(22, 23, 44, 45, 57, 58, 65, 66)) {
+  satir <- genel + 1
+  sinirlar <- if (genel <= 65) {
+    list(temkinli = WWC_TEMKINLI[satir], iyimser = WWC_IYIMSER[satir])
+  } else {
+    list(temkinli = NA, iyimser = NA)
+  }
+  noktalar <- c()
+  for (s in sinirlar) if (!is.na(s)) noktalar <- c(noktalar, s - 0.1, s, s + 0.1)
+  if (length(noktalar) == 0 || anyNA(unlist(sinirlar))) noktalar <- c(noktalar, 0, 0.3, 1.9, 5)
+  noktalar <- sort(unique(round(noktalar[noktalar >= 0], 1)))
+  for (f in noktalar) {
+    toplam <- genel * 40          # e_T + e_C
+    fark <- round(f * 20)         # e_T − e_C
+    stopifnot((toplam + fark) %% 2 == 0)
+    e_t <- (toplam + fark) / 2; e_c <- (toplam - fark) / 2
+    stopifnot(e_t <= n_wwc, e_c >= 0)
+    g_yuzde <- 100 * (e_t + e_c) / (n_wwc + n_wwc)
+    f_yuzde <- 100 * abs(e_t * n_wwc - e_c * n_wwc) / (n_wwc * n_wwc)
+    stopifnot(g_yuzde == genel, f_yuzde == f)
+    sinif <- wwc(g_yuzde, f_yuzde)
+    beklenen <- vapply(sinirlar, function(s) if (!is.na(s) && f <= s) 0 else 1, numeric(1))
+    stopifnot(all(sinif == beklenen))
+    k <- sprintf("%02d", sira)
+    ekle(paste0(k, "|e_t"), e_t); ekle(paste0(k, "|e_c"), e_c)
+    ekle(paste0(k, "|n_t"), n_wwc); ekle(paste0(k, "|n_c"), n_wwc)
+    ekle(paste0(k, "|temkinli"), sinif[1]); ekle(paste0(k, "|iyimser"), sinif[2])
+    sira <- sira + 1
+  }
+}
+cat(sprintf("wwc          %d sınır noktası\n", sira))
+
 yollar <- c(
   "ortak.R", "analiz.R",
   unlist(lapply(senaryolar, function(a) {
-    file.path("girdiler", paste0("analiz_", a, c("-kisi.csv", "-atama.csv", "-ozet.csv")))
-  }))
+    file.path("girdiler", paste0("analiz_", a, c("-kisi.csv", "-ozet.csv")))
+  })),
+  file.path("girdiler", paste0("analiz_", atama_dosyalari, "-atama.csv"))
 )
 json_yaz(file.path(cikti, "analiz.json"), ozetle(kok, yollar), degerler)

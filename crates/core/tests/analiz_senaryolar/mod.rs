@@ -2,14 +2,21 @@
 //! `dogrulama_analiz` testi aynı kodu kullanır. Tümü sentetiktir; atama ve sonuç değerleri sabit
 //! tohumlardan gelir.
 //!
-//! Senaryolar (girdi dosyaları `validation/girdiler/analiz_<ad>-*.csv`):
+//! Senaryolar (girdi dosyaları `validation/girdiler/analiz_<ad>-{kisi,ozet}.csv`; referans
+//! atamaları tasarım başına bir dosyadadır, `analiz_<atama>-atama.csv`):
 //! - `tabakasiz`: `ornek-kucuk` (10/10, tabakasız), ayrılma yok, τ = 1,5 eklenmiş sayı sonucu;
 //! - `tabakali`: `tabakali-600` (30/30), tabakaya ve gruba göre değişen ayrılma, τ = 1;
 //! - `bos_tabaka`: aynı tasarım; ilk tabakanın Kontrol grubu tamamen ayrılmış (gözlenen
 //!   atamada tabaka düşer), öbür tabakalarda hafif ayrılma, τ = 1;
 //! - `kucuk`: `ornek-kucuk`, yalnızca 2 Deney ve 3 Kontrol kişisinin sonucu var. Her zaman uç
 //!   atamaların iki türü de (tanımsız ve gözlenen gibi bölünme) yüzlerce kez oluşur; aralık bütün
-//!   gerçek sayılardır; K1, K2 ve K5 açıktır.
+//!   gerçek sayılardır; K1, K2 ve K5 açıktır;
+//! - `genis_uc` (düzeltme turu 1, a): `tabakali-600` tasarımı; ilk görülen iki tabakada birer Deney
+//!   ve birer Kontrol kişisinin sonucu var, öbürlerinde yok. Gözlenen atamada iki tabaka da durur;
+//!   referans atamalarında biri düşüp öbürü gözlenen gibi bölünebilir. Genişletilmiş "her zaman uç"
+//!   tanımı burada eski tanımdan (gözlenenle aynı bölünme ya da tanımsız) ayrılır;
+//! - `evet_hayir` (düzeltme turu 1, b): `tabakali-600` tasarımı, 0/1 sonuç, tabakaya göre değişen
+//!   oran, %8 ayrılma.
 #![allow(dead_code)]
 
 #[path = "../senaryolar/mod.rs"]
@@ -33,6 +40,9 @@ pub const SUTUN: &str = "Son test";
 /// Bir analiz senaryosu: sonuç sütunu eklenmiş sonuç dosyası ve istek.
 pub struct AnalizSen {
     pub ad: &'static str,
+    /// Referans atamalarının dosyasını yazan senaryo (`analiz_<atama>-atama.csv`). Aynı tasarımı
+    /// paylaşan senaryoların atamaları aynıdır (çekim yalnızca tasarıma ve tohuma bağlıdır).
+    pub atama: &'static str,
     pub xlsx: Vec<u8>,
     pub istek: AnalizIstegi,
 }
@@ -277,28 +287,100 @@ fn kucuk() -> Vec<u8> {
     })
 }
 
+/// Genişletilmiş "her zaman uç" (düzeltme turu 1, a): ilk görülen iki tabakada yalnızca ilk Deney
+/// ve ilk Kontrol kişisinin sonucu var (kişi başına farklı, tam sayı olmayan değerler); öbür
+/// tabakalarda kimsenin sonucu yok (her atamada düşerler).
+fn genis_uc() -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(9_005);
+    let mut secilen: Vec<(String, bool, bool)> = Vec::new();
+    sonuc_ekle(&tabakali_60(), |_, g, tabaka| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        if g == G::Atanmadi {
+            return None;
+        }
+        let i = match secilen.iter().position(|(t, _, _)| t == tabaka) {
+            Some(i) => i,
+            None if secilen.len() < 2 => {
+                secilen.push((tabaka.to_string(), false, false));
+                secilen.len() - 1
+            }
+            None => return None,
+        };
+        let (_, d, k) = &mut secilen[i];
+        let alan = if g == G::Deney { d } else { k };
+        if *alan {
+            return None;
+        }
+        *alan = true;
+        Some(e + if g == G::Deney { 1.0 } else { 0.0 })
+    })
+}
+
+/// Evet/hayır (düzeltme turu 1, b): k. tabakada (ilk görülme sırasıyla, 0'dan) Kontrol için
+/// P(1) = 0,3 + 0,1·k, Deney için 0,25 fazlası; her kişinin sonucu 0,08 olasılıkla boş.
+fn evet_hayir() -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(9_006);
+    let mut tabakalar: Vec<String> = Vec::new();
+    sonuc_ekle(&tabakali_60(), |_, g, tabaka| {
+        let u = senaryolar::tekduze(&mut r);
+        let v = senaryolar::tekduze(&mut r);
+        if g == G::Atanmadi {
+            return None;
+        }
+        let k = match tabakalar.iter().position(|t| t == tabaka) {
+            Some(k) => k,
+            None => {
+                tabakalar.push(tabaka.to_string());
+                tabakalar.len() - 1
+            }
+        } as f64;
+        let olasilik = 0.3 + 0.1 * k + if g == G::Deney { 0.25 } else { 0.0 };
+        (v >= 0.08).then_some(f64::from(u8::from(u < olasilik)))
+    })
+}
+
 /// Bütün senaryolar, sabit sırayla.
 pub fn tumu() -> Vec<AnalizSen> {
+    let evet_hayir_istegi = AnalizIstegi {
+        tur: SonucTuru::EvetHayir,
+        ..istek()
+    };
     vec![
         AnalizSen {
             ad: "tabakasiz",
+            atama: "tabakasiz",
             xlsx: tabakasiz(),
             istek: istek(),
         },
         AnalizSen {
             ad: "tabakali",
+            atama: "tabakali",
             xlsx: tabakali(),
             istek: istek(),
         },
         AnalizSen {
             ad: "bos_tabaka",
+            atama: "tabakali",
             xlsx: bos_tabaka(),
             istek: istek(),
         },
         AnalizSen {
             ad: "kucuk",
+            atama: "tabakasiz",
             xlsx: kucuk(),
             istek: istek(),
+        },
+        AnalizSen {
+            ad: "genis_uc",
+            atama: "tabakali",
+            xlsx: genis_uc(),
+            istek: istek(),
+        },
+        AnalizSen {
+            ad: "evet_hayir",
+            atama: "tabakali",
+            xlsx: evet_hayir(),
+            istek: evet_hayir_istegi,
         },
     ]
 }

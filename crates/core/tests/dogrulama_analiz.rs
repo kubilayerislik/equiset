@@ -19,8 +19,8 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-use equiset_core::analiz::wwc::Sinif;
-use equiset_core::analiz::{AnalizSonucu, Aralik};
+use equiset_core::analiz::wwc::{Sinif, wwc_siniflandir};
+use equiset_core::analiz::{AnalizSonucu, Aralik, FarkTuru};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -134,6 +134,14 @@ fn sinif(s: Sinif) -> u8 {
 
 fn denetle(c: &Denetci, s: &AnalizSonucu) {
     c.tam("b", s.b);
+    c.tam("alfa", s.alfa);
+    c.tam(
+        "fark_turu",
+        match s.fark_turu {
+            FarkTuru::OrtalamaFarki => 1,
+            FarkTuru::OranFarki => 2,
+        },
+    );
     let sy = s.sayimlar;
     c.tam("atanan_deney", sy.atanan.deney);
     c.tam("atanan_kontrol", sy.atanan.kontrol);
@@ -151,6 +159,10 @@ fn denetle(c: &Denetci, s: &AnalizSonucu) {
         c.tam(&format!("tabaka_{i}_m_s"), t.m_s);
         c.goreli(&format!("tabaka_{i}_w_s"), Some(t.w_s));
         c.bayrak(&format!("tabaka_{i}_dustu"), t.dustu);
+        c.tam(&format!("tabaka_{i}_atanan_deney"), t.atanan.deney);
+        c.tam(&format!("tabaka_{i}_atanan_kontrol"), t.atanan.kontrol);
+        c.tam(&format!("tabaka_{i}_sonuclu_deney"), t.sonuclu.deney);
+        c.tam(&format!("tabaka_{i}_sonuclu_kontrol"), t.sonuclu.kontrol);
     }
 
     let a = s.ayrilma;
@@ -180,7 +192,8 @@ fn denetle(c: &Denetci, s: &AnalizSonucu) {
             }
         }
         Some(Aralik::TumGercek) => c.tam("aralik_tur", 2),
-        None => panic!("{}: sayı sonucunda aralık yok", c.onek),
+        // Evet/hayır sonuçta aralık verilmez; R de anahtar yazmaz (yazarsa varlık farkıdır).
+        None => c.kontrol("aralik_tur", None, Tur::Tam),
     }
     c.bayrak("gruplar_var", e.gruplar.is_some());
     if let Some(g) = &e.gruplar {
@@ -207,7 +220,43 @@ fn denetle(c: &Denetci, s: &AnalizSonucu) {
             c.tam(&format!("histogram_siklik_{j:02}"), n);
         }
         c.tam("histogram_tanimsiz", h.tanimsiz);
+        c.goreli("histogram_gozlenen", Some(h.gozlenen));
     }
+}
+
+/// Senaryonun girdi CSV'lerinden eski tanımın "gözlenenle aynı bölünme" sayısı: sonucu olan
+/// herkesin (bütün tabakalarda) gözlenen grubunda olduğu referans atamaları. R'dan bağımsız olarak
+/// burada sayılır.
+fn eski_tanim_ayni_bolunme(ad: &str) -> u32 {
+    let g = kok().join("girdiler");
+    let oku = |ad: String| {
+        std::fs::read_to_string(g.join(&ad)).unwrap_or_else(|e| panic!("{ad}: {e}; {ESKI}"))
+    };
+    let ozet = oku(format!("analiz_{ad}-ozet.csv"));
+    let atama = ozet
+        .lines()
+        .find_map(|l| l.strip_prefix("atama,"))
+        .expect("ozet.csv'de atama yok")
+        .to_owned();
+    // (gözlenen Deney mi) sonucu olan kişiler için, -kisi.csv sırasıyla konumlarıyla.
+    let sonuclu: Vec<(usize, bool)> = oku(format!("analiz_{ad}-kisi.csv"))
+        .lines()
+        .skip(1)
+        .enumerate()
+        .filter_map(|(i, l)| {
+            let alan: Vec<&str> = l.split(',').collect();
+            (alan[2] != "NA").then_some((i, alan[1] == "T"))
+        })
+        .collect();
+    let satirlar = oku(format!("analiz_{atama}-atama.csv"));
+    let mut n = 0u32;
+    for l in satirlar.lines().skip(1) {
+        let b = l.as_bytes();
+        if sonuclu.iter().all(|&(i, t)| (b[i] == b'1') == t) {
+            n += 1;
+        }
+    }
+    n
 }
 
 fn senaryo_denetle(ad: &str) {
@@ -224,6 +273,20 @@ fn senaryo_denetle(ad: &str) {
         en_buyuk: RefCell::new(0.0),
     };
     denetle(&c, &s);
+    // Eski tanımın A'sı (düzeltme turu 1, a): tanımsız + gözlenenle aynı bölünme. Gözlenen istatistik
+    // tanımlı olduğundan aynı bölünme her zaman tanımlıdır. Yeni A (çekirdek) ondan küçük olamaz.
+    assert!(s.etki.is_some(), "{ad}: τ̂ tanımsız");
+    let eski_a = s.her_zaman_uc.tanimsiz + eski_tanim_ayni_bolunme(ad);
+    let yeni_a = s.her_zaman_uc.tanimsiz + s.her_zaman_uc.ayni_bolunme;
+    assert!(eski_a <= yeni_a, "{ad}: eski A {eski_a} > yeni A {yeni_a}");
+    c.tam("eski_tanim_a", eski_a);
+    eprintln!("{ad}: eski tanım A = {eski_a}, yeni (çekirdek) A = {yeni_a}");
+    if ad == "genis_uc" {
+        assert!(
+            eski_a < yeni_a,
+            "genis_uc: genişletilmiş tanım eskisinden ayrılmıyor (A = {yeni_a})"
+        );
+    }
     let tum: BTreeSet<String> =
         c.d.keys()
             .filter(|a| a.starts_with(&format!("{ad}|")))
@@ -285,4 +348,53 @@ fn analiz_bos_tabaka() {
 #[test]
 fn analiz_kucuk() {
     senaryo_denetle("kucuk");
+}
+
+#[test]
+fn analiz_genis_uc() {
+    senaryo_denetle("genis_uc");
+}
+
+#[test]
+fn analiz_evet_hayir() {
+    senaryo_denetle("evet_hayir");
+}
+
+/// WWC sınır satırları (düzeltme turu 1, c): R'ın `wwc|NN|*` noktaları, aynı tam sayılardan aynı
+/// biçimde (tek bölme) hesaplanan yüzdelerle çekirdeğin `wwc_siniflandir`'ına verilir; iki sınıf
+/// birebir aynı olmalıdır.
+#[test]
+fn analiz_wwc_sinirlari() {
+    let d = degerler();
+    let al = |k: &str| *d.get(k).unwrap_or_else(|| panic!("{k} yok; {ESKI}"));
+    let mut genel_satirlari = BTreeSet::new();
+    let mut hatalar = Vec::new();
+    let mut i = 0;
+    while d.contains_key(&format!("wwc|{i:02}|e_t")) {
+        let k = |alan: &str| format!("wwc|{i:02}|{alan}");
+        let (e_t, e_c, n_t, n_c) = (
+            al(&k("e_t")) as u64,
+            al(&k("e_c")) as u64,
+            al(&k("n_t")) as u64,
+            al(&k("n_c")) as u64,
+        );
+        let genel = (100 * (e_t + e_c)) as f64 / (n_t + n_c) as f64;
+        let fark = (100 * (e_t * n_c).abs_diff(e_c * n_t)) as f64 / (n_t * n_c) as f64;
+        let (t, iy) = wwc_siniflandir(genel, fark).unwrap();
+        let beklenen = (al(&k("temkinli")), al(&k("iyimser")));
+        if (f64::from(sinif(t)), f64::from(sinif(iy))) != beklenen {
+            hatalar.push(format!(
+                "genel {genel}, fark {fark}: çekirdek ({t:?}, {iy:?}), R {beklenen:?}"
+            ));
+        }
+        genel_satirlari.insert(genel as u32);
+        i += 1;
+    }
+    assert_eq!(
+        genel_satirlari.into_iter().collect::<Vec<_>>(),
+        vec![22, 23, 44, 45, 57, 58, 65, 66]
+    );
+    assert!(i >= 40, "yalnızca {i} sınır noktası");
+    eprintln!("wwc: {i} sınır noktası");
+    assert!(hatalar.is_empty(), "{}", hatalar.join("\n"));
 }

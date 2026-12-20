@@ -4,8 +4,14 @@ v0.2.0 ve v0.3.0 yayımlanırken izlenen sıra. Her yeni sürümde maddeler sır
 
 ## Yayımlamadan önce
 
-- [ ] Sürüm dalının PR'ında CI yeşil (`ci.yml`: `pnpm ci:yerel`, üç tarayıcıda e2e).
-- [ ] Yapıtla elle denetim: PR'ın son push koşusunun CI yapıtı (`equiset-yapit`) indirilir; `equiset-v<sürüm>.html` ve `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt` dosyalarının SHA-256'ları ve koşunun bağlantısı kayda yazılır. Elle denetim bu HTML dosyasının kendisiyle Safari, Chrome ve Edge'de yapılır (v0.3.0 için `docs/faz2-kapi.md`, "v0.3.0 yayın öncesi elle denetim").
+- [ ] Sürüm dalının PR'ında CI yeşil. `ci.yml`'de derleme işi (`ci`), tarayıcı başına üç `e2e` işi, `e2e-sayisi`,
+  `istatistik` ve `wasm-esitlik` vardır; hepsi yeşil olmalıdır.
+  - Yalnızca `docs/superpowers/**` değiştiren commit'lerde CI koşmaz. "Son koşu", CI'ın koştuğu son commit'in
+    koşusudur.
+  - Sınır: dalın açık bir PR'ı varken yalnızca belge değiştiren bir push yine `pull_request` koşusunu başlatır,
+    çünkü PR'ın farkında kod da vardır.
+- [ ] Yapıtla elle denetim: CI'ın koştuğu son commit'in koşusundan CI yapıtı (`equiset-yapit`) indirilir. Yapıt
+  `e2e-sayisi` işinde, üç tarayıcının e2e'si ve sayı koruması geçtikten sonra yüklenir. `equiset-v<sürüm>.html` ve `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt` dosyalarının SHA-256'ları ve koşunun bağlantısı kayda yazılır. Elle denetim bu HTML dosyasının kendisiyle Safari, Chrome ve Edge'de yapılır (v0.3.0 için `docs/faz2-kapi.md`, "v0.3.0 yayın öncesi elle denetim").
 
 ### Derleme üçüncü taraf bildiriminde durursa
 

@@ -1127,6 +1127,21 @@ ayrık dosyalar.
     `istatistik` ve `wasm-esitlik` işlerini içerir.
   - Kılavuz kaynağı (`docs/kullanim-kilavuzu*`), `web/kilavuz/` ve `docs/kilavuz.md` CI'dan geçmeye devam eder.
 - **C. `pull_request` tetikleyicisi kalır.**
+- **Yapıldı (20 Aralık 2026):** `ci-hizlandirma` dalında `3b9af82`, gözden geçirme onaylı. Kararlar (proje sahibi,
+  20 Aralık 2026; karar verildi):
+  - **`paths-ignore` pull_request'te de kalır.** Brief'teki sapma kabul edildi; sapma denetleyicinin brief'inden
+    gelmişti.
+  - **Sınır:** Bir dalın açık PR'ı varken (ör. yayımdan önce v031 → main), yalnızca belge değiştiren bir push
+    `pull_request` CI'ını yine başlatır, çünkü PR'ın farkında kod da vardır. Bu not `docs/surum-yayimlama.md`'ye de
+    eklenir.
+  - [ ] `docs/surum-yayimlama.md:8`'deki "PR'ın son push koşusu" ifadesi yeni CI düzenine göre düzeltilir ("CI'ın
+    koştuğu son commit'in koşusu"). v0.3.1 yayımından önce yapılır. Yapıldığı, "Sürüm öncesi elle denetim"deki
+    maddeyle denetlenir.
+  - README'nin CI bölümü (82. ve 84. satırlar) belge PR'ına kalır.
+  - **Birleştirme sırası (onaylı):**
+    1. Görev 24c bitince `ci-hizlandirma` v031'e birleştirilir.
+    2. Birleşmiş v031'in ilk koşusunda e2e sayısı doğrulanır: tarayıcı başına 108, üç tarayıcı.
+    3. Ardından v050 eşitlenir.
 - [ ] **Doğrulama:**
   - Aynı commit'te yeni düzenin derlediği HTML'in SHA'sı, bugünkü CI'ın verdiği SHA ile aynıdır.
   - Yeni düzenin ilk koşusunun iş ve adım süreleri raporlanır.
@@ -1144,6 +1159,10 @@ ayrık dosyalar.
 
 - [ ] Windows: indirilmemiş bir sonuç varken Dosya adımındaki sayfa listesini açıp Enter ile başka bir sayfa seç;
   "yeni dosyaya geçilsin mi?" sorusu açık kalmalı. (Otomatik test sistem listesine ulaşamıyor.)
+- [ ] `docs/surum-yayimlama.md` yeni CI düzenine göre güncel (proje sahibi, 20 Aralık 2026; Görev 26):
+  - 8. satırdaki koşu ifadesi düzeltildi;
+  - açık PR varken belge push'unun CI'ı başlatacağı not edildi;
+  - yapıt adımları `equiset-yapit`'e göre doğru.
 
 ## Sonraki belge PR'ına kalanlar
 

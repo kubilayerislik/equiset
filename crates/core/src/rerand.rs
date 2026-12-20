@@ -155,9 +155,72 @@ pub struct Allocator {
     cekim: u64,
     en_iyi_m: f64,
     atama: Option<Allocation>,
+    tampon: MTamponu,
+}
+
+/// [`m_hesapla`]'nın çekimler arasında yeniden kullanılan ara toplamları (her biri k uzunlukta).
+#[derive(Debug, Clone)]
+pub(crate) struct MTamponu {
     d: Vec<f64>,
     st: Vec<f64>,
     sc: Vec<f64>,
+}
+
+impl MTamponu {
+    pub(crate) fn new(k: usize) -> MTamponu {
+        MTamponu {
+            d: vec![0.0; k],
+            st: vec![0.0; k],
+            sc: vec![0.0; k],
+        }
+    }
+}
+
+/// Karıştırılmış tabaka dizilerinden M = ‖W d‖². Her tabakada dizinin ilk n_t konumu Deney,
+/// sonraki n_c konumu Kontrol'dür. d toplamları tabaka sırasıyla ve konum sırasıyla yapılır;
+/// r = 0 ise 0 döner. `cekim_yap` ve analiz (Görev 2–3) aynı işlevi, aynı toplama sırasıyla
+/// kullanır.
+pub(crate) fn m_hesapla(
+    kriter: &Kriter,
+    plan: &StrataPlan,
+    diziler: &[Vec<u32>],
+    tampon: &mut MTamponu,
+) -> f64 {
+    let (w, r) = kriter.beyazlatma();
+    if r == 0 {
+        return 0.0;
+    }
+    let k = tampon.d.len();
+    let w_s = kriter.w_s();
+    let veri = kriter.veri();
+    let MTamponu { d, st, sc } = tampon;
+    d.iter_mut().for_each(|x| *x = 0.0);
+    for (s, dizi) in diziler.iter().enumerate() {
+        let t = &plan.tabakalar[s];
+        let (nt, nc) = (t.n_t as usize, t.n_c as usize);
+        st.iter_mut().for_each(|x| *x = 0.0);
+        sc.iter_mut().for_each(|x| *x = 0.0);
+        for (konum, &p) in dizi.iter().take(nt + nc).enumerate() {
+            let p = p as usize;
+            let hedef = if konum < nt { &mut *st } else { &mut *sc };
+            for j in 0..k {
+                hedef[j] += veri[p * k + j];
+            }
+        }
+        let (nt_f, nc_f) = (f64::from(t.n_t), f64::from(t.n_c));
+        for j in 0..k {
+            d[j] += w_s[s] * (st[j] / nt_f - sc[j] / nc_f);
+        }
+    }
+    let mut toplam = 0.0;
+    for i in 0..r {
+        let mut z = 0.0;
+        for j in 0..k {
+            z += w[i * k + j] * d[j];
+        }
+        toplam += z * z;
+    }
+    toplam
 }
 
 impl Allocator {
@@ -167,8 +230,19 @@ impl Allocator {
     pub fn new(bytes: &[u8], config: AllocationConfig) -> Result<Allocator, CoreError> {
         config.dogrula()?;
         let sayfa = parse_sheet(bytes, &config.sheet, config.header_row)?;
+        Allocator::sayfadan(sayfa, config, girdi_ozeti(bytes))
+    }
+
+    /// Ayrıştırılmış sayfadan kurar: kodlar, tabakaları ve ölçütü kurar. `girdi_sha256`: girdi
+    /// dosyası baytlarının SHA-256'sı (sonuca aynen geçer). `new` parse'tan sonra bunu çağırır;
+    /// analiz, sonuç dosyasının Atama sayfasından okunan sayfayla çağırır.
+    pub fn sayfadan(
+        sayfa: ParsedSheet,
+        config: AllocationConfig,
+        girdi_sha256: String,
+    ) -> Result<Allocator, CoreError> {
+        config.dogrula()?;
         let (mut kodlama, mut uyarilar) = encode(&sayfa, &config)?;
-        let girdi_sha256 = girdi_ozeti(bytes);
         let veri_ozetleri = veri_ozetleri(&sayfa, &config)?;
         let (plan, u2) = tabakalari_kur(&kodlama, config.n_t, config.n_c, config.seed)?;
         uyarilar.extend(u2);
@@ -210,9 +284,7 @@ impl Allocator {
             cekim: 0,
             en_iyi_m: f64::INFINITY,
             atama: None,
-            d: vec![0.0; k],
-            st: vec![0.0; k],
-            sc: vec![0.0; k],
+            tampon: MTamponu::new(k),
         })
     }
 
@@ -303,51 +375,20 @@ impl Allocator {
 
     /// Bir çekim yapar (dizileri bir önceki çekimin sırasından sürdürür) ve M'yi döner.
     fn cekim_yap(&mut self) -> f64 {
-        let k = self.ozet.k as usize;
-        let (w, r) = self.kriter.beyazlatma();
-        let w_s = self.kriter.w_s();
-        let veri = self.kriter.veri();
-        for (s, dizi) in self.diziler.iter_mut().enumerate() {
-            let t = &self.plan.tabakalar[s];
+        for (dizi, t) in self.diziler.iter_mut().zip(&self.plan.tabakalar) {
             let (nt, nc) = (t.n_t as usize, t.n_c as usize);
             let n_s = dizi.len();
             for i in 0..nt + nc {
                 let j = i + aralikli(&mut self.rng, (n_s - i) as u64) as usize;
                 dizi.swap(i, j);
             }
-            if r == 0 {
-                continue;
-            }
-            self.st.iter_mut().for_each(|x| *x = 0.0);
-            self.sc.iter_mut().for_each(|x| *x = 0.0);
-            if s == 0 {
-                self.d.iter_mut().for_each(|x| *x = 0.0);
-            }
-            for (konum, &p) in dizi.iter().take(nt + nc).enumerate() {
-                let p = p as usize;
-                let hedef = if konum < nt {
-                    &mut self.st
-                } else {
-                    &mut self.sc
-                };
-                for j in 0..k {
-                    hedef[j] += veri[p * k + j];
-                }
-            }
-            let (nt_f, nc_f) = (f64::from(t.n_t), f64::from(t.n_c));
-            for j in 0..k {
-                self.d[j] += w_s[s] * (self.st[j] / nt_f - self.sc[j] / nc_f);
-            }
         }
-        let mut toplam = 0.0;
-        for i in 0..r {
-            let mut z = 0.0;
-            for j in 0..k {
-                z += w[i * k + j] * self.d[j];
-            }
-            toplam += z * z;
-        }
-        toplam
+        m_hesapla(&self.kriter, &self.plan, &self.diziler, &mut self.tampon)
+    }
+
+    /// Ölçüt (crate içi): analiz, atamanın V'sini ve kabul eşiğini yeniden kullanır.
+    pub(crate) fn kriter_ic(&self) -> &Kriter {
+        &self.kriter
     }
 
     /// Dizilerin güncel sırasından grup etiketlerini (persons sırasıyla) çıkarır.

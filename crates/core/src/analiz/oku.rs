@@ -16,7 +16,7 @@ use crate::analiz::hata::{AnalizHatasi, SatirNoNedeni};
 use crate::analiz::metinler as m;
 use crate::io::sonuc::{GRUP_ATANMADI, SAYFA_ATAMA, SAYFA_PARAMETRELER};
 use crate::{Cell, CoreError, Grup, ParsedRow, ParsedSheet, SonucParametreleri};
-use crate::{parametreler_oku, parse_sheet};
+use crate::{parametreler_oku, parse_sheet, sutun_harfi};
 
 /// Analiz edilebilen en eski araç sürümü (spec §5.4).
 const EN_ESKI_SURUM: (u64, u64, u64) = (0, 2, 0);
@@ -83,6 +83,23 @@ fn atama_ham(xlsx: &[u8]) -> Result<calamine::Range<Data>, AnalizHatasi> {
         .map_err(|e| AnalizHatasi::Cekirdek(CoreError::Okunamadi(e.to_string())))
 }
 
+/// Atama sayfasındaki ilk birleştirilmiş hücre bölgesinin yeri ("F12:F13"; satır, sonra sütun
+/// sırasıyla ilk bölge); yoksa `None`.
+fn birlesik_bolge(xlsx: &[u8]) -> Result<Option<String>, AnalizHatasi> {
+    let bolgeler = kitap_ac(xlsx)?
+        .merge_cells_by_sheet_name(SAYFA_ATAMA)
+        .map_err(|e| AnalizHatasi::Cekirdek(CoreError::Okunamadi(e.to_string())))?;
+    Ok(bolgeler.iter().min_by_key(|b| (b.start, b.end)).map(|b| {
+        format!(
+            "{}{}:{}{}",
+            sutun_harfi(b.start.1),
+            u64::from(b.start.0) + 1,
+            sutun_harfi(b.end.1),
+            u64::from(b.end.0) + 1
+        )
+    }))
+}
+
 /// Parametreler sayfasındaki `arac_surumu` satırının değeri (C sütunu).
 fn arac_surumu_oku(xlsx: &[u8]) -> Result<String, AnalizHatasi> {
     let mut kitap = kitap_ac(xlsx)?;
@@ -125,6 +142,12 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
     }
 
     let parametreler = parametreler_oku(xlsx)?;
+    // Birleştirilmiş bölgede yalnızca ilk hücrenin değeri saklıdır; öbür satırların değeri
+    // sessizce yanlış okunurdu (`parse_sheet` ilk hücrenin değerini bölgeye kopyalar). Aracın
+    // yazdığı Atama sayfasında birleştirilmiş hücre yoktur (proje sahibi, 20 Aralık 2026).
+    if let Some(bolge) = birlesik_bolge(xlsx)? {
+        return Err(AnalizHatasi::AnalizBirlesikHucre { bolge });
+    }
     let ham = parse_sheet(xlsx, SAYFA_ATAMA, 1)?;
 
     // Sütunlar: özgün sütunlar, ardından dört ek sütun (`atama_basliklari`); sonra adaylar.

@@ -1,0 +1,227 @@
+//! Atamanın yeniden üretilmesi ve M denetimi (Görev 2; spec Karar 3 madde 1–2, §4.1 madde 3,
+//! §5.4, §5.7).
+//!
+//! Atama, sonuç dosyasının Atama sayfasından okunan özgün sütunlarla (`Satır no` sırasıyla) ve
+//! Parametreler'deki yapılandırmayla, atamanın kod yoluyla (`Allocator::sayfadan`, `step`,
+//! `finish`) yeniden üretilir. Ardından tam üç denetim bu sırayla yapılır; ilk fark analizi
+//! nedeniyle durdurur (proje sahibi, 20 Aralık 2026):
+//! 1. dosyanın Grup sütunu, yeniden üretilen `atama.gruplar` ile satır satır;
+//! 2. M, `to_bits` ile (tolerans yok);
+//! 3. yeniden üretimin `veri_ozetleri`'si, Parametreler'dekilerle.
+//!
+//! Sınır: Parametreler özgün hücrelerin kendisini saklamaz. Dengede ve APA tablosunda
+//! kullanılmayan bir sütundaki değer değişikliği yakalanmaz; bu değişiklik analizi de etkilemez.
+//! Bu görev yalnızca tasarımı kurar; çekiliş yapmaz.
+
+use sha2::{Digest, Sha256};
+
+use crate::analiz::hata::AnalizHatasi;
+use crate::analiz::metinler as m;
+use crate::analiz::oku::AnalizDosyasi;
+use crate::config::AllocationConfig;
+use crate::error::CoreError;
+use crate::io::ParsedSheet;
+use crate::io::sonuc::GRUP_ATANMADI;
+use crate::kriter::{Grup, Kriter};
+use crate::rerand::{AllocationResult, Allocator};
+use crate::schema::{Value, interpret};
+
+/// Yeniden üretilmiş ve denetlenmiş tasarım.
+#[derive(Debug, Clone)]
+pub struct Tasarim {
+    /// Yeniden üretimin sonucu (`Allocator::finish`).
+    pub sonuc: AllocationResult,
+    /// Tabaka başına (plan sırasıyla) atanan kişilerin persons konumları, dosya sırasıyla.
+    pub atanan: Vec<Vec<u32>>,
+    /// Persons sırasıyla: gözlenen atamada Deney mi.
+    pub gozlenen_deney: Vec<bool>,
+    /// Sayfa satırı (`AnalizDosyasi::sayfa.rows` dizini) → persons konumu; atamaya uygun
+    /// olmayan (eksik veriden dışarıda kalan) satırlarda `None`.
+    pub satir_kisi: Vec<Option<u32>>,
+    /// Atamanın içerikten hesaplanan parmak izi (spec §5.5): her satır için `Satır no`, grup ve
+    /// özgün hücrelerin kanonik JSON'unun SHA-256'sı (küçük harfli onaltılık).
+    pub parmak_izi: String,
+    /// Atamanın ölçütü (V, eşik, tabaka ağırlıkları); referans çekimleri bunu kullanır.
+    #[allow(dead_code)]
+    pub(crate) kriter: Kriter,
+}
+
+/// Grubun Grup sütunundaki etiketi.
+fn grup_etiketi(config: &AllocationConfig, g: Grup) -> &str {
+    match g {
+        Grup::Deney => &config.group_labels.0,
+        Grup::Kontrol => &config.group_labels.1,
+        Grup::Atanmadi => GRUP_ATANMADI,
+    }
+}
+
+/// Parmak izinde hücrenin değeri: `Value` yorumu. `Int` ile `Float` aynı yazılır. Tarih, seri
+/// sayısıyla aynı sayı olarak yazılır: Excel'de kaydedilip tarih biçimi düşmüş bir hücre
+/// (tarih → seri sayı, Review Focus 1) parmak izini değiştirmez.
+fn kanonik(v: Value) -> Value {
+    match v {
+        Value::Date(s) => Value::Number {
+            value: if s == 0.0 { 0.0 } else { s },
+            leading_zero: false,
+        },
+        diger => diger,
+    }
+}
+
+/// Parmak izi: her satır için `[Satır no, grup, [hücreler]]`, `serde_json::to_vec` ile.
+fn parmak_izi(sayfa: &ParsedSheet, gruplar: &[Grup]) -> Result<String, AnalizHatasi> {
+    let satirlar: Vec<(u32, Grup, Vec<Value>)> = sayfa
+        .rows
+        .iter()
+        .zip(gruplar)
+        .map(|(r, g)| {
+            let hucreler = r.cells.iter().map(|c| kanonik(interpret(c))).collect();
+            (r.excel_row, *g, hucreler)
+        })
+        .collect();
+    let json = serde_json::to_vec(&satirlar)
+        .map_err(|e| AnalizHatasi::IcHata(format!("parmak izi: {e}")))?;
+    Ok(Sha256::digest(&json)
+        .iter()
+        .map(|x| format!("{x:02x}"))
+        .collect())
+}
+
+fn uretilemedi(neden: String) -> AnalizHatasi {
+    AnalizHatasi::AnalizYenidenUretilemedi { neden }
+}
+
+/// Atamayı yeniden üretir ve dosyayla karşılaştırır (modül belgesindeki üç denetim).
+/// Yeniden üretimde çekirdeğin verdiği hata (ör. satır silindiği için tabaka küçüldü) ya da
+/// kayıtlı çekim sayısında kabul gelmemesi de "dosya ile tasarım uyuşmuyor" ile durur.
+pub fn tasarim_kur(d: &AnalizDosyasi) -> Result<Tasarim, AnalizHatasi> {
+    let p = &d.parametreler;
+    let cekirdek = |e: CoreError| uretilemedi(e.to_string());
+
+    // Yeniden üretim: atamanın kod yolu, kayıtlı çekim sayısı kadar.
+    let mut a = Allocator::sayfadan(d.sayfa.clone(), p.config.clone(), p.girdi_sha256.clone())
+        .map_err(cekirdek)?;
+    a.step(u32::try_from(p.atama.cekim).unwrap_or(u32::MAX))
+        .map_err(cekirdek)?;
+    let kriter = a.kriter_ic().clone();
+    let sonuc = a.finish().map_err(cekirdek)?;
+
+    let n_satir = d.sayfa.rows.len();
+    let mut satir_kisi: Vec<Option<u32>> = vec![None; n_satir];
+    for (k, &s) in sonuc.kodlama.persons.iter().enumerate() {
+        let k = u32::try_from(k).map_err(|e| AnalizHatasi::IcHata(e.to_string()))?;
+        *satir_kisi
+            .get_mut(s as usize)
+            .ok_or_else(|| AnalizHatasi::IcHata(format!("persons satırı {s} yok")))? = Some(k);
+    }
+    if d.gruplar.len() != n_satir {
+        return Err(AnalizHatasi::IcHata(
+            "grup sayısı satır sayısından farklı".into(),
+        ));
+    }
+
+    // 1. Grup sütunu, satır satır.
+    for ((r, &dosyada), kisi) in d.sayfa.rows.iter().zip(&d.gruplar).zip(&satir_kisi) {
+        let uretilen = kisi.map_or(Grup::Atanmadi, |k| sonuc.atama.gruplar[k as usize]);
+        if uretilen != dosyada {
+            return Err(uretilemedi(format!(
+                "{}: {} {}, {} \u{201c}{}\u{201d}, {} \u{201c}{}\u{201d}",
+                m::GRUP_FARKLI,
+                m::SATIR,
+                r.excel_row,
+                m::GRUP_DOSYADA,
+                grup_etiketi(&p.config, dosyada),
+                m::GRUP_URETILEN,
+                grup_etiketi(&p.config, uretilen)
+            )));
+        }
+    }
+
+    // 2. M, bit düzeyinde (spec §5.7).
+    if sonuc.atama.m.to_bits() != p.atama.m.to_bits() {
+        return Err(AnalizHatasi::AnalizMTutmadi {
+            dosyada: p.atama.m,
+            uretilen: sonuc.atama.m,
+        });
+    }
+
+    // 3. Veri özetleri, Parametreler'dekilerle.
+    if sonuc.veri_ozetleri != p.veri_ozetleri {
+        let (u, f) = (&sonuc.veri_ozetleri.sutunlar, &p.veri_ozetleri.sutunlar);
+        let ilk = (0..u.len().max(f.len())).find(|&i| u.get(i) != f.get(i));
+        let neden = match ilk.and_then(|i| f.get(i).or(u.get(i))) {
+            Some(s) => format!("{}: \u{201c}{}\u{201d}", m::VERI_OZETI_FARKLI, s.baslik),
+            None => m::VERI_OZETI_FARKLI.to_string(),
+        };
+        return Err(uretilemedi(neden));
+    }
+
+    let gruplar = &sonuc.atama.gruplar;
+    let atanan = sonuc
+        .plan
+        .tabakalar
+        .iter()
+        .map(|t| {
+            t.uyeler
+                .iter()
+                .copied()
+                .filter(|&u| gruplar[u as usize] != Grup::Atanmadi)
+                .collect()
+        })
+        .collect();
+    let gozlenen_deney = gruplar.iter().map(|&g| g == Grup::Deney).collect();
+    let parmak_izi = parmak_izi(&d.sayfa, &d.gruplar)?;
+
+    Ok(Tasarim {
+        sonuc,
+        atanan,
+        gozlenen_deney,
+        satir_kisi,
+        parmak_izi,
+        kriter,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Cell, ParsedRow};
+
+    fn iz(hucreler: Vec<Cell>) -> String {
+        let sayfa = ParsedSheet {
+            headers: (0..hucreler.len()).map(|i| format!("S{i}")).collect(),
+            rows: vec![ParsedRow {
+                excel_row: 2,
+                cells: hucreler,
+            }],
+            warnings: Vec::new(),
+        };
+        parmak_izi(&sayfa, &[Grup::Deney]).unwrap()
+    }
+
+    /// Review Focus 1: `Int` → `Float`, tarih → seri sayı, hata → boş parmak izini değiştirmez;
+    /// değer değişikliği değiştirir.
+    #[test]
+    fn parmak_izi_excel_donusumlerinde_ayni() {
+        let a = iz(vec![
+            Cell::Int(5),
+            Cell::DateTime(45_000.0),
+            Cell::Error("#N/A".into()),
+            Cell::String(" metin ".into()),
+        ]);
+        let b = iz(vec![
+            Cell::Float(5.0),
+            Cell::Float(45_000.0),
+            Cell::Empty,
+            Cell::String("metin".into()),
+        ]);
+        assert_eq!(a, b);
+        let c = iz(vec![
+            Cell::Float(5.5),
+            Cell::Float(45_000.0),
+            Cell::Empty,
+            Cell::String("metin".into()),
+        ]);
+        assert_ne!(a, c);
+    }
+}

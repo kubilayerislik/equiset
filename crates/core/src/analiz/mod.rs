@@ -5,6 +5,7 @@ pub mod hata;
 pub mod metinler;
 pub mod oku;
 pub mod sonuc;
+pub mod tasarim;
 pub mod wwc;
 
 use serde::{Deserialize, Serialize};
@@ -12,6 +13,7 @@ use serde::{Deserialize, Serialize};
 pub use hata::{AnalizHatasi, SatirNoNedeni};
 pub use oku::{AnalizDosyasi, analiz_dosyasi_oku};
 pub use sonuc::{SonucDegerleri, SonucTuru, onerilen_tur, sonuc_degerleri};
+pub use tasarim::{Tasarim, tasarim_kur};
 
 /// Referans atama sayısı (sabit).
 pub const B: u32 = 10_000;

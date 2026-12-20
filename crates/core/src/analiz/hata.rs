@@ -3,8 +3,8 @@
 
 use std::fmt;
 
-use crate::CoreError;
 use crate::analiz::metinler as m;
+use crate::{CoreError, sayi_metni};
 
 /// `Satır no` değerinin neden geçersiz olduğu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,6 +42,12 @@ pub enum AnalizHatasi {
     },
     /// Dosya ile tasarım uyuşmuyor; `neden` ayrıntıyı söyler.
     AnalizYenidenUretilemedi { neden: String },
+    /// Yeniden üretilen M, Parametreler'deki M ile bit düzeyinde aynı değil (spec §5.7).
+    /// `dosyada`: Parametreler'deki; `uretilen`: yeniden üretimin.
+    AnalizMTutmadi { dosyada: f64, uretilen: f64 },
+    /// Atama sayfasında birleştirilmiş hücre bölgesi var (proje sahibi, 20 Aralık 2026).
+    /// `bolge`: bölgenin yeri, "F12:F13" biçiminde.
+    AnalizBirlesikHucre { bolge: String },
     /// Çağıranın ya da çekirdeğin iç tutarsızlığı.
     IcHata(String),
 }
@@ -91,6 +97,23 @@ impl fmt::Display for AnalizHatasi {
             }
             AnalizHatasi::AnalizYenidenUretilemedi { neden } => {
                 write!(f, "{}: {neden}", m::YENIDEN_URETILEMEDI)
+            }
+            AnalizHatasi::AnalizMTutmadi { dosyada, uretilen } => write!(
+                f,
+                "{}: {} {}, {} {}.",
+                m::M_TUTMADI,
+                m::GRUP_DOSYADA,
+                sayi_metni(*dosyada),
+                m::GRUP_URETILEN,
+                sayi_metni(*uretilen)
+            ),
+            AnalizHatasi::AnalizBirlesikHucre { bolge } => {
+                write!(
+                    f,
+                    "{}: {bolge}. {}",
+                    m::BIRLESIK_HUCRE,
+                    m::BIRLESIK_HUCRE_KALDIR
+                )
             }
             AnalizHatasi::IcHata(ayrinti) => write!(f, "{}: {ayrinti}", m::IC_HATA),
         }

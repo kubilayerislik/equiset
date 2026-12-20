@@ -37,6 +37,27 @@ pub const SONUC_SUTUNU_EN_SAGA: &str = "Sonuç sütununu en sağa, aracın ekled
      (Satır no, Grup, Tabaka, Atanmama nedeni) sonra ekleyin; özgün sütunların yerini ve adını \
      değiştirmeyin.";
 
+/// Atama sayfasında birleştirilmiş hücre bölgesi var (proje sahibi, 20 Aralık 2026); ardından
+/// bölgenin yeri yazılır ("F12:F13").
+pub const BIRLESIK_HUCRE: &str = "Atama sayfasında birleştirilmiş hücre var";
+/// Birleştirilmiş hücre: kullanıcıdan istenen.
+pub const BIRLESIK_HUCRE_KALDIR: &str =
+    "Birleştirmeyi kaldırın; her kişinin değeri kendi satırında olsun.";
+
+// Görev 2: yeniden üretimin üç denetimi (Grup sütunu, M, veri özetleri).
+
+/// Grup sütunu yeniden üretilen atamayla aynı değil; ardından ilk farklı satır yazılır.
+pub const GRUP_FARKLI: &str = "Grup sütunu, yeniden üretilen atamayla aynı değil";
+/// İlk farklı satırda dosyadaki grubun önünde.
+pub const GRUP_DOSYADA: &str = "dosyada";
+/// İlk farklı satırda yeniden üretilen grubun önünde.
+pub const GRUP_URETILEN: &str = "yeniden üretimde";
+/// M bit düzeyinde tutmadı (spec §5.7, Karar 3 madde 2).
+pub const M_TUTMADI: &str = "Atamanın M değeri yeniden üretilemedi; dosya ile tasarım uyuşmuyor";
+/// Veri özetleri Parametreler'dekilerle aynı değil; ardından ilk farklı sütun yazılır.
+pub const VERI_OZETI_FARKLI: &str =
+    "Atamada kullanılan bir sütunun değerleri, atamadakiyle aynı değil";
+
 /// Kimlik yerine `Satır no` gösterilirken önek ("Satır 17").
 pub const SATIR: &str = "Satır";
 

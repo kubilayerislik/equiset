@@ -148,43 +148,6 @@ mod tests {
         );
     }
 
-    /// Görev 19: kapalı bilgilerin akışları (`kapali_akisi`) bugünkü akışlardan, v0.5.0 için
-    /// ayrılan `AnalizTohumu = 3`'ten ve v0.5.0 analiz akışlarından (`(1 << 32) | i`,
-    /// `(2 << 32) | i`) ayrıktır; her sütun numarası ayrı bir akış verir.
-    #[test]
-    fn akis_numaralari_birbirinden_farkli() {
-        use std::collections::HashSet;
-        let ornek_sutunlar = [
-            0u32,
-            1,
-            2,
-            3,
-            4,
-            5,
-            63,
-            255,
-            1 << 16,
-            u32::MAX - 1,
-            u32::MAX,
-        ];
-        let mut hepsi: Vec<u64> = vec![
-            Akis::Cekim as u64,
-            Akis::EsitlikBozma as u64,
-            Akis::Permutasyon as u64,
-            Akis::AnalizTohumu as u64,
-        ];
-        hepsi.extend(ornek_sutunlar.iter().map(|&i| kapali_akisi(i)));
-        // v0.5.0 analiz akışları (türetilmiş analiz tohumunda): ayrık tutulur.
-        for &i in &ornek_sutunlar {
-            hepsi.push((1u64 << 32) | u64::from(i));
-            hepsi.push((2u64 << 32) | u64::from(i));
-        }
-        let tekil: HashSet<u64> = hepsi.iter().copied().collect();
-        assert_eq!(tekil.len(), hepsi.len(), "{hepsi:?}");
-        assert_eq!(kapali_akisi(0), 4u64 << 32);
-        assert_eq!(kapali_akisi(7), (4u64 << 32) | 7);
-    }
-
     /// Plan Görev 3, `akis_numaralari_ayrik` (proje sahibi, 20 Aralık 2026). Akış numaraları
     /// üreteçlerin kendisinden (`get_stream`) okunur; formül yeniden yazılmaz.
     ///
@@ -196,6 +159,8 @@ mod tests {
     ///
     /// Kapsam: bütün `Akis` değişkenleri (`Kapali` tabanı dahil), analiz blok ve ön çekim
     /// akışları i = 0…99, kapalı bilgi akışları `(4 << 32) | index` (index = 0…99 ve uç değerler).
+    /// Görev 19'un eski `akis_numaralari_birbirinden_farkli` testinin kapsamı bu teste katıldı
+    /// (Görev 3 düzeltme turu 1).
     #[test]
     fn akis_numaralari_ayrik() {
         use std::collections::HashSet;
@@ -216,7 +181,7 @@ mod tests {
         ] {
             hepsi.push((Anahtar::AtamaTohumu, uretec(tohum, a).get_stream()));
         }
-        let uclar = [1u32 << 16, u32::MAX - 1, u32::MAX];
+        let uclar = [255u32, 1 << 16, u32::MAX - 1, u32::MAX];
         for index in (0..100u32).chain(uclar) {
             hepsi.push((
                 Anahtar::AtamaTohumu,
@@ -231,7 +196,10 @@ mod tests {
                 ));
             }
         }
-        assert_eq!(hepsi.len(), 5 + 103 + 200);
+        assert_eq!(hepsi.len(), 5 + 104 + 200);
+        // Kapalı bilgi şeması: index → (4 << 32) | index.
+        assert_eq!(kapali_akisi(0), 4u64 << 32);
+        assert_eq!(kapali_uretec(tohum, 7).get_stream(), (4u64 << 32) | 7);
         let ciftler: HashSet<(Anahtar, u64)> = hepsi.iter().copied().collect();
         assert_eq!(ciftler.len(), hepsi.len(), "(anahtar, akış) çakışması");
         let akislar: HashSet<u64> = hepsi.iter().map(|&(_, s)| s).collect();

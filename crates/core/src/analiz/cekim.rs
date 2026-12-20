@@ -10,14 +10,20 @@
 //! `j = i + aralikli(rng, n − i)`. Dizi bir önceki çekimin sırasından sürer. İlk n_T,s konum
 //! Deney'dir.
 //!
-//! **M ve kabul.** M, atamanın işleviyle (`m_hesapla`) ve aynı ölçütle (V, eşik a, tabaka
-//! ağırlıkları; `Tasarim::kriter`) hesaplanır. M ≤ a ise ya da r = 0 ise çekim kabul edilir.
-//! `m_hesapla`'ya verilen diziler, karıştırma sırası değil bölünmenin kanonik sırasıdır: her
-//! tabakada önce Deney'dekiler, sonra Kontrol'dekiler, ikisi de `Tasarim::atanan` sırasıyla
-//! (dosya sırası). Böylece M, ve kabul kararı, yalnızca bölünmenin işlevidir. Aynı bölünme
-//! karıştırma sırasına göre bazen kabul edilip bazen reddedilemez (kayan noktada toplama sırası
-//! son bitleri değiştirir). Kabul edilebilir küme K iyi tanımlıdır ve K'nin her bölünmesi eşit
-//! olasılıklıdır (`cekici_esit_olasilikli` testi). Bu toplama sırası `Kriter::m`'ninkiyle aynıdır.
+//! **M ve kabul** (spec §5.7; proje sahibi, 20 Aralık 2026, seçenek B). M, atamanın işleviyle
+//! (`m_hesapla`), aynı ölçütle (V, eşik a, tabaka ağırlıkları; `Tasarim::kriter`) ve atamadaki
+//! gibi karıştırma sırasıyla (konum sırası) hesaplanır. M ≤ a ise ya da r = 0 ise çekim kabul
+//! edilir.
+//!
+//! Gerekçe: atananlar sabitken tasarımdaki karıştırma sırası, onların eşit olasılıklı rastgele
+//! bir sırasıdır. Bu yüzden referans dağılımı, kayan nokta dahil, tasarımın dağılımının
+//! aynısıdır. Kayan noktada toplama birleşmeli olmadığından, a'ya kayan nokta hatası kadar yakın
+//! bir bölünmenin kabulü sıraya bağlı olabilir; tasarımda da böyledir.
+//!
+//! m = N bir tasarımda çekici, tasarımın kendi akışıyla çalıştırılınca atamanın çekimleriyle aynı
+//! kabul sırasını, aynı bölünmeleri ve aynı M bitlerini verir. İlk kabul gözlenen atamadır ve
+//! M'si Parametreler'dekiyle bit düzeyinde aynıdır (`cekici_tasarimla_denk_*` testleri,
+//! ondalıklı veriyle).
 //!
 //! **Akışlar.** Blok i, `analiz_uretec(analiz_tohumu, Blok, i)` ile çeker; ön çekim
 //! `analiz_uretec(analiz_tohumu, OnCekim, 0)` ile. Ön çekim en çok 100 kabulde durduğu için
@@ -38,8 +44,6 @@ pub struct KosulluCekici<'a> {
     rng: ChaCha20Rng,
     /// Tabaka sırasıyla atananların dizisi; çekimler arasında karıştırılmış hâliyle sürer.
     diziler: Vec<Vec<u32>>,
-    /// Tabaka sırasıyla bölünmenin kanonik dizisi (önce Deney, sonra Kontrol; dosya sırasıyla).
-    kanonik: Vec<Vec<u32>>,
     /// Persons sırasıyla: son çekimde Deney mi.
     deney: Vec<bool>,
     tampon: MTamponu,
@@ -60,11 +64,6 @@ impl<'a> KosulluCekici<'a> {
             t,
             rng,
             diziler: t.atanan.clone(),
-            kanonik: t
-                .atanan
-                .iter()
-                .map(|a| Vec::with_capacity(a.len()))
-                .collect(),
             deney: vec![false; t.gozlenen_deney.len()],
             tampon: MTamponu::new(t.sonuc.kodlama.k as usize),
             son_m: f64::NAN,
@@ -91,13 +90,8 @@ impl<'a> KosulluCekici<'a> {
             for (konum, &p) in dizi.iter().enumerate() {
                 self.deney[p as usize] = konum < nt;
             }
-            let kanonik = &mut self.kanonik[s];
-            kanonik.clear();
-            let deney = &self.deney;
-            kanonik.extend(t.atanan[s].iter().filter(|&&p| deney[p as usize]));
-            kanonik.extend(t.atanan[s].iter().filter(|&&p| !deney[p as usize]));
         }
-        let m = m_hesapla(&t.kriter, plan, &self.kanonik, &mut self.tampon);
+        let m = m_hesapla(&t.kriter, plan, &self.diziler, &mut self.tampon);
         self.son_m = m;
         let (_, r) = t.kriter.beyazlatma();
         r == 0 || t.sonuc.kriter.a.is_none_or(|a| m <= a)
@@ -113,10 +107,35 @@ impl<'a> KosulluCekici<'a> {
     pub fn son_m(&self) -> f64 {
         self.son_m
     }
+
+    /// Yalnızca testler: tasarımın kendi akışıyla (atama tohumu, `Akis::Cekim`) çeken çekici;
+    /// m = N tasarımda atamanın çekimleriyle denkliği sınamak için.
+    #[cfg(feature = "test-helpers")]
+    pub fn tasarim_akisiyla(t: &'a Tasarim) -> KosulluCekici<'a> {
+        KosulluCekici::new(
+            t,
+            crate::rng::uretec(t.sonuc.config.seed, crate::rng::Akis::Cekim),
+        )
+    }
+
+    /// Yalnızca testler: tabaka sırasıyla atananların güncel (karıştırılmış) dizileri.
+    #[cfg(feature = "test-helpers")]
+    pub fn diziler(&self) -> &[Vec<u32>] {
+        &self.diziler
+    }
 }
 
-/// Yalnızca testler: bölünmenin (persons sırasıyla Deney mi) M'si; kanonik dizilerle ve yeni bir
-/// tamponla, `m_hesapla`'nın bağımsız bir çağrısı.
+/// Yalnızca testler: verilen tabaka dizilerinin M'si (her tabakada ilk n_T,s konum Deney);
+/// yeni bir tamponla, `m_hesapla`'nın bağımsız bir çağrısı.
+#[cfg(feature = "test-helpers")]
+pub fn m_dizilerden(t: &Tasarim, diziler: &[Vec<u32>]) -> f64 {
+    let mut tampon = MTamponu::new(t.sonuc.kodlama.k as usize);
+    m_hesapla(&t.kriter, &t.sonuc.plan, diziler, &mut tampon)
+}
+
+/// Yalnızca testler: bölünmenin (persons sırasıyla Deney mi) dosya sırasıyla M'si: her tabakada
+/// önce Deney'dekiler, sonra Kontrol'dekiler, ikisi de `Tasarim::atanan` sırasıyla; yeni bir
+/// tamponla, `m_hesapla`'nın bağımsız bir çağrısı. Diyadik veride çekicinin M'sine eşittir.
 #[cfg(feature = "test-helpers")]
 pub fn m_bolunme(t: &Tasarim, deney_mi: &[bool]) -> f64 {
     let diziler: Vec<Vec<u32>> = t
@@ -211,7 +230,8 @@ pub struct SureTahmini {
 /// (ön çekim tek işçide yapılır); gereken deneme B / oran. 100 ve üstü kabulde nokta tahmin,
 /// 100'den az kabulde oranın %95 Clopper–Pearson aralığından türeyen aralık verilir. Paralel
 /// tahmin tek çekirdek tahmininin `isci`'ye bölümüdür; onay paralel üst tahmine göre verilir.
-/// Kabul 0 ise `AnalizOnCekimKabulYok`; `isci` 0 ise `IcHata`.
+/// Kabul 0 ise `AnalizOnCekimKabulYok`; `isci` 0 ise ya da `gecen_sn` NaN veya negatifse
+/// `IcHata`.
 pub fn sure_tahmini(
     d: &OnCekimDurumu,
     gecen_sn: f64,
@@ -222,6 +242,11 @@ pub fn sure_tahmini(
     }
     if isci == 0 {
         return Err(AnalizHatasi::IcHata("süre tahmini: işçi sayısı 0".into()));
+    }
+    if gecen_sn.is_nan() || gecen_sn < 0.0 {
+        return Err(AnalizHatasi::IcHata(format!(
+            "süre tahmini: geçen süre geçersiz ({gecen_sn})"
+        )));
     }
     let deneme = d.deneme as f64;
     let oran = d.kabul as f64 / deneme;

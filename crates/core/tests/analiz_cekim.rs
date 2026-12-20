@@ -12,10 +12,10 @@ mod ortak;
 use std::collections::{HashMap, HashSet};
 
 use equiset_core::Role::{Id, Numeric, Stratum, Unused};
-use equiset_core::analiz::cekim::m_bolunme;
+use equiset_core::analiz::cekim::{m_bolunme, m_dizilerden};
 use equiset_core::analiz::{
-    AnalizHatasi, KosulluCekici, ON_CEKIM_DENEME, ON_CEKIM_KABUL, OnCekim, OnCekimDurumu, Tasarim,
-    analiz_dosyasi_oku, analiz_tohumu, sure_tahmini, tasarim_kur,
+    AnalizDosyasi, AnalizHatasi, KosulluCekici, ON_CEKIM_DENEME, ON_CEKIM_KABUL, OnCekim,
+    OnCekimDurumu, Tasarim, analiz_dosyasi_oku, analiz_tohumu, sure_tahmini, tasarim_kur,
 };
 use equiset_core::math::ki_kare_ust;
 use equiset_core::{
@@ -53,6 +53,29 @@ fn tasarim_kur_kisiler(
     tohum: u64,
     dengelensin: bool,
 ) -> Tasarim {
+    let (girdi, config) = girdi_ve_yapilandirma(kisiler, n_t, n_c, p_a, tohum, dengelensin);
+    tasarim_ve_dosya(&girdi, config).0
+}
+
+/// Atar, sonuç dosyasını yazar, okur ve tasarımı yeniden üretir.
+fn tasarim_ve_dosya(girdi: &[u8], config: AllocationConfig) -> (Tasarim, AnalizDosyasi) {
+    let mut a = Allocator::new(girdi, config).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    let xlsx = sonuc_yaz(&a.finish().unwrap()).unwrap();
+    let d = analiz_dosyasi_oku(&xlsx).unwrap_or_else(|e| panic!("{e}"));
+    let t = tasarim_kur(&d).unwrap_or_else(|e| panic!("{e}"));
+    (t, d)
+}
+
+/// Sentetik girdi dosyası ve yapılandırması.
+fn girdi_ve_yapilandirma(
+    kisiler: &[Kisi],
+    n_t: u32,
+    n_c: u32,
+    p_a: AcceptanceProb,
+    tohum: u64,
+    dengelensin: bool,
+) -> (Vec<u8>, AllocationConfig) {
     let tabakali = kisiler.iter().any(|k| k.tabaka.is_some());
     let mut basliklar = vec!["Kimlik", "X", "Z"];
     let sayi = if dengelensin { Numeric } else { Unused };
@@ -93,11 +116,7 @@ fn tasarim_kur_kisiler(
         seed: tohum,
         created_at_unix_ms: 0,
     };
-    let mut a = Allocator::new(&girdi, config).unwrap();
-    assert!(a.step(u32::MAX).unwrap().accepted);
-    let xlsx = sonuc_yaz(&a.finish().unwrap()).unwrap();
-    let d = analiz_dosyasi_oku(&xlsx).unwrap_or_else(|e| panic!("{e}"));
-    tasarim_kur(&d).unwrap_or_else(|e| panic!("{e}"))
+    (girdi, config)
 }
 
 // Senaryolar. Değerler sentetiktir; |K| ≥ 15 olacak biçimde seçildi (proje sahibi, 20 Aralık 2026).
@@ -209,7 +228,11 @@ fn butun_bolunmeler(t: &Tasarim) -> Vec<Vec<bool>> {
     sonuc
 }
 
-/// Kabul edilebilir küme K: M ≤ a olan bölünmeler (M, `m_hesapla` ile).
+/// Kabul edilebilir küme K: M ≤ a olan bölünmeler. M, `m_hesapla` ile, bölünmenin dosya
+/// sırasıyla hesaplanır (`m_bolunme`). Çekici M'yi karıştırma sırasıyla hesaplar (spec §5.7). A, B
+/// ve C'nin verisi diyadiktir (tam sayılar, 0/1, x,5): toplamlar kesin olduğundan M sıraya bağlı
+/// değildir ve K bölünme kümesi olarak iyi tanımlıdır. `esit_olasilikli` bunu her denemede
+/// doğrular.
 fn kabul_edilebilir(t: &Tasarim) -> HashSet<u64> {
     let a = t.sonuc.kriter.a.expect("r > 0 tasarımı");
     butun_bolunmeler(t)
@@ -256,7 +279,14 @@ fn esit_olasilikli(ad: &str, t: &Tasarim, beklenen_k: usize, beklenen_bolunme: u
     let mut alinan = 0usize;
     while alinan < kabul {
         deneme += 1;
-        if cekici.dene() {
+        let kabul_edildi = cekici.dene();
+        // Bu senaryolarda M sıraya bağlı değil: karıştırma sırasıyla M = dosya sırasıyla M.
+        assert_eq!(
+            cekici.son_m().to_bits(),
+            m_bolunme(t, cekici.deney_mi()).to_bits(),
+            "{ad}: M toplama sırasına bağlı"
+        );
+        if kabul_edildi {
             alinan += 1;
             let d = cekici.deney_mi();
             yapisal_denetim(t, d);
@@ -361,19 +391,132 @@ fn cekici_m_tasarimla_ayni() {
         let mut kabul = 0;
         for _ in 0..2_000 {
             let k = c.dene();
-            let m = m_bolunme(&t, c.deney_mi());
+            // Bağımsız `m_hesapla` çağrısı, çekicinin karıştırma sırasıyla (yeni tampon).
+            let diziler = c.diziler().to_vec();
+            let m = m_dizilerden(&t, &diziler);
             assert_eq!(c.son_m().to_bits(), m.to_bits());
             assert_eq!(k, m <= a);
+            // `deney_mi` dizilerle tutarlı: her tabakada ilk n_T,s konum Deney.
+            for (s, dizi) in diziler.iter().enumerate() {
+                let nt = t.sonuc.plan.tabakalar[s].n_t as usize;
+                for (konum, &p) in dizi.iter().enumerate() {
+                    assert_eq!(c.deney_mi()[p as usize], konum < nt);
+                }
+            }
             kabul += u32::from(k);
         }
         assert!(kabul > 10, "{kabul}");
-        // Gözlenen atamanın M'si de aynı işlevle Parametreler'deki M'dir (bit düzeyinde).
-        assert_eq!(
-            m_bolunme(&t, &t.gozlenen_deney).to_bits(),
-            t.sonuc.atama.m.to_bits()
-        );
     }
 }
+
+/// Sabit tohumlu sentetik üreteç (SplitMix64) ile diyadik olmayan, 4 ondalıklı değerler
+/// (ör. 37,1234): toplamları kayan noktada kesin değildir, M toplama sırasına bağlıdır.
+fn ondalikli_kisiler(n: usize, tohum: u64, tabakalar: &[&'static str]) -> Vec<Kisi> {
+    let mut durum = tohum;
+    let mut sonraki = move || {
+        durum = durum.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = durum;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let dort = |v: f64| (v * 1e4).round() / 1e4;
+    (0..n)
+        .map(|i| Kisi {
+            x: dort(20.0 + 45.0 * sonraki()),
+            z: dort(0.1 + 9.8 * sonraki()),
+            tabaka: (!tabakalar.is_empty()).then(|| tabakalar[i % tabakalar.len()]),
+        })
+        .collect()
+}
+
+/// Plan Görev 3 düzeltme turu 1, denklik testi: m = N bir tasarımda çekici, tasarımın kendi
+/// akışıyla (atama tohumu, `Akis::Cekim`) çalıştırılınca `Allocator`'ın çekimleriyle aynı kabul
+/// sırasını, aynı bölünmeleri ve aynı M bitlerini verir. İlk kabul, gözlenen atamadır: çekim
+/// sırası ve M Parametreler'dekiyle bit düzeyinde aynı. Veri ondalıklıdır (diyadik değil).
+fn denklik(ad: &str, kisiler: &[Kisi], n_t: u32, n_c: u32, tohum: u64) {
+    let (girdi, config) =
+        girdi_ve_yapilandirma(kisiler, n_t, n_c, AcceptanceProb::P05, tohum, true);
+    let (t, d) = tasarim_ve_dosya(&girdi, config.clone());
+    let atanan: usize = t.atanan.iter().map(Vec::len).sum();
+    assert_eq!(atanan, t.gozlenen_deney.len(), "{ad}: m = N değil");
+    let mut a = Allocator::new(&girdi, config).unwrap();
+    let esik = a.kriter().a;
+    assert!(esik.is_some(), "{ad}: r > 0 olmalı");
+    let mut c = KosulluCekici::tasarim_akisiyla(&t);
+    let mut ilk_kabul = None;
+    let mut kabul = 0u32;
+    let mut sira_farki = 0u32;
+    for cekim in 1..=DENKLIK_CEKIM {
+        let m_tasarim = a.cekim_m();
+        let gruplar = a.cekim_gruplari();
+        let k_tasarim = esik.is_none_or(|e| m_tasarim <= e);
+        let k = c.dene();
+        assert_eq!(k, k_tasarim, "{ad}: çekim {cekim} kabul");
+        assert_eq!(
+            c.son_m().to_bits(),
+            m_tasarim.to_bits(),
+            "{ad}: çekim {cekim} M"
+        );
+        let deney: Vec<bool> = gruplar.iter().map(|&g| g == Grup::Deney).collect();
+        assert_eq!(c.deney_mi(), &deney[..], "{ad}: çekim {cekim} bölünme");
+        if m_bolunme(&t, c.deney_mi()).to_bits() != m_tasarim.to_bits() {
+            sira_farki += 1;
+        }
+        if k {
+            kabul += 1;
+            if ilk_kabul.is_none() {
+                ilk_kabul = Some(cekim);
+                assert_eq!(c.deney_mi(), &t.gozlenen_deney[..], "{ad}: gözlenen");
+                assert_eq!(
+                    c.son_m().to_bits(),
+                    d.parametreler.atama.m.to_bits(),
+                    "{ad}: gözlenen M, Parametreler"
+                );
+            }
+        }
+    }
+    assert_eq!(
+        ilk_kabul,
+        Some(d.parametreler.atama.cekim),
+        "{ad}: ilk kabul"
+    );
+    println!(
+        "{ad}: {DENKLIK_CEKIM} çekim, {kabul} kabul, ilk kabul {}, dosya sırasıyla M'si farklı çekim {sira_farki}",
+        d.parametreler.atama.cekim
+    );
+    assert!(kabul > 10, "{ad}: {kabul}");
+    // Veri toplama sırasını gerçekten sınıyor: dosya sırasıyla M bazı çekimlerde farklı.
+    assert!(sira_farki > 0, "{ad}: veri sıraya duyarsız");
+}
+
+/// Denklik testindeki çekim sayısı.
+const DENKLIK_CEKIM: u64 = 3_000;
+
+#[test]
+fn cekici_tasarimla_denk_tabakasiz() {
+    denklik(
+        "tabakasız (16 kişi, 8/8)",
+        &ondalikli_kisiler(16, 0x5EED_0001, &[]),
+        8,
+        8,
+        TOHUM_DENKLIK,
+    );
+}
+
+#[test]
+fn cekici_tasarimla_denk_tabakali() {
+    denklik(
+        "tabakalı (2 × 10 kişi, 5/5)",
+        &ondalikli_kisiler(20, 0x5EED_0002, &["Sabah", "Akşam"]),
+        10,
+        10,
+        TOHUM_DENKLIK,
+    );
+}
+
+/// Denklik testlerinin atama tohumu.
+const TOHUM_DENKLIK: u64 = 31_415;
 
 fn senaryo_r_sifir() -> Tasarim {
     let k: Vec<Kisi> = (0..10).map(|i| kisi(f64::from(i), 1.0)).collect();
@@ -551,6 +694,20 @@ fn sure_paralel() {
     assert_eq!(a8.paralel.ust_sn, a1.tek_cekirdek.ust_sn / 8.0);
     assert_eq!(a1.onay_gerekir, a1.tek_cekirdek.ust_sn > 600.0);
     assert_eq!(a8.onay_gerekir, a8.paralel.ust_sn > 600.0);
+}
+
+#[test]
+fn sure_gecen_sn_gecersiz_ic_hata() {
+    for g in [f64::NAN, -1.0, -f64::MIN_POSITIVE] {
+        assert!(
+            matches!(
+                sure_tahmini(&durum(1_000, 100), g, 1),
+                Err(AnalizHatasi::IcHata(_))
+            ),
+            "{g}"
+        );
+    }
+    assert!(sure_tahmini(&durum(1_000, 100), 0.0, 1).is_ok());
 }
 
 #[test]

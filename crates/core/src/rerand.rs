@@ -413,6 +413,12 @@ impl Allocator {
         self.cekim_yap()
     }
 
+    /// Yalnızca testler: son çekimin bölünmesi (persons sırasıyla), kabulden bağımsız.
+    #[cfg(feature = "test-helpers")]
+    pub fn cekim_gruplari(&self) -> Vec<Grup> {
+        self.gruplari_cikar()
+    }
+
     /// Yalnızca testler: kabul eşiğini değiştirir.
     #[cfg(feature = "test-helpers")]
     pub fn esik_ile(mut self, a: Option<f64>) -> Self {

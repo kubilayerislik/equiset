@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 use crate::balance::{
-    BalanceReport, RaporSatiri, betimleyicileri_temizle, denge_raporu_akisla, kapali_raporu,
-    permutasyon_uretec, satirlari_temizle,
+    BalanceReport, RaporSatiri, betimleyicileri_temizle, denge_raporu, kapali_raporu,
+    satirlari_temizle,
 };
 use crate::config::{Alfa, AllocationConfig, Role};
 use crate::encode::matrix::kullanilan_sutun;
@@ -286,11 +286,10 @@ impl Allocator {
         let mut tum = okuma_uyarilari(&sonuc.sayfa, &sonuc.config)?;
         tum.append(&mut sonuc.uyarilar);
         sonuc.uyarilar = tum;
-        // Kapalı satırların permütasyonları, dengelenenlerin hepsinden sonra aynı akıştan çeker.
-        let mut akis = permutasyon_uretec(&sonuc);
-        sonuc.rapor = denge_raporu_akisla(&sonuc, &mut akis)?;
+        // Dengelenenler `Akis::Permutasyon`'dan, her kapalı sütun kendi akışından çeker (§7.2).
+        sonuc.rapor = denge_raporu(&sonuc)?;
         betimleyicileri_temizle(&mut sonuc.rapor, &mut sonuc.uyarilar)?;
-        let (mut kapali, kapali_uyarilari) = kapali_raporu(&sonuc, &mut akis)?;
+        let (mut kapali, kapali_uyarilari) = kapali_raporu(&sonuc)?;
         sonuc.uyarilar.extend(kapali_uyarilari);
         satirlari_temizle(&mut kapali, &mut sonuc.uyarilar)?;
         sonuc.kapali_satirlar = kapali;

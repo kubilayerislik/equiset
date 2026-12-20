@@ -53,7 +53,7 @@ const TABLO: ApaTablosu = {
     },
   ],
   not: [i("Not."), d(" SMD = standartlaştırılmış ortalama farkı.")],
-  dipnotlar: [[u("a"), d(" Bu değişkenin her seçeneği gruplara birebir eşit dağıtılmıştır.")]],
+  dipnotlar: [[u("a"), d(" Bu değişkenin her seçeneği gruplara orantılı dağıtılmıştır.")]],
 };
 
 test("tabloHtml: yalnız yatay kenarlıklar; sol ve sağ kenarlık yok", () => {
@@ -116,7 +116,7 @@ test("tabloMetni: satır ve sekme sayısı modelle uyumlu; boş hücre boş; Not
   assert.equal(satirlar[5], "İlᵃ\t\t\tχ²(3, N = 600) = 2,98\tFark anlamlı değil\t,390\t");
   assert.equal(satirlar[6], "  Ankara, n (%)\t100 (33,3)\t100 (33,3)\t\t\t\t0,000");
   assert.equal(satirlar[7], "Not. SMD = standartlaştırılmış ortalama farkı.");
-  assert.equal(satirlar[8], "ᵃ Bu değişkenin her seçeneği gruplara birebir eşit dağıtılmıştır.");
+  assert.equal(satirlar[8], "ᵃ Bu değişkenin her seçeneği gruplara orantılı dağıtılmıştır.");
   assert.ok(!m.endsWith("\n"));
 });
 

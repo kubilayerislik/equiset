@@ -211,8 +211,8 @@ function BilgiSatiri({
   const celiski = typeof ondalik === 'object' && 'Celiski' in ondalik ? ondalik.Celiski : null;
   // Kapalı ve önerisi kullanılamaz olan sütun yapılandırmaya `kullanilamaz` gider; tür yazısı da
   // bunu söyler (metin tablosu bölüm 4, 1. gözlem).
-  const tur =
-    sutunTuru(b) === 'kullanilamaz' ? KULLANILAMAZ_TURU : kategorik ? `${sutun?.distinct ?? 0} seçenek` : 'Sayı';
+  const kullanilamaz = sutunTuru(b) === 'kullanilamaz';
+  const tur = kullanilamaz ? KULLANILAMAZ_TURU : kategorik ? `${sutun?.distinct ?? 0} seçenek` : 'Sayı';
   const diger = digerBirlestirmeleri(durum, b.index).length > 0;
   const cokSecenek = cokSecenekBilgisi(durum, b);
   // "APA tablosunda göster" yalnız kapalı satırda (§13); kimlik benzeri sütunda neden satırı.
@@ -280,15 +280,21 @@ function BilgiSatiri({
         </div>
         <div className="text-sm text-ink-2">
           {tur}
-          {' · '}
-          <button
-            type="button"
-            aria-label={`türü değiştir: ${b.baslik}`}
-            className={`${BAG} text-sm`}
-            onClick={() => gonder({ tur: 'turDegistir', index: b.index, yeniTur: kategorik ? 'sayi' : 'secenek' })}
-          >
-            türü değiştir
-          </button>
+          {/* "türü değiştir" yalnızca türü "kullanılamaz" olan satırda gizlenir (Görev 24c); kapalı ama
+              kullanılabilir satırda kalır, çünkü tür APA tablosundaki gösterimi belirler. */}
+          {!kullanilamaz && (
+            <>
+              {' · '}
+              <button
+                type="button"
+                aria-label={`türü değiştir: ${b.baslik}`}
+                className={`${BAG} text-sm`}
+                onClick={() => gonder({ tur: 'turDegistir', index: b.index, yeniTur: kategorik ? 'sayi' : 'secenek' })}
+              >
+                türü değiştir
+              </button>
+            </>
+          )}
           {kategorik && b.acik && (
             <>
               <br />

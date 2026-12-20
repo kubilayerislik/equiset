@@ -82,11 +82,22 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
   - Yerelde geçip CI'da düşen test, iki ortam arasında bir fark demektir (Linux, Firefox, temiz kurulum). Fark
     bulunup adıyla yazılır; test atlanmaz, gevşetilmez, körlemesine yeniden çalıştırılmaz.
   - Düzeltme ayrı bir commit'tir; mesajında hangi commit'in CI'ını düzelttiği yazar.
-  - Her parça ayrı push edilir. Sonraki parça yerelde hazırlanabilir, ama öncekinin CI'ı yeşil olmadan commit
-    edilmez.
+  - ~~Her parça ayrı push edilir. Sonraki parça yerelde hazırlanabilir, ama öncekinin CI'ı yeşil olmadan commit
+    edilmez.~~ **Değişti (proje sahibi, 20 Aralık 2026; karar verildi).** Kural artık şöyle uygulanır:
+    - Uygulayıcı her commit'ten önce yereldeki tam test takımını çalıştırır (değişmedi).
+    - Her commit'ten sonra push edilir. CI beklenmeden sonraki commit'e geçilebilir.
+    - Herhangi bir CI koşusu kırmızı biterse yeni kod push'u durur; önce o düzeltilir.
+    - **Hangi commit'e bakılır** (proje sahibi, 20 Aralık 2026): aşağıdaki "son commit", CI'ın koştuğu son
+      commit'tir. Yalnızca `docs/superpowers/**` değiştiren commit'lerde CI koşmaz (Görev 26).
+    - Görev "tamamlandı" sayılmak için iki koşul gerekir: son commit'in CI'ı yeşil olmalı ve görevin hiçbir
+      commit'inde çözülmemiş kırmızı koşu kalmamalı. Gözden geçirme ondan sonra başlar.
+    - Şu işlerden önce CI'ın yeşil okunması aynen geçerlidir: altın dosya yenilemesi, main'e birleştirme, etiket
+      ve Release.
   - "CI yeşil" kararı bekleme komutunun çıkış koduna değil, koşu bittikten sonra
     `gh run view <id> --json status,conclusion` ile okunan sonuca dayanır: `completed` ve `success`.
-  - **İstisna (proje sahibi, 19 Aralık 2026; karar verildi):** yalnızca plan, spec ya da karar kaydı değiştiren
+  - **İstisna (proje sahibi, 19 Aralık 2026; karar verildi; 20 Aralık 2026'da gereksizleşti):** 20 Aralık kuralı
+    CI'ı beklemeyi her commit için kaldırdığından bu istisnaya artık gerek yok. Metin kayıt için durur. Yalnızca
+    plan, spec ya da karar kaydı değiştiren
     commit'ler, önceki commit'in CI'ı sürerken de push edilebilir. Koşullar:
     - Push, koşmakta olan bir CI'ı iptal etmez. Denetim (19 Aralık 2026): `.github/workflows/ci.yml` ve
       `dogrulama.yml`'de `concurrency` ayarı yok; GitHub bu durumda önceki koşuyu iptal etmez (`0e19db1`'in koşusu
@@ -973,6 +984,20 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
   - **Kılavuz kaynak yaması:** `docs/superpowers/plans/bekleyen/kilavuz-metin-gorev24.patch` olarak depoda durur;
     kılavuzun kaynağına şimdi uygulanmaz. Sıranın 5. adımında, görsellerin yeniden üretilmesiyle ve Görev 25'in
     kılavuz değişiklikleriyle birlikte yeniden uygulanır.
+  - **Bekleyen yamaya 5. adımda eklenecek değişiklikler** (proje sahibi, 20 Aralık 2026). Kaynak: Görev 25
+    raporu, "Kılavuz §6.4'ün ihtiyacı".
+    - **6.4 girişi:** önce başlık cümlesi ve özet listesi görünür; grafik "Ayrıntılı grafik" açılınca görünür.
+    - **Görseller:** iki görsel olur, kapalı durum (özet) ve açık durum (grafik); işaretler yeniden numaralanır.
+      Özet için yeni seçiciler: `grafik-ozeti`, `ozet-satiri`, `ozet-yakin`, `ayrintili-grafik`. Mevcut grafik
+      seçicileri bölüm açıldıktan sonra görünür.
+    - **Özet cümlesinin okunuşu:** eksik göstergesi kalıbı, "Grafikteki diğer N satırda …", "ve N satır daha
+      (ayrıntılı grafikte)" ve orantılı bilgiler için eklenen gri satır.
+    - **④ yön maddesi** (20 Aralık 2026'da düzeltildi, Görev 27): yön v0.3.0'daki gibi kalır (deney solda,
+      etiketler işaretsiz). Kılavuza yalnızca bir şey eklenir: grafiğin yanındaki Fark sütunu işaretsizdir
+      (mutlak değer); işaretli SMD APA tablosundadır.
+    - **▲ açıklama satırı** anılır: "▲ küçük fark (|fark| ≥ 0,1)".
+    - **Grup başlığı:** "Orantılı dağıtılan bilgiler" (büyük harfli görünümü "ORANTILI DAĞITILAN BİLGİLER").
+    - **6.3'teki Yaş satırı:** "bunu grafikteki Yaş satırında görürsünüz" cümlesi özet listesini de anar.
   - [ ] **`TABAKALAMA_KAPALI` son cümlesi** metin tablosundaki kesin metne çevrilir (`web/src/hatalar.ts:179`
     ve onu sabitleyen testler). Görev 25'ten sonra yapılır.
   - Kilitli satırlarda "dengelenmez" yazısı kalır.
@@ -991,7 +1016,22 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
       `docs/superpowers/specs/2026-12-20-esit-dagit-taramasi.md`'dedir (`de6e948`). (b) sınıfındaki 15 yer ve
       tarihli kayıt belgeleri değişmez. Sıra:
       1. [ ] **Görev 24c, Görev 25'ten sonra tek commit:** arayüzdeki 10 yer, `docs/kilavuz.md:313`, "türü
-         değiştir" gizlemesi ve tabakalama uyarısının son cümlesi.
+         değiştir" gizlemesi ve tabakalama uyarısının son cümlesi. Görev 25'ten eklenenler (proje sahibi, 20
+         Aralık 2026; karar verildi):
+         - **Orantılı dağıtılan bilgilerin ▲ satırları özete girmez.** Bu satırlar ayrıntılı grafikte kendi
+           başlıkları altında görünmeye devam eder.
+           - Bu bilgilerde ▲ varsa özetin sonuna tek bir gri satır eklenir (yer tutucu): "Orantılı dağıtılan
+             bilgilerde tam bölünemeyen kişilerden kalan küçük farklar var; ayrıntılı grafikte."
+           - Test: başlık "bütün bilgilerde çok yakın" derken özette ▲ satırı çıkmaz.
+           - [ ] **Görev 24c düzeltmesi** (proje sahibi, 20 Aralık 2026; karar verildi). Gri satır, özet listesi
+             boşken de gösterilir. Metin değişir; doluyken de boşken de aynı metin kullanılır: "Orantılı dağıtılan
+             bilgilerde, kişiler tam bölünemediği için kaçınılmaz küçük farklar kaldı; ayrıntılı grafikte
+             görebilirsiniz." Test: liste boş, başlık "bütün bilgilerde çok yakın", altında yalnızca bu satır
+             var. Görev 24c'nin gözden geçirmesinden çıkacak düzeltmelerle aynı turda yapılır.
+         - ~~`docs/kilavuz.md:350` güncellenir: eksen yönü eksi solda, artı sağda; etiketler işaretli.~~ Görev
+           27'ye taşındı (eksen kararı değişti, 20 Aralık 2026).
+         - Özet listesine `role="list"` eklenir (WebKit/VoiceOver; Görev 25'in gözden geçirmesi).
+         - Değer sütunlarının sırası (Fark, Deney, Kontrol) değişmez.
       2. Çekirdekteki 33 yer Görev 24b'ye girer. `1c-cokme`'deki iki hücre, yenileme raporunda "onaylı metin
          değişikliği" sınıfında görünür.
       3. Kılavuz kaynağı bekleyen yamayla değişir. Görsellerin metin dosyası ve görsel üreticisinin etiketi 5.
@@ -1021,7 +1061,8 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
     - Ardından: "Grafikteki diğer N satırda iki grup birbirine çok yakın."
     - Eksik göstergesi satırları 7d-1 kalıbıyla yazılır: "“Yaş” bilgisi boş olanlar: …".
     - En çok 10 satır gösterilir; kalanlar için "ve N satır daha (ayrıntılı grafikte)" yazılır.
-    - Satır sırası grafikteki ve tablodaki sırayla aynıdır.
+    - Satır sırası grafikteki sırayla aynıdır (20 Aralık 2026'da düzeltildi: grafik ve tablo farklı sıralıdır;
+      tablonun dosya sırası farklı kalır).
   - **Ayrıntılı grafik:** bugünkü grafik "Ayrıntılı grafik" başlığı altında katlı durur.
     - **Eksen yönü düzeltilir; v0.3.0 tasarımındaki aynalama kararı kalkar.**
       - Eksi solda, artı sağda; etiketler işaretlidir (−0,2 … 0,2).
@@ -1042,10 +1083,91 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
   5. kılavuzun yeniden üretilmesi (kısa son sayfa denetimi dahil);
   6. son inceleme ve yayım (her adım onayla).
 
+### Task 27: Aynalı eksen geri gelir, Fark sütunu işaretsiz (proje sahibi kararı, 20 Aralık 2026; Görev 24c'den sonra)
+
+Gerekçe (proje sahibi): grafiğin iki yanı, yanındaki Deney | Kontrol sütunlarıyla aynı yönde olsun. Görev 25'in
+eksen düzeltmesi bu görevle geri alınır.
+
+- [ ] **Eksen:**
+  - deney solda, kontrol sağda;
+  - eksen etiketleri işaretsiz (0,2 · 0,1 · 0 · 0,1 · 0,2);
+  - sol altta "{deney} grubunda daha fazla", sağ altta "{kontrol} grubunda daha fazla", kullanıcının grup
+    etiketleriyle.
+- [ ] **Fark sütunu:** grafiğin yanındaki Fark sütunu mutlak değerle yazılır (İstanbul "0,170"). APA tablosundaki
+  işaretli SMD değişmez. Ayrıntılı tablodaki SMD de değişmez; ayrıntılı tablo değişirse bu bir sapmadır ve
+  durulup sorulur.
+- [ ] **Yön testi uyarlanır:**
+  - Her satırda nokta, değeri büyük olan grubun yanında durur.
+  - Fark sütunundaki sayı, noktanın merkeze uzaklığıyla tutarlıdır.
+  - Test önce bugünkü (aynasız) grafikte düşer.
+- **Değişmeyenler:** Görev 25'in öteki parçaları (özet listesi, ▲ açıklaması, eksik göstergesi satırları, sıra
+  kuralı) ve Görev 24c'deki değişiklikler.
+- [ ] **Belgeler:**
+  - `docs/kilavuz.md:350` bu düzene göre yazılır.
+  - v0.3.0 tasarım belgesindeki not zaten düzeltildi.
+  - Kullanım kılavuzu 6.4'ün "④ yön maddesi tersine döner" notu kalkar: yön v0.3.0'daki gibidir, yalnızca Fark
+    sütunu işaretsizdir. Bu, bekleyen yamaya 5. adımda eklenecekler listesinde düzeltilir.
+
+### Task 26: CI hızlandırma (A ve D; proje sahibi kararı, 20 Aralık 2026)
+
+Gerekçe (ölçüm, 20 Aralık 2026, son 5 başarılı koşu):
+- `ci` işi ortalama 1.182 sn sürüyor; bunun 1.001 sn'si e2e (webkit ≈ 370, firefox ≈ 318, chromium ≈ 280 sn).
+- 17 Aralık'tan bu yana v031'deki 93 commit'in 38'i yalnızca `docs/superpowers/` değiştirdi.
+
+Yürütme: tek uygulayıcı, kendi gözden geçirmesiyle. Paralel çalışma kuralı geçerli; en fazla iki uygulayıcı ve
+ayrık dosyalar.
+
+**Files:** `.github/workflows/ci.yml`. Gerekirse `scripts/ci-yerel.sh` ve `scripts/olcum-ozeti.mjs`.
+`web/playwright.config.ts` değişmez.
+
+- [ ] **A. e2e tarayıcı başına üç paralel işe bölünür.**
+  - HTML bir kez, derleme işinde derlenir. e2e işleri aynı dosyayı yapıttan alır.
+  - Yapıt adı (`equiset-yapit`) ve içeriği değişmez; yayım akışındaki SHA denetimi aynen çalışır.
+  - e2e test sayısı koruması üç işin sonuçlarını birleştirerek denetler.
+  - Ölçüm özeti ve ölçüm yapıtları tarayıcı başına korunur.
+  - Playwright `workers: 1` değişmez. Bu ayarın nedeni (ölçüm testleri, iptal tohumu vb.) görev raporuna yazılır.
+  - B (Playwright konteyneri ya da bağımlılık önbelleği) yalnızca A'dan sonra ölçümle gerekçelenirse ele alınır.
+- [ ] **D. Belge commit'lerinde CI koşmaz.**
+  - Yalnızca `docs/superpowers/**` değişen push'larda `ci` iş akışı koşmaz (`paths-ignore`). Bu iş akışı `ci`,
+    `istatistik` ve `wasm-esitlik` işlerini içerir.
+  - Kılavuz kaynağı (`docs/kullanim-kilavuzu*`), `web/kilavuz/` ve `docs/kilavuz.md` CI'dan geçmeye devam eder.
+- **C. `pull_request` tetikleyicisi kalır.**
+- **Yapıldı (20 Aralık 2026):** `ci-hizlandirma` dalında `3b9af82`, gözden geçirme onaylı. Kararlar (proje sahibi,
+  20 Aralık 2026; karar verildi):
+  - **`paths-ignore` pull_request'te de kalır.** Brief'teki sapma kabul edildi; sapma denetleyicinin brief'inden
+    gelmişti.
+  - **Sınır:** Bir dalın açık PR'ı varken (ör. yayımdan önce v031 → main), yalnızca belge değiştiren bir push
+    `pull_request` CI'ını yine başlatır, çünkü PR'ın farkında kod da vardır. Bu not `docs/surum-yayimlama.md`'ye de
+    eklenir.
+  - [ ] `docs/surum-yayimlama.md:8`'deki "PR'ın son push koşusu" ifadesi yeni CI düzenine göre düzeltilir ("CI'ın
+    koştuğu son commit'in koşusu"). v0.3.1 yayımından önce yapılır. Yapıldığı, "Sürüm öncesi elle denetim"deki
+    maddeyle denetlenir.
+  - README'nin CI bölümü (82. ve 84. satırlar) belge PR'ına kalır.
+  - **Birleştirme sırası (onaylı):**
+    1. Görev 24c bitince `ci-hizlandirma` v031'e birleştirilir.
+    2. Birleşmiş v031'in ilk koşusunda e2e sayısı doğrulanır: tarayıcı başına 108, üç tarayıcı.
+    3. Ardından v050 eşitlenir.
+- [ ] **Doğrulama:**
+  - Aynı commit'te yeni düzenin derlediği HTML'in SHA'sı, bugünkü CI'ın verdiği SHA ile aynıdır.
+  - Yeni düzenin ilk koşusunun iş ve adım süreleri raporlanır.
+  - Yalnızca `docs/superpowers/` değiştiren bir deneme commit'inin CI'ı tetiklemediği gösterilir.
+- **Düzen (proje sahibi, 20 Aralık 2026; onaylandı):** Görev 26, ayrı bir dalda (`ci-hizlandirma`, güncel
+  `origin/v031`'den) ve ayrı bir worktree'de çalışır. Çalışan iki uygulayıcıdan biri bitince başlar. Gözden
+  geçirmeden sonra v031'e birleştirilir.
+- [ ] **Birleşmeden sonra** (proje sahibi, 20 Aralık 2026). Birleşmiş v031'in ilk CI koşusunda doğrulananlar:
+  - e2e test sayısı koruması, Görev 25'in eklediği testler dahil, üç tarayıcıda beklenen sayıyı buluyor;
+  - toplam e2e test sayısı = birleşmeden önceki v031 koşusundaki sayı + Görev 25'in eklediği testler.
+
+  Ardından v050 güncel v031 ile eşitlenir; v050 de yeni CI düzeniyle koşar.
+
 ## Sürüm öncesi elle denetim
 
 - [ ] Windows: indirilmemiş bir sonuç varken Dosya adımındaki sayfa listesini açıp Enter ile başka bir sayfa seç;
   "yeni dosyaya geçilsin mi?" sorusu açık kalmalı. (Otomatik test sistem listesine ulaşamıyor.)
+- [ ] `docs/surum-yayimlama.md` yeni CI düzenine göre güncel (proje sahibi, 20 Aralık 2026; Görev 26):
+  - 8. satırdaki koşu ifadesi düzeltildi;
+  - açık PR varken belge push'unun CI'ı başlatacağı not edildi;
+  - yapıt adımları `equiset-yapit`'e göre doğru.
 
 ## Sonraki belge PR'ına kalanlar
 
@@ -1064,10 +1186,14 @@ main'de. Aşağıdaki CLAUDE.md maddesi bu yüzden kapandı. Kılavuz dizgisi ma
   küçük harfe çevirme Türkçe kurallarıyla yapılır (İ→i, I→ı).
 - [ ] **CLAUDE.md'ye paralel çalışma kuralı (proje sahibi, 20 Aralık 2026).** v031 main'e birleşirken Global
   Constraints'teki "Paralel çalışma kuralı" eklenir.
-- [ ] **CLAUDE.md'ye CI bekleme istisnası (proje sahibi, 19 Aralık 2026).** v031 main'e birleşirken eklenir:
-  yalnızca plan, spec ya da karar kaydı değiştiren commit'ler önceki commit'in CI'ı sürerken push edilebilir;
-  push koşan CI'ı iptal etmemeli (iş akışlarında `cancel-in-progress` yok); önceki CI sonucu yine okunur,
-  kırmızıysa iş durur; kod, test, altın dosya ve kılavuz kaynağı için bekleme kuralı aynen geçerli.
+- [ ] **CLAUDE.md'ye CI kuralı (proje sahibi, 20 Aralık 2026; 19 Aralık'taki belge commit'i istisnasının yerini
+  alır, o istisna gereksizleşti).** v031 main'e birleşirken Global Constraints'teki 20 Aralık metni eklenir:
+  - her commit'ten önce yerelde tam takım;
+  - push'tan sonra CI beklenmeden devam;
+  - kırmızı bir koşu yeni kod push'unu durdurur;
+  - görev ancak son commit'in CI'ı yeşilken ve çözülmemiş kırmızı koşu yokken tamamlanır; "son commit", CI'ın
+    koştuğu son commit'tir (yalnızca `docs/superpowers/**` değiştiren commit'lerde CI koşmaz);
+  - altın yenilemesi, main'e birleştirme, etiket ve Release öncesinde CI yeşil okunur.
 
 - CLAUDE.md'ye iki kalıcı kural (proje sahibi, 17 Aralık 2026):
   - main'e birleştirme ya da push, etiket ve Release işlemleri için açık onay. İstek tek mesajda: ne yapılacak,

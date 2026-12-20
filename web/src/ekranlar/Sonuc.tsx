@@ -11,7 +11,7 @@ import { indir } from '../indir';
 import { ALFA_INDIRME_NOTU } from '../metinler-v031';
 import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
 import { indirilmemisSonucVar, seciliIndirildi, tekrarUyarisiMetni, yeniDosyaSorusu } from '../model/durum';
-import { bilgiDurumlari, ekranUyarilari, farkAyrintilari, grafikBasligi, hukum, loveSatirlari, sabitAtananlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
+import { bilgiDurumlari, ekranUyarilari, farkAyrintilari, grafikBasligi, grafikOzeti, hukum, loveSatirlari, sabitAtananlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
 import { yeniTohum } from '../model/tohum';
 import type { Alfa } from '../tipler/cekirdek/Alfa';
 import type { GrafikDegeri } from '../tipler/cekirdek/GrafikDegeri';
@@ -153,6 +153,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   const gosterilenUyarilar = ekranUyarilari(uyarilar);
   const durumlar = bilgiDurumlari(rapor, yapilandirma, uyarilar, adlar, sabit);
   const h = hukum(durumlar, uyarilar, kriter);
+  const loveGruplari = loveSatirlari(rapor, yapilandirma, sabit);
   const tekrar = tekrarUyarisiMetni(durum);
   const { n_t, n_c, m, a, r, cekim } = rapor.genel;
   const toplam = durum.dosya?.sema.n_rows ?? n_t + n_c;
@@ -263,10 +264,11 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
         </summary>
         <div className="mt-3 flex flex-col gap-4">
           <LoveGrafigi
-            gruplar={loveSatirlari(rapor, yapilandirma, sabit)}
+            gruplar={loveGruplari}
             grafik={sonuc.grafik}
             adlar={adlar}
             baslik={grafikBasligi(durumlar, farkAyrintilari(rapor, durumlar), h.tur)}
+            ozet={h.tur === 'notr' ? null : grafikOzeti(loveGruplari, rapor)}
           />
           <ApaTablosu apa={secili.apa} alfa={sonuc.alfa} onAlfa={alfaSec} />
           <h2 className="m-0 mt-2 text-base font-semibold">Tablo</h2>

@@ -136,7 +136,7 @@ test('TABAKALAMA_KAPALI', async ({ page }) => {
   });
   await raporuAc(page);
   const ortak =
-    'bazı seçenekler çok az kişide olduğu için gruplar bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. Orantılı dağıtım gerekiyorsa az kişili seçenekleri birleştirmeyi ya da daha az bilgide işaretlemeyi deneyin.';
+    'bazı seçenekler çok az kişide olduğu için gruplar bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. Orantılı dağıtım gerekiyorsa az kişili seçenekleri birleştirmeyi ya da “orantılı dağıt” kutusunu daha az bilgide işaretlemeyi deneyin.';
   const tek = `“Kod” bilgisine göre orantılı dağıtım yapılamadı: ${ortak}`;
   await expect(page.getByTestId('uyari-listesi')).toContainText(tek);
   await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Kod"]')).toContainText(tek);

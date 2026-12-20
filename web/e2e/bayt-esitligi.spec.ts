@@ -31,7 +31,7 @@ type Sutun = AllocationConfig['columns'][number];
 type Role = 'id' | 'unused' | 'numeric' | 'categorical' | 'stratum';
 /**
  * Rol kısaltması: kimlik ve kapalı bilgi kullanılamaz + kapalı (buradaki fikstürlerde kimlik ve
- * kapalı sütunların önerisi kullanılamaz); tabaka seçenek + eşit dağıt.
+ * kapalı sütunların önerisi kullanılamaz); tabaka seçenek + orantılı dağıt.
  */
 const ALANLAR: Record<Role, Pick<Sutun, 'tur' | 'dengelensin' | 'esit_dagit'>> = {
   id: { tur: 'kullanilamaz', dengelensin: false, esit_dagit: false },
@@ -114,7 +114,7 @@ const SENARYOLAR: Senaryo[] = [
     beklenen: { ...ORNEK_KUCUK.beklenen, alfa: '0.01' },
   },
   {
-    ad: 'tabakali-600, İl birebir eşit (Az kişili seçenekler), hassasiyet 0,01',
+    ad: 'tabakali-600, İl orantılı dağıtım (Az kişili seçenekler), hassasiyet 0,01',
     dosya: 'tabakali-600.xlsx',
     bilgiler: async (page) => {
       const il = satir(page, 'İl');

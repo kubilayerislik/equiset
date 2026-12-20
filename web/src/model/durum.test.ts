@@ -375,7 +375,7 @@ test("sablondan_gelen_birlestirme_kapali_sutunda_korunur", () => {
 });
 
 test("kimlik_dengelenmez_esit_dagitilmaz", () => {
-  // Açık, eşit dağıtılan bir seçenek kimlik yapılır: yapılandırmada kapalı ve eşit dağıtılmaz.
+  // Açık, orantılı dağıtılan bir seçenek kimlik yapılır: yapılandırmada kapalı ve orantılı dağıtılmaz.
   const d = uygula(
     oku(),
     { tur: "tabakaDegistir", index: 2, tabaka: true },
@@ -679,7 +679,7 @@ const SABLONLU = sema([
   sutun(3, "Öğrenci No", { kimlik_adayi: true }),
 ]);
 
-/** Eşleşen sütunun tür ve dengeleme alanları (eşit dağıtma yok). */
+/** Eşleşen sütunun tür ve dengeleme alanları (orantılı dağıtım yok). */
 function alan(
   tur: Tur,
   dengelensin: boolean,

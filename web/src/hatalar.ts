@@ -176,7 +176,7 @@ export function tabakalamaKapaliMetni(bilgiler: string[] = []): string {
       ? 'Orantılı dağıtım yapılamadı'
       : `${veListesi(bilgiler)} ${coklu ? 'bilgilerine' : 'bilgisine'} göre orantılı dağıtım yapılamadı`;
   const bunlar = coklu ? 'Bu bilgiler' : 'Bu bilgi';
-  return `${bas}: bazı seçenekler çok az kişide olduğu için gruplar ${coklu ? 'bu bilgilere' : 'bu bilgiye'} göre bölünemedi. ${bunlar} yine de diğerleriyle birlikte dengelendi. Orantılı dağıtım gerekiyorsa az kişili seçenekleri birleştirmeyi ya da daha az bilgide işaretlemeyi deneyin.`;
+  return `${bas}: bazı seçenekler çok az kişide olduğu için gruplar ${coklu ? 'bu bilgilere' : 'bu bilgiye'} göre bölünemedi. ${bunlar} yine de diğerleriyle birlikte dengelendi. Orantılı dağıtım gerekiyorsa az kişili seçenekleri birleştirmeyi ya da “orantılı dağıt” kutusunu daha az bilgide işaretlemeyi deneyin.`;
 }
 
 /** Bilgiler ekranında herkeste aynı değer olan sütunun anahtarının yanındaki metin. */

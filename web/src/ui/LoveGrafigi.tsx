@@ -1,4 +1,6 @@
-// Denge (Love) grafiği (v0.3.0 tasarım §6): başlık cümlesi ve yönerge; bilgi/seçenek başına satır;
+// Denge (Love) grafiği (v0.3.0 tasarım §6; Görev 25, seçenek C): başlık cümlesi; altında küçük farklı
+// satırların özet cümleleri; grafik kapalı "Ayrıntılı grafik" bölümünde, yönerge ve ▲ açıklamasıyla.
+// Grafikte bilgi/seçenek başına satır;
 // ±0,1 aralığında bütün satırları kesen TEK gölgeli şerit (`surface-2`) ve tek sıfır çizgisi;
 // noktalar `accent`, |SMD| ≥ 0,1 `warning` ▲. SMD her yerde deney − kontrol; negatif fark sıfırın
 // SOLUNA (kontrol grubunda daha fazla), pozitif SAĞINA (deney grubunda daha fazla) çizilir; eksen
@@ -13,7 +15,15 @@
 // içeriğe bağlı (auto) iz yok; her satır ızgarası aynı genişlikte aynı sütunları kurar.
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { GRAFIK_METINLERI as M } from '../hatalar';
-import { eksenEtiketleri, eksenEtiketMetni, eksenSiniri, type LoveGrup, type LoveSatiri } from '../model/sonuc';
+import { AYRINTILI_GRAFIK, GRAFIK_ISARET_ACIKLAMASI, OZET_DEGERLERI, OZET_KALAN, OZET_ORANTILI, OZET_YAKIN } from '../metinler-v031';
+import {
+  eksenEtiketleri,
+  eksenEtiketMetni,
+  eksenSiniri,
+  type GrafikOzeti,
+  type LoveGrup,
+  type LoveSatiri,
+} from '../model/sonuc';
 import type { GrafikDegeri } from '../tipler/cekirdek/GrafikDegeri';
 
 const BAND = 0.1;
@@ -155,17 +165,73 @@ function tabloyaGit(e: MouseEvent<HTMLAnchorElement>) {
   document.getElementById('apa-tablosu-baslik')?.focus({ preventScroll: true });
 }
 
+/**
+ * Özet (Görev 25, seçenek C): küçük farklı satırlar düz cümlelerle, grafikle aynı sırada; en çok 10,
+ * kalanı "ve N satır daha"; ardından öteki satırlar için tek cümle. Küçük farklı satır yoksa liste ve
+ * o cümle yazılmaz (başlık cümlesi yeter). Orantılı dağıtılan bilgilerin ▲ satırları listeye girmez;
+ * bu bilgilerde ▲ varsa sonda tek gri satır yazılır (Görev 24c). `role="list"`: `list-none` listesi
+ * WebKit/VoiceOver'da liste anlamını yitirmesin.
+ */
+function Ozet({ ozet, grafik, adlar }: { ozet: GrafikOzeti; grafik: GrafikDegeri[]; adlar: [string, string] }) {
+  if (ozet.satirlar.length === 0 && !ozet.orantiliFark) return null;
+  return (
+    <div className="flex flex-col gap-2 text-[15px]">
+      {ozet.satirlar.length > 0 && (
+        <>
+          <ul data-testid="grafik-ozeti" role="list" className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {ozet.satirlar.map((o) => {
+              const g = grafik[o.sira] ?? { deney: '—', kontrol: '—' };
+              return (
+                <li key={o.sira} data-testid="ozet-satiri" className="flex gap-2">
+                  <span aria-hidden="true" className="text-warning">
+                    ▲
+                  </span>
+                  <span data-testid="ozet-cumlesi" className="min-w-0 break-words">
+                    <span className="font-medium text-ink">{o.etiket}</span>: {M.yon(o.deneyFazla ? adlar[0] : adlar[1])}{' '}
+                    <span className="text-ink-2">{OZET_DEGERLERI(adlar, g.deney, g.kontrol)}</span>
+                  </span>
+                </li>
+              );
+            })}
+            {ozet.kalan > 0 && (
+              <li data-testid="ozet-kalan" className="pl-6 text-ink-2">
+                {OZET_KALAN(ozet.kalan)}
+              </li>
+            )}
+          </ul>
+          {ozet.yakin > 0 && (
+            <p className="m-0 flex gap-2 text-ink-2">
+              <span aria-hidden="true" className="text-success">
+                ●
+              </span>
+              <span data-testid="ozet-yakin">{OZET_YAKIN(ozet.yakin)}</span>
+            </p>
+          )}
+        </>
+      )}
+      {ozet.orantiliFark && (
+        <p data-testid="ozet-orantili" className="m-0 text-ink-2">
+          {OZET_ORANTILI}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function LoveGrafigi({
   gruplar,
   grafik,
   adlar,
   baslik,
+  ozet,
 }: {
   gruplar: LoveGrup[];
   grafik: GrafikDegeri[];
   /** [deney, kontrol] etiketleri. */
   adlar: [string, string];
   baslik: string;
+  /** Başlığın altındaki özet; karşılaştırma yoksa (`null`) yazılmaz. */
+  ozet: GrafikOzeti | null;
 }) {
   const baslikKimligi = useId();
   const [acik, setAcik] = useState<Record<string, boolean>>({});
@@ -199,14 +265,16 @@ export function LoveGrafigi({
   const isaretler = eksenEtiketleri(r, genislik);
   const bandSol = `${((r - BAND) / (2 * r)) * 100}%`;
   const bandGenislik = `${(BAND / r) * 100}%`;
-  return (
-    <div className="flex flex-col gap-3">
+  // Kapalı "Ayrıntılı grafik" bölümünün içi: yönerge, ▲ açıklaması ve grafiğin kendisi.
+  const cizim = (
+    <>
       <div className="flex flex-col gap-1">
-        <p id={baslikKimligi} data-testid="grafik-basligi" className="m-0 text-[15px] font-medium text-ink">
-          {baslik}
-        </p>
         <p data-testid="grafik-yonergesi" className="m-0 text-sm text-ink-2">
           {M.yonerge}
+        </p>
+        <p data-testid="grafik-isaret-aciklamasi" className="m-0 text-sm text-ink-2">
+          <span className="text-warning">▲</span>
+          {GRAFIK_ISARET_ACIKLAMASI.slice(1)}
         </p>
       </div>
       <div
@@ -282,6 +350,26 @@ export function LoveGrafigi({
           </div>
         </div>
       </div>
+    </>
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <p id={baslikKimligi} data-testid="grafik-basligi" className="m-0 text-[15px] font-medium text-ink">
+        {baslik}
+      </p>
+      {ozet && <Ozet ozet={ozet} grafik={grafik} adlar={adlar} />}
+      <details data-testid="ayrintili-grafik" className="group/grafik">
+        <summary className="cursor-pointer list-none py-1.5 text-[15px] text-link [&::-webkit-details-marker]:hidden">
+          <span
+            aria-hidden="true"
+            className="mr-2 inline-block transition-transform duration-150 group-open/grafik:rotate-90 motion-reduce:transition-none"
+          >
+            ›
+          </span>
+          {AYRINTILI_GRAFIK}
+        </summary>
+        <div className="mt-2 flex flex-col gap-3">{cizim}</div>
+      </details>
       <a href="#apa-tablosu" onClick={tabloyaGit} className="self-start text-sm text-link hover:underline">
         {M.tabloBaglantisi}
       </a>

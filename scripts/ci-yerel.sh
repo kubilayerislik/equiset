@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # CI ile aynı adımları aynı sırayla çalıştırır; ilk hatada durur.
 # E2E_PROJECTS="chromium webkit" ile e2e projeleri daraltılabilir (varsayılan: üçü de).
+# Yalnız CI: EQUISET_CI_ISTATISTIK_AYRI=1 ve EQUISET_CI_E2E_AYRI=1 ilgili adımı ayrı işe bırakır.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -76,6 +77,12 @@ adim 13/14 "tip denetimi"
 pnpm --filter @equiset/web exec tsc --noEmit
 
 adim 14/14 "e2e ($E2E_PROJECTS)"
+if [ "${EQUISET_CI_E2E_AYRI:-}" = "1" ]; then
+  echo "EQUISET_CI_E2E_AYRI=1: e2e testleri tarayıcı başına ayrı CI işlerinde çalışır; bu adım atlandı."
+  echo
+  echo "Tüm adımlar geçti (e2e ayrı işlerde)."
+  exit 0
+fi
 proje_bayraklari=()
 for p in $E2E_PROJECTS; do
   proje_bayraklari+=("--project=$p")

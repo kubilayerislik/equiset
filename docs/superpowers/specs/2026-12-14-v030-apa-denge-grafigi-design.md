@@ -124,6 +124,12 @@ Taslak: `.superpowers/brainstorm/…/denge-grafigi-v4.html` (proje sahibi görd�
 
 - ±0,1 aralığı bütün satırları kesen tek bir gölgeli şerit (`--surface-2`); şeridin üstünde "ihmal edilebilir fark (±0,1)". Satır başına gri çubuk kalkar.
 - Sıfır çizgisi, noktalar (`--accent`), ▲ işareti (`--warning`), eksen adımları (mevcut kurallar, 0,1 / 0,2 / 0,5 / 1 / 2 / 5, en az 40 px) korunur.
+- **[v0.3.1'de geri geldi; Fark sütunu işaretsiz: proje sahibinin kararı, 20 Aralık 2026; v031 planı Görev 27.]**
+  - Görev 25 aynalamayı bir süre kaldırmıştı (eksi solda, artı sağda). Aynı gün aşağıdaki aynalı eksene geri
+    dönüldü: deney solda, kontrol sağda; etiketler işaretsiz.
+  - Gerekçe: grafiğin iki yanı, yanındaki Deney | Kontrol sütunlarıyla aynı yönde olsun.
+  - Çelişkinin kaynağı olan işaret kaldırılır: grafiğin yanındaki Fark sütunu mutlak değerle yazılır. APA
+    tablosundaki işaretli SMD değişmez.
 - **Grafik aynalanır (proje sahibinin kararı, 14 Aralık 2026):** SMD her yerde "deney − kontrol" olarak kalır (pozitif: deney grubunda daha yüksek; işaret çevrilmez), ama pozitif fark sıfırın **soluna**, negatif fark **sağına** çizilir. Böylece grafikte ve tabloda aynı yön olur: solda deney, sağda kontrol.
 - Eksen etiketleri **işaretsiz** yazılır (0,2 · 0,1 · 0 · 0,1 · 0,2); uç etiket yedeği (−r, 0, r) de işaretsiz.
 - Eksenin altında yön yazısı, **oksuz**: sol yarının altında "{deney} grubunda daha fazla", sağ yarının altında "{kontrol} grubunda daha fazla". Ek uyumu sorunu olmasın diye "… grubunda" kalıbı.

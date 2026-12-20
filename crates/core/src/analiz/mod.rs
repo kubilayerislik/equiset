@@ -5,6 +5,7 @@ pub mod hata;
 pub mod metinler;
 pub mod oku;
 pub mod sonuc;
+pub mod wwc;
 
 use serde::{Deserialize, Serialize};
 

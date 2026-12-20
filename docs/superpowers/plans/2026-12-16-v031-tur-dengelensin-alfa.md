@@ -1435,6 +1435,27 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
      birini daha az sıkı tutabilir ve her bilgi, bu sütun da dahil, daha gevşek dengelenir. Az kişili seçenekleri
      dosyanızda birleştirin (örneğin “Diğer” altında) ya da bu bilgiyi kapalı bırakın."
 5. **Sıra (proje sahibi, 20 Aralık 2026).** Görev 32 → Görev 33 → A düzeltmeleri → B aşaması.
+7. **A düzeltme turu 1'in sonucu** (`a43fe65`, kilavuz-a). Üç nokta açık kaldı: 5. bölümün kısa sayfası, 6 puntonun
+   altındaki görseller ve yeni "…" kuralı.
+   - **Kararlar** (proje sahibi, 20 Aralık 2026):
+     1. **5. bölüm: Seçenek A ve Gelişmiş ayarlar görselinin %74'e küçültülmesi.** A, kontrol listesinin
+        kısaltılmasıdır. Görselde en küçük yazı en az 6 punto kalmalıdır; ölçülüp raporlanır. Koşullar:
+        - "Kişi sayısı tekse [[Eşit böl]] bir kişiyi hiçbir gruba almaz" bilgisi kontrol listesinde kalır.
+        - "her grupta en az 2 kişi" ifadesi yalnızca programın gerçek bir kuralıysa kalır; kodda nerede olduğu
+          raporlanır. Değilse çıkarılır.
+        - Sonuç dizilmiş PDF'te doğrulanır. 5. bölüm kısa bir son sayfayla bitmemeli. Başka hiçbir bölümde yeni kısa
+          sayfa ya da üçte birden büyük boşluk oluşmamalı. Oluşursa durulur ve sayfa görüntüleriyle proje sahibine
+          getirilir.
+        - Kontrol listesinin eski ve yeni hâli metin tablosunun Kararlar bölümüne yazılır. Kesin metin bu turda
+          çıkar ve tur bitince yazılır.
+     2. **6 punto: seçenek (a).** Kılavuz aracının yerleşim denetimi, içinde denetim öğesi olmayan blok metni (span
+        dahil) paragraf sayar. Arayüz değişmez. İki görsel yaklaşık 1100 pikselden yeniden alınır. En küçük yazının
+        en az 6 punto olduğu ölçülür; "Yeni" rozeti de buna dahildir.
+     3. **"…" kuralı onaylandı.** "…" yalnızca alıntının başında ya da sonunda olabilir. Kalan kısım en az 12
+        karakter olmalıdır; değilse denetim düşer. Testler:
+        - geçerli bir kısaltma;
+        - ortada "…" (düşer);
+        - çok kısa kalan kısım (düşer).
 6. **SSS, sayı olmayan değerler** (proje sahibi, 20 Aralık 2026; B aşamasında yapılır). 9. bölümdeki "Sayı olmayan
    değerlerin boş sayılacağını söylüyor." maddesinin sonuna şu eklenir: "«Bilgisi eksik kişiler» için
    [[Gruplara alma]] seçiliyse bu kişiler gruplara alınmaz ve Sonuç ekranındaki eksik bilgi dökümünde o sütunun

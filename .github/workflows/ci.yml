@@ -1,8 +1,14 @@
 name: CI
 
+# Yalnızca docs/superpowers/** değişen push ve PR'larda iş akışı koşmaz (Görev 26, D). Kılavuz
+# kaynağı (docs/kullanim-kilavuzu*), web/kilavuz/ ve docs/kilavuz.md bu yolun dışındadır; CI'dan geçer.
 on:
   push:
+    paths-ignore:
+      - 'docs/superpowers/**'
   pull_request:
+    paths-ignore:
+      - 'docs/superpowers/**'
 
 permissions:
   contents: read
@@ -79,19 +85,6 @@ jobs:
       - name: Bağımlılıkları kur
         run: pnpm install --frozen-lockfile
 
-      - name: Playwright sürümü
-        id: pw
-        run: echo "surum=$(pnpm --filter @equiset/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-
-      - name: Playwright tarayıcı önbelleği
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.surum }}
-
-      - name: Playwright tarayıcıları
-        run: pnpm --filter @equiset/web exec playwright install --with-deps chromium firefox webkit
-
       # checkout sığ ve etiketsizdir; kılavuz testleri yöntem kılavuzunu (docs/kilavuz.md) kılavuzun
       # anlattığı sürümün etiketinden okur. Sürüm web/kilavuz/html.ts'teki KILAVUZ_SURUMU'ndan gelir.
       - name: Kılavuz sürümünün etiketi
@@ -103,33 +96,17 @@ jobs:
             || { echo "::error::KILAVUZ_SURUMU sürüm biçiminde değil: '$S'"; exit 1; }
           git fetch --no-tags --depth=1 origin "refs/tags/v${S}:refs/tags/v${S}"
 
-      # Yerel betikle aynı adımlar (e2e: üç proje, tek koşucuda sırayla). Betik, üretilen TS
-      # tiplerini (`pnpm tipler`) yeniden üretir ve `git diff --exit-code -- web/src/tipler/cekirdek`
-      # ile güncelliğini denetler; ayrıca `--features ts` ile clippy çalıştırır.
+      # Yerel betikle aynı adımlar; e2e (14. adım) burada atlanır ve tarayıcı başına `e2e` işlerinde
+      # bu işin derlediği HTML ile koşar. Betik, üretilen TS tiplerini (`pnpm tipler`) yeniden üretir ve
+      # `git diff --exit-code -- web/src/tipler/cekirdek` ile güncelliğini denetler; ayrıca
+      # `--features ts` ile clippy çalıştırır.
       - name: CI adımları
         env:
           # Yavaş istatistik testleri ayrı `istatistik` işinde çalışır.
           EQUISET_CI_ISTATISTIK_AYRI: '1'
+          # e2e testleri tarayıcı başına ayrı `e2e` işlerinde çalışır.
+          EQUISET_CI_E2E_AYRI: '1'
         run: pnpm ci:yerel
-
-      # Betik de yerelde denetler; burada üç motor zorunlu olarak yeniden doğrulanır.
-      - name: e2e test sayısı koruması
-        run: node scripts/olcum-ozeti.mjs --denetle chromium firefox webkit
-
-      - name: Ölçüm özeti
-        if: always()
-        run: node scripts/olcum-ozeti.mjs
-
-      - name: Ölçüm yapıtı
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: olcumler-${{ github.sha }}
-          path: |
-            web/dist/olcum-boyut.json
-            web/test-results/olcumler/
-          if-no-files-found: ignore
-          retention-days: 14
 
       # Lisans dosyasını derleme yazar. `if-no-files-found` yalnız hiçbir dosya yoksa durur; bu dosya ayrıca denetlenir.
       - name: Üçüncü taraf lisans dosyası var ve boş değil
@@ -141,6 +118,130 @@ jobs:
           test -s "$dosya" || { echo "::error::$dosya yok ya da boş"; exit 1; }
           sha256sum "$dosya"
 
+      # HTML yalnızca burada derlenir. e2e işleri ve `e2e-sayisi` aynı dosyaları bu iç yapıttan alır;
+      # `equiset-yapit` bütün e2e işleri geçtikten sonra `e2e-sayisi` işinde bu dosyalardan yüklenir.
+      - name: Derleme yapıtı (iç; e2e işleri için)
+        uses: actions/upload-artifact@v7
+        with:
+          name: derleme-${{ github.sha }}
+          path: |
+            web/dist/equiset-v*.html
+            web/dist/equiset-v*.html.sha256
+            web/dist/equiset-v*-ucuncu-taraf-lisanslari.txt
+            web/dist/olcum-boyut.json
+          if-no-files-found: error
+          retention-days: 14
+
+  # Tarayıcı başına bir iş. Playwright ayarı (workers: 1) değişmez; her iş tek projeyi koşar.
+  e2e:
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      # Bir tarayıcı düşse de diğerleri sonuna kadar koşar (eski düzende üç proje tek koşuda sürerdi).
+      fail-fast: false
+      matrix:
+        proje: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+
+      # globalSetup iptal girdisini (cargo run -p equiset-testdata-gen), bayt eşitliği testi yerel
+      # çekirdek örneğini (cargo build --release) üretir; Rust gerekir.
+      - name: Rust araç zincirini kur
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Bağımlılıkları kur
+        run: pnpm install --frozen-lockfile
+
+      - name: Playwright sürümü
+        id: pw
+        run: echo "surum=$(pnpm --filter @equiset/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      # Anahtar tarayıcıyı içerir: her iş yalnız kendi tarayıcısını kurar ve önbelleğe yazar.
+      - name: Playwright tarayıcı önbelleği
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.surum }}-${{ matrix.proje }}
+
+      - name: Playwright tarayıcısı
+        run: pnpm --filter @equiset/web exec playwright install --with-deps ${{ matrix.proje }}
+
+      - name: Derlenmiş HTML (ci işinden)
+        uses: actions/download-artifact@v8
+        with:
+          name: derleme-${{ github.sha }}
+          path: web/dist
+
+      - name: e2e (${{ matrix.proje }})
+        run: pnpm test:e2e --project=${{ matrix.proje }}
+
+      - name: Ölçüm özeti
+        if: always()
+        run: node scripts/olcum-ozeti.mjs
+
+      - name: Ölçüm yapıtı
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: olcumler-${{ github.sha }}-${{ matrix.proje }}
+          path: |
+            web/dist/olcum-boyut.json
+            web/test-results/olcumler/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Başarısızlıkta test sonuçları
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.proje }}
+          path: web/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Üç e2e işinin raporları birleştirilip test sayısı denetlenir; geçerse `equiset-yapit` yüklenir.
+  e2e-sayisi:
+    needs: [ci, e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Tarayıcı başına ölçüm yapıtları
+        uses: actions/download-artifact@v8
+        with:
+          pattern: olcumler-${{ github.sha }}-*
+          path: ${{ runner.temp }}/olcumler
+
+      - name: e2e test sayısı koruması
+        run: |
+          set -euo pipefail
+          raporlar=()
+          for m in chromium firefox webkit; do
+            raporlar+=(--rapor "$RUNNER_TEMP/olcumler/olcumler-${GITHUB_SHA}-${m}/test-results/olcumler/e2e-rapor.json")
+          done
+          node scripts/olcum-ozeti.mjs "${raporlar[@]}" --denetle chromium firefox webkit
+
+      - name: Derlenmiş HTML (ci işinden)
+        uses: actions/download-artifact@v8
+        with:
+          name: derleme-${{ github.sha }}
+          path: web/dist
+
       - name: Yapıt (HTML, sha256 ve üçüncü taraf lisansları)
         if: success()
         uses: actions/upload-artifact@v7
@@ -151,15 +252,6 @@ jobs:
             web/dist/equiset-v*.html.sha256
             web/dist/equiset-v*-ucuncu-taraf-lisanslari.txt
           if-no-files-found: error
-          retention-days: 14
-
-      - name: Başarısızlıkta test sonuçları
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-results
-          path: web/test-results
-          if-no-files-found: ignore
           retention-days: 14
 
   istatistik:

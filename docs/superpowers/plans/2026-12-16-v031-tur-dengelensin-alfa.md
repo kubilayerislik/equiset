@@ -984,6 +984,21 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
   - **Kılavuz kaynak yaması:** `docs/superpowers/plans/bekleyen/kilavuz-metin-gorev24.patch` olarak depoda durur;
     kılavuzun kaynağına şimdi uygulanmaz. Sıranın 5. adımında, görsellerin yeniden üretilmesiyle ve Görev 25'in
     kılavuz değişiklikleriyle birlikte yeniden uygulanır.
+  - **Bekleyen yamaya 5. adımda eklenecek değişiklikler** (proje sahibi, 20 Aralık 2026). Kaynak: Görev 25
+    raporu, "Kılavuz §6.4'ün ihtiyacı".
+    - **6.4 girişi:** önce başlık cümlesi ve özet listesi görünür; grafik "Ayrıntılı grafik" açılınca görünür.
+    - **Görseller:** iki görsel olur, kapalı durum (özet) ve açık durum (grafik); işaretler yeniden numaralanır.
+      Özet için yeni seçiciler: `grafik-ozeti`, `ozet-satiri`, `ozet-yakin`, `ayrintili-grafik`. Mevcut grafik
+      seçicileri bölüm açıldıktan sonra görünür.
+    - **Özet cümlesinin okunuşu:** eksik göstergesi kalıbı, "Grafikteki diğer N satırda …", "ve N satır daha
+      (ayrıntılı grafikte)" ve orantılı bilgiler için eklenen gri satır.
+    - **④ yön maddesi tersine döner:**
+      - sol yarı "Kontrol grubunda daha fazla", sağ yarı "Deney grubunda daha fazla";
+      - "Bursa'nın üçgeni soldadır" cümlesi "sağdadır" olur;
+      - eksen etiketleri işaretlidir.
+    - **▲ açıklama satırı** anılır: "▲ küçük fark (|fark| ≥ 0,1)".
+    - **Grup başlığı:** "Orantılı dağıtılan bilgiler" (büyük harfli görünümü "ORANTILI DAĞITILAN BİLGİLER").
+    - **6.3'teki Yaş satırı:** "bunu grafikteki Yaş satırında görürsünüz" cümlesi özet listesini de anar.
   - [ ] **`TABAKALAMA_KAPALI` son cümlesi** metin tablosundaki kesin metne çevrilir (`web/src/hatalar.ts:179`
     ve onu sabitleyen testler). Görev 25'ten sonra yapılır.
   - Kilitli satırlarda "dengelenmez" yazısı kalır.
@@ -1002,7 +1017,16 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
       `docs/superpowers/specs/2026-12-20-esit-dagit-taramasi.md`'dedir (`de6e948`). (b) sınıfındaki 15 yer ve
       tarihli kayıt belgeleri değişmez. Sıra:
       1. [ ] **Görev 24c, Görev 25'ten sonra tek commit:** arayüzdeki 10 yer, `docs/kilavuz.md:313`, "türü
-         değiştir" gizlemesi ve tabakalama uyarısının son cümlesi.
+         değiştir" gizlemesi ve tabakalama uyarısının son cümlesi. Görev 25'ten eklenenler (proje sahibi, 20
+         Aralık 2026; karar verildi):
+         - **Orantılı dağıtılan bilgilerin ▲ satırları özete girmez.** Bu satırlar ayrıntılı grafikte kendi
+           başlıkları altında görünmeye devam eder.
+           - Bu bilgilerde ▲ varsa özetin sonuna tek bir gri satır eklenir (yer tutucu): "Orantılı dağıtılan
+             bilgilerde tam bölünemeyen kişilerden kalan küçük farklar var; ayrıntılı grafikte."
+           - Test: başlık "bütün bilgilerde çok yakın" derken özette ▲ satırı çıkmaz.
+         - `docs/kilavuz.md:350` güncellenir: eksen yönü eksi solda, artı sağda; etiketler işaretli.
+         - Özet listesine `role="list"` eklenir (WebKit/VoiceOver; Görev 25'in gözden geçirmesi).
+         - Değer sütunlarının sırası (Fark, Deney, Kontrol) değişmez.
       2. Çekirdekteki 33 yer Görev 24b'ye girer. `1c-cokme`'deki iki hücre, yenileme raporunda "onaylı metin
          değişikliği" sınıfında görünür.
       3. Kılavuz kaynağı bekleyen yamayla değişir. Görsellerin metin dosyası ve görsel üreticisinin etiketi 5.
@@ -1032,7 +1056,8 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
     - Ardından: "Grafikteki diğer N satırda iki grup birbirine çok yakın."
     - Eksik göstergesi satırları 7d-1 kalıbıyla yazılır: "“Yaş” bilgisi boş olanlar: …".
     - En çok 10 satır gösterilir; kalanlar için "ve N satır daha (ayrıntılı grafikte)" yazılır.
-    - Satır sırası grafikteki ve tablodaki sırayla aynıdır.
+    - Satır sırası grafikteki sırayla aynıdır (20 Aralık 2026'da düzeltildi: grafik ve tablo farklı sıralıdır;
+      tablonun dosya sırası farklı kalır).
   - **Ayrıntılı grafik:** bugünkü grafik "Ayrıntılı grafik" başlığı altında katlı durur.
     - **Eksen yönü düzeltilir; v0.3.0 tasarımındaki aynalama kararı kalkar.**
       - Eksi solda, artı sağda; etiketler işaretlidir (−0,2 … 0,2).

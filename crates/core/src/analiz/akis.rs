@@ -5,15 +5,23 @@
 //! 2. [`Analiz::on_cekim`]: ön çekim (spec §5.6). Çağıran `step` ile ilerletir; 60 saniyelik
 //!    sınırı çağıran uygular. Süre tahmini `sure_tahmini` ile yapılır.
 //! 3. [`Analiz::blok`]: i. referans bloğu, 100 kabul edilmiş atama. Saf ve bağımsızdır; herhangi bir
-//!    işçide çalışır (Karar 5 madde 4).
+//!    işçide çalışır (Karar 5 madde 4). **Ön koşul:** ön çekimde en az bir kabul olmuştur; blokta
+//!    deneme sınırı yoktur, kabul oranı çok küçükse blok çok uzun sürebilir.
 //! 4. [`Analiz::bitir`]: bloklar 0..100 sırasıyla birleştirilir; sonuç [`AnalizSonucu`]'dur.
 //!
 //! **Belirlenimcilik.** Aynı dosya + aynı analiz α'sı + aynı sürüm = bit düzeyinde aynı sonuç
 //! (Karar 5 madde 2). İşçi sayısı sonucu değiştirmez: her blok kendi akışıyla çeker ve bloklar
 //! indeks sırasıyla birleştirilir.
 //!
-//! **Koruma ilkesi.** Sonuç değerlerinden hesaplanan her istatistik grup ya da bütün örnek
-//! düzeyindedir. Tabaka satırlarında yalnızca kişi sayıları, ağırlıklar ve "düştü mü" bulunur.
+//! **Koruma ilkesi** (plan, "Koruma kuralları"). Sonuca tek tek kişilerin değerlerinden türeyen bir
+//! alan girmez. Sonuç değerlerinden hesaplanan her istatistik grup ya da bütün örnek düzeyindedir.
+//! Tabaka satırlarında yalnızca kişi sayıları, ağırlıklar ve "düştü mü" bulunur; tabaka başına
+//! fark yoktur (K4).
+//! - K1: analiz örneğinde bir grupta 3'ten az kişi varsa iki grubun ortalaması, SS'si ve g'si
+//!   verilmez (`Etki::gruplar = None`); etki ve p verilir.
+//! - K2: bir grupta [`KUCUK_ORNEK`]'ten (10) az kişi varsa histogram verilmez.
+//! - K3: analiz örneğinde dengede yalnızca SMD'ler ve kişi sayıları bulunur.
+//! - K5: bir grupta 10'dan az kişi varsa `kucuk_ornek_uyarisi` açıktır.
 
 use std::sync::Arc;
 
@@ -33,8 +41,8 @@ use crate::analiz::ozet::{
 use crate::analiz::sonuc::{SonucTuru, sonuc_degerleri};
 use crate::analiz::tasarim::{Tasarim, tasarim_kur};
 use crate::analiz::wwc::{Sinif, wwc_siniflandir};
-use crate::analiz::{AnalizAlfa, BLOK, BLOK_SAYISI, HISTOGRAM_SINIF};
-use crate::balance::BalanceReport;
+use crate::analiz::{AnalizAlfa, BLOK, BLOK_SAYISI, HISTOGRAM_SINIF, KUCUK_GRUP, KUCUK_ORNEK};
+use crate::balance::{BalanceReport, Ozet, SatirTuru};
 use crate::rng::analiz_tohumu;
 
 /// Ayrılma testinin toleransı (proje sahibi, 20 Aralık 2026): ayrılma farkı oranlar farkıdır
@@ -124,13 +132,72 @@ pub struct Etki {
     pub duyarli: bool,
     /// Kesin eşit kuyruklu aralık; 0/1 sonuçta `None` (spec §4.1 madde 5).
     pub aralik: Option<Aralik>,
-    /// Deney grubunun analiz örneğindeki özeti.
+    /// Grup özetleri ve g. K1: analiz örneğinde gruplardan birinde 3'ten az kişi varsa `None`
+    /// (iki grubun ortalaması da verilmez; böylece küçük grubun ortalaması τ̂'dan geri
+    /// hesaplanamaz).
+    pub gruplar: Option<GrupOzetleri>,
+    /// Randomizasyon dağılımı. K2: analiz örneğinde gruplardan birinde 10'dan az kişi varsa
+    /// `None` (sınırlar ve sıklıklar dahil); yerine [`crate::analiz::metinler::HISTOGRAM_YOK`]
+    /// yazılır.
+    pub histogram: Option<Histogram>,
+}
+
+/// İki grubun analiz örneğindeki özeti ve Hedges' g (yalnızca iki grup da ≥ 3 iken verilir).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct GrupOzetleri {
     pub deney: GrupOzeti,
-    /// Kontrol grubunun analiz örneğindeki özeti.
     pub kontrol: GrupOzeti,
-    /// Hedges' g; 0/1 sonuçta, küçük grupta ya da SD_p = 0'da `None`.
+    /// Hedges' g; 0/1 sonuçta ya da SD_p = 0'da `None`.
     pub g: Option<f64>,
-    pub histogram: Histogram,
+}
+
+/// Analiz örneğinde denge (K3): yalnızca SMD'ler ve kişi sayıları. `denge_raporu`'nun ortalama,
+/// oran, sayı, test, M, eşik ve çekim alanları taşınmaz.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AnalizOrnegiDengesi {
+    /// Analiz örneğinde Deney'deki kişi sayısı.
+    pub n_deney: u32,
+    /// Analiz örneğinde Kontrol'deki kişi sayısı.
+    pub n_kontrol: u32,
+    pub satirlar: Vec<DengeSatiri>,
+}
+
+/// Analiz örneğinde dengenin bir satırı. `degisken`, `duzey` ve `tur` satırın adıdır (sütun başlığı
+/// ve seçenek adı); kişi değeri değildir.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DengeSatiri {
+    pub degisken: String,
+    pub duzey: Option<String>,
+    pub tur: SatirTuru,
+    /// Bu bilgide değeri olan Deney kişisi sayısı.
+    pub n_deney: u32,
+    /// Bu bilgide değeri olan Kontrol kişisi sayısı.
+    pub n_kontrol: u32,
+    pub smd: Option<f64>,
+}
+
+impl AnalizOrnegiDengesi {
+    fn daralt(r: &BalanceReport) -> AnalizOrnegiDengesi {
+        let n = |o: &Ozet| match o {
+            Ozet::Sayisal { n, .. } | Ozet::Oran { n, .. } => *n,
+        };
+        AnalizOrnegiDengesi {
+            n_deney: r.genel.n_t,
+            n_kontrol: r.genel.n_c,
+            satirlar: r
+                .satirlar
+                .iter()
+                .map(|s| DengeSatiri {
+                    degisken: s.degisken.clone(),
+                    duzey: s.duzey.clone(),
+                    tur: s.tur,
+                    n_deney: n(&s.deney),
+                    n_kontrol: n(&s.kontrol),
+                    smd: s.smd,
+                })
+                .collect(),
+        }
+    }
 }
 
 /// Her zaman uç referans atamaları (spec §5.1 madde 1); A = `tanimsiz + ayni_bolunme`.
@@ -209,14 +276,18 @@ pub struct AnalizSonucu {
     /// Çağıranın ölçtüğü süre (saniye).
     pub sure_sn: f64,
     pub ayrilma: Ayrilma,
-    /// Analiz örneğinde denge (Karar 1 madde 4): ayrılma varsa ve τ̂ tanımlıysa.
-    pub analiz_ornegi_dengesi: Option<BalanceReport>,
+    /// Analiz örneğinde denge (Karar 1 madde 4): ayrılma varsa ve τ̂ tanımlıysa. K3: yalnızca
+    /// SMD'ler ve kişi sayıları.
+    pub analiz_ornegi_dengesi: Option<AnalizOrnegiDengesi>,
     /// Plan sırasıyla.
     pub tabakalar: Vec<TabakaSatiri>,
     /// En az bir tabakası düşen referans ataması sayısı (proje sahibi, 20 Aralık 2026).
     pub dusen_cekilis: u32,
     /// `Atanmadı` satırlarındaki dolu sonuç hücresi sayısı (spec §4.1 madde 9).
     pub atanmayan_degerli: u32,
+    /// K5: analiz örneğinde gruplardan birinde 10'dan az kişi var (τ̂ tanımsızken analiz örneği boş
+    /// olduğu için de açıktır). Metin: [`crate::analiz::metinler::KUCUK_ORNEK_UYARISI`].
+    pub kucuk_ornek_uyarisi: bool,
 }
 
 /// Kurulmuş analiz: tasarım, analiz örneği ve ön çekim.
@@ -465,6 +536,10 @@ impl Analiz {
             wwc_iyimser,
         };
 
+        // Koruma kuralları için analiz örneğindeki en küçük grup (τ̂ tanımsızken 0).
+        let en_kucuk_grup = analize_giren.deney.min(analize_giren.kontrol);
+        let kucuk_ornek_uyarisi = en_kucuk_grup < KUCUK_ORNEK;
+
         // Etki ve p.
         let (etki, tau_yok) = match &tau_hat {
             Some(th) => {
@@ -480,13 +555,21 @@ impl Analiz {
                 let se = mc_se(&p, b);
                 let sayi_sonucu = self.istek.tur == SonucTuru::Sayi;
                 let aralik = sayi_sonucu.then(|| guven_araligi(&kayitlar, th.deger, eps, alfa));
-                let (deney, kontrol) = grup_ozetleri(o, gozlenen, th);
-                let g = if sayi_sonucu {
-                    hedges_g(th.deger, &deney, &kontrol)
-                } else {
-                    None
-                };
-                let d_b: Vec<f64> = kayitlar.iter().filter_map(|k| k.d_y).collect();
+                // K1: bir grupta 3'ten az kişi varsa iki grubun özeti ve g verilmez.
+                let gruplar = (en_kucuk_grup >= KUCUK_GRUP).then(|| {
+                    let (deney, kontrol) = grup_ozetleri(o, gozlenen, th);
+                    let g = if sayi_sonucu {
+                        hedges_g(th.deger, &deney, &kontrol)
+                    } else {
+                        None
+                    };
+                    GrupOzetleri { deney, kontrol, g }
+                });
+                // K2: bir grupta 10'dan az kişi varsa histogram verilmez.
+                let histogram = (!kucuk_ornek_uyarisi).then(|| {
+                    let d_b: Vec<f64> = kayitlar.iter().filter_map(|k| k.d_y).collect();
+                    histogram(&d_b, th.deger, tanimsiz)
+                });
                 let etki = Etki {
                     tau: th.deger,
                     p,
@@ -494,10 +577,8 @@ impl Analiz {
                     mc_se: se,
                     duyarli: (p.p - alfa).abs() < 2.0 * se,
                     aralik,
-                    deney,
-                    kontrol,
-                    g,
-                    histogram: histogram(&d_b, th.deger, tanimsiz),
+                    gruplar,
+                    histogram,
                 };
                 (Some(etki), None)
             }
@@ -508,7 +589,9 @@ impl Analiz {
         let ayrilma_var =
             analize_giren.deney + analize_giren.kontrol != atanan.deney + atanan.kontrol;
         let analiz_ornegi_dengesi = if tau_hat.is_some() && ayrilma_var {
-            Some(analiz_ornegi_dengesi(t, &maske)?)
+            Some(AnalizOrnegiDengesi::daralt(&analiz_ornegi_dengesi(
+                t, &maske,
+            )?))
         } else {
             None
         };
@@ -568,6 +651,7 @@ impl Analiz {
             tabakalar,
             dusen_cekilis,
             atanmayan_degerli: self.atanmayan_degerli,
+            kucuk_ornek_uyarisi,
         })
     }
 }

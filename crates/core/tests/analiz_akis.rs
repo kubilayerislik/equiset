@@ -270,11 +270,19 @@ fn tutarli(s: &AnalizSonucu) {
     );
     assert!(r.p.p > 0.0 && r.p.p <= 1.0);
     // Etki.
+    // Koruma kuralları: K5 bayrağı, K1 grup özetleri, K2 histogram.
+    let en_kucuk = g.deney.min(g.kontrol);
+    assert_eq!(s.kucuk_ornek_uyarisi, en_kucuk < 10);
     match &s.etki {
         Some(e) => {
             assert!(s.tau_yok.is_none());
-            assert_eq!(e.deney.n, g.deney);
-            assert_eq!(e.kontrol.n, g.kontrol);
+            assert_eq!(e.gruplar.is_some(), en_kucuk >= 3);
+            if let Some(gr) = &e.gruplar {
+                assert_eq!(gr.deney.n, g.deney);
+                assert_eq!(gr.kontrol.n, g.kontrol);
+                assert!(gr.deney.ortalama.is_some() && gr.kontrol.ortalama.is_some());
+            }
+            assert_eq!(e.histogram.is_some(), en_kucuk >= 10);
             assert!(e.p.p >= s.en_kucuk_p);
             assert_eq!(e.anlamli, e.p.p <= s.alfa);
             assert_eq!(e.duyarli, (e.p.p - s.alfa).abs() < 2.0 * e.mc_se);
@@ -283,10 +291,15 @@ fn tutarli(s: &AnalizSonucu) {
                 // Aralık ve test tutarlı: 0 aralıkta değil ⇔ p(0) ≤ α.
                 assert_eq!(!(alt <= 0.0 && 0.0 <= ust), e.anlamli);
             }
-            assert_eq!(e.histogram.tanimsiz, h.tanimsiz);
-            assert_eq!(e.histogram.gozlenen, e.tau);
+            if let Some(hi) = &e.histogram {
+                assert_eq!(hi.tanimsiz, h.tanimsiz);
+                assert_eq!(hi.gozlenen, e.tau);
+            }
         }
-        None => assert!(s.tau_yok.is_some()),
+        None => {
+            assert!(s.tau_yok.is_some());
+            assert!(s.kucuk_ornek_uyarisi);
+        }
     }
 }
 
@@ -306,9 +319,10 @@ fn etki_bulunur() {
         tutarli(&s);
         assert_eq!(s.fark_turu, FarkTuru::OrtalamaFarki, "{ad}");
         let e = s.etki.as_ref().unwrap_or_else(|| panic!("{ad}: etki yok"));
+        let g = e.gruplar.as_ref().and_then(|gr| gr.g);
         println!(
             "{ad}: τ̂ = {}, p = {}, aralık = {:?}, g = {:?}, ön çekim {:?}, dusen_cekilis {}",
-            e.tau, e.p.p, e.aralik, e.g, s.on_cekim, s.dusen_cekilis
+            e.tau, e.p.p, e.aralik, g, s.on_cekim, s.dusen_cekilis
         );
         assert!(e.p.p < 0.01, "{ad}: p = {}", e.p.p);
         assert!(e.anlamli, "{ad}");
@@ -319,7 +333,7 @@ fn etki_bulunur() {
             }
             diger => panic!("{ad}: {diger:?}"),
         }
-        assert!(e.g.is_some_and(|g| g > 0.0), "{ad}: {:?}", e.g);
+        assert!(g.is_some_and(|g| g > 0.0), "{ad}: {g:?}");
         // Ayrılma yok: genel ve fark 0, analiz örneğinde denge verilmez.
         assert_eq!(s.ayrilma.genel, 0.0, "{ad}");
         assert_eq!(s.ayrilma.fark, 0.0, "{ad}");
@@ -395,10 +409,11 @@ fn ikili_aralik_yok() {
     assert_eq!(s.fark_turu, FarkTuru::OranFarki);
     let e = s.etki.as_ref().unwrap();
     assert!(e.aralik.is_none());
-    assert!(e.g.is_none());
+    let gr = e.gruplar.as_ref().unwrap();
+    assert!(gr.g.is_none());
     assert!(e.p.p > 0.0 && e.p.p <= 1.0);
     // Oranlar: tabakasız tasarımda grup ortalamaları oranlardır, farkları τ̂.
-    let (d, k) = (e.deney.ortalama.unwrap(), e.kontrol.ortalama.unwrap());
+    let (d, k) = (gr.deney.ortalama.unwrap(), gr.kontrol.ortalama.unwrap());
     assert!((0.0..=1.0).contains(&d) && (0.0..=1.0).contains(&k));
     assert!((d - k - e.tau).abs() < 1e-12);
 }
@@ -482,6 +497,7 @@ fn alfa_p_degismez() {
     let (e05, e01) = (s05.etki.as_ref().unwrap(), s01.etki.as_ref().unwrap());
     assert_eq!(e05.p, e01.p);
     assert_eq!(e05.mc_se, e01.mc_se);
+    assert!(e05.histogram.is_some());
     assert_eq!(e05.histogram, e01.histogram);
     assert_eq!(s05.en_kucuk_p, s01.en_kucuk_p);
     assert_eq!(s05.ayrilma, s01.ayrilma);
@@ -508,7 +524,7 @@ fn histogram_40() {
     let dosya = sayi_sonucu(&ornek_kucuk(), 2.0, 17);
     let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
     tutarli(&s);
-    let h = &s.etki.as_ref().unwrap().histogram;
+    let h = s.etki.as_ref().unwrap().histogram.as_ref().unwrap();
     assert_eq!(h.sinirlar.len(), 41);
     assert_eq!(h.sikliklar.len(), 40);
     assert!(h.sinirlar.windows(2).all(|w| w[0] <= w[1]));
@@ -518,6 +534,230 @@ fn histogram_40() {
     // Uçlar dolu: en küçük ve en büyük değer bir referans atamasından ya da τ̂'dan gelir.
     assert!(h.sikliklar[0] > 0 || h.gozlenen == h.sinirlar[0]);
     assert!(h.sikliklar[39] > 0 || h.gozlenen == h.sinirlar[40]);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Koruma kuralları K1, K2, K3, K5 (proje sahibi, 20 Aralık 2026; plan "Koruma kuralları").
+// Denetimler sonucun JSON'u üzerinden yapılır: ekran ve Excel yalnızca bu sonucu okur.
+// ---------------------------------------------------------------------------------------------
+
+/// ornek-kucuk'a ayırt edici sonuç değerleri ekler: Deney'de ilk `n_d`, Kontrol'de ilk `n_k` kişinin
+/// sonucu var; öbürleri boş. Değerler kişi başına farklı, tam sayı olmayan sayılardır. Dönen: dosya
+/// ve sonucu olan her kişinin Y'si.
+fn kucuk_ornek(n_d: usize, n_k: usize) -> (Vec<u8>, Vec<f64>) {
+    let mut y = Vec::new();
+    let (mut d, mut k) = (0usize, 0usize);
+    let dosya = sonuc_ekle(&ornek_kucuk(), |i, g| {
+        let deger = 40.0 + 1.7 * i as f64 + 0.013 * (i * i) as f64 + 0.000_731;
+        let var = match g {
+            G::Deney => {
+                d += 1;
+                d <= n_d
+            }
+            G::Kontrol => {
+                k += 1;
+                k <= n_k
+            }
+            G::Atanmadi => false,
+        };
+        if var {
+            y.push(deger);
+        }
+        var.then_some(deger)
+    });
+    assert_eq!(y.len(), n_d + n_k);
+    (dosya, y)
+}
+
+fn json(s: &AnalizSonucu) -> serde_json::Value {
+    serde_json::to_value(s).unwrap()
+}
+
+/// JSON'daki bütün sayılar.
+fn sayilar(v: &serde_json::Value, cikti: &mut Vec<f64>) {
+    match v {
+        serde_json::Value::Number(n) => cikti.push(n.as_f64().unwrap()),
+        serde_json::Value::Array(a) => a.iter().for_each(|x| sayilar(x, cikti)),
+        serde_json::Value::Object(o) => o.values().for_each(|x| sayilar(x, cikti)),
+        _ => {}
+    }
+}
+
+/// `ad` anahtarlı ve `null` olmayan bütün değerler.
+fn anahtar_degerleri<'a>(
+    v: &'a serde_json::Value,
+    ad: &str,
+    cikti: &mut Vec<&'a serde_json::Value>,
+) {
+    match v {
+        serde_json::Value::Array(a) => a.iter().for_each(|x| anahtar_degerleri(x, ad, cikti)),
+        serde_json::Value::Object(o) => {
+            for (k, x) in o {
+                if k == ad && !x.is_null() {
+                    cikti.push(x);
+                }
+                anahtar_degerleri(x, ad, cikti);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn anahtarlar(v: &serde_json::Value) -> Vec<String> {
+    let mut a: Vec<String> = v.as_object().unwrap().keys().cloned().collect();
+    a.sort();
+    a
+}
+
+fn sirali(a: &[&str]) -> Vec<String> {
+    let mut v: Vec<String> = a.iter().map(|s| s.to_string()).collect();
+    v.sort();
+    v
+}
+
+/// Sonuçtaki hiçbir sayı, tek bir kişinin Y'sine eşit değildir.
+fn tek_y_yok(v: &serde_json::Value, y: &[f64]) {
+    let mut s = Vec::new();
+    sayilar(v, &mut s);
+    for yi in y {
+        assert!(!s.contains(yi), "{yi} sonuçta geçiyor");
+    }
+}
+
+/// K1: bir grupta 1 ya da 2 kişi varken iki grubun ortalaması, SS'si ve g'si yoktur; etki ve p
+/// vardır. Küçük grubun ortalaması τ̂'dan geri hesaplanamaz (öbür grubun ortalaması da yok).
+#[test]
+fn k1_kucuk_grup_ozet_yok() {
+    for n_d in [1, 2] {
+        let (dosya, y) = kucuk_ornek(n_d, 10);
+        let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+        let v = json(&s);
+        let etki = &v["etki"];
+        assert!(etki.is_object(), "{n_d}: etki yok");
+        assert!(etki["tau"].is_number(), "{n_d}");
+        assert!(etki["p"]["p"].is_number(), "{n_d}");
+        for ad in ["ortalama", "ss", "g"] {
+            let mut bulunan = Vec::new();
+            anahtar_degerleri(&v, ad, &mut bulunan);
+            assert!(bulunan.is_empty(), "{n_d}: {ad} = {bulunan:?}");
+        }
+        assert!(etki["gruplar"].is_null(), "{n_d}");
+        tek_y_yok(&v, &y);
+    }
+}
+
+/// K2 ve K5: tabakasız 3/4 kişilik analiz örneği. Histogram yoktur (sınırlar ve sıklıklar dahil);
+/// küçük örnek uyarısı açıktır; grup özetleri vardır (iki grup da ≥ 3). Alan kümesi sabittir ve
+/// hiçbir sayı tek bir kişinin Y'sine eşit değildir.
+#[test]
+fn k2_k5_kucuk_ornek() {
+    let (dosya, y) = kucuk_ornek(3, 4);
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    let v = json(&s);
+    assert_eq!(v["kucuk_ornek_uyarisi"], serde_json::Value::Bool(true));
+    let etki = &v["etki"];
+    assert!(etki["histogram"].is_null());
+    for ad in ["sinirlar", "sikliklar", "histogram"] {
+        let mut bulunan = Vec::new();
+        anahtar_degerleri(&v, ad, &mut bulunan);
+        assert!(bulunan.is_empty(), "{ad} = {bulunan:?}");
+    }
+    assert_eq!(
+        anahtarlar(etki),
+        sirali(&[
+            "tau",
+            "p",
+            "anlamli",
+            "mc_se",
+            "duyarli",
+            "aralik",
+            "gruplar",
+            "histogram"
+        ])
+    );
+    assert_eq!(
+        anahtarlar(&etki["gruplar"]),
+        sirali(&["deney", "kontrol", "g"])
+    );
+    assert_eq!(etki["gruplar"]["deney"]["n"], 3);
+    assert_eq!(etki["gruplar"]["kontrol"]["n"], 4);
+    assert_eq!(
+        anahtarlar(&v),
+        sirali(&[
+            "istek",
+            "surum",
+            "dosya_sha256",
+            "parmak_izi",
+            "analiz_tohumu",
+            "b",
+            "alfa",
+            "sayimlar",
+            "fark_turu",
+            "etki",
+            "tau_yok",
+            "en_kucuk_p",
+            "her_zaman_uc",
+            "farkli_atama",
+            "on_cekim",
+            "sure_sn",
+            "ayrilma",
+            "analiz_ornegi_dengesi",
+            "tabakalar",
+            "dusen_cekilis",
+            "atanmayan_degerli",
+            "kucuk_ornek_uyarisi",
+        ])
+    );
+    tek_y_yok(&v, &y);
+}
+
+/// K3: tek kişinin ayrıldığı senaryoda analiz örneğinde denge yalnızca SMD'leri ve kişi
+/// sayılarını taşır (satırın adı ve türü tanım içindir); ortalama, oran, sayı, p, M ve benzeri yok.
+#[test]
+fn k3_denge_yalniz_smd_ve_sayi() {
+    let (dosya, _) = kucuk_ornek(10, 9);
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    let v = json(&s);
+    let d = &v["analiz_ornegi_dengesi"];
+    assert!(d.is_object(), "denge yok");
+    assert_eq!(anahtarlar(d), sirali(&["n_deney", "n_kontrol", "satirlar"]));
+    assert_eq!(
+        (d["n_deney"].as_u64(), d["n_kontrol"].as_u64()),
+        (Some(10), Some(9))
+    );
+    let satirlar = d["satirlar"].as_array().unwrap();
+    assert!(!satirlar.is_empty());
+    for r in satirlar {
+        assert_eq!(
+            anahtarlar(r),
+            sirali(&["degisken", "duzey", "tur", "n_deney", "n_kontrol", "smd"])
+        );
+    }
+    for ad in [
+        "ortalama", "ss", "oran", "sayi", "p", "test", "m", "a", "cekim", "genel",
+    ] {
+        let mut bulunan = Vec::new();
+        anahtar_degerleri(d, ad, &mut bulunan);
+        assert!(bulunan.is_empty(), "{ad} = {bulunan:?}");
+    }
+}
+
+/// İki grup da ≥ 10: grup özetleri, g ve histogram vardır; uyarı kapalıdır.
+#[test]
+fn buyuk_ornek_hepsi_var() {
+    let (dosya, _) = kucuk_ornek(10, 10);
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    let v = json(&s);
+    assert_eq!(v["kucuk_ornek_uyarisi"], serde_json::Value::Bool(false));
+    let etki = &v["etki"];
+    assert!(etki["gruplar"]["deney"]["ortalama"].is_number());
+    assert!(etki["gruplar"]["kontrol"]["ss"].is_number());
+    assert!(etki["gruplar"]["g"].is_number());
+    assert_eq!(
+        etki["histogram"]["sikliklar"].as_array().map(Vec::len),
+        Some(40)
+    );
+    assert!(v["analiz_ornegi_dengesi"].is_null());
 }
 
 /// Bloklar herhangi bir işçide çalışır: `Analiz` iş parçacıkları arasında paylaşılabilir, sonuçlar

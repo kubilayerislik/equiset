@@ -17,8 +17,9 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::rng::analiz_tohumu;
 pub use akis::{
-    AYRILMA_EPSILON, Analiz, AnalizIstegi, AnalizSonucu, Ayrilma, BlokSonucu, Etki, FarkTuru,
-    GrupSayilari, HerZamanUc, Histogram, OnCekimOzeti, Sayimlar, TabakaSatiri, TauYokNedeni,
+    AYRILMA_EPSILON, Analiz, AnalizIstegi, AnalizOrnegiDengesi, AnalizSonucu, Ayrilma, BlokSonucu,
+    DengeSatiri, Etki, FarkTuru, GrupOzetleri, GrupSayilari, HerZamanUc, Histogram, OnCekimOzeti,
+    Sayimlar, TabakaSatiri, TauYokNedeni,
 };
 pub use cekim::{KosulluCekici, OnCekim, OnCekimDurumu, SureAraligi, SureTahmini, sure_tahmini};
 pub use cikarim::{
@@ -47,6 +48,11 @@ pub const SURE_ONAY_SN: f64 = 600.0;
 pub const HISTOGRAM_SINIF: usize = 40;
 /// Küçük grup: analize girenlerde bir grupta bundan az kişi.
 pub const KUCUK_GRUP: u32 = 3;
+/// Küçük örnek (koruma kuralları K2 ve K5): analiz örneğinde gruplardan birinde bundan az kişi
+/// varsa histogram verilmez ve küçük örnek uyarısı açılır.
+///
+/// Eşik 10, proje sahibinin kararıdır; bir standarda dayanmaz.
+pub const KUCUK_ORNEK: u32 = 10;
 
 /// Analiz α'sı (denge α'sından ayrı); varsayılan 0,05.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

@@ -98,5 +98,15 @@ pub const ON_CEKIM_KABUL_YOK: &str = "Ön çekimde hiçbir referans ataması kab
 /// Deneme sayısından sonra.
 pub const DENEME: &str = "deneme";
 
+// Koruma kuralları K2 ve K5 (proje sahibi, 20 Aralık 2026). İkisi de YER TUTUCUDUR; kesin metni
+// proje sahibi sonra onaylar.
+
+/// YER TUTUCU (K2): histogram verilmediğinde onun yerine yazılan cümle.
+pub const HISTOGRAM_YOK: &str = "Gruplar küçük olduğu için randomizasyon dağılımının histogramı \
+     gösterilmiyor.";
+/// YER TUTUCU (K5): küçük örnek uyarısı; metin plandaki gibidir.
+pub const KUCUK_ORNEK_UYARISI: &str = "Gruplar küçük olduğu için bu dosyadaki toplam değerler bile \
+     tek tek kişilerin sonuçlarını ele verebilir. Paylaşırken dikkat edin.";
+
 /// İç hata.
 pub const IC_HATA: &str = "İç hata";

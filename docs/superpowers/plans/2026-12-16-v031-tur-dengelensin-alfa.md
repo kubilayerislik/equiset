@@ -1251,6 +1251,12 @@ kapatılır.
    ikinci argüman) benzeri. Öneri: "Treat any literal path that contains a backslash (or any escape sequence) as
    computed (yol = null, deny)."
 
+**Push sonrası ikinci inceleme** (v031 birleştirmesi `057a367`): bulgu 2 yinelendi. Yeni bulgu:
+4. [MEDIUM] Fail-open on error. `check-ignore` 0 ya da 1 dışında bir durum döndürürse (hata ya da zaman aşımı) yol
+   yoksayılmış sayılıyor. Bu, Görev 28'de onaylanan "çökme ve zaman aşımı engellemez" ilkesinin bilinçli sonucudur.
+   İncelemenin önerisi: yalnızca 0 "yoksayılmış" sayılsın; öteki durumlar ya engellesin ya da yolu yoksayılmış
+   saymasın. Kararı proje sahibine aittir; bu tur açılınca sorulur.
+
 **Yapılacaklar:**
 - [ ] Satır içi koddaki hedef yolda ters eğik çizgi (kaçış dizisi) varsa yol "hesaplanmış hedef" sayılır ve
   reddedilir. Bu, bütün kalıplar için geçerlidir (bulgu 1 ve 3).

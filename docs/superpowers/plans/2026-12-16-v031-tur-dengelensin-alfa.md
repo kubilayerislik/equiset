@@ -1227,6 +1227,37 @@ satırın ▲ alıp almadığı koşudan koşuya değişiyordu.
   - Test, ekran okuyucu metnini doğrular: "fark hesaplanamadı", yön yok.
   - Kurulamazsa nedeni rapora yazılır.
 
+### Task 30: Kanca güvenlik bulguları (düşük öncelik; proje sahibi kararı, 20 Aralık 2026)
+
+**Gerekçe:** Kanca bir kum havuzu değildir; kazara ihlalleri durdurmak içindir. Aşağıdaki yollar ancak bilerek
+kurulursa işler. Bu yüzden Görev 28'in birleştirmesi onaylanan sürümle sürdü. Bulgular ayrı, küçük bir turda
+kapatılır.
+
+**Onay kuralı:** ayrı klasör ve dal; betik testlerde doğrudan çağrılır; commit'ten önce proje sahibinin onayı
+(Global Constraints).
+
+**Bulgular** (otomatik güvenlik incelemesi, `gorev28` commit'i `34ebc70`, metinleri aynen):
+1. [MEDIUM] Parser differential / guard bypass. Satır içi koddaki düz hedef, `/^\s*(['"`])([^'"`]*)\1\s*$/`
+   kalıbıyla alınıyor; kaçış dizileri çözülmüyor. Öneri: "Only accept a literal target when it contains no
+   backslash (and no other escape or concatenation syntax). Otherwise set `yol = null` so the existing 'computed
+   target' rejection applies." Ek not: aynı komutta önce kurulan hedefler (ör. /tmp altında `ln -s`) komut
+   çalışmadan denetlenemez.
+2. [MEDIUM] Guard bypass (nested repository / submodule). Hedefin kökü `rev-parse --show-toplevel` ile
+   bulunuyor; arada iç içe bir `.git` varsa kök çalışma klasörlerinden biri olmuyor ve yol depo dışı sayılıyor.
+   Öneri: "First check whether the path is lexically/physically inside any root in `kokler` … Treat it as inside
+   the repo whenever it is under a worktree root, even if a nested .git is in between … Use rev-parse only to pick
+   which worktree the path belongs to, never to clear a path as outside."
+3. [MEDIUM] Parser differential (string-literal escapes in inline code). 1. bulgunun öteki kalıplardaki (`Path(…)`,
+   ikinci argüman) benzeri. Öneri: "Treat any literal path that contains a backslash (or any escape sequence) as
+   computed (yol = null, deny)."
+
+**Yapılacaklar:**
+- [ ] Satır içi koddaki hedef yolda ters eğik çizgi (kaçış dizisi) varsa yol "hesaplanmış hedef" sayılır ve
+  reddedilir. Bu, bütün kalıplar için geçerlidir (bulgu 1 ve 3).
+- [ ] Bir çalışma klasörünün altındaki her yol, arada iç içe bir `.git` (alt modül, iç içe depo) olsa da depo içi
+  sayılır (bulgu 2).
+- [ ] Her biri için güvenlik incelemesinin örnekleriyle birer ret testi. Testler önce düşer.
+
 ### Task 26: CI hızlandırma (A ve D; proje sahibi kararı, 20 Aralık 2026)
 
 Gerekçe (ölçüm, 20 Aralık 2026, son 5 başarılı koşu):

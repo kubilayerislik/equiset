@@ -956,6 +956,17 @@ Pilot kapandı; kayıt `docs/pilot-kaydi.md`'de. Pilotlar v0.3.0 ile yapıldı, 
   - **Çekirdek APA metinleri: seçenek A (proje sahibi, 20 Aralık 2026; karar verildi).** Görev 24 yalnızca
     arayüz metinlerini ve kılavuzun kaynak metnini kapsar. Çekirdek APA metinleri Görev 24b'dedir; geçiş modu
     genişletilmez, hiçbir test gevşetilmez.
+- **Görev 24, arayüz kısmı yapıldı:** `a790886..bbfe110`, gözden geçirme onaylı. Kararlar (proje sahibi, 20 Aralık
+  2026; karar verildi):
+  - **Kılavuz kaynak yaması:** `docs/superpowers/plans/bekleyen/kilavuz-metin-gorev24.patch` olarak depoda durur;
+    kılavuzun kaynağına şimdi uygulanmaz. Sıranın 5. adımında, görsellerin yeniden üretilmesiyle ve Görev 25'in
+    kılavuz değişiklikleriyle birlikte yeniden uygulanır.
+  - [ ] **`TABAKALAMA_KAPALI` son cümlesi** metin tablosundaki kesin metne çevrilir (`web/src/hatalar.ts:179`
+    ve onu sabitleyen testler). Görev 25'ten sonra yapılır.
+  - Kilitli satırlarda "dengelenmez" yazısı kalır.
+  - **Onay bekleyenler:**
+    - kullanılamaz satırlarda "türü değiştir" bağlantısının gizlenmesi;
+    - `docs/kilavuz.md:313`'teki "eşit dağıtılıp" ifadesinin "orantılı dağıtılıp" olması.
 - [ ] **Görev 24b: Çekirdek APA metinleri ve altın yenilemesi, tek commit** (Görev 19'dan sonra).
   - Kapsam: "Ort. (SS)" (yalnızca Türkçe tablo), Not cümlesi (TR ve EN), "orantılı dağıtım yapılamadı" ve EN
     " Stratified allocation was not possible.", dipnot metinleri.

@@ -32,6 +32,9 @@ maddeler bu tabloya eklenir.
     For balanced variables, *p* values tend to be high; for variables not used for balancing, about *α* of the tests
     are expected to be significant even when there is no true difference."
 - **1, 5, 6, 7d-1, 7d-2, 9a, 9b, 10 ve öteki yer tutucular:** bölüm 2'deki önerildiği gibi.
+- **`TABAKALAMA_KAPALI` son cümlesi** (proje sahibi, 20 Aralık 2026): "Orantılı dağıtım gerekiyorsa az kişili
+  seçenekleri birleştirmeyi ya da “orantılı dağıt” kutusunu daha az bilgide işaretlemeyi deneyin."
+- **Kilitli satırlarda** "dengelenmez" yazısı kalır (proje sahibi, 20 Aralık 2026).
 - **Bölüm 4.**
   - 1. gözlem düzeltilir: kapalı ve kullanılamaz sütunda tür yazısı "kullanılamaz" olur.
   - 2. gözlem bilinçli davranış olarak kalır.

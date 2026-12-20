@@ -73,6 +73,10 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
     kuralı her dal için ayrı geçerlidir.
   - **Onay soruları tek mesajda.** Onay gerektiren sorular tek mesajda toplanır; her sorunun hangi dala ait
     olduğu yazılır.
+- **Kanca ve Claude ayarları onaysız commit edilmez** (proje sahibi, 20 Aralık 2026; karar verildi; v031
+  birleşirken CLAUDE.md'ye de eklenir). `.claude/**` ve `scripts/kanca/**` altındaki her değişiklik, main'e
+  birleştirme gibi, proje sahibinin açık onayı olmadan commit edilmez. Gerekçe: kancalar onaysız ve hemen kabuk
+  komutu çalıştırır. Onay isteği tek mesajda, farkı ve testleri göstererek yapılır.
 - **İstenmemiş kural yok** (proje sahibi, 19 Aralık 2026): görevde istenmemiş bir kural ya da davranış
   uygulanmadan önce durulur ve proje sahibine sorulur; önce yapılıp sonra bildirilmez.
 - Uygulayıcı her commit'ten sonra `v031` dalını push eder (proje sahibi, 17 Aralık 2026): iş bilgisayardan
@@ -1161,9 +1165,20 @@ v050 Görev 6). Yürütme: küçük bir görev, kendi gözden geçirmesiyle.
   Kaçak denemeleri de sınanır:
   - /tmp'de yazıp `cp` ile depoya koymak;
   - satır içi `writeFileSync`.
-- [ ] **Etkinleşme.** Kanca depodaki `.claude/settings.json`'a girer. Etkin olması için proje sahibinden `/hooks`
-  onayı istenir.
+- [x] **Etkinleşme** (20 Aralık 2026'da düzeltildi, proje sahibi). Kanca depodaki `.claude/settings.json`'a girer.
+  Ayar dosyasındaki kanca değişiklikleri, Claude Code'un dosya izleyicisiyle kendiliğinden alınır; `/hooks` menüsü
+  yalnızca gösterir, onay adımı değildir. Kanca `f978f73` commit'iyle bu oturumda etkin oldu.
 - **Bilinen sınır:** kanca bir betiğin kendi içinde yaptığı yazmaları göremez. Bir korkuluktur, kum havuzu değildir.
+- **Yapıldı:** `f978f73`. Gözden geçirme "düzeltme gerekli" dedi.
+- [ ] **Düzeltme turu 1** (proje sahibi kararları, 20 Aralık 2026; karar verildi).
+  - **Satır içi `node -e` / `python -c` yazmaları:** hedef doğrudan yazılmış bir yolsa ve depo dışındaysa (`/tmp`,
+    scratchpad) izin verilir. Hedef bir değişken ya da hesaplanmış bir ifadeyse reddedilir. Ret iletisi satır içi
+    kod için doğru yeri söyler; "Depo içindeki /tmp/…" yazmaz.
+  - **Uzantı karşılaştırması** büyük/küçük harfe duyarsızdır (`.MD`, `.r`).
+  - **"Depo içi"nin tanımı:** `git worktree list`'teki bütün çalışma klasörleridir (`../equiset-v050` dahil). Her
+    hedefin deposu kendi klasöründen bulunur. Test, geçici bir çalışma klasörüyle yapılır.
+  - **Onay kuralı:** Bu tur `scripts/kanca/**` ve `.claude/**` dosyalarına dokunduğu için commit'ten önce proje
+    sahibinin açık onayı alınır (Global Constraints).
 
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
 
@@ -1260,6 +1275,8 @@ main'de. Aşağıdaki CLAUDE.md maddesi bu yüzden kapandı. Kılavuz dizgisi ma
 - **Ertelenen (proje sahibi notu, 19 Aralık 2026):** başlık bağlaç kuralı bugün yalnızca küçük harfli "ve", "ile",
   "veya", "ya"yı tanır; "ya" için ardından "da" gelmesine bakılmaz. Büyük harfli bağlaçlar ileride kurala alınırsa
   küçük harfe çevirme Türkçe kurallarıyla yapılır (İ→i, I→ı).
+- [ ] **CLAUDE.md'ye kanca onay kuralı (proje sahibi, 20 Aralık 2026).** v031 main'e birleşirken eklenir:
+  `.claude/**` ve `scripts/kanca/**` altındaki her değişiklik, proje sahibinin açık onayı olmadan commit edilmez.
 - [ ] **CLAUDE.md'ye paralel çalışma kuralı (proje sahibi, 20 Aralık 2026).** v031 main'e birleşirken Global
   Constraints'teki "Paralel çalışma kuralı" eklenir.
 - [ ] **CLAUDE.md'ye CI kuralı (proje sahibi, 20 Aralık 2026; 19 Aralık'taki belge commit'i istisnasının yerini

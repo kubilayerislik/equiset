@@ -964,9 +964,17 @@ Pilot kapandı; kayıt `docs/pilot-kaydi.md`'de. Pilotlar v0.3.0 ile yapıldı, 
   - [ ] **`TABAKALAMA_KAPALI` son cümlesi** metin tablosundaki kesin metne çevrilir (`web/src/hatalar.ts:179`
     ve onu sabitleyen testler). Görev 25'ten sonra yapılır.
   - Kilitli satırlarda "dengelenmez" yazısı kalır.
-  - **Onay bekleyenler:**
-    - kullanılamaz satırlarda "türü değiştir" bağlantısının gizlenmesi;
-    - `docs/kilavuz.md:313`'teki "eşit dağıtılıp" ifadesinin "orantılı dağıtılıp" olması.
+  - [ ] **"türü değiştir" bağlantısı** (proje sahibi, 20 Aralık 2026; karar verildi): yalnızca türü "kullanılamaz"
+    olan satırlarda gizlenir. Kapalı ama kullanılabilir satırlarda kalır, çünkü tür APA tablosundaki gösterimi
+    (ortalama mı, oranlar mı) belirler. İki durum birer testle gösterilir. Görev 25'ten sonra yapılır.
+  - [ ] **"eşit dağıt" taraması** (proje sahibi, 20 Aralık 2026; karar verildi).
+    - `docs/kilavuz.md:313` "orantılı dağıtılıp" olur.
+    - Depoda (arayüz, çekirdek, docs, kılavuz kaynağı, testler) "eşit dağıt", "birebir eşit" ve "eşit dağıtım"
+      geçen her yer taranır ve iki sınıfa ayrılır:
+      - (a) orantılı dağıtımı anlatan yerler: değişir;
+      - (b) gerçekten eşitliği anlatan yerler (eşit büyüklükte gruplar gibi): kalır.
+    - Liste proje sahibine getirilir.
+    - Çekirdek ve altın dosyaya dokunan yerler Görev 24b'ye, kılavuz kaynağındakiler bekleyen yamaya girer.
 - [ ] **Görev 24b: Çekirdek APA metinleri ve altın yenilemesi, tek commit** (Görev 19'dan sonra).
   - Kapsam: "Ort. (SS)" (yalnızca Türkçe tablo), Not cümlesi (TR ve EN), "orantılı dağıtım yapılamadı" ve EN
     " Stratified allocation was not possible.", dipnot metinleri.

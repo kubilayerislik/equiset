@@ -1456,6 +1456,13 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
         - geçerli bir kısaltma;
         - ortada "…" (düşer);
         - çok kısa kalan kısım (düşer).
+8. **A düzeltme turu 2'nin sonucu** (`8961da3`). 5. bölüm düzeldi. 6 punto sorunu sürdü: yaklaşık 1100 pikselde komşu
+   öğe yardım satırının yanından üstüne geçiyor. "Yeni" rozeti ise 6 punto için yaklaşık 1040 piksel istiyor.
+   - **Kararlar** (proje sahibi, 21 Aralık 2026):
+     1. `bilgiler-liste` ve `sablon-bandi` için kırılma izni, komşu öğenin yanından üstüne ya da altına geçmesini de
+        kapsar. Bu yalnızca bu iki görsel için geçerlidir; öteki görsellerde denetim aynen kalır.
+     2. `sablon-bandi` yaklaşık 1040 pikselden alınır. "Yeni" rozeti dahil en küçük yazının en az 6 punto olduğu
+        ölçülür ve raporlanır. İstisna yoktur.
 6. **SSS, sayı olmayan değerler** (proje sahibi, 20 Aralık 2026; B aşamasında yapılır). 9. bölümdeki "Sayı olmayan
    değerlerin boş sayılacağını söylüyor." maddesinin sonuna şu eklenir: "«Bilgisi eksik kişiler» için
    [[Gruplara alma]] seçiliyse bu kişiler gruplara alınmaz ve Sonuç ekranındaki eksik bilgi dökümünde o sütunun

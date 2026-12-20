@@ -2,6 +2,7 @@
 //! testi. Saf Rust; arayüz içermez. Tasarım: `docs/superpowers/specs/2026-12-18-v050-analiz-modu-design.md`.
 
 pub mod cekim;
+pub mod cikarim;
 pub mod hata;
 pub mod istatistik;
 pub mod metinler;
@@ -14,6 +15,9 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::rng::analiz_tohumu;
 pub use cekim::{KosulluCekici, OnCekim, OnCekimDurumu, SureAraligi, SureTahmini, sure_tahmini};
+pub use cikarim::{
+    Aralik, PDegerleri, ayrilma_p_degerleri, en_kucuk_p, epsilon, guven_araligi, mc_se, p_degerleri,
+};
 pub use hata::{AnalizHatasi, SatirNoNedeni};
 pub use istatistik::{CekimKaydi, Kaynak, Ornek, Tau, ayrilma_farki, kaydet, tau};
 pub use oku::{AnalizDosyasi, analiz_dosyasi_oku};

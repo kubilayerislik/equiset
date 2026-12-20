@@ -220,6 +220,58 @@ fn bos_tabaka_duser() {
     assert_eq!(w.deger.to_bits(), 1.0f64.to_bits());
 }
 
+/// Gözlenen atamada kalan bir tabaka başka bir atamada düşer: D_b ve c_b aynı tabakayı düşürür.
+///
+/// 12 kişi; A 6, B 4, C 2 (3 + 3, 2 + 2, 1 + 1). B'de sonucu olan iki kişi var: bir Deney (9) ve
+/// bir Kontrol (3); gözlenen atamada B kalır. b atamasında B'nin sonuçlu Deney'i ile sonuçsuz
+/// Kontrol'ü yer değiştirir: b'de B'nin Deney'inde sonuç kalmaz, B düşer. A ve C gözlenenle
+/// aynıdır.
+/// D_b: A: 7 − 2 = 5, C: 10 − 4 = 6; (6 · 5 + 2 · 6) / 8 = 42 / 8 = 5.25.
+/// c_b: A ve C'de 1 − 0 = 1; (6 + 2) / 8 = 1 (tam). Bölünme gözlenenden farklıdır (9'un sahibi
+/// Kontrol'e geçti): kayıt her zaman uç değildir.
+#[test]
+fn dusen_tabaka_yalniz_cekimde() {
+    let mut e = vec![Some("A"); 6];
+    e.extend([Some("B"); 4]);
+    e.extend([Some("C"); 2]);
+    let t = tasarim(&e, 6, 6);
+    let (a, b, c) = (tabaka(&t, "A"), tabaka(&t, "B"), tabaka(&t, "C"));
+    let deney = t.gozlenen_deney.clone();
+    let y = sonuclar(
+        &t,
+        &deney,
+        &[
+            (a, &[s(5.0), s(7.0), s(9.0)], &[s(1.0), s(2.0), s(3.0)]),
+            (b, &[s(9.0), None], &[s(3.0), None]),
+            (c, &[s(10.0)], &[s(4.0)]),
+        ],
+    );
+    let o = Ornek::kur(&t, &y);
+    let gozlenen = tau(&o, &deney, Kaynak::Y).expect("tanımlı");
+    assert!(gozlenen.dusen.is_empty());
+    assert!(
+        tau(&o, &deney, Kaynak::W)
+            .expect("tanımlı")
+            .dusen
+            .is_empty()
+    );
+
+    let (bd, bk) = gruplar(&t, b, &deney);
+    let mut cekim = deney.clone();
+    cekim[bd[0] as usize] = false;
+    cekim[bk[1] as usize] = true;
+    let ty = tau(&o, &cekim, Kaynak::Y).expect("tanımlı");
+    let tw = tau(&o, &cekim, Kaynak::W).expect("tanımlı");
+    assert_eq!(ty.dusen, vec![b as u32]);
+    assert_eq!(tw.dusen, vec![b as u32]);
+    assert_eq!(ty.deger, 5.25);
+    assert_eq!(tw.deger.to_bits(), 1.0f64.to_bits());
+    let k = kaydet(&o, &cekim);
+    assert_eq!(k.d_y, Some(5.25));
+    assert_eq!(k.c.map(f64::to_bits), Some(1.0f64.to_bits()));
+    assert!(!k.her_zaman_uc);
+}
+
 /// Hepsi düşerse `None`, ve kayıt "her zaman uç"tur.
 ///
 /// 6 kişi, 3 + 3; yalnızca gözlenen Deney'dekilerin sonucu var. Gözlenen atamada Kontrol'de

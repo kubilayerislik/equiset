@@ -975,6 +975,17 @@ Pilot kapandı; kayıt `docs/pilot-kaydi.md`'de. Pilotlar v0.3.0 ile yapıldı, 
       - (b) gerçekten eşitliği anlatan yerler (eşit büyüklükte gruplar gibi): kalır.
     - Liste proje sahibine getirilir.
     - Çekirdek ve altın dosyaya dokunan yerler Görev 24b'ye, kılavuz kaynağındakiler bekleyen yamaya girer.
+    - **Yapıldı ve onaylandı (proje sahibi, 20 Aralık 2026; karar verildi):** liste
+      `docs/superpowers/specs/2026-12-20-esit-dagit-taramasi.md`'dedir (`de6e948`). (b) sınıfındaki 15 yer ve
+      tarihli kayıt belgeleri değişmez. Sıra:
+      1. [ ] **Görev 24c, Görev 25'ten sonra tek commit:** arayüzdeki 10 yer, `docs/kilavuz.md:313`, "türü
+         değiştir" gizlemesi ve tabakalama uyarısının son cümlesi.
+      2. Çekirdekteki 33 yer Görev 24b'ye girer. `1c-cokme`'deki iki hücre, yenileme raporunda "onaylı metin
+         değişikliği" sınıfında görünür.
+      3. Kılavuz kaynağı bekleyen yamayla değişir. Görsellerin metin dosyası ve görsel üreticisinin etiketi 5.
+         adımda değişir.
+    - **Üç test verisinin adı** (`web/kilavuz/typst.test.ts:455, 468, 473`): yalnızca altın dosya adlarına ya da
+      yollarına yansımıyorsa değiştirilir; yansıyorsa olduğu gibi kalır. Görev 24c'de denetlenir.
 - [ ] **Görev 24b: Çekirdek APA metinleri ve altın yenilemesi, tek commit** (Görev 19'dan sonra).
   - Kapsam: "Ort. (SS)" (yalnızca Türkçe tablo), Not cümlesi (TR ve EN), "orantılı dağıtım yapılamadı" ve EN
     " Stratified allocation was not possible.", dipnot metinleri.

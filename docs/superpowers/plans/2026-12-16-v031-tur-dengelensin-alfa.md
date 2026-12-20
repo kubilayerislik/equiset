@@ -1096,6 +1096,14 @@ eksen düzeltmesi bu görevle geri alınır.
 - [ ] **Fark sütunu:** grafiğin yanındaki Fark sütunu mutlak değerle yazılır (İstanbul "0,170"). APA tablosundaki
   işaretli SMD değişmez. Ayrıntılı tablodaki SMD de değişmez; ayrıntılı tablo değişirse bu bir sapmadır ve
   durulup sorulur.
+- [ ] **Ekran okuyucu metni** (proje sahibi, 20 Aralık 2026; karar verildi).
+  - Her satırın erişilebilir metni, işaretsiz Fark'ı ve yönü sözle verir; dili özet listesiyle aynıdır:
+    - "İstanbul: fark 0,170; Kontrol grubunda daha fazla."
+    - Fark 0 ise: "Lisans: fark 0,000; iki grupta aynı."
+  - Grup adları kullanıcının etiketlerinden gelir.
+  - ▲ olan satırlarda başa "küçük fark" eklenir.
+  - Metinler yer tutucudur ve `metinler-v031.ts`'te durur.
+  - Test: üç durum (deneyde fazla, kontrolde fazla, eşit).
 - [ ] **Yön testi uyarlanır:**
   - Her satırda nokta, değeri büyük olan grubun yanında durur.
   - Fark sütunundaki sayı, noktanın merkeze uzaklığıyla tutarlıdır.

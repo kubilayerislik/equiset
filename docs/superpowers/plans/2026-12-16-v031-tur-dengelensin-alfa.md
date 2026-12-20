@@ -1405,6 +1405,14 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
       - ölçülen satır sayıları test çıktısına yazılır.
     - Metin tablosunun Kararlar bölümü güncellendi.
     - Ardından `gorev33` v031'e birleştirilir ve temizlik yapılır.
+  - **Ölçüm ve düzeltme** (proje sahibi, 20 Aralık 2026). "Herkeste aynı değer." 899 ve 1280 pikselde 1 satır, 901
+    pikselde 2 satır çıktı. Ad bloğu en az 79,1, açıklama 132,5 piksel istiyor; kalan yer yaklaşık 201 piksel.
+    - **Karar: seçenek 1.** Test 899 ve 1280 pikselde tek satırı, 901 pikselde en çok 2 satırı ve üç genişlikte de
+      anahtarın konumunu denetler.
+    - **Ardından sırayla:**
+      1. commit, push ve CI;
+      2. CI yeşilse `gorev33` v031'e `--no-ff` ile birleştirilir;
+      3. birleştirmenin CI'ı yeşil okununca dal ve klasör temizlenir.
 
 ### Task 31 A aşaması kararları (proje sahibi, 20 Aralık 2026; `kilavuz-a`, B'den önce)
 

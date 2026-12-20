@@ -1440,6 +1440,21 @@ kapatılır.
    - Betiğin beklenmedik çöküşünde komutu engellememe ilkesi aynen kalır. Bu ikisi ayrı durumlardır.
    - [ ] Test: `check-ignore` hata verdiğinde metin dosyasına yönlendirme reddedilir.
 
+**Gerçek bir ihlalden çıkan bulgu (20 Aralık 2026; v050 Görev 9):**
+5. [YÜKSEK, kazara oluştu] Kabuk değişkeniyle verilen hedef denetlenmiyor.
+   - Görev 9'un uygulayıcısı şu komutu çalıştırdı:
+     `cd …/equiset-v050 && f=crates/core/tests/analiz_senaryolar/mod.rs && perl -0pi -e '…' $f`
+   - Kanca hiçbir ileti vermedi ve dosya kabukla değişti.
+   - Betik doğrudan çağrılarak denendi (20 Aralık 2026). Değişken hedefli şu biçimlerin hepsi geçiyor (çıkış 0):
+     - `f=…; perl -pi -e … $f`;
+     - `f=…; sed -i '' … $f`;
+     - `f=docs/a.md; echo x > $f`.
+   - `perl -0pi` biçimi ise değişkensiz kullanıldığında engelleniyor (çıkış 2). Açık birleşik bayrakta değil,
+     değişkenle verilen hedefte.
+   - Bu yol bilerek kurulmadan da, düzenli komut yazarken ortaya çıkıyor. Bu yüzden öteki bulgulardan farklıdır.
+   - [ ] Test: yukarıdaki dört biçim reddedilir. Aynı komutta düz bir atamayla kurulan değişken çözülür; çözülemeyen
+     değişkenli hedef "hesaplanmış hedef" sayılır ve reddedilir.
+
 **Yapılacaklar:**
 - [ ] Satır içi koddaki hedef yolda ters eğik çizgi (kaçış dizisi) varsa yol "hesaplanmış hedef" sayılır ve
   reddedilir. Bu, bütün kalıplar için geçerlidir (bulgu 1 ve 3).

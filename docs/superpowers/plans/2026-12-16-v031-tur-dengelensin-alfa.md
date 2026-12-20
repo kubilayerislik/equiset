@@ -1093,7 +1093,8 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
   1. metinler ve grafik;
   2. Görev 19;
   3. altın dosyaların tek seferde yenilenmesi (onayla);
-  4. geçiş modunun kaldırılması;
+  4. geçiş modunun kaldırılması: **Görev 24b ile kapandı** (proje sahibi, 20 Aralık 2026). `APA_GOSTER_GECIS` ve
+     `KAPALI_AKIS_GECIS`, altın yenilemesiyle aynı commit'te kaldırıldı;
   5. kılavuzun yeniden üretilmesi (kısa son sayfa denetimi dahil);
   6. son inceleme ve yayım (her adım onayla).
 
@@ -1335,6 +1336,11 @@ ayrık dosyalar.
   - 8. satırdaki koşu ifadesi düzeltildi;
   - açık PR varken belge push'unun CI'ı başlatacağı not edildi;
   - yapıt adımları `equiset-yapit`'e göre doğru.
+
+## Ertelenenler (düşük öncelik)
+
+- [ ] **`apa_goster = false` altın senaryosu** (proje sahibi, 20 Aralık 2026). Altın dosyaların hiçbirinde
+  `apa_goster = false` yok. İleride bir altın senaryoya eklenebilir.
 
 ## Sonraki belge PR'ına kalanlar
 

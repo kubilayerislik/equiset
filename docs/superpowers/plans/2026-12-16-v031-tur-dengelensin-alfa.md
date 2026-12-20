@@ -1556,6 +1556,48 @@ kapatılır.
   2. **`&&`'den sonraki atama.** Atama zincir bitene kadar kesin, sonra bilinmezdir. Onaylandı; kabuğun gerçek
      davranışıyla aynıdır.
   - Bu düzeltme güvenlik gözden geçirmesine dahil edilir. Koşullu onay aynı koşullarla geçerlidir.
+- **İkinci güvenlik gözden geçirmesinin sonucu** (20 Aralık 2026): koşullar sağlanmadı, commit edilmedi. 7 önemli
+  bulgu çıktı, hepsi modelin kenarlarında:
+  1. `&&`/`||`'den sonra gelen `{ }` grubu koşullu sayılmıyor;
+  2. fonksiyon ve döngü gövdeleri tanımlandıkları andaki durumla denetleniyor;
+  3. `! cd` ve `|| exit | cat` biçimleri;
+  4. tırnak içindeki bir anahtar sözcük bloğu erken kapatıyor;
+  5. `$(…)` içindeki bir `case` deseni ayracı erken kapatıyor;
+  6. `cd` yalnızca dar biçimleriyle izleniyor;
+  7. zsh yönlendirmeleri tanınmıyor.
+
+  Makinedeki kabuk zsh 5.9'dur; kanca ise bash'e göre yazılmıştır.
+- **Karar: yaklaşım tersine çevrilir** (proje sahibi, 20 Aralık 2026).
+  - **(A) Kanca yalnızca açıkça tanıdığı biçimlerde durum izler; geri kalan her şey bilinmez sayılır.**
+    - **cd.** Tercih edilen sade biçimde `cd` hiç izlenmez.
+      - Komutta `cd`, `pushd`, `popd`, `builtin cd` ya da `eval` varsa göreli ve değişkenli yazma hedefleri
+        reddedilir.
+      - `cd`'siz komutlarda göreli hedefler, eskisi gibi oturumun çalışma klasörüne göre çözülür.
+    - **Değişkenler.** Yalnızca şunlar çözülür:
+      - en üst düzeyde koşulsuz düz atama;
+      - kancanın kendi ortamındaki değişkenler;
+      - `$(mktemp)` istisnası.
+
+      Şunlar değişkenleri bilinmez yapar: `{ }` grubu, `!`, `function`, döngü gövdesi, `$(…)` içinde `case` ve
+      koşullu atama.
+    - **zsh.** `>|`, `>>|`, `>!`, `&>|`, `&|` ve `<>` biçimleri eklenir. zsh'nin MULTIOS davranışı nedeniyle bir
+      komuttaki her yönlendirme hedefi ayrı ayrı denetlenir.
+    - **Yedek yol.** Yanlış ret ölçümü sık kullanılan komutlarda ret gösterirse sade biçimden dar `cd` izlemesine
+      dönülür. Dar izlemede yalnızca en üst düzeyde düz `cd`, onun `&&` zinciri ya da ardından gelen `|| exit` izlenir.
+      Bu dönüş raporlanır.
+    - **Testler.** Şunlar reddedilir:
+      - `cd /tmp || return; echo x > a.md`;
+      - `echo x > /tmp/a > docs/b.md`.
+  - **(B) Onay ölçütü:**
+    - kazara yazılabilecek hiçbir atlatma kalmamalı;
+    - canlı kancaya göre hiçbir gerileme olmamalı;
+    - sık kullanılan komutlarda yanlış ret olmamalı. Bu komutlar: cargo, pnpm, git, gh, rustup, node betikleri,
+      `mktemp` kalıbı ve `/tmp`'ye yönlendirme.
+
+    Gözden geçirici her bulguyu "kazara olası" ya da "yalnızca bilerek" diye ayırır. "Yalnızca bilerek" olanlar
+    planda "bilinen sınır" listesine yazılır ve Görev 34'e eklenir.
+  - **Koşullu onay** (B) ölçütüyle geçerlidir. Ölçüt sağlanırsa şunlar yapılır: commit, CI, v031'e birleştirme,
+    canlı gösterim ve temizlik. Sağlanmazsa proje sahibine getirilir.
 
 ### Task 34: Kancanın kapsam dışı kalan yazma yolları (düşük öncelik; proje sahibi kararı, 20 Aralık 2026; v0.3.1 yayımını bekletmez)
 

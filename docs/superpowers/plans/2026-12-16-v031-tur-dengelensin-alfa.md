@@ -1176,6 +1176,13 @@ satırın ▲ alıp almadığı koşudan koşuya değişiyordu.
 - [ ] **10 seçenekli test.** Tohum sabitlenince bugünkü test, ▲ olan satırı ve ▲ olmayan satırı ayrı ayrı ve kesin
   olarak denetler. Gevşek filtre kalkar.
 - Bu görev hiçbir testi atlamaz ya da gevşetmez; liste rapora yazılır.
+- [ ] **"Fark tanımsız" e2e durumu** (proje sahibi, 20 Aralık 2026). Görev 27'de kurulamamıştı. Önerilen yol:
+  - Gruplar listeden küçüktür (m < N).
+  - Bir sütunun değeri yalnızca, sabit tohumla "Atanmadı" kalan bir iki kişide farklıdır.
+  - Sütun listenin tamamında değişken olduğu için kilitlenmez. Atananlarda standart sapma sıfır olduğu için fark
+    tanımsız çıkar.
+  - Test, ekran okuyucu metnini doğrular: "fark hesaplanamadı", yön yok.
+  - Kurulamazsa nedeni rapora yazılır.
 
 ### Task 26: CI hızlandırma (A ve D; proje sahibi kararı, 20 Aralık 2026)
 

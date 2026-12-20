@@ -1463,6 +1463,21 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
         kapsar. Bu yalnızca bu iki görsel için geçerlidir; öteki görsellerde denetim aynen kalır.
      2. `sablon-bandi` yaklaşık 1040 pikselden alınır. "Yeni" rozeti dahil en küçük yazının en az 6 punto olduğu
         ölçülür ve raporlanır. İstisna yoktur.
+   - **Ölçüm** (1040 px): iki görselde de yazı 5,82 punto, rozet 4,99 punto; yeterli değil.
+     - Sol sütuna kırpma (e): `bilgiler-liste` 7,34 punto; `sablon-bandi` 7,04 punto, rozet 6,03 punto. Ama bandın
+       cümlesi ortadan kesiliyor.
+     - Rozetin büyütülmesi (c): 1005 pikselde `sablon-bandi` yerleşim denetiminde düşüyor.
+   - **Kararlar** (proje sahibi, 21 Aralık 2026):
+     1. **`bilgiler-liste`: (e).** Görsel sol sütuna kırpılır ve ④ Öğrenim'e taşınır. 4. bölümdeki ⑤ maddesinin
+        sayaç cümlesi numarasız düz metne çevrilir. Eski ve yeni hâli proje sahibine getirilir.
+     2. **`sablon-bandi`.** Bant görselden çıkarılmaz. Önce şu seçenek ölçülür:
+        - **(f) İki ayrı görsel:**
+          - (i) yalnızca bant, yazısının kapladığı genişliğe kırpılmış;
+          - (ii) sol sütundaki satır, rozet ve Onayla ile birlikte.
+        - Her görselde en küçük yazı ve rozet ölçülür, yerleşim denetimi koşturulur.
+        - (f) 6 puntoyu sağlarsa uygulanır: ① banda, ② ve ③ satıra bağlanır.
+        - Sağlamazsa ölçümlerle proje sahibine getirilir. O durumda bu tek görsel için istisnaya proje sahibi karar
+          verir.
 6. **SSS, sayı olmayan değerler** (proje sahibi, 20 Aralık 2026; B aşamasında yapılır). 9. bölümdeki "Sayı olmayan
    değerlerin boş sayılacağını söylüyor." maddesinin sonuna şu eklenir: "«Bilgisi eksik kişiler» için
    [[Gruplara alma]] seçiliyse bu kişiler gruplara alınmaz ve Sonuç ekranındaki eksik bilgi dökümünde o sütunun

@@ -11,7 +11,7 @@ use crate::error::CoreError;
 use crate::kriter::Grup;
 use crate::math::{hipergeometrik_olasilik, ki_kare_ust, t_iki_yonlu_p};
 use crate::rerand::AllocationResult;
-use crate::rng::{Akis, aralikli, uretec};
+use crate::rng::{Akis, aralikli, kapali_uretec, uretec};
 use crate::schema::{Value, interpret_with};
 use crate::uyari::Uyari;
 
@@ -506,23 +506,11 @@ fn secenek_satirlari(
     }
 }
 
-/// Kabul edilen atama için denge raporunu hesaplar (yalnızca dengelenen bilgiler).
+/// Kabul edilen atama için denge raporunu hesaplar (yalnızca dengelenen bilgiler). Permütasyon
+/// testleri tek bir akıştan (`Akis::Permutasyon`) değişken sırasıyla çeker (v0.3.0 ile aynı).
+/// Kapalı bilgiler bu akışı kullanmaz (`kapali_raporu`, spec §7.2).
 pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreError> {
-    let mut rng = permutasyon_uretec(result);
-    denge_raporu_akisla(result, &mut rng)
-}
-
-/// Denge raporunun ve kapalı satırların permütasyon testlerinin ortak üreteci.
-pub(crate) fn permutasyon_uretec(result: &AllocationResult) -> ChaCha20Rng {
-    uretec(result.config.seed, Akis::Permutasyon)
-}
-
-/// `denge_raporu`; permütasyon testleri `rng`den çeker. Kapalı satırlar (`kapali_raporu`) aynı
-/// üretecin devamıyla, bundan sonra hesaplanır: dengelenenlerin p değerleri değişmez.
-pub(crate) fn denge_raporu_akisla(
-    result: &AllocationResult,
-    rng: &mut ChaCha20Rng,
-) -> Result<BalanceReport, CoreError> {
+    let rng = &mut uretec(result.config.seed, Akis::Permutasyon);
     let kod = &result.kodlama;
     let k = kod.k as usize;
     let (secili, etiket) = deney_kontrol(result)?;
@@ -613,11 +601,12 @@ pub(crate) fn denge_raporu_akisla(
 /// - Seçenek: düzeyler `build_levels(…, merges, true)` ile; eksik "Eksik" düzeyi olur ve teste girer.
 /// - Ondalık ayırıcısı belirsiz/çelişkili ve seçilmemiş sayı sütunu atlanır (`KapaliSutunAtlandi`).
 ///
-/// `rng`, `denge_raporu_akisla`'nın kullandığı üretecin devamıdır (kapalıların permütasyonları
-/// dengelenenlerin hepsinden sonra çeker). Satırlar `satirlari_temizle`'den geçirilmelidir.
+/// Permütasyon akışı (spec §7.2, Görev 19): her kapalı sütun kendi üretecinden çeker,
+/// `kapali_uretec(tohum, spec.index)`. Bir kapalı sütunu gizlemek, göstermek ya da tablodaki
+/// yerini değiştirmek başka hiçbir satırın *p* değerini değiştirmez; dengelenenlerin akışına
+/// (`Akis::Permutasyon`) dokunulmaz. Satırlar `satirlari_temizle`'den geçirilmelidir.
 pub(crate) fn kapali_raporu(
     result: &AllocationResult,
-    rng: &mut ChaCha20Rng,
 ) -> Result<(Vec<RaporSatiri>, Vec<Uyari>), CoreError> {
     let kod = &result.kodlama;
     let (secili, etiket) = deney_kontrol(result)?;
@@ -634,6 +623,7 @@ pub(crate) fn kapali_raporu(
             }
             Some(KapaliOkuma::Oku { rol, ayirici }) => (rol, ayirici),
         };
+        let rng = &mut kapali_uretec(result.config.seed, spec.index);
         let (ham, uyari) = ham_sutun(&result.sayfa, spec, ci, rol, ayirici);
         uyarilar.extend(uyari);
         match ham {

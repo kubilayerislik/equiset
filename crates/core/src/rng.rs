@@ -11,17 +11,38 @@ pub(crate) enum Akis {
     Cekim = 0,
     /// Eşitlik bozma.
     EsitlikBozma = 1,
-    /// Permütasyon (denge raporu).
+    /// Permütasyon (denge raporu; yalnızca dengelenen bilgiler).
     Permutasyon = 2,
+    // 3: v0.5.0 için ayrılmış (`AnalizTohumu`).
+    /// Kapalı bilgilerin permütasyonları için taban; akış numarası `kapali_akisi`'yle sütun
+    /// numarasından türetilir. Bu numara `uretec`'e doğrudan verilmez.
+    Kapali = 4,
 }
 
 /// Tohumdan ChaCha20 üreteci kurar. Anahtar: tohumun küçük-endian 8 baytı + 24 sıfır bayt.
 pub(crate) fn uretec(tohum: u64, akis: Akis) -> ChaCha20Rng {
+    akisli_uretec(tohum, akis as u64)
+}
+
+fn akisli_uretec(tohum: u64, akis: u64) -> ChaCha20Rng {
     let mut anahtar = [0u8; 32];
     anahtar[..8].copy_from_slice(&tohum.to_le_bytes());
     let mut r = ChaCha20Rng::from_seed(anahtar);
-    r.set_stream(akis as u64);
+    r.set_stream(akis);
     r
+}
+
+/// Kapalı bir bilginin akış numarası (spec §7.2, Görev 19): `(4 << 32) | index`; `index`
+/// sütunun dosyadaki özgün numarasıdır (`ColumnSpec::index`). Üst 32 bit `Akis::Kapali`, alt 32
+/// bit sütun numarası; bu yüzden `Akis` numaralarından (0–3) ve v0.5.0 analiz akışlarından
+/// (`(1 << 32) | i`, `(2 << 32) | i`) ayrıktır.
+pub(crate) fn kapali_akisi(index: u32) -> u64 {
+    ((Akis::Kapali as u64) << 32) | u64::from(index)
+}
+
+/// Kapalı bir bilginin permütasyon üreteci: yapılandırmanın tohumu, akış `kapali_akisi(index)`.
+pub(crate) fn kapali_uretec(tohum: u64, index: u32) -> ChaCha20Rng {
+    akisli_uretec(tohum, kapali_akisi(index))
 }
 
 /// Lemire (2019), "Fast random integer generation in an interval"; reddetmeli, yansız.
@@ -96,6 +117,84 @@ mod tests {
                 1640574459694061966
             ]
         );
+    }
+
+    /// Görev 19: kapalı bilgilerin akışları (`kapali_akisi`) bugünkü akışlardan, v0.5.0 için
+    /// ayrılan `AnalizTohumu = 3`'ten ve v0.5.0 analiz akışlarından (`(1 << 32) | i`,
+    /// `(2 << 32) | i`) ayrıktır; her sütun numarası ayrı bir akış verir.
+    #[test]
+    fn akis_numaralari_birbirinden_farkli() {
+        use std::collections::HashSet;
+        let ornek_sutunlar = [
+            0u32,
+            1,
+            2,
+            3,
+            4,
+            5,
+            63,
+            255,
+            1 << 16,
+            u32::MAX - 1,
+            u32::MAX,
+        ];
+        let mut hepsi: Vec<u64> = vec![
+            Akis::Cekim as u64,
+            Akis::EsitlikBozma as u64,
+            Akis::Permutasyon as u64,
+            // v0.5.0 için ayrılmış: Akis::AnalizTohumu.
+            3,
+        ];
+        hepsi.extend(ornek_sutunlar.iter().map(|&i| kapali_akisi(i)));
+        // v0.5.0 analiz akışları (türetilmiş analiz tohumunda): ayrık tutulur.
+        for &i in &ornek_sutunlar {
+            hepsi.push((1u64 << 32) | u64::from(i));
+            hepsi.push((2u64 << 32) | u64::from(i));
+        }
+        let tekil: HashSet<u64> = hepsi.iter().copied().collect();
+        assert_eq!(tekil.len(), hepsi.len(), "{hepsi:?}");
+        assert_eq!(kapali_akisi(0), 4u64 << 32);
+        assert_eq!(kapali_akisi(7), (4u64 << 32) | 7);
+    }
+
+    #[test]
+    fn kapali_uretec_sabit_ve_sutuna_bagli() {
+        let mut k0 = kapali_uretec(0x0123_4567_89AB_CDEF, 0);
+        let mut k5 = kapali_uretec(0x0123_4567_89AB_CDEF, 5);
+        let a = [k0.next_u64(), k0.next_u64(), k0.next_u64()];
+        let b = [k5.next_u64(), k5.next_u64(), k5.next_u64()];
+        assert_ne!(a, b);
+        let p = uretec(0x0123_4567_89AB_CDEF, Akis::Permutasyon).next_u64();
+        assert_ne!(a[0], p);
+        assert_ne!(b[0], p);
+        // İlk çalıştırmada üretilen değerler buraya yazılır ve sabitlenir (`anahtar_kurulumu_sabit`).
+        assert_eq!(
+            a,
+            [
+                17306536136090279561,
+                14171029113746331026,
+                1727662300593672483
+            ]
+        );
+        assert_eq!(
+            b,
+            [
+                8515587933785363306,
+                4652937924230128254,
+                15110914870791106975
+            ]
+        );
+        // Şemanın kendisi: anahtar `uretec`'teki gibi, akış `(4 << 32) | 5`.
+        let mut anahtar = [0u8; 32];
+        anahtar[..8].copy_from_slice(&0x0123_4567_89AB_CDEFu64.to_le_bytes());
+        let mut elle = ChaCha20Rng::from_seed(anahtar);
+        elle.set_stream((4u64 << 32) | 5);
+        assert_eq!(elle.next_u64(), b[0]);
+        // Üst 32 bit gerçekten akışa girer (kesilseydi `(4 << 32) | i` akışı `i` olurdu).
+        for (i, ilk) in [(0u64, a[0]), (5, b[0])] {
+            assert_ne!(akisli_uretec(0x0123_4567_89AB_CDEF, i).next_u64(), ilk);
+            assert_ne!(akisli_uretec(0x0123_4567_89AB_CDEF, 4).next_u64(), ilk);
+        }
     }
 
     #[test]

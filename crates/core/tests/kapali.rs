@@ -810,3 +810,152 @@ fn apa_goster_kapali_sutunu_disarida_birakir() {
     // Kimlik, Yas (açık), Bolge, Not gizli; Boy gösterilir.
     assert_eq!(goster, [false, false, false, false, true]);
 }
+
+/// Görev 19: "+90 5xx xxx xx xx" biçimindeki telefon sütunu metin olarak okunur ve APA tablosuna
+/// girmez; iki boyutta (20'den fazla satır ve 20 ya da daha az satır). Yapılandırma arayüzün
+/// varsayılanlarıyla kurulur (`web/src/model/durum.ts`: kimlik benzeri sütun kapalı başlar,
+/// `apaGoster = !kimlik_benzeri`).
+#[test]
+fn arti_doksan_telefon_iki_boyutta_tabloya_girmez() {
+    for n in [25usize, 15] {
+        let telefon: Vec<H> = (0..n)
+            .map(|i| {
+                let t = format!("+90 555 000 {:02} {:02}", i / 10, i % 10 + 10);
+                H::M(Box::leak(t.into_boxed_str()))
+            })
+            .collect();
+        let bayt = dosya(&[("Yas", yas(n)), ("Telefon", telefon)]);
+        let sema = analyze_sheet(&bayt, "S", 1).unwrap();
+        let tel = sema.columns.iter().find(|c| c.header == "Telefon").unwrap();
+        // Metin olarak okunur: sayı önerilmez.
+        assert_ne!(tel.tur, Tur::Sayi, "n = {n}");
+        if n > 20 {
+            assert_eq!(tel.tur, Tur::Kullanilamaz, "n = {n}");
+        } else {
+            // Küçük listede seçenek önerilir; kimlik benzeri olduğu için tabloya alınmaz.
+            assert_eq!(tel.tur, Tur::Secenek, "n = {n}");
+            assert!(tel.kimlik_benzeri, "n = {n}");
+        }
+        let columns: Vec<ColumnSpec> = sema
+            .columns
+            .iter()
+            .map(|c| ColumnSpec {
+                index: c.index,
+                header: c.header.clone(),
+                tur: c.tur,
+                dengelensin: c.tur != Tur::Kullanilamaz
+                    && !c.kimlik_adayi
+                    && !c.kimlik_benzeri
+                    && c.distinct > 1,
+                esit_dagit: false,
+                merges: vec![],
+                ondalik_ayirici: OndalikAyirici::Otomatik,
+                apa_goster: !c.kimlik_benzeri,
+            })
+            .collect();
+        let mut c = yapilandirma(&[], 5, 5, MissingMethod::MeanIndicator);
+        c.kimlik_sutunu = sema.kimlik_onerisi;
+        c.columns = columns;
+        let tel_spec = c.columns.iter().find(|s| s.header == "Telefon").unwrap();
+        assert!(!tel_spec.dengelensin, "n = {n}");
+        let r = calistir(&bayt, c);
+        let t = degiskenler(&r);
+        assert!(t.iter().any(|d| d.starts_with("Yas")), "n = {n}: {t:?}");
+        assert!(!t.iter().any(|d| d.contains("Telefon")), "n = {n}: {t:?}");
+        assert!(kapali(&r, "Telefon").is_empty(), "n = {n}");
+        assert!(
+            !r.rapor.satirlar.iter().any(|s| s.degisken == "Telefon"),
+            "n = {n}"
+        );
+    }
+}
+
+/// Görev 19 (proje sahibi kararı, 18 Aralık 2026): her kapalı bilginin permütasyon akışı tohumdan ve
+/// sütunun özgün numarasından türetilir. Kapalı bir sütunu gizlemek ya da göstermek başka hiçbir
+/// satırın *p* değerini değiştirmez. İki permütasyonlu kapalı seçenek sütunu (seyrek) ve
+/// permütasyonsuz kapalı sütunlar (Welch t'li sayı, Fisher'lı iki seçenek) vardır.
+#[test]
+fn kapali_sutun_gizlenince_baska_satirin_p_degeri_degismez() {
+    const SAYILAR: [&str; 6] = ["S1", "S2", "S3", "S4", "S5", "S6"];
+    const CARPAN: [usize; 6] = [7, 11, 13, 17, 19, 23];
+    let ikili: Vec<H> = (0..20)
+        .map(|i| H::M(if (i * 7) % 5 < 2 { "Evet" } else { "Hayır" }))
+        .collect();
+    let mut sutunlar = vec![
+        ("Seyrek1", seyrek(1)),
+        ("Boy", boy(20, |i| i % 7 == 3)),
+        ("Ikili", ikili),
+        ("Seyrek2", seyrek(3)),
+    ];
+    for (ad, c) in SAYILAR.iter().zip(CARPAN) {
+        sutunlar.push((
+            *ad,
+            (0..20).map(|i| H::S(((i * i * c) % 37) as f64)).collect(),
+        ));
+    }
+    let bayt = dosya(&sutunlar);
+    // `gizli`: `apa_goster = false` yapılacak kapalı sütunların adları.
+    let kur = |gizli: &[&str]| {
+        let mut turler = vec![
+            ("Seyrek1", Tur::Secenek, false),
+            ("Boy", Tur::Sayi, false),
+            ("Ikili", Tur::Secenek, false),
+            ("Seyrek2", Tur::Secenek, false),
+        ];
+        turler.extend(SAYILAR.iter().map(|ad| (*ad, Tur::Sayi, true)));
+        let mut c = yapilandirma(&turler, 10, 10, MissingMethod::MeanIndicator);
+        for s in &mut c.columns {
+            if gizli.contains(&s.header.as_str()) {
+                s.apa_goster = false;
+            }
+        }
+        calistir(&bayt, c)
+    };
+    // Satır adı (değişken + düzey) → p bitleri.
+    let p_bitleri = |r: &AllocationResult| -> Vec<(String, Option<u64>)> {
+        r.kapali_satirlar
+            .iter()
+            .filter_map(|s| {
+                let t = s.test.as_ref()?;
+                Some((
+                    format!("{}/{:?}", s.degisken, s.duzey),
+                    t.p.map(f64::to_bits),
+                ))
+            })
+            .collect()
+    };
+    let hepsi = kur(&[]);
+    let tum = p_bitleri(&hepsi);
+    let test_turu = |ad: &str| kapali(&hepsi, ad)[0].test.as_ref().unwrap().clone();
+    for ad in ["Seyrek1", "Seyrek2"] {
+        let t = test_turu(ad);
+        assert_eq!(t.tur, TestTuru::Permutasyon, "{ad}");
+        // p = 1 her akışta aynı olurdu; testin akışa duyarlı olması için p < 1.
+        assert!(t.p.unwrap() < 1.0, "{ad}: {t:?}");
+    }
+    assert_ne!(test_turu("Boy").tur, TestTuru::Permutasyon);
+    assert_ne!(test_turu("Ikili").tur, TestTuru::Permutasyon);
+
+    for gizle in [
+        &["Seyrek1"][..],
+        &["Seyrek2"],
+        &["Boy"],
+        &["Ikili"],
+        &["Seyrek1", "Boy"],
+        &["Boy", "Ikili"],
+    ] {
+        let r = kur(gizle);
+        assert_eq!(r.atama.gruplar, hepsi.atama.gruplar, "{gizle:?}");
+        assert_eq!(r.rapor, hepsi.rapor, "{gizle:?}");
+        let beklenen: Vec<_> = tum
+            .iter()
+            .filter(|(ad, _)| {
+                !gizle.iter().any(|g| {
+                    ad.starts_with(&format!("{g}/")) || ad.starts_with(&format!("Eksik: {g}/"))
+                })
+            })
+            .cloned()
+            .collect();
+        assert_eq!(p_bitleri(&r), beklenen, "gizlenen: {gizle:?}");
+    }
+}

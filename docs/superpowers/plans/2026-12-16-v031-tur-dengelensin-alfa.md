@@ -1305,6 +1305,19 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
     2026): boş hücre eksik sayılmaya devam eder. Gerekçe: pilotta geri bildirim yok; "boş = hayır" tahmini veri
     uydurmak olur. Kılavuz 4.4 bunu bir cümleyle anlatır. Ekrandaki metin ayrıca sahibe sunuldu.
 
+### Task 32: Eksik veri yüzünden dışarıda kalanlar satırı (proje sahibi kararı, 20 Aralık 2026; ilke olarak; kılavuzun B aşamasından önce)
+
+- **İlke.** Sonuç ekranında, eksik bilgi yüzünden gruplara alınmayan kişi varsa ayrı bir satır gösterilir. Yer
+  tutucu metin: "Eksik bilgi yüzünden 42 kişi (listenin %35'i) gruplara alınmadı: Burs 40, Yaş 3. Bir kişi birden
+  fazla bilgide eksik olabilir."
+- **Sıralama ve sınır.** Sütunlar eksik sayısına göre azalan sırada yazılır. En çok 5 sütun yazılır; kalanlar için
+  "ve N bilgi daha" eklenir.
+- [ ] **Önce rapor (uygulamadan).** Şunlar ekran görüntüsüyle proje sahibine getirilir:
+  - kullanıcının bugün Sonuç ekranında ve Excel'de (Parametreler, APA Not'u) bu durumda tam olarak ne gördüğü;
+  - satırın nereye konacağı (Sonuç kartı mı, uyarı listesi mi) ve hangi dosyalara dokunacağı;
+  - çekirdeğe ya da altın dosyalara dokunması gerekip gerekmediği. Gerekiyorsa durulur.
+- Kılavuzun A aşamasına 6.2 için not düşüldü: satır onaylanınca kılavuzda anlatılır.
+
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
 
 Gerekçe: Görev 27'nin `b64f8c1` koşusu düştü. 10 seçenekli Love testi sabit bir tohumla koşmuyor; bu yüzden bir

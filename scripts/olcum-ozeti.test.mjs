@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { butceDurumu, e2eSayilari, ozetMarkdown, testSayisiDenetle } from './olcum-ozeti.mjs';
+import { butceDurumu, e2eSayilari, e2eSayilariBirlestir, ozetMarkdown, testSayisiDenetle } from './olcum-ozeti.mjs';
 
 const MiB = 1024 * 1024;
 const boyut = (bayt) => ({ dosya: 'equiset-v0.1.0.html', bayt, mib: bayt / MiB, uyari_mib: 4, sinir_mib: 5 });
@@ -105,6 +105,20 @@ test('e2eSayilari: iç içe takımları motora göre sayar', () => {
     webkit: { gecen: 1, basarisiz: 0, atlanan: 1 },
   });
   assert.deepEqual(e2eSayilari({}), {});
+});
+
+test('e2eSayilariBirlestir: tarayıcı başına raporlar toplanır', () => {
+  const c = { chromium: { gecen: 3, basarisiz: 0, atlanan: 0 } };
+  const f = { firefox: { gecen: 2, basarisiz: 1, atlanan: 0 } };
+  const w = { webkit: { gecen: 1, basarisiz: 0, atlanan: 1 }, chromium: { gecen: 1, basarisiz: 0, atlanan: 0 } };
+  assert.deepEqual(e2eSayilariBirlestir([c, f, w]), {
+    chromium: { gecen: 4, basarisiz: 0, atlanan: 0 },
+    firefox: { gecen: 2, basarisiz: 1, atlanan: 0 },
+    webkit: { gecen: 1, basarisiz: 0, atlanan: 1 },
+  });
+  assert.deepEqual(e2eSayilariBirlestir([undefined, c]), c);
+  assert.equal(e2eSayilariBirlestir([]), undefined);
+  assert.equal(e2eSayilariBirlestir([undefined]), undefined);
 });
 
 test('testSayisiDenetle: eksik motor, atlanan test, taban altı', () => {

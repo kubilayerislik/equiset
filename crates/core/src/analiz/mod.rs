@@ -7,6 +7,7 @@ pub mod hata;
 pub mod istatistik;
 pub mod metinler;
 pub mod oku;
+pub mod ozet;
 pub mod sonuc;
 pub mod tasarim;
 pub mod wwc;
@@ -21,6 +22,7 @@ pub use cikarim::{
 pub use hata::{AnalizHatasi, SatirNoNedeni};
 pub use istatistik::{CekimKaydi, Kaynak, Ornek, Tau, ayrilma_farki, kaydet, tau};
 pub use oku::{AnalizDosyasi, analiz_dosyasi_oku};
+pub use ozet::{GrupOzeti, analiz_ornegi, analiz_ornegi_dengesi, grup_ozetleri, hedges_g};
 pub use sonuc::{SonucDegerleri, SonucTuru, onerilen_tur, sonuc_degerleri};
 pub use tasarim::{Tasarim, tasarim_kur};
 

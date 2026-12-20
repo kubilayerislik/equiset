@@ -36,8 +36,9 @@ pub struct Ornek {
     pub sonuclu: Vec<Vec<(u32, f64)>>,
     /// Bütün atananlar, persons sırasıyla: (persons konumu, sonucu var mı).
     atananlar: Vec<(u32, bool)>,
-    /// Persons sırasıyla: gözlenen atamada Deney mi (W).
-    gozlenen_deney: Vec<bool>,
+    /// Persons sırasıyla: gözlenen atamada Deney mi (W). Uzunluğu persons sayısıdır; özet
+    /// (Görev 7) kişi maskesini bu uzunlukla kurar.
+    pub(crate) gozlenen_deney: Vec<bool>,
 }
 
 impl Ornek {

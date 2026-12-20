@@ -11,7 +11,7 @@
 
 mod ortak;
 
-use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
+use calamine::{CellErrorType, Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
 use equiset_core::analiz::{
     AnalizDosyasi, AnalizHatasi, Tasarim, analiz_dosyasi_oku, metinler, tasarim_kur,
@@ -200,6 +200,7 @@ fn tutarli(d: &AnalizDosyasi, t: &Tasarim, ad: &str) {
 fn surum_yeniden_uretilir(ad: &str) {
     let b = sonuc_ekle(&fikstur(ad));
     let d = oku(&b);
+    assert_eq!(d.n_toplam, Some(25), "{ad}: n_toplam");
     let t = tasarim_kur(&d).unwrap_or_else(|e| panic!("{ad}: {e}"));
     tutarli(&d, &t, ad);
 }
@@ -234,8 +235,15 @@ fn satir_silinmis() {
         });
         let d = oku(&x);
         assert_eq!(d.sayfa.rows.len(), 24);
+        assert_eq!(d.n_toplam, Some(25));
         let e = tasarim_kur(&d).unwrap_err();
-        yeniden_uretilemedi(&e);
+        // Satır sayısı Parametreler'dekinden farklı: ileti satır silmemeyi söyler (düzeltme turu
+        // 1, seçenek B).
+        assert!(
+            yeniden_uretilemedi(&e).contains(metinler::SATIR_SILMEYIN),
+            "{e}"
+        );
+        assert!(e.to_string().contains(metinler::SATIR_SILMEYIN), "{e}");
     }
 }
 
@@ -252,8 +260,12 @@ fn satir_eklenmis() {
     });
     let d = oku(&x);
     assert_eq!(d.sayfa.rows.len(), 26);
+    assert_eq!(d.n_toplam, Some(25));
     let e = tasarim_kur(&d).unwrap_err();
-    yeniden_uretilemedi(&e);
+    assert!(
+        yeniden_uretilemedi(&e).contains(metinler::SATIR_SILMEYIN),
+        "{e}"
+    );
 }
 
 /// Grup sütununda bir deney ve bir kontrol kişisinin yeri değişmiş: ilk denetim tutmaz; neden ilk
@@ -283,6 +295,8 @@ fn grup_degistirilmis() {
         "{neden}"
     );
     assert!(e.to_string().contains(metinler::YENIDEN_URETILEMEDI), "{e}");
+    // Satır sayısı aynı: satır iletisi yok.
+    assert!(!neden.contains(metinler::SATIR_SILMEYIN), "{neden}");
 }
 
 /// Dengelenen bir sayının değeri değişmiş. V ve eşik değiştiği için bu dosyada yeniden üretilen
@@ -394,13 +408,13 @@ fn kullanilmayan_sutun_denetlenmez() {
 // --- Excel'de açılıp kaydedilmiş dosya (Review Focus 1) ---
 
 /// Tarih sütunlu sentetik girdi: Kimlik, Yaş (sayı, dengelenir), Cinsiyet (seçenek, dengelenir),
-/// Kayıt tarihi (tarih, kullanılmaz), Puan (sayı, dengelenir). 30 kişi.
+/// Kayıt tarihi (tarih, kullanılmaz), Puan (sayı, dengelenir), Not (tam sayı, kullanılmaz). 30 kişi.
 fn tarihli_sonuc() -> Vec<u8> {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
     ws.set_name("Veri").unwrap();
     let tarih = Format::new().set_num_format("dd.mm.yyyy");
-    let basliklar = ["Kimlik", "Yaş", "Cinsiyet", "Kayıt tarihi", "Puan"];
+    let basliklar = ["Kimlik", "Yaş", "Cinsiyet", "Kayıt tarihi", "Puan", "Not"];
     for (c, h) in basliklar.iter().enumerate() {
         ws.write_string(0, c as u16, *h).unwrap();
     }
@@ -414,9 +428,10 @@ fn tarihli_sonuc() -> Vec<u8> {
             .unwrap();
         ws.write_number(r, 4, f64::from((i * 13) % 17) * 0.75 + 1.5)
             .unwrap();
+        ws.write_number(r, 5, f64::from(i % 5)).unwrap();
     }
     let girdi = wb.save_to_buffer().unwrap();
-    let roller = [Id, Numeric, Categorical, Unused, Numeric];
+    let roller = [Id, Numeric, Categorical, Unused, Numeric, Unused];
     let adlar: Vec<String> = basliklar.iter().map(|s| s.to_string()).collect();
     let config = AllocationConfig {
         input_name: "tarihli.xlsx".into(),
@@ -438,49 +453,95 @@ fn tarihli_sonuc() -> Vec<u8> {
     sonuc_yaz(&a.finish().unwrap()).unwrap()
 }
 
-/// Review Focus 1'deki dönüşümler, bütün sayfalarda: `Int` → `Float`, tarih → seri sayı (tarih
-/// biçimsiz sayı), hata hücresi → boş.
-fn excelde_kaydet(xlsx: &[u8]) -> Vec<u8> {
+/// Dosya düzeyindeki dönüşümler, bütün sayfalarda: `Int` → `Float`, tarih → seri sayı (tarih
+/// biçimsiz sayı), hata hücresi → boş. Her dönüşümün değiştirdiği hücre sayısını da döner:
+/// `(int, tarih, hata)`.
+fn excelde_kaydet(xlsx: &[u8]) -> (Vec<u8>, [usize; 3]) {
     let mut sayfalar = kitap_oku(xlsx);
-    let mut tarih = 0usize;
+    let mut sayi = [0usize; 3];
     for (_, izgara) in &mut sayfalar {
         for d in izgara.iter_mut().flatten() {
             *d = match &*d {
-                Data::Int(i) => Data::Float(*i as f64),
+                Data::Int(i) => {
+                    sayi[0] += 1;
+                    Data::Float(*i as f64)
+                }
                 Data::DateTime(t) => {
-                    tarih += 1;
+                    sayi[1] += 1;
                     Data::Float(t.as_f64())
                 }
-                Data::Error(_) => Data::Empty,
+                Data::Error(_) => {
+                    sayi[2] += 1;
+                    Data::Empty
+                }
                 diger => diger.clone(),
             };
         }
     }
-    assert!(tarih >= 30, "tarih hücresi dönüşmedi: {tarih}");
-    kitap_yaz(&sayfalar, &[])
+    (kitap_yaz(&sayfalar, &[]), sayi)
 }
 
+/// `Not` sütunu (0 tabanlı 5) ve hata hücresinin satırı (ızgara dizini).
+const NOT: usize = 5;
+const HATA_SATIRI: usize = 3;
+
+/// Review Focus 1 (düzeltme turu 1: üç dönüşüm de gerçekten sınanır).
+///
+/// - Hata → boş: sonuç dosyasında dengelenmeyen `Not` sütununun bir hücresi `#N/A` yapılır; dosya
+///   düzeyindeki dönüşüm onu boşaltır.
+/// - Tarih → seri sayı: dengelenmeyen `Kayıt tarihi` sütununun 30 hücresi tarih biçimsiz sayı olur.
+/// - `Int` → `Float`: calamine xlsx hücrelerini hiçbir zaman `Data::Int` okumaz (sayılar `Float`
+///   gelir), bu yüzden bu dönüşüm dosya düzeyinde bir hücreyi değiştiremez. Özgün tarafta tam
+///   sayı değerli `Float` hücreler `Cell::Int` yapılır (başka bir okuyucunun vereceği tür);
+///   kaydedilmiş taraf `Float` okur. Dönüşüm böylece analiz yolunun tamamından geçer.
+///
+/// M bitleri, gruplar ve parmak izi değişmez.
 #[test]
 fn excelde_kaydedilmis() {
-    let b = sonuc_ekle(&tarihli_sonuc());
-    let d = oku(&b);
-    // Tarih sütunu tarih olarak okunur.
+    let b = atama_degistir(&sonuc_ekle(&tarihli_sonuc()), |izgara| {
+        assert_eq!(izgara[0][NOT], Data::String("Not".into()));
+        izgara[HATA_SATIRI][NOT] = Data::Error(CellErrorType::NA);
+    });
+    let mut d = oku(&b);
+    // Tarih sütunu tarih, hata hücresi hata olarak okunur.
     assert!(
         d.sayfa
             .rows
             .iter()
             .all(|r| matches!(r.cells[3], Cell::DateTime(_)))
     );
+    // `Int` → `Float` için özgün taraf: tam sayı değerli sayılar `Cell::Int`.
+    let mut int_sayisi = 0usize;
+    for c in d.sayfa.rows.iter_mut().flat_map(|r| r.cells.iter_mut()) {
+        if let Cell::Float(f) = *c
+            && f.fract() == 0.0
+        {
+            *c = Cell::Int(f as i64);
+            int_sayisi += 1;
+        }
+    }
+    assert!(int_sayisi >= 30, "Int hücresi yok: {int_sayisi}");
     let once = tasarim_kur(&d).unwrap_or_else(|e| panic!("{e}"));
     tutarli(&d, &once, "özgün");
 
-    let x = excelde_kaydet(&b);
+    let (x, [int_dosya, tarih, hata]) = excelde_kaydet(&b);
+    assert_eq!(int_dosya, 0, "calamine xlsx'te Int okumaz");
+    assert!(tarih >= 30, "tarih hücresi dönüşmedi: {tarih}");
+    assert!(hata >= 1, "hata hücresi dönüşmedi: {hata}");
     let d2 = oku(&x);
     assert!(
         d2.sayfa
             .rows
             .iter()
             .all(|r| matches!(r.cells[3], Cell::Float(_)))
+    );
+    assert_eq!(d2.sayfa.rows[HATA_SATIRI - 1].cells[NOT], Cell::Empty);
+    assert!(
+        d2.sayfa
+            .rows
+            .iter()
+            .flat_map(|r| &r.cells)
+            .all(|c| !matches!(c, Cell::Int(_)))
     );
     let sonra = tasarim_kur(&d2).unwrap_or_else(|e| panic!("{e}"));
     tutarli(&d2, &sonra, "kaydedilmiş");

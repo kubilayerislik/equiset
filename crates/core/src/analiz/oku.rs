@@ -22,6 +22,8 @@ use crate::{parametreler_oku, parse_sheet, sutun_harfi};
 const EN_ESKI_SURUM: (u64, u64, u64) = (0, 2, 0);
 /// Parametreler'deki araç sürümü satırının anahtarı.
 const ANAHTAR_ARAC_SURUMU: &str = "arac_surumu";
+/// Parametreler'deki toplam satır (kişi) sayısı satırının anahtarı.
+const ANAHTAR_N_TOPLAM: &str = "n_toplam";
 
 /// Analiz için okunmuş sonuç dosyası.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,6 +44,10 @@ pub struct AnalizDosyasi {
     /// Sayfa satırı sırasıyla: kimlik sütunu varsa ve hücre doluysa onun metni, değilse
     /// "Satır N" (`Satır no`). Yalnızca listeleme içindir; eşleştirme `Satır no` ile yapılır.
     pub kimlikler: Vec<String>,
+    /// Parametreler'deki `n_toplam` satırı (C sütunu): atamada girdi sayfasının kişi satırı
+    /// sayısı. Yalnızca yeniden üretim tutmadığında iletiyi seçer (satır silmeyin); ayrı bir
+    /// denetim değildir. Satır yoksa ya da tam sayı değilse `None`.
+    pub n_toplam: Option<u32>,
 }
 
 fn parametre_hatasi(ayrinti: impl Into<String>) -> AnalizHatasi {
@@ -119,6 +125,21 @@ fn arac_surumu_oku(xlsx: &[u8]) -> Result<String, AnalizHatasi> {
     Err(parametre_hatasi(format!(
         "{ANAHTAR_ARAC_SURUMU} satırı yok"
     )))
+}
+
+/// Parametreler sayfasındaki `n_toplam` satırının değeri (C sütunu, metin olarak yazılır); satır
+/// yoksa ya da değer tam sayı değilse `None`.
+fn n_toplam_oku(xlsx: &[u8]) -> Result<Option<u32>, AnalizHatasi> {
+    let aralik = kitap_ac(xlsx)?
+        .worksheet_range(SAYFA_PARAMETRELER)
+        .map_err(|_| parametre_hatasi(format!("\"{SAYFA_PARAMETRELER}\" sayfası yok")))?;
+    Ok(aralik
+        .rows()
+        .find(|s| matches!(s.first(), Some(Data::String(a)) if a == ANAHTAR_N_TOPLAM))
+        .and_then(|s| match s.get(2) {
+            Some(Data::String(v)) => v.trim().parse().ok(),
+            _ => None,
+        }))
 }
 
 /// `Satır no` hücresinin değeri: pozitif tam sayı (`u32`'ye sığan).
@@ -292,6 +313,7 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
         adaylar,
         aday_hucreleri,
         kimlikler,
+        n_toplam: n_toplam_oku(xlsx)?,
     })
 }
 

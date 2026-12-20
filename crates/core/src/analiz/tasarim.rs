@@ -86,16 +86,39 @@ fn parmak_izi(sayfa: &ParsedSheet, gruplar: &[Grup]) -> Result<String, AnalizHat
         .collect())
 }
 
+/// Yeniden üretimde çekirdeğin verdiği hata: `CoreError::IcHata` iç hatadır (düzeltme turu 1);
+/// öbürleri (ör. satır silindiği için tabaka küçüldü, kayıtlı çekim sayısında kabul gelmedi)
+/// "dosya ile tasarım uyuşmuyor"dur.
+fn cekirdek_hatasi(e: CoreError) -> AnalizHatasi {
+    match e {
+        CoreError::IcHata(ayrinti) => AnalizHatasi::IcHata(ayrinti),
+        e => uretilemedi(e.to_string()),
+    }
+}
+
 fn uretilemedi(neden: String) -> AnalizHatasi {
     AnalizHatasi::AnalizYenidenUretilemedi { neden }
 }
 
 /// Atamayı yeniden üretir ve dosyayla karşılaştırır (modül belgesindeki üç denetim).
-/// Yeniden üretimde çekirdeğin verdiği hata (ör. satır silindiği için tabaka küçüldü) ya da
-/// kayıtlı çekim sayısında kabul gelmemesi de "dosya ile tasarım uyuşmuyor" ile durur.
+///
+/// Yeniden üretim tutmadığında (`AnalizYenidenUretilemedi`) ve Atama'daki satır sayısı
+/// Parametreler'deki `n_toplam`'dan farklıysa iletinin sonuna [`m::SATIR_SILMEYIN`] eklenir
+/// (düzeltme turu 1, seçenek B). Satır sayısı ayrı bir denetim değildir; yalnızca iletiyi seçer.
 pub fn tasarim_kur(d: &AnalizDosyasi) -> Result<Tasarim, AnalizHatasi> {
+    yeniden_uret(d).map_err(|e| match e {
+        AnalizHatasi::AnalizYenidenUretilemedi { neden }
+            if d.n_toplam.is_some_and(|n| n as usize != d.sayfa.rows.len()) =>
+        {
+            uretilemedi(format!("{neden}. {}", m::SATIR_SILMEYIN))
+        }
+        e => e,
+    })
+}
+
+fn yeniden_uret(d: &AnalizDosyasi) -> Result<Tasarim, AnalizHatasi> {
     let p = &d.parametreler;
-    let cekirdek = |e: CoreError| uretilemedi(e.to_string());
+    let cekirdek = cekirdek_hatasi;
 
     // Yeniden üretim: atamanın kod yolu, kayıtlı çekim sayısı kadar.
     let mut a = Allocator::sayfadan(d.sayfa.clone(), p.config.clone(), p.girdi_sha256.clone())
@@ -196,6 +219,22 @@ mod tests {
             warnings: Vec::new(),
         };
         parmak_izi(&sayfa, &[Grup::Deney]).unwrap()
+    }
+
+    /// Düzeltme turu 1: yeniden üretimde çekirdeğin iç hatası iç hatadır; öbür çekirdek hataları
+    /// "dosya ile tasarım uyuşmuyor"dur.
+    #[test]
+    fn cekirdek_hatasi_eslemesi() {
+        match cekirdek_hatasi(CoreError::IcHata("bozuk".into())) {
+            AnalizHatasi::IcHata(s) => assert_eq!(s, "bozuk"),
+            diger => panic!("{diger:?}"),
+        }
+        match cekirdek_hatasi(CoreError::KabulYok) {
+            AnalizHatasi::AnalizYenidenUretilemedi { neden } => {
+                assert_eq!(neden, CoreError::KabulYok.to_string())
+            }
+            diger => panic!("{diger:?}"),
+        }
     }
 
     /// Review Focus 1: `Int` → `Float`, tarih → seri sayı, hata → boş parmak izini değiştirmez;

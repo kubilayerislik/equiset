@@ -52,6 +52,9 @@ pub const GRUP_FARKLI: &str = "Grup sütunu, yeniden üretilen atamayla aynı de
 pub const GRUP_DOSYADA: &str = "dosyada";
 /// İlk farklı satırda yeniden üretilen grubun önünde.
 pub const GRUP_URETILEN: &str = "yeniden üretimde";
+/// Yeniden üretim tutmadı ve Atama'daki satır sayısı Parametreler'deki kişi sayısından farklı
+/// (spec §4.1 madde 3; düzeltme turu 1, seçenek B): iletinin sonuna eklenir.
+pub const SATIR_SILMEYIN: &str = "Ayrılan kişinin satırını silmeyin, sonuç hücresini boş bırakın.";
 /// M bit düzeyinde tutmadı (spec §5.7, Karar 3 madde 2).
 pub const M_TUTMADI: &str = "Atamanın M değeri yeniden üretilemedi; dosya ile tasarım uyuşmuyor";
 /// Veri özetleri Parametreler'dekilerle aynı değil; ardından ilk farklı sütun yazılır.

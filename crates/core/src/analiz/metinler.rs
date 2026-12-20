@@ -115,5 +115,13 @@ pub const ANALIZ_ORNEGI_DENGESI_YOK: &str = "Analiz örneğinde denge, gruplar k
      gruplardan ayrılan kişi az olduğu için gösterilmiyor; az sayıda kişinin bilgisi tek tek \
      görülebilirdi.";
 
+/// YER TUTUCU (K3a, proje sahibi, 20 Aralık 2026; kesin metni proje sahibi sonra onaylar):
+/// analiz örneğinde dengede gösterilmeyen az kişili seçeneklerin özet satırı. Cümle
+/// "Az kişili N seçenek gösterilmiyor." biçimindedir: bu parça, sayı
+/// (`AnalizOrnegiDengesi::az_kisili_secenek`) ve [`AZ_KISILI_SECENEK_SONRA`].
+pub const AZ_KISILI_SECENEK_ONCE: &str = "Az kişili";
+/// YER TUTUCU (K3a): özet satırında sayıdan sonra.
+pub const AZ_KISILI_SECENEK_SONRA: &str = "seçenek gösterilmiyor.";
+
 /// İç hata.
 pub const IC_HATA: &str = "İç hata";

@@ -20,7 +20,8 @@
 //! - K1: analiz örneğinde bir grupta 3'ten az kişi varsa iki grubun ortalaması, SS'si ve g'si
 //!   verilmez (`Etki::gruplar = None`); etki ve p verilir.
 //! - K2: bir grupta [`KUCUK_ORNEK`]'ten (10) az kişi varsa histogram verilmez.
-//! - K3: analiz örneğinde dengede yalnızca SMD'ler ve kişi sayıları bulunur.
+//! - K3: analiz örneğinde dengede yalnızca SMD'ler ve grup toplamları bulunur.
+//! - K3a: atama anında bir grupta 10'dan az kişi olan seçenek satırları verilmez, sayılır.
 //! - K5: bir grupta 10'dan az kişi varsa `kucuk_ornek_uyarisi` açıktır.
 //! - S2: analiz örneğinde denge, bir grupta [`KUCUK_ORNEK`]'ten (10) az kişi varsa ya da analiz
 //!   örneğinin dışında [`DENGE_AZ_AYRILAN`]'dan (5) az atanmış kişi kalıyorsa verilmez
@@ -167,29 +168,34 @@ pub struct GrupOzetleri {
     pub g: Option<f64>,
 }
 
-/// Analiz örneğinde denge (K3): yalnızca SMD'ler ve kişi sayıları. `denge_raporu`'nun ortalama,
+/// Analiz örneğinde denge (K3): yalnızca SMD'ler ve grup toplamları. `denge_raporu`'nun ortalama,
 /// oran, sayı, test, M, eşik ve çekim alanları taşınmaz. SMD'ler 2 ondalığa yuvarlanmıştır (S2,
 /// `smd_yuvarla`).
+///
+/// K3a: atama anında (ayrılmadan önce, bütün atanmış gruplarda) gruplardan birinde
+/// [`KUCUK_ORNEK`]'ten (10) az kişi olan seçenek satırları (`SatirTuru::Duzey`) verilmez; sayıları
+/// `az_kisili_secenek`'tedir. Satırlarda kişi sayısı yoktur; yalnızca grup toplamları vardır.
+/// Sayı sütunlarının ve eksik bilgi göstergelerinin satırları K3a'dan etkilenmez.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AnalizOrnegiDengesi {
     /// Analiz örneğinde Deney'deki kişi sayısı.
     pub n_deney: u32,
     /// Analiz örneğinde Kontrol'deki kişi sayısı.
     pub n_kontrol: u32,
+    /// Denge raporunun sırasıyla, K3a'nın verilmeyen seçenekleri dışındaki satırlar.
     pub satirlar: Vec<DengeSatiri>,
+    /// K3a: verilmeyen az kişili seçenek sayısı. Excel ve ekran "Az kişili N seçenek
+    /// gösterilmiyor." yazar ([`crate::analiz::metinler::AZ_KISILI_SECENEK_ONCE`]).
+    pub az_kisili_secenek: u32,
 }
 
 /// Analiz örneğinde dengenin bir satırı. `degisken`, `duzey` ve `tur` satırın adıdır (sütun başlığı
-/// ve seçenek adı); kişi değeri değildir.
+/// ve seçenek adı); kişi değeri değildir. Satır başına kişi sayısı yoktur (K3a).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DengeSatiri {
     pub degisken: String,
     pub duzey: Option<String>,
     pub tur: SatirTuru,
-    /// Bu bilgide değeri olan Deney kişisi sayısı.
-    pub n_deney: u32,
-    /// Bu bilgide değeri olan Kontrol kişisi sayısı.
-    pub n_kontrol: u32,
     pub smd: Option<f64>,
 }
 
@@ -220,26 +226,50 @@ fn smd_yuvarla(x: f64) -> f64 {
 }
 
 impl AnalizOrnegiDengesi {
-    fn daralt(r: &BalanceReport) -> AnalizOrnegiDengesi {
-        let n = |o: &Ozet| match o {
-            Ozet::Sayisal { n, .. } | Ozet::Oran { n, .. } => *n,
-        };
-        AnalizOrnegiDengesi {
+    /// `r`: analiz örneğinin denge raporu; `atama`: atamanın kendi denge raporu (atama anı). İki
+    /// rapor aynı atama sonucundan, yalnızca grupları değiştirilerek kurulduğu için satırları aynı
+    /// sıradadır; değilse `IcHata`.
+    fn daralt(
+        r: &BalanceReport,
+        atama: &BalanceReport,
+    ) -> Result<AnalizOrnegiDengesi, AnalizHatasi> {
+        if r.satirlar.len() != atama.satirlar.len() {
+            return Err(ic(
+                "daralt: analiz örneği ve atama raporlarının satır sayısı farklı",
+            ));
+        }
+        let mut satirlar = Vec::with_capacity(r.satirlar.len());
+        let mut az_kisili_secenek = 0u32;
+        for (s, a) in r.satirlar.iter().zip(&atama.satirlar) {
+            if (&s.degisken, &s.duzey, s.tur) != (&a.degisken, &a.duzey, a.tur) {
+                return Err(ic(format!(
+                    "daralt: satırlar eşleşmiyor ({} / {})",
+                    s.degisken, a.degisken
+                )));
+            }
+            if s.tur == SatirTuru::Duzey {
+                let sayi = |o: &Ozet| match o {
+                    Ozet::Oran { sayi, .. } => Ok(*sayi),
+                    Ozet::Sayisal { .. } => Err(ic("daralt: seçenek satırında sayısal özet")),
+                };
+                if sayi(&a.deney)?.min(sayi(&a.kontrol)?) < KUCUK_ORNEK {
+                    az_kisili_secenek += 1;
+                    continue;
+                }
+            }
+            satirlar.push(DengeSatiri {
+                degisken: s.degisken.clone(),
+                duzey: s.duzey.clone(),
+                tur: s.tur,
+                smd: s.smd.map(smd_yuvarla),
+            });
+        }
+        Ok(AnalizOrnegiDengesi {
             n_deney: r.genel.n_t,
             n_kontrol: r.genel.n_c,
-            satirlar: r
-                .satirlar
-                .iter()
-                .map(|s| DengeSatiri {
-                    degisken: s.degisken.clone(),
-                    duzey: s.duzey.clone(),
-                    tur: s.tur,
-                    n_deney: n(&s.deney),
-                    n_kontrol: n(&s.kontrol),
-                    smd: s.smd.map(smd_yuvarla),
-                })
-                .collect(),
-        }
+            satirlar,
+            az_kisili_secenek,
+        })
     }
 }
 
@@ -646,7 +676,10 @@ impl Analiz {
                 (None, Some(DengeYokNedeni::KucukSayilar))
             } else {
                 let rapor = analiz_ornegi_dengesi(t, &maske)?;
-                (Some(AnalizOrnegiDengesi::daralt(&rapor)), None)
+                (
+                    Some(AnalizOrnegiDengesi::daralt(&rapor, &t.sonuc.rapor)?),
+                    None,
+                )
             };
 
         // Tabakalar (koruma ilkesi: yalnızca sayılar, ağırlık, düştü mü).

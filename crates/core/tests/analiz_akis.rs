@@ -19,7 +19,7 @@ use equiset_core::analiz::{
     TauYokNedeni, analiz_dosyasi_oku, analiz_ornegi, analiz_ornegi_dengesi, sonuc_degerleri,
     tasarim_kur, tau,
 };
-use equiset_core::{Allocator, BalanceReport, Ozet, sonuc_yaz};
+use equiset_core::{Allocator, BalanceReport, Ozet, RaporSatiri, SatirTuru, sonuc_yaz};
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::SeedableRng;
 use rust_xlsxwriter::{Format, Formula, Workbook};
@@ -738,7 +738,11 @@ fn k3_denge_yalniz_smd_ve_sayi() {
     let v = json(&s);
     let d = &v["analiz_ornegi_dengesi"];
     assert!(d.is_object(), "denge yok");
-    assert_eq!(anahtarlar(d), sirali(&["n_deney", "n_kontrol", "satirlar"]));
+    // K3a: kişi sayıları yalnızca grup toplamlarıdır; satırlarda kişi sayısı yoktur.
+    assert_eq!(
+        anahtarlar(d),
+        sirali(&["n_deney", "n_kontrol", "satirlar", "az_kisili_secenek"])
+    );
     assert_eq!(
         (d["n_deney"].as_u64(), d["n_kontrol"].as_u64()),
         (Some(97), Some(98))
@@ -746,10 +750,7 @@ fn k3_denge_yalniz_smd_ve_sayi() {
     let satirlar = d["satirlar"].as_array().unwrap();
     assert!(!satirlar.is_empty());
     for r in satirlar {
-        assert_eq!(
-            anahtarlar(r),
-            sirali(&["degisken", "duzey", "tur", "n_deney", "n_kontrol", "smd"])
-        );
+        assert_eq!(anahtarlar(r), sirali(&["degisken", "duzey", "tur", "smd"]));
     }
     for ad in [
         "ortalama", "ss", "oran", "sayi", "p", "test", "m", "a", "cekim", "genel",
@@ -759,32 +760,70 @@ fn k3_denge_yalniz_smd_ve_sayi() {
         assert!(bulunan.is_empty(), "{ad} = {bulunan:?}");
     }
 
-    // Görev 8b ek testi (proje sahibi, 20 Aralık 2026): eşiklerin üstünde (97/98, dışarıda 5)
-    // az kişili bir seçenek. Yuvarlanmamış rapordan en az kişili seçenek satırı seçilir (İl'in
-    // küçük tabakası). O satırda SMD 2 ondalıkla yazılır; ham oranlar (seçeneğin grup
-    // ortalamaları) ve ham SMD sonuçta hiçbir yerde geçmez.
-    let ham = ham_denge(&dosya);
-    let (h, kd, kk, od, ok) = ham
+    // K3a: atama anında gruplardan birinde 10'dan az kişi olan seçenekler gösterilmez ve sayılır.
+    // Trabzon (atamada 1/1) bunlardan biridir.
+    let (ham, atama) = ham_ve_atama(&dosya);
+    let az: Vec<(&str, &str)> = atama
         .satirlar
         .iter()
-        .filter_map(|h| match (&h.deney, &h.kontrol) {
-            (
-                Ozet::Oran {
-                    sayi: kd, oran: od, ..
-                },
-                Ozet::Oran {
-                    sayi: kk, oran: ok, ..
-                },
-            ) if kd + kk > 0 => Some((h, *kd, *kk, *od, *ok)),
-            _ => None,
+        .filter(|a| {
+            a.tur == SatirTuru::Duzey && secenek_sayilari(a).0.min(secenek_sayilari(a).1) < 10
         })
-        .min_by_key(|&(_, kd, kk, _, _)| kd + kk)
-        .expect("seçenek satırı yok");
+        .map(|a| (a.degisken.as_str(), a.duzey.as_deref().unwrap()))
+        .collect();
+    println!("atamada az kişili seçenekler: {az:?}");
+    let trabzon = atama
+        .satirlar
+        .iter()
+        .find(|a| a.duzey.as_deref() == Some("Trabzon"))
+        .expect("Trabzon satırı yok");
+    assert_eq!(secenek_sayilari(trabzon), (1, 1));
+    assert!(az.contains(&("İl", "Trabzon")));
+    assert_eq!(d["az_kisili_secenek"].as_u64(), Some(az.len() as u64));
+    for (dg, dz) in &az {
+        assert!(
+            !satirlar
+                .iter()
+                .any(|r| r["degisken"] == *dg && r["duzey"] == *dz),
+            "{dg} = {dz} gösteriliyor"
+        );
+    }
+    // Gösterilen satırlar: atamanın bütün satırları, az kişili seçenekler dışında, aynı sırayla.
+    let beklenen: Vec<(&str, Option<&str>)> = atama
+        .satirlar
+        .iter()
+        .filter(|a| {
+            a.tur != SatirTuru::Duzey
+                || !az.contains(&(a.degisken.as_str(), a.duzey.as_deref().unwrap()))
+        })
+        .map(|a| (a.degisken.as_str(), a.duzey.as_deref()))
+        .collect();
+    let gosterilen: Vec<(&str, Option<&str>)> = satirlar
+        .iter()
+        .map(|r| (r["degisken"].as_str().unwrap(), r["duzey"].as_str()))
+        .collect();
+    assert_eq!(gosterilen, beklenen);
+
+    // Görev 8b ek testi (proje sahibi, 20 Aralık 2026), K3a'dan sonra: gösterilen en az kişili
+    // seçenek satırında SMD 2 ondalıkla yazılır; ham oranlar (seçeneğin grup ortalamaları) ve ham
+    // SMD sonuçta hiçbir yerde geçmez.
+    let (h, a) = ham
+        .satirlar
+        .iter()
+        .zip(&atama.satirlar)
+        .filter(|(h, a)| {
+            h.tur == SatirTuru::Duzey
+                && !az.contains(&(a.degisken.as_str(), a.duzey.as_deref().unwrap()))
+        })
+        .min_by_key(|(_, a)| secenek_sayilari(a).0 + secenek_sayilari(a).1)
+        .expect("gösterilen seçenek satırı yok");
     println!(
-        "az kişili seçenek: {} = {:?}; Deney {kd}, Kontrol {kk}; ham SMD {:?}",
-        h.degisken, h.duzey, h.smd
+        "gösterilen en az kişili seçenek: {} = {:?}; atamada {:?}; ham SMD {:?}",
+        h.degisken,
+        h.duzey,
+        secenek_sayilari(a),
+        h.smd
     );
-    assert!(kd + kk <= 4, "seçenek az kişili değil: {kd} + {kk}");
     let r = satirlar
         .iter()
         .find(|r| r["degisken"] == h.degisken.as_str() && r["duzey"] == h.duzey.as_deref().unwrap())
@@ -793,21 +832,133 @@ fn k3_denge_yalniz_smd_ve_sayi() {
     assert!(en_cok_iki_ondalik(smd), "{smd}");
     let ham_smd = h.smd.expect("ham SMD yok");
     assert_ne!(ham_smd, smd, "SMD yuvarlanmamış");
+    let oranlar = match (&h.deney, &h.kontrol) {
+        (Ozet::Oran { oran: od, .. }, Ozet::Oran { oran: ok, .. }) => [*od, *ok],
+        diger => panic!("{diger:?}"),
+    };
     let mut sayilar_d = Vec::new();
     sayilar(d, &mut sayilar_d);
-    for x in [od, ok].into_iter().flatten().chain([ham_smd]) {
+    for x in oranlar.into_iter().flatten().chain([ham_smd]) {
         assert!(!sayilar_d.contains(&x), "ham değer {x} sonuçta geçiyor");
     }
 }
 
-/// Aynı analiz örneğinin yuvarlanmamış denge raporu, açık API'den.
-fn ham_denge(dosya: &[u8]) -> BalanceReport {
+/// Seçenek satırında (Deney, Kontrol) kişi sayısı.
+fn secenek_sayilari(r: &RaporSatiri) -> (u32, u32) {
+    match (&r.deney, &r.kontrol) {
+        (Ozet::Oran { sayi: d, .. }, Ozet::Oran { sayi: k, .. }) => (*d, *k),
+        diger => panic!("{}: {diger:?}", r.degisken),
+    }
+}
+
+/// Aynı analiz örneğinin yuvarlanmamış denge raporu ve atamanın kendi denge raporu, açık API'den.
+fn ham_ve_atama(dosya: &[u8]) -> (BalanceReport, BalanceReport) {
     let ad = analiz_dosyasi_oku(dosya).unwrap();
     let t = tasarim_kur(&ad).unwrap();
     let y = sonuc_degerleri(&ad, SUTUN, SonucTuru::Sayi).unwrap();
     let o = Ornek::kur(&t, &y);
     let th = tau(&o, &t.gozlenen_deney, Kaynak::Y).expect("tanımlı");
-    analiz_ornegi_dengesi(&t, &analiz_ornegi(&o, &th)).unwrap()
+    let ham = analiz_ornegi_dengesi(&t, &analiz_ornegi(&o, &th)).unwrap();
+    (ham, t.sonuc.rapor.clone())
+}
+
+/// K3a için sentetik girdi: 200 kişi, hepsi atanır (100/100). Bölge tabakadır: "Dokuz" 19 kişi
+/// (atamada 9/10 ya da 10/9), "On" 20 kişi (10/10), "Büyük" 161 kişi. X dengelenen bir sayı
+/// sütunudur. Sonuç dosyası döner.
+fn k3a_girdisi() -> Vec<u8> {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.set_name("Sheet1").unwrap();
+    for (c, h) in ["Kimlik", "X", "Bölge"].iter().enumerate() {
+        ws.write_string(0, c as u16, *h).unwrap();
+    }
+    for i in 0..200u32 {
+        let r = i + 1;
+        let bolge = match i {
+            0..19 => "Dokuz",
+            19..39 => "On",
+            _ => "Büyük",
+        };
+        ws.write_string(r, 0, format!("K{i:03}")).unwrap();
+        ws.write_number(r, 1, f64::from((i * 37) % 101) / 3.0)
+            .unwrap();
+        ws.write_string(r, 2, bolge).unwrap();
+    }
+    let b = wb.save_to_buffer().unwrap();
+    let c = senaryolar::yapilandirma(
+        &b,
+        "Sheet1",
+        &[Id, Numeric, Stratum],
+        100,
+        100,
+        senaryolar::TOHUM,
+    );
+    let mut a = Allocator::new(&b, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    sonuc_yaz(&a.finish().unwrap()).unwrap()
+}
+
+/// K3a: 9/10 kişili seçenek gösterilmez (sayılır), 10/10 kişili seçenek gösterilir. "On"
+/// seçeneğinden 1 Deney ve 1 Kontrol kişisi ayrılır: analiz örneğinde 9/9 olur, ama ölçüt atama
+/// anındaki sayıdır (10/10) ve satır gösterilir. Ayrıca "Büyük"ten 3 kişi ayrılır (dışarıda 5).
+#[test]
+fn k3a_dokuz_on_gizli_on_on_gorunur() {
+    let mut on = (0, 0);
+    let mut buyuk = 0;
+    let mut r = ChaCha20Rng::seed_from_u64(23);
+    let dosya = sonuc_ekle_tabakali(&k3a_girdisi(), |_, g, tabaka| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        let ayrildi = match (g, tabaka) {
+            (G::Atanmadi, _) => return None,
+            (G::Deney, "On") if on.0 == 0 => {
+                on.0 += 1;
+                true
+            }
+            (G::Kontrol, "On") if on.1 == 0 => {
+                on.1 += 1;
+                true
+            }
+            (_, "Büyük") if buyuk < 3 => {
+                buyuk += 1;
+                true
+            }
+            _ => false,
+        };
+        (!ayrildi).then_some(e)
+    });
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    tutarli(&s);
+    assert_eq!(disarida(&s), 5);
+    let (_, atama) = ham_ve_atama(&dosya);
+    let say = |dz: &str| {
+        secenek_sayilari(
+            atama
+                .satirlar
+                .iter()
+                .find(|a| a.duzey.as_deref() == Some(dz))
+                .unwrap_or_else(|| panic!("{dz} yok")),
+        )
+    };
+    let (dokuz, on_say) = (say("Dokuz"), say("On"));
+    println!(
+        "atamada Dokuz {dokuz:?}, On {on_say:?}, Büyük {:?}",
+        say("Büyük")
+    );
+    assert_eq!(dokuz.0.min(dokuz.1), 9);
+    assert_eq!(dokuz.0.max(dokuz.1), 10);
+    assert_eq!(on_say, (10, 10));
+    let d = s.analiz_ornegi_dengesi.as_ref().expect("denge yok");
+    let goster = |dz: &str| d.satirlar.iter().any(|r| r.duzey.as_deref() == Some(dz));
+    assert!(!goster("Dokuz"), "9/10 gösteriliyor");
+    assert!(goster("On"), "10/10 gösterilmiyor");
+    assert!(goster("Büyük"));
+    assert_eq!(d.az_kisili_secenek, 1);
+    // Sayı sütunu (X) değişmez: satırı gösterilir.
+    assert!(
+        d.satirlar
+            .iter()
+            .any(|r| r.degisken == "X" && r.tur == SatirTuru::Sayisal)
+    );
 }
 
 /// Kararlar madde 1: τ̂ tanımsızken (Deney'in hepsi ayrıldı; gruplar < 10, dışarıda 10) denge de
@@ -975,11 +1126,14 @@ fn s2_smd_yuvarlanmis() {
     let dosya = tabakali_bosluklu(|sira, g| sira < 2 || (g == G::Deney && sira == 2));
     let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
     let d = s.analiz_ornegi_dengesi.as_ref().expect("denge yok");
-    let ham = ham_denge(&dosya);
-    assert_eq!(ham.satirlar.len(), d.satirlar.len());
+    let (ham, _) = ham_ve_atama(&dosya);
     let mut degisen = 0;
-    for (h, r) in ham.satirlar.iter().zip(&d.satirlar) {
-        assert_eq!((&h.degisken, &h.duzey), (&r.degisken, &r.duzey));
+    for r in &d.satirlar {
+        let h = ham
+            .satirlar
+            .iter()
+            .find(|h| (&h.degisken, &h.duzey, h.tur) == (&r.degisken, &r.duzey, r.tur))
+            .expect("satır ham raporda yok");
         match (h.smd, r.smd) {
             (Some(h), Some(r)) => {
                 assert!((h - r).abs() <= 0.005 + 1e-12, "{h} → {r}");

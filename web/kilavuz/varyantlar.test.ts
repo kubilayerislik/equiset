@@ -84,9 +84,11 @@ test('varyantlar yalnız tanımlı değişikliği yapar', () => {
 
   const ek = ilkSayfayiOku(ekVaryanti().buffer);
   assert.deepEqual(ilkBes(ek), ornek);
-  assert.deepEqual(ek[0]!.slice(5), ['Telefon', 'Burs']);
+  assert.deepEqual(ek[0]!.slice(5), ['Telefon', 'Burs', 'Okul']);
   for (let i = 0; i < veri; i++) {
     assert.strictEqual(ek[i + 1]![5], 5320000000 + 7 * i);
     assert.strictEqual(ek[i + 1]![6] ?? null, i % 2 === 0 ? 'Evet' : null);
+    assert.strictEqual(ek[i + 1]![7], `Okul ${(i % 23) + 1}`);
   }
+  assert.equal(new Set(ek.slice(1).map((s) => s[7])).size, 23);
 });

@@ -1,4 +1,4 @@
-<!-- kilavuz: surum=0.3.1 html_sha256=6e97179a1b76e7cc295fd7920ee3d87d4b6952406b7e2f8f37d026fa0d3eb6d6 -->
+<!-- kilavuz: surum=0.3.1 html_sha256=fc050fc840ecaeb2f5f546eb582447e44bb1fb9b0a3f3e24c0ff38cc4c7e480c -->
 Bu kılavuz Equiset v0.3.1 (`equiset-v0.3.1.html`) içindir.
 
 # Equiset kullanım kılavuzu
@@ -189,7 +189,7 @@ Bir sütunda bazı sayılar nokta, bazıları virgül kullanıyorsa program soru
 
 *Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*
 
-Bu kopyaya herkeste aynı değeri olan bir Şube sütunu eklendi. ① Satırda {{Herkeste aynı değer var; dengelemeye katılamaz.}} yazar. ② Anahtar kapalı ve soluktur; açılamaz. ③ Altta bir bilgi kutusu çıkar: {{“Şube” sütununda herkeste aynı değer var; bu sütun dengelemeye bir şey katmaz.}} Bir şey yapmanız gerekmez.
+Bu kopyaya herkeste aynı değeri olan bir Şube sütunu eklendi. ① Satırda {{Herkeste aynı değer.}} yazar. ② Anahtar kapalı ve soluktur; açılamaz. ③ Altta bir bilgi kutusu çıkar: {{“Şube” sütununda herkeste aynı değer var; bu sütun dengelemeye bir şey katmaz.}} Bir şey yapmanız gerekmez.
 
 Bir sütunda tek bir değerin yanında boş hücreler de varsa (örneğin yalnızca “Evet” yazılmış bir Burs sütunu) boş hücreler eksik sayılır; boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın.
 
@@ -221,7 +221,7 @@ Bu adımda grupların adlarını ve büyüklüklerini belirlersiniz.
 
 Başlığın altında kaç kişinin gruplara ayrılabileceği yazar: {{55 kişi gruplara ayrılabilir.}}
 
-- ① Grupların adları: varsayılan olarak Deney ve Kontrol. İstediğiniz adı yazabilirsiniz (örneğin Müdahale ve Bekleme listesi). İki grubun adı aynı olamaz; ad boş bırakılamaz; "Atanmadı" da ad olarak kullanılamaz, çünkü Excel'de gruba alınmayan kişiler için kullanılır.
+- ① Grupların adları: varsayılan olarak Deney ve Kontrol. İstediğiniz adı yazabilirsiniz (örneğin Müdahale ve Bekleme listesi). Adlar boş, birbirinin aynı ya da "Atanmadı" olamaz (ayrıntı: SSS).
 - ② Her grubun kişi sayısı. Her grupta en az 2 kişi olmalı. İki grubun toplamı gruplara ayrılabilecek kişi sayısını geçemez. Grupların eşit büyüklükte olması gerekmez.
 - <!-- çapa: esit-bol -->
   ③ [[Eşit böl]]: kişileri iki gruba eşit böler. Kişi sayısı tekse bir kişi artar: {{1 kişi hiçbir gruba alınmayacak (kim olacağı rastgele belirlenir).}} Bu kişi Excel'de gruba alınmayan olarak işaretlenir.
@@ -244,18 +244,16 @@ Başlığın altında kaç kişinin gruplara ayrılabileceği yazar: {{55 kişi 
 ![Gelişmiş bölümü açık: denge hassasiyeti, bilgisi eksik kişiler ve başlangıç sayısı](kullanim-kilavuzu/gorseller/gruplar-gelismis.png "Adım 3: Gelişmiş bölümü")
 
 <!-- çapa: denge-hassasiyeti -->
-① [[Denge hassasiyeti (pₐ)]]: grupların ne kadar benzer olacağını seçer. Üç seçenek var: [[0,05]], [[0,01]] (varsayılan) ve [[0,001]]. Seçeneklerin altındaki açıklama seçtiğiniz değere göre değişir. 0,01 için: {{Rastgele atamaların en dengeli %1'i kadar dengeli bir atama aranır.}} Değer küçüldükçe gruplar birbirine daha çok benzer, ama grupları oluşturmak daha uzun sürebilir. Bu değeri sonuç tablosundaki p değerleriyle karıştırmayın; ikisi ayrı şeylerdir. Ayrıntı: [docs/kilavuz.md](kilavuz.md#3-p_a-seçimi).
+① [[Denge hassasiyeti (pₐ)]]: grupların ne kadar benzer olacağını seçer. Üç seçenek var: [[0,05]], [[0,01]] (varsayılan) ve [[0,001]]. Altındaki açıklama 0,01 için: {{Rastgele atamaların en dengeli %1'i kadar dengeli bir atama aranır.}} Bu değeri sonuç tablosundaki p değerleriyle karıştırmayın; ikisi ayrı şeylerdir. Ayrıntı: [docs/kilavuz.md](kilavuz.md#3-p_a-seçimi).
 
 <!-- çapa: eksik-kisiler -->
-② [[Bilgisi eksik kişiler]]: açık bilgilerden birinde boş hücresi olan kişilere ne olacağını seçer.
+② [[Bilgisi eksik kişiler]]: açık bilgilerden birinde boş hücresi olan kişilere ne olacağını seçer. Hangisinin ne zaman uygun olduğu: [docs/kilavuz.md](kilavuz.md#4-eksik-veri-yöntemleri).
 
-- [[Gruplara al]] (varsayılan): herkes gruplara alınabilir. {{Eksik sayılar ortalamayla tamamlanır; eksik seçenekler “Eksik” olarak ayrı tutulur. Herkes gruplara alınabilir.}} Boş hücreler yalnızca hesapta doldurulur; Excel'deki değerler değişmez.
+- [[Gruplara al]] (varsayılan): {{Eksik sayılar ortalamayla tamamlanır; eksik seçenekler “Eksik” olarak ayrı tutulur. Herkes gruplara alınabilir.}} Boş hücreler yalnızca hesapta doldurulur; Excel'deki değerler değişmez.
 - [[Gruplara alma]]: açık bilgilerinden birinde boş hücresi olan kişiler hiçbir gruba alınmaz. Excel'de bu kişilerin grubu "Atanmadı" olur. Bu seçenekte ekranın üstündeki kişi sayısı azalır ve kaç kişinin bu nedenle dışarıda kalacağı yazar.
 
-Hangisinin ne zaman uygun olduğu yöntem kılavuzunda anlatılır: [docs/kilavuz.md](kilavuz.md#4-eksik-veri-yöntemleri).
-
 <!-- çapa: baslangic-sayisi -->
-③ [[Başlangıç sayısı]]: rastgele seçimin başladığı sayıdır. Program her açılışta kendiliğinden, uzun (en çok 20 basamaklı) rastgele bir sayı üretir; bir şey yapmanız gerekmez. Görüntüdeki 20261216 yalnızca bu kılavuzun örneği için elle yazıldı (bkz. 2. bölüm<!-- çapa: ornek-atama -->). {{Aynı dosya, aynı ayarlar ve aynı sayı her zaman aynı grupları verir. Bu sayı Excel dosyasına yazılır.}} [[Kopyala]] sayıyı panoya alır. [[Yeni sayı]] yeni bir sayı üretir. Sayıyı yalnızca bir atamayı yeniden üretirken elle yazın (bkz. 8.1).
+③ [[Başlangıç sayısı]]: rastgele seçimin başladığı sayıdır. Program her açılışta kendiliğinden, uzun (en çok 20 basamaklı) rastgele bir sayı üretir; bir şey yapmanız gerekmez. {{Aynı dosya, aynı ayarlar ve aynı sayı her zaman aynı grupları verir. Bu sayı Excel dosyasına yazılır.}} [[Kopyala]] sayıyı panoya alır. [[Yeni sayı]] yeni bir sayı üretir. Sayıyı yalnızca bir atamayı yeniden üretirken elle yazın (bkz. 8.1).
 
 Bölümün altındaki [[Ayarları şablon olarak kaydet]] bağlantısı, bu ayarları bir dosyaya kaydeder (bkz. 8.2).
 
@@ -441,6 +439,8 @@ Bilgiler ekranında ayarlar sütun adlarına göre uygulanır ve listenin üstü
 **Devam düğmesi soluk, basamıyorum.** Düğmenin solundaki yazı nedenini söyler. Örneğin Bilgiler adımında bir soru yanıtlanmamıştır, bir yeni bilgi onaylanmamıştır ya da hiçbir bilgi açık değildir. Gruplar adımında bir grup adı ya da kişi sayısı geçersizdir; alanın altında ne olduğu yazar.
 
 **Bir sütun kapalı geliyor.** Program bazı sütunları kendiliğinden kapalı getirir: kişileri tanıtan sütunu, tarih sütunlarını, herkeste aynı değeri olan sütunları ve çok sayıda farklı yazı değeri olan sütunları (örneğin ad soyad). Dengelemek istediğiniz bir bilgi kapalıysa anahtarını açın ve türünü denetleyin.
+
+**{{… farklı seçenek var}} uyarısı çıkıyor.** Program bir bilgiyi dengelerken her seçeneği ayrı bir denge koşulu sayar; 23 seçenekli bir sütun yirmiden fazla ayrı koşul demektir. Koşul sayısı arttıkça program her birini daha az sıkı tutabilir ve her bilgi, bu sütun da dahil, daha gevşek dengelenir. Az kişili seçenekleri dosyanızda birleştirin (örneğin “Diğer” altında) ya da bu bilgiyi kapalı bırakın.
 
 **Kişileri tanıtan bir sütun bulunamadı diyor.** Program kişileri tanıtan bir sütun bulamadıysa kişiler Excel satır numarasıyla tanınır. Böyle bir sütununuz varsa [[değiştir]] ya da seç bağlantısıyla onu seçin.
 

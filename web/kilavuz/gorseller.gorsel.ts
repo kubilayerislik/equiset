@@ -825,11 +825,12 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     await s.kapat();
   }
 
-  // --- Kimlik benzeri sütun ve tek değer + boş hücre (yalnız metin, görsel yok; kılavuz 4.4) ------------
+  // --- Kimlik benzeri sütun, tek değer + boş hücre (kılavuz 4.4) ve çok seçenekli sütun (SSS); yalnız metin --
   {
     const s = await varyantBilgiler(context, html.url, ekVaryanti());
     await expect(satir(s.p, 'Telefon').getByTestId('apa-nedeni')).toBeVisible();
     await expect(satir(s.p, 'Burs').getByTestId('tek-deger-bos-iletisi')).toBeVisible();
+    await expect(satir(s.p, 'Okul')).toContainText('“Okul” sütununda 23 farklı seçenek var.');
     await metinKaydet(s.p, 'varyant-ek');
     await s.kapat();
   }

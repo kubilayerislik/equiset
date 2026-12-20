@@ -75,13 +75,19 @@ export function sabitVaryanti(): VaryantDosyasi {
  * v0.3.1'in iki satır iletisi için (Görev 18/20 ve 31a; yalnız metinler.json, görsel yok):
  * - Telefon: her satırda farklı, 10 basamaklı tam sayı (5320000000 + 7·i); kimlik benzeri, kapalı başlar ve
  *   satırda nedeni yazar;
- * - Burs: çift satırlarda "Evet", tek satırlarda boş; tek değer + boş hücre iletisi.
+ * - Burs: çift satırlarda "Evet", tek satırlarda boş; tek değer + boş hücre iletisi;
+ * - Okul: 23 farklı yazı değeri ("Okul 1" … "Okul 23"), yinelenen; çok seçenekli sütun uyarısı (COK_DUZEYLI,
+ *   SSS maddesi).
  */
 export function ekVaryanti(): VaryantDosyasi {
   const t = sutunEkle(
-    sutunEkle(ornek(), 'Telefon', (i) => 5320000000 + 7 * i),
-    'Burs',
-    (i) => (i % 2 === 0 ? 'Evet' : null),
+    sutunEkle(
+      sutunEkle(ornek(), 'Telefon', (i) => 5320000000 + 7 * i),
+      'Burs',
+      (i) => (i % 2 === 0 ? 'Evet' : null),
+    ),
+    'Okul',
+    (i) => `Okul ${(i % 23) + 1}`,
   );
   return xlsxDosyasi('equiset-ornek-ek.xlsx', t);
 }

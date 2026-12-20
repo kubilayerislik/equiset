@@ -39,7 +39,9 @@ export function eksikIsaretler(
 ): Isaret[] {
   const ekranMetinleri = ekranlar.map((e) => bosluklariBirlestir(e.metin));
   return isaretler.filter((i) => {
-    const aranan = bosluklariBirlestir(i.metin);
+    // Kısaltılmış alıntı: baştaki ya da sondaki "…" atlanan metni gösterir; kalanı aranır
+    // (SSS: {{… farklı seçenek var}}, Görev 31 A kararları madde 3).
+    const aranan = bosluklariBirlestir(bosluklariBirlestir(i.metin).replace(/^…\s*/, '').replace(/\s*…$/, ''));
     return !ekranMetinleri.some((e) => e.includes(aranan));
   });
 }

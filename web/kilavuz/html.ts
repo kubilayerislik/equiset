@@ -5,7 +5,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const YAYIMLANAN_SHA256 = '6e97179a1b76e7cc295fd7920ee3d87d4b6952406b7e2f8f37d026fa0d3eb6d6';
+export const YAYIMLANAN_SHA256 = 'fc050fc840ecaeb2f5f546eb582447e44bb1fb9b0a3f3e24c0ff38cc4c7e480c';
 export const KILAVUZ_SURUMU = '0.3.1';
 
 export const DEPO_KOKU = fileURLToPath(new URL('../../', import.meta.url));

@@ -1519,9 +1519,9 @@ test('capa_hatalari: tanımsız, iki kez tanımlı, kullanılmayan, bölüm dı�
 
 test('gercek_gondermeler: kılavuzdaki her gönderme hedefinin gerçek sayfasını basar; tırnaklı gönderme çalışır', () => {
   const g = gondermeSayfalari(mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK));
-  assert.equal(g.length, 34);
+  assert.equal(g.length, 33);
   for (const x of g) assert.equal(x.basilan, x.hedef, JSON.stringify(x));
-  assert.equal(g.filter((x) => x.etiket.startsWith('capa-')).length, 21);
+  assert.equal(g.filter((x) => x.etiket.startsWith('capa-')).length, 20);
   assert.equal(g.filter((x) => x.etiket.startsWith('konu-')).length, 1);
 });
 

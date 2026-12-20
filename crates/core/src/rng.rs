@@ -13,7 +13,9 @@ pub(crate) enum Akis {
     EsitlikBozma = 1,
     /// Permütasyon (denge raporu; yalnızca dengelenen bilgiler).
     Permutasyon = 2,
-    // 3: v0.5.0 için ayrılmış (`AnalizTohumu`).
+    /// Analiz tohumunun türetilmesi (v0.5.0; spec Karar 5.2): bu akışın ilk `next_u64`'ü,
+    /// bkz. [`analiz_tohumu`].
+    AnalizTohumu = 3,
     /// Kapalı bilgilerin permütasyonları için taban; akış numarası `kapali_akisi`'yle sütun
     /// numarasından türetilir. Bu numara `uretec`'e doğrudan verilmez.
     Kapali = 4,
@@ -43,6 +45,33 @@ pub(crate) fn kapali_akisi(index: u32) -> u64 {
 /// Kapalı bir bilginin permütasyon üreteci: yapılandırmanın tohumu, akış `kapali_akisi(index)`.
 pub(crate) fn kapali_uretec(tohum: u64, index: u32) -> ChaCha20Rng {
     akisli_uretec(tohum, kapali_akisi(index))
+}
+
+/// Analiz tohumu (v0.5.0; spec Karar 5.2, plan Görev 3): atama tohumunun `Akis::AnalizTohumu`
+/// akışının ilk `next_u64`'ü. Kullanıcıdan alınmaz; atama tohumundan belirlenimci olarak türer.
+pub fn analiz_tohumu(atama_tohumu: u64) -> u64 {
+    uretec(atama_tohumu, Akis::AnalizTohumu).next_u64()
+}
+
+/// Analiz akışının türü; akış numarasının üst 32 bitidir.
+#[repr(u64)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AnalizAkisi {
+    /// Referans çekimlerinin blokları: blok i'nin akışı `(1 << 32) | i`.
+    Blok = 1,
+    /// Ön çekim: blok j'nin akışı `(2 << 32) | j`.
+    OnCekim = 2,
+}
+
+/// Analiz akışının numarası: `(tur << 32) | i`.
+pub(crate) fn analiz_akisi(tur: AnalizAkisi, i: u32) -> u64 {
+    ((tur as u64) << 32) | u64::from(i)
+}
+
+/// Analiz üreteci: anahtar analiz tohumu (`uretec`'teki anahtar kurulumu), akış
+/// `analiz_akisi(tur, i)`. Anahtar atama tohumu değil, ondan türeyen analiz tohumudur.
+pub(crate) fn analiz_uretec(analiz_tohumu: u64, tur: AnalizAkisi, i: u32) -> ChaCha20Rng {
+    akisli_uretec(analiz_tohumu, analiz_akisi(tur, i))
 }
 
 /// Lemire (2019), "Fast random integer generation in an interval"; reddetmeli, yansız.
@@ -142,8 +171,7 @@ mod tests {
             Akis::Cekim as u64,
             Akis::EsitlikBozma as u64,
             Akis::Permutasyon as u64,
-            // v0.5.0 için ayrılmış: Akis::AnalizTohumu.
-            3,
+            Akis::AnalizTohumu as u64,
         ];
         hepsi.extend(ornek_sutunlar.iter().map(|&i| kapali_akisi(i)));
         // v0.5.0 analiz akışları (türetilmiş analiz tohumunda): ayrık tutulur.
@@ -156,6 +184,86 @@ mod tests {
         assert_eq!(kapali_akisi(0), 4u64 << 32);
         assert_eq!(kapali_akisi(7), (4u64 << 32) | 7);
     }
+
+    /// Plan Görev 3, `akis_numaralari_ayrik` (proje sahibi, 20 Aralık 2026). Akış numaraları
+    /// üreteçlerin kendisinden (`get_stream`) okunur; formül yeniden yazılmaz.
+    ///
+    /// Anahtarlar farklıdır: `Akis` akışları ve kapalı bilgi akışları atama tohumuyla, analiz
+    /// blok ve ön çekim akışları analiz tohumuyla anahtarlanır. Ayrıklık iki düzeyde denetlenir:
+    /// 1. (anahtar türü, akış numarası) çiftleri birbirinden farklıdır (gereken koşul);
+    /// 2. daha güçlüsü: akış numaraları anahtar türünden bağımsız olarak da birbirinden farklıdır,
+    ///    yani iki tohum rastlantıyla eşit olsa bile hiçbir iki akış çakışmaz.
+    ///
+    /// Kapsam: bütün `Akis` değişkenleri (`Kapali` tabanı dahil), analiz blok ve ön çekim
+    /// akışları i = 0…99, kapalı bilgi akışları `(4 << 32) | index` (index = 0…99 ve uç değerler).
+    #[test]
+    fn akis_numaralari_ayrik() {
+        use std::collections::HashSet;
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        enum Anahtar {
+            AtamaTohumu,
+            AnalizTohumu,
+        }
+        let tohum = 0x0123_4567_89AB_CDEF;
+        let analiz = analiz_tohumu(tohum);
+        let mut hepsi: Vec<(Anahtar, u64)> = Vec::new();
+        for a in [
+            Akis::Cekim,
+            Akis::EsitlikBozma,
+            Akis::Permutasyon,
+            Akis::AnalizTohumu,
+            Akis::Kapali,
+        ] {
+            hepsi.push((Anahtar::AtamaTohumu, uretec(tohum, a).get_stream()));
+        }
+        let uclar = [1u32 << 16, u32::MAX - 1, u32::MAX];
+        for index in (0..100u32).chain(uclar) {
+            hepsi.push((
+                Anahtar::AtamaTohumu,
+                kapali_uretec(tohum, index).get_stream(),
+            ));
+        }
+        for i in 0..100u32 {
+            for tur in [AnalizAkisi::Blok, AnalizAkisi::OnCekim] {
+                hepsi.push((
+                    Anahtar::AnalizTohumu,
+                    analiz_uretec(analiz, tur, i).get_stream(),
+                ));
+            }
+        }
+        assert_eq!(hepsi.len(), 5 + 103 + 200);
+        let ciftler: HashSet<(Anahtar, u64)> = hepsi.iter().copied().collect();
+        assert_eq!(ciftler.len(), hepsi.len(), "(anahtar, akış) çakışması");
+        let akislar: HashSet<u64> = hepsi.iter().map(|&(_, s)| s).collect();
+        assert_eq!(akislar.len(), hepsi.len(), "akış numarası çakışması");
+        // Şema: blok i → (1 << 32) | i, ön çekim j → (2 << 32) | j, anahtar analiz tohumu.
+        assert_eq!(
+            analiz_uretec(analiz, AnalizAkisi::Blok, 7).get_stream(),
+            (1u64 << 32) | 7
+        );
+        assert_eq!(
+            analiz_uretec(analiz, AnalizAkisi::OnCekim, 7).get_stream(),
+            (2u64 << 32) | 7
+        );
+        let mut elle = akisli_uretec(analiz, (1u64 << 32) | 7);
+        assert_eq!(
+            analiz_uretec(analiz, AnalizAkisi::Blok, 7).next_u64(),
+            elle.next_u64()
+        );
+    }
+
+    /// Analiz tohumu: `Akis::AnalizTohumu` akışının ilk `next_u64`'ü; sabitlenir.
+    #[test]
+    fn analiz_tohumu_sabit() {
+        let tohum = 0x0123_4567_89AB_CDEF;
+        let mut r = uretec(tohum, Akis::AnalizTohumu);
+        assert_eq!(analiz_tohumu(tohum), r.next_u64());
+        assert_ne!(analiz_tohumu(tohum), analiz_tohumu(tohum + 1));
+        assert_eq!(analiz_tohumu(tohum), ANALIZ_TOHUMU_SABIT);
+    }
+
+    /// İlk çalıştırmada üretilen değer buraya yazılır ve sabitlenir.
+    const ANALIZ_TOHUMU_SABIT: u64 = 17_234_274_659_708_948_573;
 
     #[test]
     fn kapali_uretec_sabit_ve_sutuna_bagli() {

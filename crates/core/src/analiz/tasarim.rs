@@ -42,7 +42,6 @@ pub struct Tasarim {
     /// özgün hücrelerin kanonik JSON'unun SHA-256'sı (küçük harfli onaltılık).
     pub parmak_izi: String,
     /// Atamanın ölçütü (V, eşik, tabaka ağırlıkları); referans çekimleri bunu kullanır.
-    #[allow(dead_code)]
     pub(crate) kriter: Kriter,
 }
 

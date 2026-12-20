@@ -48,6 +48,8 @@ pub enum AnalizHatasi {
     /// Atama sayfasında birleştirilmiş hücre bölgesi var (proje sahibi, 20 Aralık 2026).
     /// `bolge`: bölgenin yeri, "F12:F13" biçiminde.
     AnalizBirlesikHucre { bolge: String },
+    /// Ön çekimde hiçbir atama kabul edilmedi (spec §5.6); `deneme`: ön çekimin deneme sayısı.
+    AnalizOnCekimKabulYok { deneme: u64 },
     /// Çağıranın ya da çekirdeğin iç tutarsızlığı.
     IcHata(String),
 }
@@ -114,6 +116,9 @@ impl fmt::Display for AnalizHatasi {
                     m::BIRLESIK_HUCRE,
                     m::BIRLESIK_HUCRE_KALDIR
                 )
+            }
+            AnalizHatasi::AnalizOnCekimKabulYok { deneme } => {
+                write!(f, "{} ({deneme} {}).", m::ON_CEKIM_KABUL_YOK, m::DENEME)
             }
             AnalizHatasi::IcHata(ayrinti) => write!(f, "{}: {ayrinti}", m::IC_HATA),
         }

@@ -301,6 +301,46 @@ pub fn hipergeometrik_olasilik(k: u64, m: u64, n: u64, kk: u64) -> f64 {
     libm::exp(ln_binom(m, k) + ln_binom(n, kk - k) - ln_binom(toplam, kk))
 }
 
+/// I_p(a, b) = hedef denkleminin p ∈ (0, 1) kökü; I_p, p'de artandır. İkiye bölme, aralık
+/// kayan noktada daralamayacak hâle gelene dek sürer.
+fn beta_inc_ters(a: f64, b: f64, hedef: f64) -> f64 {
+    let (mut alt, mut ust) = (0.0f64, 1.0f64);
+    for _ in 0..EN_COK_YINELEME {
+        let orta = 0.5 * (alt + ust);
+        if orta <= alt || orta >= ust {
+            break;
+        }
+        if beta_inc(a, b, orta) < hedef {
+            alt = orta;
+        } else {
+            ust = orta;
+        }
+    }
+    0.5 * (alt + ust)
+}
+
+/// %95 Clopper–Pearson (kesin, eşit kuyruklu) aralığı; n denemede k başarı. R
+/// `binom.test(k, n)$conf.int` ile aynı tanım: alt sınır I_p(k, n − k + 1) = 0,025'in, üst
+/// sınır I_p(k + 1, n − k) = 0,975'in kökü. k = 0 → alt 0; k = n → üst 1. k > n ya da n = 0
+/// ise `(NaN, NaN)`.
+pub fn clopper_pearson(k: u64, n: u64) -> (f64, f64) {
+    if n == 0 || k > n {
+        return (f64::NAN, f64::NAN);
+    }
+    let (kf, nf) = (k as f64, n as f64);
+    let alt = if k == 0 {
+        0.0
+    } else {
+        beta_inc_ters(kf, nf - kf + 1.0, 0.025)
+    };
+    let ust = if k == n {
+        1.0
+    } else {
+        beta_inc_ters(kf + 1.0, nf - kf, 0.975)
+    };
+    (alt, ust)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -410,6 +450,39 @@ mod tests {
         let beklenen = 2.0 / (core::f64::consts::PI * t);
         let p = t_iki_yonlu_p(t, 1.0);
         assert!((p - beklenen).abs() <= 1e-9 * beklenen, "p = {p}");
+    }
+
+    /// Plan Görev 3, `clopper_pearson_bilinen`. Beklenen değerler R 4.6.1'de yeniden üretildi
+    /// (20 Aralık 2026; `options(digits = 17)`):
+    /// `binom.test(0, 10)$conf.int` → 0, 0.30849710781876083;
+    /// `binom.test(5, 10)$conf.int` → 0.18708602844739858, 0.81291397155260148;
+    /// `binom.test(3, 7)$conf.int` → 0.09898827844250789, 0.81594843235991699;
+    /// `binom.test(40, 100000)$conf.int` → 0.00028578075975967463, 0.00054464706339974855.
+    /// Göreli tolerans 1e-9. Kaynakta değerler, aynı f64'ü veren en kısa yazımla durur.
+    #[test]
+    fn clopper_pearson_bilinen() {
+        let goreli = |x: f64, y: f64| (x - y).abs() <= 1e-9 * y.abs();
+        let (a, u) = clopper_pearson(0, 10);
+        assert_eq!(a, 0.0);
+        assert!(goreli(u, 0.308_497_107_818_760_83), "{u}");
+        for (k, n, alt, ust) in [
+            (5, 10, 0.187_086_028_447_398_58, 0.812_913_971_552_601_5),
+            (3, 7, 0.098_988_278_442_507_89, 0.815_948_432_359_917),
+            (
+                40,
+                100_000,
+                0.000_285_780_759_759_674_6,
+                0.000_544_647_063_399_748_6,
+            ),
+        ] {
+            let (a, u) = clopper_pearson(k, n);
+            assert!(goreli(a, alt), "({k}, {n}) alt {a}");
+            assert!(goreli(u, ust), "({k}, {n}) üst {u}");
+        }
+        // k = n → üst sınır 1; simetri: (10, 10) alt = 1 − (0, 10) üst.
+        let (a, u) = clopper_pearson(10, 10);
+        assert_eq!(u, 1.0);
+        assert!(goreli(a, 1.0 - 0.308_497_107_818_760_83), "{a}");
     }
 
     #[test]

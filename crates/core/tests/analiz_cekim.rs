@@ -1,0 +1,562 @@
+//! Analiz modu, Görev 3: koşullu referans çekici, ön çekim ve süre tahmini (sentetik veri).
+//!
+//! Tasarımlar test içinde kurulur: sentetik girdi atanır, sonuç dosyası yazılır, Görev 2'nin
+//! `tasarim_kur`'uyla yeniden üretilir. Çekici tasarımı yalnızca okur.
+//!
+//! Bir bölünme (split), atananların Deney ve Kontrol arasındaki bir dağılımıdır; tabaka başına
+//! Deney sayısı gözlenen n_T,s'dir. Çekicinin çıktısı `deney_mi()`'dir (persons sırası): atanan
+//! ve Deney olmayan kişi Kontrol'dür, atanmayan kişi hiçbir gruba girmez.
+
+mod ortak;
+
+use std::collections::{HashMap, HashSet};
+
+use equiset_core::Role::{Id, Numeric, Stratum, Unused};
+use equiset_core::analiz::cekim::m_bolunme;
+use equiset_core::analiz::{
+    AnalizHatasi, KosulluCekici, ON_CEKIM_DENEME, ON_CEKIM_KABUL, OnCekim, OnCekimDurumu, Tasarim,
+    analiz_dosyasi_oku, analiz_tohumu, sure_tahmini, tasarim_kur,
+};
+use equiset_core::math::ki_kare_ust;
+use equiset_core::{
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, Grup, MissingMethod, Role, sonuc_yaz,
+};
+use ortak::{kimlik, sutunlar};
+use rust_xlsxwriter::Workbook;
+
+/// Sentetik bir kişi: iki sayı (X, Z) ve isteğe bağlı tabaka etiketi.
+struct Kisi {
+    x: f64,
+    z: f64,
+    tabaka: Option<&'static str>,
+}
+
+fn kisi(x: f64, z: f64) -> Kisi {
+    Kisi { x, z, tabaka: None }
+}
+
+fn tabakali(x: f64, z: f64, t: &'static str) -> Kisi {
+    Kisi {
+        x,
+        z,
+        tabaka: Some(t),
+    }
+}
+
+/// Girdiyi yazar, atar, sonuç dosyasını yazar ve tasarımı yeniden üretir. `dengelensin` yanlışsa
+/// X ve Z kullanılmaz (k = 0, r = 0).
+fn tasarim_kur_kisiler(
+    kisiler: &[Kisi],
+    n_t: u32,
+    n_c: u32,
+    p_a: AcceptanceProb,
+    tohum: u64,
+    dengelensin: bool,
+) -> Tasarim {
+    let tabakali = kisiler.iter().any(|k| k.tabaka.is_some());
+    let mut basliklar = vec!["Kimlik", "X", "Z"];
+    let sayi = if dengelensin { Numeric } else { Unused };
+    let mut roller: Vec<Role> = vec![Id, sayi, sayi];
+    if tabakali {
+        basliklar.push("Tabaka");
+        roller.push(Stratum);
+    }
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.set_name("Veri").unwrap();
+    for (c, h) in basliklar.iter().enumerate() {
+        ws.write_string(0, c as u16, *h).unwrap();
+    }
+    for (i, k) in kisiler.iter().enumerate() {
+        let r = i as u32 + 1;
+        ws.write_string(r, 0, format!("K{:03}", i + 1)).unwrap();
+        ws.write_number(r, 1, k.x).unwrap();
+        ws.write_number(r, 2, k.z).unwrap();
+        if let Some(t) = k.tabaka {
+            ws.write_string(r, 3, t).unwrap();
+        }
+    }
+    let girdi = wb.save_to_buffer().unwrap();
+    let adlar: Vec<String> = basliklar.iter().map(|s| s.to_string()).collect();
+    let config = AllocationConfig {
+        input_name: "cekim.xlsx".into(),
+        sheet: "Veri".into(),
+        header_row: 1,
+        kimlik_sutunu: kimlik(&roller),
+        columns: sutunlar(&adlar, &roller),
+        n_t,
+        n_c,
+        group_labels: ("Deney".into(), "Kontrol".into()),
+        p_a,
+        alfa: Alfa::A05,
+        missing: MissingMethod::ExcludeRows,
+        seed: tohum,
+        created_at_unix_ms: 0,
+    };
+    let mut a = Allocator::new(&girdi, config).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    let xlsx = sonuc_yaz(&a.finish().unwrap()).unwrap();
+    let d = analiz_dosyasi_oku(&xlsx).unwrap_or_else(|e| panic!("{e}"));
+    tasarim_kur(&d).unwrap_or_else(|e| panic!("{e}"))
+}
+
+// Senaryolar. Değerler sentetiktir; |K| ≥ 15 olacak biçimde seçildi (proje sahibi, 20 Aralık 2026).
+
+/// Senaryo A: 10 kişi, tek tabaka, 5 deney, 5 kontrol, hepsi atanır; C(10, 5) = 252 bölünme.
+fn senaryo_a() -> Tasarim {
+    let k = [
+        kisi(1.0, 0.0),
+        kisi(2.0, 1.0),
+        kisi(2.0, 0.0),
+        kisi(3.0, 1.0),
+        kisi(3.0, 0.0),
+        kisi(3.0, 1.0),
+        kisi(4.0, 0.0),
+        kisi(4.0, 1.0),
+        kisi(5.0, 0.0),
+        kisi(7.0, 0.0),
+    ];
+    tasarim_kur_kisiler(&k, 5, 5, P_A_A, TOHUM_A, true)
+}
+const P_A_A: AcceptanceProb = AcceptanceProb::P05;
+const TOHUM_A: u64 = 20_261_220;
+
+/// Senaryo B: liste 12 kişi, atanan 10 (5 deney, 5 kontrol), 2 kişi "Atanmadı"; atananların
+/// C(10, 5) = 252 bölünmesi.
+fn senaryo_b() -> Tasarim {
+    let k = [
+        kisi(1.0, 1.0),
+        kisi(2.0, 0.0),
+        kisi(2.0, 1.0),
+        kisi(3.0, 0.0),
+        kisi(3.0, 1.0),
+        kisi(3.0, 0.0),
+        kisi(4.0, 1.0),
+        kisi(4.0, 0.0),
+        kisi(4.0, 1.0),
+        kisi(5.0, 0.0),
+        kisi(5.0, 1.0),
+        kisi(6.0, 0.0),
+    ];
+    tasarim_kur_kisiler(&k, 5, 5, P_A_B, TOHUM_B, true)
+}
+const P_A_B: AcceptanceProb = AcceptanceProb::P05;
+const TOHUM_B: u64 = 7_031;
+
+/// Senaryo C: iki tabaka (her biri 6 kişi), 6 deney, 6 kontrol; tabaka başına 3 + 3;
+/// C(6, 3)² = 400 bölünme.
+fn senaryo_c() -> Tasarim {
+    let k = [
+        tabakali(20.0, 3.0, "Sabah"),
+        tabakali(26.0, 8.0, "Sabah"),
+        tabakali(33.0, 1.5, "Sabah"),
+        tabakali(39.0, 6.5, "Sabah"),
+        tabakali(47.0, 2.0, "Sabah"),
+        tabakali(58.0, 9.0, "Sabah"),
+        tabakali(22.0, 7.0, "Akşam"),
+        tabakali(29.0, 2.5, "Akşam"),
+        tabakali(35.0, 5.0, "Akşam"),
+        tabakali(43.0, 9.5, "Akşam"),
+        tabakali(50.0, 4.0, "Akşam"),
+        tabakali(61.0, 1.0, "Akşam"),
+    ];
+    tasarim_kur_kisiler(&k, 6, 6, P_A_C, TOHUM_C, true)
+}
+const P_A_C: AcceptanceProb = AcceptanceProb::P05;
+const TOHUM_C: u64 = 4_242;
+
+/// Bölünmenin persons sırasıyla Deney bit maskesi (≤ 64 kişi).
+fn maske(deney: &[bool]) -> u64 {
+    assert!(deney.len() <= 64);
+    deney
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| **d)
+        .fold(0u64, |m, (i, _)| m | (1u64 << i))
+}
+
+/// Tabakaların n_T,s'sine uyan bütün bölünmeler (tabaka başına kombinasyonların çarpımı).
+fn butun_bolunmeler(t: &Tasarim) -> Vec<Vec<bool>> {
+    let n = t.gozlenen_deney.len();
+    let mut sonuc = vec![vec![false; n]];
+    for (s, atanan) in t.atanan.iter().enumerate() {
+        let n_t = t.sonuc.plan.tabakalar[s].n_t as usize;
+        let mut kombinasyonlar: Vec<Vec<u32>> = Vec::new();
+        fn sec(havuz: &[u32], k: usize, bas: usize, an: &mut Vec<u32>, cikti: &mut Vec<Vec<u32>>) {
+            if an.len() == k {
+                cikti.push(an.clone());
+                return;
+            }
+            for i in bas..havuz.len() {
+                an.push(havuz[i]);
+                sec(havuz, k, i + 1, an, cikti);
+                an.pop();
+            }
+        }
+        sec(atanan, n_t, 0, &mut Vec::new(), &mut kombinasyonlar);
+        let mut yeni = Vec::new();
+        for b in &sonuc {
+            for kom in &kombinasyonlar {
+                let mut d = b.clone();
+                for &p in kom {
+                    d[p as usize] = true;
+                }
+                yeni.push(d);
+            }
+        }
+        sonuc = yeni;
+    }
+    sonuc
+}
+
+/// Kabul edilebilir küme K: M ≤ a olan bölünmeler (M, `m_hesapla` ile).
+fn kabul_edilebilir(t: &Tasarim) -> HashSet<u64> {
+    let a = t.sonuc.kriter.a.expect("r > 0 tasarımı");
+    butun_bolunmeler(t)
+        .iter()
+        .filter(|d| m_bolunme(t, d) <= a)
+        .map(|d| maske(d))
+        .collect()
+}
+
+/// Kabulün yapısal denetimi: atanmayan Deney'e girmez; tabaka başına Deney sayısı n_T,s'dir.
+fn yapisal_denetim(t: &Tasarim, deney: &[bool]) {
+    assert_eq!(deney.len(), t.gozlenen_deney.len());
+    let atanan: HashSet<u32> = t.atanan.iter().flatten().copied().collect();
+    for (p, &d) in deney.iter().enumerate() {
+        if d {
+            assert!(atanan.contains(&(p as u32)), "atanmayan {p} gruba girdi");
+        }
+    }
+    for (s, uyeler) in t.atanan.iter().enumerate() {
+        let n = uyeler.iter().filter(|&&p| deney[p as usize]).count();
+        assert_eq!(n as u32, t.sonuc.plan.tabakalar[s].n_t, "tabaka {s}");
+        let gozlenen = uyeler
+            .iter()
+            .filter(|&&p| t.gozlenen_deney[p as usize])
+            .count();
+        assert_eq!(n, gozlenen, "tabaka {s}: n_T,s gözlenenden farklı");
+    }
+}
+
+/// Plan Görev 3, `cekici_esit_olasilikli` (proje sahibi, 20 Aralık 2026). |K| × 200 kabul;
+/// Denetim 1: K dışında bölünme çıkmaz; Denetim 2: ki-kare uyumu, df = |K| − 1, p ≥ 0,001.
+fn esit_olasilikli(ad: &str, t: &Tasarim, beklenen_k: usize, beklenen_bolunme: usize) {
+    let tum = butun_bolunmeler(t);
+    assert_eq!(tum.len(), beklenen_bolunme, "{ad}: bölünme sayısı");
+    let k_kumesi = kabul_edilebilir(t);
+    assert_eq!(k_kumesi.len(), beklenen_k, "{ad}: |K|");
+    assert_eq!(t.sonuc.kriter.r, 2, "{ad}: r");
+    assert_eq!(t.sonuc.kriter.a, Some(ESIK_A), "{ad}: a");
+    assert!(k_kumesi.len() >= 15, "{ad}: |K| < 15");
+    let kabul = k_kumesi.len() * KABUL_BASINA;
+    let mut cekici = KosulluCekici::blok(t, analiz_tohumu(t.sonuc.config.seed), 0);
+    let mut sayac: HashMap<u64, u64> = HashMap::new();
+    let mut deneme = 0u64;
+    let mut alinan = 0usize;
+    while alinan < kabul {
+        deneme += 1;
+        if cekici.dene() {
+            alinan += 1;
+            let d = cekici.deney_mi();
+            yapisal_denetim(t, d);
+            let m = maske(d);
+            assert!(k_kumesi.contains(&m), "{ad}: K dışında bölünme");
+            *sayac.entry(m).or_default() += 1;
+        }
+    }
+    let e = kabul as f64 / k_kumesi.len() as f64;
+    let ki: f64 = k_kumesi
+        .iter()
+        .map(|m| {
+            let o = *sayac.get(m).unwrap_or(&0) as f64;
+            (o - e) * (o - e) / e
+        })
+        .sum();
+    let df = (k_kumesi.len() - 1) as f64;
+    let p = ki_kare_ust(ki, df);
+    println!(
+        "{ad}: a = {}, |K| = {}, kabul = {kabul}, deneme = {deneme}, ki-kare = {ki:.4}, df = {df}, p = {p:.6}",
+        t.sonuc.kriter.a.unwrap(),
+        k_kumesi.len()
+    );
+    assert!(p >= KI_KARE_ESIGI, "{ad}: p = {p}");
+}
+
+/// Bölünme başına ortalama kabul sayısı.
+const KABUL_BASINA: usize = 200;
+/// Ki-kare uyum testinin kabul eşiği.
+const KI_KARE_ESIGI: f64 = 0.001;
+
+#[test]
+fn cekici_esit_olasilikli() {
+    // A: p_a = 0,05; a ve |K| aşağıda; kabul = |K| × 200.
+    esit_olasilikli("A (10 kişi, tek tabaka)", &senaryo_a(), K_A, 252);
+}
+
+#[test]
+fn cekici_esit_olasilikli_atanmayanli() {
+    esit_olasilikli("B (12 kişi, 10 atanan)", &senaryo_b(), K_B, 252);
+}
+
+#[test]
+fn cekici_esit_olasilikli_tabakali() {
+    esit_olasilikli("C (iki tabaka)", &senaryo_c(), K_C, 400);
+}
+
+// Boyutlandırma (proje sahibi, 20 Aralık 2026; ilk çalıştırmada bulundu ve sabitlendi). Üç
+// senaryoda da p_a = 0,05, r = 2 (X ve Z), eşik a = χ²₀,₀₅(2) = 0.10258658877510107. Kabul
+// sayısı |K| × 200; bölünme başına ortalama 200. Sonuçlar (sabit tohum, belirlenimci):
+// - A: 252 bölünme, |K| = 16, kabul 3.200, deneme 51.667; ki-kare 13.29, df 15, p = 0.5799.
+// - B: 252 bölünme, |K| = 38, kabul 7.600, deneme 50.142; ki-kare 27.55, df 37, p = 0.8707.
+// - C: 400 bölünme, |K| = 18, kabul 3.600, deneme 80.165; ki-kare 11.16, df 17, p = 0.8481.
+/// Senaryo A'nın kabul edilebilir bölünme sayısı.
+const K_A: usize = 16;
+/// Senaryo B'nin kabul edilebilir bölünme sayısı.
+const K_B: usize = 38;
+/// Senaryo C'nin kabul edilebilir bölünme sayısı.
+const K_C: usize = 18;
+/// Üç senaryonun eşiği a (p_a = 0,05, r = 2).
+const ESIK_A: f64 = 0.102_586_588_775_101_07;
+
+#[test]
+fn senaryo_b_iki_kisi_atanmadi() {
+    let t = senaryo_b();
+    let atanmadi = t
+        .sonuc
+        .atama
+        .gruplar
+        .iter()
+        .filter(|&&g| g == Grup::Atanmadi)
+        .count();
+    assert_eq!(atanmadi, 2);
+    assert_eq!(t.sonuc.plan.tabakalar.len(), 1);
+    let c = senaryo_c();
+    assert_eq!(c.sonuc.plan.tabakalar.len(), 2);
+    for tb in &c.sonuc.plan.tabakalar {
+        assert_eq!((tb.n_t, tb.n_c), (3, 3));
+    }
+}
+
+#[test]
+fn cekici_atananlari_degistirmez() {
+    for t in [senaryo_b(), senaryo_c()] {
+        let mut c = KosulluCekici::blok(&t, analiz_tohumu(1), 3);
+        let mut kabul = 0;
+        for _ in 0..2_000 {
+            if c.dene() {
+                kabul += 1;
+                yapisal_denetim(&t, c.deney_mi());
+            }
+        }
+        assert!(kabul > 10, "{kabul}");
+    }
+}
+
+#[test]
+fn cekici_m_tasarimla_ayni() {
+    for t in [senaryo_a(), senaryo_b(), senaryo_c()] {
+        let a = t.sonuc.kriter.a.unwrap();
+        let mut c = KosulluCekici::blok(&t, analiz_tohumu(9), 0);
+        let mut kabul = 0;
+        for _ in 0..2_000 {
+            let k = c.dene();
+            let m = m_bolunme(&t, c.deney_mi());
+            assert_eq!(c.son_m().to_bits(), m.to_bits());
+            assert_eq!(k, m <= a);
+            kabul += u32::from(k);
+        }
+        assert!(kabul > 10, "{kabul}");
+        // Gözlenen atamanın M'si de aynı işlevle Parametreler'deki M'dir (bit düzeyinde).
+        assert_eq!(
+            m_bolunme(&t, &t.gozlenen_deney).to_bits(),
+            t.sonuc.atama.m.to_bits()
+        );
+    }
+}
+
+fn senaryo_r_sifir() -> Tasarim {
+    let k: Vec<Kisi> = (0..10).map(|i| kisi(f64::from(i), 1.0)).collect();
+    tasarim_kur_kisiler(&k, 4, 4, AcceptanceProb::P001, 11, false)
+}
+
+#[test]
+fn r_sifir_hep_kabul() {
+    let t = senaryo_r_sifir();
+    assert_eq!(t.sonuc.kriter.r, 0);
+    assert_eq!(t.sonuc.kriter.a, None);
+    let mut c = KosulluCekici::blok(&t, analiz_tohumu(5), 0);
+    let mut farkli = HashSet::new();
+    for _ in 0..1_000 {
+        assert!(c.dene());
+        yapisal_denetim(&t, c.deney_mi());
+        farkli.insert(maske(c.deney_mi()));
+    }
+    assert!(farkli.len() > 1);
+}
+
+/// Bir bloğun ilk `n` denemesinin kabul dizisi ve kabul edilen bölünmeler.
+fn dizi(t: &Tasarim, tohum: u64, blok: u32, n: usize) -> Vec<(bool, u64)> {
+    let mut c = KosulluCekici::blok(t, tohum, blok);
+    (0..n)
+        .map(|_| {
+            let k = c.dene();
+            (k, if k { maske(c.deney_mi()) } else { 0 })
+        })
+        .collect()
+}
+
+#[test]
+fn belirlenimci() {
+    let t = senaryo_a();
+    let s = analiz_tohumu(t.sonuc.config.seed);
+    let a = dizi(&t, s, 0, 500);
+    assert_eq!(a, dizi(&t, s, 0, 500));
+    assert!(a.iter().any(|x| x.0));
+    assert_ne!(a, dizi(&t, s, 1, 500));
+    assert_ne!(a, dizi(&t, s ^ 1, 0, 500));
+}
+
+#[test]
+fn on_cekim_durur() {
+    // r = 0: her deneme kabul; 100 kabulde durur. Adımlar azami deneme sayısına uyar.
+    let t = senaryo_r_sifir();
+    let mut o = OnCekim::new(&t, analiz_tohumu(5));
+    let d = o.step(30);
+    assert_eq!(
+        d,
+        OnCekimDurumu {
+            deneme: 30,
+            kabul: 30,
+            bitti: false
+        }
+    );
+    let d = o.step(u32::MAX);
+    assert_eq!(
+        d,
+        OnCekimDurumu {
+            deneme: ON_CEKIM_KABUL,
+            kabul: ON_CEKIM_KABUL,
+            bitti: true
+        }
+    );
+    assert_eq!(o.step(10), d, "bittikten sonra çekim yapılmaz");
+
+    // Hiç kabul yok: 100.000 denemede durur; süre tahmini `AnalizOnCekimKabulYok` verir.
+    let mut hic = senaryo_a();
+    hic.sonuc.kriter.a = Some(-1.0);
+    let mut o = OnCekim::new(&hic, analiz_tohumu(5));
+    let mut d = o.step(40_000);
+    assert!(!d.bitti);
+    while !d.bitti {
+        d = o.step(40_000);
+    }
+    assert_eq!(
+        d,
+        OnCekimDurumu {
+            deneme: ON_CEKIM_DENEME,
+            kabul: 0,
+            bitti: true
+        }
+    );
+    assert!(matches!(
+        sure_tahmini(&d, 4.4, 1),
+        Err(AnalizHatasi::AnalizOnCekimKabulYok {
+            deneme: ON_CEKIM_DENEME
+        })
+    ));
+}
+
+#[test]
+fn on_cekim_belirlenimci_ve_blok_akisindan_ayri() {
+    let t = senaryo_a();
+    let s = analiz_tohumu(t.sonuc.config.seed);
+    let calistir = || {
+        let mut o = OnCekim::new(&t, s);
+        o.step(u32::MAX)
+    };
+    let d = calistir();
+    assert!(d.bitti);
+    assert_eq!(d, calistir());
+    // Ön çekim kendi akışıyla çeker: ilk 500 denemedeki birikimli kabul dizisi blok 0'ınkinden
+    // farklıdır.
+    let mut on = OnCekim::new(&t, s);
+    let mut ilk = Vec::new();
+    for _ in 0..500 {
+        ilk.push(on.step(1).kabul);
+    }
+    let mut b = KosulluCekici::blok(&t, s, 0);
+    let mut blok_ilk = Vec::new();
+    let mut k = 0;
+    for _ in 0..500 {
+        k += u64::from(b.dene());
+        blok_ilk.push(k);
+    }
+    assert_ne!(ilk, blok_ilk);
+}
+
+fn durum(deneme: u64, kabul: u64) -> OnCekimDurumu {
+    OnCekimDurumu {
+        deneme,
+        kabul,
+        bitti: true,
+    }
+}
+
+#[test]
+fn sure_aralik() {
+    // 40 kabul / 100.000 deneme, 4,4 sn: nokta yok, aralık Clopper–Pearson'dan.
+    let s = sure_tahmini(&durum(100_000, 40), 4.4, 1).unwrap();
+    assert_eq!(s.kabul_orani, 40.0 / 100_000.0);
+    assert_eq!(s.tek_cekirdek.nokta_sn, None);
+    assert!(s.tek_cekirdek.alt_sn < s.tek_cekirdek.ust_sn);
+    // R: binom.test(40, 100000)$conf.int = 0.00028578075975967463, 0.00054464706339974855.
+    let deneme_basina = 4.4 / 100_000.0;
+    let goreli = |x: f64, y: f64| (x - y).abs() <= 1e-9 * y;
+    assert!(goreli(
+        s.tek_cekirdek.alt_sn,
+        deneme_basina * 10_000.0 / 0.000_544_647_063_399_748_6
+    ));
+    assert!(goreli(
+        s.tek_cekirdek.ust_sn,
+        deneme_basina * 10_000.0 / 0.000_285_780_759_759_674_6
+    ));
+    // Tek işçide paralel tahmin tek çekirdek tahminidir.
+    assert_eq!(s.paralel, s.tek_cekirdek);
+    // 100 kabulde nokta tahmin; alt = üst = nokta.
+    let s = sure_tahmini(&durum(1_000, 100), 2.0, 1).unwrap();
+    let n = s.tek_cekirdek.nokta_sn.unwrap();
+    assert!(goreli(n, 2.0 / 1_000.0 * 10_000.0 / 0.1));
+    assert_eq!((s.tek_cekirdek.alt_sn, s.tek_cekirdek.ust_sn), (n, n));
+}
+
+#[test]
+fn sure_paralel() {
+    // Tek çekirdekte 900 sn: 100 kabul / 1.000 deneme, 9 sn → (9/1000) · (10.000/0,1).
+    let d = durum(1_000, 100);
+    let tek = sure_tahmini(&d, 9.0, 1).unwrap();
+    let dort = sure_tahmini(&d, 9.0, 4).unwrap();
+    let n = tek.tek_cekirdek.nokta_sn.unwrap();
+    assert!((n - 900.0).abs() < 1e-9, "{n}");
+    assert!(tek.onay_gerekir, "tek çekirdekte 900 sn > 600 sn");
+    assert_eq!(dort.tek_cekirdek, tek.tek_cekirdek);
+    assert_eq!(dort.paralel.nokta_sn, Some(n / 4.0));
+    assert_eq!(dort.paralel.alt_sn, n / 4.0);
+    assert_eq!(dort.paralel.ust_sn, n / 4.0);
+    assert!(!dort.onay_gerekir, "4 işçide 225 sn ≤ 600 sn");
+    // Aralıkta da paralel = tek / işçi; onay paralel üst sınıra göre.
+    let a1 = sure_tahmini(&durum(100_000, 40), 60.0, 1).unwrap();
+    let a8 = sure_tahmini(&durum(100_000, 40), 60.0, 8).unwrap();
+    assert_eq!(a8.paralel.alt_sn, a1.tek_cekirdek.alt_sn / 8.0);
+    assert_eq!(a8.paralel.ust_sn, a1.tek_cekirdek.ust_sn / 8.0);
+    assert_eq!(a1.onay_gerekir, a1.tek_cekirdek.ust_sn > 600.0);
+    assert_eq!(a8.onay_gerekir, a8.paralel.ust_sn > 600.0);
+}
+
+#[test]
+fn sure_isci_sifir_ic_hata() {
+    assert!(matches!(
+        sure_tahmini(&durum(1_000, 100), 9.0, 0),
+        Err(AnalizHatasi::IcHata(_))
+    ));
+}

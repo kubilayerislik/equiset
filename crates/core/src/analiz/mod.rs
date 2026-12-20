@@ -1,6 +1,7 @@
 //! Analiz modu (v0.5.0): sonuç dosyasına eklenen bir sonuç sütunundan koşullu randomizasyon
 //! testi. Saf Rust; arayüz içermez. Tasarım: `docs/superpowers/specs/2026-12-18-v050-analiz-modu-design.md`.
 
+pub mod cekim;
 pub mod hata;
 pub mod metinler;
 pub mod oku;
@@ -10,6 +11,8 @@ pub mod wwc;
 
 use serde::{Deserialize, Serialize};
 
+pub use crate::rng::analiz_tohumu;
+pub use cekim::{KosulluCekici, OnCekim, OnCekimDurumu, SureAraligi, SureTahmini, sure_tahmini};
 pub use hata::{AnalizHatasi, SatirNoNedeni};
 pub use oku::{AnalizDosyasi, analiz_dosyasi_oku};
 pub use sonuc::{SonucDegerleri, SonucTuru, onerilen_tur, sonuc_degerleri};
@@ -25,6 +28,8 @@ pub const BLOK_SAYISI: u32 = 100;
 pub const ON_CEKIM_KABUL: u64 = 100;
 /// Ön çekim en çok bu kadar denemede durur.
 pub const ON_CEKIM_DENEME: u64 = 100_000;
+/// Süre onayı: paralel üst tahmin bunu (saniye; 10 dakika) aşarsa kullanıcı onayı gerekir.
+pub const SURE_ONAY_SN: f64 = 600.0;
 /// Randomizasyon dağılımı histogramının eşit genişlikli sınıf sayısı.
 pub const HISTOGRAM_SINIF: usize = 40;
 /// Küçük grup: analize girenlerde bir grupta bundan az kişi.

@@ -87,5 +87,13 @@ pub const IKIDEN_FAZLA_SECENEK: &str = "İkiden fazla seçenekli sonuç destekle
 /// Listelenmeyen sorunlu hücrelerin sayısından önce.
 pub const VE_KALAN: &str = "listelenmeyen hücre sayısı";
 
+// §5.6: ön çekim.
+
+/// Ön çekimde hiçbir atama kabul edilmedi; ardından deneme sayısı yazılır.
+pub const ON_CEKIM_KABUL_YOK: &str = "Ön çekimde hiçbir referans ataması kabul edilmedi; atananlar \
+     sabitken eşiği karşılayan bir grup dağılımı bulunamadığı için analiz yapılamaz";
+/// Deneme sayısından sonra.
+pub const DENEME: &str = "deneme";
+
 /// İç hata.
 pub const IC_HATA: &str = "İç hata";

@@ -77,6 +77,10 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
   birleşirken CLAUDE.md'ye de eklenir). `.claude/**` ve `scripts/kanca/**` altındaki her değişiklik, main'e
   birleştirme gibi, proje sahibinin açık onayı olmadan commit edilmez. Gerekçe: kancalar onaysız ve hemen kabuk
   komutu çalıştırır. Onay isteği tek mesajda, farkı ve testleri göstererek yapılır.
+  - **Ek** (proje sahibi, 20 Aralık 2026): kural yalnızca commit'i değil, canlı kancanın okuduğu çalışma
+    klasöründeki değişikliği de kapsar. Bu dosyalar her zaman ayrı bir klasörde ve dalda geliştirilir (ör.
+    `gorev28`, v031'den). Betik testlerde doğrudan çağrılarak sınanır, canlı kanca üzerinden denenmez. Onaydan sonra
+    dal v031'e birleştirilir; kanca o anda güncellenir.
 - **İstenmemiş kural yok** (proje sahibi, 19 Aralık 2026): görevde istenmemiş bir kural ya da davranış
   uygulanmadan önce durulur ve proje sahibine sorulur; önce yapılıp sonra bildirilmez.
 - Uygulayıcı her commit'ten sonra `v031` dalını push eder (proje sahibi, 17 Aralık 2026): iş bilgisayardan
@@ -1277,6 +1281,8 @@ main'de. Aşağıdaki CLAUDE.md maddesi bu yüzden kapandı. Kılavuz dizgisi ma
   küçük harfe çevirme Türkçe kurallarıyla yapılır (İ→i, I→ı).
 - [ ] **CLAUDE.md'ye kanca onay kuralı (proje sahibi, 20 Aralık 2026).** v031 main'e birleşirken eklenir:
   `.claude/**` ve `scripts/kanca/**` altındaki her değişiklik, proje sahibinin açık onayı olmadan commit edilmez.
+  Kural, canlı kancanın okuduğu çalışma klasöründeki değişikliği de kapsar. Bu dosyalar her zaman ayrı bir
+  klasörde geliştirilir.
 - [ ] **CLAUDE.md'ye paralel çalışma kuralı (proje sahibi, 20 Aralık 2026).** v031 main'e birleşirken Global
   Constraints'teki "Paralel çalışma kuralı" eklenir.
 - [ ] **CLAUDE.md'ye CI kuralı (proje sahibi, 20 Aralık 2026; 19 Aralık'taki belge commit'i istisnasının yerini

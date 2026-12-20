@@ -1234,7 +1234,26 @@ v050 Görev 6). Yürütme: küçük bir görev, kendi gözden geçirmesiyle.
   - `YAYIMLANAN_SHA256` bu yapıtın SHA'sı olur, `KILAVUZ_SURUMU` ise `0.3.1`.
   - Görseller, `metinler.json` ve PDF bu dosyadan bir kez üretilip commit edilir.
 
-**A aşamasında CI'ın yeşil kalması** (proje sahibi şartı; yöntem uygulamadan önce sahibe sunuldu).
+**A aşamasında CI'ın yeşil kalması** (proje sahibi, 20 Aralık 2026; karar verildi).
+- A, `kilavuz-a` dalında ve ayrı bir klasörde yürür.
+- Görseller ve `metinler.json`, v031'in bir CI yapıtından üretilir. `YAYIMLANAN_SHA256` o yapıtın SHA'sıdır.
+- Yerel derleme kullanılmaz; `metinler.json` HTML'in SHA'sını taşıdığı için yerel ve CI çıktıları birebir aynı
+  olamaz.
+- Kesin üretim yalnızca B'dedir.
+- Sıra: önce Görev 31a v031'e girer; A, o commit'in CI yapıtıyla başlar.
+
+- [ ] **Görev 31a: Tek değerli ve boş hücreli sütun iletisi** (proje sahibi, 20 Aralık 2026; karar verildi).
+  - Bilgiler adımında satırın altında yazar (yer tutucu): "“Burs” sütununda tek bir değer (“Evet”) ve boş
+    hücreler var. Boş hücreler eksik sayılır. Boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın."
+    Sütun adı ve değer, dosyadakilerdir.
+  - Testler:
+    - tek değer + boş → ileti var;
+    - iki değer + boş → ileti yok;
+    - tek değer, boş yok → "herkeste aynı" kilidi (Görev 17'nin davranışı değişmez).
+  - Kılavuz 4.4 ileti için bir cümle alır; bu cümle A aşamasında yazılır.
+  - **Denetim ve rapor (değişiklik yok).** Eksik veri yöntemi "bilgisi eksik kişileri gruplara alma" iken böyle bir
+    sütun açıksa, boş hücreli herkes dışarıda kalır. Sonuç ekranı ya da bir uyarı, dışarıda kalan kişi sayısını
+    açıkça söylüyor mu? Söylemiyorsa proje sahibine getirilir; şimdi değiştirilmez.
 
 **Etiket kuralı.** CI'daki "Kılavuz sürümünün etiketi" adımı ve `yontemKilavuzu`:
 - etiket varsa alınır;

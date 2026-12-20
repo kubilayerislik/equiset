@@ -1387,6 +1387,13 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
     kırılır.
   - **Karar yinelendi** (proje sahibi, 20 Aralık 2026). Açıklama yerinde kalır ve kısalır (b). Sütun adının altına
     taşınmaz (c), çünkü o zaman anahtardan uzaklaşır.
+  - **Ek CSS değişikliği** (proje sahibi, 20 Aralık 2026). Görev 33 içinde, şimdi yapılır.
+    - 900 piksel ve üstünde kilitli satırın açıklaması daha geniş bir alan alır.
+    - 1280 pikselde açıklama tek satırda kalır; 901 pikselde en çok 2 satır kabul edilir.
+    - Anahtarın yeri değişmez.
+    - Test: 899 ve 1280 pikselde tek satır, 901 pikselde en çok 2 satır, üç genişlikte de anahtarın konumu.
+      Ölçülen satır sayıları test çıktısına yazılır.
+    - Kılavuz testleri düşerse kılavuza dokunulmaz; durulur ve bildirilir. Kılavuz B aşamasında güncellenir.
 
 ### Task 31 A aşaması kararları (proje sahibi, 20 Aralık 2026; `kilavuz-a`, B'den önce)
 

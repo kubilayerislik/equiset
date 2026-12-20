@@ -351,7 +351,7 @@ function BilgiSatiri({
         </button>
       )}
       {kilit && (
-        <span id={`sabit-${b.index}`} data-testid="sabit-aciklama" className="text-sm text-ink-2">
+        <span id={`sabit-${b.index}`} data-testid="sabit-aciklama" className="min-w-0 flex-1 text-right text-sm text-ink-2">
           {kilit === 'bos' ? BOS_SUTUN_ACIKLAMASI : SABIT_SUTUN_ACIKLAMASI}
         </span>
       )}

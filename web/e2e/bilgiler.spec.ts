@@ -453,6 +453,35 @@ test('boş sütun kilitli; tek dolu seçenek + boş hücreli sütun açılabilir
   await expect(page.getByTestId('tumu-durumu')).toHaveText('Açık: 2 / 2');
 });
 
+// Görev 33: herkeste aynı sütunun satırında anahtar, sütun adıyla aynı satırda ve sağ uçta durur;
+// altına düşmez. 900 px, Bilgiler listesinin iki sütuna geçtiği kırılma noktasıdır (`min-[900px]:`).
+for (const genislik of [899, 901, 1280]) {
+  test(`herkeste aynı sütun: anahtar ad satırında, sağ uçta (${genislik} px)`, async ({ page }) => {
+    await page.setViewportSize({ width: genislik, height: 900 });
+    await bilgilereGec(page, sabitSutunluDosya());
+    const sube = satir(page, 'Şube');
+    await expect(sube.getByTestId('sabit-aciklama')).toBeVisible();
+    // Üç kutu tek seferde ölçülür: ekran geçişi (kayma) sürerken ayrı ölçümler farklı karelere düşer.
+    const { satirKutusu, adKutusu, anahtarKutusu } = await sube.evaluate((el) => {
+      const kutu = (e: Element | null) => {
+        if (!e) throw new Error('kutu ölçülemedi');
+        const r = e.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      };
+      return {
+        satirKutusu: kutu(el),
+        adKutusu: kutu(el.querySelector('.font-medium')),
+        anahtarKutusu: kutu(el.querySelector('[role="switch"]')),
+      };
+    });
+    // Aynı satır: anahtar adın altında başlamaz, adın üstünde de bitmez (dikeyde örtüşür).
+    expect(anahtarKutusu.y).toBeLessThan(adKutusu.y + adKutusu.height);
+    expect(anahtarKutusu.y + anahtarKutusu.height).toBeGreaterThan(adKutusu.y);
+    // Sağ uç: anahtarın sağ kenarı satırın sağ kenarında.
+    expect(Math.abs(anahtarKutusu.x + anahtarKutusu.width - (satirKutusu.x + satirKutusu.width))).toBeLessThanOrEqual(1);
+  });
+}
+
 // Görev 17: tek dolu değer + boş hücreli sütun herkeste aynı değildir (spec §7.1); satırın altında
 // "herkeste aynı" uyarısı çıkmaz, anahtar açılabilir. Herkeste aynı sütunda uyarı sürer.
 test('tek dolu değer + boş hücreli sütunda "herkeste aynı" uyarısı yok; anahtar açılabilir', async ({ page }) => {

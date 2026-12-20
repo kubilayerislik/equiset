@@ -20,7 +20,7 @@
 #![allow(dead_code)]
 
 #[path = "../senaryolar/mod.rs"]
-mod senaryolar;
+pub mod senaryolar;
 
 use std::io::Cursor;
 
@@ -55,12 +55,12 @@ pub enum G {
     Atanmadi,
 }
 
-fn ornek_kucuk() -> Vec<u8> {
+pub fn ornek_kucuk() -> Vec<u8> {
     senaryolar::testdata("surumler/v0.3.0-ornek-kucuk-sonuc.xlsx")
 }
 
 /// `tabakali-600`, R doğrulamasındaki "tabakali" senaryosunun rolleriyle ve 30/30 ile atanır.
-fn tabakali_60() -> Vec<u8> {
+pub fn tabakali_60() -> Vec<u8> {
     let b = senaryolar::testdata("tabakali-600.xlsx");
     let roller = [
         Id,
@@ -147,7 +147,7 @@ fn kitap_yaz(sayfalar: &[(String, Vec<Vec<Data>>)]) -> Vec<u8> {
 /// Atama sayfasının en sağına `SUTUN` başlıklı sonuç sütunu ekler. `deger(i, g, tabaka)`: dosyadaki
 /// i. kişi satırının (0 tabanlı) değeri; `tabaka` satırın Tabaka hücresinin metnidir; `None` boş
 /// hücredir.
-fn sonuc_ekle(xlsx: &[u8], mut deger: impl FnMut(usize, G, &str) -> Option<f64>) -> Vec<u8> {
+pub fn sonuc_ekle(xlsx: &[u8], mut deger: impl FnMut(usize, G, &str) -> Option<f64>) -> Vec<u8> {
     let p = analiz_dosyasi_oku(xlsx).unwrap().parametreler;
     let (deney, kontrol) = p.config.group_labels.clone();
     let grup_basligi = p.atama_sutunlari.grup.clone();
@@ -187,11 +187,11 @@ fn sonuc_ekle(xlsx: &[u8], mut deger: impl FnMut(usize, G, &str) -> Option<f64>)
 }
 
 /// Sentetik gürültü: 12 tekdüze değerin toplamı − 6 (yaklaşık standart normal).
-fn gurultu(r: &mut ChaCha20Rng) -> f64 {
+pub fn gurultu(r: &mut ChaCha20Rng) -> f64 {
     (0..12).map(|_| senaryolar::tekduze(r)).sum::<f64>() - 6.0
 }
 
-fn istek() -> AnalizIstegi {
+pub fn istek() -> AnalizIstegi {
     AnalizIstegi {
         sutun: SUTUN.into(),
         tur: SonucTuru::Sayi,

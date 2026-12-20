@@ -1514,6 +1514,51 @@ kapatılır.
        kaldırılması.
 
      Gözden geçirme önemli bir bulgu ya da yanlış ret getirirse commit edilmez; proje sahibine getirilir.
+- **Güvenlik gözden geçirmesinin sonucu** (20 Aralık 2026): koşullar sağlanmadı, commit edilmedi. Bulgular:
+  - `$_` ile `mkdir -p docs/new && cd $_ && echo x > a.md` geçiyor;
+  - iki gerileme var;
+  - koşullu atama yapılmış sayılıyor;
+  - `t=$(mktemp); git diff > "$t"` reddediliyor.
+- **Düzeltme kararları** (proje sahibi, 20 Aralık 2026):
+  - **(a) Düzeltme turu, commit'siz:**
+    - `$_`, `OLDPWD` ve `cd -` bilinmez sayılır.
+    - İki gerileme giderilir: dizi atamasında ve `${…}` içinde tırnak ve kaçış izlenir.
+    - Koşullu atama ya da `cd` (`&&`, `||`, `if`/`else` dalı, boru hattı) değişkeni ve çalışma klasörünü bilinmez
+      yapar.
+    - `case` dallarındaki ve `function` gövdelerindeki komutlar denetlenir.
+    - Başarısız olabilecek bir `cd` başarılı varsayılmaz.
+    - Tek tırnak içindeki `'$X'` değişken olarak çözülmez.
+  - **(b) `mktemp` istisnası.** `$(mktemp)` ve `$(mktemp -d)`, argümansız ya da yalnızca `-d` ile kullanıldığında
+    geçici klasör sayılır.
+    - İstisna şu durumlarda uygulanmaz:
+      - şablon verildiğinde;
+      - `-p` ya da `--tmpdir` verildiğinde;
+      - aynı komutta `TMPDIR` yeniden atanmışsa.
+    - Testler:
+      - `t=$(mktemp); git diff > "$t"` serbesttir;
+      - `export TMPDIR=docs; t=$(mktemp); echo x > "$t"` reddedilir.
+  - **(c) Görev 34** açılır (aşağıda).
+  - **Sonrası.** Düzeltme turundan sonra güvenlik gözden geçirmesi yeniden yapılır. Koşullu onay aynı koşullarla
+    geçerlidir:
+    - kritik ya da önemli bulgu olmamalı;
+    - sık kullanılan geliştirici komutlarından hiçbiri reddedilmemeli; `mktemp` kalıbı da buna dahildir.
+
+    Bu koşullarla commit, CI, v031'e birleştirme, üç komutla canlı gösterim ve temizlik onaylıdır. Koşullar
+    sağlanmazsa proje sahibine getirilir.
+
+### Task 34: Kancanın kapsam dışı kalan yazma yolları (düşük öncelik; proje sahibi kararı, 20 Aralık 2026; v0.3.1 yayımını bekletmez)
+
+- **Kapsam:**
+  - `xargs … sed -i`;
+  - `find -exec sed -i`;
+  - `python3 - <<EOF`;
+  - `bash -c` ve `sh -c`; içteki komut aynı kurallarla denetlenir;
+  - `dd of=`;
+  - `sort -o`.
+- **Kapsam dışı:** `git apply`, `checkout`, `restore` ve `merge`. Bunlar sürüm denetimi işlemleridir; yaptıkları
+  değişiklik commit farkında görünür.
+- **Onay kuralı:** Görev 30'daki gibidir. Ayrı klasör ve dalda çalışılır; commit'ten önce proje sahibinin onayı
+  alınır.
 
 **Yapılacaklar:**
 - [ ] Satır içi koddaki hedef yolda ters eğik çizgi (kaçış dizisi) varsa yol "hesaplanmış hedef" sayılır ve

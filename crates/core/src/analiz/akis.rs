@@ -47,6 +47,7 @@ use crate::analiz::wwc::{Sinif, wwc_siniflandir};
 use crate::analiz::{
     AnalizAlfa, BLOK, BLOK_SAYISI, DENGE_AZ_AYRILAN, HISTOGRAM_SINIF, KUCUK_GRUP, KUCUK_ORNEK,
 };
+use crate::apa::yuvarla_metin;
 use crate::balance::{BalanceReport, Ozet, SatirTuru};
 use crate::rng::analiz_tohumu;
 
@@ -194,53 +195,28 @@ pub struct DengeSatiri {
 
 /// SMD'yi 2 ondalığa yuvarlar (koruma kuralı S2).
 ///
-/// **Kural: ondalık değerde, yarım sıfırdan uzağa.** "Ondalık değer", f64'ün Rust'ın `Display`
-/// biçimiyle yazılan en kısa, geri okunduğunda aynı f64'ü veren ondalık gösterimidir (ör. 1.005,
-/// 0.1 + 0.2 için 0.30000000000000004). Bu gösterimin 3. ondalık basamağı 5 ya da büyükse mutlak
-/// değer yukarı (sıfırdan uzağa), değilse aşağı kesilir; işaret korunur (−0.004 → −0).
-/// Ardından 2 ondalıklı metin `str::parse` ile okunur; ayrıştırma doğru yuvarladığı için saklanan
-/// değer o 2 ondalıklı sayıya en yakın f64'tür.
+/// **Kural** (Görev 8b kararları madde 2–3): APA tablolarının yuvarlama işlevi
+/// [`crate::apa::yuvarla_metin`] kullanılır; ayrı bir uygulama yoktur. Kural, ondalık
+/// gösterim üzerinden yarım değerde sıfırdan uzağa yuvarlamadır:
+/// - "Ondalık gösterim", f64'ün Rust `Display` ile yazılan en kısa, geri okunduğunda aynı f64'ü
+///   veren gösterimidir (ör. 1.005; 0.1 + 0.2 için 0.30000000000000004).
+/// - Bu gösterimin 3. ondalık basamağı 5 ya da büyükse mutlak değer yukarı (sıfırdan uzağa),
+///   değilse aşağı kesilir (1.005 → 1.01, −0.125 → −0.13).
+/// - Sıfıra yuvarlanan negatif sayı eksisiz yazılır; böylece −0 değil +0 saklanır (−0.004 → +0).
 ///
-/// `(x * 100).round() / 100` kullanılmaz: çarpım ikili yuvarlama getirir ve yarımın hangi yana
-/// düştüğünü değiştirebilir (0.285 · 100 = 28.499999999999996). Burada bütün adımlar ondalık
-/// basamaklar üzerinde ve tam sayı aritmetiğiyle yapılır; sonuç platformdan bağımsızdır.
-/// NaN ve sonsuz olduğu gibi döner (denge raporunda SMD ya sonludur ya da `None`).
+/// 2 ondalıklı metin `str::parse` ile okunur. Ayrıştırma doğru yuvarladığı için saklanan değer o
+/// 2 ondalıklı sayıya en yakın f64'tür. `(x * 100).round() / 100` kullanılmaz: çarpım ikili
+/// yuvarlama getirir ve yarımın yönünü değiştirebilir (0.285 · 100 = 28.499999999999996). Bütün
+/// adımlar metin üzerindedir; sonuç platformdan bağımsızdır. NaN ve sonsuz olduğu gibi döner
+/// (denge raporunda SMD ya sonludur ya da `None`; APA işlevi bunlar için boş metin verir).
 fn smd_yuvarla(x: f64) -> f64 {
     if !x.is_finite() {
         return x;
     }
-    let metin = format!("{}", x.abs());
-    let (tam, ondalik) = metin.split_once('.').unwrap_or((&metin, ""));
-    let mut ondalik_basamak = ondalik.bytes().chain(std::iter::repeat(b'0'));
-    let ilk_iki: Vec<u8> = ondalik_basamak.by_ref().take(2).collect();
-    let yukari = ondalik_basamak.next().is_some_and(|b| b >= b'5');
-    // Tam kısım ve ilk iki ondalık basamak, tek bir basamak dizisi; gerekirse 1 eklenir.
-    let mut basamaklar: Vec<u8> = tam.bytes().chain(ilk_iki).collect();
-    if yukari {
-        let mut i = basamaklar.len();
-        loop {
-            if i == 0 {
-                basamaklar.insert(0, b'1');
-                break;
-            }
-            i -= 1;
-            if basamaklar[i] == b'9' {
-                basamaklar[i] = b'0';
-            } else {
-                basamaklar[i] += 1;
-                break;
-            }
-        }
-    }
-    let (t, o) = basamaklar.split_at(basamaklar.len() - 2);
-    let isaret = if x.is_sign_negative() { "-" } else { "" };
-    let yeni = format!(
-        "{isaret}{}.{}",
-        String::from_utf8_lossy(t),
-        String::from_utf8_lossy(o)
-    );
-    yeni.parse()
-        .unwrap_or_else(|_| unreachable!("basamaklardan kurulan metin sayıdır: {yeni}"))
+    let metin = yuvarla_metin(x, 2);
+    metin
+        .parse()
+        .unwrap_or_else(|_| unreachable!("yuvarla_metin sonlu sayı için sayı metni verir: {metin}"))
 }
 
 impl AnalizOrnegiDengesi {
@@ -774,7 +750,7 @@ mod tests {
             (0.995, "1"), // taşma
             (-9.996, "-10"),
             (0.004_999, "0"),
-            (-0.004, "-0"), // işaret korunur
+            (-0.004, "0"), // sıfıra yuvarlanan negatif +0 olur (Görev 8b kararları madde 3)
             (1.0, "1"),
             (2.5, "2.5"),
             (0.1 + 0.2, "0.3"), // 0.30000000000000004
@@ -788,6 +764,14 @@ mod tests {
         }
         assert!(smd_yuvarla(f64::NAN).is_nan());
         assert_eq!(smd_yuvarla(f64::INFINITY), f64::INFINITY);
+        // Görev 8b kararları: 1,005 → 1,01; −0,125 → −0,13; −0,004 → +0 (işaret biti sıfır).
+        assert_eq!(smd_yuvarla(1.005), 1.01);
+        assert_eq!(smd_yuvarla(-0.125), -0.13);
+        for x in [-0.004, -0.0, -1e-9, -0.004_999_9] {
+            let y = smd_yuvarla(x);
+            assert_eq!(y, 0.0, "{x}");
+            assert!(!y.is_sign_negative(), "{x} → −0");
+        }
     }
 
     /// Sınıflar [sınır k, sınır k + 1); son sınıf kapalı; uçlar ve iç sınırlar doğru sınıfa düşer.

@@ -19,7 +19,7 @@ use equiset_core::analiz::{
     TauYokNedeni, analiz_dosyasi_oku, analiz_ornegi, analiz_ornegi_dengesi, sonuc_degerleri,
     tasarim_kur, tau,
 };
-use equiset_core::{Allocator, sonuc_yaz};
+use equiset_core::{Allocator, BalanceReport, Ozet, sonuc_yaz};
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::SeedableRng;
 use rust_xlsxwriter::{Format, Formula, Workbook};
@@ -758,6 +758,86 @@ fn k3_denge_yalniz_smd_ve_sayi() {
         anahtar_degerleri(d, ad, &mut bulunan);
         assert!(bulunan.is_empty(), "{ad} = {bulunan:?}");
     }
+
+    // Görev 8b ek testi (proje sahibi, 20 Aralık 2026): eşiklerin üstünde (97/98, dışarıda 5)
+    // az kişili bir seçenek. Yuvarlanmamış rapordan en az kişili seçenek satırı seçilir (İl'in
+    // küçük tabakası). O satırda SMD 2 ondalıkla yazılır; ham oranlar (seçeneğin grup
+    // ortalamaları) ve ham SMD sonuçta hiçbir yerde geçmez.
+    let ham = ham_denge(&dosya);
+    let (h, kd, kk, od, ok) = ham
+        .satirlar
+        .iter()
+        .filter_map(|h| match (&h.deney, &h.kontrol) {
+            (
+                Ozet::Oran {
+                    sayi: kd, oran: od, ..
+                },
+                Ozet::Oran {
+                    sayi: kk, oran: ok, ..
+                },
+            ) if kd + kk > 0 => Some((h, *kd, *kk, *od, *ok)),
+            _ => None,
+        })
+        .min_by_key(|&(_, kd, kk, _, _)| kd + kk)
+        .expect("seçenek satırı yok");
+    println!(
+        "az kişili seçenek: {} = {:?}; Deney {kd}, Kontrol {kk}; ham SMD {:?}",
+        h.degisken, h.duzey, h.smd
+    );
+    assert!(kd + kk <= 4, "seçenek az kişili değil: {kd} + {kk}");
+    let r = satirlar
+        .iter()
+        .find(|r| r["degisken"] == h.degisken.as_str() && r["duzey"] == h.duzey.as_deref().unwrap())
+        .expect("seçenek satırı sonuçta yok");
+    let smd = r["smd"].as_f64().expect("SMD yok");
+    assert!(en_cok_iki_ondalik(smd), "{smd}");
+    let ham_smd = h.smd.expect("ham SMD yok");
+    assert_ne!(ham_smd, smd, "SMD yuvarlanmamış");
+    let mut sayilar_d = Vec::new();
+    sayilar(d, &mut sayilar_d);
+    for x in [od, ok].into_iter().flatten().chain([ham_smd]) {
+        assert!(!sayilar_d.contains(&x), "ham değer {x} sonuçta geçiyor");
+    }
+}
+
+/// Aynı analiz örneğinin yuvarlanmamış denge raporu, açık API'den.
+fn ham_denge(dosya: &[u8]) -> BalanceReport {
+    let ad = analiz_dosyasi_oku(dosya).unwrap();
+    let t = tasarim_kur(&ad).unwrap();
+    let y = sonuc_degerleri(&ad, SUTUN, SonucTuru::Sayi).unwrap();
+    let o = Ornek::kur(&t, &y);
+    let th = tau(&o, &t.gozlenen_deney, Kaynak::Y).expect("tanımlı");
+    analiz_ornegi_dengesi(&t, &analiz_ornegi(&o, &th)).unwrap()
+}
+
+/// Kararlar madde 1: τ̂ tanımsızken (Deney'in hepsi ayrıldı; gruplar < 10, dışarıda 10) denge de
+/// S2 nedeni de yoktur.
+#[test]
+fn denge_ve_neden_yok_tau_tanimsiz() {
+    let mut r = ChaCha20Rng::seed_from_u64(13);
+    let dosya = sonuc_ekle(&ornek_kucuk(), |_, g| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        (g == G::Kontrol).then_some(e)
+    });
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    assert!(s.etki.is_none());
+    assert_eq!(disarida(&s), 20);
+    let v = json(&s);
+    assert!(v["analiz_ornegi_dengesi"].is_null());
+    assert!(v["analiz_ornegi_dengesi_yok"].is_null());
+}
+
+/// Kararlar madde 1: ayrılma yokken (ornek-kucuk, herkesin sonucu var; dışarıda 0 < 5) denge de
+/// S2 nedeni de yoktur.
+#[test]
+fn denge_ve_neden_yok_ayrilma_yok() {
+    let dosya = sayi_sonucu(&ornek_kucuk(), 0.0, 22);
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    assert!(s.etki.is_some());
+    assert_eq!(disarida(&s), 0);
+    let v = json(&s);
+    assert!(v["analiz_ornegi_dengesi"].is_null());
+    assert!(v["analiz_ornegi_dengesi_yok"].is_null());
 }
 
 /// İki grup da ≥ 10: grup özetleri, g ve histogram vardır; uyarı kapalıdır.
@@ -895,13 +975,7 @@ fn s2_smd_yuvarlanmis() {
     let dosya = tabakali_bosluklu(|sira, g| sira < 2 || (g == G::Deney && sira == 2));
     let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
     let d = s.analiz_ornegi_dengesi.as_ref().expect("denge yok");
-    // Yuvarlanmamış rapor, açık API'den.
-    let ad = analiz_dosyasi_oku(&dosya).unwrap();
-    let t = tasarim_kur(&ad).unwrap();
-    let y = sonuc_degerleri(&ad, SUTUN, SonucTuru::Sayi).unwrap();
-    let o = Ornek::kur(&t, &y);
-    let th = tau(&o, &t.gozlenen_deney, Kaynak::Y).expect("tanımlı");
-    let ham = analiz_ornegi_dengesi(&t, &analiz_ornegi(&o, &th)).unwrap();
+    let ham = ham_denge(&dosya);
     assert_eq!(ham.satirlar.len(), d.satirlar.len());
     let mut degisen = 0;
     for (h, r) in ham.satirlar.iter().zip(&d.satirlar) {

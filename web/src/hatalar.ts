@@ -218,7 +218,8 @@ export const APA_METINLERI = {
 
 /**
  * Denge grafiği (v0.3.0 tasarım §6): başlık cümlesi, yönerge, şerit, eksen ve yön yazıları.
- * SMD deney − kontrol; negatif fark solda (kontrol), pozitif sağda (deney) (Görev 25).
+ * Grafik aynalıdır (Görev 27): SMD deney − kontrol; pozitif fark solda (deney), negatif sağda (kontrol).
+ * Satırın ekran okuyucu metni `metinler-v031.ts`'te (`GRAFIK_OKUNAN`).
  */
 export const GRAFIK_METINLERI = {
   hepsiYakin: 'Bütün bilgilerde iki grup birbirine çok yakın.',
@@ -236,11 +237,6 @@ export const GRAFIK_METINLERI = {
   fark: 'Fark',
   tabloBaglantisi: 'Aynı bilgiler aşağıdaki tabloda',
   grafikAdi: 'Denge grafiği',
-  /** Satırın ekran okuyucu metni: "{ad}: fark {fark}, {deney} {değer}, {kontrol} {değer}". */
-  okunan: (ad: string, fark: string, degerler: [string, string, string, string] | null) =>
-    degerler === null
-      ? `${ad}: fark ${fark}`
-      : `${ad}: fark ${fark}, ${degerler[0]} ${degerler[1]}, ${degerler[2]} ${degerler[3]}`,
 } as const;
 
 /** Bilgi adsız `TABAKALAMA_KAPALI` metni. */

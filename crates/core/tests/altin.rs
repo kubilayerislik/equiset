@@ -146,8 +146,15 @@ fn ata(ad: &str, bayt: &[u8], c: AllocationConfig) -> AllocationResult {
     a.finish().unwrap()
 }
 
-fn uret(ad: &str, bayt: &[u8], c: AllocationConfig) -> Value {
+/// Sonucun dökümü ve kapalı bilgilerin adları (`kapali_satirlar`, gösterge satırları hariç).
+fn uret(ad: &str, bayt: &[u8], c: AllocationConfig) -> (Value, Vec<String>) {
     let sonuc = ata(ad, bayt, c);
+    let mut kapali: Vec<String> = Vec::new();
+    for s in &sonuc.kapali_satirlar {
+        if !s.degisken.starts_with("Eksik: ") && !kapali.contains(&s.degisken) {
+            kapali.push(s.degisken.clone());
+        }
+    }
     let xlsx = sonuc_yaz(&sonuc).unwrap();
     let atama = dokum(&xlsx, SAYFA_ATAMA);
     let mut sayfalar = Map::new();
@@ -162,7 +169,10 @@ fn uret(ad: &str, bayt: &[u8], c: AllocationConfig) -> Value {
     );
     sayfalar.insert(SAYFA_APA_TR.into(), json!(dokum(&xlsx, SAYFA_APA_TR)));
     sayfalar.insert(SAYFA_APA_EN.into(), json!(dokum(&xlsx, SAYFA_APA_EN)));
-    json!({ "xlsx_sha256": sha(&xlsx), "sayfalar": Value::Object(sayfalar) })
+    (
+        json!({ "xlsx_sha256": sha(&xlsx), "sayfalar": Value::Object(sayfalar) }),
+        kapali,
+    )
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -178,12 +188,59 @@ fn yol(ad: &str) -> std::path::PathBuf {
 /// Denge raporu, APA Tablo ve APA Table karşılaştırılmaya devam eder.
 const APA_GOSTER_GECIS: bool = true;
 
+/// Kapalı bilgilerin permütasyon akışı geçiş modu (plan Görev 19, proje sahibi kararı 18 Aralık
+/// 2026): her kapalı bilgi artık kendi akışından çeker (spec §7.2), bu yüzden kapalı satırların
+/// *p* değerleri (ve onlara bağlı Karar) değişebilir. Altın dosyalar pilot sonrası yenilemede,
+/// proje sahibinin onayıyla tek seferde yenilenir; o commit'te bu sabit kalkar. O zamana kadar
+/// APA Tablo ve APA Table'da yalnızca kapalı bilgilerin değişken satırlarındaki "p" ve "Karar"
+/// hücreleri karşılaştırılmaz; geri kalan her hücre (kapalı satırların öteki hücreleri dahil),
+/// Atama ve Denge raporu birebir karşılaştırılır. Atlanan ve farklı olan hücreler yazdırılır.
+const KAPALI_AKIS_GECIS: bool = true;
+
+/// Geçişte atlanacak hücre konumları: kapalı bilgilerin değişken satırlarında (ilk hücre
+/// `<ad>`, `<ad>a`, `<ad>, …` ya da `<ad>a, …`) "p" ve "Karar"/"Decision" sütunları.
+fn kapali_p_hucreleri(dokum: &Value, kapali: &[String]) -> Vec<(usize, usize)> {
+    let satirlar = dokum.as_array().cloned().unwrap_or_default();
+    let metin = |v: &Value| v.as_str().unwrap_or("").to_string();
+    let Some(baslik) = satirlar.iter().find_map(|r| {
+        let r = r.as_array()?;
+        r.iter().any(|h| metin(h) == "s:p").then_some(r.clone())
+    }) else {
+        return Vec::new();
+    };
+    let sutunlar: Vec<usize> = baslik
+        .iter()
+        .enumerate()
+        .filter(|(_, h)| {
+            let h = metin(h);
+            h == "s:p" || h.starts_with("s:Karar") || h.starts_with("s:Decision")
+        })
+        .map(|(j, _)| j)
+        .collect();
+    let mut konumlar = Vec::new();
+    for (i, r) in satirlar.iter().enumerate() {
+        let ilk = r.get(0).map(metin).unwrap_or_default();
+        let Some(ilk) = ilk.strip_prefix("s:") else {
+            continue;
+        };
+        let kapali_mi = kapali.iter().any(|ad| {
+            [ad.clone(), format!("{ad}a")]
+                .iter()
+                .any(|on| ilk == on || ilk.starts_with(&format!("{on}, ")))
+        });
+        if kapali_mi {
+            konumlar.extend(sutunlar.iter().map(|&j| (i, j)));
+        }
+    }
+    konumlar
+}
+
 fn dogrula(s: &Senaryo, gomulu: &str) {
     dogrula_yapilandirma(s.ad, &s.bayt, yapilandirma(s), gomulu);
 }
 
 fn dogrula_yapilandirma(ad: &str, bayt: &[u8], c: AllocationConfig, gomulu: &str) {
-    let yeni = uret(ad, bayt, c);
+    let (yeni, kapali) = uret(ad, bayt, c);
     #[cfg(not(target_family = "wasm"))]
     if std::env::var("EQUISET_ALTIN_GUNCELLE").as_deref() == Ok("1") {
         let eski: Value = std::fs::read_to_string(yol(ad))
@@ -223,8 +280,29 @@ fn dogrula_yapilandirma(ad: &str, bayt: &[u8], c: AllocationConfig, gomulu: &str
         if APA_GOSTER_GECIS && sayfa == SAYFA_PARAMETRELER {
             continue;
         }
+        let mut yeni_sayfa = yeni["sayfalar"][sayfa].clone();
+        let mut beklenen_sayfa = beklenen["sayfalar"][sayfa].clone();
+        if KAPALI_AKIS_GECIS && (sayfa == SAYFA_APA_TR || sayfa == SAYFA_APA_EN) {
+            let konumlar = kapali_p_hucreleri(&yeni_sayfa, &kapali);
+            assert_eq!(
+                konumlar,
+                kapali_p_hucreleri(&beklenen_sayfa, &kapali),
+                "{ad}: '{sayfa}' kapalı satırların yeri altından farklı (bu bir hatadır)"
+            );
+            for (i, j) in konumlar {
+                let (y, b) = (&mut yeni_sayfa[i][j], &mut beklenen_sayfa[i][j]);
+                if y != b {
+                    eprintln!(
+                        "{ad}: '{sayfa}' [{i}][{j}] ({}): {b} → {y} (kapalı akış geçişi)",
+                        beklenen["sayfalar"][sayfa][i][0]
+                    );
+                }
+                *y = Value::Null;
+                *b = Value::Null;
+            }
+        }
         assert_eq!(
-            yeni["sayfalar"][sayfa], beklenen["sayfalar"][sayfa],
+            yeni_sayfa, beklenen_sayfa,
             "{}: '{}' sayfasının anlamsal dökümü altından farklı (bu bir hatadır)",
             ad, sayfa
         );

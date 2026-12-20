@@ -278,6 +278,29 @@ ve toplam özeti v0.3.0'a göre değiştirir; §8'deki beklenen farklar listesin
   (`Akis::Permutasyon`) çekiyor. Kapalı bilgilerin testleri, dengelenen bilgilerin hepsinden **sonra**
   çekilir. Böylece dengelenen bilgilerin *p* değerleri v0.3.0 ile bit düzeyinde aynı kalır; bunun testi
   yazılır.
+  - **Değişti (proje sahibi kararı, 18 Aralık 2026; plan Görev 19).** Kapalı bilgiler artık ortak bir
+    akıştan sırayla çekmez; her kapalı bilginin kendi akışı vardır. Gerekçe: ortak akışta permütasyonlu
+    bir kapalı sütunu gizlemek, ondan sonra gelen kapalı bilgilerin *p* değerlerini değiştiriyordu.
+  - **Dengelenen bilgiler değişmez:** akış `Akis::Permutasyon` (2), çekim sırası değişken sırası. *p*
+    değerleri v0.3.0 ile bit düzeyinde aynıdır.
+  - **Kapalı bilgilerin türetme yöntemi:** her kapalı sütun için ayrı bir ChaCha20 üreteci kurulur.
+    - Anahtar, öteki akışlardakiyle aynıdır: tohumun küçük-endian 8 baytı + 24 sıfır bayt.
+    - Akış numarası (`set_stream`) `(4 << 32) | index` olur. Üst 32 bit yeni taban `Akis::Kapali = 4`'tür.
+      Alt 32 bit sütunun dosyadaki özgün numarasıdır (`ColumnSpec::index`, `u32`).
+    - Kod: `rng::kapali_akisi(index)` ve `rng::kapali_uretec(tohum, index)`.
+    - Sütunun permütasyonları yalnızca bu üreteçten çeker; her sütun üretecin başından başlar. Akış,
+      tablodaki sıraya, başka kapalı sütunların varlığına ve "APA tablosunda göster" seçimine bağlı
+      değildir.
+  - **Ayrıklık:** akış numaraları birbiriyle çakışmaz.
+    - Bugünkü akışlar `Akis::Cekim` (0), `Akis::EsitlikBozma` (1) ve `Akis::Permutasyon` (2).
+    - v0.5.0 için ayrılmış `Akis::AnalizTohumu` (3).
+    - v0.5.0 analiz akışları `(1 << 32) | i` ve `(2 << 32) | i`. Bunlar türetilmiş analiz tohumunda
+      kurulur; akış numaraları da ayrıktır, çünkü kapalı akışların üst 32 biti 4'tür.
+    - Bunu `rng.rs`'teki `akis_numaralari_birbirinden_farkli` testi denetler.
+  - **Altın dosyalar:** kapalı permütasyonlu satırların *p* değerleri (ve onlara bağlı Karar) değişebilir.
+    Yenileme pilot sonrası, onayla, tek seferde yapılır. O zamana kadar altın testi APA sayfalarında
+    yalnızca kapalı bilgilerin değişken satırlarındaki *p* ve Karar hücrelerini atlar
+    (`KAPALI_AKIS_GECIS`, `crates/core/tests/altin.rs`).
 - **Seçeneklerin kodlanması:** Kapalı bir seçenek bilgisinin seçenekleri, birleştirmeler (`merges`) dahil,
   dengelenen seçeneklerle aynı kuralla (`build_levels`) kurulur.
 - **Kapalı seçeneklerin "Diğer" birleştirmesi (proje sahibi kararı):** Kapalı bir `secenek` sütununda

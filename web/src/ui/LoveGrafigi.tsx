@@ -2,11 +2,11 @@
 // satırların özet cümleleri; grafik kapalı "Ayrıntılı grafik" bölümünde, yönerge ve ▲ açıklamasıyla.
 // Grafikte bilgi/seçenek başına satır;
 // ±0,1 aralığında bütün satırları kesen TEK gölgeli şerit (`surface-2`) ve tek sıfır çizgisi;
-// noktalar `accent`, |SMD| ≥ 0,1 `warning` ▲. SMD her yerde deney − kontrol; negatif fark sıfırın
-// SOLUNA (kontrol grubunda daha fazla), pozitif SAĞINA (deney grubunda daha fazla) çizilir; eksen
-// etiketleri işaretli (Görev 25; v0.3.0'ın aynalı ekseni kalktı). Sağda değer sütunları Fark, deney,
-// kontrol (APA tablosuyla aynı sıra); değerler
-// çekirdeğin `grafik` dizisinden olduğu gibi yazılır (burada sayı biçimlenmez). 900 px altında
+// noktalar `accent`, |SMD| ≥ 0,1 `warning` ▲. Grafik aynalıdır (v0.3.0; Görev 27'de geri geldi): SMD
+// deney − kontrol, ama pozitif fark sıfırın SOLUNA (deney), negatif SAĞINA (kontrol) çizilir; eksen
+// etiketleri işaretsiz. Sağda değer sütunları Fark, deney, kontrol (APA tablosuyla aynı sıra); değerler
+// çekirdeğin `grafik` dizisinden yazılır (burada sayı biçimlenmez); Fark sütunu çekirdeğin metninin
+// mutlak değeridir (baştaki eksi kalkar), işaretli SMD APA tablosundadır. 900 px altında
 // deney/kontrol sütunları gizlenir.
 //
 // Hizalama: gövde, satırlarla aynı sütun şablonlu bir ızgaradır; şerit ve sıfır çizgisi bu ızgaranın
@@ -20,6 +20,8 @@ import {
   eksenEtiketleri,
   eksenEtiketMetni,
   eksenSiniri,
+  farkMutlak,
+  grafikOkunan,
   type GrafikOzeti,
   type LoveGrup,
   type LoveSatiri,
@@ -31,8 +33,8 @@ const IZGARA =
   'grid grid-cols-[minmax(72px,220px)_minmax(120px,320px)_64px] min-[900px]:grid-cols-[minmax(72px,220px)_minmax(120px,320px)_64px_96px_96px] items-center gap-x-2.5 text-[13px]';
 const DEGER = 'hidden min-[900px]:block text-right tabular-nums [overflow-wrap:anywhere]';
 
-/** Yatay konum: negatif SMD solda, pozitif sağda. */
-const konum = (smd: number, r: number) => `${((smd + r) / (2 * r)) * 100}%`;
+/** Aynalı konum: pozitif SMD solda. */
+const konum = (smd: number, r: number) => `${((-smd + r) / (2 * r)) * 100}%`;
 
 type Ortak = { r: number; grafik: GrafikDegeri[]; adlar: [string, string] };
 
@@ -65,7 +67,7 @@ function Isaret({ smd, isaret, r }: { smd: number | null; isaret: boolean; r: nu
 function Fark({ metin, isaret }: { metin: string; isaret: boolean }) {
   return (
     <span data-testid="love-fark" className={`text-right tabular-nums ${isaret ? 'text-warning' : ''}`}>
-      {isaret ? `▲ ${metin}` : metin}
+      {isaret ? `▲ ${farkMutlak(metin)}` : farkMutlak(metin)}
     </span>
   );
 }
@@ -75,7 +77,7 @@ function Satir({ etiket, ad, s, girinti, o }: { etiket: string; ad: string; s: L
   return (
     <div data-testid="love-satiri" className={`${IZGARA} col-span-full min-h-[24px]`}>
       <span data-testid="love-okunan" className="sr-only">
-        {M.okunan(ad, g.fark, [o.adlar[0], g.deney, o.adlar[1], g.kontrol])}
+        {grafikOkunan(ad, g.fark, o.adlar, s.isaret, [g.deney, g.kontrol])}
       </span>
       <div aria-hidden="true" className={`min-w-0 break-words ${girinti ? 'pl-4 text-ink-2' : ''}`}>
         {etiket}
@@ -83,8 +85,12 @@ function Satir({ etiket, ad, s, girinti, o }: { etiket: string; ad: string; s: L
       <Isaret smd={s.smd} isaret={s.isaret} r={o.r} />
       <div aria-hidden="true" className="contents">
         <Fark metin={g.fark} isaret={s.isaret} />
-        <span className={DEGER}>{g.deney}</span>
-        <span className={DEGER}>{g.kontrol}</span>
+        <span data-testid="love-deney" className={DEGER}>
+          {g.deney}
+        </span>
+        <span data-testid="love-kontrol" className={DEGER}>
+          {g.kontrol}
+        </span>
       </div>
     </div>
   );
@@ -110,7 +116,7 @@ function Grup({ g, o, acik, onDegistir }: { g: LoveGrup; o: Ortak; acik: boolean
       <div data-testid={katli ? 'love-satiri' : undefined} className={`${IZGARA} col-span-full min-h-[24px]`}>
         {katli && (
           <span data-testid="love-okunan" className="sr-only">
-            {M.okunan(g.degisken, fark, null)}
+            {grafikOkunan(g.degisken, fark, o.adlar, isaret, null)}
           </span>
         )}
         <div className="min-w-0 break-words font-medium">
@@ -262,7 +268,8 @@ export function LoveGrafigi({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const isaretler = eksenEtiketleri(r, genislik);
+  // Aynalı eksende pozitif değerler solda: DOM sırası soldan sağa olsun diye ters çevrilir.
+  const isaretler = eksenEtiketleri(r, genislik).reverse();
   const bandSol = `${((r - BAND) / (2 * r)) * 100}%`;
   const bandGenislik = `${(BAND / r) * 100}%`;
   // Kapalı "Ayrıntılı grafik" bölümünün içi: yönerge, ▲ açıklaması ve grafiğin kendisi.
@@ -316,7 +323,7 @@ export function LoveGrafigi({
             </>
           )}
         </div>
-        {/* Eksen: işaretli etiketler, yön yazıları (solda kontrol, sağda deney), eksen adı. */}
+        {/* Eksen: işaretsiz etiketler, yön yazıları (solda deney, sağda kontrol), eksen adı. */}
         <div className={`${IZGARA} mt-1 text-xs text-ink-2`} aria-hidden="true">
           <div />
           <div ref={eksenRef} className="relative h-4" data-testid="love-ekseni">
@@ -336,10 +343,10 @@ export function LoveGrafigi({
           <div />
           <div className="flex">
             <span data-testid="love-yon-sol" className="w-1/2 pr-1.5 text-center break-words">
-              {M.yon(adlar[1])}
+              {M.yon(adlar[0])}
             </span>
             <span data-testid="love-yon-sag" className="w-1/2 pl-1.5 text-center break-words">
-              {M.yon(adlar[0])}
+              {M.yon(adlar[1])}
             </span>
           </div>
         </div>

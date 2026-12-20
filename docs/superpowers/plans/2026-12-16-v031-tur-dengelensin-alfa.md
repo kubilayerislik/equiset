@@ -1096,6 +1096,22 @@ eksen düzeltmesi bu görevle geri alınır.
 - [ ] **Fark sütunu:** grafiğin yanındaki Fark sütunu mutlak değerle yazılır (İstanbul "0,170"). APA tablosundaki
   işaretli SMD değişmez. Ayrıntılı tablodaki SMD de değişmez; ayrıntılı tablo değişirse bu bir sapmadır ve
   durulup sorulur.
+- [ ] **Ekran okuyucu metni** (proje sahibi, 20 Aralık 2026; karar verildi).
+  - Her satırın erişilebilir metni, işaretsiz Fark'ı ve yönü sözle verir; dili özet listesiyle aynıdır:
+    - "İstanbul: fark 0,170; Kontrol grubunda daha fazla."
+    - Fark 0 ise: "Lisans: fark 0,000; iki grupta aynı."
+  - Grup adları kullanıcının etiketlerinden gelir.
+  - ▲ olan satırlarda başa "küçük fark" eklenir.
+  - Metinler yer tutucudur ve `metinler-v031.ts`'te durur.
+  - Test: üç durum (deneyde fazla, kontrolde fazla, eşit).
+- [ ] **Görev 27 düzeltmesi: ekran okuyucu metni** (proje sahibi, 20 Aralık 2026; karar verildi; Görev 27'nin
+  gözden geçirme bulgularıyla aynı turda).
+  - Değerler de okunur, özet listesiyle aynı sırada. Grup adları kullanıcının etiketlerinden gelir. Örnek: "İl,
+    İstanbul: küçük fark; fark 0,170; Kontrol grubunda daha fazla (Deney %22,2, Kontrol %29,6)."
+  - Fark tanımsızsa ("—") yön söylenmez. Değer varsa okunur; yoksa "—" yerine "değer yok" okunur. Örnek: "Yaş:
+    fark hesaplanamadı (Deney 44,08, Kontrol değer yok)." Sahibin örneğinde "Kontrol —" yazıyordu; "değer yok"
+    kuralına göre okunur biçimi budur.
+  - Testler dört durumu kapsar: deneyde fazla, kontrolde fazla, eşit, tanımsız.
 - [ ] **Yön testi uyarlanır:**
   - Her satırda nokta, değeri büyük olan grubun yanında durur.
   - Fark sütunundaki sayı, noktanın merkeze uzaklığıyla tutarlıdır.
@@ -1107,6 +1123,66 @@ eksen düzeltmesi bu görevle geri alınır.
   - v0.3.0 tasarım belgesindeki not zaten düzeltildi.
   - Kullanım kılavuzu 6.4'ün "④ yön maddesi tersine döner" notu kalkar: yön v0.3.0'daki gibidir, yalnızca Fark
     sütunu işaretsizdir. Bu, bekleyen yamaya 5. adımda eklenecekler listesinde düzeltilir.
+
+### Task 28: Kabukla dosya yazmayı engelleyen kanca (proje sahibi kararı, 20 Aralık 2026; Görev 27 kapandıktan sonra)
+
+Gerekçe: "dosyalar yalnızca düzenleme aracıyla değiştirilir" kuralının ihlali üç kez görüldü (Görev 14, Görev 20,
+v050 Görev 6). Yürütme: küçük bir görev, kendi gözden geçirmesiyle.
+
+**Files:** `.claude/settings.json` (depoda), `scripts/kanca/kabuk-yazma.mjs`, `scripts/kanca/kabuk-yazma.test.mjs`.
+
+- [ ] **Kanca.** PreToolUse kancası, matcher `Bash`. Komut metni betiğe verilir. Betik reddederken çıkış kodu
+  2'yle çıkar ve şu iletiyi yazar: "Depo içindeki `<yol>` dosyasına kabukla yazılamaz (proje kuralı: dosyalar
+  yalnızca düzenleme aracıyla değiştirilir). Edit ya da Write aracını kullanın. Geçici dosyalar için scratchpad
+  klasörünü ya da /tmp'yi kullanabilirsiniz."
+- [ ] **Reddedilenler:**
+  - Hedefi depo içinde olan şu yazmalar:
+    - `sed -i` / `sed --in-place`, `perl -i`;
+    - `tee` (`-a` dahil);
+    - `>` ve `>>` yönlendirmeleri;
+    - bir dosyaya yönlendirilen heredoc.
+  - `cp`, `mv`, `install`, `rsync`: hedef depo içindeyse ve uzantı metin türündeyse reddedilir. Metin türleri:
+    `.rs .ts .tsx .js .mjs .md .json .typ .R .yml .yaml .toml .css .html .txt .csv`. İkili uzantılar
+    (`.png .jpg .pdf .xlsx .ttf .otf .woff2` vb.) serbesttir. `git mv` serbesttir.
+  - `node -e`, `python -c`, `python3 -c`: komut metninde `writeFileSync`, `appendFileSync`, `createWriteStream`,
+    `write_text`, `write_bytes` ya da yazma kipiyle `open(` varsa reddedilir.
+- [ ] **Serbest olanlar:**
+  - depo dışındaki yollar: `/tmp`, `/private/tmp`, scratchpad, `$RUNNER_TEMP`;
+  - `/dev/null`, `2>&1`, `>&2`;
+  - `git check-ignore` ile yoksayılan yollar;
+  - yönlendirilmeyen heredoc (`git commit -m "$(cat <<'EOF' …)"`);
+  - `sed -n` ve öteki okumalar;
+  - derleme komutları (`pnpm`, `cargo`, `rustfmt`).
+
+  Tırnaklı dizgiler ve heredoc gövdeleri taramadan önce atılır.
+- [ ] **Çökmede engellemez.** Betik beklenmedik bir hatayla çökerse 2 dışında bir çıkış koduyla çıkar. Komut
+  engellenmez, uyarı görünür. Bunun da testi olur.
+- [ ] **Testler** (`pnpm test:unit` içinde): reddedilmesi gereken komutlar, izinli komutlar, tırnak içindeki `>`.
+  Kaçak denemeleri de sınanır:
+  - /tmp'de yazıp `cp` ile depoya koymak;
+  - satır içi `writeFileSync`.
+- [ ] **Etkinleşme.** Kanca depodaki `.claude/settings.json`'a girer. Etkin olması için proje sahibinden `/hooks`
+  onayı istenir.
+- **Bilinen sınır:** kanca bir betiğin kendi içinde yaptığı yazmaları göremez. Bir korkuluktur, kum havuzu değildir.
+
+### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
+
+Gerekçe: Görev 27'nin `b64f8c1` koşusu düştü. 10 seçenekli Love testi sabit bir tohumla koşmuyor; bu yüzden bir
+satırın ▲ alıp almadığı koşudan koşuya değişiyordu.
+
+- [ ] **Tarama.** Sonucu atamaya bağlı olan bütün e2e testleri taranır. Tohumsuz olup sonucu atamaya bağlı
+  olanlar listelenir.
+- [ ] **Sabitleme.** Bu testlerin her biri sabit bir tohumla çalışır.
+- [ ] **10 seçenekli test.** Tohum sabitlenince bugünkü test, ▲ olan satırı ve ▲ olmayan satırı ayrı ayrı ve kesin
+  olarak denetler. Gevşek filtre kalkar.
+- Bu görev hiçbir testi atlamaz ya da gevşetmez; liste rapora yazılır.
+- [ ] **"Fark tanımsız" e2e durumu** (proje sahibi, 20 Aralık 2026). Görev 27'de kurulamamıştı. Önerilen yol:
+  - Gruplar listeden küçüktür (m < N).
+  - Bir sütunun değeri yalnızca, sabit tohumla "Atanmadı" kalan bir iki kişide farklıdır.
+  - Sütun listenin tamamında değişken olduğu için kilitlenmez. Atananlarda standart sapma sıfır olduğu için fark
+    tanımsız çıkar.
+  - Test, ekran okuyucu metnini doğrular: "fark hesaplanamadı", yön yok.
+  - Kurulamazsa nedeni rapora yazılır.
 
 ### Task 26: CI hızlandırma (A ve D; proje sahibi kararı, 20 Aralık 2026)
 

@@ -460,7 +460,7 @@ test("özet metinleri", () => {
   assert.equal(OZET_KALAN(1234), "ve 1.234 satır daha (ayrıntılı grafikte)");
   assert.equal(
     OZET_ORANTILI,
-    "Orantılı dağıtılan bilgilerde tam bölünemeyen kişilerden kalan küçük farklar var; ayrıntılı grafikte.",
+    "Orantılı dağıtılan bilgilerde, kişiler tam bölünemediği için kaçınılmaz küçük farklar kaldı; ayrıntılı grafikte görebilirsiniz.",
   );
   assert.equal(AYRINTILI_GRAFIK, "Ayrıntılı grafik");
   assert.equal(GRAFIK_ISARET_ACIKLAMASI, "▲ küçük fark (|fark| ≥ 0,1)");

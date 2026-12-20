@@ -52,11 +52,12 @@ export const OZET_YAKIN = (n: number): string =>
 export const OZET_KALAN = (n: number): string => `ve ${n.toLocaleString('tr-TR')} satır daha (ayrıntılı grafikte)`;
 
 /**
- * Özetin sonunda tek gri satır (Görev 24c; yer tutucu): orantılı dağıtılan bilgilerin ▲ satırları
- * özete girmez, ayrıntılı grafikte kendi başlıkları altında kalır; bu bilgilerde ▲ varsa yazılır.
+ * Özetin sonunda tek gri satır (Görev 24c; metin tablosu, Kararlar): orantılı dağıtılan bilgilerin ▲
+ * satırları özete girmez, ayrıntılı grafikte kendi başlıkları altında kalır; bu bilgilerde ▲ varsa
+ * özet listesi dolu da boş da olsa yazılır.
  */
 export const OZET_ORANTILI =
-  'Orantılı dağıtılan bilgilerde tam bölünemeyen kişilerden kalan küçük farklar var; ayrıntılı grafikte.';
+  'Orantılı dağıtılan bilgilerde, kişiler tam bölünemediği için kaçınılmaz küçük farklar kaldı; ayrıntılı grafikte görebilirsiniz.';
 
 /** Grafiği saran kapalı bölümün başlığı. */
 export const AYRINTILI_GRAFIK = 'Ayrıntılı grafik';

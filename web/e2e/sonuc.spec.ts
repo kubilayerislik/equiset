@@ -732,6 +732,7 @@ test('denge grafiği özeti: küçük fark yoksa yalnız başlık cümlesi; graf
   await expect(page.getByTestId('grafik-basligi')).toHaveText('Bütün bilgilerde iki grup birbirine çok yakın.');
   await expect(page.getByTestId('grafik-ozeti')).toHaveCount(0);
   await expect(page.getByTestId('ozet-yakin')).toHaveCount(0);
+  await expect(page.getByTestId('ozet-orantili')).toHaveCount(0);
   await expect(page.getByTestId('ayrintili-grafik')).toBeVisible();
   await expect(page.getByTestId('love-grafigi')).toBeHidden();
 });
@@ -740,7 +741,11 @@ test('denge grafiği özeti: küçük fark yoksa yalnız başlık cümlesi; graf
 // altında kalır ve özetin sonunda tek gri satır yazılır. 20 kişi (sentetik), "Sigara" 5 Evet / 15
 // Hayır ve bir sayı sütunu: tek sayıdaki "Evet" orantılı dağıtılsa da 3 / 2 bölünür; Sigara'da ▲
 // kalır, Puan dengelenir.
-test('denge grafiği özeti: orantılı dağıtılan bilgilerin ▲ satırları özete girmez; başlık “Bütün bilgilerde…” derken ▲ satırı yok, gri satır var', async ({ page }) => {
+const GRI_SATIR =
+  'Orantılı dağıtılan bilgilerde, kişiler tam bölünemediği için kaçınılmaz küçük farklar kaldı; ayrıntılı grafikte görebilirsiniz.';
+
+/** 20 kişi, Sigara orantılı dağıtılır (3 / 2 bölünür, ▲ kalır), Puan dengelenir; Sonuç'ta rapor açık. */
+async function tabakaKucukFarkSonucu(page: Page) {
   await page.goto(htmlYolu);
   const satirlar: Hucre[][] = [['Kimlik', 'Sigara', 'Puan']];
   for (let i = 0; i < 20; i++) satirlar.push([`K${String(i + 1).padStart(2, '0')}`, i % 4 === 0 ? 'Evet' : 'Hayır', i + 1]);
@@ -756,13 +761,32 @@ test('denge grafiği özeti: orantılı dağıtılan bilgilerin ▲ satırları 
   await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(KUCUK_FARK_TOHUMU);
   await olustur(page);
   await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+}
+
+// Görev 24c düzeltmesi (proje sahibi, 20 Aralık 2026): liste boşken de gri satır gösterilir.
+test('denge grafiği özeti: liste boş, başlık “Bütün bilgilerde…”; altında yalnızca gri satır', async ({ page }) => {
+  await tabakaKucukFarkSonucu(page);
+  const baslik = page.getByTestId('grafik-basligi');
+  await expect(baslik).toHaveText('Bütün bilgilerde iki grup birbirine çok yakın.');
+  await expect(page.getByTestId('grafik-ozeti')).toHaveCount(0);
+  await expect(page.getByTestId('ozet-orantili')).toHaveText(GRI_SATIR);
+  // Başlık ile "Ayrıntılı grafik" bölümü arasında yalnızca gri satırı taşıyan özet var.
+  const arada = await baslik.evaluate((b) => {
+    const ogeler: string[] = [];
+    for (let e = b.nextElementSibling; e && e.getAttribute('data-testid') !== 'ayrintili-grafik'; e = e.nextElementSibling)
+      ogeler.push((e as HTMLElement).innerText.trim());
+    return ogeler;
+  });
+  expect(arada).toEqual([GRI_SATIR]);
+});
+
+test('denge grafiği özeti: orantılı dağıtılan bilgilerin ▲ satırları özete girmez; başlık “Bütün bilgilerde…” derken ▲ satırı yok, gri satır var', async ({ page }) => {
+  await tabakaKucukFarkSonucu(page);
   await expect(page.getByTestId('grafik-basligi')).toHaveText('Bütün bilgilerde iki grup birbirine çok yakın.');
   await expect(page.getByTestId('ozet-satiri')).toHaveCount(0);
   await expect(page.getByTestId('grafik-ozeti')).toHaveCount(0);
   await expect(page.getByTestId('ozet-yakin')).toHaveCount(0);
-  await expect(page.getByTestId('ozet-orantili')).toHaveText(
-    'Orantılı dağıtılan bilgilerde tam bölünemeyen kişilerden kalan küçük farklar var; ayrıntılı grafikte.',
-  );
+  await expect(page.getByTestId('ozet-orantili')).toHaveText(GRI_SATIR);
   // Ayrıntılı grafikte Sigara ▲ ile "Orantılı dağıtılan bilgiler" başlığı altında kalır.
   await page.locator('summary', { hasText: 'Ayrıntılı grafik' }).click();
   const grafik = page.getByTestId('love-grafigi');

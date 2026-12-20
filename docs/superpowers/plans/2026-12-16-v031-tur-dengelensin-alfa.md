@@ -1374,6 +1374,14 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
   - Öteki yöntemde metin aynı kalır.
   - Uyarı her zaman o anki yöntem ayarına göre kurulur; yöntem değişince güncellenir.
   - Testler: iki yöntem; yöntem değiştirildikten sonra Bilgiler adımına dönüş.
+- **Görev 33 kararları** (proje sahibi, 20 Aralık 2026):
+  1. **Kilitli satırın açıklaması kısaltılır:** "Herkeste aynı; dengelemeye katılamaz." (metin tablosu, Kararlar).
+     - Bu, `gorev33` dalında küçük bir commit olur.
+     - Üç genişlik testi yeniden koşar ve dar satırda metnin tek satırda kaldığı denetlenir.
+     - Kılavuzun 4.4 alıntısı A düzeltmelerinde güncellenir.
+  2. **Sonuç ekranı.** Sayı olmayan değer metnine "gruplara alma" eki konmaz; Görev 32'nin dökümü bu kişileri zaten
+     sayıyor.
+  3. **Ardından** `gorev33` v031'e `--no-ff` ile birleştirilir. CI yeşil okununca dal ve klasör temizlenir.
 
 ### Task 31 A aşaması kararları (proje sahibi, 20 Aralık 2026; `kilavuz-a`, B'den önce)
 

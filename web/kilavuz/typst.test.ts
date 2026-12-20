@@ -784,9 +784,9 @@ test('gercek_kilavuz_derlenir: docs/kullanim-kilavuzu.md ve örnek md çevrilip 
   derle(mdTypst(ORNEK_MD, SECENEK));
 });
 
-test('elle_secilen_genislikler: 5.2 (%90) ve 6.1 (%91) içindeki 14 px yazı en az 6 punto basılır', () => {
+test('elle_secilen_genislikler: 5.2 (%74) ve 6.1 (%91) içindeki 14 px yazı en az 6 punto basılır', () => {
   const typ = mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK);
-  for (const [dosya, no, oran] of [['gruplar-gelismis', '5.2', 90], ['sonuc-karti', '6.1', 91]] as const) {
+  for (const [dosya, no, oran] of [['gruplar-gelismis', '5.2', 74], ['sonuc-karti', '6.1', 91]] as const) {
     assert.ok(typ.includes(`${dosya}.png", "${no}", `), `Şekil ${no} ${dosya} değil`);
     assert.equal(new RegExp(`${dosya}\\.png", "[^"]+", "[^"]+", genis: (\\d+)%,`).exec(typ)?.[1], String(oran));
     // PNG'nin gerçek genişliği (IHDR), aygıt ölçeği 2 ile CSS pikseline çevrilir; karttaki iç pay iki yanda 7 pt.

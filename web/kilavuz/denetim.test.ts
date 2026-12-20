@@ -50,12 +50,27 @@ test('bulunmayan işaret döner', () => {
   );
 });
 
-test('kısaltılmış alıntı: baştaki ve sondaki … atlanan metindir; ortadaki … ve kalan metin aranır', () => {
-  const ekran = [{ ad: 'a', metin: '“Okul” sütununda 23 farklı seçenek var. Bu kadar çok…' }];
+test('kısaltılmış alıntı: baştaki ya da sondaki … atlanan metindir, kalan (en az 12 karakter) aranır', () => {
+  const ekran = [{ ad: 'a', metin: '“Okul” sütununda 23 farklı seçenek var. Bu kadar çok… seçenek' }];
   const alinti = (metin: string) => ({ tur: 'alinti' as const, metin });
+  // Geçerli kısaltmalar: başta, sonda.
   assert.deepEqual(eksikIsaretler([alinti('… farklı seçenek var'), alinti('“Okul” sütununda …')], ekran), []);
-  const yok = [alinti('… farklı seçenek yok'), alinti('Okul … var')];
-  assert.deepEqual(eksikIsaretler(yok, ekran), yok);
+  // Kalan metin ekranda yoksa düşer.
+  const yok = alinti('… farklı seçenek yok');
+  assert.deepEqual(eksikIsaretler([yok], ekran), [yok]);
+});
+
+test('kısaltılmış alıntı: ortada … düşer (ekranda aynı metin geçse de)', () => {
+  const ekran = [{ ad: 'a', metin: '“Okul” sütununda 23 farklı seçenek var. Bu kadar çok… seçenek' }];
+  const ortada = { tur: 'alinti' as const, metin: 'Bu kadar çok… seçenek' };
+  assert.deepEqual(eksikIsaretler([ortada], ekran), [ortada]);
+});
+
+test('kısaltılmış alıntı: kalan 12 karakterden kısaysa düşer', () => {
+  const ekran = [{ ad: 'a', metin: '“Okul” sütununda 23 farklı seçenek var.' }];
+  const kisa = { tur: 'alinti' as const, metin: '… seçenek var' }; // kalan 11 karakter
+  const sinirda = { tur: 'alinti' as const, metin: '… ı seçenek var' }; // kalan 13 karakter
+  assert.deepEqual(eksikIsaretler([kisa, sinirda], ekran), [kisa]);
 });
 
 test('başlık okunur', () => {

@@ -29,6 +29,9 @@ export function isaretleriCikar(md: string): Isaret[] {
   return sonuc;
 }
 
+/** Kısaltılmış alıntıda ("…" ile) kalan metnin en az uzunluğu (karakter). */
+export const KISALTMA_EN_AZ = 12;
+
 export function bosluklariBirlestir(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
 }
@@ -39,9 +42,13 @@ export function eksikIsaretler(
 ): Isaret[] {
   const ekranMetinleri = ekranlar.map((e) => bosluklariBirlestir(e.metin));
   return isaretler.filter((i) => {
-    // Kısaltılmış alıntı: baştaki ya da sondaki "…" atlanan metni gösterir; kalanı aranır
-    // (SSS: {{… farklı seçenek var}}, Görev 31 A kararları madde 3).
-    const aranan = bosluklariBirlestir(bosluklariBirlestir(i.metin).replace(/^…\s*/, '').replace(/\s*…$/, ''));
+    // Kısaltılmış alıntı (Görev 31 A kararları, madde 3 ve 7): "…" yalnızca alıntının başında ya da sonunda
+    // olabilir ve atlanan metni gösterir; kalan en az KISALTMA_EN_AZ karakter olmalı ve ekranda aranır.
+    // Ortada "…" ya da çok kısa kalan alıntı bulunmamış sayılır (denetim düşer).
+    const tam = bosluklariBirlestir(i.metin);
+    const aranan = bosluklariBirlestir(tam.replace(/^…\s*/, '').replace(/\s*…$/, ''));
+    if (aranan.includes('…')) return true;
+    if (aranan !== tam && [...aranan].length < KISALTMA_EN_AZ) return true;
     return !ekranMetinleri.some((e) => e.includes(aranan));
   });
 }

@@ -27,12 +27,14 @@ const VARYANT_NOTU = 'Örnek dosyanın bu durumu göstermek için değiştirilmi
 /** Bu piksel genişliğinden dar görseller (tek satırlık görüntüler) dar şekil olur. */
 const GENIS_ESIGI = 1400;
 /**
- * Baskı genişliği (metin genişliğinin yüzdesi) elle seçilen görseller. Gelişmiş bölümü: sayfa sonu ②'nin
- * listesiyle ③'ün arasına gelir, ikisi de bölünmez (%88–93). Sonuç kartı: 6.2'nin girişiyle aynı sayfaya
+ * Baskı genişliği (metin genişliğinin yüzdesi) elle seçilen görseller. Gelişmiş bölümü: 5. bölüm kısa son
+ * sayfayla bitmez (v0.3.0'da %90: sayfa sonu ②'nin listesiyle ③'ün arasına geliyordu). Sonuç kartı: 6.2'nin girişiyle aynı sayfaya
  * sığar ve 14 px'lik yazı 6 puntodur.
  */
 const SEKIL_ORANLARI = new Map([
-  ['gruplar-gelismis.png', 90],
+  // v0.3.1 (Görev 31 A kararları, madde 7): 5. bölüm kısa son sayfayla bitmesin diye %74; 14 px'lik yazı
+  // baskıda 6 puntonun üstünde kalır.
+  ['gruplar-gelismis.png', 74],
   ['sonuc-karti.png', 91],
 ]);
 

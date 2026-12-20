@@ -51,9 +51,12 @@ export const GORSEL_ISARETLERI: Readonly<Record<string, readonly Isaret[]>> = {
     { secici: tid('devam'), numara: 5, yer: 'sol' },
   ],
   'gruplar-gelismis': [
-    { secici: tid('hassasiyet-basligi'), numara: 1, yer: 'sol' },
-    { secici: 'role=group[name="Bilgisi eksik kişiler"]', numara: 2, yer: 'sol' },
-    { secici: 'role=textbox[name="Başlangıç sayısı"]', numara: 3, yer: 'sol' },
+    // v0.3.1: görsel %74 basılır (5. bölüm kısa son sayfa); işaret CSS pikselinde büyür ve kartın 22 px'lik sol
+    // dolgusuna sığmaz. İşaretler seçim öğelerinin sağına konur (① başlığın altındaki seçim düğmelerinde).
+    { secici: 'role=group[name="Denge hassasiyeti"]', numara: 1, yer: 'sag' },
+    { secici: 'role=group[name="Bilgisi eksik kişiler"]', numara: 2, yer: 'sag' },
+    // Alanın sağında Kopyala ve Yeni sayı var: işaret satırın sonuna, Yeni sayı'nın sağına.
+    { secici: 'role=button[name="Yeni sayı"]', numara: 3, yer: 'sag' },
   ],
   'sonuc-karti': [
     { secici: 'h1', numara: 1, yer: 'sol' },

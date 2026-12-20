@@ -231,7 +231,11 @@ async function yerlesimOlc(page: Page, kirp: Kirp, ad: string): Promise<Olcum> {
         if (b.width > 0 && b.height > 0) ekle(tur, [deger], false, { x1: b.left, y1: b.top, x2: b.right, y2: b.bottom });
         if (svgResmi) return;
       }
-      if (el.tagName === 'P' && !el.querySelector(DENETIM)) {
+      // Paragraf: içinde denetim öğesi olmayan blok metin, `<p>` ya da yalnız metin içeren blok öğe (ör.
+      // `display:block` yardım `<span>`'ı; Görev 31 A kararları, madde 7).
+      const blokMetin =
+        el.tagName === 'P' || (el.children.length === 0 && getComputedStyle(el).display === 'block');
+      if (blokMetin && !el.querySelector(DENETIM)) {
         const dugumler: Node[] = [];
         const g = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         while (g.nextNode()) dugumler.push(g.currentNode);

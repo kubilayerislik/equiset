@@ -233,11 +233,11 @@ Başlığın altında kaç kişinin gruplara ayrılabileceği yazar: {{55 kişi 
 
 > **Grupları oluşturmadan önce kontrol edin**
 >
-> - [ ] **Açık bilgiler:** yalnızca sonucu etkileyebileceğini düşündüğünüz bilgiler açık olsun. Gereğinden çok bilgi açmak dengeyi zorlaştırır (bkz. 4.1<!-- çapa: hangi-bilgiler -->).
-> - [ ] **Türler:** puan, yaş, gelir gibi miktarlar Sayı, okul kodu gibi adlar seçenek olmalı. Yanlışsa [[türü değiştir]] ile düzeltin (bkz. 4.2<!-- çapa: sayi-mi-secenek-mi -->).
-> - [ ] **Orantılı dağıtma kutuları:** [[Her seçeneği gruplara orantılı dağıt]] kutusunu yalnızca en önemli bir ya da iki bilgide işaretleyin (bkz. 4.3<!-- çapa: kutu-isaretlenmemeli -->).
-> - [ ] **Grup büyüklükleri:** her grupta en az 2 kişi olmalı; iki grubun toplamı gruplara ayrılabilecek kişi sayısını geçemez. Kişi sayısı tekse [[Eşit böl]] bir kişiyi hiçbir gruba almaz (bkz. 5. bölüm<!-- çapa: esit-bol -->).
-> - [ ] **Denge hassasiyeti:** bir bilgide daha sıkı denge istiyorsanız bunu şimdi kararlaştırın. Değer küçüldükçe gruplar birbirine daha çok benzer, ama grupları oluşturmak daha uzun sürebilir (bkz. 5.1<!-- çapa: denge-hassasiyeti --> ve 6.3<!-- çapa: sonraki-calisma-icin -->).
+> - [ ] **Açık bilgiler:** yalnızca sonucu etkileyebilecek bilgiler açık olsun; gereğinden çok bilgi dengeyi zorlaştırır (bkz. 4.1<!-- çapa: hangi-bilgiler -->).
+> - [ ] **Türler:** miktarlar Sayı, adlar seçenek olmalı; yanlışsa [[türü değiştir]] ile düzeltin (bkz. 4.2<!-- çapa: sayi-mi-secenek-mi -->).
+> - [ ] **Orantılı dağıtma kutuları:** kutuyu yalnızca en önemli bir ya da iki bilgide işaretleyin (bkz. 4.3<!-- çapa: kutu-isaretlenmemeli -->).
+> - [ ] **Grup büyüklükleri:** her grupta en az 2 kişi; toplam, gruplara ayrılabilecek kişi sayısını geçemez. Kişi sayısı tekse [[Eşit böl]] bir kişiyi hiçbir gruba almaz (bkz. 5. bölüm<!-- çapa: esit-bol -->).
+> - [ ] **Denge hassasiyeti:** daha sıkı denge istiyorsanız şimdi kararlaştırın; değer küçüldükçe gruplar daha çok benzer, ama süre uzayabilir (bkz. 5.1<!-- çapa: denge-hassasiyeti --> ve 6.3<!-- çapa: sonraki-calisma-icin -->).
 
 ### 5.1 Gelişmiş
 

@@ -35,7 +35,9 @@ export const GORSEL_ISARETLERI: Readonly<Record<string, readonly Isaret[]>> = {
   ],
   'bilgiler-liste': [
     { secici: tid('kimlik-satiri'), numara: 1, yer: 'sol' },
-    { secici: `${satirSecici('Yaş')} [role="switch"]`, numara: 2, yer: 'sol' },
+    // v0.3.1: anahtarın solunda durum yazısı ("dengelenir") var; işaret yazının soluna konur (anahtarın sağı
+    // komşu sütunun başlığına yakın düşer).
+    { secici: `${satirSecici('Yaş')} ${tid('anahtar-durumu')}`, numara: 2, yer: 'sol' },
     { secici: `${satirSecici('Yaş')} button:has-text("türü değiştir")`, numara: 3, yer: 'sag' },
     { secici: `${satirSecici('Cinsiyet')} label`, numara: 4, yer: 'sol' },
     { secici: tid('tumu-durumu'), numara: 5, yer: 'sol' },
@@ -61,8 +63,16 @@ export const GORSEL_ISARETLERI: Readonly<Record<string, readonly Isaret[]>> = {
     { secici: `${tid('durum-satiri')} >> nth=0`, numara: 5, yer: 'sol' },
     { secici: 'summary:has-text("Ayrıntılı denge raporu")', numara: 6, yer: 'sol' },
   ],
-  'sonuc-grafik': [
+  // v0.3.1 (Görev 25): kapalı durum (başlık cümlesi, özet listesi, "Ayrıntılı grafik") ve açık durum (grafik).
+  'sonuc-grafik-ozeti': [
     { secici: tid('grafik-basligi'), numara: 1, yer: 'sol' },
+    { secici: `${tid('ozet-satiri')} >> nth=0`, numara: 2, yer: 'sol' },
+    // Satırın kendisi (başındaki ● dahil).
+    { secici: `${tid('ozet-yakin')} >> xpath=..`, numara: 3, yer: 'sol' },
+    { secici: `${tid('ayrintili-grafik')} > summary`, numara: 4, yer: 'sol' },
+  ],
+  'sonuc-grafik': [
+    { secici: tid('grafik-yonergesi'), numara: 1, yer: 'sol' },
     { secici: `${tid('love-satiri')} >> nth=0`, numara: 2, yer: 'sol' },
     // Etiket tam genişlikte bir kutu (metin ortada); işaret gölgeli şeridin kendisine konur.
     { secici: tid('love-serit'), numara: 3, yer: 'sol' },
@@ -70,15 +80,18 @@ export const GORSEL_ISARETLERI: Readonly<Record<string, readonly Isaret[]>> = {
     { secici: `${tid('love-sutun-basligi')}:has-text("Fark")`, numara: 5, yer: 'sag' },
   ],
   'sonuc-apa': [
-    { secici: '#apa-tablosu [role="group"]', numara: 1, yer: 'sol' },
-    { secici: '#apa-tablosu button:has-text("Tabloyu kopyala")', numara: 2, yer: 'sag' },
-    { secici: tid('apa-tablo'), numara: 3, yer: 'sol' },
+    // v0.3.1: tablonun üstünde önce α seçimi, sonra dil seçimi.
+    { secici: '#apa-tablosu [role="group"][aria-label="Anlamlılık düzeyi (α)"]', numara: 1, yer: 'sag' },
+    { secici: '#apa-tablosu [role="group"][aria-label="Tablo dili ve ondalık ayırıcı"]', numara: 2, yer: 'sol' },
+    { secici: '#apa-tablosu button:has-text("Tabloyu kopyala")', numara: 3, yer: 'sag' },
+    { secici: tid('apa-tablo'), numara: 4, yer: 'sol' },
   ],
   'sonuc-teknik-ozet': [{ secici: `${tid('teknik-ozet')} .font-mono`, numara: 1, yer: 'sag' }],
   'sablon-bandi': [
     { secici: tid('sablon-bandi'), numara: 1, yer: 'sol' },
     { secici: `${satirSecici(TUR_BASLIGI)} ${tid('rozet')}`, numara: 2, yer: 'sag' },
-    { secici: `role=button[name="Onayla: ${TUR_BASLIGI}"]`, numara: 3, yer: 'sol' },
+    // v0.3.1: düğmenin solunda orantılı dağıtma yardım satırı, sağında durum yazısı var; işaret üste konur.
+    { secici: `role=button[name="Onayla: ${TUR_BASLIGI}"]`, numara: 3, yer: 'ust' },
   ],
   'varyant-kimlik': [
     { secici: tid('kimlik-sorusu'), numara: 1, yer: 'sol' },
@@ -93,7 +106,8 @@ export const GORSEL_ISARETLERI: Readonly<Record<string, readonly Isaret[]>> = {
   ],
   'varyant-sabit': [
     { secici: tid('sabit-aciklama'), numara: 1, yer: 'ust' },
-    { secici: `${satirSecici('Şube')} [role="switch"]`, numara: 2, yer: 'ust' },
+    // v0.3.1: anahtarın üstünde tür yazısı ("kullanılamaz") var; işaret sağa konur.
+    { secici: `${satirSecici('Şube')} [role="switch"]`, numara: 2, yer: 'sag' },
     { secici: `${satirSecici('Şube')} ${tid('sutun-uyarisi')}`, numara: 3, yer: 'sol' },
   ],
 };

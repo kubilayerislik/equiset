@@ -26,7 +26,7 @@ function gez(jetonlar: Token[], ziyaret: (j: Token) => void): void {
 
 const jetonlar = (): Token[] => new Marked({ gfm: true }).lexer(md());
 
-test('yontem_capalari_v030_basliklarinda_var: her kilavuz.md#… çapası v0.3.0 başlıklarından üretilir', () => {
+test('yontem_capalari_surum_basliklarinda_var: her kilavuz.md#… çapası KILAVUZ_SURUMU başlıklarından üretilir', () => {
   const capalar = kilavuzBasliklari(yontemKilavuzu(DEPO_KOKU, KILAVUZ_SURUMU));
   const bulunan: string[] = [];
   const capasiz: string[] = [];

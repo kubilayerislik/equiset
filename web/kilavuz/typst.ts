@@ -1,10 +1,11 @@
 // Kılavuz Markdown'unu (docs/kullanim-kilavuzu.md) Typst kaynağına çeviren saf modül. Çıktı
 // web/kilavuz/sablon/kilavuz.typ şablonunun işlevlerini çağırır; metin değişmez, yalnızca dizilir.
 // Tanınmayan yapı (gönderme, başlık düzeyi, uyarı türü, başlıksız görsel…) sessizce geçmez: hata verir.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Marked, type Token, type Tokens, type TokenizerExtension } from 'marked';
+import { calismaAgaciUyarisi, dusmeIletisi, etiketKarari, paketSurumu } from './etiket.ts';
 import { BASLIK_YORUMU, CAPA_YORUMU, baglantiHedefi, isaretUzantilari, type IsaretJetonu } from './md.ts';
 
 export type Tarih = { yil: number; ay: number; gun: number };
@@ -877,11 +878,31 @@ class Cevirici {
 // ---- Yardımcılar ----
 
 /**
- * `v<surum>` etiketindeki docs/kilavuz.md. Etiket bu kopyada yoksa (ör. CI'daki sığ ve etiketsiz
- * checkout) etiketi ve onu getiren komutu yazan bir hata verir.
+ * `v<surum>` etiketindeki docs/kilavuz.md (etiket kuralı: etiket.ts). Etiket bu kopyada yoksa ve `surum`
+ * web/package.json sürümünün `-dev`'siz hâline eşitse (yayım adayı) çalışma ağacındaki docs/kilavuz.md
+ * okunur ve `uyar` ile bir uyarı satırı yazılır. Öteki durumlarda etiketi ve onu getiren komutu yazan bir
+ * hata verir.
  */
-export function yontemKilavuzu(depoKoku: string, surum: string): string {
+export function yontemKilavuzu(
+  depoKoku: string,
+  surum: string,
+  uyar: (satir: string) => void = (s) => console.warn(`uyarı: ${s}`),
+): string {
   const etiket = `v${surum}`;
+  const etiketVar =
+    spawnSync('git', ['-C', depoKoku, 'rev-parse', '-q', '--verify', `refs/tags/${etiket}`], { stdio: 'ignore' })
+      .status === 0;
+  const karar = etiketKarari(etiketVar, surum, paketSurumu(depoKoku));
+  if (karar === 'calisma-agaci') {
+    uyar(calismaAgaciUyarisi(surum));
+    return readFileSync(path.join(depoKoku, 'docs', 'kilavuz.md'), 'utf8');
+  }
+  if (karar === 'dus') {
+    throw new Error(
+      `${dusmeIletisi(surum, paketSurumu(depoKoku))} Etiketi getirin: ` +
+        `git fetch --no-tags origin "refs/tags/${etiket}:refs/tags/${etiket}"`,
+    );
+  }
   try {
     return execFileSync('git', ['-C', depoKoku, 'show', `${etiket}:docs/kilavuz.md`], {
       encoding: 'utf8',

@@ -5,8 +5,8 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const YAYIMLANAN_SHA256 = 'afcc95d3fa6dd3478e8805066734c069e212c6c29dfbf772e79502b4bc68dc69';
-export const KILAVUZ_SURUMU = '0.3.0';
+export const YAYIMLANAN_SHA256 = '6e97179a1b76e7cc295fd7920ee3d87d4b6952406b7e2f8f37d026fa0d3eb6d6';
+export const KILAVUZ_SURUMU = '0.3.1';
 
 export const DEPO_KOKU = fileURLToPath(new URL('../../', import.meta.url));
 export const VARSAYILAN_HTML = `web/dist-kilavuz/equiset-v${KILAVUZ_SURUMU}.html`;

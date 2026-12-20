@@ -1,5 +1,5 @@
-// Kılavuz görsellerinin ve metinler.json'un üreticisi (tasarım §7.2, §7.4, §10). Yayımlanan v0.3.0
-// dosyasıyla, örnek dosya ve ondan bellekte türetilen beş varyantla akışı yürütür; ilgili bölgelerin
+// Kılavuz görsellerinin ve metinler.json'un üreticisi (tasarım §7.2, §7.4, §10). Kılavuzun anlattığı
+// sürümün dosyasıyla (KILAVUZ_SURUMU), örnek dosya ve ondan bellekte türetilen yedi varyantla akışı yürütür; ilgili bölgelerin
 // görüntüsünü numaralı işaretlerle alır, ziyaret edilen her ekran durumunun görünür metnini yazar.
 // Çalıştırma: `pnpm kilavuz:gorseller` (yalnız Chromium; bkz. playwright.kilavuz.config.ts).
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -24,9 +24,11 @@ import { sekilGenisi } from './typst.ts';
 import {
   ORNEK_YOLU,
   digerVaryanti,
+  ekVaryanti,
   kimlikVaryanti,
   ondalikVaryanti,
   sabitVaryanti,
+  turBastaVaryanti,
   turVaryanti,
   type VaryantDosyasi,
 } from './varyantlar.ts';
@@ -49,17 +51,19 @@ const PENCERELER: Record<string, number> = {
   'dosya-ekrani': 900,
   'dosya-ornek-karti': 900,
   'dosya-yuklendi': 900,
-  'bilgiler-liste': 900,
+  // v0.3.1'in iki yardım satırı ve orantılı dağıtma yardımı daha dar pencerede yeniden kırılır.
+  'bilgiler-liste': TAM_PENCERE,
   'bilgiler-esit-dagit': TAM_PENCERE,
   'gruplar-ekrani': 900,
   'gruplar-gelismis': TAM_PENCERE,
   'sonuc-karti': 900,
+  'sonuc-grafik-ozeti': 900,
   // 900'de iki yön yazısı yeniden kırılır.
   'sonuc-grafik': 940,
   'sonuc-apa': TAM_PENCERE,
   'sonuc-teknik-ozet': 900,
-  // Daha darında Onayla alt satıra iner.
-  'sablon-bandi': 1020,
+  // v0.3.1'in iki yardım satırı ve orantılı dağıtma yardımı daha dar pencerede yeniden kırılır.
+  'sablon-bandi': TAM_PENCERE,
   'varyant-kimlik': 900,
   'varyant-tur-once': TAM_PENCERE,
   'varyant-tur-sonra': TAM_PENCERE,
@@ -617,7 +621,7 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
   );
 
   const cinsiyet = satir(page, 'Cinsiyet');
-  const esit = cinsiyet.getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' });
+  const esit = cinsiyet.getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' });
   await esit.check();
   await expect(esit).toBeChecked();
   await metinKaydet(page, 'bilgiler-esit-dagit');
@@ -672,6 +676,19 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
   );
 
   await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  // v0.3.1 (Görev 25): önce başlık cümlesi ve özet listesi; grafik kapalı "Ayrıntılı grafik" bölümünde.
+  const ayrintiliGrafik = page.getByTestId('ayrintili-grafik');
+  await expect(page.getByTestId('grafik-ozeti')).toBeVisible();
+  await expect(ayrintiliGrafik).not.toHaveAttribute('open');
+  const ozetKabi = page.getByTestId('grafik-basligi').locator('..');
+  await goruntu(
+    page,
+    'sonuc-grafik-ozeti',
+    ozetKabi,
+    { ogeler: [ozetKabi], pay: DAR_PAY },
+  );
+  await ayrintiliGrafik.locator('summary').click();
+  await expect(ayrintiliGrafik).toHaveAttribute('open');
   const grafik = page.getByTestId('love-grafigi');
   await expect(grafik).toBeVisible();
   const grafikKabi = grafik.locator('..');
@@ -726,7 +743,7 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
 
   // --- Şablon + tür varyantı: yeni bilgi (Ön test) "Yeni" rozeti ve "Onayla" ile -------------------
   {
-    const s = await varyantBilgiler(context, html.url, turVaryanti(), sonucYolu);
+    const s = await varyantBilgiler(context, html.url, turBastaVaryanti(), sonucYolu);
     const bant = s.p.getByTestId('sablon-bandi');
     await expect(bant).toBeVisible();
     const onayla = satir(s.p, TUR_BASLIGI).getByRole('button', { name: `Onayla: ${TUR_BASLIGI}` });
@@ -737,10 +754,11 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
       s.p,
       'sablon-bandi',
       bant,
-      {
-        ogeler: [s.p.getByRole('heading', { level: 1 }), bant, s.p.getByTestId('bilgi-listesi').locator('..')],
-        pay: PAY,
-      },
+      // v0.3.1'de satırlar yardım metinleriyle uzadı: görsel yalnız bandı ve yeni bilginin satırını (listenin
+      // ilki; turBastaVaryanti) alır. Bant sayfa zemininde, satır kartta: sayfa bileşimi (varyant-kimlik gibi).
+      { ogeler: [bant, satir(s.p, TUR_BASLIGI)], pay: DAR_PAY, sayfa: true },
+      // Tam ölçekte bütçeyi aşarsa yalnız bu görsel 1,5 ölçekle alınır.
+      1.5,
     );
     await s.kapat();
   }
@@ -804,6 +822,15 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     await expect(s.p.getByTestId('sabit-aciklama')).toBeVisible();
     await metinKaydet(s.p, 'varyant-sabit');
     await satirGoruntusu(s.p, 'varyant-sabit', 'Şube');
+    await s.kapat();
+  }
+
+  // --- Kimlik benzeri sütun ve tek değer + boş hücre (yalnız metin, görsel yok; kılavuz 4.4) ------------
+  {
+    const s = await varyantBilgiler(context, html.url, ekVaryanti());
+    await expect(satir(s.p, 'Telefon').getByTestId('apa-nedeni')).toBeVisible();
+    await expect(satir(s.p, 'Burs').getByTestId('tek-deger-bos-iletisi')).toBeVisible();
+    await metinKaydet(s.p, 'varyant-ek');
     await s.kapat();
   }
 

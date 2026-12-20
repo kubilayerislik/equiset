@@ -138,6 +138,10 @@ Taslak: `.superpowers/brainstorm/…/denge-grafigi-v4.html` (proje sahibi görd�
 
 ### 6.3 Değer sütunları
 
+- **[v0.3.1'de değişti: proje sahibinin kararı, 20 Aralık 2026; Görev 27.]** Grafiğin yanındaki Fark sütunu artık
+  işaretsizdir (mutlak değer, ör. "0,170"). İşaretli SMD APA tablosunda ve ayrıntılı tabloda kalır. Aşağıdaki
+  "işareti çevrilmez" cümlesi kayıt için duruyor.
+
 - Grafiğin sağında sütunlar: **Fark**, **deney**, **kontrol** (proje sahibinin kararı, 14 Aralık 2026; APA tablosuyla ve aynalanmış grafiğin yönüyle aynı sıra). Sütun adları kullanıcının etiketleri, **oksuz**. Fark, SMD'nin kendisidir (deney − kontrol), işareti çevrilmez.
 - Fark: SMD, üç ondalık (proje sahibi, 14 Aralık 2026); |SMD| ≥ 0,1 ise ▲ ile ve `--warning` renginde.
 - Değer: kategorik seçenekte ve eksik göstergesinde oran ("%42,0"); sayısal bilgide ortalama ("34,12"). Ekran biçimi Türkçe (binlik nokta, ondalık virgül). **Benim kararım:** bu sayılar da çekirdekte, APA modeliyle aynı yuvarlama işlevleriyle biçimlenir: çekirdek, denge raporunun her satırı için (aynı sırayla) `GrafikDegeri { fark: String, kontrol: String, deney: String, p: String, deney_ozet: String, kontrol_ozet: String }` listesini APA modelleriyle birlikte döndürür; arayüz kendi yuvarlamasını yapmaz. Sonuç ekranının ayrıntılı tablosu da grup değerlerini ("34,12 (5,01)" ya da "%42,0"), SMD'yi ve *p*'yi bu metinlerden yazar (proje sahibi, 14 Aralık 2026); böylece iki tablo her zaman aynı metni gösterir.
@@ -148,6 +152,10 @@ Taslak: `.superpowers/brainstorm/…/denge-grafigi-v4.html` (proje sahibi görd�
 
 - Başlık cümlesi grafiğin erişilebilir açıklamasıdır (`aria-describedby`).
 - Satırlardaki değerler ekran okuyucuya metin olarak okunur (fark ve iki grubun değeri).
+  - **[v0.3.1: proje sahibinin kararı, 20 Aralık 2026; Görev 27.]** Satır metni işaretsiz farkı ve yönü sözle
+    verir, ardından iki grubun değerini okur. Örnek: "İl, İstanbul: küçük fark; fark 0,170; Kontrol grubunda daha
+    fazla (Deney %22,2, Kontrol %29,6)."
+  - Fark tanımsızsa yön söylenmez. Örnek: "Yaş: fark hesaplanamadı (Deney 44,08, Kontrol değer yok)."
 - Grafiğin altında "Aynı bilgiler aşağıdaki tabloda" bağlantısı APA tablosuna gider.
 
 ## 7. Altın dosyalar, sürüm ve testler

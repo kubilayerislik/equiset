@@ -1355,6 +1355,14 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
 3. **`COK_DUZEYLI` için SSS maddesi.** SSS'ye kısa bir madde eklenir; metni önce proje sahibine gelir. Özü: her
    seçenek ayrı bir denge koşulu sayılır; koşul arttıkça her bilgi daha gevşek dengelenir; az kişili seçenekleri
    birleştirmek bunu önler.
+   - **Onaylı metin** (proje sahibi, 20 Aralık 2026). 9. bölüm, "Bilgiler" alt başlığına aynen girer:
+     "**{{… farklı seçenek var}} uyarısı çıkıyor.** Program bir bilgiyi dengelerken her seçeneği ayrı bir denge
+     koşulu sayar; 23 seçenekli bir sütun yirmiden fazla ayrı koşul demektir. Koşul sayısı arttıkça program her
+     birini daha az sıkı tutabilir ve her bilgi, bu sütun da dahil, daha gevşek dengelenir. Az kişili seçenekleri
+     dosyanızda birleştirin (örneğin “Diğer” altında) ya da bu bilgiyi kapalı bırakın."
+5. **Sıra (proje sahibi, 20 Aralık 2026).** Görev 32 → Görev 33 → A düzeltmeleri → B aşaması.
+   - Görev 32, `gorev32` dalında ve `../equiset-g32` çalışma klasöründe yapılır.
+   - Görev 32 ile v050 Görev 9 paralel yürür; ikisinin dosya listeleri ayrıktır.
 4. **Madde 7'nin yorumu.** Uygulayıcının yorumu doğru: 6.5, Sonuç ekranındaki APA bölümü.
 
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)

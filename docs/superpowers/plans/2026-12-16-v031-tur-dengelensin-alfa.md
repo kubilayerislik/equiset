@@ -1317,6 +1317,16 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
   - satırın nereye konacağı (Sonuç kartı mı, uyarı listesi mi) ve hangi dosyalara dokunacağı;
   - çekirdeğe ya da altın dosyalara dokunması gerekip gerekmediği. Gerekiyorsa durulur.
 - Kılavuzun A aşamasına 6.2 için not düşüldü: satır onaylanınca kılavuzda anlatılır.
+- [x] Önce rapor: `docs/superpowers/specs/2026-12-20-gorev32-rapor/` (`353d8c4`).
+- **Kararlar** (proje sahibi, 20 Aralık 2026):
+  - **Yer.** Satır, Sonuç kartında "gruba alınmayan N" satırının hemen altında, onun dökümü olarak durur.
+  - **Yüzdenin paydası.** Listedeki bütün satır sayısıdır (Parametreler'deki `n_toplam`).
+  - **Rastgele dışarıda kalanlar.** Döküm cümlesi: "Öteki N kişi, grup sayıları listeden az olduğu için rastgele
+    seçimle dışarıda kaldı."
+    - "rastgele seçilmedi" ifadesi kullanılmaz, çünkü ters anlaşılabilir.
+    - Cümle yalnızca iki neden birlikte varsa gösterilir: eksik veri yüzünden dışarıda kalan kişi var ve rastgele
+      dışarıda kalan kişi var.
+  - **Veri yolu (W ya da U).** Karar bekliyor.
 
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
 

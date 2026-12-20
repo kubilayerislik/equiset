@@ -124,6 +124,9 @@ Taslak: `.superpowers/brainstorm/…/denge-grafigi-v4.html` (proje sahibi görd�
 
 - ±0,1 aralığı bütün satırları kesen tek bir gölgeli şerit (`--surface-2`); şeridin üstünde "ihmal edilebilir fark (±0,1)". Satır başına gri çubuk kalkar.
 - Sıfır çizgisi, noktalar (`--accent`), ▲ işareti (`--warning`), eksen adımları (mevcut kurallar, 0,1 / 0,2 / 0,5 / 1 / 2 / 5, en az 40 px) korunur.
+- **[v0.3.1'de kalktı: proje sahibinin kararı, 20 Aralık 2026; v031 planı Görev 25.]** Artık eksi solda, artı
+  sağda; etiketler işaretli; sol altta "{kontrol} grubunda daha fazla", sağ altta "{deney} grubunda daha fazla".
+  Aşağıdaki madde ve buna bağlı eksen etiketi maddesi, kayıt için olduğu gibi duruyor.
 - **Grafik aynalanır (proje sahibinin kararı, 14 Aralık 2026):** SMD her yerde "deney − kontrol" olarak kalır (pozitif: deney grubunda daha yüksek; işaret çevrilmez), ama pozitif fark sıfırın **soluna**, negatif fark **sağına** çizilir. Böylece grafikte ve tabloda aynı yön olur: solda deney, sağda kontrol.
 - Eksen etiketleri **işaretsiz** yazılır (0,2 · 0,1 · 0 · 0,1 · 0,2); uç etiket yedeği (−r, 0, r) de işaretsiz.
 - Eksenin altında yön yazısı, **oksuz**: sol yarının altında "{deney} grubunda daha fazla", sağ yarının altında "{kontrol} grubunda daha fazla". Ek uyumu sorunu olmasın diye "… grubunda" kalıbı.

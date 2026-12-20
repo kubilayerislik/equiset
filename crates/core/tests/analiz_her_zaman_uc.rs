@@ -11,56 +11,25 @@
 //!   mantık; orada CSV'den, burada çekilen atamalardan sayılır.
 //! - Çekilen atamaların her biri resmi `Analiz` akışının kaydıyla bire bir karşılaştırılır.
 //!
-//! TODO(Görev 10): Görev 10 yapılınca `gorev10_tasarimi` oradaki tasarım tanımına bağlanır ve bu
-//! kopya silinir.
+//! Görev 10 tasarımı, kapsama testinin tanımından gelir (`kapsama_tasarimi::tasarim`, Görev 10).
 
 mod analiz_senaryolar;
+mod kapsama_tasarimi;
 
-use analiz_senaryolar::senaryolar::{TOHUM, tekduze, yapilandirma};
+use analiz_senaryolar::senaryolar::{TOHUM, tekduze};
 use analiz_senaryolar::{G, SUTUN, gurultu, istek, ornek_kucuk, sonuc_ekle, tabakali_60};
-use equiset_core::Role::{Id, Numeric, Stratum};
 use equiset_core::analiz::{
     Analiz, BlokSonucu, CekimKaydi, KosulluCekici, Ornek, analiz_dosyasi_oku, analiz_tohumu,
     en_kucuk_p, kaydet, sonuc_degerleri, tasarim_kur,
 };
-use equiset_core::{Allocator, sonuc_yaz};
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::SeedableRng;
-use rust_xlsxwriter::Workbook;
 
 /// (ad, taban dosya, ayrılma alt/üst, τ, sd, sonuç tohumu).
 type Senaryo<'a> = (&'a str, &'a [u8], f64, f64, f64, f64, u64);
 
 /// İzin verilen en büyük |A_yeni − A_eski| / B.
 const TOLERANS: f64 = 0.01;
-
-/// Görev 10 tasarımı: n = 60, iki tabaka (A 36, B 24), hepsi atanır (30/30).
-// Görev 10 tanımına bağlanacak
-fn gorev10_tasarimi(atama_tohumu: u64) -> Vec<u8> {
-    let mut r = ChaCha20Rng::seed_from_u64(atama_tohumu ^ 0x5eed);
-    let mut wb = Workbook::new();
-    let ws = wb.add_worksheet();
-    ws.set_name("Sheet1").unwrap();
-    ws.write_string(0, 0, "Kimlik").unwrap();
-    ws.write_string(0, 1, "Ön test").unwrap();
-    ws.write_string(0, 2, "Tabaka").unwrap();
-    for i in 0..60u32 {
-        ws.write_string(i + 1, 0, format!("K{:03}", i + 1)).unwrap();
-        ws.write_number(
-            i + 1,
-            1,
-            ((50.0 + 10.0 * gurultu(&mut r)) * 10.0).round() / 10.0,
-        )
-        .unwrap();
-        ws.write_string(i + 1, 2, if i < 36 { "A" } else { "B" })
-            .unwrap();
-    }
-    let b = wb.save_to_buffer().unwrap();
-    let c = yapilandirma(&b, "Sheet1", &[Id, Numeric, Stratum], 30, 30, atama_tohumu);
-    let mut a = Allocator::new(&b, c).unwrap();
-    assert!(a.step(u32::MAX).unwrap().accepted);
-    sonuc_yaz(&a.finish().unwrap()).unwrap()
-}
 
 /// Sonuç sütunu: Y = 50 + sd·gürültü + 0,5·k + τ·W (k: tabakanın büyüklük sırası). Tabaka başına
 /// atananların tam round(oran·m_s)'i, sonuç tohumlu karıştırmayla seçilip boş bırakılır (gruptan
@@ -177,7 +146,7 @@ fn say(xlsx: &[u8]) -> (u32, u32, u32) {
 fn her_zaman_uc_eski_ve_genisletilmis_tanim_ayni() {
     let t60 = tabakali_60();
     let g10_tohum = 20_261_220u64;
-    let g10 = gorev10_tasarimi(g10_tohum);
+    let g10 = kapsama_tasarimi::tasarim(g10_tohum);
     let kucuk = ornek_kucuk();
     // (ad, taban dosya, ayrılma alt/üst, τ, sd, sonuç tohumu). Atama tohumları: tabakali-600 için
     // TOHUM, Görev 10 tasarımı için 20261220, ornek-kucuk için dosyadaki tohum.

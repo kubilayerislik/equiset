@@ -566,6 +566,44 @@ impl Analiz {
                 )));
             }
         }
+        let dusen_cekilis = bloklar.iter().map(|b| b.dusen_cekilis).sum();
+        let kayitlar: Vec<CekimKaydi> = bloklar.into_iter().flat_map(|b| b.kayitlar).collect();
+        self.sonuclandir(kayitlar, dusen_cekilis, sure_sn)
+    }
+
+    /// Yalnızca testler (plan, Görev 10 Step 2): B = `b` referans atamasıyla sonuç. Kayıtlar ürün
+    /// akışının kayıtlarıdır (bloklar 0, 1, … sırasıyla, her blok kendi akışıyla), ilk `b` tanesi
+    /// alınır; `b = 10 000`'de sonuç `blok` 0..100 + `bitir`'inkiyle aynıdır. Süre 0 yazılır.
+    /// Hesap `bitir`'le aynı işlevden (`sonuclandir`) geçer. Ön koşul `blok`'unkiyle aynıdır.
+    #[cfg(feature = "test-helpers")]
+    pub fn b_ile(self, b: u32) -> Result<AnalizSonucu, AnalizHatasi> {
+        let mut kayitlar = Vec::with_capacity(b as usize);
+        let mut dusen_cekilis = 0u32;
+        let mut i = 0u32;
+        while kayitlar.len() < b as usize {
+            let mut c = KosulluCekici::blok(&self.tasarim, self.analiz_tohumu, i);
+            let mut j = 0;
+            while j < BLOK && kayitlar.len() < b as usize {
+                if c.dene() {
+                    let (kayit, dusen) = kaydet_dusen(&self.ornek, c.deney_mi());
+                    dusen_cekilis += u32::from(dusen);
+                    kayitlar.push(kayit);
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+        self.sonuclandir(kayitlar, dusen_cekilis, 0.0)
+    }
+
+    /// Birleştirilmiş kayıtlardan sonuç (`bitir` ve test modundaki `b_ile` için ortak). B =
+    /// `kayitlar.len()`.
+    fn sonuclandir(
+        self,
+        kayitlar: Vec<CekimKaydi>,
+        dusen_cekilis: u32,
+        sure_sn: f64,
+    ) -> Result<AnalizSonucu, AnalizHatasi> {
         let on = self.on_cekim.durum();
         if on.deneme == 0 {
             return Err(ic("bitir: ön çekim yapılmadı"));
@@ -577,8 +615,6 @@ impl Analiz {
             return Err(ic(format!("bitir: süre geçersiz ({sure_sn})")));
         }
 
-        let dusen_cekilis = bloklar.iter().map(|b| b.dusen_cekilis).sum();
-        let kayitlar: Vec<CekimKaydi> = bloklar.into_iter().flat_map(|b| b.kayitlar).collect();
         let b = sayi(kayitlar.len());
         let alfa = self.istek.alfa.value();
         let t = &*self.tasarim;

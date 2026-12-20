@@ -62,6 +62,17 @@ eklenir ve tabloya kapalı bilgiler de girer. Atama v0.3.0 ile bit düzeyinde ay
 - Komutlar `set -o pipefail` ile çalışır ve çıkış kodu açıkça yazdırılır.
 - Dosyalar düzenleme aracıyla değiştirilir; `sed` ve Python ile dosya yeniden yazılmaz.
 - Uygulayıcı alt ajan başlatmaz. Yerelde Firefox koşturulmaz.
+- **Paralel çalışma kuralı** (proje sahibi, 20 Aralık 2026; karar verildi; v031 main'e birleşirken CLAUDE.md'ye
+  de eklenir). İki uygulayıcı aynı anda çalışabilir, şu koşullarla:
+  - **Ayrı worktree ve ayrı dal.** Her uygulayıcı kendi worktree'sinde ve kendi dalında çalışır. Worktree, işin
+    dayandığı daldan açılır (`worktree.baseRef = "head"` ya da `git worktree add … origin/v031`); main'den açılmaz.
+  - **Ayrık dosyalar.** İki uygulayıcı birden şunlara dokunamaz: altın dosyalar, kılavuz kaynağı, arayüz metin
+    dosyaları ya da aynı modül. Başlamadan önce iki görevin dosya listesi karşılaştırılır ve proje sahibine
+    gösterilir.
+  - **Ayrı CI ve gözden geçirme.** Her dalın kendi CI'ı ve kendi bağımsız gözden geçirmesi vardır. Kırmızı CI
+    kuralı her dal için ayrı geçerlidir.
+  - **Onay soruları tek mesajda.** Onay gerektiren sorular tek mesajda toplanır; her sorunun hangi dala ait
+    olduğu yazılır.
 - **İstenmemiş kural yok** (proje sahibi, 19 Aralık 2026): görevde istenmemiş bir kural ya da davranış
   uygulanmadan önce durulur ve proje sahibine sorulur; önce yapılıp sonra bildirilmez.
 - Uygulayıcı her commit'ten sonra `v031` dalını push eder (proje sahibi, 17 Aralık 2026): iş bilgisayardan
@@ -911,7 +922,8 @@ gelen kapalı bilgilerin *p* değerlerini değiştiriyor.
 ## Pilot sonrası (proje sahibi, 19 Aralık 2026; karar verildi)
 
 Pilot kapandı; kayıt `docs/pilot-kaydi.md`'de. Pilotlar v0.3.0 ile yapıldı, yeni hata bildirilmedi. v0.5.0
-(`v050` dalı) v0.3.1 yayımlandıktan sonra başlar.
+(`v050` dalı) v0.3.1 yayımlandıktan sonra başlar. **Değişti (proje sahibi, 20 Aralık 2026):** v050'nin (a) çekirdek
+ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonrası işleriyle paralel başlar.
 
 - [ ] **Görev 22: §10 metin tablosu (onay kapısı).** Tek bir tabloda, her madde için:
   - yeri (ekran ya da dosya);
@@ -1050,6 +1062,8 @@ main'de. Aşağıdaki CLAUDE.md maddesi bu yüzden kapandı. Kılavuz dizgisi ma
 - **Ertelenen (proje sahibi notu, 19 Aralık 2026):** başlık bağlaç kuralı bugün yalnızca küçük harfli "ve", "ile",
   "veya", "ya"yı tanır; "ya" için ardından "da" gelmesine bakılmaz. Büyük harfli bağlaçlar ileride kurala alınırsa
   küçük harfe çevirme Türkçe kurallarıyla yapılır (İ→i, I→ı).
+- [ ] **CLAUDE.md'ye paralel çalışma kuralı (proje sahibi, 20 Aralık 2026).** v031 main'e birleşirken Global
+  Constraints'teki "Paralel çalışma kuralı" eklenir.
 - [ ] **CLAUDE.md'ye CI bekleme istisnası (proje sahibi, 19 Aralık 2026).** v031 main'e birleşirken eklenir:
   yalnızca plan, spec ya da karar kaydı değiştiren commit'ler önceki commit'in CI'ı sürerken push edilebilir;
   push koşan CI'ı iptal etmemeli (iş akışlarında `cancel-in-progress` yok); önceki CI sonucu yine okunur,

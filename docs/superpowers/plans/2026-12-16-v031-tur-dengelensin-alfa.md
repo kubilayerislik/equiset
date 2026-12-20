@@ -1488,6 +1488,32 @@ kapatılır.
     - iç içe `.git` depo içi sayılır;
     - `check-ignore` yalnızca 0 döndürürse yol "yoksayılmış" sayılır.
 - **Commit'ten önce** fark, testler ve örnek komutlar proje sahibine gelir.
+- **Kararlar** (proje sahibi, 20 Aralık 2026):
+  1. **Dört sıkı seçim kalır:**
+     - `export`/`source` sonrasında değişken çözülmez;
+     - hedefte `$(…)` reddedilir;
+     - `$$` reddedilir;
+     - tek tırnak içindeki `$` değişken gibi çözülür.
+
+     `$(…)` için `/tmp` gevşetmesi yapılmaz.
+  2. **Ret iletisi doğrudan yazılmış bir örnek içerir:** "… Yolu doğrudan yazın (örneğin /tmp/equiset-log.txt) ya
+     da Edit veya Write aracını kullanın." Metin yer tutucudur.
+  3. **Koşullu onay.** İki koşul aranır:
+     - bağımsız güvenlik gözden geçirmesi kritik ya da önemli bulgu getirmez;
+     - yanlış ret ölçümünde sık kullanılan geliştirici komutlarından (cargo, pnpm, git, gh, rustup, node betikleri)
+       hiçbiri reddedilmez.
+
+     İkisi de sağlanırsa şunlar onaylıdır:
+     - `gorev30`'da commit ve push;
+     - CI `completed`/`success` okununca v031'e `--no-ff` birleştirme ve push;
+     - birleştirmeden sonra canlı kancanın üç komutla gösterilmesi:
+       - `f=docs/a.md; echo x > $f` reddedilir;
+       - `echo x > $TMPDIR/a` serbesttir;
+       - `cat docs/kullanim-kilavuzu.md` serbesttir;
+     - raporlar kayıt alanına kopyalandıktan sonra dalın (yerel ve GitHub) ve `../equiset-g30` klasörünün
+       kaldırılması.
+
+     Gözden geçirme önemli bir bulgu ya da yanlış ret getirirse commit edilmez; proje sahibine getirilir.
 
 **Yapılacaklar:**
 - [ ] Satır içi koddaki hedef yolda ters eğik çizgi (kaçış dizisi) varsa yol "hesaplanmış hedef" sayılır ve

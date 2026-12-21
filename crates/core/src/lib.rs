@@ -68,6 +68,6 @@ mod tests {
 
     #[test]
     fn surum_cargo_ile_ayni() {
-        assert_eq!(VERSION, "0.3.1-dev");
+        assert_eq!(VERSION, "0.3.1");
     }
 }

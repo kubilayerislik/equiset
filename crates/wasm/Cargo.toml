@@ -1,6 +1,6 @@
 [package]
 name = "equiset-wasm"
-version = "0.3.1-dev"
+version = "0.3.1"
 edition.workspace = true
 publish = false
 

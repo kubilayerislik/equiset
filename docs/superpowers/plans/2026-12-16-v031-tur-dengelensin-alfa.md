@@ -1504,6 +1504,25 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
 
 Görev 29 → kılavuzun B aşaması → son gözden geçirme ve yayım.
 
+**Kararlar** (proje sahibi, 21 Aralık 2026):
+1. **Baskı tarihi.** `BASKI_TARIHI` 23 Aralık 2026'dır. Tarih kayarsa yalnızca `BASKI_TARIHI` ve PDF yeniden üretilir.
+2. **Sütun düzeyinde "fark hesaplanamadı" (ertelendi).** Mevcut davranış korunur; v0.3.1'de arayüz değişikliği yok.
+   - Bugün atananlar arasında tek değerli kalan sütun "Herkeste aynı" diye gösterilir ve grafikten çıkar.
+   - Gerekirse v0.4.0'da yeniden ele alınır.
+3. **Kılavuzun B aşaması** plandaki sırayla başlar.
+   - HTML'in SHA'sı her adımda okunur; farklıysa durulur.
+   - main birleştirmesi, etiket ve Release her biri ayrı onayla yapılır.
+4. **El ile kontrol listesi.** Son gözden geçirmeden önce v0.3.1 için el ile kontrol listesi proje sahibine getirilir.
+   Kapsamı:
+   - Windows'ta Edge;
+   - Excel'de aç-kaydet;
+   - Sonuç satırı;
+   - denge grafiği;
+   - kılavuz PDF'i;
+   - önceki listelerden kalan maddeler.
+
+   Listeyi yayımdan önce proje sahibi uygular.
+
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
 
 Gerekçe: Görev 27'nin `b64f8c1` koşusu düştü. 10 seçenekli Love testi sabit bir tohumla koşmuyor; bu yüzden bir

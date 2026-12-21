@@ -1500,6 +1500,10 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
    - Görev 32 ile v050 Görev 9 paralel yürür; ikisinin dosya listeleri ayrıktır.
 4. **Madde 7'nin yorumu.** Uygulayıcının yorumu doğru: 6.5, Sonuç ekranındaki APA bölümü.
 
+### v031'in kalan sırası (proje sahibi, 21 Aralık 2026)
+
+Görev 29 → kılavuzun B aşaması → son gözden geçirme ve yayım.
+
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
 
 Gerekçe: Görev 27'nin `b64f8c1` koşusu düştü. 10 seçenekli Love testi sabit bir tohumla koşmuyor; bu yüzden bir

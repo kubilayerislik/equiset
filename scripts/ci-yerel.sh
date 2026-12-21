@@ -32,6 +32,7 @@ elif [ "${EQUISET_YAVAS:-}" = "1" ]; then
   cargo test -p equiset-core --release --test istatistik --locked -- --ignored
   cargo test -p equiset-core --release --test analiz_her_zaman_uc --locked -- --ignored --nocapture
   cargo test -p equiset-core --release --test analiz_kapsama --locked -- --ignored --nocapture
+  cargo test -p equiset-core --release --test analiz_akis --locked -- --ignored
   cargo test -p equiset-testdata-gen --release --test iptal --locked -- --ignored
 else
   echo "Yavaş testler varsayılan olarak koşmaz; EQUISET_YAVAS=1 ile koşar. Bu adım atlandı."

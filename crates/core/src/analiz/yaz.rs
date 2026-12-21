@@ -14,7 +14,7 @@
 
 use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet, XlsxError};
 
-use crate::analiz::akis::{AnalizSonucu, FarkTuru, GrupSayilari};
+use crate::analiz::akis::{AnalizSonucu, FarkTuru, GrupAdlari, GrupSayilari};
 use crate::analiz::cikarim::Aralik;
 use crate::analiz::hata::AnalizHatasi;
 use crate::analiz::metinler::tr as m;
@@ -104,9 +104,10 @@ impl Yazici<'_> {
         Ok(())
     }
 
-    fn grup_basligi(&mut self, b: &Bicimler) -> Result<(), AnalizHatasi> {
-        self.kalin(1, m::DENEY, b)?;
-        self.kalin(2, m::KONTROL, b)?;
+    /// Grup sütunlarının başlığı: kullanıcının grup adları (beş noktadaki kararlar 1).
+    fn grup_basligi(&mut self, g: &GrupAdlari, b: &Bicimler) -> Result<(), AnalizHatasi> {
+        self.kalin(1, &g.deney, b)?;
+        self.kalin(2, &g.kontrol, b)?;
         self.r += 1;
         Ok(())
     }
@@ -182,7 +183,7 @@ fn ozet(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), Analiz
     y.bos();
 
     let sy = &s.sayimlar;
-    y.grup_basligi(b)?;
+    y.grup_basligi(&s.grup_adlari, b)?;
     y.metin(0, m::ETIKET_LISTEDE)?;
     y.tam(1, sy.listede)?;
     y.r += 1;
@@ -313,7 +314,12 @@ fn ayrilma(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), Ana
     y.metin(0, m::ETIKET_GENEL_AYRILMA)?;
     y.sayi(1, Some(a.genel), Some(&b.yuzde))?;
     y.r += 1;
-    y.metin(0, m::ETIKET_AYRILMA_FARKI)?;
+    // Farkın yönü: ilk grup eksi ikinci grup, adlarla.
+    let g = &s.grup_adlari;
+    y.metin(
+        0,
+        &format!("{} ({} − {})", m::ETIKET_AYRILMA_FARKI, g.deney, g.kontrol),
+    )?;
     y.sayi(1, Some(a.fark), Some(&b.yuzde))?;
     y.r += 1;
     y.metin(0, m::ETIKET_AYRILMA_P)?;
@@ -329,7 +335,7 @@ fn ayrilma(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), Ana
     y.metin(1, WWC_KAYNAK)?;
     y.r += 1;
     y.bos();
-    y.grup_basligi(b)?;
+    y.grup_basligi(g, b)?;
     y.gruplar(m::ETIKET_ATANAN, s.sayimlar.atanan)?;
     y.gruplar(m::ETIKET_SONUCLU, s.sayimlar.sonuclu)?;
     y.ws.set_column_width(0, 40).map_err(hata)?;
@@ -364,7 +370,7 @@ fn denge(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), Anali
         ))?;
     }
     y.bos();
-    y.grup_basligi(b)?;
+    y.grup_basligi(&s.grup_adlari, b)?;
     y.gruplar(
         m::ETIKET_N_ANALIZ,
         GrupSayilari {
@@ -386,10 +392,10 @@ fn tabakalar(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), A
         m::ETIKET_M_S.to_string(),
         m::ETIKET_TASARIM_AGIRLIGI.to_string(),
         m::ETIKET_ANALIZ_AGIRLIGI.to_string(),
-        ad(m::ETIKET_ATANAN, m::DENEY),
-        ad(m::ETIKET_ATANAN, m::KONTROL),
-        ad(m::ETIKET_SONUCLU, m::DENEY),
-        ad(m::ETIKET_SONUCLU, m::KONTROL),
+        ad(m::ETIKET_ATANAN, &s.grup_adlari.deney),
+        ad(m::ETIKET_ATANAN, &s.grup_adlari.kontrol),
+        ad(m::ETIKET_SONUCLU, &s.grup_adlari.deney),
+        ad(m::ETIKET_SONUCLU, &s.grup_adlari.kontrol),
         m::ETIKET_DURUM.to_string(),
     ];
     for (c, h) in basliklar.iter().enumerate() {
@@ -520,8 +526,14 @@ fn parametreler(ws: &mut Worksheet, s: &AnalizSonucu, saniye: i64) -> Result<(),
         .and_then(|v| v.as_str().map(str::to_string))
         .ok_or_else(|| ic("parametreler: α yazılamadı"))?;
     let o = &s.on_cekim;
-    let satirlar: [(&str, &str, String); 20] = [
+    let satirlar: [(&str, &str, String); 21] = [
         ("arac_surumu", m::P_ARAC_SURUMU, s.surum.clone()),
+        // Atama dosyasındaki değer, olduğu gibi (beş noktadaki kararlar 2); yoksa "-".
+        (
+            "atama_zamani",
+            m::P_ATAMA_ZAMANI,
+            s.atama_zamani.clone().unwrap_or_default(),
+        ),
         ("analiz_zamani", m::P_ANALIZ_ZAMANI, iso_utc(saniye)),
         ("dosya_sha256", m::P_DOSYA_SHA256, s.dosya_sha256.clone()),
         ("parmak_izi", m::P_PARMAK_IZI, s.parmak_izi.clone()),

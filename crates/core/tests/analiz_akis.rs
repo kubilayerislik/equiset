@@ -6,6 +6,12 @@
 //! - `tabakali-600`: `testdata/tabakali-600.xlsx`, R doğrulamasındaki "tabakali" senaryosunun
 //!   yapılandırmasıyla (100/100) test içinde atanır ve sonuç dosyası yazılır.
 //!
+//! Test düzeni (proje sahibi, 21 Aralık 2026; Görev 10b kuralı): debug'da 10 saniyeden uzun
+//! süren testler `#[ignore]`'dır; CI'da `istatistik` işinde sürüm derlemesiyle, yerelde
+//! `EQUISET_YAVAS=1 pnpm ci:yerel` ile koşar:
+//! `cargo test -p equiset-core --release --test analiz_akis -- --ignored`. Analiz akışını baştan
+//! sona, Excel yazımı dahil koşan normal takım testi `analiz_yaz.rs`'tedir (`tabakasiz`).
+//!
 //! Sonuç sütunu Atama sayfasının en sağına test içinde eklenir. Değerler sabit tohumlu bir
 //! üreteçten gelir; etki, Deney satırlarına bilinen bir sabit eklenerek kurulur.
 
@@ -321,6 +327,7 @@ fn tutarli(s: &AnalizSonucu) {
 
 /// τ = 5 eklenmiş sayı sonucunda p(0) küçüktür ve aralık 5'i içerir; iki fikstürde.
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn etki_bulunur() {
     for (ad, xlsx) in [
         ("ornek-kucuk", ornek_kucuk()),
@@ -457,6 +464,7 @@ fn ayni_sonuc_bit() {
 /// düşer; referans atamalarında iki kişi aynı gruba düştükçe (yaklaşık yarısında) tabaka düşer ve
 /// "en az bir tabakası düşen çekiliş sayısı" sayacına girer. Tanımsız atama yoktur.
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn dusen_tabaka_sayaci() {
     let xlsx = tabakali_600();
     let mut secilen: Option<String> = None;
@@ -704,6 +712,8 @@ fn k2_k5_kucuk_ornek() {
             "surum",
             "dosya_sha256",
             "parmak_izi",
+            "grup_adlari",
+            "atama_zamani",
             "analiz_tohumu",
             "b",
             "alfa",
@@ -725,6 +735,7 @@ fn k2_k5_kucuk_ornek() {
             "kucuk_ornek_uyarisi",
         ])
     );
+    assert_eq!(anahtarlar(&v["grup_adlari"]), sirali(&["deney", "kontrol"]));
     tek_y_yok(&v, &y);
 }
 
@@ -732,6 +743,7 @@ fn k2_k5_kucuk_ornek() {
 /// tanım içindir); ortalama, oran, sayı, p, M ve benzeri yok. S2'den sonra tek kişinin ayrıldığı
 /// senaryoda denge hiç verilmez (`s2_dort_kisi_disarida`); burada tabakali-600'de 5 kişi ayrılır.
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn k3_denge_yalniz_smd_ve_sayi() {
     let dosya = tabakali_bosluklu(|sira, g| sira < 2 || (g == G::Deney && sira == 2));
     let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
@@ -905,6 +917,7 @@ fn k3a_girdisi() -> Vec<u8> {
 /// seçeneğinden 1 Deney ve 1 Kontrol kişisi ayrılır: analiz örneğinde 9/9 olur, ama ölçüt atama
 /// anındaki sayıdır (10/10) ve satır gösterilir. Ayrıca "Büyük"ten 3 kişi ayrılır (dışarıda 5).
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn k3a_dokuz_on_gizli_on_on_gorunur() {
     let mut on = (0, 0);
     let mut buyuk = 0;
@@ -1075,6 +1088,7 @@ fn gosteriliyor(s: &AnalizSonucu, degisken: &str, duzey: Option<&str>) -> bool {
 /// K3b madde 1: iki seçenekli sütunda bir seçenek 10'dan az ("a") → ikisi de gizlenir; özet
 /// satırı ikisini de sayar.
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn k3b_iki_secenekli_ikisi_de_gizli() {
     let (s, atama) = k3b_senaryosu();
     let (a, b) = (
@@ -1101,6 +1115,7 @@ fn k3b_iki_secenekli_ikisi_de_gizli() {
 
 /// K3b madde 1: üç seçenekli sütunda ikisi 10'dan az ("p", "q") → üçü de gizlenir.
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn k3b_uc_secenekli_ucu_de_gizli() {
     let (s, atama) = k3b_senaryosu();
     for (dz, az) in [("p", true), ("q", true), ("r", false)] {
@@ -1113,6 +1128,7 @@ fn k3b_uc_secenekli_ucu_de_gizli() {
 /// K3b madde 2: atamada bir grupta 10'dan az eksik olan göstergenin (Y) satırı gizlenir; iki
 /// grupta da ≥ 10 eksik olan (Z) gösterilir.
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn k3b_eksik_gostergesi_gizli() {
     let (s, atama) = k3b_senaryosu();
     let y = atama_sayisi(atama, "Eksik: Y", None);
@@ -1221,6 +1237,7 @@ fn en_cok_iki_ondalik(x: f64) -> bool {
 /// S2: analiz örneğinde Deney'de 9 kişi (Kontrol ≥ 10, dışarıda ≥ 5): denge yok, nedeni var.
 /// Eşikte (10 kişi) denge verilir.
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn s2_dokuz_kisilik_grup() {
     for (n, var) in [(9, false), (10, true)] {
         let dosya = tabakali_bosluklu(|sira, g| g == G::Deney && sira >= n);
@@ -1244,6 +1261,7 @@ fn s2_dokuz_kisilik_grup() {
 /// S2: iki grup da ≥ 10 iken analiz örneğinin dışında 4 kişi kalıyor (2 Deney, 2 Kontrol
 /// ayrıldı; tabaka düşmüyor): denge yok, nedeni var. JSON'da denge `null`dır.
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn s2_dort_kisi_disarida() {
     let dosya = tabakali_bosluklu(|sira, _| sira < 2);
     let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
@@ -1270,6 +1288,7 @@ fn s2_dort_kisi_disarida() {
 /// S2, eşikte: dışarıda tam 5 kişi (3 Deney, 2 Kontrol), iki grup ≥ 10: denge verilir, neden
 /// yok; her SMD'nin ondalık gösteriminde en çok 2 basamak var.
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn s2_bes_kisi_disarida_gosterilir() {
     let dosya = tabakali_bosluklu(|sira, g| sira < 2 || (g == G::Deney && sira == 2));
     let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
@@ -1290,6 +1309,7 @@ fn s2_bes_kisi_disarida_gosterilir() {
 /// ondalığa yuvarlanmış hâlidir: fark en çok 0,005'tir ve en az bir SMD değişmiştir (tam değer
 /// taşınmaz).
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn s2_smd_yuvarlanmis() {
     let dosya = tabakali_bosluklu(|sira, g| sira < 2 || (g == G::Deney && sira == 2));
     let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
@@ -1438,6 +1458,7 @@ fn k1_evet_hayir_kucuk_grup() {
 /// yan yana. İkisi de APA yuvarlamasıyla 2 ondalıklı, −0 yok; K3a/K3b'nin gizlediği satırlar
 /// iki sütunda da yok (satır hiç yok).
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn k3_atama_smd_yan_yana() {
     let (s, atama) = k3b_senaryosu();
     let d = s.analiz_ornegi_dengesi.as_ref().expect("denge yok");
@@ -1472,6 +1493,36 @@ fn sayimlar_listedeki_kisi() {
     let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
     assert_eq!(s.sayimlar.listede, 25);
     assert_eq!(s.sayimlar.atanan.deney + s.sayimlar.atanan.kontrol, 20);
+}
+
+/// Görev 11, beş noktadaki kararlar 1 ve 2: grup adları atama dosyasının `group_labels`'ından,
+/// atama zamanı Parametreler'deki `olusturma_zamani` hücresinden olduğu gibi (v0.3.0 dosyası).
+#[test]
+fn grup_adlari_ve_atama_zamani() {
+    let dosya = sayi_sonucu(&ornek_kucuk(), 2.0, 17);
+    let ad = analiz_dosyasi_oku(&dosya).unwrap();
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    let (d, k) = ad.parametreler.config.group_labels.clone();
+    assert_eq!(
+        (s.grup_adlari.deney.as_str(), s.grup_adlari.kontrol.as_str()),
+        (d.as_str(), k.as_str())
+    );
+    let ham = kitap_oku(&dosya)
+        .into_iter()
+        .find(|(a, _)| a == "Parametreler")
+        .unwrap()
+        .1
+        .into_iter()
+        .find(|r| r.first() == Some(&Data::String("olusturma_zamani".into())))
+        .and_then(|r| r.get(2).cloned());
+    assert_eq!(ham, Some(Data::String("2023-11-14T22:13:20Z".into())));
+    assert_eq!(s.atama_zamani.as_deref(), Some("2023-11-14T22:13:20Z"));
+    // Desteklenen en eski sürüm (v0.2.0) dosyasında da satır var.
+    let v2 = analiz_dosyasi_oku(&senaryolar::testdata(
+        "surumler/v0.2.0-ornek-kucuk-sonuc.xlsx",
+    ))
+    .unwrap();
+    assert_eq!(v2.atama_zamani.as_deref(), Some("2023-11-14T22:13:20Z"));
 }
 
 /// Analiz sonucunun bütün alt alanlarının sabit listesi. Tabaka başına bir fark (K4) ya da başka

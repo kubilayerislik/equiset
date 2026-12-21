@@ -80,6 +80,13 @@ pub struct BlokSonucu {
     pub dusen_cekilis: u32,
 }
 
+/// Kullanıcının grup adları (atama dosyasındaki sırayla).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GrupAdlari {
+    pub deney: String,
+    pub kontrol: String,
+}
+
 /// Gruplara göre kişi sayısı.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct GrupSayilari {
@@ -377,6 +384,13 @@ pub struct AnalizSonucu {
     pub surum: String,
     pub dosya_sha256: String,
     pub parmak_izi: String,
+    /// Kullanıcının grup adları, atama dosyasının `group_labels`'ından (Görev 11, beş noktadaki
+    /// kararlar 1). Farkın yönü değişmez: `deney` (ilk grup) eksi `kontrol` (ikinci grup).
+    pub grup_adlari: GrupAdlari,
+    /// Atamanın zamanı: atama dosyasının Parametreler'indeki `olusturma_zamani` değeri, olduğu
+    /// gibi (beş noktadaki kararlar 2). Dosyanın içeriğidir; analizin zamanı burada değildir
+    /// (Görev 11 kararı 4).
+    pub atama_zamani: Option<String>,
     pub analiz_tohumu: u64,
     /// Referans atama sayısı.
     pub b: u32,
@@ -419,6 +433,7 @@ pub struct AnalizSonucu {
 /// Kurulmuş analiz: tasarım, analiz örneği ve ön çekim.
 pub struct Analiz {
     istek: AnalizIstegi,
+    atama_zamani: Option<String>,
     dosya_sha256: String,
     tasarim: Arc<Tasarim>,
     ornek: Ornek,
@@ -508,6 +523,7 @@ impl Analiz {
         let on_cekim = OnCekim::paylasilan(Arc::clone(&tasarim), analiz_tohumu);
         Ok(Analiz {
             istek,
+            atama_zamani: d.atama_zamani,
             dosya_sha256: d.dosya_sha256,
             tasarim,
             ornek,
@@ -799,6 +815,11 @@ impl Analiz {
             surum: VERSION.to_string(),
             dosya_sha256: self.dosya_sha256,
             parmak_izi: t.parmak_izi.clone(),
+            grup_adlari: GrupAdlari {
+                deney: t.sonuc.config.group_labels.0.clone(),
+                kontrol: t.sonuc.config.group_labels.1.clone(),
+            },
+            atama_zamani: self.atama_zamani,
             analiz_tohumu: self.analiz_tohumu,
             b,
             alfa,

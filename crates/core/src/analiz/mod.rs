@@ -19,8 +19,8 @@ use serde::{Deserialize, Serialize};
 pub use crate::rng::analiz_tohumu;
 pub use akis::{
     AYRILMA_EPSILON, Analiz, AnalizIstegi, AnalizOrnegiDengesi, AnalizSonucu, Ayrilma, BlokSonucu,
-    DengeSatiri, DengeYokNedeni, Etki, FarkTuru, GrupOzetleri, GrupSayilari, HerZamanUc, Histogram,
-    OnCekimOzeti, Sayimlar, TabakaSatiri, TauYokNedeni,
+    DengeSatiri, DengeYokNedeni, Etki, FarkTuru, GrupAdlari, GrupOzetleri, GrupSayilari,
+    HerZamanUc, Histogram, OnCekimOzeti, Sayimlar, TabakaSatiri, TauYokNedeni,
 };
 pub use cekim::{KosulluCekici, OnCekim, OnCekimDurumu, SureAraligi, SureTahmini, sure_tahmini};
 pub use cikarim::{

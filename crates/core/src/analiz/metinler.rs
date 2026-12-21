@@ -158,10 +158,6 @@ pub mod tr {
 
     // Ortak etiketler.
 
-    /// YER TUTUCU: Deney grubunun sütun başlığı.
-    pub const DENEY: &str = "Deney";
-    /// YER TUTUCU: Kontrol grubunun sütun başlığı.
-    pub const KONTROL: &str = "Kontrol";
     /// YER TUTUCU: listedeki toplam kişi (Görev 11 kararı 3).
     pub const ETIKET_LISTEDE: &str = "Listedeki kişi";
     /// YER TUTUCU: atanan kişi sayısı (spec §5.8).
@@ -262,7 +258,9 @@ pub mod tr {
     /// YER TUTUCU (Karar 1 madde 3).
     pub const ETIKET_GENEL_AYRILMA: &str = "Genel ayrılma";
     /// YER TUTUCU (spec §5.2).
-    pub const ETIKET_AYRILMA_FARKI: &str = "Ayrılma farkı (Deney − Kontrol)";
+    /// Ardından parantez içinde grup adlarıyla yön gelir: "({ilk grup} − {ikinci grup})"
+    /// (beş noktadaki kararlar 1).
+    pub const ETIKET_AYRILMA_FARKI: &str = "Ayrılma farkı";
     /// YER TUTUCU (spec §4.1 madde 2).
     pub const ETIKET_AYRILMA_P: &str = "Ayrılma testinin p'si (iki yönlü)";
     /// YER TUTUCU (bölüm 3).
@@ -345,6 +343,8 @@ pub mod tr {
     pub const P_ARAC_SURUMU: &str = "Araç sürümü";
     /// YER TUTUCU (Görev 11 kararı 4).
     pub const P_ANALIZ_ZAMANI: &str = "Analiz zamanı (UTC)";
+    /// YER TUTUCU (beş noktadaki kararlar 2): değer atama dosyasından olduğu gibi.
+    pub const P_ATAMA_ZAMANI: &str = "Atama zamanı (atama dosyasından)";
     /// YER TUTUCU (spec §5.5).
     pub const P_DOSYA_SHA256: &str = "Analiz edilen dosyanın SHA-256'sı";
     /// YER TUTUCU (spec §5.5).

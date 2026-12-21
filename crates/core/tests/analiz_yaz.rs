@@ -16,7 +16,9 @@ use std::sync::OnceLock;
 use analiz_senaryolar::{AnalizSen, G, gurultu, istek, kitap_oku, ornek_kucuk, sonuc_ekle};
 use calamine::Data;
 use equiset_core::analiz::metinler::tr as m;
-use equiset_core::analiz::{Analiz, AnalizSonucu, Aralik, analiz_dosyasi_oku, analiz_yaz};
+use equiset_core::analiz::{
+    Analiz, AnalizSonucu, Aralik, BlokSonucu, analiz_dosyasi_oku, analiz_yaz,
+};
 use equiset_core::cell::Cell;
 use equiset_core::io::sonuc::JSON_HUCRE_SINIRI;
 use equiset_core::tohum::tohum_metni;
@@ -39,11 +41,21 @@ struct Durum {
 /// Excel testleri için referans atama sayısı (`Analiz::b_ile`, yalnızca test modu): sayfa
 /// düzenini B değiştirmez; debug takımı 10 saniyenin altında kalsın diye B = 10 000 yerine.
 const B_TEST: u32 = 200;
+/// Tam ürün akışıyla (B = 10 000) koşan senaryo.
+const TAM_AKIS: &str = "tabakasiz";
 
 fn kur(ad: &'static str, girdi: Vec<u8>, istek: equiset_core::analiz::AnalizIstegi) -> Durum {
     let mut a = Analiz::kur(&girdi, istek).unwrap_or_else(|e| panic!("{ad}: {e}"));
     while !a.on_cekim().step(1_000).bitti {}
-    let s = a.b_ile(B_TEST).unwrap_or_else(|e| panic!("{ad}: {e}"));
+    // `tabakasiz` ürün akışının tamamından geçer (100 blok + `bitir`, B = 10 000): normal takımda
+    // analizi baştan sona, Excel yazımı dahil koşan test budur (beş noktadaki kararlar 4).
+    let s = if ad == TAM_AKIS {
+        let bloklar: Vec<BlokSonucu> = (0..100).map(|i| a.blok(i)).collect();
+        a.bitir(bloklar, 0.0)
+    } else {
+        a.b_ile(B_TEST)
+    }
+    .unwrap_or_else(|e| panic!("{ad}: {e}"));
     let xlsx = analiz_yaz(&s, ZAMAN_MS).unwrap_or_else(|e| panic!("{ad}: {e}"));
     let kitap = kitap_oku(&xlsx);
     Durum {
@@ -65,7 +77,39 @@ fn tau_tanimsiz() -> Vec<u8> {
     })
 }
 
-/// Bütün senaryolar, bir kez hesaplanır: R senaryoları ve τ̂ tanımsız.
+/// Kullanıcının grup adları (beş noktadaki kararlar 1): tabakali-600, 30/30, grup adları
+/// "Müdahale" ve "Karşılaştırma"; %10 ayrılma.
+const GRUP_ADLARI: (&str, &str) = ("Müdahale", "Karşılaştırma");
+
+fn grup_adli() -> Vec<u8> {
+    use analiz_senaryolar::senaryolar;
+    use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
+    use equiset_core::{Allocator, sonuc_yaz};
+    let b = senaryolar::testdata("tabakali-600.xlsx");
+    let roller = [
+        Id,
+        Numeric,
+        Numeric,
+        Numeric,
+        Categorical,
+        Categorical,
+        Stratum,
+        Unused,
+    ];
+    let mut c = senaryolar::yapilandirma(&b, "Sheet1", &roller, 30, 30, senaryolar::TOHUM);
+    c.group_labels = (GRUP_ADLARI.0.into(), GRUP_ADLARI.1.into());
+    let mut a = Allocator::new(&b, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    let atama = sonuc_yaz(&a.finish().unwrap()).unwrap();
+    let mut r = ChaCha20Rng::seed_from_u64(9_102);
+    sonuc_ekle(&atama, |_, g, _| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        let u = senaryolar::tekduze(&mut r);
+        (g != G::Atanmadi && u >= 0.1).then_some(e)
+    })
+}
+
+/// Bütün senaryolar, bir kez hesaplanır: R senaryoları, τ̂ tanımsız ve grup adlı.
 fn durumlar() -> &'static Vec<Durum> {
     static D: OnceLock<Vec<Durum>> = OnceLock::new();
     D.get_or_init(|| {
@@ -80,10 +124,11 @@ fn durumlar() -> &'static Vec<Durum> {
         senaryolar.push(("tau_tanimsiz", tau_tanimsiz(), istek()));
         // Senaryolar birbirinden bağımsızdır; debug takımında süre kısalsın diye paralel kurulur.
         std::thread::scope(|k| {
-            let isler: Vec<_> = senaryolar
+            let mut isler: Vec<_> = senaryolar
                 .into_iter()
                 .map(|(ad, xlsx, ist)| k.spawn(move || kur(ad, xlsx, ist)))
                 .collect();
+            isler.push(k.spawn(|| kur("grup_adli", grup_adli(), istek())));
             isler.into_iter().map(|i| i.join().unwrap()).collect()
         })
     })
@@ -275,6 +320,7 @@ fn parametreler_ascii() {
         }
         for k in [
             "arac_surumu",
+            "atama_zamani",
             "analiz_zamani",
             "dosya_sha256",
             "parmak_izi",
@@ -596,6 +642,8 @@ fn ayni_bayt() {
 #[test]
 fn ozet_sayimlar() {
     let d = durum("tabakasiz");
+    // Tam ürün akışı (bloklar + `bitir`).
+    assert_eq!(d.s.b, 10_000);
     let izgara = sayfa(d, m::SAYFA_OZET);
     let sy = d.s.sayimlar;
     for (etiket, g) in [
@@ -628,4 +676,75 @@ fn ozet_sayimlar() {
             .iter()
             .any(|h| h.starts_with(m::ATANMAYAN_ONCE))
     );
+}
+
+/// Beş noktadaki kararlar 1: bütün grup başlıkları kullanıcının grup adlarından gelir (Tabakalar'daki
+/// "Atanan (…)" ve "Sonucu olan (…)" dahil); "Deney"/"Kontrol" hiçbir yerde yazmaz. Farkın yönü
+/// aynıdır: ilk grup eksi ikinci grup.
+#[test]
+fn grup_basliklari_kullanicinin_adlari() {
+    let d = durum("grup_adli");
+    let (a, b) = GRUP_ADLARI;
+    assert_eq!(
+        (
+            d.s.grup_adlari.deney.as_str(),
+            d.s.grup_adlari.kontrol.as_str()
+        ),
+        (a, b)
+    );
+    for (sayfa_adi, izgara) in &d.kitap {
+        if sayfa_adi == m::SAYFA_PARAMETRELER {
+            continue;
+        }
+        for h in metinler(izgara) {
+            assert!(
+                !h.contains("Deney") && !h.contains("Kontrol"),
+                "{sayfa_adi}: {h}"
+            );
+        }
+    }
+    let ozet = sayfa(d, m::SAYFA_OZET);
+    let baslik = ozet
+        .iter()
+        .find(|s| s.get(1).and_then(metin) == Some(a))
+        .expect("Özet'te grup başlığı yok");
+    assert_eq!(baslik.get(2).and_then(metin), Some(b));
+    let ayr = sayfa(d, m::SAYFA_AYRILMA);
+    let fark = format!("{} ({a} − {b})", m::ETIKET_AYRILMA_FARKI);
+    let r = satir(ayr, &fark).unwrap_or_else(|| panic!("{fark} yok"));
+    assert_eq!(r[1], Data::Float(d.s.ayrilma.fark));
+    let tab = &sayfa(d, m::SAYFA_TABAKALAR)[0];
+    let basliklar: Vec<&str> = tab.iter().filter_map(metin).collect();
+    for beklenen in [
+        format!("{} ({a})", m::ETIKET_ATANAN),
+        format!("{} ({b})", m::ETIKET_ATANAN),
+        format!("{} ({a})", m::ETIKET_SONUCLU),
+        format!("{} ({b})", m::ETIKET_SONUCLU),
+    ] {
+        assert!(basliklar.contains(&beklenen.as_str()), "{beklenen}");
+    }
+}
+
+/// Beş noktadaki kararlar 2: `atama_zamani` satırı `analiz_zamani`'nın hemen üstündedir; değer atama
+/// dosyasının Parametreler'indeki `olusturma_zamani` hücresinin olduğu gibi kopyasıdır.
+#[test]
+fn atama_zamani_satiri() {
+    for d in durumlar() {
+        let ham = kitap_oku(&d.girdi)
+            .into_iter()
+            .find(|(a, _)| a == "Parametreler")
+            .unwrap()
+            .1
+            .into_iter()
+            .find(|r| r.first() == Some(&Data::String("olusturma_zamani".into())))
+            .and_then(|r| r.get(2).cloned())
+            .expect("olusturma_zamani yok");
+        let izgara = sayfa(d, m::SAYFA_PARAMETRELER);
+        let i = izgara
+            .iter()
+            .position(|s| s.first().and_then(metin) == Some("analiz_zamani"))
+            .unwrap();
+        assert_eq!(metin(&izgara[i - 1][0]), Some("atama_zamani"), "{}", d.ad);
+        assert_eq!(izgara[i - 1][2], ham, "{}", d.ad);
+    }
 }

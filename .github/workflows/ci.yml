@@ -283,6 +283,10 @@ jobs:
       - name: Kapsama
         run: cargo test -p equiset-core --release --test analiz_kapsama --locked -- --ignored kapsama_ --nocapture
 
+      # Analiz akışının debug'da 10 saniyeden uzun testleri (Görev 11, beş noktadaki kararlar 4).
+      - name: Analiz akışı (yavaş testler)
+        run: cargo test -p equiset-core --release --test analiz_akis --locked -- --ignored
+
       # Sonlu değer kuralı sürüm derlemesinde de geçerli (debug_assertions kapalı).
       - name: Sonlu değer testleri (sürüm derlemesi)
         run: cargo test -p equiset-core --release --test sonlu --locked

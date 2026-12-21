@@ -24,6 +24,8 @@ const EN_ESKI_SURUM: (u64, u64, u64) = (0, 2, 0);
 const ANAHTAR_ARAC_SURUMU: &str = "arac_surumu";
 /// Parametreler'deki toplam satır (kişi) sayısı satırının anahtarı.
 const ANAHTAR_N_TOPLAM: &str = "n_toplam";
+/// Parametreler'deki atama zamanı satırının anahtarı (sonuç dosyası, `olusturma_zamani`).
+const ANAHTAR_OLUSTURMA_ZAMANI: &str = "olusturma_zamani";
 
 /// Analiz için okunmuş sonuç dosyası.
 #[derive(Debug, Clone, PartialEq)]
@@ -48,6 +50,10 @@ pub struct AnalizDosyasi {
     /// sayısı. Yalnızca yeniden üretim tutmadığında iletiyi seçer (satır silmeyin); ayrı bir
     /// denetim değildir. Satır yoksa ya da tam sayı değilse `None`.
     pub n_toplam: Option<u32>,
+    /// Parametreler'deki `olusturma_zamani` satırının değeri (C sütunu), olduğu gibi: atamanın
+    /// zamanı (Görev 11, beş noktadaki kararlar 2). v0.1.0'dan beri her sonuç dosyasında vardır;
+    /// satır yoksa `None`. Metin olmayan hücre (Excel'in çevirdiği) kendi gösterimiyle alınır.
+    pub atama_zamani: Option<String>,
 }
 
 fn parametre_hatasi(ayrinti: impl Into<String>) -> AnalizHatasi {
@@ -125,6 +131,22 @@ fn arac_surumu_oku(xlsx: &[u8]) -> Result<String, AnalizHatasi> {
     Err(parametre_hatasi(format!(
         "{ANAHTAR_ARAC_SURUMU} satırı yok"
     )))
+}
+
+/// Parametreler sayfasındaki `olusturma_zamani` satırının değeri (C sütunu), olduğu gibi; satır
+/// ya da değer yoksa `None`.
+fn atama_zamani_oku(xlsx: &[u8]) -> Result<Option<String>, AnalizHatasi> {
+    let aralik = kitap_ac(xlsx)?
+        .worksheet_range(SAYFA_PARAMETRELER)
+        .map_err(|_| parametre_hatasi(format!("\"{SAYFA_PARAMETRELER}\" sayfası yok")))?;
+    Ok(aralik
+        .rows()
+        .find(|s| matches!(s.first(), Some(Data::String(a)) if a == ANAHTAR_OLUSTURMA_ZAMANI))
+        .and_then(|s| match s.get(2) {
+            None | Some(Data::Empty) => None,
+            Some(Data::String(v)) => Some(v.clone()),
+            Some(d) => Some(d.to_string()),
+        }))
 }
 
 /// Parametreler sayfasındaki `n_toplam` satırının değeri (C sütunu, metin olarak yazılır); satır
@@ -314,6 +336,7 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
         aday_hucreleri,
         kimlikler,
         n_toplam: n_toplam_oku(xlsx)?,
+        atama_zamani: atama_zamani_oku(xlsx)?,
     })
 }
 

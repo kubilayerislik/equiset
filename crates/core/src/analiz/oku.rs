@@ -13,7 +13,7 @@ use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use sha2::{Digest, Sha256};
 
 use crate::analiz::hata::{AnalizHatasi, SatirNoNedeni};
-use crate::analiz::metinler as m;
+use crate::analiz::metinler::tr as m;
 use crate::io::sonuc::{GRUP_ATANMADI, SAYFA_ATAMA, SAYFA_PARAMETRELER};
 use crate::{Cell, CoreError, Grup, ParsedRow, ParsedSheet, SonucParametreleri};
 use crate::{parametreler_oku, parse_sheet, sutun_harfi};

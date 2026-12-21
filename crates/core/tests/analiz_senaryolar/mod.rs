@@ -60,7 +60,13 @@ pub fn ornek_kucuk() -> Vec<u8> {
 }
 
 /// `tabakali-600`, R doğrulamasındaki "tabakali" senaryosunun rolleriyle ve 30/30 ile atanır.
+/// Atama belirlenimci olduğu için test ikili dosyası başına bir kez yapılır (debug süresi).
 pub fn tabakali_60() -> Vec<u8> {
+    static D: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    D.get_or_init(tabakali_60_ata).clone()
+}
+
+fn tabakali_60_ata() -> Vec<u8> {
     let b = senaryolar::testdata("tabakali-600.xlsx");
     let roller = [
         Id,
@@ -79,7 +85,7 @@ pub fn tabakali_60() -> Vec<u8> {
 }
 
 /// Çalışma kitabının bütün sayfaları, sırasıyla; ızgara (0, 0)'dan başlar.
-fn kitap_oku(xlsx: &[u8]) -> Vec<(String, Vec<Vec<Data>>)> {
+pub fn kitap_oku(xlsx: &[u8]) -> Vec<(String, Vec<Vec<Data>>)> {
     let mut kitap: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx)).unwrap();
     let mut sayfalar = Vec::new();
     for ad in kitap.sheet_names() {

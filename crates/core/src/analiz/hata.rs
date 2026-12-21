@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use crate::analiz::metinler as m;
+use crate::analiz::metinler::tr as m;
 use crate::{CoreError, sayi_metni};
 
 /// `Satır no` değerinin neden geçersiz olduğu.

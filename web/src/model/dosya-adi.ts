@@ -5,8 +5,12 @@ const AYRILMIS = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
 /** Tasarım §6.4: girdi adından güvenli dosya adı gövdesi üretir. */
 export function adTemizle(dosyaAdi: string): string {
   const nokta = dosyaAdi.lastIndexOf(".");
-  let ad = nokta > 0 ? dosyaAdi.slice(0, nokta) : dosyaAdi;
-  ad = ad.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, "_");
+  return govdeTemizle(nokta > 0 ? dosyaAdi.slice(0, nokta) : dosyaAdi);
+}
+
+/** `adTemizle`'nin uzantı ayıklamayan kısmı: yasak karakterler, uç boşluk ve noktalar, uzunluk. */
+function govdeTemizle(govde: string): string {
+  let ad = govde.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, "_");
   ad = ad.replace(/^[\s.]+|[\s.]+$/g, "").replace(/_+/g, "_");
   if (ad.length > 100) {
     ad = ad.slice(0, 100);
@@ -39,13 +43,14 @@ const ARAC_ALFA_EKI = /-alfa-(0\.01|0\.001)$/;
  * Analiz Excel dosyasının adı (v0.5.0 spec §4.1 madde 7; proje sahibi, 19 Aralık 2026):
  * - sonuç dosyasının kökü (`.xlsx` uzantısı atılmış ad) aracın yazdığı `-alfa-X` ekiyle bitiyorsa ek
  *   atılır; denge α'sı atamayı etkilemez. Ek kökün sonunda değilse ada dokunulmaz;
- * - kökten sonra `-analiz-<sütun>` gelir; sütun adı `adTemizle`'den geçer;
+ * - kökten sonra `-analiz-<sütun>` gelir; sütun adı `adTemizle` gibi güvenli karakterlere
+ *   çevrilir, ama uzantı ayıklanmaz ("Puan 1.5" korunur; Görev 11 kararı 6);
  * - analiz α'sı 0,01 ise sona `-alfa-0.01` eklenir.
  */
 export function analizDosyaAdi(sonucDosyaAdi: string, sutun: string, alfa: "0.05" | "0.01"): string {
   const kok = sonucDosyaAdi.replace(/\.xlsx$/i, "").replace(ARAC_ALFA_EKI, "");
   const ek = alfa === "0.05" ? "" : `-alfa-${alfa}`;
-  return `${kok}-analiz-${adTemizle(sutun)}${ek}.xlsx`;
+  return `${kok}-analiz-${govdeTemizle(sutun)}${ek}.xlsx`;
 }
 
 /** Şablonun (JSON) adı α'ya bağlı değildir (spec §6.1). */

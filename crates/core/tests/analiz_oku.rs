@@ -7,10 +7,11 @@
 use calamine::{
     CellErrorType, Data, ExcelDateTime, ExcelDateTimeType, Reader, Xlsx, open_workbook_from_rs,
 };
+use equiset_core::analiz::metinler::tr as metinler;
 use equiset_core::analiz::{
     AnalizAlfa, AnalizDosyasi, AnalizHatasi, B, BLOK, BLOK_SAYISI, HISTOGRAM_SINIF, KUCUK_GRUP,
-    ON_CEKIM_DENEME, ON_CEKIM_KABUL, SatirNoNedeni, SonucTuru, analiz_dosyasi_oku, metinler,
-    onerilen_tur, sonuc_degerleri,
+    ON_CEKIM_DENEME, ON_CEKIM_KABUL, SatirNoNedeni, SonucTuru, analiz_dosyasi_oku, onerilen_tur,
+    sonuc_degerleri,
 };
 use equiset_core::{Cell, Grup};
 use rust_xlsxwriter::{Format, Formula, Workbook};

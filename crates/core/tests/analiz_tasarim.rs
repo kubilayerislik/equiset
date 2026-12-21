@@ -13,9 +13,8 @@ mod ortak;
 
 use calamine::{CellErrorType, Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
-use equiset_core::analiz::{
-    AnalizDosyasi, AnalizHatasi, Tasarim, analiz_dosyasi_oku, metinler, tasarim_kur,
-};
+use equiset_core::analiz::metinler::tr as metinler;
+use equiset_core::analiz::{AnalizDosyasi, AnalizHatasi, Tasarim, analiz_dosyasi_oku, tasarim_kur};
 use equiset_core::{
     AcceptanceProb, Alfa, AllocationConfig, Allocator, Cell, Grup, MissingMethod, sonuc_yaz,
 };

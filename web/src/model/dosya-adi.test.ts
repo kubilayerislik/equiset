@@ -133,9 +133,11 @@ test("analizDosyaAdi: ek ortada (yeniden adlandırılmış) → ada dokunulmaz",
   );
 });
 
-test("analizDosyaAdi: sütun adı adTemizle'den geçer", () => {
-  assert.equal(analizDosyaAdi("calisma.xlsx", "a/b:c*?", "0.05"), `calisma-analiz-${adTemizle("a/b:c*?")}.xlsx`);
+test("analizDosyaAdi: sütun adı güvenli karakterlere çevrilir; uzantı ayıklanmaz", () => {
+  assert.equal(analizDosyaAdi("calisma.xlsx", "a/b:c*?", "0.05"), "calisma-analiz-a_b_c_.xlsx");
   assert.equal(analizDosyaAdi("calisma.xlsx", "Kaygı puanı", "0.05"), "calisma-analiz-Kaygı puanı.xlsx");
+  // Görev 11 kararı 6: sütun adındaki nokta uzantı sayılmaz.
+  assert.equal(analizDosyaAdi("calisma.xlsx", "Puan 1.5", "0.05"), "calisma-analiz-Puan 1.5.xlsx");
 });
 
 test("sablonDosyaAdi", () => {

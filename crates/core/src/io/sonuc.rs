@@ -219,8 +219,9 @@ pub fn json_parcala(s: &str, sinir: usize) -> Vec<String> {
     parcalar
 }
 
-/// Unix zamanını (saniye) UTC ISO 8601 metnine çevirir; tamsayı aritmetiği.
-fn iso_utc(saniye: i64) -> String {
+/// Unix zamanını (saniye) UTC ISO 8601 metnine çevirir; tamsayı aritmetiği. Analiz Excel'i de
+/// kullanır (`analiz::yaz`).
+pub(crate) fn iso_utc(saniye: i64) -> String {
     let gun = saniye.div_euclid(86_400);
     let sn = saniye.rem_euclid(86_400);
     // Howard Hinnant, civil_from_days.

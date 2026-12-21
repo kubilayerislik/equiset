@@ -750,7 +750,10 @@ fn k3_denge_yalniz_smd_ve_sayi() {
     let satirlar = d["satirlar"].as_array().unwrap();
     assert!(!satirlar.is_empty());
     for r in satirlar {
-        assert_eq!(anahtarlar(r), sirali(&["degisken", "duzey", "tur", "smd"]));
+        assert_eq!(
+            anahtarlar(r),
+            sirali(&["degisken", "duzey", "tur", "smd_atama", "smd"])
+        );
     }
     for ad in [
         "ortalama", "ss", "oran", "sayi", "p", "test", "m", "a", "cekim", "genel",
@@ -1431,6 +1434,46 @@ fn k1_evet_hayir_kucuk_grup() {
     }
 }
 
+/// Görev 11 kararı 1 (b): analiz örneğinde dengede atamadaki SMD, analiz örneğinin SMD'siyle
+/// yan yana. İkisi de APA yuvarlamasıyla 2 ondalıklı, −0 yok; K3a/K3b'nin gizlediği satırlar
+/// iki sütunda da yok (satır hiç yok).
+#[test]
+fn k3_atama_smd_yan_yana() {
+    let (s, atama) = k3b_senaryosu();
+    let d = s.analiz_ornegi_dengesi.as_ref().expect("denge yok");
+    let v = json(s);
+    let mut atama_smdleri = Vec::new();
+    anahtar_degerleri(&v, "smd_atama", &mut atama_smdleri);
+    assert!(!atama_smdleri.is_empty(), "smd_atama yok");
+    let iki = |x: f64| -> f64 { equiset_core::apa::yuvarla_metin(x, 2).parse().unwrap() };
+    for r in &d.satirlar {
+        let a = atama
+            .satirlar
+            .iter()
+            .find(|a| (&a.degisken, &a.duzey, a.tur) == (&r.degisken, &r.duzey, r.tur))
+            .unwrap_or_else(|| panic!("{} atamada yok", r.degisken));
+        assert_eq!(r.smd_atama, a.smd.map(iki), "{} {:?}", r.degisken, r.duzey);
+        for x in [r.smd, r.smd_atama].into_iter().flatten() {
+            assert!(x != 0.0 || x.is_sign_positive(), "−0: {}", r.degisken);
+            assert_eq!(x, iki(x), "2 ondalık değil: {x}");
+        }
+    }
+    assert_eq!(
+        d.satirlar.len() as u32 + d.az_kisili_secenek,
+        atama.satirlar.len() as u32
+    );
+}
+
+/// Görev 11 kararı 3: listedeki toplam kişi sayısı (bütün satırlar; Görev 32'deki yüzdenin
+/// paydası, Parametreler'deki `n_toplam`). ornek-kucuk: 25 satır (20 atanan, 5 atanmadı).
+#[test]
+fn sayimlar_listedeki_kisi() {
+    let dosya = sayi_sonucu(&ornek_kucuk(), 2.0, 17);
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    assert_eq!(s.sayimlar.listede, 25);
+    assert_eq!(s.sayimlar.atanan.deney + s.sayimlar.atanan.kontrol, 20);
+}
+
 /// Analiz sonucunun bütün alt alanlarının sabit listesi. Tabaka başına bir fark (K4) ya da başka
 /// bir alan eklenirse test düşer; ekleme koruma kurallarına göre yeniden değerlendirilmelidir.
 /// Senaryo her alt nesneyi doldurur: tabakali-600, 5 kişi ayrılır (analiz örneğinde denge var),
@@ -1438,13 +1481,17 @@ fn k1_evet_hayir_kucuk_grup() {
 #[test]
 fn alt_alanlar_sabit() {
     let dosya = tabakali_bosluklu(|sira, g| sira < 2 || (g == G::Deney && sira == 2));
-    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    // Alanlar B'ye bağlı değil; debug süresi 10 saniyenin altında kalsın diye B = 200
+    // (`Analiz::b_ile`, yalnızca test modu).
+    let mut a = Analiz::kur(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes)).unwrap();
+    while !a.on_cekim().step(1_000).bitti {}
+    let s = a.b_ile(200).unwrap();
     let v = json(&s);
     let grup_sayilari = sirali(&["deney", "kontrol"]);
     assert_eq!(anahtarlar(&v["istek"]), sirali(&["sutun", "tur", "alfa"]));
     assert_eq!(
         anahtarlar(&v["sayimlar"]),
-        sirali(&["atanan", "sonuclu", "analize_giren"])
+        sirali(&["listede", "atanan", "sonuclu", "analize_giren"])
     );
     for a in ["atanan", "sonuclu", "analize_giren"] {
         assert_eq!(anahtarlar(&v["sayimlar"][a]), grup_sayilari, "{a}");
@@ -1508,7 +1555,7 @@ fn alt_alanlar_sabit() {
     for r in satirlar {
         assert_eq!(
             anahtarlar(r),
-            sirali(&["degisken", "duzey", "tur", "smd"]),
+            sirali(&["degisken", "duzey", "tur", "smd_atama", "smd"]),
             "{r}"
         );
     }

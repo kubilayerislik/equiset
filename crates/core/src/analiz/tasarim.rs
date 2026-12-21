@@ -16,7 +16,7 @@
 use sha2::{Digest, Sha256};
 
 use crate::analiz::hata::AnalizHatasi;
-use crate::analiz::metinler as m;
+use crate::analiz::metinler::tr as m;
 use crate::analiz::oku::AnalizDosyasi;
 use crate::config::AllocationConfig;
 use crate::error::CoreError;

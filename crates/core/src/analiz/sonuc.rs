@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::Cell;
 use crate::analiz::hata::AnalizHatasi;
-use crate::analiz::metinler as m;
+use crate::analiz::metinler::tr as m;
 use crate::analiz::oku::{AnalizDosyasi, hucre_metni};
 use crate::kriter::Grup;
 

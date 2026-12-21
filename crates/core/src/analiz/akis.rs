@@ -90,6 +90,10 @@ pub struct GrupSayilari {
 /// Özet akışı (spec §5.8): atanan → sonucu olan → analize giren, gruplara göre.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Sayimlar {
+    /// Listedeki toplam kişi sayısı: Atama sayfasının bütün kişi satırları (atanmayanlar ve eksik
+    /// veriden dışarıda kalanlar dahil). Sonuç dosyasının Parametreler'indeki `n_toplam` ve Görev
+    /// 32'deki yüzdenin paydasıyla aynı tanım (Görev 11 kararı 3).
+    pub listede: u32,
     pub atanan: GrupSayilari,
     pub sonuclu: GrupSayilari,
     /// Sonucu olan ve gözlenen atamada düşmeyen bir tabakada olanlar.
@@ -111,7 +115,7 @@ pub enum TauYokNedeni {
 }
 
 /// Analiz örneğinde dengenin verilmeme nedeni (koruma kuralı S2). Excel ve ekran onun yerine
-/// [`crate::analiz::metinler::ANALIZ_ORNEGI_DENGESI_YOK`] cümlesini yazar.
+/// [`crate::analiz::metinler::tr::ANALIZ_ORNEGI_DENGESI_YOK`] cümlesini yazar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum DengeYokNedeni {
     /// Analiz örneğinde gruplardan birinde [`KUCUK_ORNEK`]'ten (10) az kişi var ya da analiz
@@ -155,7 +159,7 @@ pub struct Etki {
     /// hesaplanamaz).
     pub gruplar: Option<GrupOzetleri>,
     /// Randomizasyon dağılımı. K2: analiz örneğinde gruplardan birinde 10'dan az kişi varsa
-    /// `None` (sınırlar ve sıklıklar dahil); yerine [`crate::analiz::metinler::HISTOGRAM_YOK`]
+    /// `None` (sınırlar ve sıklıklar dahil); yerine [`crate::analiz::metinler::tr::HISTOGRAM_YOK`]
     /// yazılır.
     pub histogram: Option<Histogram>,
 }
@@ -189,7 +193,7 @@ pub struct AnalizOrnegiDengesi {
     pub satirlar: Vec<DengeSatiri>,
     /// K3a/K3b: verilmeyen satır sayısı (az kişili seçenekler, tamamlayıcı gizlenen seçenekler ve
     /// az eksikli göstergeler). Excel ve ekran "Az kişili seçenekleri korumak için N satır
-    /// gösterilmiyor." yazar ([`crate::analiz::metinler::AZ_KISILI_SECENEK_ONCE`]).
+    /// gösterilmiyor." yazar ([`crate::analiz::metinler::tr::AZ_KISILI_SECENEK_ONCE`]).
     pub az_kisili_secenek: u32,
 }
 
@@ -200,6 +204,10 @@ pub struct DengeSatiri {
     pub degisken: String,
     pub duzey: Option<String>,
     pub tur: SatirTuru,
+    /// Atamadaki SMD (atamanın kendi denge raporundan; Görev 11 kararı 1 (b)). `smd` ile aynı
+    /// yuvarlama (2 ondalık, −0 yok); satır gizliyse iki SMD de yoktur.
+    pub smd_atama: Option<f64>,
+    /// Analiz örneğindeki SMD.
     pub smd: Option<f64>,
 }
 
@@ -290,7 +298,7 @@ impl AnalizOrnegiDengesi {
         }
         let mut satirlar = Vec::with_capacity(r.satirlar.len());
         let mut az_kisili_secenek = 0u32;
-        for (s, &g) in r.satirlar.iter().zip(&gizli) {
+        for ((s, a), &g) in r.satirlar.iter().zip(&atama.satirlar).zip(&gizli) {
             if g {
                 az_kisili_secenek += 1;
                 continue;
@@ -299,6 +307,7 @@ impl AnalizOrnegiDengesi {
                 degisken: s.degisken.clone(),
                 duzey: s.duzey.clone(),
                 tur: s.tur,
+                smd_atama: a.smd.map(smd_yuvarla),
                 smd: s.smd.map(smd_yuvarla),
             });
         }
@@ -393,7 +402,7 @@ pub struct AnalizSonucu {
     /// ve neden `analiz_ornegi_dengesi_yok`'tadır.
     pub analiz_ornegi_dengesi: Option<AnalizOrnegiDengesi>,
     /// S2 yüzünden denge verilmediyse neden; Excel ve ekran onun yerine
-    /// [`crate::analiz::metinler::ANALIZ_ORNEGI_DENGESI_YOK`] yazar. Ayrılma yokken ya da τ̂
+    /// [`crate::analiz::metinler::tr::ANALIZ_ORNEGI_DENGESI_YOK`] yazar. Ayrılma yokken ya da τ̂
     /// tanımsızken denge zaten yoktur; o zaman bu da `None`'dır.
     pub analiz_ornegi_dengesi_yok: Option<DengeYokNedeni>,
     /// Plan sırasıyla.
@@ -403,7 +412,7 @@ pub struct AnalizSonucu {
     /// `Atanmadı` satırlarındaki dolu sonuç hücresi sayısı (spec §4.1 madde 9).
     pub atanmayan_degerli: u32,
     /// K5: analiz örneğinde gruplardan birinde 10'dan az kişi var (τ̂ tanımsızken analiz örneği boş
-    /// olduğu için de açıktır). Metin: [`crate::analiz::metinler::KUCUK_ORNEK_UYARISI`].
+    /// olduğu için de açıktır). Metin: [`crate::analiz::metinler::tr::KUCUK_ORNEK_UYARISI`].
     pub kucuk_ornek_uyarisi: bool,
 }
 
@@ -666,6 +675,7 @@ impl Analiz {
                 .filter(|&p| maske[p as usize]),
         );
         let sayimlar = Sayimlar {
+            listede: sayi(t.sonuc.sayfa.rows.len()),
             atanan,
             sonuclu,
             analize_giren,

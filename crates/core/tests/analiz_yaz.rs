@@ -1,0 +1,631 @@
+//! Analiz modu, Görev 11: analiz Excel'i (`analiz_yaz`).
+//!
+//! Senaryolar R doğrulamasınınkilerdir (`analiz_senaryolar`); ek olarak τ̂'nın tanımsız olduğu bir
+//! senaryo (ornek-kucuk, Kontrol'ün bütün sonuçları boş) ve tabaka farklarının deneme dosyasından
+//! alındığı bir düşen tabaka senaryosu vardır. Tümü sentetiktir. Zaman dışarıdan, sabit verilir
+//! (Görev 11 kararı 4).
+//!
+//! Altın analiz dosyaları (`altin_analiz`, `siralanmis_altin`) kesin metinlerden sonra gelir
+//! (Görev 11 kararı 2).
+
+mod analiz_senaryolar;
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use analiz_senaryolar::{AnalizSen, G, gurultu, istek, kitap_oku, ornek_kucuk, sonuc_ekle};
+use calamine::Data;
+use equiset_core::analiz::metinler::tr as m;
+use equiset_core::analiz::{Analiz, AnalizSonucu, Aralik, analiz_dosyasi_oku, analiz_yaz};
+use equiset_core::cell::Cell;
+use equiset_core::io::sonuc::JSON_HUCRE_SINIRI;
+use equiset_core::tohum::tohum_metni;
+use rand_chacha::ChaCha20Rng;
+use rand_chacha::rand_core::SeedableRng;
+
+/// Testlerin sabit analiz zamanı: 2026-12-21 12:00:00 UTC.
+const ZAMAN_MS: i64 = 1_797_854_400_000;
+
+type Kitap = Vec<(String, Vec<Vec<Data>>)>;
+
+struct Durum {
+    ad: &'static str,
+    girdi: Vec<u8>,
+    s: AnalizSonucu,
+    xlsx: Vec<u8>,
+    kitap: Kitap,
+}
+
+/// Excel testleri için referans atama sayısı (`Analiz::b_ile`, yalnızca test modu): sayfa
+/// düzenini B değiştirmez; debug takımı 10 saniyenin altında kalsın diye B = 10 000 yerine.
+const B_TEST: u32 = 200;
+
+fn kur(ad: &'static str, girdi: Vec<u8>, istek: equiset_core::analiz::AnalizIstegi) -> Durum {
+    let mut a = Analiz::kur(&girdi, istek).unwrap_or_else(|e| panic!("{ad}: {e}"));
+    while !a.on_cekim().step(1_000).bitti {}
+    let s = a.b_ile(B_TEST).unwrap_or_else(|e| panic!("{ad}: {e}"));
+    let xlsx = analiz_yaz(&s, ZAMAN_MS).unwrap_or_else(|e| panic!("{ad}: {e}"));
+    let kitap = kitap_oku(&xlsx);
+    Durum {
+        ad,
+        girdi,
+        s,
+        xlsx,
+        kitap,
+    }
+}
+
+/// ornek-kucuk; Kontrol'ün bütün sonuçları boş: gözlenen atamada τ̂ tanımsız (bütün tabakalar
+/// düştü).
+fn tau_tanimsiz() -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(9_101);
+    sonuc_ekle(&ornek_kucuk(), |_, g, _| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        (g == G::Deney).then_some(e)
+    })
+}
+
+/// Bütün senaryolar, bir kez hesaplanır: R senaryoları ve τ̂ tanımsız.
+fn durumlar() -> &'static Vec<Durum> {
+    static D: OnceLock<Vec<Durum>> = OnceLock::new();
+    D.get_or_init(|| {
+        let mut senaryolar: Vec<(&'static str, Vec<u8>, _)> = analiz_senaryolar::tumu()
+            .into_iter()
+            .map(
+                |AnalizSen {
+                     ad, xlsx, istek, ..
+                 }| (ad, xlsx, istek),
+            )
+            .collect();
+        senaryolar.push(("tau_tanimsiz", tau_tanimsiz(), istek()));
+        // Senaryolar birbirinden bağımsızdır; debug takımında süre kısalsın diye paralel kurulur.
+        std::thread::scope(|k| {
+            let isler: Vec<_> = senaryolar
+                .into_iter()
+                .map(|(ad, xlsx, ist)| k.spawn(move || kur(ad, xlsx, ist)))
+                .collect();
+            isler.into_iter().map(|i| i.join().unwrap()).collect()
+        })
+    })
+}
+
+fn durum(ad: &str) -> &'static Durum {
+    durumlar()
+        .iter()
+        .find(|d| d.ad == ad)
+        .unwrap_or_else(|| panic!("{ad} yok"))
+}
+
+fn sayfa<'a>(d: &'a Durum, ad: &str) -> &'a Vec<Vec<Data>> {
+    &d.kitap
+        .iter()
+        .find(|(a, _)| a == ad)
+        .unwrap_or_else(|| panic!("{}: {ad} sayfası yok", d.ad))
+        .1
+}
+
+fn metin(h: &Data) -> Option<&str> {
+    match h {
+        Data::String(s) => Some(s),
+        _ => None,
+    }
+}
+
+fn hucre(izgara: &[Vec<Data>], r: usize, c: usize) -> &Data {
+    izgara.get(r).and_then(|s| s.get(c)).unwrap_or(&Data::Empty)
+}
+
+/// A sütunu `etiket` olan ilk satır.
+fn satir<'a>(izgara: &'a [Vec<Data>], etiket: &str) -> Option<&'a Vec<Data>> {
+    izgara
+        .iter()
+        .find(|s| s.first().and_then(metin) == Some(etiket))
+}
+
+fn sayilar(izgara: &[Vec<Data>]) -> Vec<f64> {
+    izgara
+        .iter()
+        .flatten()
+        .filter_map(|h| match h {
+            Data::Float(x) => Some(*x),
+            Data::Int(x) => Some(*x as f64),
+            _ => None,
+        })
+        .collect()
+}
+
+fn metinler(izgara: &[Vec<Data>]) -> Vec<&str> {
+    izgara.iter().flatten().filter_map(metin).collect()
+}
+
+/// Parametreler: anahtar → değer (C sütunu).
+fn parametreler(d: &Durum) -> BTreeMap<String, String> {
+    sayfa(d, m::SAYFA_PARAMETRELER)[1..]
+        .iter()
+        .filter_map(|s| {
+            let k = s.first().and_then(metin)?;
+            let v = s.get(2).and_then(metin)?;
+            Some((k.to_string(), v.to_string()))
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------------------------------------
+
+/// Sayfa adları ve sırası spec §4.2'deki gibidir; "Analiz örneğinde denge" yalnızca ayrılma varken
+/// (τ̂ tanımlıyken) bulunur: denge ya da S2'nin neden cümlesi.
+#[test]
+fn sayfa_yapisi() {
+    for d in durumlar() {
+        let adlar: Vec<&str> = d.kitap.iter().map(|(a, _)| a.as_str()).collect();
+        let denge = d.s.analiz_ornegi_dengesi.is_some() || d.s.analiz_ornegi_dengesi_yok.is_some();
+        let mut beklenen = vec![m::SAYFA_OZET, m::SAYFA_AYRILMA];
+        if denge {
+            beklenen.push(m::SAYFA_DENGE);
+        }
+        beklenen.extend([m::SAYFA_TABAKALAR, m::SAYFA_DAGILIM, m::SAYFA_PARAMETRELER]);
+        assert_eq!(adlar, beklenen, "{}", d.ad);
+    }
+    // Ayrılmasız senaryoda denge sayfası yok; ayrılmalıda var.
+    assert!(durum("tabakasiz").s.analiz_ornegi_dengesi.is_none());
+    // Denge sayfası: bos_tabaka'da SMD'ler, tabakali'de S2'nin neden cümlesi.
+    assert!(durum("bos_tabaka").s.analiz_ornegi_dengesi.is_some());
+    assert!(durum("tabakali").s.analiz_ornegi_dengesi_yok.is_some());
+}
+
+/// Dosyanın hiçbir hücresinde kimlik değerlerinden biri geçmez. Tabakalar sayfasındaki sayılar
+/// yalnızca kişi sayıları ve ağırlıklardır (koruma ilkesi, K4).
+#[test]
+fn kisi_satiri_yok() {
+    for d in durumlar() {
+        let ad = analiz_dosyasi_oku(&d.girdi).unwrap();
+        let k = ad
+            .parametreler
+            .config
+            .kimlik_sutunu
+            .unwrap_or_else(|| panic!("{}: kimlik sütunu yok", d.ad)) as usize;
+        let kimlikler: Vec<String> = ad
+            .sayfa
+            .rows
+            .iter()
+            .filter_map(|r| match r.cells.get(k) {
+                Some(Cell::String(s)) => Some(s.clone()),
+                Some(Cell::Int(i)) => Some(i.to_string()),
+                Some(Cell::Float(x)) => Some(x.to_string()),
+                _ => None,
+            })
+            .collect();
+        assert!(!kimlikler.is_empty(), "{}", d.ad);
+        for (sayfa_adi, izgara) in &d.kitap {
+            for h in metinler(izgara) {
+                for kim in &kimlikler {
+                    assert!(
+                        !h.contains(kim.as_str()),
+                        "{}: {sayfa_adi}'de kimlik {kim}: {h}",
+                        d.ad
+                    );
+                }
+            }
+        }
+        // Tabakalar: sayılar = kişi sayıları ve iki ağırlık.
+        let mut izinli: Vec<f64> = Vec::new();
+        let kalan: u64 =
+            d.s.tabakalar
+                .iter()
+                .filter(|t| !t.dustu)
+                .map(|t| u64::from(t.m_s))
+                .sum();
+        for t in &d.s.tabakalar {
+            izinli.extend([
+                f64::from(t.m_s),
+                t.w_s,
+                f64::from(t.atanan.deney),
+                f64::from(t.atanan.kontrol),
+                f64::from(t.sonuclu.deney),
+                f64::from(t.sonuclu.kontrol),
+            ]);
+            if !t.dustu {
+                izinli.push(f64::from(t.m_s) / kalan as f64);
+            }
+        }
+        let atanan: u32 =
+            d.s.tabakalar
+                .iter()
+                .map(|t| t.atanan.deney + t.atanan.kontrol)
+                .sum();
+        let dusen: u32 =
+            d.s.tabakalar
+                .iter()
+                .filter(|t| t.dustu)
+                .map(|t| t.atanan.deney + t.atanan.kontrol)
+                .sum();
+        izinli.push(f64::from(dusen) / f64::from(atanan));
+        for x in sayilar(sayfa(d, m::SAYFA_TABAKALAR)) {
+            assert!(izinli.contains(&x), "{}: Tabakalar'da {x}", d.ad);
+        }
+    }
+}
+
+/// Parametreler: anahtarlar sabit ve ASCII; spec §4.2'nin alanları var; JSON parçaları ≤ 30 000
+/// UTF-16 birimi ve birleşimi geçerli JSON'dur; JSON'un bütün anahtarları ASCII'dir. Analiz tohumu
+/// hücrede ve JSON'da metindir.
+#[test]
+fn parametreler_ascii() {
+    fn anahtarlar_ascii(v: &serde_json::Value) {
+        match v {
+            serde_json::Value::Object(o) => {
+                for (k, x) in o {
+                    assert!(k.is_ascii(), "{k}");
+                    anahtarlar_ascii(x);
+                }
+            }
+            serde_json::Value::Array(a) => a.iter().for_each(anahtarlar_ascii),
+            _ => {}
+        }
+    }
+    for d in durumlar() {
+        let izgara = sayfa(d, m::SAYFA_PARAMETRELER);
+        assert_eq!(
+            izgara[0].iter().filter_map(metin).collect::<Vec<_>>(),
+            [m::ETIKET_ANAHTAR, m::ETIKET_ACIKLAMA, m::ETIKET_DEGER]
+        );
+        let p = parametreler(d);
+        for k in p.keys() {
+            assert!(k.is_ascii() && !k.contains(' '), "{k}");
+        }
+        for k in [
+            "arac_surumu",
+            "analiz_zamani",
+            "dosya_sha256",
+            "parmak_izi",
+            "analiz_tohumu",
+            "b",
+            "alfa",
+            "sonuc_sutunu",
+            "sonuc_turu",
+            "on_cekim_kabul_orani",
+            "on_cekim_farkli_atama",
+            "farkli_atama",
+            "en_kucuk_p",
+            "tanimsiz_atama",
+            "dusen_cekilis",
+            "sure_sn",
+            "denetim_kapsami",
+        ] {
+            assert!(p.contains_key(k), "{}: {k} yok", d.ad);
+        }
+        assert_eq!(p["analiz_tohumu"], tohum_metni(d.s.analiz_tohumu));
+        assert_eq!(p["dosya_sha256"], d.s.dosya_sha256);
+        assert_eq!(p["b"], d.s.b.to_string());
+        assert_eq!(p["analiz_zamani"], "2026-12-21T12:00:00Z");
+        let mut parcalar: Vec<(usize, &str)> = p
+            .iter()
+            .filter_map(|(k, v)| {
+                k.strip_prefix("analiz_json_")
+                    .map(|i| (i.parse::<usize>().unwrap(), v.as_str()))
+            })
+            .collect();
+        parcalar.sort();
+        assert!(!parcalar.is_empty());
+        assert!(parcalar.iter().enumerate().all(|(i, (j, _))| i + 1 == *j));
+        for (_, v) in &parcalar {
+            assert!(v.encode_utf16().count() <= JSON_HUCRE_SINIRI);
+        }
+        let tam: String = parcalar.iter().map(|(_, v)| *v).collect();
+        let j: serde_json::Value = serde_json::from_str(&tam).unwrap();
+        anahtarlar_ascii(&j);
+        assert_eq!(
+            j["analiz_tohumu"],
+            serde_json::Value::String(tohum_metni(d.s.analiz_tohumu))
+        );
+        // Tohum dışında JSON, sonucun JSON'udur.
+        let mut s = serde_json::to_value(&d.s).unwrap();
+        s["analiz_tohumu"] = j["analiz_tohumu"].clone();
+        assert_eq!(j, s, "{}", d.ad);
+    }
+}
+
+/// Parametreler'de denetim kapsamı satırı; metni `DENETIM_KAPSAMI`'dir.
+#[test]
+fn denetim_kapsami() {
+    let d = durum("tabakali");
+    assert_eq!(parametreler(d)["denetim_kapsami"], m::DENETIM_KAPSAMI);
+}
+
+/// K5 ve S4: küçük örnek uyarısı Özet'in ilk hücresidir; τ̂ tanımsızken de. Büyük örnekte yoktur.
+#[test]
+fn k5_uyari_ozet_basinda() {
+    for ad in ["kucuk", "tau_tanimsiz"] {
+        let d = durum(ad);
+        assert!(d.s.kucuk_ornek_uyarisi, "{ad}");
+        assert_eq!(
+            metin(hucre(sayfa(d, m::SAYFA_OZET), 0, 0)),
+            Some(m::KUCUK_ORNEK_UYARISI),
+            "{ad}"
+        );
+    }
+    assert!(durum("tau_tanimsiz").s.etki.is_none());
+    let d = durum("tabakali");
+    assert!(!d.s.kucuk_ornek_uyarisi);
+    assert!(!metinler(sayfa(d, m::SAYFA_OZET)).contains(&m::KUCUK_ORNEK_UYARISI));
+}
+
+/// K2 ve Görev 11 kararı 7: histogram yokken Randomizasyon dağılımı sayfası durur; A1'de neden
+/// cümlesi vardır ve sayfada sayı yoktur. Histogram varken 40 sınıfın sıklıkları toplamı tanımlı
+/// atama sayısıdır.
+#[test]
+fn dagilim_sayfasi() {
+    for (ad, cumle) in [
+        ("kucuk", m::HISTOGRAM_YOK),
+        ("tau_tanimsiz", m::DAGILIM_TAU_YOK),
+    ] {
+        let d = durum(ad);
+        let izgara = sayfa(d, m::SAYFA_DAGILIM);
+        assert_eq!(metin(hucre(izgara, 0, 0)), Some(cumle), "{ad}");
+        assert!(sayilar(izgara).is_empty(), "{ad}");
+    }
+    let d = durum("tabakali");
+    let h = d.s.etki.as_ref().unwrap().histogram.as_ref().unwrap();
+    let izgara = sayfa(d, m::SAYFA_DAGILIM);
+    let baslik = izgara
+        .iter()
+        .position(|s| s.first().and_then(metin) == Some(m::ETIKET_SINIF_ALT))
+        .expect("başlık yok");
+    let siniflar = &izgara[baslik + 1..baslik + 41];
+    let sikliklar: Vec<f64> = siniflar
+        .iter()
+        .map(|s| match s[2] {
+            Data::Float(x) => x,
+            ref h => panic!("{h:?}"),
+        })
+        .collect();
+    assert_eq!(
+        sikliklar,
+        h.sikliklar
+            .iter()
+            .map(|&x| f64::from(x))
+            .collect::<Vec<_>>()
+    );
+    for (k, s) in siniflar.iter().enumerate() {
+        assert_eq!(s[0], Data::Float(h.sinirlar[k]));
+        assert_eq!(s[1], Data::Float(h.sinirlar[k + 1]));
+    }
+    let isaretli: Vec<usize> = siniflar
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.get(3).and_then(metin) == Some(m::GOZLENEN_ISARETI))
+        .map(|(k, _)| k)
+        .collect();
+    assert_eq!(isaretli.len(), 1);
+    let k = isaretli[0];
+    assert!(h.sinirlar[k] <= h.gozlenen && h.gozlenen <= h.sinirlar[k + 1]);
+}
+
+/// τ̂ her yerde `tau.deger`'den (`Etki::tau`) yazılır; ortalamaların farkından hesaplanmaz. Aralık
+/// sınırları da sonuçtakilerle aynıdır.
+#[test]
+fn tau_hucresi() {
+    for d in durumlar() {
+        let Some(e) = d.s.etki.as_ref() else {
+            continue;
+        };
+        let izgara = sayfa(d, m::SAYFA_OZET);
+        let etiket = if d.s.istek.tur == equiset_core::analiz::SonucTuru::Sayi {
+            m::ETIKET_ETKI
+        } else {
+            m::ETIKET_ORAN_FARKI
+        };
+        let r = satir(izgara, etiket).unwrap_or_else(|| panic!("{}: etki satırı yok", d.ad));
+        assert_eq!(r[1], Data::Float(e.tau), "{}", d.ad);
+        let r = satir(izgara, m::ETIKET_P).unwrap();
+        assert_eq!(r[1], Data::Float(e.p.p), "{}", d.ad);
+        if let Some(Aralik::Sinirli { alt, ust }) = e.aralik {
+            let etiket = format!("{}95 {}", m::ARALIK_ONEK, m::ETIKET_ARALIK);
+            let r = satir(izgara, &etiket).unwrap_or_else(|| panic!("{}: aralık yok", d.ad));
+            assert_eq!((&r[1], &r[2]), (&Data::Float(alt), &Data::Float(ust)));
+        }
+    }
+    // 0/1 sonuçta aralık yerine gerekçe cümlesi.
+    let d = durum("evet_hayir");
+    assert!(metinler(sayfa(d, m::SAYFA_OZET)).contains(&m::ARALIK_IKILI_YOK));
+    // Bütün gerçek sayılar aralığı sayı gibi yazılmaz.
+    let d = durum("kucuk");
+    assert_eq!(d.s.etki.as_ref().unwrap().aralik, Some(Aralik::TumGercek));
+    assert!(metinler(sayfa(d, m::SAYFA_OZET)).contains(&m::ARALIK_SINIRSIZ));
+}
+
+/// K1: grup küçükken ortalama, SS ve g yerine neden cümlesi; etki ve p var.
+#[test]
+fn k1_neden_cumlesi() {
+    let d = durum("kucuk");
+    let e = d.s.etki.as_ref().unwrap();
+    assert!(e.gruplar.is_none());
+    let izgara = sayfa(d, m::SAYFA_OZET);
+    assert!(metinler(izgara).contains(&m::NEDEN_KUCUK_GRUP));
+    assert!(satir(izgara, m::ETIKET_ORTALAMA).is_none());
+    assert!(satir(izgara, m::ETIKET_SS).is_none());
+    assert!(satir(izgara, m::ETIKET_G).is_none());
+    // Büyük örnekte grup özetleri yazılır; listedeki kişi sayısı da.
+    let d = durum("tabakali");
+    let izgara = sayfa(d, m::SAYFA_OZET);
+    let g = d.s.etki.as_ref().unwrap().gruplar.unwrap();
+    let r = satir(izgara, m::ETIKET_ORTALAMA).unwrap();
+    assert_eq!(
+        (&r[1], &r[2]),
+        (
+            &Data::Float(g.deney.ortalama.unwrap()),
+            &Data::Float(g.kontrol.ortalama.unwrap())
+        )
+    );
+    let r = satir(izgara, m::ETIKET_LISTEDE).unwrap();
+    assert_eq!(r[1], Data::Float(f64::from(d.s.sayimlar.listede)));
+}
+
+/// Analiz örneğinde denge: iki SMD yan yana (Görev 11 kararı 1); gizlenen satır yok; özet satırı
+/// gizlenen satırları sayar. S2'de yalnızca neden cümlesi.
+#[test]
+fn denge_sayfasi() {
+    for d in durumlar() {
+        let Some(dg) = d.s.analiz_ornegi_dengesi.as_ref() else {
+            if d.s.analiz_ornegi_dengesi_yok.is_some() {
+                let izgara = sayfa(d, m::SAYFA_DENGE);
+                assert_eq!(
+                    metin(hucre(izgara, 0, 0)),
+                    Some(m::ANALIZ_ORNEGI_DENGESI_YOK)
+                );
+                assert!(sayilar(izgara).is_empty());
+            }
+            continue;
+        };
+        let izgara = sayfa(d, m::SAYFA_DENGE);
+        assert_eq!(
+            izgara[0].iter().filter_map(metin).collect::<Vec<_>>(),
+            [
+                m::ETIKET_BILGI,
+                m::ETIKET_SECENEK,
+                m::ETIKET_SMD_ATAMA,
+                m::ETIKET_SMD_ANALIZ
+            ]
+        );
+        for (i, r) in dg.satirlar.iter().enumerate() {
+            let s = &izgara[i + 1];
+            assert_eq!(metin(&s[0]), Some(r.degisken.as_str()));
+            let sayi = |x: Option<f64>| x.map_or(Data::Empty, Data::Float);
+            assert_eq!(
+                (hucre(izgara, i + 1, 2), hucre(izgara, i + 1, 3)),
+                (&sayi(r.smd_atama), &sayi(r.smd)),
+                "{} {}",
+                d.ad,
+                r.degisken
+            );
+        }
+        let ozet = format!(
+            "{} {} {}",
+            m::AZ_KISILI_SECENEK_ONCE,
+            dg.az_kisili_secenek,
+            m::AZ_KISILI_SECENEK_SONRA
+        );
+        assert_eq!(
+            metinler(izgara).contains(&ozet.as_str()),
+            dg.az_kisili_secenek > 0,
+            "{}",
+            d.ad
+        );
+    }
+}
+
+/// Görev 8 kararı 1: bir tabakası düşen senaryoda düşen tabakanın analiz ağırlığı "—", durumu
+/// "düştü"; tabaka farkları deneme dosyasından alınıp sayfadaki analiz ağırlıklarıyla τ̂ yeniden
+/// hesaplanır (göreli 1e-12). Tabaka başına fark sayfada yoktur.
+#[test]
+fn tabakalar_iki_agirlik() {
+    // (tabaka, Deney mi, Y) kayıtları; ilk görülen tabakanın Kontrol'ü tamamen ayrılır.
+    let mut kayit: Vec<(String, bool, f64)> = Vec::new();
+    let mut r = ChaCha20Rng::seed_from_u64(9_103);
+    let mut ilk: Option<String> = None;
+    let girdi = sonuc_ekle(&analiz_senaryolar::tabakali_60(), |_, g, tabaka| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        if g == G::Atanmadi {
+            return None;
+        }
+        let ilk = ilk.get_or_insert_with(|| tabaka.to_string());
+        if tabaka == ilk && g == G::Kontrol {
+            return None;
+        }
+        let y = e + if g == G::Deney { 1.0 } else { 0.0 };
+        kayit.push((tabaka.to_string(), g == G::Deney, y));
+        Some(y)
+    });
+    let d = kur("dusen", girdi, istek());
+    let tau = d.s.etki.as_ref().unwrap().tau;
+    let izgara = sayfa(&d, m::SAYFA_TABAKALAR);
+    let baslik = &izgara[0];
+    let sutun = |ad: &str| {
+        baslik
+            .iter()
+            .position(|h| metin(h) == Some(ad))
+            .unwrap_or_else(|| panic!("{ad} yok"))
+    };
+    let (c_tab, c_w, c_wa, c_dur) = (
+        sutun(m::ETIKET_TABAKA),
+        sutun(m::ETIKET_TASARIM_AGIRLIGI),
+        sutun(m::ETIKET_ANALIZ_AGIRLIGI),
+        sutun(m::ETIKET_DURUM),
+    );
+    let mut yeniden = 0.0;
+    let mut dusen = 0;
+    for (i, t) in d.s.tabakalar.iter().enumerate() {
+        let s = &izgara[i + 1];
+        assert_eq!(metin(&s[c_tab]), Some(t.etiket.as_str()));
+        assert_eq!(s[c_w], Data::Float(t.w_s));
+        if t.dustu {
+            dusen += 1;
+            assert_eq!(metin(&s[c_wa]), Some(m::TIRE));
+            assert_eq!(metin(&s[c_dur]), Some(m::DUSTU));
+            continue;
+        }
+        let Data::Float(w) = s[c_wa] else {
+            panic!("ağırlık yok: {:?}", s[c_wa]);
+        };
+        let ort = |deney: bool| {
+            let v: Vec<f64> = kayit
+                .iter()
+                .filter(|(tb, dn, _)| *tb == t.etiket && *dn == deney)
+                .map(|&(_, _, y)| y)
+                .collect();
+            v.iter().sum::<f64>() / v.len() as f64
+        };
+        yeniden += w * (ort(true) - ort(false));
+    }
+    assert_eq!(dusen, 1);
+    assert!(
+        ((yeniden - tau) / tau).abs() < 1e-12,
+        "yeniden {yeniden}, τ̂ {tau}"
+    );
+    assert!(metinler(izgara).contains(&m::DUSEN_TABAKA));
+}
+
+/// Aynı sonuç + aynı zaman = aynı bayt.
+#[test]
+fn ayni_bayt() {
+    let d = durum("tabakali");
+    assert_eq!(analiz_yaz(&d.s, ZAMAN_MS).unwrap(), d.xlsx);
+}
+
+/// Özet'teki sayımlar ve tasarım cümlesi; atanmayan değerli cümlesi yalnızca gerektiğinde.
+#[test]
+fn ozet_sayimlar() {
+    let d = durum("tabakasiz");
+    let izgara = sayfa(d, m::SAYFA_OZET);
+    let sy = d.s.sayimlar;
+    for (etiket, g) in [
+        (m::ETIKET_ATANAN, sy.atanan),
+        (m::ETIKET_SONUCLU, sy.sonuclu),
+        (m::ETIKET_ANALIZE_GIREN, sy.analize_giren),
+    ] {
+        let r = satir(izgara, etiket).unwrap();
+        assert_eq!(
+            (&r[1], &r[2]),
+            (
+                &Data::Float(f64::from(g.deney)),
+                &Data::Float(f64::from(g.kontrol))
+            ),
+            "{etiket}"
+        );
+    }
+    let cumle = format!(
+        "{} {} {} {} {}",
+        m::TASARIM_ONCE,
+        sy.listede,
+        m::TASARIM_ORTA,
+        sy.atanan.deney + sy.atanan.kontrol,
+        m::TASARIM_SONRA
+    );
+    assert!(metinler(izgara).contains(&cumle.as_str()), "{cumle}");
+    assert_eq!(d.s.atanmayan_degerli, 0);
+    assert!(
+        !metinler(izgara)
+            .iter()
+            .any(|h| h.starts_with(m::ATANMAYAN_ONCE))
+    );
+}

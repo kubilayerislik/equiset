@@ -765,6 +765,29 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
   await expect(page.getByText('İndirildi.')).toBeVisible();
   await metinKaydet(page, 'sonuc-indirildi');
 
+  // --- Eksik bilgi dökümü (Görev 32; kılavuz 6.2): "Gruplara alma" ve 24 + 24 kişi; yalnız metin ----------
+  // Örnek dosyada 3 kişinin yaşı, 2 kişinin öğrenimi boş: 5 kişi eksik bilgi yüzünden, 50 kişiden 2'si
+  // grup sayıları listeden az olduğu için rastgele seçimle dışarıda kalır.
+  {
+    const s = await yeniSayfa(context);
+    await ac(s.p, html.url);
+    await dosyaYukle(s.p, ORNEK_YOLU);
+    await bilgilereGec(s.p);
+    await s.p.getByTestId('devam').click();
+    await expect(s.p).toHaveURL(/#adim-3$/);
+    await s.p.locator('summary', { hasText: 'Gelişmiş' }).click();
+    await s.p.getByRole('group', { name: 'Bilgisi eksik kişiler' }).getByRole('button', { name: 'Gruplara alma' }).click();
+    await s.p.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(TOHUM);
+    await s.p.getByRole('spinbutton', { name: 'Birinci grubun kişi sayısı' }).fill('24');
+    await s.p.getByRole('spinbutton', { name: 'İkinci grubun kişi sayısı' }).fill('24');
+    await expect(s.p.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+    await s.p.getByTestId('devam').click();
+    await expect(s.p).toHaveURL(/#adim-5$/, { timeout: 120_000 });
+    await expect(s.p.locator('main')).toContainText('Eksik bilgi yüzünden');
+    await metinKaydet(s.p, 'sonuc-eksik');
+    await s.kapat();
+  }
+
   // --- Şablon: önceki sonuç dosyası + örnek dosya -----------------------------------------------
   {
     const s = await yeniSayfa(context);

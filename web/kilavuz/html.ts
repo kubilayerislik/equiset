@@ -5,14 +5,14 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const YAYIMLANAN_SHA256 = 'fc050fc840ecaeb2f5f546eb582447e44bb1fb9b0a3f3e24c0ff38cc4c7e480c';
+export const YAYIMLANAN_SHA256 = '4d666c51b611ed21990cbb9a2f4c30aac313cbffdc3c17c9eadb5b097364e41f';
 export const KILAVUZ_SURUMU = '0.3.1';
 
 export const DEPO_KOKU = fileURLToPath(new URL('../../', import.meta.url));
 export const VARSAYILAN_HTML = `web/dist-kilavuz/equiset-v${KILAVUZ_SURUMU}.html`;
 
 /**
- * `ortam` (varsayılan `EQUISET_HTML`, o da yoksa `web/dist-kilavuz/equiset-v0.3.0.html`) yolundaki
+ * `ortam` (varsayılan `EQUISET_HTML`, o da yoksa `web/dist-kilavuz/equiset-v<KILAVUZ_SURUMU>.html`) yolundaki
  * dosyayı okur; SHA-256'sı `beklenen` değilse iki özeti de yazan bir hatayla durur.
  */
 export function kilavuzHtml(

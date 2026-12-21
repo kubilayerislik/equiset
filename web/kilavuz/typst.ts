@@ -18,7 +18,7 @@ const DEPO_URL = 'https://github.com/kubilayerislik/equiset';
  * Kılavuzun baskı tarihi; tarihin tek kaynağı (saat okunmaz). Kapak ve künyedeki ay, künyedeki "Bu baskı"
  * satırı ve PDF'in belge tarihi bundan türer. Kılavuz yeniden basılınca güncellenir (docs/surum-yayimlama.md).
  */
-export const BASKI_TARIHI: Tarih = { yil: 2026, ay: 12, gun: 17 };
+export const BASKI_TARIHI: Tarih = { yil: 2026, ay: 12, gun: 23 };
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 /** Künyedeki telif ve lisans cümlesi (LICENSE, docs/LICENSE); yılı telif yılıdır, baskı tarihinden türemez. */
 const LISANS_CUMLESI =

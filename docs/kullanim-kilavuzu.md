@@ -1,4 +1,4 @@
-<!-- kilavuz: surum=0.3.1 html_sha256=fc050fc840ecaeb2f5f546eb582447e44bb1fb9b0a3f3e24c0ff38cc4c7e480c -->
+<!-- kilavuz: surum=0.3.1 html_sha256=4d666c51b611ed21990cbb9a2f4c30aac313cbffdc3c17c9eadb5b097364e41f -->
 Bu kılavuz Equiset v0.3.1 (`equiset-v0.3.1.html`) içindir.
 
 # Equiset kullanım kılavuzu
@@ -282,6 +282,8 @@ Bu bölümdeki görüntüler ve sayılar [[Başlangıç sayısı]] 20261216 ile 
 
 ② Grupların kişi sayıları: {{Deney 27 kişi · Kontrol 27 kişi · gruba alınmayan 1}}
 
+[[Gruplara alma]] seçiliyse ve bilgisi eksik kişi varsa, bu satırın altında kaç kişinin hangi bilgiler eksik olduğu için gruplara alınmadığı yazar; örneğin: {{Eksik bilgi yüzünden 5 kişi (listenin %9'u) gruplara alınmadı: Yaş 3, Öğrenim 2.}} Grup sayıları listeden az olduğu için rastgele dışarıda kalan kişiler de varsa aynı satırın sonunda ayrıca yazar: {{Öteki 2 kişi, grup sayıları listeden az olduğu için rastgele seçimle dışarıda kaldı.}}
+
 ③ [[Excel'i indir]]: sonuç dosyasını indirir (bkz. 7. bölüm). İndirince düğmenin altında {{İndirildi.}} yazar.
 
 <!-- çapa: sonucu-indirin -->
@@ -450,7 +452,7 @@ Bilgiler ekranında ayarlar sütun adlarına göre uygulanır ve listenin üstü
 
 **Bir sütunda nokta ve virgülün karıştığını söylüyor.** Bazı sayılarda ondalık ayırıcı nokta, bazılarında virgül. Dosyada bu sütunu tek biçime getirip yeniden seçin ya da bu bilgiyi kapatın.
 
-**Sayı olmayan değerlerin boş sayılacağını söylüyor.** Sayı türündeki bir sütunda "yok", "-" gibi yazılar var. Bu hücreler boş sayılır. Gerçekten bir yazıysa düzeltin; boş anlamına geliyorsa bir şey yapmanız gerekmez.
+**Sayı olmayan değerlerin boş sayılacağını söylüyor.** Sayı türündeki bir sütunda "yok", "-" gibi yazılar var. Bu hücreler boş sayılır. Gerçekten bir yazıysa düzeltin; boş anlamına geliyorsa bir şey yapmanız gerekmez. «Bilgisi eksik kişiler» için [[Gruplara alma]] seçiliyse bu kişiler gruplara alınmaz ve Sonuç ekranındaki eksik bilgi dökümünde o sütunun sayısına katılır.
 
 ### Gruplar ve sonuç
 

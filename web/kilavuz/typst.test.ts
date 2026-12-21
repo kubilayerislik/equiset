@@ -634,8 +634,8 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
   const typ = cevir(md);
   const satirlar = typ.split('\n');
   assert.equal(satirlar[0], '#import "/web/kilavuz/sablon/kilavuz.typ": *');
-  assert.equal(satirlar[1], '#show: kilavuz.with(tarih: datetime(year: 2026, month: 12, day: 17))');
-  const sira = ['#kapak("0.3.1", "Aralık 2026")', '#kunye("0.3.1", "Aralık 2026", "17 Aralık 2026", "https://github.com/kubilayerislik/equiset", "' + YONTEM + '", "© 2026 ',
+  assert.equal(satirlar[1], '#show: kilavuz.with(tarih: datetime(year: 2026, month: 12, day: 23))');
+  const sira = ['#kapak("0.3.1", "Aralık 2026")', '#kunye("0.3.1", "Aralık 2026", "23 Aralık 2026", "https://github.com/kubilayerislik/equiset", "' + YONTEM + '", "© 2026 ',
     '#icindekiler()', '#giris("Equiset kullanım kılavuzu")[', '#bolum(none, "Hızlı başlangıç")', '#kisim("I", ', '#bolum(1, '];
   let onceki = -1;
   for (const parca of sira) {
@@ -652,9 +652,9 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
 
 test('baski_tarihi_tek_sabit: kapaktaki ay, künyedeki baskı tarihi ve PDF tarihi aynı sabitten gelir', () => {
   const md = '## 1. A\n\nx\n';
-  assert.deepEqual(BASKI_TARIHI, { yil: 2026, ay: 12, gun: 17 });
+  assert.deepEqual(BASKI_TARIHI, { yil: 2026, ay: 12, gun: 23 });
   const durumlar = [
-    { tarih: undefined, ayYil: 'Aralık 2026', tam: '17 Aralık 2026', pdf: '20261217' },
+    { tarih: undefined, ayYil: 'Aralık 2026', tam: '23 Aralık 2026', pdf: '20261223' },
     { tarih: { yil: 2027, ay: 2, gun: 5 }, ayYil: 'Şubat 2027', tam: '5 Şubat 2027', pdf: '20270205' },
   ];
   for (const { tarih, ayYil, tam, pdf } of durumlar) {

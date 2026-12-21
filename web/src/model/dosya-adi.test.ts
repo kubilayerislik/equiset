@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { adTemizle, sonucDosyaAdi, sablonDosyaAdi } from "./dosya-adi.ts";
+import { adTemizle, analizDosyaAdi, sonucDosyaAdi, sablonDosyaAdi } from "./dosya-adi.ts";
 import type { Alfa } from "../tipler/cekirdek/Alfa.ts";
 
 test("adTemizle uzantıyı atar, Türkçe korur", () => {
@@ -91,6 +91,51 @@ test("kapali_bilgiler altın senaryosunun sonuç dosyası adı -alfa-0.01 ile bi
   const ad = sonucDosyaAdi(config.input_name, config.created_at_unix_ms, config.alfa);
   assert.ok(ad.endsWith("-alfa-0.01.xlsx"), ad);
   assert.match(ad, /^equiset-sonuc-altin-\d{4}-\d{2}-\d{2}-alfa-0\.01\.xlsx$/);
+});
+
+// Spec §4.1 madde 7 (proje sahibi, 19 Aralık 2026): aracın `-alfa-X` eki kökün sonundaysa atılır,
+// `-analiz-<sütun>` eklenir, analiz α'sı 0,01 ise `-alfa-0.01` eklenir.
+test("analizDosyaAdi: spec örneği (ek var, analiz α'sı 0,01)", () => {
+  assert.equal(
+    analizDosyaAdi("calisma-alfa-0.001.xlsx", "kaygi", "0.01"),
+    "calisma-analiz-kaygi-alfa-0.01.xlsx",
+  );
+});
+
+test("analizDosyaAdi: ek var (sonda) → atılır", () => {
+  assert.equal(
+    analizDosyaAdi("equiset-sonuc-liste-2026-12-18-alfa-0.01.xlsx", "Son test", "0.05"),
+    "equiset-sonuc-liste-2026-12-18-analiz-Son test.xlsx",
+  );
+  assert.equal(
+    analizDosyaAdi("calisma-alfa-0.001.xlsx", "kaygi", "0.05"),
+    "calisma-analiz-kaygi.xlsx",
+  );
+});
+
+test("analizDosyaAdi: ek yok → kök aynen kalır", () => {
+  assert.equal(
+    analizDosyaAdi("equiset-sonuc-liste-2026-12-18.xlsx", "kaygi", "0.05"),
+    "equiset-sonuc-liste-2026-12-18-analiz-kaygi.xlsx",
+  );
+  assert.equal(analizDosyaAdi("calisma.xlsx", "kaygi", "0.01"), "calisma-analiz-kaygi-alfa-0.01.xlsx");
+});
+
+test("analizDosyaAdi: ek ortada (yeniden adlandırılmış) → ada dokunulmaz", () => {
+  assert.equal(
+    analizDosyaAdi("calisma-alfa-0.01-son.xlsx", "kaygi", "0.05"),
+    "calisma-alfa-0.01-son-analiz-kaygi.xlsx",
+  );
+  // Aracın yazmadığı bir α eki (0,05) atılmaz.
+  assert.equal(
+    analizDosyaAdi("calisma-alfa-0.05.xlsx", "kaygi", "0.05"),
+    "calisma-alfa-0.05-analiz-kaygi.xlsx",
+  );
+});
+
+test("analizDosyaAdi: sütun adı adTemizle'den geçer", () => {
+  assert.equal(analizDosyaAdi("calisma.xlsx", "a/b:c*?", "0.05"), `calisma-analiz-${adTemizle("a/b:c*?")}.xlsx`);
+  assert.equal(analizDosyaAdi("calisma.xlsx", "Kaygı puanı", "0.05"), "calisma-analiz-Kaygı puanı.xlsx");
 });
 
 test("sablonDosyaAdi", () => {

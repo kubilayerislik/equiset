@@ -1361,3 +1361,166 @@ fn bitir_sira_ve_sayi() {
     while !a.on_cekim().step(1_000).bitti {}
     assert!(a.bitir(bloklar, 0.0).is_ok());
 }
+
+// ---------------------------------------------------------------------------------------------
+// Görev 8'den ertelenen üç test (Görev 11 başlangıcı, proje sahibi, 21 Aralık 2026).
+// ---------------------------------------------------------------------------------------------
+
+/// K2, eşiğin hemen altı: analiz örneğinde 9/10 kişi → histogram yok (sınırlar ve sıklıklar
+/// dahil), küçük örnek uyarısı açık. Eşikte (10/10) histogram vardır ve uyarı kapalıdır.
+#[test]
+fn k2_dokuz_kisilik_grupta_histogram_yok() {
+    let (dosya, y) = kucuk_ornek(9, 10);
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    assert_eq!(s.sayimlar.analize_giren.deney, 9);
+    assert_eq!(s.sayimlar.analize_giren.kontrol, 10);
+    let v = json(&s);
+    assert!(v["etki"].is_object(), "etki yok");
+    assert!(v["etki"]["histogram"].is_null());
+    for ad in ["sinirlar", "sikliklar", "histogram"] {
+        let mut bulunan = Vec::new();
+        anahtar_degerleri(&v, ad, &mut bulunan);
+        assert!(bulunan.is_empty(), "{ad} = {bulunan:?}");
+    }
+    assert!(s.kucuk_ornek_uyarisi);
+    tek_y_yok(&v, &y);
+
+    let (dosya, _) = kucuk_ornek(10, 10);
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    assert!(
+        s.etki.as_ref().unwrap().histogram.is_some(),
+        "10/10: histogram yok"
+    );
+    assert!(!s.kucuk_ornek_uyarisi);
+}
+
+/// K1, evet/hayır sonuç: bir grupta 1 ya da 2 kişi varken oranlar (ortalama), SS ve g yoktur;
+/// oranlar farkı ve p vardır; aralık 0/1 sonuçta zaten yoktur.
+#[test]
+fn k1_evet_hayir_kucuk_grup() {
+    for n_d in [1usize, 2] {
+        let (mut d, mut k) = (0usize, 0usize);
+        let dosya = sonuc_ekle(&ornek_kucuk(), |i, g| match g {
+            G::Deney => {
+                d += 1;
+                (d <= n_d).then_some(1.0)
+            }
+            G::Kontrol => {
+                k += 1;
+                Some(if i % 3 == 0 { 1.0 } else { 0.0 })
+            }
+            G::Atanmadi => None,
+        });
+        assert_eq!(k, 10);
+        let s = calistir(&dosya, istek(SonucTuru::EvetHayir, AnalizAlfa::Bes));
+        assert_eq!(s.fark_turu, FarkTuru::OranFarki);
+        assert_eq!(s.sayimlar.analize_giren.deney, n_d as u32);
+        let v = json(&s);
+        let etki = &v["etki"];
+        assert!(etki.is_object(), "{n_d}: etki yok");
+        assert!(etki["tau"].is_number(), "{n_d}");
+        assert!(etki["p"]["p"].is_number(), "{n_d}");
+        assert!(etki["aralik"].is_null(), "{n_d}");
+        assert!(etki["gruplar"].is_null(), "{n_d}");
+        for ad in ["ortalama", "ss", "g"] {
+            let mut bulunan = Vec::new();
+            anahtar_degerleri(&v, ad, &mut bulunan);
+            assert!(bulunan.is_empty(), "{n_d}: {ad} = {bulunan:?}");
+        }
+        assert!(s.kucuk_ornek_uyarisi, "{n_d}");
+    }
+}
+
+/// Analiz sonucunun bütün alt alanlarının sabit listesi. Tabaka başına bir fark (K4) ya da başka
+/// bir alan eklenirse test düşer; ekleme koruma kurallarına göre yeniden değerlendirilmelidir.
+/// Senaryo her alt nesneyi doldurur: tabakali-600, 5 kişi ayrılır (analiz örneğinde denge var),
+/// histogram ve grup özetleri var.
+#[test]
+fn alt_alanlar_sabit() {
+    let dosya = tabakali_bosluklu(|sira, g| sira < 2 || (g == G::Deney && sira == 2));
+    let s = calistir(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes));
+    let v = json(&s);
+    let grup_sayilari = sirali(&["deney", "kontrol"]);
+    assert_eq!(anahtarlar(&v["istek"]), sirali(&["sutun", "tur", "alfa"]));
+    assert_eq!(
+        anahtarlar(&v["sayimlar"]),
+        sirali(&["atanan", "sonuclu", "analize_giren"])
+    );
+    for a in ["atanan", "sonuclu", "analize_giren"] {
+        assert_eq!(anahtarlar(&v["sayimlar"][a]), grup_sayilari, "{a}");
+    }
+    let etki = &v["etki"];
+    assert_eq!(
+        anahtarlar(etki),
+        sirali(&[
+            "tau",
+            "p",
+            "anlamli",
+            "mc_se",
+            "duyarli",
+            "aralik",
+            "gruplar",
+            "histogram"
+        ])
+    );
+    let p = sirali(&["arti", "eksi", "p"]);
+    assert_eq!(anahtarlar(&etki["p"]), p);
+    assert_eq!(anahtarlar(&etki["aralik"]), sirali(&["Sinirli"]));
+    assert_eq!(
+        anahtarlar(&etki["aralik"]["Sinirli"]),
+        sirali(&["alt", "ust"])
+    );
+    assert_eq!(
+        anahtarlar(&etki["gruplar"]),
+        sirali(&["deney", "kontrol", "g"])
+    );
+    for g in ["deney", "kontrol"] {
+        assert_eq!(
+            anahtarlar(&etki["gruplar"][g]),
+            sirali(&["n", "ortalama", "ss"]),
+            "{g}"
+        );
+    }
+    assert_eq!(
+        anahtarlar(&etki["histogram"]),
+        sirali(&["sinirlar", "sikliklar", "gozlenen", "tanimsiz"])
+    );
+    assert_eq!(
+        anahtarlar(&v["her_zaman_uc"]),
+        sirali(&["tanimsiz", "ayni_bolunme"])
+    );
+    assert_eq!(
+        anahtarlar(&v["on_cekim"]),
+        sirali(&["deneme", "kabul", "kabul_orani", "farkli_atama"])
+    );
+    assert_eq!(
+        anahtarlar(&v["ayrilma"]),
+        sirali(&["genel", "fark", "p", "wwc_temkinli", "wwc_iyimser"])
+    );
+    assert_eq!(anahtarlar(&v["ayrilma"]["p"]), p);
+    let d = &v["analiz_ornegi_dengesi"];
+    assert_eq!(
+        anahtarlar(d),
+        sirali(&["n_deney", "n_kontrol", "satirlar", "az_kisili_secenek"])
+    );
+    let satirlar = d["satirlar"].as_array().unwrap();
+    assert!(!satirlar.is_empty());
+    for r in satirlar {
+        assert_eq!(
+            anahtarlar(r),
+            sirali(&["degisken", "duzey", "tur", "smd"]),
+            "{r}"
+        );
+    }
+    let tabakalar = v["tabakalar"].as_array().unwrap();
+    assert!(tabakalar.len() > 1);
+    for t in tabakalar {
+        assert_eq!(
+            anahtarlar(t),
+            sirali(&["etiket", "m_s", "w_s", "atanan", "sonuclu", "dustu"]),
+            "{t}"
+        );
+        assert_eq!(anahtarlar(&t["atanan"]), grup_sayilari);
+        assert_eq!(anahtarlar(&t["sonuclu"]), grup_sayilari);
+    }
+}

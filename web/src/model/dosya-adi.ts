@@ -32,6 +32,22 @@ export function sonucDosyaAdi(girdiAdi: string, createdAtMs: number, alfa: Alfa)
   return `equiset-sonuc-${adTemizle(girdiAdi)}-${t.getFullYear()}-${iki(t.getMonth() + 1)}-${iki(t.getDate())}${ek}.xlsx`;
 }
 
+/** Aracın sonuç dosyası adına yazdığı α ekleri (`sonucDosyaAdi`); 0,05'te ek yoktur. */
+const ARAC_ALFA_EKI = /-alfa-(0\.01|0\.001)$/;
+
+/**
+ * Analiz Excel dosyasının adı (v0.5.0 spec §4.1 madde 7; proje sahibi, 19 Aralık 2026):
+ * - sonuç dosyasının kökü (`.xlsx` uzantısı atılmış ad) aracın yazdığı `-alfa-X` ekiyle bitiyorsa ek
+ *   atılır; denge α'sı atamayı etkilemez. Ek kökün sonunda değilse ada dokunulmaz;
+ * - kökten sonra `-analiz-<sütun>` gelir; sütun adı `adTemizle`'den geçer;
+ * - analiz α'sı 0,01 ise sona `-alfa-0.01` eklenir.
+ */
+export function analizDosyaAdi(sonucDosyaAdi: string, sutun: string, alfa: "0.05" | "0.01"): string {
+  const kok = sonucDosyaAdi.replace(/\.xlsx$/i, "").replace(ARAC_ALFA_EKI, "");
+  const ek = alfa === "0.05" ? "" : `-alfa-${alfa}`;
+  return `${kok}-analiz-${adTemizle(sutun)}${ek}.xlsx`;
+}
+
 /** Şablonun (JSON) adı α'ya bağlı değildir (spec §6.1). */
 export function sablonDosyaAdi(girdiAdi: string): string {
   return `equiset-ayarlar-${adTemizle(girdiAdi)}.json`;

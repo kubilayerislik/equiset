@@ -188,7 +188,7 @@ pub struct AnalizOrnegiDengesi {
     /// Denge raporunun sırasıyla, K3a'nın verilmeyen seçenekleri dışındaki satırlar.
     pub satirlar: Vec<DengeSatiri>,
     /// K3a/K3b: verilmeyen satır sayısı (az kişili seçenekler, tamamlayıcı gizlenen seçenekler ve
-    /// az eksikli göstergeler). Excel ve ekran "Az kişili N seçenek
+    /// az eksikli göstergeler). Excel ve ekran "Az kişili seçenekleri korumak için N satır
     /// gösterilmiyor." yazar ([`crate::analiz::metinler::AZ_KISILI_SECENEK_ONCE`]).
     pub az_kisili_secenek: u32,
 }

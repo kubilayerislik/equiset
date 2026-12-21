@@ -1845,9 +1845,9 @@ ayrık dosyalar.
   - **Sınır:** Bir dalın açık PR'ı varken (ör. yayımdan önce v031 → main), yalnızca belge değiştiren bir push
     `pull_request` CI'ını yine başlatır, çünkü PR'ın farkında kod da vardır. Bu not `docs/surum-yayimlama.md`'ye de
     eklenir.
-  - [ ] `docs/surum-yayimlama.md:8`'deki "PR'ın son push koşusu" ifadesi yeni CI düzenine göre düzeltilir ("CI'ın
-    koştuğu son commit'in koşusu"). v0.3.1 yayımından önce yapılır. Yapıldığı, "Sürüm öncesi elle denetim"deki
-    maddeyle denetlenir.
+  - [x] `docs/surum-yayimlama.md:8`'deki "PR'ın son push koşusu" ifadesi yeni CI düzenine göre düzeltilir ("CI'ın
+    koştuğu son commit'in koşusu"). v0.3.1 yayımından önce yapılır. Kontrolcü son gözden geçirmede doğruladı
+    (21 Aralık 2026): 8., 11. ve 13. satırlar güncel.
   - README'nin CI bölümü (82. ve 84. satırlar) belge PR'ına kalır.
   - **Birleştirme sırası (onaylı):**
     1. Görev 24c bitince `ci-hizlandirma` v031'e birleştirilir.
@@ -1868,7 +1868,7 @@ ayrık dosyalar.
 
 ## Sürüm öncesi elle denetim
 
-### v0.3.1 el ile kontrol listesi (taslak, proje sahibinin onayına; 21 Aralık 2026)
+### v0.3.1 el ile kontrol listesi (proje sahibi, 21 Aralık 2026; aşağıdaki değişikliklerle onaylandı)
 
 Denetim, yayımlanacak dosyanın kendisiyle yapılır: `equiset-v0.3.1.html`. Dosya, kılavuz commit'inin CI yapıtından
 (`equiset-yapit`) alınır; SHA-256'sı ve koşu bağlantısı tabloya yazılır. Tarayıcılar Safari, Chrome ve Edge'dir.
@@ -1879,23 +1879,44 @@ verilir.
 | # | Madde | Safari | Chrome | Edge (Windows) | Not |
 | --- | --- | --- | --- | --- | --- |
 | 1 | **Önceki maddeler.** `file://` ile çift tıklayarak açılır ve konsol temizdir (CSP ihlali yok). Tema seçimi yeniden açılışta hatırlanır. Beş ekran ve geri düğmesi çalışır. İptal çalışır. Excel indirilmeden ayrılırken uyarı çıkar. Beş ekran yalnızca klavyeyle tamamlanır. Hareketi azalt ayarı uygulanır. |  |  |  |  |
-| 2 | **Excel'de aç-kaydet.** İndirilen dosya Excel'de açılır, kaydedilir, kapatılır ve yeniden açılır. Onarım ya da hata iletisi çıkmaz. Atama, Denge raporu, Parametreler ve iki APA sayfası okunur; hücreler kesilmez. Excel'de kaydedilen bu dosya Dosya adımında [[Önceki bir çalışmanın ayarlarını kullan]] ile seçilir ve ayarlar uygulanır. | — | — | — | Windows Excel ve Mac Excel |
+| 2 | **Excel'de aç-kaydet.** İndirilen dosya Excel'de açılır, kaydedilir, kapatılır ve yeniden açılır. Onarım ya da hata iletisi çıkmaz. Atama, Denge raporu, Parametreler ve iki APA sayfası okunur; hücreler kesilmez. Excel'de kaydedilen bu dosya Dosya adımında [[Önceki bir çalışmanın ayarlarını kullan]] ile seçilir ve ayarlar uygulanır. <br>• `testdata/surumler/v0.3.0-ornek-kucuk-sonuc.xlsx`, `ornek-kucuk.xlsx` ile [[Önceki bir çalışmanın ayarlarını kullan]] üzerinden seçilir; ayarlar uygulanır, hata çıkmaz. | — | — | — | Windows Excel ve Mac Excel |
 | 3 | **İndirilen dosyanın adı.** Türkçe karakterler doğru görünür. α eki (`-alfa-0.001`) seçime göre değişir. |  |  |  |  |
 | 4 | **Sonuç satırı (Görev 32).** Burs ve Yaş sütunlarında boş hücre olan dosyayla (deneme dosyası proje sahibinin kararıyla verilir; bkz. el ile kontrol listesi soruları), "gruplara alma" seçiliyken: <br>• "gruba alınmayan N"in hemen altında "Eksik bilgi yüzünden N kişi (listenin %…) gruplara alınmadı: Burs …, Yaş …" satırı görünür; <br>• yüzde eki doğrudur (%43'ü gibi); <br>• gruplar listeden küçükken "Öteki N kişi, … rastgele seçimle dışarıda kaldı." cümlesi eklenir, tek neden varken eklenmez; <br>• sütun toplamı dışarıda kalandan büyükse "Bir kişi birden fazla bilgide eksik olabilir." cümlesi görünür; <br>• "gruplara al" seçiliyken satır hiç görünmez. |  |  |  |  |
 | 5 | **Denge grafiği.** <br>• İki temada okunur; eksen aynalıdır (solda deney, sağda kontrol). <br>• Fark sütunu işaretsizdir. <br>• ▲ satırlarında "küçük fark" yazar. <br>• Özet listesi grafikle aynı sıradadır. <br>• Orantılı dağıtılan bilgiler için gri satır görünür. <br>• "Ayrıntılı grafik" açılıp kapanır. <br>• Ekran okuyucu (macOS'ta VoiceOver, Windows'ta Ekran Okuyucusu) satırları değerleriyle okur. <br>• Başlık cümlesi Sonuç kartıyla aynı şeyi söyler. |  |  |  |  |
 | 6 | **Bilgiler adımı.** <br>• Herkeste aynı değeri olan sütunda anahtar 900 piksel ve üstünde sağda durur; açıklama "Herkeste aynı değer." olarak 1280 pikselde tek satırdadır. 901 pikselde en çok 2 satır kabul edilir (Görev 33 kararı). <br>• Tek değer ve boş hücreli sütunda Görev 31a iletisi çıkar. <br>• Sayı olmayan değer uyarısına "gruplara alma" seçiliyken ek cümle gelir, yöntem değişince kalkar. <br>• Kullanılamaz satırlarda "türü değiştir" görünmez. <br>• Çok seçenekli sütunda uyarı çıkar. |  |  |  |  |
-| 7 | **APA.** "Tabloyu kopyala" ile Word'e yapıştırınca biçim korunur (koyu temada da). α seçimi Karar sütununu ve dosya adını değiştirir. Excel'deki APA Not satırı taşmaz. |  |  |  |  |
+| 7 | **APA.** "Tabloyu kopyala" ile Word'e yapıştırınca biçim korunur (koyu temada da). α seçimi Karar sütununu ve dosya adını değiştirir. Excel'deki APA Not satırı taşmaz. <br>• Kapalı ama tabloda gösterilen bir bilgi APA tablosunda dipnotuyla görünür; dipnot Word'e yapıştırınca da korunur. |  |  |  |  |
 | 8 | **Kılavuz PDF'i** (`equiset-kullanim-kilavuzu-v0.3.1.pdf`). <br>• Açılır. <br>• Kapak ve künyede baskı tarihi 23 Aralık 2026'dır; ilk satırdaki HTML SHA'sı yayımlanan dosyanınkiyle aynıdır. <br>• Görseller nettir; en küçük yazı basılı çıktıda okunur. <br>• İç bağlantılar ve yöntem kılavuzu bağlantısı çalışır. <br>• Kısa son sayfa yoktur. <br>• Yazdırma önizlemesi düzgündür. | — | — | — | PDF okuyucu ve yazdırma |
 | 9 | **Windows: sayfa listesi.** İndirilmemiş bir sonuç varken Dosya adımındaki sayfa listesi açılır ve Enter ile başka bir sayfa seçilir; "yeni dosyaya geçilsin mi?" sorusu açık kalmalıdır. Otomatik test sistem listesine ulaşamıyor. | — | — |  | yalnızca Windows |
-| 10 | **Belge.** `docs/surum-yayimlama.md` yeni CI düzenine göre günceldir: 8. satırdaki koşu ifadesi, açık PR notu ve `equiset-yapit` adımları. | — | — | — | belge denetimi |
-| 11 | **SHA.** Denetlenen ve yayımlanan dosyanın SHA-256'sı aynıdır. Release'ten yeniden indirilerek denetlenir. | — | — | — | yayımdan sonra |
+| 10 | **SHA.** Denetlenen ve yayımlanan dosyanın SHA-256'sı aynıdır. Release'ten yeniden indirilerek denetlenir. | — | — | — | yayımdan sonra |
 
-- [ ] Windows: indirilmemiş bir sonuç varken Dosya adımındaki sayfa listesini açıp Enter ile başka bir sayfa seç;
-  "yeni dosyaya geçilsin mi?" sorusu açık kalmalı. (Otomatik test sistem listesine ulaşamıyor.)
-- [ ] `docs/surum-yayimlama.md` yeni CI düzenine göre güncel (proje sahibi, 20 Aralık 2026; Görev 26):
-  - 8. satırdaki koşu ifadesi düzeltildi;
-  - açık PR varken belge push'unun CI'ı başlatacağı not edildi;
-  - yapıt adımları `equiset-yapit`'e göre doğru.
+**Liste kararları** (proje sahibi, 21 Aralık 2026; liste bu değişikliklerle onaylandı):
+1. **Sentetik deneme dosyası.** 4. ve 6. maddeleri tek bir dosya karşılar.
+   - Dosya `equiset-testdata-gen` ile belirlenimci olarak üretilir ve `testdata/README.md`'ye yazılır.
+   - Sütunlar:
+     - Burs: yalnızca "Evet" ve boş hücreler. Görev 31a iletisini ve Sonuç satırını tetikler.
+     - Yaş: sayı; birkaç hücresi boş.
+     - Sayı türünde bir sütun; birkaç hücresinde "yok" ve "-". Sayı olmayan değer uyarısını tetikler.
+     - Herkeste aynı değeri olan bir sütun.
+     - Çok seçenek uyarısını tetikleyecek kadar seçenekli bir sütun.
+   - En az bir kişi iki bilgide birden eksiktir. Bu, "Bir kişi birden fazla bilgide eksik olabilir." cümlesini
+     tetikler.
+   - 4. ve 6. maddelere şunlar yazılır:
+     - dosyanın adı;
+     - hangi sütunun hangi alt maddeyi tetiklediği;
+     - girilecek grup büyüklükleri;
+     - ekranda beklenen cümleler, sayılarıyla.
+   - Bu commit'ten sonra da HTML'in SHA'sı `4d666c51…` kalmalıdır; değişirse durulur.
+2. **2. maddeye eklenir.** `testdata/surumler/v0.3.0-ornek-kucuk-sonuc.xlsx` dosyası, `ornek-kucuk.xlsx` ile
+   [[Önceki bir çalışmanın ayarlarını kullan]] üzerinden seçilir. Ayarlar uygulanır, hata çıkmaz.
+3. **7. maddeye eklenir.** Kapalı ama tabloda gösterilen bir bilgi APA tablosunda dipnotuyla görünür. Dipnot
+   Word'e yapıştırınca da korunur.
+4. **Eski 10. madde (belge) listeden çıkarıldı.** `docs/surum-yayimlama.md` güncel: 8. satırdaki koşu ifadesi,
+   11. satırdaki açık PR notu ve 13. satırdaki `equiset-yapit` adımı. Kontrolcü 21 Aralık'ta doğruladı.
+5. **Tablonun altındaki iki kutu kaldırıldı.** Bunlar 9. maddenin ve eski 10. maddenin tekrarıydı.
+
+**Yöntem eki** (proje sahibi, 21 Aralık 2026). Sayı olmayan değer uyarısının yöntem eki kılavuzda yalnızca SSS'de,
+bugünkü hâliyle anlatılır: 9. bölüm, "Sayı olmayan değerlerin boş sayılacağını söylüyor." maddesi. 4.4'e ekleme
+yapılmaz.
 
 ## Ertelenenler (düşük öncelik)
 

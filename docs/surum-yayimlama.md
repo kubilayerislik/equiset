@@ -44,8 +44,11 @@ Derleme, lisansı eksik ya da izinli listede olmayan paketi adıyla yazar ve dur
 - [ ] Release yayımlanır.
 - [ ] Yayımlanan `equiset-v<sürüm>.html` Release'ten yeniden indirilir (`gh release download v<sürüm> -p 'equiset-v<sürüm>.html' -D <geçici klasör>`); SHA-256'sı denetlenen dosyanınkiyle aynı. Sonuç kayda yazılır.
 - [ ] Üçüncü taraf lisans dosyası da Release'ten yeniden indirilir (`gh release download v<sürüm> -p 'equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt' -D <geçici klasör>`); `shasum -a 256` çıktısı kayıttaki SHA-256 ile aynı. Uygulamadaki "Lisanslar" penceresi aynı metni gösterir; bunu CI denetler (`web/e2e/lisanslar.spec.ts`).
-- [ ] Kullanım kılavuzu yeni sürümün dosyasından yeniden üretildi; metinler.json'daki SHA, Release'teki SHA ile aynı.
-  - Görseller ve `metinler.json`: `EQUISET_HTML=<yeniden indirilen dosya> pnpm kilavuz:gorseller`; kılavuzun ilk iki satırı, `web/kilavuz/html.ts` içindeki `YAYIMLANAN_SHA256` ve `KILAVUZ_SURUMU`, `web/kilavuz/kilavuz.test.ts` içindeki `SHA` yeni sürüme göre güncellenir; kılavuzun metni yeni sürümün ekranlarına göre gözden geçirilir; `pnpm test:unit` yeşil.
+- [ ] Kullanım kılavuzu yayımlanan dosyayla tutarlı: `metinler.json`'daki SHA, Release'teki SHA ile aynı.
+  - **Sıra (v0.3.1'den beri).** Kılavuz Release'ten sonra değil, yayımdan önce, SHA zincirinin "kılavuz commit'i"
+    adımında üretilir (yukarıda, "Birleştirme ve etiket"). Görseller sürüm commit'inin CI yapıtından alınır. Release'ten
+    sonra yalnızca SHA'nın aynı olduğu denetlenir. Aşağıdaki adımlar kılavuz commit'inde yapılır.
+  - Görseller ve `metinler.json`: `EQUISET_HTML=<sürüm commit'inin CI yapıtındaki dosya> pnpm kilavuz:gorseller`; kılavuzun ilk iki satırı, `web/kilavuz/html.ts` içindeki `YAYIMLANAN_SHA256` ve `KILAVUZ_SURUMU`, `web/kilavuz/kilavuz.test.ts` içindeki `SHA` yeni sürüme göre güncellenir; kılavuzun metni yeni sürümün ekranlarına göre gözden geçirilir; `pnpm test:unit` yeşil.
   - Dizginin sürüme bağlı değerleri de güncellenir:
     - `web/kilavuz/typst.ts` içindeki `BASKI_TARIHI` (tarihin tek kaynağı: kapak ve künyedeki ay ve yıl, künyedeki "Bu baskı" satırı ve PDF'in belge tarihi bundan türer) ile `web/kilavuz/typst.test.ts` içinde beklenen tarihler;
     - `web/kilavuz/typst.test.ts` içindeki sabit `0.3.0` değerleri (`SECENEK`, `YONTEM` ve beklenen çıktılar) ile `web/kilavuz/html.test.ts` içindeki sürüm. CI yalnızca `KILAVUZ_SURUMU` etiketini getirir; eski sürümde kalan test CI'da etiketi bulamaz.

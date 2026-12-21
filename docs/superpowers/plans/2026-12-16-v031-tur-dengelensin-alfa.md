@@ -1435,6 +1435,63 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
      birini daha az sıkı tutabilir ve her bilgi, bu sütun da dahil, daha gevşek dengelenir. Az kişili seçenekleri
      dosyanızda birleştirin (örneğin “Diğer” altında) ya da bu bilgiyi kapalı bırakın."
 5. **Sıra (proje sahibi, 20 Aralık 2026).** Görev 32 → Görev 33 → A düzeltmeleri → B aşaması.
+7. **A düzeltme turu 1'in sonucu** (`a43fe65`, kilavuz-a). Üç nokta açık kaldı: 5. bölümün kısa sayfası, 6 puntonun
+   altındaki görseller ve yeni "…" kuralı.
+   - **Kararlar** (proje sahibi, 20 Aralık 2026):
+     1. **5. bölüm: Seçenek A ve Gelişmiş ayarlar görselinin %74'e küçültülmesi.** A, kontrol listesinin
+        kısaltılmasıdır. Görselde en küçük yazı en az 6 punto kalmalıdır; ölçülüp raporlanır. Koşullar:
+        - "Kişi sayısı tekse [[Eşit böl]] bir kişiyi hiçbir gruba almaz" bilgisi kontrol listesinde kalır.
+        - "her grupta en az 2 kişi" ifadesi yalnızca programın gerçek bir kuralıysa kalır; kodda nerede olduğu
+          raporlanır. Değilse çıkarılır.
+        - Sonuç dizilmiş PDF'te doğrulanır. 5. bölüm kısa bir son sayfayla bitmemeli. Başka hiçbir bölümde yeni kısa
+          sayfa ya da üçte birden büyük boşluk oluşmamalı. Oluşursa durulur ve sayfa görüntüleriyle proje sahibine
+          getirilir.
+        - Kontrol listesinin eski ve yeni hâli metin tablosunun Kararlar bölümüne yazılır. Kesin metin bu turda
+          çıkar ve tur bitince yazılır.
+     2. **6 punto: seçenek (a).** Kılavuz aracının yerleşim denetimi, içinde denetim öğesi olmayan blok metni (span
+        dahil) paragraf sayar. Arayüz değişmez. İki görsel yaklaşık 1100 pikselden yeniden alınır. En küçük yazının
+        en az 6 punto olduğu ölçülür; "Yeni" rozeti de buna dahildir.
+     3. **"…" kuralı onaylandı.** "…" yalnızca alıntının başında ya da sonunda olabilir. Kalan kısım en az 12
+        karakter olmalıdır; değilse denetim düşer. Testler:
+        - geçerli bir kısaltma;
+        - ortada "…" (düşer);
+        - çok kısa kalan kısım (düşer).
+8. **A düzeltme turu 2'nin sonucu** (`8961da3`). 5. bölüm düzeldi. 6 punto sorunu sürdü: yaklaşık 1100 pikselde komşu
+   öğe yardım satırının yanından üstüne geçiyor. "Yeni" rozeti ise 6 punto için yaklaşık 1040 piksel istiyor.
+   - **Kararlar** (proje sahibi, 21 Aralık 2026):
+     1. `bilgiler-liste` ve `sablon-bandi` için kırılma izni, komşu öğenin yanından üstüne ya da altına geçmesini de
+        kapsar. Bu yalnızca bu iki görsel için geçerlidir; öteki görsellerde denetim aynen kalır.
+     2. `sablon-bandi` yaklaşık 1040 pikselden alınır. "Yeni" rozeti dahil en küçük yazının en az 6 punto olduğu
+        ölçülür ve raporlanır. İstisna yoktur.
+   - **Ölçüm** (1040 px): iki görselde de yazı 5,82 punto, rozet 4,99 punto; yeterli değil.
+     - Sol sütuna kırpma (e): `bilgiler-liste` 7,34 punto; `sablon-bandi` 7,04 punto, rozet 6,03 punto. Ama bandın
+       cümlesi ortadan kesiliyor.
+     - Rozetin büyütülmesi (c): 1005 pikselde `sablon-bandi` yerleşim denetiminde düşüyor.
+   - **Kararlar** (proje sahibi, 21 Aralık 2026):
+     1. **`bilgiler-liste`: (e).** Görsel sol sütuna kırpılır ve ④ Öğrenim'e taşınır. 4. bölümdeki ⑤ maddesinin
+        sayaç cümlesi numarasız düz metne çevrilir. Eski ve yeni hâli proje sahibine getirilir.
+     2. **`sablon-bandi`.** Bant görselden çıkarılmaz. Önce şu seçenek ölçülür:
+        - **(f) İki ayrı görsel:**
+          - (i) yalnızca bant, yazısının kapladığı genişliğe kırpılmış;
+          - (ii) sol sütundaki satır, rozet ve Onayla ile birlikte.
+        - Her görselde en küçük yazı ve rozet ölçülür, yerleşim denetimi koşturulur.
+        - (f) 6 puntoyu sağlarsa uygulanır: ① banda, ② ve ③ satıra bağlanır.
+        - Sağlamazsa ölçümlerle proje sahibine getirilir. O durumda bu tek görsel için istisnaya proje sahibi karar
+          verir.
+   - **Sonuç: (e) ve (f) tuttu.** Ölçümler:
+     - `bilgiler-liste`: 7,64 punto;
+     - `sablon-bandi` (yalnızca bant): 6,59 punto;
+     - `sablon-satiri`: 7,64 punto, rozet 6,55 punto.
+   - **Kararlar** (proje sahibi, 21 Aralık 2026):
+     1. **⑤ maddesi.** Numara kalkar ve "(listenin sağ üstünde)" eklenir.
+     2. **4.4.** Art arda iki görsel konur. Alt yazıları: "Adım 2: Önceki ayarlar uygulandı bandı" ve "Adım 2: Yeni
+        bilginin satırı".
+     3. **Test kuralı.** Art arda gelen görseller tek bir grup sayılır.
+   - **Commit raporu** 5. bölüm kararının iki koşulunun sonucunu yazar:
+     - (a) "Kişi sayısı tekse …" bilgisi kontrol listesinde kaldı mı;
+     - (b) "her grupta en az 2 kişi" programın gerçek bir kuralı mı. Kuralsa kodda nerede olduğu yazılır, değilse
+       metinden çıkarıldığı belirtilir.
+   - **Ardından** tek commit ve push yapılır; CI yeşil okununca bildirilir.
 6. **SSS, sayı olmayan değerler** (proje sahibi, 20 Aralık 2026; B aşamasında yapılır). 9. bölümdeki "Sayı olmayan
    değerlerin boş sayılacağını söylüyor." maddesinin sonuna şu eklenir: "«Bilgisi eksik kişiler» için
    [[Gruplara alma]] seçiliyse bu kişiler gruplara alınmaz ve Sonuç ekranındaki eksik bilgi dökümünde o sütunun
@@ -1442,6 +1499,29 @@ Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
    - Görev 32, `gorev32` dalında ve `../equiset-g32` çalışma klasöründe yapılır.
    - Görev 32 ile v050 Görev 9 paralel yürür; ikisinin dosya listeleri ayrıktır.
 4. **Madde 7'nin yorumu.** Uygulayıcının yorumu doğru: 6.5, Sonuç ekranındaki APA bölümü.
+
+### v031'in kalan sırası (proje sahibi, 21 Aralık 2026)
+
+Görev 29 → kılavuzun B aşaması → son gözden geçirme ve yayım.
+
+**Kararlar** (proje sahibi, 21 Aralık 2026):
+1. **Baskı tarihi.** `BASKI_TARIHI` 23 Aralık 2026'dır. Tarih kayarsa yalnızca `BASKI_TARIHI` ve PDF yeniden üretilir.
+2. **Sütun düzeyinde "fark hesaplanamadı" (ertelendi).** Mevcut davranış korunur; v0.3.1'de arayüz değişikliği yok.
+   - Bugün atananlar arasında tek değerli kalan sütun "Herkeste aynı" diye gösterilir ve grafikten çıkar.
+   - Gerekirse v0.4.0'da yeniden ele alınır.
+3. **Kılavuzun B aşaması** plandaki sırayla başlar.
+   - HTML'in SHA'sı her adımda okunur; farklıysa durulur.
+   - main birleştirmesi, etiket ve Release her biri ayrı onayla yapılır.
+4. **El ile kontrol listesi.** Son gözden geçirmeden önce v0.3.1 için el ile kontrol listesi proje sahibine getirilir.
+   Kapsamı:
+   - Windows'ta Edge;
+   - Excel'de aç-kaydet;
+   - Sonuç satırı;
+   - denge grafiği;
+   - kılavuz PDF'i;
+   - önceki listelerden kalan maddeler.
+
+   Listeyi yayımdan önce proje sahibi uygular.
 
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
 
@@ -1694,6 +1774,27 @@ kapatılır.
   değişiklik commit farkında görünür.
 - **Onay kuralı:** Görev 30'daki gibidir. Ayrı klasör ve dalda çalışılır; commit'ten önce proje sahibinin onayı
   alınır.
+- **Görev 30'dan kalan bilinen sınırlar** (dört güvenlik gözden geçirmesi; hepsi "yalnızca bilerek"). Tam liste
+  `task-30-review-d3.md` §8'dedir ve Görev 30'un kayıt alanına kopyalanmıştır. Bunlardan önce yapılması önerilen
+  ikisi ucuzdur:
+  - kapanan tırnaktan sonra değişken adının devam etmesi (`"$f"docs/a.md`, `$fdocs` diye okunuyor;
+    kabuk-yazma.mjs:329-334, :529-531);
+  - `((…))` ya da `$[…]` içindeki `<<` işaretinin heredoc sanılması (:120-124, :156). Düzeltme: bu yapılar aritmetik
+    olarak atlanır.
+
+  Öteki sınırlar:
+  - gizli yeniden atamalar (`time f=`, `print -v`, `${f::=}` …);
+  - kılık değiştirmiş `cd`/`eval` (`$x docs`, `$'\x63d'` …);
+  - hiç ayrıştırılmayan kod;
+  - aynı komutta oluşturulan sembolik bağlantı;
+  - sembolik bağlantıdan sonra gelen `..`;
+  - çok derin iç içe yapı. Bu durumda kanca çöker ve komutu engellemez; canlı kanca da böyle.
+- **Görev 30'un sıkı seçimlerinden doğan retler** (bilinçli; kararlar gereği). Gözden geçirici ilkini en gerçekçi
+  bulgu olarak işaretledi:
+  - `cd` varken `OUT=$TMPDIR/x; cd web && … > "$OUT"`;
+  - `cd … && LOG=/tmp/x && …`;
+  - `/tmp` yolunda `$RANDOM`;
+  - C biçimli `for ((…))`.
 
 **Yapılacaklar:**
 - [ ] Satır içi koddaki hedef yolda ters eğik çizgi (kaçış dizisi) varsa yol "hesaplanmış hedef" sayılır ve

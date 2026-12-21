@@ -47,7 +47,33 @@ maddeler bu tabloya eklenir.
 
   Bu karar, ilk kısaltma kararının ("Herkeste aynı; dengelemeye katılamaz.") yerini alır.
 
-  Gerekçe: Dar satırda eski metin 3–4 satıra kırılıyordu. Ara metin de 901 ve 1280 pikselde yalnızca CSS ile tek
+  Gerekçe: Dar satırda eski metin 3–4 satıra kırılıyordu.
+- **Kullanım kılavuzu, 5. bölüm, kontrol listesi** (Görev 31 A, seçenek A; proje sahibi, 20 Aralık 2026). Madde adları
+  aynı kalır. Bu değişiklik, 5. bölümün kısa bir son sayfayla bitmemesi için yapıldı (`kilavuz-a` `8961da3`).
+  1. **Açık bilgiler.**
+     - eski: "yalnızca sonucu etkileyebileceğini düşündüğünüz bilgiler açık olsun. Gereğinden çok bilgi açmak dengeyi
+       zorlaştırır (bkz. 4.1)."
+     - yeni: "yalnızca sonucu etkileyebilecek bilgiler açık olsun; gereğinden çok bilgi dengeyi zorlaştırır (bkz. 4.1)."
+  2. **Türler.**
+     - eski: "puan, yaş, gelir gibi miktarlar Sayı, okul kodu gibi adlar seçenek olmalı. Yanlışsa [[türü değiştir]] ile
+       düzeltin (bkz. 4.2)."
+     - yeni: "miktarlar Sayı, adlar seçenek olmalı; yanlışsa [[türü değiştir]] ile düzeltin (bkz. 4.2)."
+  3. **Orantılı dağıtma kutuları.**
+     - eski: "[[Her seçeneği gruplara orantılı dağıt]] kutusunu yalnızca en önemli bir ya da iki bilgide işaretleyin
+       (bkz. 4.3)."
+     - yeni: "kutuyu yalnızca en önemli bir ya da iki bilgide işaretleyin (bkz. 4.3)."
+  4. **Grup büyüklükleri.**
+     - eski: "her grupta en az 2 kişi olmalı; iki grubun toplamı gruplara ayrılabilecek kişi sayısını geçemez. Kişi sayısı
+       tekse [[Eşit böl]] bir kişiyi hiçbir gruba almaz (bkz. 5. bölüm)."
+     - yeni: "her grupta en az 2 kişi; toplam, gruplara ayrılabilecek kişi sayısını geçemez. Kişi sayısı tekse [[Eşit
+       böl]] bir kişiyi hiçbir gruba almaz (bkz. 5. bölüm)."
+     - "En az 2 kişi" programın gerçek kuralıdır. Arayüzde `web/src/model/durum.ts:683`'te, çekirdekte
+       `crates/core/src/encode/matrix.rs:352`'de (`GrupCokKucuk`) ve `crates/core/src/strata.rs:98`'de uygulanır.
+  5. **Denge hassasiyeti.**
+     - eski: "bir bilgide daha sıkı denge istiyorsanız bunu şimdi kararlaştırın. Değer küçüldükçe gruplar birbirine
+       daha çok benzer, ama grupları oluşturmak daha uzun sürebilir (bkz. 5.1 ve 6.3)."
+     - yeni: "daha sıkı denge istiyorsanız şimdi kararlaştırın; değer küçüldükçe gruplar daha çok benzer, ama süre
+       uzayabilir (bkz. 5.1 ve 6.3)." Ara metin de 901 ve 1280 pikselde yalnızca CSS ile tek
   satıra sığmadı; ölçüm planda, Görev 33'te. "Dengelemeye katılamaz" bilgisini yanındaki "dengelenmez" durum
   yazısı veriyor. Kılavuzdaki 4.4 alıntısı (`docs/kullanim-kilavuzu.md:190`)
   A düzeltmelerinde yeni metne uyarlanır.

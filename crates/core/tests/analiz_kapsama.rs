@@ -1,9 +1,10 @@
 //! Analiz modu, Görev 10: kesin aralığın sık ızgarayla denetimi, %95 aralığın kapsama oranı ve
 //! işçi sayısından bağımsızlık.
 //!
-//! - `b_ile_tam_b_bitir_ile_ayni` ve `isci_sayisi_ayni_sonuc` normal takımda koşar.
-//! - `izgara_karar_kesin_aralikla_ayni`, `kapsama_sabit_etki` ve `kapsama_ayrilmali` yavaştır
-//!   (`#[ignore]`); CI'da `istatistik` işinde sürüm derlemesiyle koşar:
+//! - `b_ile_tam_b_bitir_ile_ayni`, `isci_sayisi_ayni_sonuc` ve `izgara_karar_kesin_aralikla_ayni`
+//!   normal takımda koşar (sürüm derlemesinde 10 saniyeden kısa; Görev 10b).
+//! - `kapsama_sabit_etki` ve `kapsama_ayrilmali` yavaştır (`#[ignore]`); CI'da `istatistik` işinde
+//!   sürüm derlemesiyle koşar, yerelde `EQUISET_YAVAS=1 pnpm ci:yerel` ile:
 //!   `cargo test -p equiset-core --release --test analiz_kapsama -- --ignored --nocapture`.
 //!
 //! Kapsama tasarımı `kapsama_tasarimi` modülündedir (Görev 10 tasarımı; Görev 8c'nin testi de onu
@@ -21,6 +22,7 @@ use equiset_core::analiz::{
     Analiz, AnalizIstegi, AnalizSonucu, Aralik, BlokSonucu, CekimKaydi, Kaynak, Ornek,
     analiz_dosyasi_oku, analiz_ornegi, epsilon, p_degerleri, sonuc_degerleri, tasarim_kur, tau,
 };
+use equiset_core::math::clopper_pearson;
 use equiset_core::{Allocator, sonuc_yaz};
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::SeedableRng;
@@ -35,6 +37,9 @@ const TEKRAR: u32 = 400;
 const B_TEST: u32 = 999;
 /// Kapsama eşiği: 0,95 − 3·√(0,95·0,05/400) = 0,9173 (plan, Görev 10 Step 2).
 const KAPSAMA_ESIGI: f64 = 0.9173;
+/// Kapsama üst sınırı: 0,95 + 3·√(0,95·0,05/400) = 0,9827 ≈ 0,983 (proje sahibi, 21 Aralık 2026;
+/// Görev 10b). Aralıkları gereksiz genişleten bir hatayı yakalar.
+const KAPSAMA_UST_SINIRI: f64 = 0.9827;
 /// Izgara nokta sayısı (plan, Görev 10 Step 1).
 const IZGARA: usize = 100_000;
 
@@ -149,7 +154,6 @@ fn y_epsilon(xlsx: &[u8], ist: &AnalizIstegi) -> f64 {
 /// akışın 10 000 kaydıyla, [alt − w, üst + w] (w = üst − alt) aralığında eşit aralıklı 10⁵ τ₀
 /// noktasında ve sınırların kendisiyle bir ulp dışında: p(τ₀) > α ⇔ alt ≤ τ₀ ≤ üst.
 #[test]
-#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn izgara_karar_kesin_aralikla_ayni() {
     let baslangic = Instant::now();
     for (ad, taban) in [
@@ -262,7 +266,20 @@ fn kapsama(sonuc_tohumu: u64, ayrilma: Option<(f64, f64)>) -> (u32, u32, u32, u3
     (kapsanan, TEKRAR, tum, dusen)
 }
 
-/// Sabit etki τ = 2, ayrılma yok: %95 aralığın kapsama oranı ≥ 0,9173.
+/// Kapsama oranının %95 Clopper–Pearson aralığını yazar; oranın iki sınırın içinde olduğunu
+/// denetler: 0,9173 ≤ oran ≤ 0,9827.
+fn kapsama_denetle(k: u32, n: u32) {
+    let oran = f64::from(k) / f64::from(n);
+    let (alt, ust) = clopper_pearson(u64::from(k), u64::from(n));
+    println!("  Clopper–Pearson %95: [{alt:.4}; {ust:.4}]");
+    assert!(oran >= KAPSAMA_ESIGI, "kapsama {oran} < {KAPSAMA_ESIGI}");
+    assert!(
+        oran <= KAPSAMA_UST_SINIRI,
+        "kapsama {oran} > {KAPSAMA_UST_SINIRI}"
+    );
+}
+
+/// Sabit etki τ = 2, ayrılma yok: %95 aralığın kapsama oranı 0,9173 ile 0,9827 arasında.
 #[test]
 #[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn kapsama_sabit_etki() {
@@ -274,7 +291,7 @@ fn kapsama_sabit_etki() {
          B = {B_TEST}; süre {:.1} sn",
         baslangic.elapsed().as_secs_f64()
     );
-    assert!(oran >= KAPSAMA_ESIGI, "kapsama {oran} < {KAPSAMA_ESIGI}");
+    kapsama_denetle(k, n);
 }
 
 /// Aynı tasarım; ayrılma gruptan bağımsız, tabakaya göre değişir (A %10, B %75). Tekrarların bir
@@ -293,7 +310,7 @@ fn kapsama_ayrilmali() {
         baslangic.elapsed().as_secs_f64()
     );
     assert!(dusen >= 1, "hiçbir tekrarda tabaka düşmedi");
-    assert!(oran >= KAPSAMA_ESIGI, "kapsama {oran} < {KAPSAMA_ESIGI}");
+    kapsama_denetle(k, n);
 }
 
 // ---------------------------------------------------------------------------------------------

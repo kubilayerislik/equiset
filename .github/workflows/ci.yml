@@ -272,8 +272,9 @@ jobs:
       - name: Her zaman uç karşılaştırması
         run: cargo test -p equiset-core --release --test analiz_her_zaman_uc --locked -- --ignored --nocapture
 
-      # Sık ızgara ve kapsama oranı (Görev 10); oranlar ve süreler günlüğe yazılır.
-      - name: Izgara ve kapsama
+      # Kapsama oranı (Görev 10, yavaş testler); oranlar ve süreler günlüğe yazılır. Sık ızgara ve
+      # işçi sayısı testleri 10 saniyeden kısa olduğu için `ci` işinin `cargo test` adımında koşar (Görev 10b).
+      - name: Kapsama
         run: cargo test -p equiset-core --release --test analiz_kapsama --locked -- --ignored --nocapture
 
       # Sonlu değer kuralı sürüm derlemesinde de geçerli (debug_assertions kapalı).

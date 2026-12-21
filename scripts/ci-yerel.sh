@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # CI ile aynı adımları aynı sırayla çalıştırır; ilk hatada durur.
 # E2E_PROJECTS="chromium webkit" ile e2e projeleri daraltılabilir (varsayılan: üçü de).
+# Yavaş (#[ignore]) testler varsayılan olarak koşmaz; EQUISET_YAVAS=1 ile 5. adımda koşar.
 # Yalnız CI: EQUISET_CI_ISTATISTIK_AYRI=1 ve EQUISET_CI_E2E_AYRI=1 ilgili adımı ayrı işe bırakır.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -24,12 +25,16 @@ cargo clippy -p equiset-core --all-targets --features ts -- -D warnings
 adim 4/14 "cargo test"
 cargo test --workspace --locked
 
-adim 5/14 "istatistik testleri (yavaş, --release)"
+adim 5/14 "yavaş testler (#[ignore], --release)"
 if [ "${EQUISET_CI_ISTATISTIK_AYRI:-}" = "1" ]; then
-  echo "EQUISET_CI_ISTATISTIK_AYRI=1: istatistik ve T_IPTAL testleri ayrı CI işinde çalışır; bu adım atlandı."
-else
+  echo "EQUISET_CI_ISTATISTIK_AYRI=1: yavaş testler ayrı CI işinde (istatistik) çalışır; bu adım atlandı."
+elif [ "${EQUISET_YAVAS:-}" = "1" ]; then
   cargo test -p equiset-core --release --test istatistik --locked -- --ignored
+  cargo test -p equiset-core --release --test analiz_her_zaman_uc --locked -- --ignored --nocapture
+  cargo test -p equiset-core --release --test analiz_kapsama --locked -- --ignored --nocapture
   cargo test -p equiset-testdata-gen --release --test iptal --locked -- --ignored
+else
+  echo "Yavaş testler varsayılan olarak koşmaz; EQUISET_YAVAS=1 ile koşar. Bu adım atlandı."
 fi
 
 adim 6/14 "yerel = wasm32 (wasmtime)"

@@ -1,6 +1,7 @@
 //! "Her zaman uç" tanımının eski ve genişletilmiş hâlinin karşılaştırması (Görev 8c).
 //!
-//! Yavaş test (`#[ignore]`); CI'da `istatistik` işinde `--ignored` ile koşar:
+//! Yavaş test (`#[ignore]`); CI'da `istatistik` işinde `--ignored` ile, yerelde
+//! `EQUISET_YAVAS=1 pnpm ci:yerel` ile koşar:
 //! `cargo test -p equiset-core --release --test analiz_her_zaman_uc -- --ignored --nocapture`.
 //!
 //! Beş senaryoda (aynı tohumlarla) A_eski ve A_yeni sayılır; her birinde

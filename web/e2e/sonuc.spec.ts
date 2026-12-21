@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Dialog, Page } from '@playwright/test';
-import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc } from './yardimci';
+import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc, sabitTohum } from './yardimci';
 import { xlsxDosyasi, type Hucre } from './xlsx-uret.ts';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
@@ -84,6 +84,7 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   // Yerel saatle 11 Aralık 2026 öğlen: dosya adı tarihi yerel gündür.
   await page.clock.setFixedTime(new Date(2026, 11, 11, 12, 0, 0));
   await gruplaraGec(page, TABAKALI, true);
+  await sabitTohum(page);
   await olustur(page);
 
   await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 300 kişi · Kontrol 300 kişi');
@@ -367,37 +368,52 @@ function onSecenekliDosya() {
 
 test('Love grafiği: 8\'den fazla seçenekli bilgi klavyeyle katlanır ve açılır (aria-expanded, aria-controls)', async ({ page }) => {
   await gruplaraGec(page, onSecenekliDosya(), false);
+  await sabitTohum(page);
   await olustur(page);
   await grafigiAc(page);
   const dugme = page.getByRole('button', { name: /^Bölüm · 10 seçenek$/ });
   await expect(dugme).toBeVisible();
   const hedef = page.locator(`[id="${await dugme.getAttribute('aria-controls')}"]`);
   await expect(hedef).toHaveCount(1);
-  const duzey = page.getByTestId('love-okunan').filter({ hasText: /^Bölüm, B1: (küçük fark; )?fark / });
+  // Sabit başlangıç sayısıyla (Görev 29): B1 ▲ (fark 0,134), B3 ▲'sız (fark 0,067). ▲ satırı olan
+  // bilgi açık başlar; katlanınca başlık satırı en büyük farkı (B1) taşır.
+  const satiri = (ad: string) => page.getByTestId('love-satiri').filter({ hasText: `${ad}:` });
+  const isaretli = satiri('Bölüm, B1');
+  const isaretsiz = satiri('Bölüm, B3');
+  const katli = satiri('Bölüm');
+  await expect(dugme).toHaveAttribute('aria-expanded', 'true');
 
-  const durum = async () => (await dugme.getAttribute('aria-expanded')) === 'true';
-  const ilk = await durum();
-  for (const [tus, beklenen] of [['Enter', !ilk], [' ', ilk], ['Enter', !ilk]] as const) {
+  for (const [tus, beklenen] of [['Enter', false], [' ', true], ['Enter', false]] as const) {
     await dugme.focus();
     await page.keyboard.press(tus === ' ' ? 'Space' : tus);
     await expect(dugme).toHaveAttribute('aria-expanded', String(beklenen));
     await expect(dugme).toBeFocused();
     if (beklenen) {
       await expect(hedef).toBeVisible();
-      await expect(duzey).toBeVisible();
+      await expect(katli).toHaveCount(0);
+      // ▲ olan satır.
+      await expect(isaretli.getByTestId('love-okunan')).toHaveText(
+        'Bölüm, B1: küçük fark; fark 0,134; Kontrol grubunda daha fazla (Deney %8,0, Kontrol %12,0).',
+      );
+      await expect(isaretli.getByTestId('love-fark')).toHaveText('▲ 0,134');
+      await expect(isaretli.getByTestId('love-isaret')).toHaveText('▲');
+      // ▲ olmayan satır.
+      await expect(isaretsiz.getByTestId('love-okunan')).toHaveText(
+        'Bölüm, B3: fark 0,067; Deney grubunda daha fazla (Deney %11,0, Kontrol %9,0).',
+      );
+      await expect(isaretsiz.getByTestId('love-fark')).toHaveText('0,067');
+      await expect(isaretsiz.getByTestId('love-isaret')).toHaveText('');
     } else {
       await expect(hedef).toBeHidden();
-      await expect(
-        page.getByTestId('love-okunan').filter({
-          hasText: /^Bölüm: (küçük fark; )?fark \d,\d{3}; (Deney grubunda daha fazla|Kontrol grubunda daha fazla|iki grupta aynı)\.$/,
-        }),
-      ).toBeVisible();
+      await expect(katli.getByTestId('love-okunan')).toHaveText('Bölüm: küçük fark; fark 0,134; Kontrol grubunda daha fazla.');
+      await expect(katli.getByTestId('love-fark')).toHaveText('▲ 0,134');
     }
   }
 });
 
 test('Love grafiği: eksen etiketleri 390 ve 1280 px genişlikte çakışmaz, merkezler en az 40 px arayla', async ({ page }) => {
   await gruplaraGec(page, onSecenekliDosya(), false);
+  await sabitTohum(page);
   await olustur(page);
   await grafigiAc(page);
   const etiketler = page.getByTestId('love-etiketi');
@@ -1054,6 +1070,52 @@ test('eksik veri dökümü yok: başka eksik veri yönteminde (yalnızca rastgel
   await olustur(page);
   await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 25 kişi · Kontrol 25 kişi · gruba alınmayan 10');
   await expect(page.getByTestId('eksik-dokumu')).toHaveCount(0);
+});
+
+/**
+ * "Fark tanımsız" (Görev 29), sentetik: 30 kişi, gruplar 12 / 12 (m < N; 6 kişi "Atanmadı").
+ * Renk: Yeşil / Mavi dönüşümlü, yalnız K30 "Kırmızı". Sabit başlangıç sayısıyla K30 atanmaz:
+ * atananlarda "Kırmızı" göstergesinin standart sapması sıfırdır, fark tanımsız çıkar. Renk
+ * listenin tamamında değişken olduğu için Bilgiler'de kilitlenmez; atananlarda iki seçenek
+ * görüldüğü için Sonuç'ta "herkeste aynı" da sayılmaz, grafikte kalır.
+ * (Önerilen biçim, yani yalnız K30'da farklı olan bir sütun, Sonuç'ta "— Herkeste aynı" olur ve
+ * grafikten düşer: `sabitAtananlar`, web/src/model/sonuc.ts. Bu yüzden fark seçenek satırındadır.)
+ */
+function farkTanimsizDosyasi() {
+  const satirlar: Hucre[][] = [['Kimlik', 'Renk', 'Yaş']];
+  for (let i = 0; i < 30; i++)
+    satirlar.push([`K${String(i + 1).padStart(2, '0')}`, i === 29 ? 'Kırmızı' : i % 2 ? 'Mavi' : 'Yeşil', 20 + ((i * 7) % 23)]);
+  return xlsxDosyasi('fark-tanimsiz.xlsx', satirlar);
+}
+
+test('fark tanımsız: yalnız atanmayan kişide görülen seçenek "fark hesaplanamadı" okunur, yön yok', async ({ page }) => {
+  await page.goto(htmlYolu);
+  await page.getByTestId('dosya-girdi').setInputFiles(farkTanimsizDosyasi());
+  await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  // Renk kilitli değil ve dengelenir.
+  const renk = page.getByRole('switch', { name: 'Renk dengelensin' });
+  await expect(renk).toBeEnabled();
+  await expect(renk).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+  for (const ad of ['Birinci grubun kişi sayısı', 'İkinci grubun kişi sayısı'])
+    await page.getByRole('spinbutton', { name: ad }).fill('12');
+  await sabitTohum(page);
+  await olustur(page);
+  await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 12 kişi · Kontrol 12 kişi · gruba alınmayan 6');
+  await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Renk"]')).toContainText('● Dengeli');
+
+  await grafigiAc(page);
+  const kirmizi = page.getByTestId('love-satiri').filter({ hasText: 'Renk, Kırmızı:' });
+  await expect(kirmizi).toHaveCount(1);
+  // Ekran okuyucu metni: "fark hesaplanamadı", yön yok; Kırmızı atananlarda hiç yok (%0,0 / %0,0).
+  await expect(kirmizi.getByTestId('love-okunan')).toHaveText('Renk, Kırmızı: fark hesaplanamadı (Deney %0,0, Kontrol %0,0).');
+  await expect(kirmizi.getByTestId('love-okunan')).not.toContainText('grubunda daha fazla');
+  await expect(kirmizi.getByTestId('love-fark')).toHaveText('—');
+  await expect(kirmizi.getByTestId('love-isaret')).toHaveCount(0);
 });
 
 test('eksik veri dökümü yok: "Gruplara alma" ile eksik yüzünden kimse dışarıda değilken', async ({ page }) => {

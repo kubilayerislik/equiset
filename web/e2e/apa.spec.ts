@@ -3,13 +3,13 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
-import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc } from './yardimci';
+import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc, sabitTohum } from './yardimci';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const TABAKALI = path.resolve(buDizin, '..', '..', 'testdata', 'tabakali-600.xlsx');
 const HUKUMLER = /^(● Gruplar dengeli|▲ Bir bilgide küçük fark var|▲ \d+ bilgide küçük fark var|● Gruplar oluşturuldu)$/;
 
-/** Dosyayı okur, İl'i tabaka yapar, grupları oluşturur ve Ayrıntılı denge raporunu açar. */
+/** Dosyayı okur, İl'i tabaka yapar, sabit başlangıç sayısıyla grupları oluşturur ve Ayrıntılı denge raporunu açar. */
 async function sonucaGec(page: Page) {
   await page.goto(htmlYolu);
   await page.getByTestId('dosya-girdi').setInputFiles(TABAKALI);
@@ -22,6 +22,7 @@ async function sonucaGec(page: Page) {
     .check();
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-3$/);
+  await sabitTohum(page);
   await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 60_000 });
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });

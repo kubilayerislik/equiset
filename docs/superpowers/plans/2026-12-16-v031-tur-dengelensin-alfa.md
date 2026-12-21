@@ -1522,6 +1522,17 @@ Görev 29 → kılavuzun B aşaması → son gözden geçirme ve yayım.
    - önceki listelerden kalan maddeler.
 
    Listeyi yayımdan önce proje sahibi uygular.
+5. **Sürüm commit'inde altın yenilemesi** (proje sahibi, 21 Aralık 2026; onay: Evet).
+   - Altı altın dosyada yalnızca şu iki satır değişebilir: Parametreler'deki `arac_surumu` (`0.3.1-dev` → `0.3.1`) ve
+     `xlsx_sha256`.
+   - Sıra:
+     1. `8aecc23`'ün CI'ı `completed`/`success` okunur;
+     2. altın dosyalar yenilenir;
+     3. fark denetlenir: Atama, Denge raporu ve APA sayfaları aynı kalmalı, başka hiçbir hücre değişmemeli;
+     4. tam takım koşturulur;
+     5. commit ve push yapılır.
+   - Başka bir fark çıkarsa durulur ve proje sahibine getirilir.
+   - CI yapıtındaki HTML'in ve lisans dosyasının SHA-256'sı, zincirin başlangıcı olarak kayda yazılır.
 
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
 

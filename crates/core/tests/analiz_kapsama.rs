@@ -1,10 +1,11 @@
 //! Analiz modu, Görev 10: kesin aralığın sık ızgarayla denetimi, %95 aralığın kapsama oranı ve
 //! işçi sayısından bağımsızlık.
 //!
-//! - `b_ile_tam_b_bitir_ile_ayni`, `isci_sayisi_ayni_sonuc` ve `izgara_karar_kesin_aralikla_ayni`
-//!   normal takımda koşar (sürüm derlemesinde 10 saniyeden kısa; Görev 10b).
-//! - `kapsama_sabit_etki` ve `kapsama_ayrilmali` yavaştır (`#[ignore]`); CI'da `istatistik` işinde
-//!   sürüm derlemesiyle koşar, yerelde `EQUISET_YAVAS=1 pnpm ci:yerel` ile:
+//! Test düzeni (proje sahibi, 21 Aralık 2026; ölçüt normal takımın debug süresi, eşik 10 sn):
+//! - `b_ile_tam_b_bitir_ile_ayni` normal takımda koşar (debug'da ~4 sn).
+//! - `izgara_karar_kesin_aralikla_ayni`, `isci_sayisi_ayni_sonuc`, `kapsama_sabit_etki` ve
+//!   `kapsama_ayrilmali` debug'da 10 saniyeden uzun sürer (`#[ignore]`); CI'da `istatistik` işinde
+//!   sürüm derlemesiyle ayrı adımlarda koşar, yerelde `EQUISET_YAVAS=1 pnpm ci:yerel` ile:
 //!   `cargo test -p equiset-core --release --test analiz_kapsama -- --ignored --nocapture`.
 //!
 //! Kapsama tasarımı `kapsama_tasarimi` modülündedir (Görev 10 tasarımı; Görev 8c'nin testi de onu
@@ -154,6 +155,7 @@ fn y_epsilon(xlsx: &[u8], ist: &AnalizIstegi) -> f64 {
 /// akışın 10 000 kaydıyla, [alt − w, üst + w] (w = üst − alt) aralığında eşit aralıklı 10⁵ τ₀
 /// noktasında ve sınırların kendisiyle bir ulp dışında: p(τ₀) > α ⇔ alt ≤ τ₀ ≤ üst.
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn izgara_karar_kesin_aralikla_ayni() {
     let baslangic = Instant::now();
     for (ad, taban) in [
@@ -351,6 +353,7 @@ fn isciyle(xlsx: &[u8], ist: AnalizIstegi, w: u32) -> String {
 /// doğrulamasının `bos_tabaka`'sı (tabakalı, kısmi düşme, ayrılma) ve `kucuk`'u (her zaman uç
 /// atamalar, bütün gerçek sayılar aralığı).
 #[test]
+#[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn isci_sayisi_ayni_sonuc() {
     let senaryolar = analiz_senaryolar::tumu();
     for ad in ["bos_tabaka", "kucuk"] {

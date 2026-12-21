@@ -272,10 +272,16 @@ jobs:
       - name: Her zaman uç karşılaştırması
         run: cargo test -p equiset-core --release --test analiz_her_zaman_uc --locked -- --ignored --nocapture
 
-      # Kapsama oranı (Görev 10, yavaş testler); oranlar ve süreler günlüğe yazılır. Sık ızgara ve
-      # işçi sayısı testleri 10 saniyeden kısa olduğu için `ci` işinin `cargo test` adımında koşar (Görev 10b).
+      # Görev 10'un yavaş testleri (debug'da 10 saniyeden uzun; Görev 10b test düzeni). Sonuçlar ve
+      # süreler günlüğe yazılır.
+      - name: Sık ızgara
+        run: cargo test -p equiset-core --release --test analiz_kapsama --locked -- --ignored --exact izgara_karar_kesin_aralikla_ayni --nocapture
+
+      - name: İşçi sayısı denkliği
+        run: cargo test -p equiset-core --release --test analiz_kapsama --locked -- --ignored --exact isci_sayisi_ayni_sonuc --nocapture
+
       - name: Kapsama
-        run: cargo test -p equiset-core --release --test analiz_kapsama --locked -- --ignored --nocapture
+        run: cargo test -p equiset-core --release --test analiz_kapsama --locked -- --ignored kapsama_ --nocapture
 
       # Sonlu değer kuralı sürüm derlemesinde de geçerli (debug_assertions kapalı).
       - name: Sonlu değer testleri (sürüm derlemesi)

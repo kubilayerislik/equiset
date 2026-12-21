@@ -35,3 +35,12 @@ Arayüzdeki "birebir eşit dağıt" ifadeleri (Bilgiler ekranındaki anahtar, `T
 
 - Parametreler'e dil alanı girmesi altın dosyaların Parametreler dökümünü değiştirir; bu, bilinçli yenileme ve proje sahibinin onayı gerektirir (v0.3.0'daki "mevcut sayfalar değişmez" kuralı orada geçerliydi).
 - Sayfaları adla bulan mevcut okuyucu (`parametreler_oku`, şablon okuma, `crates/core/tests/altin.rs`) işaret tabanlı bulmaya taşınmalı; eski (v0.2.0, v0.3.0) dosyalar da okunabilmeli.
+- **Metinlerde dil anahtarı tek düzene inmeli** (proje sahibi, 21 Aralık 2026). Bugün iki düzen var:
+  - APA metinleri `_TR`/`_EN` son ekiyle duruyor;
+  - v0.5.0 analiz Excel'inin metinleri `analiz::metinler::tr` modülünde duruyor (İngilizce aynı adlarla bir `en`
+    modülüne gelecek).
+
+  v0.4.0 tasarımında iki düzen birleştirilir. Her metnin iki dilde de bulunduğunu denetleyen bir eksiksizlik
+  denetimi eklenir. v0.5.0'da şimdilik yeniden adlandırma yapılmaz.
+- v0.5.0'ın analiz okuyucusu (`analiz_dosyasi_oku`) da sayfaları adla buluyor; v0.4.0'ın işaret tabanlı bulma işlevi
+  gelince onu kullanacak (v050 planı, Görev 13 önkoşulu).

@@ -87,14 +87,11 @@ jobs:
 
       # checkout sığ ve etiketsizdir; kılavuz testleri yöntem kılavuzunu (docs/kilavuz.md) kılavuzun
       # anlattığı sürümün etiketinden okur. Sürüm web/kilavuz/html.ts'teki KILAVUZ_SURUMU'ndan gelir.
+      # Etiket kuralı (Görev 31; web/kilavuz/etiket.ts, testi etiket.test.ts): etiket varsa getirilir; yoksa
+      # ve KILAVUZ_SURUMU web/package.json sürümünün -dev'siz hâline eşitse uyarı yazılır, yöntem kılavuzu
+      # çalışma ağacından okunur; öteki durumlarda adım düşer.
       - name: Kılavuz sürümünün etiketi
-        run: |
-          set -euo pipefail
-          S="$(node --input-type=module -e "import { KILAVUZ_SURUMU } from './web/kilavuz/html.ts'; console.log(KILAVUZ_SURUMU)")" \
-            || { echo "::error::KILAVUZ_SURUMU web/kilavuz/html.ts'ten okunamadı"; exit 1; }
-          [[ "$S" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-            || { echo "::error::KILAVUZ_SURUMU sürüm biçiminde değil: '$S'"; exit 1; }
-          git fetch --no-tags --depth=1 origin "refs/tags/v${S}:refs/tags/v${S}"
+        run: node web/kilavuz/etiket.ts
 
       # Yerel betikle aynı adımlar; e2e (14. adım) burada atlanır ve tarayıcı başına `e2e` işlerinde
       # bu işin derlediği HTML ile koşar. Betik, üretilen TS tiplerini (`pnpm tipler`) yeniden üretir ve

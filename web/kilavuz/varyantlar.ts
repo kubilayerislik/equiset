@@ -1,4 +1,4 @@
-// Kılavuz görselleri için örnek dosyanın bellekte türetilen beş varyantı.
+// Kılavuz görselleri için örnek dosyanın bellekte türetilen yedi varyantı.
 // Hiçbiri diske yazılmaz; rastgelelik ve saat yok, her çağrı aynı baytları üretir.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +42,16 @@ export function turVaryanti(): VaryantDosyasi {
 }
 
 /**
+ * turVaryanti'nin aynısı, ama Ön test Kimlik'ten hemen sonra (ikinci sütun). Şablon sütunları adla eşleştirir;
+ * sıra yalnız Bilgiler listesindeki yerini değiştirir: sablon-bandi görseli bandı ve listenin ilk satırını alır
+ * (v0.3.1'de satırlar yardım metinleriyle uzadığı için bütün liste 4. bölümün sonunda bir sayfaya yakın yer tutuyordu).
+ */
+export function turBastaVaryanti(): VaryantDosyasi {
+  const t = ornek().map((s, r) => [s[0] ?? null, r === 0 ? 'Ön test' : (r - 1) % 9, ...s.slice(1)]);
+  return xlsxDosyasi('equiset-ornek-tur-basta.xlsx', t);
+}
+
+/**
  * İl sütunundaki iki satır tek kişilik değere çevrilir (Kars, Artvin); her biri %5'in altında.
  * Ekranda "Diğer" grubuna toplanan küçük kategoriler görünür.
  */
@@ -59,6 +69,27 @@ export function digerVaryanti(): VaryantDosyasi {
 export function sabitVaryanti(): VaryantDosyasi {
   const t = sutunEkle(ornek(), 'Şube', () => 'Merkez');
   return xlsxDosyasi('equiset-ornek-sabit.xlsx', t);
+}
+
+/**
+ * v0.3.1'in iki satır iletisi için (Görev 18/20 ve 31a; yalnız metinler.json, görsel yok):
+ * - Telefon: her satırda farklı, 10 basamaklı tam sayı (5320000000 + 7·i); kimlik benzeri, kapalı başlar ve
+ *   satırda nedeni yazar;
+ * - Burs: çift satırlarda "Evet", tek satırlarda boş; tek değer + boş hücre iletisi;
+ * - Okul: 23 farklı yazı değeri ("Okul 1" … "Okul 23"), yinelenen; çok seçenekli sütun uyarısı (COK_DUZEYLI,
+ *   SSS maddesi).
+ */
+export function ekVaryanti(): VaryantDosyasi {
+  const t = sutunEkle(
+    sutunEkle(
+      sutunEkle(ornek(), 'Telefon', (i) => 5320000000 + 7 * i),
+      'Burs',
+      (i) => (i % 2 === 0 ? 'Evet' : null),
+    ),
+    'Okul',
+    (i) => `Okul ${(i % 23) + 1}`,
+  );
+  return xlsxDosyasi('equiset-ornek-ek.xlsx', t);
 }
 
 /**

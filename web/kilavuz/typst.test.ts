@@ -10,9 +10,9 @@ import { typstDegerlendir, typstDerle } from './typst-derle.ts';
 import { BASKI_TARIHI, githubCapasi, kilavuzBasliklari, mdTypst } from './typst.ts';
 
 const DOCS = path.join(DEPO_KOKU, 'docs');
-const SECENEK = { docsDizini: DOCS, surum: '0.3.0', depoKoku: DEPO_KOKU };
+const SECENEK = { docsDizini: DOCS, surum: '0.3.1', depoKoku: DEPO_KOKU };
 const G = 'kullanim-kilavuzu/gorseller/';
-const YONTEM = 'https://github.com/kubilayerislik/equiset/blob/v0.3.0/docs/kilavuz.md';
+const YONTEM = 'https://github.com/kubilayerislik/equiset/blob/v0.3.1/docs/kilavuz.md';
 
 const cevir = (md: string): string => mdTypst(md, SECENEK);
 
@@ -575,7 +575,7 @@ test('tablo: GFM tablosu tablo() olur, hücrelerde kalın korunur', () => {
 
 // ---- Yöntem kılavuzu ----
 
-test('yontem_capali_ve_capasiz: çapa v0.3.0 başlığından numara alır; çapasız yalnız "Yöntem kılavuzu"', () => {
+test('yontem_capali_ve_capasiz: çapa v0.3.1 başlığından numara alır; çapasız yalnız "Yöntem kılavuzu"', () => {
   const md = [
     '## 4. Adım 2 · Bilgiler',
     '',
@@ -614,8 +614,8 @@ test('bkz_yontem_baglantisi: "bkz." ardından gelen yöntem kılavuzu bağlantı
 
 test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı başlangıç, kısım I sırası', () => {
   const md = [
-    '<!-- kilavuz: surum=0.3.0 html_sha256=' + 'a'.repeat(64) + ' -->',
-    'Bu kılavuz Equiset v0.3.0 (`equiset-v0.3.0.html`) içindir.',
+    '<!-- kilavuz: surum=0.3.1 html_sha256=' + 'a'.repeat(64) + ' -->',
+    'Bu kılavuz Equiset v0.3.1 (`equiset-v0.3.1.html`) içindir.',
     '',
     '# Equiset kullanım kılavuzu',
     '',
@@ -634,8 +634,8 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
   const typ = cevir(md);
   const satirlar = typ.split('\n');
   assert.equal(satirlar[0], '#import "/web/kilavuz/sablon/kilavuz.typ": *');
-  assert.equal(satirlar[1], '#show: kilavuz.with(tarih: datetime(year: 2026, month: 12, day: 17))');
-  const sira = ['#kapak("0.3.0", "Aralık 2026")', '#kunye("0.3.0", "Aralık 2026", "17 Aralık 2026", "https://github.com/kubilayerislik/equiset", "' + YONTEM + '", "© 2026 ',
+  assert.equal(satirlar[1], '#show: kilavuz.with(tarih: datetime(year: 2026, month: 12, day: 23))');
+  const sira = ['#kapak("0.3.1", "Aralık 2026")', '#kunye("0.3.1", "Aralık 2026", "23 Aralık 2026", "https://github.com/kubilayerislik/equiset", "' + YONTEM + '", "© 2026 ',
     '#icindekiler()', '#giris("Equiset kullanım kılavuzu")[', '#bolum(none, "Hızlı başlangıç")', '#kisim("I", ', '#bolum(1, '];
   let onceki = -1;
   for (const parca of sira) {
@@ -645,16 +645,16 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
   }
   assert.ok(typ.includes('#enum(tight: true, start: 1, [Dosyayı seçin: #etiket("Devam");.], [Bilgileri seçin.])'), typ);
   assert.doesNotMatch(typ, /kilavuz: surum/);
-  assert.ok(typ.includes('Bu kılavuz Equiset v0\\.3\\.0 (#kod("equiset-v0.3.0.html");) içindir.'), typ);
+  assert.ok(typ.includes('Bu kılavuz Equiset v0\\.3\\.1 (#kod("equiset-v0.3.1.html");) içindir.'), typ);
   assert.throws(() => cevir('## 1. A\n\n## Numarasız sonra\n'), /numarasız/);
   derle(typ);
 });
 
 test('baski_tarihi_tek_sabit: kapaktaki ay, künyedeki baskı tarihi ve PDF tarihi aynı sabitten gelir', () => {
   const md = '## 1. A\n\nx\n';
-  assert.deepEqual(BASKI_TARIHI, { yil: 2026, ay: 12, gun: 17 });
+  assert.deepEqual(BASKI_TARIHI, { yil: 2026, ay: 12, gun: 23 });
   const durumlar = [
-    { tarih: undefined, ayYil: 'Aralık 2026', tam: '17 Aralık 2026', pdf: '20261217' },
+    { tarih: undefined, ayYil: 'Aralık 2026', tam: '23 Aralık 2026', pdf: '20261223' },
     { tarih: { yil: 2027, ay: 2, gun: 5 }, ayYil: 'Şubat 2027', tam: '5 Şubat 2027', pdf: '20270205' },
   ];
   for (const { tarih, ayYil, tam, pdf } of durumlar) {
@@ -676,8 +676,8 @@ test('baski_tarihi_tek_sabit: kapaktaki ay, künyedeki baskı tarihi ve PDF tari
 // ---- Uçtan uca ----
 
 /** Görev 3'ün biçimini taşıyan küçük örnek: başlıklı görseller, kutular, çapalar, hızlı başlangıç, SSS grupları. */
-const ORNEK_MD = `<!-- kilavuz: surum=0.3.0 html_sha256=${'a'.repeat(64)} -->
-Bu kılavuz Equiset v0.3.0 (\`equiset-v0.3.0.html\`) içindir.
+const ORNEK_MD = `<!-- kilavuz: surum=0.3.1 html_sha256=${'a'.repeat(64)} -->
+Bu kılavuz Equiset v0.3.1 (\`equiset-v0.3.1.html\`) içindir.
 
 # Equiset kullanım kılavuzu
 
@@ -784,9 +784,9 @@ test('gercek_kilavuz_derlenir: docs/kullanim-kilavuzu.md ve örnek md çevrilip 
   derle(mdTypst(ORNEK_MD, SECENEK));
 });
 
-test('elle_secilen_genislikler: 5.2 (%90) ve 6.1 (%91) içindeki 14 px yazı en az 6 punto basılır', () => {
+test('elle_secilen_genislikler: 5.2 (%74) ve 6.1 (%91) içindeki 14 px yazı en az 6 punto basılır', () => {
   const typ = mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK);
-  for (const [dosya, no, oran] of [['gruplar-gelismis', '5.2', 90], ['sonuc-karti', '6.1', 91]] as const) {
+  for (const [dosya, no, oran] of [['gruplar-gelismis', '5.2', 74], ['sonuc-karti', '6.1', 91]] as const) {
     assert.ok(typ.includes(`${dosya}.png", "${no}", `), `Şekil ${no} ${dosya} değil`);
     assert.equal(new RegExp(`${dosya}\\.png", "[^"]+", "[^"]+", genis: (\\d+)%,`).exec(typ)?.[1], String(oran));
     // PNG'nin gerçek genişliği (IHDR), aygıt ölçeği 2 ile CSS pikseline çevrilir; karttaki iç pay iki yanda 7 pt.
@@ -807,7 +807,7 @@ test('kontrol_listesi_yeri: kutu, 5. bölümün girişindeki Önemli kutusunun h
   ]);
   // Maddelerin metni değişmez: beş madde, her biri bir kutucukla.
   assert.deepEqual([...kutular.matchAll(/#kontrol-maddesi\[#strong\[([^\]]+)\]/g)].map((m) => m[1]),
-    ['Açık bilgiler:', 'Türler:', 'Eşit dağıtma kutuları:', 'Grup büyüklükleri:', 'Denge hassasiyeti:']);
+    ['Açık bilgiler:', 'Türler:', 'Orantılı dağıtma kutuları:', 'Grup büyüklükleri:', 'Denge hassasiyeti:']);
 });
 
 test('bolum_sonu_yalniz_kalmaz: 4. bölümün son paragrafı tek başına değil; 5.1\'de ②\'nin listesi ve ③ bölünmez', () => {
@@ -1208,8 +1208,8 @@ test('gercek_yapisik_giris: kılavuzda en çok iki satırlık girişi olan her g
       ' gorseller: query(image).map(i => i.location().page()),' +
       ' basliklar: query(heading.where(level: 3)).map(h => (h.body.text.split(" ").first(), h.location().page())).to-dict())') as Olcum;
   const numaralar = [...typ.matchAll(/^#sekil\("[^"]+", "([^"]+)"/gm)].map((m) => m[1] as string);
-  assert.equal(numaralar.length, 18);
-  assert.equal(olcum.gorseller.length, 18);
+  assert.equal(numaralar.length, 20);
+  assert.equal(olcum.gorseller.length, 20);
   const bagli: string[] = [];
   for (const { no, basliktan } of girisler) {
     const sozler = olcum.sozler.filter((s) => s[0] === no);
@@ -1221,7 +1221,8 @@ test('gercek_yapisik_giris: kılavuzda en çok iki satırlık girişi olan her g
     for (const s of sozler) assert.equal(s[1], sekil, `Şekil ${no} (PDF s. ${sekil}): giriş s. ${s[1]}`);
     if (basliktan !== null) assert.equal(olcum.basliklar[basliktan], sekil, `Şekil ${no} (PDF s. ${sekil}): başlık ${basliktan}`);
   }
-  for (const no of ['3.2', '5.1', '6.2', '6.3', '6.4']) assert.ok(bagli.includes(no), `${no} bağlı değil: ${bagli.join(' ')}`);
+  // v0.3.1: 6.4'te iki görsel (özet 6.2, ayrıntılı grafik 6.3); APA ve teknik özet 6.4 ve 6.5 oldu.
+  for (const no of ['3.2', '5.1', '6.2', '6.3', '6.4', '6.5']) assert.ok(bagli.includes(no), `${no} bağlı değil: ${bagli.join(' ')}`);
 });
 
 /** Belgenin sayfa sayfa boşlukları ve sınıfları. */
@@ -1520,7 +1521,7 @@ test('gercek_gondermeler: kılavuzdaki her gönderme hedefinin gerçek sayfasın
   const g = gondermeSayfalari(mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK));
   assert.equal(g.length, 33);
   for (const x of g) assert.equal(x.basilan, x.hedef, JSON.stringify(x));
-  assert.equal(g.filter((x) => x.etiket.startsWith('capa-')).length, 21);
+  assert.equal(g.filter((x) => x.etiket.startsWith('capa-')).length, 20);
   assert.equal(g.filter((x) => x.etiket.startsWith('konu-')).length, 1);
 });
 

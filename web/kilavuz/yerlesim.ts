@@ -60,8 +60,18 @@ function merkezler(ad: string, { bolge, ogeler }: Olcum): number[] {
  * `genis` (1280 px) ile `dar` (görselin penceresi) ölçümlerini karşılaştırır; fark varsa görseli, metni ve
  * iki hâli yazan hatayla durur. `izin` ("paragraf içi satır kırılması serbest") yalnızca genişte zaten çok
  * satırlı olan paragrafların kırılmasını serbest bırakır; kullanılmayan izin de hatadır.
+ * `komsuIzni` (yalnız izinli görseller; Görev 31 A, düzeltme turu 3): satır kırılması izinle değişen bir
+ * paragrafın komşusu, o paragrafın yanından üstüne ya da altına geçebilir (ve tersi). Başka göreli konum
+ * farkları ve paragrafla ilgisi olmayan öğe çiftleri yine durdurur.
  */
-export function yerlesimKarsilastir(ad: string, genisOlcum: Olcum, darOlcum: Olcum, izin: boolean): { paragrafFarki: number } {
+export function yerlesimKarsilastir(
+  ad: string,
+  genisOlcum: Olcum,
+  darOlcum: Olcum,
+  izin: boolean,
+  komsuIzni = false,
+): { paragrafFarki: number } {
+  if (komsuIzni && !izin) throw new Error(`${ad}: komşu izni yalnız kırılma izniyle birlikte verilir`);
   const [genis, dar] = [genisOlcum.ogeler, darOlcum.ogeler];
   if (genis.length === 0) throw new Error(`${ad}: hiç öğe ölçülmedi`);
   for (let i = 0; i < Math.max(genis.length, dar.length); i++) {
@@ -72,12 +82,22 @@ export function yerlesimKarsilastir(ad: string, genisOlcum: Olcum, darOlcum: Olc
   }
   const farklar: string[] = [];
   let paragrafFarki = 0;
+  /** Satır kırılması izinle değişen paragrafların sırası. */
+  const kirilan = new Set<number>();
   genis.forEach((g, i) => {
     const d = dar[i] as Oge;
     if (g.satirlar.join('\n') === d.satirlar.join('\n')) return;
-    if (izin && g.paragraf && d.paragraf && g.satirlar.length > 1 && d.satirlar.length > 1) paragrafFarki++;
-    else farklar.push(`satır kırılması: 1280 px "${g.satirlar.join(' | ')}", dar "${d.satirlar.join(' | ')}"`);
+    if (izin && g.paragraf && d.paragraf && g.satirlar.length > 1 && d.satirlar.length > 1) {
+      paragrafFarki++;
+      kirilan.add(i);
+    } else farklar.push(`satır kırılması: 1280 px "${g.satirlar.join(' | ')}", dar "${d.satirlar.join(' | ')}"`);
   });
+  /** Yan yana ↔ üstünde/altında geçişi (komşu izninin kapsadığı tek fark). */
+  const yandanDikeye = (once: string, sonra: string): boolean => {
+    const yan = (s: string) => s.startsWith('yan yana');
+    const dikey = (s: string) => s === 'üstünde' || s === 'altında';
+    return (yan(once) && dikey(sonra)) || (dikey(once) && yan(sonra));
+  };
   const [mg, md] = [merkezler(ad, genisOlcum), merkezler(ad, darOlcum)];
   genis.forEach((g, i) => {
     const d = dar[i] as Oge;
@@ -85,6 +105,7 @@ export function yerlesimKarsilastir(ad: string, genisOlcum: Olcum, darOlcum: Olc
     for (let k = i + 1; k < genis.length; k++) {
       const [g2, d2] = [genis[k] as Oge, dar[k] as Oge];
       const fark = (once: string, sonra: string, not = ''): boolean => {
+        if (once !== sonra && komsuIzni && (kirilan.has(i) || kirilan.has(k)) && yandanDikeye(once, sonra)) return true;
         if (once !== sonra) farklar.push(`${kimlik(g)}, ${kimlik(g2)} öğesinin 1280 px'te ${once}, dar pencerede ${sonra}${not}`);
         return once !== sonra;
       };

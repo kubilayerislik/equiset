@@ -76,11 +76,14 @@ test('varyant görsellerinin altında birebir not var', () => {
   const satirlar = metin.split('\n');
   const notlu = gorseller(metin).filter((g) => {
     const ad = path.basename(g.yol);
-    return ad.startsWith('varyant-') || ad === 'sablon-bandi.png';
+    return ad.startsWith('varyant-') || ad === 'sablon-bandi.png' || ad === 'sablon-satiri.png';
   });
-  assert.equal(notlu.length, 7, 'altı varyant görseli ve sablon-bandi bekleniyordu');
+  assert.equal(notlu.length, 8, 'altı varyant görseli, sablon-bandi ve sablon-satiri bekleniyordu');
   for (const g of notlu) {
-    const sonraki = satirlar.slice(g.satir + 1).find((s) => s.trim() !== '');
+    // Art arda görsellerde (sablon-bandi + sablon-satiri) not grubun sonundadır: aradaki görsel atlanır.
+    const sonraki = satirlar
+      .slice(g.satir + 1)
+      .find((s) => s.trim() !== '' && !/^!\[[^\]]*\]\([^)]+\)\s*$/.test(s.trim()));
     assert.equal(sonraki?.trim(), VARYANT_NOTU, `${g.yol} görselinin altında not yok ya da farklı`);
   }
 });
@@ -122,12 +125,19 @@ test('türü değiştir iki yönüyle anlatılır', () => {
  * "…① [[türü değiştir]] bağlantısına basınca tür [[Sayı]] olur:" cümlesindedir) ve görselden sonraki metin,
  * sonraki görsele ya da başlığa kadar. Kod içindeki işaretler sayılmaz.
  */
-function gorselAciklamalari(metin: string): { ad: string; aciklama: string }[] {
+function gorselAciklamalari(metin: string): { ad: string; aciklama: string; grup: number }[] {
   const satirlar = metin.split('\n');
   const gorselMi = (s: string): boolean => /^!\[[^\]]*\]\([^)]+\)\s*$/.test(s.trim());
-  const sonuc: { ad: string; aciklama: string }[] = [];
+  const sonuc: { ad: string; aciklama: string; grup: number }[] = [];
+  let grup = 0;
   satirlar.forEach((s, i) => {
     if (!gorselMi(s)) return;
+    // Arka arkaya gelen görseller (aralarında yalnız boş satır; Görev 31 A, madde 8: sablon-bandi ve
+    // sablon-satiri) tek grup: girişi ilkinin, açıklaması sonuncunun; işaretler grupta ortak sırayla artar.
+    let o = i - 1;
+    while (o >= 0 && (satirlar[o] ?? '').trim() === '') o--;
+    const oncekiGorsel = o >= 0 && gorselMi(satirlar[o] as string);
+    if (!oncekiGorsel) grup++;
     const yol = /\]\(([^)\s]+)/.exec(s)?.[1] ?? '';
     // Giriş: görselden önceki boş satırla ayrılmış blok (çapa yorumları hariç), paragrafsa.
     let k = i - 1;
@@ -143,7 +153,7 @@ function gorselAciklamalari(metin: string): { ad: string; aciklama: string }[] {
       sonra.push(t);
     }
     const aciklama = `${girisMetni}\n${sonra.join('\n')}`.replace(/`[^`]*`/g, '');
-    sonuc.push({ ad: path.basename(decodeURI(yol), '.png'), aciklama });
+    sonuc.push({ ad: path.basename(decodeURI(yol), '.png'), aciklama, grup });
   });
   return sonuc;
 }
@@ -173,14 +183,33 @@ test('isaret_sirasi_kurali: eksik, fazla ve sırasız işaret görselin adıyla 
   assert.match(isaretSirasiHatasi('b', [1, 2], '①') ?? '', /^b: metinde eksik işaret \[2\]/);
   assert.match(isaretSirasiHatasi('c', [1], '① ②') ?? '', /^c: .*görselde olmayan işaret \[2\]/);
   const md = 'Giriş ① basınca:\n\n![a](g/x.png "X")\n\nSonra.\n\n### 1.1 B\n\n① başka bölüm.\n';
-  assert.deepEqual(gorselAciklamalari(md), [{ ad: 'x', aciklama: 'Giriş ① basınca:\n\nSonra.\n' }]);
+  assert.deepEqual(gorselAciklamalari(md), [{ ad: 'x', aciklama: 'Giriş ① basınca:\n\nSonra.\n', grup: 1 }]);
+  // Arka arkaya iki görsel tek grup: girişi ilkinin, açıklaması sonuncunun.
+  const ikili = 'Giriş:\n\n![a](g/x.png "X")\n\n![b](g/y.png "Y")\n\n① ve ② ③.\n';
+  const g = gorselAciklamalari(ikili);
+  assert.deepEqual(g.map((x) => [x.ad, x.grup]), [['x', 1], ['y', 1]]);
+  assert.match(gruplar(g)[0]?.aciklama ?? '', /^Giriş:\s+① ve ② ③\.\s*$/);
+  assert.equal(isaretSirasiHatasi('x + y', [1, 2, 3], gruplar(g)[0]?.aciklama ?? ''), undefined);
 });
 
-test('isaret_sirasi: her görselin işaretleri metinde ilk geçtikleri sırayla artar (①, ②, ③…)', () => {
+/** Görselleri gruplarına toplar: adlar sırayla "a + b", açıklamalar art arda. */
+function gruplar(liste: { ad: string; aciklama: string; grup: number }[]): { adlar: string[]; aciklama: string }[] {
+  const sonuc = new Map<number, { adlar: string[]; aciklama: string }>();
+  for (const { ad, aciklama, grup } of liste) {
+    const g = sonuc.get(grup) ?? { adlar: [], aciklama: '' };
+    g.adlar.push(ad);
+    g.aciklama += aciklama;
+    sonuc.set(grup, g);
+  }
+  return [...sonuc.values()];
+}
+
+test('isaret_sirasi: her görselin (art arda görsellerde grubun) işaretleri metinde ilk geçtikleri sırayla artar (①, ②, ③…)', () => {
   const aciklamalar = gorselAciklamalari(md());
   assert.equal(aciklamalar.length, Object.keys(GORSEL_ISARETLERI).length, 'her görselin işaret listesi olmalı');
-  const hatalar = aciklamalar
-    .map(({ ad, aciklama }) => isaretSirasiHatasi(ad, gorselIsaretleri(ad).map((i) => i.numara), aciklama))
+  const hatalar = gruplar(aciklamalar)
+    .map(({ adlar, aciklama }) =>
+      isaretSirasiHatasi(adlar.join(' + '), adlar.flatMap((ad) => gorselIsaretleri(ad).map((i) => i.numara)), aciklama))
     .filter((h): h is string => h !== undefined);
   assert.deepEqual(hatalar, []);
 });

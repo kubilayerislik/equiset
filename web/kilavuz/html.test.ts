@@ -18,8 +18,8 @@ function geciciDosya(icerik: string) {
 }
 
 test('sabitler', () => {
-  assert.equal(YAYIMLANAN_SHA256, 'afcc95d3fa6dd3478e8805066734c069e212c6c29dfbf772e79502b4bc68dc69');
-  assert.equal(KILAVUZ_SURUMU, '0.3.0');
+  assert.equal(YAYIMLANAN_SHA256, '4d666c51b611ed21990cbb9a2f4c30aac313cbffdc3c17c9eadb5b097364e41f');
+  assert.equal(KILAVUZ_SURUMU, '0.3.1');
 });
 
 test('doğru SHA kabul edilir', () => {

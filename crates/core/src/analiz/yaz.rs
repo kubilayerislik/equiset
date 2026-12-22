@@ -7,8 +7,10 @@
 //! yoksa yerinde bir cümle durur (K2; τ̂ tanımsızken Görev 11 kararı 7).
 //!
 //! **Zaman** (Görev 11 kararı 4): dosyanın oluşturma tarihi ve Parametreler'deki `analiz_zamani`
-//! dışarıdan verilir; [`AnalizSonucu`]'nun içinde zaman yoktur. Aynı sonuç ve aynı zaman, bayt
-//! bayt aynı dosyayı verir.
+//! dışarıdan verilir; [`AnalizSonucu`]'nun içinde analizin saati yoktur. Ama sonuçta çağıranın
+//! ölçtüğü süre (`sure_sn`) vardır; ön çekim 60 saniyelik sınıra takılırsa `on_cekim` alanları da
+//! makineye bağlıdır. İkisi Parametreler'e ve JSON'a girer (sahip sorusu S-1, açık). Aynı sonuç ve
+//! aynı zaman, bayt bayt aynı dosyayı verir; aynı dosyanın iki analizi bu alanlarda ayrışabilir.
 //!
 //! **Metinler** `metinler::tr`'dendir (Görev 11 kararı 8; İngilizce v0.4.0'da).
 
@@ -180,13 +182,15 @@ fn ozet(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), Analiz
     y.metin(0, m::ETIKET_ANALIZ_ALFA)?;
     y.sayi(1, Some(s.alfa), Some(&b.iki))?;
     y.r += 1;
-    y.bos();
-
+    // Listedeki kişi sayısı bütün listenin toplamıdır; grup sütunlarının altına değil, üst
+    // bölüme yazılır (gözden geçirme Ö2).
     let sy = &s.sayimlar;
-    y.grup_basligi(&s.grup_adlari, b)?;
     y.metin(0, m::ETIKET_LISTEDE)?;
     y.tam(1, sy.listede)?;
     y.r += 1;
+    y.bos();
+
+    y.grup_basligi(&s.grup_adlari, b)?;
     y.gruplar(m::ETIKET_ATANAN, sy.atanan)?;
     y.gruplar(m::ETIKET_SONUCLU, sy.sonuclu)?;
     y.gruplar(m::ETIKET_ANALIZE_GIREN, sy.analize_giren)?;

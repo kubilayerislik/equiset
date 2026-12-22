@@ -109,7 +109,51 @@ fn grup_adli() -> Vec<u8> {
     })
 }
 
-/// Bütün senaryolar, bir kez hesaplanır: R senaryoları, τ̂ tanımsız ve grup adlı.
+/// Kişi adı sütununun başlığı (`kimlik_sayi` senaryosu).
+const AD_SUTUNU: &str = "Ad Soyad";
+
+/// Sayı türünde kimlikler (900 001…) ve kişi adları: 60 kişi, 30/30, üç tabaka; %10 ayrılma.
+fn kimlik_sayi() -> Vec<u8> {
+    use analiz_senaryolar::senaryolar;
+    use equiset_core::Role::{Id, Numeric, Stratum, Unused};
+    use equiset_core::{Allocator, sonuc_yaz};
+    let mut wb = rust_xlsxwriter::Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.set_name("Sheet1").unwrap();
+    for (c, h) in ["Kimlik", AD_SUTUNU, "X", "Bölge"].iter().enumerate() {
+        ws.write_string(0, c as u16, *h).unwrap();
+    }
+    for i in 0..60u32 {
+        let r = i + 1;
+        ws.write_number(r, 0, f64::from(900_001 + i)).unwrap();
+        ws.write_string(r, 1, format!("Adı{i:03} Soyadı{i:03}"))
+            .unwrap();
+        ws.write_number(r, 2, f64::from((i * 37) % 101) / 3.0)
+            .unwrap();
+        ws.write_string(r, 3, ["Kuzey", "Güney", "Doğu"][(i % 3) as usize])
+            .unwrap();
+    }
+    let b = wb.save_to_buffer().unwrap();
+    let c = senaryolar::yapilandirma(
+        &b,
+        "Sheet1",
+        &[Id, Unused, Numeric, Stratum],
+        30,
+        30,
+        senaryolar::TOHUM,
+    );
+    let mut a = Allocator::new(&b, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    let atama = sonuc_yaz(&a.finish().unwrap()).unwrap();
+    let mut r = ChaCha20Rng::seed_from_u64(9_104);
+    sonuc_ekle(&atama, |_, g, _| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        let u = senaryolar::tekduze(&mut r);
+        (g != G::Atanmadi && u >= 0.1).then_some(e)
+    })
+}
+
+/// Bütün senaryolar, bir kez hesaplanır: R senaryoları, τ̂ tanımsız, grup adlı ve sayı kimlikli.
 fn durumlar() -> &'static Vec<Durum> {
     static D: OnceLock<Vec<Durum>> = OnceLock::new();
     D.get_or_init(|| {
@@ -129,6 +173,7 @@ fn durumlar() -> &'static Vec<Durum> {
                 .map(|(ad, xlsx, ist)| k.spawn(move || kur(ad, xlsx, ist)))
                 .collect();
             isler.push(k.spawn(|| kur("grup_adli", grup_adli(), istek())));
+            isler.push(k.spawn(|| kur("kimlik_sayi", kimlik_sayi(), istek())));
             isler.into_iter().map(|i| i.join().unwrap()).collect()
         })
     })
@@ -218,10 +263,13 @@ fn sayfa_yapisi() {
     assert!(durum("tabakali").s.analiz_ornegi_dengesi_yok.is_some());
 }
 
-/// Dosyanın hiçbir hücresinde kimlik değerlerinden biri geçmez. Tabakalar sayfasındaki sayılar
-/// yalnızca kişi sayıları ve ağırlıklardır (koruma ilkesi, K4).
+/// Dosyanın hiçbir hücresinde kimlik değerlerinden ya da kişi adlarından biri geçmez: metin
+/// hücrelerinde metin olarak, sayı hücrelerinde (sayı türündeki kimlikler) sayı olarak. Kişi adı
+/// sütunu `kimlik_sayi` senaryosundadır ("Ad Soyad"). Tabakalar sayfasındaki sayılar yalnızca kişi
+/// sayıları ve ağırlıklardır (koruma ilkesi, K4).
 #[test]
 fn kisi_satiri_yok() {
+    let (mut sayi_kimlik, mut ad_sayisi) = (0usize, 0usize);
     for d in durumlar() {
         let ad = analiz_dosyasi_oku(&d.girdi).unwrap();
         let k = ad
@@ -229,27 +277,49 @@ fn kisi_satiri_yok() {
             .config
             .kimlik_sutunu
             .unwrap_or_else(|| panic!("{}: kimlik sütunu yok", d.ad)) as usize;
-        let kimlikler: Vec<String> = ad
-            .sayfa
-            .rows
-            .iter()
-            .filter_map(|r| match r.cells.get(k) {
-                Some(Cell::String(s)) => Some(s.clone()),
-                Some(Cell::Int(i)) => Some(i.to_string()),
-                Some(Cell::Float(x)) => Some(x.to_string()),
-                _ => None,
-            })
-            .collect();
+        let mut kimlikler: Vec<String> = Vec::new();
+        let mut sayi_kimlikler: Vec<f64> = Vec::new();
+        for r in &ad.sayfa.rows {
+            match r.cells.get(k) {
+                Some(Cell::String(s)) => kimlikler.push(s.clone()),
+                Some(Cell::Int(i)) => {
+                    kimlikler.push(i.to_string());
+                    sayi_kimlikler.push(*i as f64);
+                }
+                Some(Cell::Float(x)) => {
+                    kimlikler.push(x.to_string());
+                    sayi_kimlikler.push(*x);
+                }
+                _ => {}
+            }
+        }
         assert!(!kimlikler.is_empty(), "{}", d.ad);
+        sayi_kimlik += sayi_kimlikler.len();
+        // Kişi adları: "Ad Soyad" başlıklı sütun.
+        if let Some(j) = ad.sayfa.headers.iter().position(|h| h == AD_SUTUNU) {
+            for r in &ad.sayfa.rows {
+                if let Some(Cell::String(s)) = r.cells.get(j) {
+                    kimlikler.push(s.clone());
+                    ad_sayisi += 1;
+                }
+            }
+        }
         for (sayfa_adi, izgara) in &d.kitap {
             for h in metinler(izgara) {
                 for kim in &kimlikler {
                     assert!(
                         !h.contains(kim.as_str()),
-                        "{}: {sayfa_adi}'de kimlik {kim}: {h}",
+                        "{}: {sayfa_adi}'de kimlik ya da ad {kim}: {h}",
                         d.ad
                     );
                 }
+            }
+            for x in sayilar(izgara) {
+                assert!(
+                    !sayi_kimlikler.contains(&x),
+                    "{}: {sayfa_adi}'de sayı kimlik {x}",
+                    d.ad
+                );
             }
         }
         // Tabakalar: sayılar = kişi sayıları ve iki ağırlık.
@@ -289,6 +359,9 @@ fn kisi_satiri_yok() {
             assert!(izinli.contains(&x), "{}: Tabakalar'da {x}", d.ad);
         }
     }
+    // Sayı türündeki kimlikler ve kişi adları gerçekten denetlendi.
+    assert!(sayi_kimlik > 0, "sayı türünde kimlik yok");
+    assert!(ad_sayisi > 0, "kişi adı yok");
 }
 
 /// Parametreler: anahtarlar sabit ve ASCII; spec §4.2'nin alanları var; JSON parçaları ≤ 30 000
@@ -747,4 +820,145 @@ fn atama_zamani_satiri() {
         assert_eq!(metin(&izgara[i - 1][0]), Some("atama_zamani"), "{}", d.ad);
         assert_eq!(izgara[i - 1][2], ham, "{}", d.ad);
     }
+}
+
+/// Ö2 (Görev 11 gözden geçirmesi): "Listedeki kişi" grup sütunlarının altında değildir. Özet'in
+/// üst bölümünde, analiz α'sının hemen altındadır; grup başlığı satırı ondan sonra, bir boş
+/// satırla gelir. (K5 uyarısı yokken satırlar 0'dan başlar.)
+#[test]
+fn listede_konumu() {
+    let d = durum("tabakasiz");
+    assert!(!d.s.kucuk_ornek_uyarisi);
+    let izgara = sayfa(d, m::SAYFA_OZET);
+    let a = |r: usize| metin(hucre(izgara, r, 0));
+    assert_eq!(a(0), Some(m::ETIKET_SONUC_SUTUNU));
+    assert_eq!(a(1), Some(m::ETIKET_SONUC_TURU));
+    assert_eq!(a(2), Some(m::ETIKET_ANALIZ_ALFA));
+    assert_eq!(a(3), Some(m::ETIKET_LISTEDE));
+    assert_eq!(
+        *hucre(izgara, 3, 1),
+        Data::Float(f64::from(d.s.sayimlar.listede))
+    );
+    assert_eq!(*hucre(izgara, 3, 2), Data::Empty);
+    assert!(
+        izgara
+            .get(4)
+            .is_none_or(|s| s.iter().all(|h| *h == Data::Empty))
+    );
+    let g = &d.s.grup_adlari;
+    assert_eq!(metin(hucre(izgara, 5, 1)), Some(g.deney.as_str()));
+    assert_eq!(metin(hucre(izgara, 5, 2)), Some(g.kontrol.as_str()));
+    assert_eq!(a(6), Some(m::ETIKET_ATANAN));
+}
+
+/// Atama dosyasının Parametreler'ini değiştirir: `olusturma_zamani` satırının C hücresi `yeni`
+/// olur; `None` ise satır bütünüyle boşaltılır (satır yok).
+fn olusturma_zamani_degistir(xlsx: &[u8], yeni: Option<Data>) -> Vec<u8> {
+    let mut sayfalar = kitap_oku(xlsx);
+    let izgara = &mut sayfalar
+        .iter_mut()
+        .find(|(a, _)| a == "Parametreler")
+        .unwrap()
+        .1;
+    let satir = izgara
+        .iter_mut()
+        .find(|s| s.first() == Some(&Data::String("olusturma_zamani".into())))
+        .expect("olusturma_zamani yok");
+    match yeni {
+        Some(d) => satir[2] = d,
+        None => satir.iter_mut().for_each(|h| *h = Data::Empty),
+    }
+    analiz_senaryolar::kitap_yaz(&sayfalar)
+}
+
+/// m2: `olusturma_zamani` satırı yoksa `atama_zamani` "-" olur; metin olmayan hücre kendi
+/// gösterimiyle (sayı) olduğu gibi alınır.
+#[test]
+fn atama_zamani_yok_ve_metin_olmayan() {
+    let girdi = &durum("tabakasiz").girdi;
+    let yok = olusturma_zamani_degistir(girdi, None);
+    assert_eq!(analiz_dosyasi_oku(&yok).unwrap().atama_zamani, None);
+    let d = kur("zaman_yok", yok, istek());
+    assert_eq!(d.s.atama_zamani, None);
+    assert_eq!(parametreler(&d)["atama_zamani"], "-");
+
+    let sayi = olusturma_zamani_degistir(girdi, Some(Data::Float(45_000.25)));
+    let d = kur("zaman_sayi", sayi, istek());
+    assert_eq!(d.s.atama_zamani.as_deref(), Some("45000.25"));
+    assert_eq!(parametreler(&d)["atama_zamani"], "45000.25");
+}
+
+/// m3: SD_p = 0 (bütün sonuçlar eşit) → g yerine `NEDEN_SDP_SIFIR`; grup özetleri yine yazılır.
+#[test]
+fn sdp_sifir_cumlesi() {
+    let girdi = sonuc_ekle(&ornek_kucuk(), |_, g, _| (g != G::Atanmadi).then_some(5.0));
+    let d = kur("sabit", girdi, istek());
+    let g = d.s.etki.as_ref().unwrap().gruplar.expect("grup özeti yok");
+    assert_eq!(g.g, None);
+    let izgara = sayfa(&d, m::SAYFA_OZET);
+    assert!(metinler(izgara).contains(&m::NEDEN_SDP_SIFIR));
+    assert!(satir(izgara, m::ETIKET_G).is_none());
+    assert!(satir(izgara, m::ETIKET_ORTALAMA).is_some());
+    // Normal örnekte g yazılır, cümle yoktur.
+    let izgara = sayfa(durum("tabakasiz"), m::SAYFA_OZET);
+    assert!(satir(izgara, m::ETIKET_G).is_some());
+    assert!(!metinler(izgara).contains(&m::NEDEN_SDP_SIFIR));
+}
+
+fn ozet_metinleri(s: &AnalizSonucu) -> Vec<String> {
+    let x = analiz_yaz(s, ZAMAN_MS).unwrap();
+    let k = kitap_oku(&x);
+    let izgara = &k.iter().find(|(a, _)| a == m::SAYFA_OZET).unwrap().1;
+    metinler(izgara).into_iter().map(str::to_string).collect()
+}
+
+/// m3: koşullu cümleler, sonucun ilgili alanı değiştirilerek (yazıcının dalları): Monte Carlo
+/// duyarlılığı, atanmayan kişilerin sonuç değeri ve aralığın varsayımı (yalnızca aralık
+/// verildiğinde; 0/1 sonuçta yok, bütün gerçek sayılar aralığında var).
+#[test]
+fn kosullu_cumleler() {
+    let d = durum("tabakasiz");
+    let e = d.s.etki.as_ref().unwrap();
+    assert!(!e.duyarli && d.s.atanmayan_degerli == 0);
+    let once = ozet_metinleri(&d.s);
+    assert!(!once.iter().any(|h| h == m::MC_DUYARLI));
+    assert!(!once.iter().any(|h| h.starts_with(m::ATANMAYAN_ONCE)));
+
+    let mut s = d.s.clone();
+    s.etki.as_mut().unwrap().duyarli = true;
+    s.atanmayan_degerli = 3;
+    let sonra = ozet_metinleri(&s);
+    assert!(sonra.iter().any(|h| h == m::MC_DUYARLI));
+    let atanmayan = format!("{} 3 {}", m::ATANMAYAN_ONCE, m::ATANMAYAN_SONRA);
+    assert!(sonra.contains(&atanmayan), "{atanmayan}");
+
+    // ARALIK_VARSAYIMI: sınırlı aralık ve bütün gerçek sayılar → var; 0/1 sonuç (aralık yok) → yok.
+    for (ad, var) in [("tabakasiz", true), ("kucuk", true), ("evet_hayir", false)] {
+        let m_ = metinler(sayfa(durum(ad), m::SAYFA_OZET));
+        assert_eq!(m_.contains(&m::ARALIK_VARSAYIMI), var, "{ad}");
+    }
+}
+
+/// m3: en az bir senaryoda analiz örneğinde dengede gizlenen satır vardır ve özet satırı yazılır.
+#[test]
+fn denge_ozet_satiri_var() {
+    let d = durumlar()
+        .iter()
+        .find(|d| {
+            d.s.analiz_ornegi_dengesi
+                .as_ref()
+                .is_some_and(|g| g.az_kisili_secenek > 0)
+        })
+        .expect("az_kisili_secenek > 0 olan senaryo yok");
+    let n =
+        d.s.analiz_ornegi_dengesi
+            .as_ref()
+            .unwrap()
+            .az_kisili_secenek;
+    let ozet = format!(
+        "{} {n} {}",
+        m::AZ_KISILI_SECENEK_ONCE,
+        m::AZ_KISILI_SECENEK_SONRA
+    );
+    assert!(metinler(sayfa(d, m::SAYFA_DENGE)).contains(&ozet.as_str()));
 }

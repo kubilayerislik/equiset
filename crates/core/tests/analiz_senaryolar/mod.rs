@@ -109,7 +109,7 @@ pub fn kitap_oku(xlsx: &[u8]) -> Vec<(String, Vec<Vec<Data>>)> {
 }
 
 /// Sayfaları değerleriyle yazar (biçimler kopyalanmaz; tarih hücresi tarih biçimli sayıdır).
-fn kitap_yaz(sayfalar: &[(String, Vec<Vec<Data>>)]) -> Vec<u8> {
+pub fn kitap_yaz(sayfalar: &[(String, Vec<Vec<Data>>)]) -> Vec<u8> {
     let mut wb = Workbook::new();
     let tarih = Format::new().set_num_format("yyyy-mm-dd");
     for (ad, izgara) in sayfalar {

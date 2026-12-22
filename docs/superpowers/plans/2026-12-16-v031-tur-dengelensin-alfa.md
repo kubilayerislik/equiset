@@ -1918,6 +1918,30 @@ verilir.
 bugünkü hâliyle anlatılır: 9. bölüm, "Sayı olmayan değerlerin boş sayılacağını söylüyor." maddesi. 4.4'e ekleme
 yapılmaz.
 
+**4(c), "Yeterince dengeli gruplar bulunamadı"** (proje sahibi, 22 Aralık 2026). Bir hata değil; v0.3.0'dan beri
+var olan yapısal bir durum. PR #15'i engellemez; kod değişikliği yok.
+- Neden: `MeanIndicator`'da tek bir boş hücre bile M'ye bir eksik göstergesi ekler. Kişi hangi gruba düşerse düşsün
+  göstergenin standartlaştırılmış farkının karesi 1'dir ve M ≥ d_j²/V_jj olduğu için M ≥ 1 olur. Eşik a = χ²_r(p_a)
+  ise p_a = 0,001'de r ≤ 8 için 1'in altındadır. el-denetimi'nde (3 boş hücre) taban 0,345 çıktı; 0,05'te kabul
+  oranı yaklaşık %1.
+- **Release notlarına girecek paragraf.** Release onayı isteğinde notların tam metni gösterilir:
+  > "Bilinen sorun: Bir sayı sütununda bir ya da birkaç boş hücre varsa ve «Bilgisi eksik kişiler» için «Gruplara
+  > al» seçiliyse, az sayıda bilgi dengelenirken “Yeterince dengeli gruplar bulunamadı.” iletisi çıkabilir. Denge
+  > hassasiyetini 0,05 yapmak her zaman yetmez. Nedeni, boş hücreli kişilerin iki gruba tam eşit bölünememesi
+  > yüzünden istenen dengeye ulaşılamamasıdır. Çözüm: boş hücreleri doldurun, «Bilgisi eksik kişiler» için
+  > «Gruplara alma»yı seçin ya da o bilgiyi kapatın. Sorun v0.3.0'da da vardı; sonraki bir sürümde giderilecek."
+
+## Yayım sonrası
+
+- [ ] **Ulaşılamayan denge eşiği** (proje sahibi, 22 Aralık 2026). Sonraki sürümde ele alınır. Karar proje
+  sahibinde. Seçenekler:
+  - (a) Atamadan önce eşiğin ulaşılamaz olduğunu saptayıp sütunu adıyla söyleyen ileti. Mevcut atamaları değiştirmez.
+  - (b) Yöntem düzeyinde çözüm: küçük göstergeleri orantılı dağıtmak ya da eşiği randomizasyon dağılımından kalibre
+    etmek. Atamaları ve altın dosyaları değiştirir.
+  - Kapsam ölçülecek: tek sayıda kişisi olan iki değerli seçenekler (örneğin 31/29), M'deyken ve az bilgi
+    dengelenirken aynı etkiyi gösterebilir. v050'deki §5.6 notu (ön çekimde "hiç kabul çıkmadı") bu ölçümle
+    birlikte ele alınır.
+
 ## Ertelenenler (düşük öncelik)
 
 - [ ] **`apa_goster = false` altın senaryosu** (proje sahibi, 20 Aralık 2026). Altın dosyaların hiçbirinde

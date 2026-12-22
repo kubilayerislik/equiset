@@ -438,10 +438,16 @@ fn tabakalar(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), A
         }
         y.tam(4, t.atanan.deney)?;
         y.tam(5, t.atanan.kontrol)?;
-        // K3d: gizlenen tabakada "Sonucu olan" hücreleri boş kalır.
-        if let Some(so) = t.sonuclu {
-            y.tam(6, so.deney)?;
-            y.tam(7, so.kontrol)?;
+        // K3d: gizlenen tabakanın "Sonucu olan" hücrelerinde "gizli" yazar (boş bırakılmaz).
+        match t.sonuclu {
+            Some(so) => {
+                y.tam(6, so.deney)?;
+                y.tam(7, so.kontrol)?;
+            }
+            None => {
+                y.metin(6, m::K3D_GIZLI)?;
+                y.metin(7, m::K3D_GIZLI)?;
+            }
         }
         if t.dustu {
             y.metin(8, m::DUSTU)?;

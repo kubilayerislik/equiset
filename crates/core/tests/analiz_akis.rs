@@ -1631,7 +1631,7 @@ fn alt_alanlar_sabit() {
 }
 
 /// Çalışma ölçümleri (proje sahibi, 22 Aralık 2026): ön çekim farklı noktalarda durdurulduğunda
-/// (1 kabulde ve tamamlandığında) `AnalizSonucu`'nun JSON'u bayt bayt aynıdır. "Ön çekim sonucu
+/// (1 kabulde ve 100 kabulde; ikincisi kesin denetlenir) `AnalizSonucu`'nun JSON'u bayt bayt aynıdır. "Ön çekim sonucu
 /// etkilemez" iddiasının kanıtı. Ön çekimin özeti ise durdurulduğu ana bağlıdır.
 #[test]
 fn on_cekim_sonucu_etkilemez() {
@@ -1655,7 +1655,7 @@ fn on_cekim_sonucu_etkilemez() {
     // Sonuna kadar (100 kabul ya da 100 000 deneme).
     let (tam, o2) = calis(&|a| a.on_cekim().step(1_000).bitti);
     assert_eq!(o1.kabul, 1);
-    assert!(o2.kabul > o1.kabul, "{o2:?}");
+    assert_eq!(o2.kabul, 100, "{o2:?}");
     assert_eq!(o2.kabul_orani, o2.kabul as f64 / o2.deneme as f64);
     assert!(o2.farkli_atama >= 1 && u64::from(o2.farkli_atama) <= o2.kabul);
     assert_eq!(bir, tam);
@@ -1670,41 +1670,109 @@ fn gs(deney: u32, kontrol: u32) -> equiset_core::analiz::GrupSayilari {
 }
 
 /// 9/10 kişili tabaka gizlenir, 10/10 kişili tabaka gösterilir; iki küçük tabaka varsa yalnızca
-/// onlar gizlenir.
+/// onlar gizlenir (tek sınıf: hiçbiri düşmedi).
 #[test]
 fn k3d_dokuz_gizli_on_gorunur_iki_kucuk() {
     use equiset_core::analiz::akis::k3d_gizle;
     assert_eq!(
-        k3d_gizle(&[gs(9, 10), gs(10, 10), gs(5, 6), gs(50, 50)]),
+        k3d_gizle(&[gs(9, 10), gs(10, 10), gs(5, 6), gs(50, 50)], &[false; 4]),
         [true, false, true, false]
     );
     assert_eq!(
-        k3d_gizle(&[gs(10, 9), gs(10, 10), gs(12, 11)]),
+        k3d_gizle(&[gs(10, 9), gs(10, 10), gs(12, 11)], &[false; 3]),
         [true, true, false],
         "tek küçük: 10/10 tamamlayıcı olarak gizlenir"
     );
 }
 
-/// Tek küçük tabaka varsa, kalanlar arasında atamadaki en küçük grup sayısı en az olan da
-/// gizlenir; eşitlikte tabaka sırasında ilk olan. Başka tabaka yoksa yalnızca o.
+/// Bir sınıfta tek küçük tabaka varsa, aynı sınıfın kalanları arasında atamadaki en küçük grup
+/// sayısı en az olan da gizlenir; eşitlikte tabaka sırasında ilk olan. Sınıfta başka tabaka yoksa
+/// yalnızca o.
 #[test]
 fn k3d_tamamlayici_gizleme() {
     use equiset_core::analiz::akis::k3d_gizle;
     assert_eq!(
-        k3d_gizle(&[gs(9, 10), gs(30, 30), gs(20, 25), gs(40, 40)]),
+        k3d_gizle(
+            &[gs(9, 10), gs(30, 30), gs(20, 25), gs(40, 40)],
+            &[false; 4]
+        ),
         [true, false, true, false]
     );
     assert_eq!(
-        k3d_gizle(&[gs(30, 30), gs(20, 20), gs(25, 20), gs(1, 2)]),
+        k3d_gizle(&[gs(30, 30), gs(20, 20), gs(25, 20), gs(1, 2)], &[false; 4]),
         [false, true, false, true],
         "eşitlikte ilk"
     );
-    assert_eq!(k3d_gizle(&[gs(3, 4)]), [true]);
-    assert_eq!(k3d_gizle(&[gs(10, 10), gs(30, 30)]), [false, false]);
+    assert_eq!(
+        k3d_gizle(&[gs(30, 30), gs(20, 20), gs(25, 20), gs(1, 2)], &[true; 4]),
+        [false, true, false, true],
+        "bütün tabakalar düştü: tek sınıf"
+    );
+    assert_eq!(k3d_gizle(&[gs(3, 4)], &[false]), [true]);
+    assert_eq!(k3d_gizle(&[gs(3, 4)], &[true]), [true]);
+    assert_eq!(
+        k3d_gizle(&[gs(10, 10), gs(30, 30)], &[false, true]),
+        [false, false]
+    );
 }
 
-/// K3d akışta: gizlenen tabakalarda `sonuclu` yoktur; gösterilenlerde vardır; atanan sayıları,
-/// ağırlık ve "düştü" her tabakada durur.
+/// K3d, sınıf içinde tamamlayıcı gizleme (Görev 11 düzeltme turu 3): "düştü" ve "düşmedi" iki ayrı
+/// sınıftır.
+/// - İki sınıfta da tek gizli tabaka: her sınıfta kendi tamamlayıcısı gizlenir; öbür sınıfın daha
+///   küçük tabakası seçilmez.
+/// - Güvenlik incelemesinin düzeni (İzmir düşmedi, Bursa düştü): eski kural iki gizli tabakayı
+///   yeterli sayıyordu; yeni kuralda düşmeyenlerden İstanbul da gizlenir. Bursa sınıfında tek
+///   tabakadır: bir şey yapılmaz (ikinci bilinen sınır).
+/// - Tek düşmüş tabaka gizli değilse (≥ 10/10) gizlenmez.
+#[test]
+fn k3d_sinif_ici() {
+    use equiset_core::analiz::akis::k3d_gizle;
+    // A 6/6 düşmedi, B 3/4 düştü; C 30/30 ve D 12/12 düşmedi; E 40/40 ve F 20/25 düştü.
+    assert_eq!(
+        k3d_gizle(
+            &[
+                gs(6, 6),
+                gs(3, 4),
+                gs(30, 30),
+                gs(12, 12),
+                gs(40, 40),
+                gs(20, 25)
+            ],
+            &[false, true, false, false, true, true]
+        ),
+        [true, true, false, true, false, true],
+        "iki sınıfta da tek gizli"
+    );
+    // Öbür sınıftaki daha küçük tabaka (11/11, düştü) seçilmez.
+    assert_eq!(
+        k3d_gizle(
+            &[gs(5, 5), gs(11, 11), gs(30, 30), gs(20, 20)],
+            &[false, true, false, false]
+        ),
+        [true, false, false, true]
+    );
+    // İnceleme: Ankara 12/12, İstanbul 10/11, İzmir 6/6, Bursa 2/1 (düştü).
+    assert_eq!(
+        k3d_gizle(
+            &[gs(12, 12), gs(10, 11), gs(6, 6), gs(2, 1)],
+            &[false, false, false, true]
+        ),
+        [false, true, true, true]
+    );
+    // Tek düşmüş tabaka büyükse gizlenmez; düşmeyen sınıfta iki küçük tabaka varsa yalnızca onlar.
+    assert_eq!(
+        k3d_gizle(
+            &[gs(12, 12), gs(5, 6), gs(6, 6), gs(20, 20)],
+            &[false, false, false, true]
+        ),
+        [false, true, true, false]
+    );
+}
+
+/// K3d akışta: gizlenen tabakalar `k3d_gizle`'nin (atanan sayıları ve "düştü" ile) verdiğidir;
+/// gizlenenlerde `sonuclu` yoktur, gösterilenlerde vardır. Her tabakada `w_s > 0` ve `m_s` atanan
+/// sayılarının toplamıdır. (Atanan sayılarının, iki ağırlığın ve durumun Excel'deki yeri
+/// `analiz_yaz::k3d_tabakalar_sayfasi`'nda denetlenir.)
 #[test]
 fn k3d_akista() {
     use equiset_core::analiz::akis::k3d_gizle;
@@ -1734,7 +1802,8 @@ fn k3d_akista() {
     while !a.on_cekim().step(1_000).bitti {}
     let s = a.b_ile(200).unwrap();
     let atanan: Vec<_> = s.tabakalar.iter().map(|t| t.atanan).collect();
-    let beklenen = k3d_gizle(&atanan);
+    let dustu: Vec<bool> = s.tabakalar.iter().map(|t| t.dustu).collect();
+    let beklenen = k3d_gizle(&atanan, &dustu);
     assert!(beklenen.iter().any(|&g| g), "küçük tabaka yok");
     for (t, &g) in s.tabakalar.iter().zip(&beklenen) {
         assert_eq!(t.sonuclu.is_none(), g, "{}", t.etiket);

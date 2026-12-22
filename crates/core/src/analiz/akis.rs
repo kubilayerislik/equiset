@@ -372,31 +372,37 @@ pub struct TabakaSatiri {
     pub w_s: f64,
     pub atanan: GrupSayilari,
     /// Sonucu olan kişi sayıları. K3d (proje sahibi, 22 Aralık 2026): atama anında gruplardan
-    /// birinde [`KUCUK_ORNEK`]'ten (10) az kişi olan tabakada `None`; tek bir tabaka gizlenirse
-    /// tamamlayıcı olarak bir tabaka daha (bkz. [`k3d_gizle`]).
+    /// birinde [`KUCUK_ORNEK`]'ten (10) az kişi olan tabakada `None`; bir sınıfta ("düştü" ya da
+    /// "düşmedi") tek gizli tabaka kalırsa tamamlayıcı olarak aynı sınıftan bir tabaka daha (bkz.
+    /// [`k3d_gizle`]).
     pub sonuclu: Option<GrupSayilari>,
     /// Gözlenen atamada düştü mü (boş tabaka kuralı).
     pub dustu: bool,
 }
 
 /// K3d: hangi tabakaların "Sonucu olan" sayıları gizlenir. `atanan`: tabaka sırasıyla atama
-/// anındaki grup sayıları.
+/// anındaki grup sayıları; `dustu`: aynı sırayla, tabaka gözlenen atamada düştü mü.
 /// - Gruplardan birinde [`KUCUK_ORNEK`]'ten az kişi olan tabakalar gizlenir (eşik atama anındaki
 ///   sayılara bakar; gerekçe K3b madde 3).
-/// - Tamamlayıcı gizleme: yalnızca bir tabaka gizlendiyse, kalanlar arasında atamadaki en küçük
-///   grup sayısı en az olan tabaka da gizlenir; eşitlikte tabaka sırasında ilk olan. Başka tabaka
-///   yoksa bir şey yapılmaz (o sayılar zaten Özet'teki toplamlardır).
-pub fn k3d_gizle(atanan: &[GrupSayilari]) -> Vec<bool> {
+/// - Tamamlayıcı gizleme, sınıf içinde (proje sahibi, 22 Aralık 2026; güvenlik incelemesi, seçenek
+///   a): "düştü" ve "düşmedi" iki ayrı sınıftır. Özet'teki "Analize giren" toplamı düşmeyenlerin,
+///   "Sonucu olan" − "Analize giren" düşenlerin toplamıdır; bu yüzden bir sınıfta tek bir gizli
+///   tabaka kalırsa aynı sınıftan, atamadaki en küçük grup sayısı en az olan tabaka da gizlenir;
+///   eşitlikte tabaka sırasında ilk olan. Sınıfta başka tabaka yoksa bir şey yapılmaz (ikinci
+///   bilinen sınır).
+pub fn k3d_gizle(atanan: &[GrupSayilari], dustu: &[bool]) -> Vec<bool> {
+    debug_assert_eq!(atanan.len(), dustu.len());
     let kucuk = |g: &GrupSayilari| g.deney.min(g.kontrol);
     let mut gizli: Vec<bool> = atanan.iter().map(|g| kucuk(g) < KUCUK_ORNEK).collect();
-    if gizli.iter().filter(|&&g| g).count() == 1
-        && let Some((i, _)) = atanan
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| !gizli[*i])
-            .min_by_key(|(_, g)| kucuk(g))
-    {
-        gizli[i] = true;
+    for sinif in [false, true] {
+        let uye = |i: usize| dustu[i] == sinif;
+        if (0..atanan.len()).filter(|&i| uye(i) && gizli[i]).count() == 1
+            && let Some(i) = (0..atanan.len())
+                .filter(|&i| uye(i) && !gizli[i])
+                .min_by_key(|&i| kucuk(&atanan[i]))
+        {
+            gizli[i] = true;
+        }
     }
     gizli
 }
@@ -819,25 +825,27 @@ impl Analiz {
             .iter()
             .map(|kisiler| grup_say(&mut kisiler.iter().copied()))
             .collect();
-        let k3d = k3d_gizle(&tabaka_atanan);
+        let dustu: Vec<bool> = (0..tabaka_atanan.len())
+            .map(|s| {
+                tau_hat
+                    .as_ref()
+                    .is_none_or(|th| th.dusen.binary_search(&sayi(s)).is_ok())
+            })
+            .collect();
+        let k3d = k3d_gizle(&tabaka_atanan, &dustu);
         let tabakalar = t
             .sonuc
             .plan
             .tabakalar
             .iter()
             .enumerate()
-            .map(|(s, tb)| {
-                let s32 = sayi(s);
-                TabakaSatiri {
-                    etiket: tb.etiket.clone(),
-                    m_s: o.m_s[s],
-                    w_s: f64::from(o.m_s[s]) / m_top as f64,
-                    atanan: tabaka_atanan[s],
-                    sonuclu: (!k3d[s]).then(|| grup_say(&mut o.sonuclu[s].iter().map(|&(p, _)| p))),
-                    dustu: tau_hat
-                        .as_ref()
-                        .is_none_or(|th| th.dusen.binary_search(&s32).is_ok()),
-                }
+            .map(|(s, tb)| TabakaSatiri {
+                etiket: tb.etiket.clone(),
+                m_s: o.m_s[s],
+                w_s: f64::from(o.m_s[s]) / m_top as f64,
+                atanan: tabaka_atanan[s],
+                sonuclu: (!k3d[s]).then(|| grup_say(&mut o.sonuclu[s].iter().map(|&(p, _)| p))),
+                dustu: dustu[s],
             })
             .collect();
 

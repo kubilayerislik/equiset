@@ -197,8 +197,15 @@ fn denetle(c: &Denetci, s: &AnalizSonucu) {
             }
         })
         .collect();
+    let r_dustu: Vec<bool> = (0..s.tabakalar.len())
+        .map(|i| {
+            c.r_degeri(&format!("tabaka_{i}_dustu"))
+                .unwrap_or_else(|| panic!("R'da tabaka_{i}_dustu yok"))
+                != 0.0
+        })
+        .collect();
     let gizli: Vec<bool> = s.tabakalar.iter().map(|t| t.sonuclu.is_none()).collect();
-    if gizli != k3d_gizle(&r_atanan) {
+    if gizli != k3d_gizle(&r_atanan, &r_dustu) {
         c.hatalar.borrow_mut().push(format!(
             "K3d gizleme deseni R'ın sayılarıyla uyuşmuyor: {gizli:?}"
         ));

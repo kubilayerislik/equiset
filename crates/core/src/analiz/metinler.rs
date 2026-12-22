@@ -142,6 +142,9 @@ pub mod tr {
     pub const K3D_TABAKA_ONCE: &str = "Az kişili tabakaları korumak için";
     /// YER TUTUCU (K3d): sayıdan sonra.
     pub const K3D_TABAKA_SONRA: &str = "tabakada sonucu olan kişi sayıları gösterilmiyor.";
+    /// YER TUTUCU (K3d, proje sahibi, 22 Aralık 2026): Tabakalar'da gizlenen tabakanın "Sonucu
+    /// olan" hücrelerine boş yerine yazılan metin.
+    pub const K3D_GIZLI: &str = "gizli";
 
     /// İç hata.
     pub const IC_HATA: &str = "İç hata";

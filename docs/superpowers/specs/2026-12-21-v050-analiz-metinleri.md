@@ -129,6 +129,8 @@ Sıra:
 | Analiz ağırlığı sütunu (düşen tabaka) | `TIRE` | — | | K | Görev 8 kararı 1 |
 | Tablonun altında, düşen tabaka varsa | `DUSEN_TABAKA` | “düştü” işaretli tabakalarda gruplardan birinde sonucu olan kimse kalmadığı için bu tabakalar analize girmedi; ağırlıkları kalan tabakalar arasında yeniden ölçeklendi. | | E | Karar 2, boş tabaka kuralı madde 6 |
 | A sütunu (aynı durumda) | `ETIKET_HESAP_DISI` | Düşen tabakalarda kalan atanan kişilerin payı | | E | Karar 2, boş tabaka kuralı madde 6 |
+| "Sonucu olan" hücreleri, K3d ile gizlenen tabakada | (adı Görev 11'de) | gizli | | K (yer tutucu) | K3d, 22 Aralık 2026 kararı 5 |
+| Tablonun altında, K3d ile gizlenen tabaka varsa | (adı Görev 11'de) | Az kişili tabakaları korumak için N tabakada sonucu olan kişi sayıları gösterilmiyor. | | K (yer tutucu) | K3d |
 
 ## Randomizasyon dağılımı
 

@@ -48,6 +48,21 @@ maddeler bu tabloya eklenir.
   Bu karar, ilk kısaltma kararının ("Herkeste aynı; dengelemeye katılamaz.") yerini alır.
 
   Gerekçe: Dar satırda eski metin 3–4 satıra kırılıyordu.
+- **Kesinleşen üç metin** (proje sahibi, 22 Aralık 2026). Bugünkü hâlleriyle kesin olarak onaylandı; kaynak
+  `web/src/metinler-v031.ts`.
+  - **`GRAFIK_OKUNAN`** (Görev 27; birlikte kullanılan `GRAFIK_OKUNAN_AYNI` ve `GRAFIK_DEGER_YOK` dahil). Grafik
+    satırının ekran okuyucu metni; örnekler:
+    - "İl, İstanbul: küçük fark; fark 0,170; Kontrol grubunda daha fazla (Deney %22,2, Kontrol %29,6)."
+    - "Yaş: fark hesaplanamadı (Deney 44,08, Kontrol değer yok)."
+  - **`TEK_DEGER_BOS_ILETISI`** (Görev 31a): "“{sütun}” sütununda tek bir değer (“{değer}”) ve boş hücreler var.
+    Boş hücreler eksik sayılır. Boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın."
+  - **`EKSIK_DOKUMU` ve ekleri** (Görev 32):
+    - `EKSIK_DOKUMU`: "Eksik bilgi yüzünden {N} kişi (listenin {yüzde}) gruplara alınmadı: {liste}."
+    - `EKSIK_DOKUMU_KALAN`: "ve {N} bilgi daha".
+    - `EKSIK_DOKUMU_CAKISMA`: "Bir kişi birden fazla bilgide eksik olabilir."
+    - `EKSIK_DOKUMU_RASTGELE`: "Öteki {N} kişi, grup sayıları listeden az olduğu için rastgele seçimle dışarıda
+      kaldı."
+  - İki metin için çeviri sırasında gözden geçirilecek notlar `docs/v040-istekler.md`'de.
 - **Kullanım kılavuzu, 5. bölüm, kontrol listesi** (Görev 31 A, seçenek A; proje sahibi, 20 Aralık 2026). Madde adları
   aynı kalır. Bu değişiklik, 5. bölümün kısa bir son sayfayla bitmemesi için yapıldı (`kilavuz-a` `8961da3`).
   1. **Açık bilgiler.**

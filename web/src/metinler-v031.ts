@@ -66,7 +66,7 @@ export const AYRINTILI_GRAFIK = 'Ayrıntılı grafik';
 export const GRAFIK_ISARET_ACIKLAMASI = '▲ küçük fark (|fark| ≥ 0,1)';
 
 /**
- * Grafik satırının ekran okuyucu metni (Görev 27 ve düzeltmesi; proje sahibi kararı, yer tutucu):
+ * Grafik satırının ekran okuyucu metni (Görev 27 ve düzeltmesi; proje sahibi kararı; kesin, 22 Aralık 2026):
  * işaretsiz Fark, yön sözle ve değerler, özet listesiyle aynı dil ve sıra. `fark` işaretsiz metin ya da
  * tanımsızsa `null` ("fark hesaplanamadı"; yön söylenmez). `yon`: "{grup} grubunda daha fazla"
  * (`GRAFIK_METINLERI.yon`), Fark 0 ise `GRAFIK_OKUNAN_AYNI`. `degerler`: [deney adı, değer, kontrol adı,
@@ -115,7 +115,7 @@ export const KIMLIK_BENZERI_NEDENI =
 
 /**
  * Tek değerli ve boş hücreli sütunun satırının altındaki ileti (Görev 31a; proje sahibi, 20 Aralık
- * 2026; yer tutucu). Sütun adı ve değer dosyadakilerdir.
+ * 2026; kesin, 22 Aralık 2026). Sütun adı ve değer dosyadakilerdir.
  */
 export const TEK_DEGER_BOS_ILETISI = (sutun: string, deger: string): string =>
   `“${sutun}” sütununda tek bir değer (“${deger}”) ve boş hücreler var. Boş hücreler eksik sayılır. Boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın.`;
@@ -132,7 +132,7 @@ export const COK_SECENEK_BILGISI = (sutun: string, n: number): string =>
 
 /**
  * Sonuç kartında "gruba alınmayan N" satırının altındaki döküm (Görev 32; proje sahibi, 20 Aralık 2026;
- * yer tutucu). `kisi` biçimlenmiş sayı, `yuzde` "%43'ü" gibi ekli yüzde, `liste` "Burs 24, Yaş 3" gibi
+ * kesin, 22 Aralık 2026). `kisi` biçimlenmiş sayı, `yuzde` "%43'ü" gibi ekli yüzde, `liste` "Burs 24, Yaş 3" gibi
  * sütun listesi (gerekirse "ve N bilgi daha" ile).
  */
 export const EKSIK_DOKUMU = (kisi: string, yuzde: string, liste: string): string =>

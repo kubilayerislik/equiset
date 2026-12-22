@@ -42,5 +42,11 @@ Arayüzdeki "birebir eşit dağıt" ifadeleri (Bilgiler ekranındaki anahtar, `T
 
   v0.4.0 tasarımında iki düzen birleştirilir. Her metnin iki dilde de bulunduğunu denetleyen bir eksiksizlik
   denetimi eklenir. v0.5.0'da şimdilik yeniden adlandırma yapılmaz.
+- **Çeviri sırasında gözden geçirilecek iki v0.3.1 metni** (proje sahibi, 22 Aralık 2026):
+  1. **`TEK_DEGER_BOS_ILETISI`.** İletideki “Hayır” her değere uymuyor; örneğin tek değer “1” ya da “Var” olabilir.
+     Önerilen yön: "Boşlar başka bir değer anlamına geliyorsa (örneğin “Hayır” ya da 0) bunu dosyaya açıkça yazın."
+  2. **`EKSIK_DOKUMU_RASTGELE`.** "grup sayıları listeden az" karşılaştırması tam değil, çünkü rastgele seçim eksik
+     bilgili kişiler çıktıktan sonra kalanlarla yapılıyor. Önerilen yön: "grupların toplamı, gruplara alınabilecek
+     kişi sayısından az olduğu için".
 - v0.5.0'ın analiz okuyucusu (`analiz_dosyasi_oku`) da sayfaları adla buluyor; v0.4.0'ın işaret tabanlı bulma işlevi
   gelince onu kullanacak (v050 planı, Görev 13 önkoşulu).

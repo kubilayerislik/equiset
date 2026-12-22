@@ -136,6 +136,13 @@ pub mod tr {
     /// YER TUTUCU (K3a/K3b): özet satırında sayıdan sonra.
     pub const AZ_KISILI_SECENEK_SONRA: &str = "satır gösterilmiyor.";
 
+    /// YER TUTUCU (K3d, proje sahibi, 22 Aralık 2026): Tabakalar tablosunun altındaki özet satırı,
+    /// sayıdan önce. Cümle: "Az kişili tabakaları korumak için N tabakada sonucu olan kişi sayıları
+    /// gösterilmiyor."
+    pub const K3D_TABAKA_ONCE: &str = "Az kişili tabakaları korumak için";
+    /// YER TUTUCU (K3d): sayıdan sonra.
+    pub const K3D_TABAKA_SONRA: &str = "tabakada sonucu olan kişi sayıları gösterilmiyor.";
+
     /// İç hata.
     pub const IC_HATA: &str = "İç hata";
 

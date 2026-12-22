@@ -115,7 +115,7 @@ fn b_ile_tam_b_bitir_ile_ayni() {
         .flat_map(|b| b.kayitlar.iter().cloned())
         .take(999)
         .collect();
-    let urun = a.bitir(bloklar, 0.0).unwrap();
+    let urun = a.bitir(bloklar).unwrap();
     let test = kurulu(&x, istek()).b_ile(10_000).unwrap();
     assert_eq!(json(&urun), json(&test));
 
@@ -170,7 +170,7 @@ fn izgara_karar_kesin_aralikla_ayni() {
             .iter()
             .flat_map(|b| b.kayitlar.iter().cloned())
             .collect();
-        let s = a.bitir(bloklar, 0.0).unwrap();
+        let s = a.bitir(bloklar).unwrap();
         let e = s.etki.as_ref().unwrap();
         let (alt, ust) = match e.aralik {
             Some(Aralik::Sinirli { alt, ust }) => (alt, ust),
@@ -346,7 +346,7 @@ fn isciyle(xlsx: &[u8], ist: AnalizIstegi, w: u32) -> String {
         }
     });
     let bloklar: Vec<BlokSonucu> = yer.into_iter().map(Option::unwrap).collect();
-    json(&a.bitir(bloklar, 0.0).unwrap())
+    json(&a.bitir(bloklar).unwrap())
 }
 
 /// `bitir`'in `AnalizSonucu` JSON'u 1, 2, 3 ve 8 işçide bayt bayt aynıdır. Senaryolar: R

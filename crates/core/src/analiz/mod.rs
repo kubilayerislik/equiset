@@ -32,7 +32,7 @@ pub use oku::{AnalizDosyasi, analiz_dosyasi_oku};
 pub use ozet::{GrupOzeti, analiz_ornegi, analiz_ornegi_dengesi, grup_ozetleri, hedges_g};
 pub use sonuc::{SonucDegerleri, SonucTuru, onerilen_tur, sonuc_degerleri};
 pub use tasarim::{Tasarim, tasarim_kur};
-pub use yaz::analiz_yaz;
+pub use yaz::{CalismaOlcumleri, analiz_yaz};
 
 /// Referans atama sayısı (sabit).
 pub const B: u32 = 10_000;

@@ -17,7 +17,8 @@ use analiz_senaryolar::{AnalizSen, G, gurultu, istek, kitap_oku, ornek_kucuk, so
 use calamine::Data;
 use equiset_core::analiz::metinler::tr as m;
 use equiset_core::analiz::{
-    Analiz, AnalizSonucu, Aralik, BlokSonucu, analiz_dosyasi_oku, analiz_yaz,
+    Analiz, AnalizSonucu, Aralik, BlokSonucu, CalismaOlcumleri, OnCekimOzeti, analiz_dosyasi_oku,
+    analiz_yaz,
 };
 use equiset_core::cell::Cell;
 use equiset_core::io::sonuc::JSON_HUCRE_SINIRI;
@@ -27,6 +28,19 @@ use rand_chacha::rand_core::SeedableRng;
 
 /// Testlerin sabit analiz zamanı: 2026-12-21 12:00:00 UTC.
 const ZAMAN_MS: i64 = 1_797_854_400_000;
+
+/// Testlerin sabit çalışma ölçümleri (proje sahibi, 22 Aralık 2026: ölçümler sonucun dışında,
+/// testlerde sabit).
+const OLCUM: CalismaOlcumleri = CalismaOlcumleri {
+    zaman_unix_ms: ZAMAN_MS,
+    sure_sn: 1.5,
+    on_cekim: OnCekimOzeti {
+        deneme: 1_000,
+        kabul: 100,
+        kabul_orani: 0.1,
+        farkli_atama: 97,
+    },
+};
 
 type Kitap = Vec<(String, Vec<Vec<Data>>)>;
 
@@ -51,12 +65,12 @@ fn kur(ad: &'static str, girdi: Vec<u8>, istek: equiset_core::analiz::AnalizIste
     // analizi baştan sona, Excel yazımı dahil koşan test budur (beş noktadaki kararlar 4).
     let s = if ad == TAM_AKIS {
         let bloklar: Vec<BlokSonucu> = (0..100).map(|i| a.blok(i)).collect();
-        a.bitir(bloklar, 0.0)
+        a.bitir(bloklar)
     } else {
         a.b_ile(B_TEST)
     }
     .unwrap_or_else(|e| panic!("{ad}: {e}"));
-    let xlsx = analiz_yaz(&s, ZAMAN_MS).unwrap_or_else(|e| panic!("{ad}: {e}"));
+    let xlsx = analiz_yaz(&s, &OLCUM).unwrap_or_else(|e| panic!("{ad}: {e}"));
     let kitap = kitap_oku(&xlsx);
     Durum {
         ad,
@@ -336,9 +350,10 @@ fn kisi_satiri_yok() {
                 t.w_s,
                 f64::from(t.atanan.deney),
                 f64::from(t.atanan.kontrol),
-                f64::from(t.sonuclu.deney),
-                f64::from(t.sonuclu.kontrol),
             ]);
+            if let Some(so) = t.sonuclu {
+                izinli.extend([f64::from(so.deney), f64::from(so.kontrol)]);
+            }
             if !t.dustu {
                 izinli.push(f64::from(t.m_s) / kalan as f64);
             }
@@ -441,6 +456,16 @@ fn parametreler_ascii() {
         let mut s = serde_json::to_value(&d.s).unwrap();
         s["analiz_tohumu"] = j["analiz_tohumu"].clone();
         assert_eq!(j, s, "{}", d.ad);
+        // Çalışma ölçümleri yalnızca Parametreler satırlarında; JSON'da yok.
+        for k in ["sure_sn", "on_cekim"] {
+            assert!(j.get(k).is_none(), "{}: JSON'da {k}", d.ad);
+        }
+        let o = &OLCUM.on_cekim;
+        assert_eq!(p["sure_sn"], "1.5");
+        assert_eq!(p["on_cekim_deneme"], o.deneme.to_string());
+        assert_eq!(p["on_cekim_kabul"], o.kabul.to_string());
+        assert_eq!(p["on_cekim_kabul_orani"], "0.1");
+        assert_eq!(p["on_cekim_farkli_atama"], o.farkli_atama.to_string());
     }
 }
 
@@ -708,7 +733,7 @@ fn tabakalar_iki_agirlik() {
 #[test]
 fn ayni_bayt() {
     let d = durum("tabakali");
-    assert_eq!(analiz_yaz(&d.s, ZAMAN_MS).unwrap(), d.xlsx);
+    assert_eq!(analiz_yaz(&d.s, &OLCUM).unwrap(), d.xlsx);
 }
 
 /// Özet'teki sayımlar ve tasarım cümlesi; atanmayan değerli cümlesi yalnızca gerektiğinde.
@@ -906,7 +931,7 @@ fn sdp_sifir_cumlesi() {
 }
 
 fn ozet_metinleri(s: &AnalizSonucu) -> Vec<String> {
-    let x = analiz_yaz(s, ZAMAN_MS).unwrap();
+    let x = analiz_yaz(s, &OLCUM).unwrap();
     let k = kitap_oku(&x);
     let izgara = &k.iter().find(|(a, _)| a == m::SAYFA_OZET).unwrap().1;
     metinler(izgara).into_iter().map(str::to_string).collect()
@@ -961,4 +986,44 @@ fn denge_ozet_satiri_var() {
         m::AZ_KISILI_SECENEK_SONRA
     );
     assert!(metinler(sayfa(d, m::SAYFA_DENGE)).contains(&ozet.as_str()));
+}
+
+/// K3d (proje sahibi, 22 Aralık 2026): Tabakalar'da gizlenen tabakanın "Sonucu olan" hücreleri
+/// boştur; atanan sayıları, iki ağırlık ve durum yerinde durur. Tablonun altında özet cümlesi
+/// gizlenen tabaka sayısıyla yazılır; gizlenen yoksa cümle yoktur.
+#[test]
+fn k3d_tabakalar_sayfasi() {
+    let mut gizli_goruldu = false;
+    for d in durumlar() {
+        let izgara = sayfa(d, m::SAYFA_TABAKALAR);
+        let n_gizli = d.s.tabakalar.iter().filter(|t| t.sonuclu.is_none()).count();
+        for (i, t) in d.s.tabakalar.iter().enumerate() {
+            let s = &izgara[i + 1];
+            let h = |c: usize| s.get(c).cloned().unwrap_or(Data::Empty);
+            assert_eq!(h(1), Data::Float(f64::from(t.m_s)), "{}", d.ad);
+            assert_eq!(h(2), Data::Float(t.w_s), "{}", d.ad);
+            assert_ne!(h(3), Data::Empty, "{}: analiz ağırlığı yok", d.ad);
+            assert_eq!(h(4), Data::Float(f64::from(t.atanan.deney)));
+            assert_eq!(h(5), Data::Float(f64::from(t.atanan.kontrol)));
+            assert_eq!(metin(&h(8)) == Some(m::DUSTU), t.dustu, "{}: durum", d.ad);
+            match t.sonuclu {
+                Some(so) => {
+                    assert_eq!(h(6), Data::Float(f64::from(so.deney)));
+                    assert_eq!(h(7), Data::Float(f64::from(so.kontrol)));
+                }
+                None => {
+                    gizli_goruldu = true;
+                    assert_eq!((h(6), h(7)), (Data::Empty, Data::Empty), "{}", d.ad);
+                }
+            }
+        }
+        let cumle = format!("{} {n_gizli} {}", m::K3D_TABAKA_ONCE, m::K3D_TABAKA_SONRA);
+        assert_eq!(
+            metinler(izgara).contains(&cumle.as_str()),
+            n_gizli > 0,
+            "{}",
+            d.ad
+        );
+    }
+    assert!(gizli_goruldu, "hiçbir senaryoda gizlenen tabaka yok");
 }

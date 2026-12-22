@@ -216,7 +216,7 @@ fn calistir(xlsx: &[u8], istek: AnalizIstegi) -> AnalizSonucu {
     let mut a = Analiz::kur(xlsx, istek).unwrap_or_else(|e| panic!("{e}"));
     while !a.on_cekim().step(1_000).bitti {}
     let bloklar: Vec<BlokSonucu> = (0..100).map(|i| a.blok(i)).collect();
-    a.bitir(bloklar, 1.5).unwrap_or_else(|e| panic!("{e}"))
+    a.bitir(bloklar).unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// Her sonuçta geçerli olan tutarlılıklar.
@@ -247,8 +247,21 @@ fn tutarli(s: &AnalizSonucu) {
     };
     assert_eq!(top(&|t| t.atanan.deney), a.deney);
     assert_eq!(top(&|t| t.atanan.kontrol), a.kontrol);
-    assert_eq!(top(&|t| t.sonuclu.deney), so.deney);
-    assert_eq!(top(&|t| t.sonuclu.kontrol), so.kontrol);
+    // K3d: gizlenen tabaka yoksa sonucu olanların toplamı sayımlarla aynı; varsa gösterilenlerin
+    // toplamı ondan büyük değil.
+    let gosterilen = |f: &dyn Fn(&equiset_core::analiz::GrupSayilari) -> u32| {
+        s.tabakalar
+            .iter()
+            .filter_map(|t| t.sonuclu.as_ref().map(f))
+            .sum::<u32>()
+    };
+    if s.tabakalar.iter().all(|t| t.sonuclu.is_some()) {
+        assert_eq!(gosterilen(&|g| g.deney), so.deney);
+        assert_eq!(gosterilen(&|g| g.kontrol), so.kontrol);
+    } else {
+        assert!(gosterilen(&|g| g.deney) <= so.deney);
+        assert!(gosterilen(&|g| g.kontrol) <= so.kontrol);
+    }
     assert_eq!(top(&|t| t.m_s), a.deney + a.kontrol);
     let w: f64 = s.tabakalar.iter().map(|t| t.w_s).sum();
     assert!((w - 1.0).abs() < 1e-12, "{w}");
@@ -261,11 +274,6 @@ fn tutarli(s: &AnalizSonucu) {
     assert_eq!(s.en_kucuk_p, beklenen);
     // Farklı atama sayıları.
     assert!(s.farkli_atama >= 1 && s.farkli_atama <= s.b);
-    let o = s.on_cekim;
-    assert!(o.kabul >= 1 && o.kabul <= 100 && o.deneme >= o.kabul);
-    assert_eq!(o.kabul_orani, o.kabul as f64 / o.deneme as f64);
-    assert!(o.farkli_atama >= 1 && u64::from(o.farkli_atama) <= o.kabul);
-    assert_eq!(s.sure_sn, 1.5);
     // Ayrılma.
     let r = s.ayrilma;
     let atanan = f64::from(a.deney + a.kontrol);
@@ -340,8 +348,8 @@ fn etki_bulunur() {
         let e = s.etki.as_ref().unwrap_or_else(|| panic!("{ad}: etki yok"));
         let g = e.gruplar.as_ref().and_then(|gr| gr.g);
         println!(
-            "{ad}: τ̂ = {}, p = {}, aralık = {:?}, g = {:?}, ön çekim {:?}, dusen_cekilis {}",
-            e.tau, e.p.p, e.aralik, g, s.on_cekim, s.dusen_cekilis
+            "{ad}: τ̂ = {}, p = {}, aralık = {:?}, g = {:?}, dusen_cekilis {}",
+            e.tau, e.p.p, e.aralik, g, s.dusen_cekilis
         );
         assert!(e.p.p < 0.01, "{ad}: p = {}", e.p.p);
         assert!(e.anlamli, "{ad}");
@@ -724,8 +732,6 @@ fn k2_k5_kucuk_ornek() {
             "en_kucuk_p",
             "her_zaman_uc",
             "farkli_atama",
-            "on_cekim",
-            "sure_sn",
             "ayrilma",
             "analiz_ornegi_dengesi",
             "analiz_ornegi_dengesi_yok",
@@ -1365,24 +1371,24 @@ fn bitir_sira_ve_sayi() {
     ters.swap(3, 4);
     let mut a = kur();
     while !a.on_cekim().step(1_000).bitti {}
-    ic_hata(a.bitir(ters, 0.0));
+    ic_hata(a.bitir(ters));
     // Sayı yanlış: 99 blok.
     let mut a = kur();
     while !a.on_cekim().step(1_000).bitti {}
-    ic_hata(a.bitir(bloklar[..99].to_vec(), 0.0));
+    ic_hata(a.bitir(bloklar[..99].to_vec()));
     // Bir blokta 99 kayıt.
     let mut eksik = bloklar.clone();
     eksik[7].kayitlar.pop();
     let mut a = kur();
     while !a.on_cekim().step(1_000).bitti {}
-    ic_hata(a.bitir(eksik, 0.0));
+    ic_hata(a.bitir(eksik));
     // Ön çekim yapılmadı.
-    ic_hata(kur().bitir(bloklar.clone(), 0.0));
+    ic_hata(kur().bitir(bloklar.clone()));
     // Doğru sırayla geçer; blok saf: aynı blok iki kez aynı sonucu verir.
     assert_eq!(kur().blok(5), bloklar[5]);
     let mut a = kur();
     while !a.on_cekim().step(1_000).bitti {}
-    assert!(a.bitir(bloklar, 0.0).is_ok());
+    assert!(a.bitir(bloklar).is_ok());
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1587,10 +1593,8 @@ fn alt_alanlar_sabit() {
         anahtarlar(&v["her_zaman_uc"]),
         sirali(&["tanimsiz", "ayni_bolunme"])
     );
-    assert_eq!(
-        anahtarlar(&v["on_cekim"]),
-        sirali(&["deneme", "kabul", "kabul_orani", "farkli_atama"])
-    );
+    // Çalışma ölçümleri (süre, ön çekim) sonuçta yok.
+    assert!(v.get("on_cekim").is_none() && v.get("sure_sn").is_none());
     assert_eq!(
         anahtarlar(&v["ayrilma"]),
         sirali(&["genel", "fark", "p", "wwc_temkinli", "wwc_iyimser"])
@@ -1619,6 +1623,121 @@ fn alt_alanlar_sabit() {
             "{t}"
         );
         assert_eq!(anahtarlar(&t["atanan"]), grup_sayilari);
-        assert_eq!(anahtarlar(&t["sonuclu"]), grup_sayilari);
+        // K3d: gizlenen tabakada null.
+        if !t["sonuclu"].is_null() {
+            assert_eq!(anahtarlar(&t["sonuclu"]), grup_sayilari);
+        }
+    }
+}
+
+/// Çalışma ölçümleri (proje sahibi, 22 Aralık 2026): ön çekim farklı noktalarda durdurulduğunda
+/// (1 kabulde ve tamamlandığında) `AnalizSonucu`'nun JSON'u bayt bayt aynıdır. "Ön çekim sonucu
+/// etkilemez" iddiasının kanıtı. Ön çekimin özeti ise durdurulduğu ana bağlıdır.
+#[test]
+fn on_cekim_sonucu_etkilemez() {
+    let dosya = sayi_sonucu(&ornek_kucuk(), 2.0, 17);
+    let ist = istek(SonucTuru::Sayi, AnalizAlfa::Bes);
+    let calis = |dur: &dyn Fn(&mut Analiz) -> bool| {
+        let mut a = Analiz::kur(&dosya, ist.clone()).unwrap();
+        while !dur(&mut a) {}
+        let ozet = a.on_cekim_ozeti();
+        let bloklar: Vec<BlokSonucu> = (0..100).map(|i| a.blok(i)).collect();
+        (
+            serde_json::to_string(&a.bitir(bloklar).unwrap()).unwrap(),
+            ozet,
+        )
+    };
+    // 1 kabulde durur.
+    let (bir, o1) = calis(&|a| {
+        a.on_cekim().step(1);
+        a.on_cekim().durum().kabul >= 1
+    });
+    // Sonuna kadar (100 kabul ya da 100 000 deneme).
+    let (tam, o2) = calis(&|a| a.on_cekim().step(1_000).bitti);
+    assert_eq!(o1.kabul, 1);
+    assert!(o2.kabul > o1.kabul, "{o2:?}");
+    assert_eq!(o2.kabul_orani, o2.kabul as f64 / o2.deneme as f64);
+    assert!(o2.farkli_atama >= 1 && u64::from(o2.farkli_atama) <= o2.kabul);
+    assert_eq!(bir, tam);
+}
+
+// ---------------------------------------------------------------------------------------------
+// K3d, küçük tabakalar (proje sahibi, 22 Aralık 2026).
+// ---------------------------------------------------------------------------------------------
+
+fn gs(deney: u32, kontrol: u32) -> equiset_core::analiz::GrupSayilari {
+    equiset_core::analiz::GrupSayilari { deney, kontrol }
+}
+
+/// 9/10 kişili tabaka gizlenir, 10/10 kişili tabaka gösterilir; iki küçük tabaka varsa yalnızca
+/// onlar gizlenir.
+#[test]
+fn k3d_dokuz_gizli_on_gorunur_iki_kucuk() {
+    use equiset_core::analiz::akis::k3d_gizle;
+    assert_eq!(
+        k3d_gizle(&[gs(9, 10), gs(10, 10), gs(5, 6), gs(50, 50)]),
+        [true, false, true, false]
+    );
+    assert_eq!(
+        k3d_gizle(&[gs(10, 9), gs(10, 10), gs(12, 11)]),
+        [true, true, false],
+        "tek küçük: 10/10 tamamlayıcı olarak gizlenir"
+    );
+}
+
+/// Tek küçük tabaka varsa, kalanlar arasında atamadaki en küçük grup sayısı en az olan da
+/// gizlenir; eşitlikte tabaka sırasında ilk olan. Başka tabaka yoksa yalnızca o.
+#[test]
+fn k3d_tamamlayici_gizleme() {
+    use equiset_core::analiz::akis::k3d_gizle;
+    assert_eq!(
+        k3d_gizle(&[gs(9, 10), gs(30, 30), gs(20, 25), gs(40, 40)]),
+        [true, false, true, false]
+    );
+    assert_eq!(
+        k3d_gizle(&[gs(30, 30), gs(20, 20), gs(25, 20), gs(1, 2)]),
+        [false, true, false, true],
+        "eşitlikte ilk"
+    );
+    assert_eq!(k3d_gizle(&[gs(3, 4)]), [true]);
+    assert_eq!(k3d_gizle(&[gs(10, 10), gs(30, 30)]), [false, false]);
+}
+
+/// K3d akışta: gizlenen tabakalarda `sonuclu` yoktur; gösterilenlerde vardır; atanan sayıları,
+/// ağırlık ve "düştü" her tabakada durur.
+#[test]
+fn k3d_akista() {
+    use equiset_core::analiz::akis::k3d_gizle;
+    // tabakali-600, 30/30 (R doğrulamasının "tabakali" tasarımı): küçük tabakalar var. B = 200
+    // (`b_ile`, test modu; tabaka satırları B'ye bağlı değil).
+    let b = senaryolar::testdata("tabakali-600.xlsx");
+    let roller = [
+        Id,
+        Numeric,
+        Numeric,
+        Numeric,
+        Categorical,
+        Categorical,
+        Stratum,
+        Unused,
+    ];
+    let c = senaryolar::yapilandirma(&b, "Sheet1", &roller, 30, 30, senaryolar::TOHUM);
+    let mut a = Allocator::new(&b, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    let atama = sonuc_yaz(&a.finish().unwrap()).unwrap();
+    let mut r = ChaCha20Rng::seed_from_u64(31);
+    let dosya = sonuc_ekle(&atama, |_, g| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        (g != G::Atanmadi).then_some(e)
+    });
+    let mut a = Analiz::kur(&dosya, istek(SonucTuru::Sayi, AnalizAlfa::Bes)).unwrap();
+    while !a.on_cekim().step(1_000).bitti {}
+    let s = a.b_ile(200).unwrap();
+    let atanan: Vec<_> = s.tabakalar.iter().map(|t| t.atanan).collect();
+    let beklenen = k3d_gizle(&atanan);
+    assert!(beklenen.iter().any(|&g| g), "küçük tabaka yok");
+    for (t, &g) in s.tabakalar.iter().zip(&beklenen) {
+        assert_eq!(t.sonuclu.is_none(), g, "{}", t.etiket);
+        assert!(t.w_s > 0.0 && t.m_s == t.atanan.deney + t.atanan.kontrol);
     }
 }

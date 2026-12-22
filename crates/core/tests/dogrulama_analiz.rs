@@ -19,8 +19,9 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
+use equiset_core::analiz::akis::k3d_gizle;
 use equiset_core::analiz::wwc::{Sinif, wwc_siniflandir};
-use equiset_core::analiz::{AnalizSonucu, Aralik, FarkTuru};
+use equiset_core::analiz::{AnalizSonucu, Aralik, FarkTuru, GrupSayilari};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -116,6 +117,16 @@ impl Denetci {
         self.kontrol(anahtar, Some(x.into()), Tur::Tam);
     }
 
+    /// R'daki değer; karşılaştırılmadan kullanılmış sayılır (K3d'nin gizlediği sayılar).
+    fn r_degeri(&self, anahtar: &str) -> Option<f64> {
+        let tam = format!("{}|{anahtar}", self.onek);
+        let y = self.d.get(&tam).copied();
+        if y.is_some() {
+            self.kullanilan.borrow_mut().insert(tam);
+        }
+        y
+    }
+
     fn bayrak(&self, anahtar: &str, b: bool) {
         self.tam(anahtar, u8::from(b));
     }
@@ -161,8 +172,36 @@ fn denetle(c: &Denetci, s: &AnalizSonucu) {
         c.bayrak(&format!("tabaka_{i}_dustu"), t.dustu);
         c.tam(&format!("tabaka_{i}_atanan_deney"), t.atanan.deney);
         c.tam(&format!("tabaka_{i}_atanan_kontrol"), t.atanan.kontrol);
-        c.tam(&format!("tabaka_{i}_sonuclu_deney"), t.sonuclu.deney);
-        c.tam(&format!("tabaka_{i}_sonuclu_kontrol"), t.sonuclu.kontrol);
+        // K3d: küçük tabakaların "Sonucu olan" sayıları sonuçta yoktur; yalnızca gösterilenler
+        // R'ınkilerle karşılaştırılır. Gizlenenlerin R'daki değerleri tüketilir; hangi
+        // tabakaların gizleneceği aşağıda R'ın atanan sayılarından ayrıca denetlenir.
+        if let Some(so) = t.sonuclu {
+            c.tam(&format!("tabaka_{i}_sonuclu_deney"), so.deney);
+            c.tam(&format!("tabaka_{i}_sonuclu_kontrol"), so.kontrol);
+        } else {
+            c.r_degeri(&format!("tabaka_{i}_sonuclu_deney"));
+            c.r_degeri(&format!("tabaka_{i}_sonuclu_kontrol"));
+        }
+    }
+    // K3d gizleme deseni, R'ın atanan sayılarına çekirdeğin kuralı uygulanarak.
+    let r_atanan: Vec<GrupSayilari> = (0..s.tabakalar.len())
+        .map(|i| {
+            let deger = |g: &str| {
+                c.r_degeri(&format!("tabaka_{i}_atanan_{g}"))
+                    .unwrap_or_else(|| panic!("R'da tabaka_{i}_atanan_{g} yok"))
+                    as u32
+            };
+            GrupSayilari {
+                deney: deger("deney"),
+                kontrol: deger("kontrol"),
+            }
+        })
+        .collect();
+    let gizli: Vec<bool> = s.tabakalar.iter().map(|t| t.sonuclu.is_none()).collect();
+    if gizli != k3d_gizle(&r_atanan) {
+        c.hatalar.borrow_mut().push(format!(
+            "K3d gizleme deseni R'ın sayılarıyla uyuşmuyor: {gizli:?}"
+        ));
     }
 
     let a = s.ayrilma;

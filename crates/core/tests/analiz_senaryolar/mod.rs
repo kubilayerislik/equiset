@@ -396,5 +396,5 @@ pub fn calistir(xlsx: &[u8], istek: AnalizIstegi) -> AnalizSonucu {
     let mut a = Analiz::kur(xlsx, istek).unwrap_or_else(|e| panic!("{e}"));
     while !a.on_cekim().step(1_000).bitti {}
     let bloklar: Vec<BlokSonucu> = (0..100).map(|i| a.blok(i)).collect();
-    a.bitir(bloklar, 0.0).unwrap_or_else(|e| panic!("{e}"))
+    a.bitir(bloklar).unwrap_or_else(|e| panic!("{e}"))
 }

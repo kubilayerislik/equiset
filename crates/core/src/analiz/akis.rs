@@ -371,9 +371,34 @@ pub struct TabakaSatiri {
     /// Tasarım ağırlığı m_s / Σ m_s (yeniden ölçeklenmemiş).
     pub w_s: f64,
     pub atanan: GrupSayilari,
-    pub sonuclu: GrupSayilari,
+    /// Sonucu olan kişi sayıları. K3d (proje sahibi, 22 Aralık 2026): atama anında gruplardan
+    /// birinde [`KUCUK_ORNEK`]'ten (10) az kişi olan tabakada `None`; tek bir tabaka gizlenirse
+    /// tamamlayıcı olarak bir tabaka daha (bkz. [`k3d_gizle`]).
+    pub sonuclu: Option<GrupSayilari>,
     /// Gözlenen atamada düştü mü (boş tabaka kuralı).
     pub dustu: bool,
+}
+
+/// K3d: hangi tabakaların "Sonucu olan" sayıları gizlenir. `atanan`: tabaka sırasıyla atama
+/// anındaki grup sayıları.
+/// - Gruplardan birinde [`KUCUK_ORNEK`]'ten az kişi olan tabakalar gizlenir (eşik atama anındaki
+///   sayılara bakar; gerekçe K3b madde 3).
+/// - Tamamlayıcı gizleme: yalnızca bir tabaka gizlendiyse, kalanlar arasında atamadaki en küçük
+///   grup sayısı en az olan tabaka da gizlenir; eşitlikte tabaka sırasında ilk olan. Başka tabaka
+///   yoksa bir şey yapılmaz (o sayılar zaten Özet'teki toplamlardır).
+pub fn k3d_gizle(atanan: &[GrupSayilari]) -> Vec<bool> {
+    let kucuk = |g: &GrupSayilari| g.deney.min(g.kontrol);
+    let mut gizli: Vec<bool> = atanan.iter().map(|g| kucuk(g) < KUCUK_ORNEK).collect();
+    if gizli.iter().filter(|&&g| g).count() == 1
+        && let Some((i, _)) = atanan
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !gizli[*i])
+            .min_by_key(|(_, g)| kucuk(g))
+    {
+        gizli[i] = true;
+    }
+    gizli
 }
 
 /// Analizin sonucu. Excel ve ekran yalnızca bunu okur.
@@ -406,9 +431,9 @@ pub struct AnalizSonucu {
     pub her_zaman_uc: HerZamanUc,
     /// B referans ataması arasında farklı atama sayısı (64 bitlik özetlerden).
     pub farkli_atama: u32,
-    pub on_cekim: OnCekimOzeti,
-    /// Çağıranın ölçtüğü süre (saniye).
-    pub sure_sn: f64,
+    // Süre ve ön çekimin özeti sonuçta yoktur: "çalışma ölçümleri"dir, yalnızca Parametreler'e
+    // yazılır (`yaz::CalismaOlcumleri`; proje sahibi, 22 Aralık 2026). Ön çekim sonucu
+    // değiştirmez; süre ve 60 saniyelik sınır makineye bağlıdır.
     pub ayrilma: Ayrilma,
     /// Analiz örneğinde denge (Karar 1 madde 4): ayrılma varsa ve τ̂ tanımlıysa. K3: yalnızca
     /// SMD'ler ve kişi sayıları; SMD'ler 2 ondalığa yuvarlanmıştır (S2). S2: gruplardan birinde
@@ -567,13 +592,9 @@ impl Analiz {
     /// Blokları 0..100 sırasıyla birleştirir ve sonucu hesaplar.
     ///
     /// `IcHata`: blok sayısı 100 değilse, i. blok i değilse, bir blokta 100 kayıt yoksa, ön çekim
-    /// yapılmadıysa ya da `sure_sn` NaN veya negatifse. Ön çekimde kabul yoksa
-    /// `AnalizOnCekimKabulYok` (spec §5.6).
-    pub fn bitir(
-        self,
-        bloklar: Vec<BlokSonucu>,
-        sure_sn: f64,
-    ) -> Result<AnalizSonucu, AnalizHatasi> {
+    /// yapılmadıysa. Ön çekimde kabul yoksa `AnalizOnCekimKabulYok` (spec §5.6). Süre ve ön
+    /// çekimin özeti sonuçta yoktur (çalışma ölçümleri; [`Analiz::on_cekim_ozeti`]).
+    pub fn bitir(self, bloklar: Vec<BlokSonucu>) -> Result<AnalizSonucu, AnalizHatasi> {
         if bloklar.len() != BLOK_SAYISI as usize {
             return Err(ic(format!(
                 "bitir: {} blok geldi, {BLOK_SAYISI} beklenirdi",
@@ -593,12 +614,24 @@ impl Analiz {
         }
         let dusen_cekilis = bloklar.iter().map(|b| b.dusen_cekilis).sum();
         let kayitlar: Vec<CekimKaydi> = bloklar.into_iter().flat_map(|b| b.kayitlar).collect();
-        self.sonuclandir(kayitlar, dusen_cekilis, sure_sn)
+        self.sonuclandir(kayitlar, dusen_cekilis)
+    }
+
+    /// Ön çekimin özeti (çalışma ölçümü; proje sahibi, 22 Aralık 2026): sonuca girmez, yalnızca
+    /// Parametreler'e yazılır. Ön çekim durdurulduğu ana bağlıdır; sonuç ona bağlı değildir.
+    pub fn on_cekim_ozeti(&self) -> OnCekimOzeti {
+        let on = self.on_cekim.durum();
+        OnCekimOzeti {
+            deneme: on.deneme,
+            kabul: on.kabul,
+            kabul_orani: on.kabul as f64 / on.deneme.max(1) as f64,
+            farkli_atama: farkli(self.on_cekim.ozetler().iter().copied()),
+        }
     }
 
     /// Yalnızca testler (plan, Görev 10 Step 2): B = `b` referans atamasıyla sonuç. Kayıtlar ürün
     /// akışının kayıtlarıdır (bloklar 0, 1, … sırasıyla, her blok kendi akışıyla), ilk `b` tanesi
-    /// alınır; `b = 10 000`'de sonuç `blok` 0..100 + `bitir`'inkiyle aynıdır. Süre 0 yazılır.
+    /// alınır; `b = 10 000`'de sonuç `blok` 0..100 + `bitir`'inkiyle aynıdır.
     /// Hesap `bitir`'le aynı işlevden (`sonuclandir`) geçer. Ön koşul `blok`'unkiyle aynıdır.
     #[cfg(feature = "test-helpers")]
     pub fn b_ile(self, b: u32) -> Result<AnalizSonucu, AnalizHatasi> {
@@ -618,7 +651,7 @@ impl Analiz {
             }
             i += 1;
         }
-        self.sonuclandir(kayitlar, dusen_cekilis, 0.0)
+        self.sonuclandir(kayitlar, dusen_cekilis)
     }
 
     /// Birleştirilmiş kayıtlardan sonuç (`bitir` ve test modundaki `b_ile` için ortak). B =
@@ -627,7 +660,6 @@ impl Analiz {
         self,
         kayitlar: Vec<CekimKaydi>,
         dusen_cekilis: u32,
-        sure_sn: f64,
     ) -> Result<AnalizSonucu, AnalizHatasi> {
         let on = self.on_cekim.durum();
         if on.deneme == 0 {
@@ -635,9 +667,6 @@ impl Analiz {
         }
         if on.kabul == 0 {
             return Err(AnalizHatasi::AnalizOnCekimKabulYok { deneme: on.deneme });
-        }
-        if sure_sn.is_nan() || sure_sn < 0.0 {
-            return Err(ic(format!("bitir: süre geçersiz ({sure_sn})")));
         }
 
         let b = sayi(kayitlar.len());
@@ -784,6 +813,13 @@ impl Analiz {
 
         // Tabakalar (koruma ilkesi: yalnızca sayılar, ağırlık, düştü mü).
         let m_top: u64 = o.m_s.iter().map(|&m| u64::from(m)).sum();
+        // K3d: atama anındaki sayılarla küçük tabakaların "Sonucu olan" sayıları gizlenir.
+        let tabaka_atanan: Vec<GrupSayilari> = t
+            .atanan
+            .iter()
+            .map(|kisiler| grup_say(&mut kisiler.iter().copied()))
+            .collect();
+        let k3d = k3d_gizle(&tabaka_atanan);
         let tabakalar = t
             .sonuc
             .plan
@@ -796,8 +832,8 @@ impl Analiz {
                     etiket: tb.etiket.clone(),
                     m_s: o.m_s[s],
                     w_s: f64::from(o.m_s[s]) / m_top as f64,
-                    atanan: grup_say(&mut t.atanan[s].iter().copied()),
-                    sonuclu: grup_say(&mut o.sonuclu[s].iter().map(|&(p, _)| p)),
+                    atanan: tabaka_atanan[s],
+                    sonuclu: (!k3d[s]).then(|| grup_say(&mut o.sonuclu[s].iter().map(|&(p, _)| p))),
                     dustu: tau_hat
                         .as_ref()
                         .is_none_or(|th| th.dusen.binary_search(&s32).is_ok()),
@@ -830,13 +866,6 @@ impl Analiz {
             en_kucuk_p: en_kucuk_p(tanimsiz + ayni_bolunme, b),
             her_zaman_uc,
             farkli_atama,
-            on_cekim: OnCekimOzeti {
-                deneme: on.deneme,
-                kabul: on.kabul,
-                kabul_orani: on.kabul as f64 / on.deneme as f64,
-                farkli_atama: farkli(self.on_cekim.ozetler().iter().copied()),
-            },
-            sure_sn,
             ayrilma,
             analiz_ornegi_dengesi,
             analiz_ornegi_dengesi_yok,

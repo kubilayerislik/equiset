@@ -6,17 +6,17 @@
 //! toplamları vardır (K3, K3a/K3b); küçük örnek uyarısı Özet'in başındadır (K5, S4); histogram
 //! yoksa yerinde bir cümle durur (K2; τ̂ tanımsızken Görev 11 kararı 7).
 //!
-//! **Zaman** (Görev 11 kararı 4): dosyanın oluşturma tarihi ve Parametreler'deki `analiz_zamani`
-//! dışarıdan verilir; [`AnalizSonucu`]'nun içinde analizin saati yoktur. Ama sonuçta çağıranın
-//! ölçtüğü süre (`sure_sn`) vardır; ön çekim 60 saniyelik sınıra takılırsa `on_cekim` alanları da
-//! makineye bağlıdır. İkisi Parametreler'e ve JSON'a girer (sahip sorusu S-1, açık). Aynı sonuç ve
-//! aynı zaman, bayt bayt aynı dosyayı verir; aynı dosyanın iki analizi bu alanlarda ayrışabilir.
+//! **Çalışma ölçümleri** (Görev 11 kararı 4; proje sahibi, 22 Aralık 2026): analiz zamanı, süre ve
+//! ön çekimin özeti (deneme, kabul, kabul oranı, farklı atama) [`CalismaOlcumleri`] olarak dışarıdan
+//! verilir. [`AnalizSonucu`]'nda bunlar yoktur; yalnızca Parametreler'e yazılır, analiz JSON'una
+//! girmez. Aynı sonuç ve aynı ölçümler bayt bayt aynı dosyayı verir; aynı dosyanın iki analizi
+//! yalnızca bu satırlarda (ve dosyanın oluşturma tarihinde) ayrışabilir.
 //!
 //! **Metinler** `metinler::tr`'dendir (Görev 11 kararı 8; İngilizce v0.4.0'da).
 
 use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet, XlsxError};
 
-use crate::analiz::akis::{AnalizSonucu, FarkTuru, GrupAdlari, GrupSayilari};
+use crate::analiz::akis::{AnalizSonucu, FarkTuru, GrupAdlari, GrupSayilari, OnCekimOzeti};
 use crate::analiz::cikarim::Aralik;
 use crate::analiz::hata::AnalizHatasi;
 use crate::analiz::metinler::tr as m;
@@ -119,10 +119,22 @@ impl Yazici<'_> {
     }
 }
 
-/// Analiz Excel'ini yazar. `zaman_unix_ms`: analiz zamanı (dosyanın oluşturma tarihi ve
-/// Parametreler'deki `analiz_zamani`); arayüzde o anki saat, testlerde sabit bir saat.
-pub fn analiz_yaz(s: &AnalizSonucu, zaman_unix_ms: i64) -> Result<Vec<u8>, AnalizHatasi> {
-    let saniye = zaman_unix_ms.div_euclid(1000);
+/// Çalışma ölçümleri (proje sahibi, 22 Aralık 2026): analizin saati, süresi ve ön çekimin özeti.
+/// Sonucun dışındadır; yalnızca Parametreler'e yazılır. Arayüzde gerçek değerler, testlerde sabit
+/// değerler verilir.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CalismaOlcumleri {
+    /// Analiz zamanı (Unix, ms): dosyanın oluşturma tarihi ve Parametreler'deki `analiz_zamani`.
+    pub zaman_unix_ms: i64,
+    /// Çağıranın ölçtüğü süre (saniye).
+    pub sure_sn: f64,
+    /// [`crate::analiz::Analiz::on_cekim_ozeti`].
+    pub on_cekim: OnCekimOzeti,
+}
+
+/// Analiz Excel'ini yazar.
+pub fn analiz_yaz(s: &AnalizSonucu, olcum: &CalismaOlcumleri) -> Result<Vec<u8>, AnalizHatasi> {
+    let saniye = olcum.zaman_unix_ms.div_euclid(1000);
     let tarih = ExcelDateTime::from_timestamp(saniye).map_err(hata)?;
     let b = Bicimler::new();
     let mut wb = Workbook::new();
@@ -152,7 +164,7 @@ pub fn analiz_yaz(s: &AnalizSonucu, zaman_unix_ms: i64) -> Result<Vec<u8>, Anali
 
     let ws = wb.add_worksheet();
     ws.set_name(m::SAYFA_PARAMETRELER).map_err(hata)?;
-    parametreler(ws, s, saniye)?;
+    parametreler(ws, s, olcum)?;
 
     wb.save_to_buffer().map_err(hata)
 }
@@ -426,12 +438,23 @@ fn tabakalar(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), A
         }
         y.tam(4, t.atanan.deney)?;
         y.tam(5, t.atanan.kontrol)?;
-        y.tam(6, t.sonuclu.deney)?;
-        y.tam(7, t.sonuclu.kontrol)?;
+        // K3d: gizlenen tabakada "Sonucu olan" hücreleri boş kalır.
+        if let Some(so) = t.sonuclu {
+            y.tam(6, so.deney)?;
+            y.tam(7, so.kontrol)?;
+        }
         if t.dustu {
             y.metin(8, m::DUSTU)?;
         }
         y.r += 1;
+    }
+    let gizli = s.tabakalar.iter().filter(|t| t.sonuclu.is_none()).count();
+    if gizli > 0 {
+        y.cumle(&format!(
+            "{} {gizli} {}",
+            m::K3D_TABAKA_ONCE,
+            m::K3D_TABAKA_SONRA
+        ))?;
     }
     if s.tabakalar.iter().any(|t| t.dustu) {
         let say = |t: &&crate::analiz::akis::TabakaSatiri| t.atanan.deney + t.atanan.kontrol;
@@ -505,7 +528,14 @@ fn f(x: f64) -> String {
 
 /// Parametreler (spec §4.2; Görev 11 kararı 5): sonuç dosyasındaki düzen (Anahtar, Açıklama,
 /// Değer), ardından analiz JSON'unun parçaları. Analiz tohumu her yerde metindir.
-fn parametreler(ws: &mut Worksheet, s: &AnalizSonucu, saniye: i64) -> Result<(), AnalizHatasi> {
+/// Çalışma ölçümleri (`analiz_zamani`, `on_cekim_*`, `sure_sn`) yalnızca buradaki satırlardadır;
+/// analiz JSON'u sonucun kendisidir ve onları içermez.
+fn parametreler(
+    ws: &mut Worksheet,
+    s: &AnalizSonucu,
+    olcum: &CalismaOlcumleri,
+) -> Result<(), AnalizHatasi> {
+    let saniye = olcum.zaman_unix_ms.div_euclid(1000);
     let mut y = Yazici { ws, r: 0 };
     let satir = |y: &mut Yazici, a: &str, b: &str, d: &str| -> Result<(), AnalizHatasi> {
         y.metin(0, a)?;
@@ -529,7 +559,7 @@ fn parametreler(ws: &mut Worksheet, s: &AnalizSonucu, saniye: i64) -> Result<(),
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))
         .ok_or_else(|| ic("parametreler: α yazılamadı"))?;
-    let o = &s.on_cekim;
+    let o = &olcum.on_cekim;
     let satirlar: [(&str, &str, String); 21] = [
         ("arac_surumu", m::P_ARAC_SURUMU, s.surum.clone()),
         // Atama dosyasındaki değer, olduğu gibi (beş noktadaki kararlar 2); yoksa "-".
@@ -587,7 +617,7 @@ fn parametreler(ws: &mut Worksheet, s: &AnalizSonucu, saniye: i64) -> Result<(),
             m::P_DUSEN_CEKILIS,
             s.dusen_cekilis.to_string(),
         ),
-        ("sure_sn", m::P_SURE, f(s.sure_sn)),
+        ("sure_sn", m::P_SURE, f(olcum.sure_sn)),
         (
             "denetim_kapsami",
             m::P_DENETIM_KAPSAMI,

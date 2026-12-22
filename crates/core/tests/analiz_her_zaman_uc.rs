@@ -130,7 +130,7 @@ fn say(xlsx: &[u8]) -> (u32, u32, u32) {
             }
         }
     }
-    let sonuc = a.bitir(bloklar, 0.0).unwrap();
+    let sonuc = a.bitir(bloklar).unwrap();
     let b = sonuc.b;
     assert_eq!(b as usize, yeni.len());
     let a_yeni = yeni.iter().filter(|k| k.her_zaman_uc).count() as u32;

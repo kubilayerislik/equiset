@@ -51,7 +51,7 @@ pub fn ornek_satirlar_json() -> String {
     dosyalar::ornek_satirlar_json()
 }
 
-/// `hedef` dizinine 14 xlsx dosyasını, örnek tablonun JSON'unu ve `README.md`'yi yazar.
+/// `hedef` dizinine 15 xlsx dosyasını, örnek tablonun JSON'unu ve `README.md`'yi yazar.
 /// Üretilen xlsx yollarını ad sırasıyla döner.
 pub fn uret(hedef: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
     std::fs::create_dir_all(hedef)?;

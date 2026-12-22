@@ -44,7 +44,7 @@ fn ornek_kucuk_basliklar() {
 #[test]
 fn tum_testdata_okunur() {
     let dosyalar = xlsx_dosyalari();
-    assert_eq!(dosyalar.len(), 14);
+    assert_eq!(dosyalar.len(), 15);
     for f in dosyalar {
         inspect(&std::fs::read(&f).unwrap()).unwrap();
     }
@@ -136,6 +136,38 @@ fn yarim_xlsx_okunamadi_panik_yok() {
     let b = oku("ornek-kucuk.xlsx");
     let hata = inspect(&b[..b.len() / 2]).unwrap_err();
     assert_eq!(hata.kod(), "OKUNAMADI");
+}
+
+/// El ile kontrol listesinin deneme dosyası: listedeki her maddeyi tetikleyen şema sabitlenir.
+#[test]
+fn el_denetimi_semasi() {
+    use equiset_core::{Tur, Uyari, analyze_sheet};
+    let s = analyze_sheet(&oku("el-denetimi.xlsx"), "Katılımcılar", 1).unwrap();
+    assert_eq!(s.n_rows, 60);
+    let c = |ad: &str| s.columns.iter().find(|c| c.header == ad).unwrap();
+    // Burs: tek değer + boş hücreler (Görev 31a iletisi; eksik yüzünden dışarıda kalanlar).
+    let burs = c("Burs");
+    assert_eq!(
+        (burs.distinct, burs.missing, burs.tur),
+        (1, 24, Tur::Secenek)
+    );
+    let yas = c("Yaş");
+    assert_eq!((yas.missing, yas.tur), (3, Tur::Sayi));
+    // Puan: "yok" ve "-" yüzünden seçenek önerilir; sayıya elle çevrilince uyarı çıkar.
+    let puan = c("Puan");
+    assert_eq!((puan.distinct, puan.tur), (11, Tur::Secenek));
+    assert_eq!(puan.sayi_olmayan_sayisi, 6);
+    assert!(!puan.sayi_olmayan_tek_deger);
+    assert_eq!(puan.sayi_olmayan_ornek.as_deref(), Some("yok"));
+    assert_eq!(c("Dönem").tur, Tur::Kullanilamaz);
+    assert_eq!(c("Meslek").tur, Tur::Kullanilamaz);
+    assert!(s.warnings.contains(&Uyari::SabitSutun {
+        sutun: "Dönem".into()
+    }));
+    assert!(s.warnings.contains(&Uyari::CokDuzeyli {
+        sutun: "Meslek".into(),
+        duzey_sayisi: 25
+    }));
 }
 
 #[test]

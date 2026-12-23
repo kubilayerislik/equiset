@@ -118,6 +118,11 @@ pub mod tr {
     /// YER TUTUCU (K5): küçük örnek uyarısı; metin plandaki gibidir.
     pub const KUCUK_ORNEK_UYARISI: &str = "Gruplar küçük olduğu için bu dosyadaki toplam değerler bile \
      tek tek kişilerin sonuçlarını ele verebilir. Paylaşırken dikkat edin.";
+    /// YER TUTUCU (K5'in genişlemesi, proje sahibi, 23 Aralık 2026; kesin metni proje sahibi sonra
+    /// onaylar): küçük tabaka uyarısı (`AnalizSonucu::kucuk_tabaka_uyarisi`). Özet'in başında,
+    /// [`KUCUK_ORNEK_UYARISI`] yazılmadığında yazılır.
+    pub const KUCUK_TABAKA_UYARISI: &str = "Bazı tabakalar küçük olduğu için bu dosyadan tek tek \
+     kişilerin ayrılıp ayrılmadığı çıkarılabilir. Paylaşırken dikkat edin.";
 
     /// YER TUTUCU (S2, proje sahibi, 20 Aralık 2026; kesin metni proje sahibi sonra onaylar): analiz
     /// örneğinde denge verilmediğinde (`AnalizSonucu::analiz_ornegi_dengesi_yok`) Excel'de ve ekranda

@@ -23,8 +23,18 @@
 //! - K3: analiz örneğinde dengede yalnızca SMD'ler ve grup toplamları bulunur.
 //! - K3a: atama anında bir grupta 10'dan az kişi olan seçenek satırları verilmez, sayılır.
 //! - K3b: tamamlayıcı gizleme; eksik bilgi göstergesi satırlarına aynı eşik (atama anı).
-//! - K3e: tabakalamada kullanılan sütunların satırları dengede hiç verilmez; yerine bir cümle.
-//! - K5: bir grupta 10'dan az kişi varsa `kucuk_ornek_uyarisi` açıktır.
+//! - K3d: atama anında bir grupta 10'dan az kişi olan tabakaların "Sonucu olan" sayıları
+//!   verilmez; sınıf içinde tamamlayıcı gizleme (`k3d_gizle`).
+//! - K3e: tabakalama etkinse (`StrataPlan::etkin`) tabakalamada kullanılan sütunların satırları
+//!   dengede hiç verilmez; yerine bir cümle. Tabakalama tek tabakaya çöktüyse bu sütunlar öteki
+//!   seçenekli bilgiler gibidir (K3a/K3b; proje sahibi, 23 Aralık 2026).
+//! - K5: bir grupta 10'dan az kişi varsa `kucuk_ornek_uyarisi` açıktır. Genişlemesi (proje sahibi,
+//!   23 Aralık 2026): etkin tabakalamada bir tabaka küçükse ve sonucu olmayan atanan kişi varsa
+//!   `kucuk_tabaka_uyarisi` açıktır (`kucuk_tabaka_uyarisi`).
+//! - Gizleme kuralları en iyi çabadır (proje sahibi, 23 Aralık 2026): sayıların kazara okunmasını
+//!   ve göz atarken görülmesini engeller, bilerek hesap yapana karşı garanti vermez; gizlenen
+//!   sayılar "düştü" işaretinden, ağırlıklardan, toplamlardan ve randomizasyon tanılarından
+//!   çıkarılabilir. Asıl koruma dosyanın kişisel veri gibi paylaşılmasıdır (K5).
 //! - S2: analiz örneğinde denge, bir grupta [`KUCUK_ORNEK`]'ten (10) az kişi varsa ya da analiz
 //!   örneğinin dışında [`DENGE_AZ_AYRILAN`]'dan (5) az atanmış kişi kalıyorsa verilmez
 //!   (`analiz_ornegi_dengesi_yok`); verildiğinde SMD'ler 2 ondalığa yuvarlanır (`smd_yuvarla`).
@@ -193,9 +203,11 @@ pub struct GrupOzetleri {
 /// bütün satırların sayısı `az_kisili_secenek`'tedir. Satırlarda kişi sayısı yoktur; yalnızca grup
 /// toplamları vardır. Sayı sütunlarının satırları değişmez (korumaları S2'dir).
 ///
-/// K3e (proje sahibi, 23 Aralık 2026): tabakalamada kullanılan sütunların ("Her seçeneği gruplara
-/// orantılı dağıt", `esit_dagit` işaretli) satırları hiç verilmez ve `az_kisili_secenek`'te
-/// sayılmaz; adları `tabakalama_sutunlari`'ndadır. Analiz her tabakayı kendi içinde karşılaştırıp
+/// K3e (proje sahibi, 23 Aralık 2026): tabakalama etkinken (`StrataPlan::etkin`) tabakalamada
+/// kullanılan sütunların ("Her seçeneği gruplara orantılı dağıt", `esit_dagit` işaretli) satırları
+/// hiç verilmez ve `az_kisili_secenek`'te sayılmaz; adları `tabakalama_sutunlari`'ndadır.
+/// Tabakalama tek tabakaya çöktüyse `tabakalama_sutunlari` boştur ve bu sütunlara K3a/K3b
+/// uygulanır. Analiz her tabakayı kendi içinde karşılaştırıp
 /// tabakaları atamadaki paylarıyla ağırlıklandırdığı için bu sütunlar tahminde dengelidir;
 /// ağırlıksız SMD'leri yalnızca tahminin düzelttiği ayrılma farkını gösterirdi ve K3d'nin gizlediği
 /// tabaka sayılarını ele verebilirdi.
@@ -409,8 +421,9 @@ pub struct TabakaSatiri {
 ///   a): "düştü" ve "düşmedi" iki ayrı sınıftır. Özet'teki "Analize giren" toplamı düşmeyenlerin,
 ///   "Sonucu olan" − "Analize giren" düşenlerin toplamıdır; bu yüzden bir sınıfta tek bir gizli
 ///   tabaka kalırsa aynı sınıftan, atamadaki en küçük grup sayısı en az olan tabaka da gizlenir;
-///   eşitlikte tabaka sırasında ilk olan. Sınıfta başka tabaka yoksa bir şey yapılmaz (ikinci
-///   bilinen sınır).
+///   eşitlikte tabaka sırasında ilk olan. Sınıfta başka tabaka yoksa bir şey yapılmaz.
+/// - Kural en iyi çabadır (proje sahibi, 23 Aralık 2026; gizleme kurallarının genel sınırı):
+///   gizlenen sayılar "düştü" işaretinden ve Özet toplamlarından çoğu zaman çıkarılabilir.
 pub fn k3d_gizle(atanan: &[GrupSayilari], dustu: &[bool]) -> Vec<bool> {
     debug_assert_eq!(atanan.len(), dustu.len());
     let kucuk = |g: &GrupSayilari| g.deney.min(g.kontrol);
@@ -426,6 +439,19 @@ pub fn k3d_gizle(atanan: &[GrupSayilari], dustu: &[bool]) -> Vec<bool> {
         }
     }
     gizli
+}
+
+/// K5'in genişlemesi (proje sahibi, 23 Aralık 2026): küçük tabaka uyarısı üç koşulun hepsi
+/// sağlanınca açıktır:
+/// - `etkin`: tabakalama gerçekten kullanılmıştır (`StrataPlan::etkin`);
+/// - `atanan`: atama anında bir tabakada gruplardan birinde [`KUCUK_ORNEK`]'ten (10) az kişi vardır;
+/// - `sonucu_olmayan_var`: en az bir atanan kişinin sonucu yoktur.
+pub fn kucuk_tabaka_uyarisi(
+    etkin: bool,
+    atanan: &[GrupSayilari],
+    sonucu_olmayan_var: bool,
+) -> bool {
+    etkin && sonucu_olmayan_var && atanan.iter().any(|g| g.deney.min(g.kontrol) < KUCUK_ORNEK)
 }
 
 /// Analizin sonucu. Excel ve ekran yalnızca bunu okur.
@@ -480,6 +506,12 @@ pub struct AnalizSonucu {
     /// K5: analiz örneğinde gruplardan birinde 10'dan az kişi var (τ̂ tanımsızken analiz örneği boş
     /// olduğu için de açıktır). Metin: [`crate::analiz::metinler::tr::KUCUK_ORNEK_UYARISI`].
     pub kucuk_ornek_uyarisi: bool,
+    /// K5'in genişlemesi (proje sahibi, 23 Aralık 2026): tabakalama gerçekten kullanılmış
+    /// (`StrataPlan::etkin`), atama anında bir tabakada gruplardan birinde [`KUCUK_ORNEK`]'ten (10)
+    /// az kişi var ve en az bir atanan kişinin sonucu yok (bkz. [`kucuk_tabaka_uyarisi`]). Metin:
+    /// [`crate::analiz::metinler::tr::KUCUK_TABAKA_UYARISI`]; `kucuk_ornek_uyarisi` da açıksa
+    /// yalnızca K5'in cümlesi yazılır.
+    pub kucuk_tabaka_uyarisi: bool,
 }
 
 /// Kurulmuş analiz: tasarım, analiz örneği ve ön çekim.
@@ -832,12 +864,15 @@ impl Analiz {
                 (None, Some(DengeYokNedeni::KucukSayilar))
             } else {
                 let rapor = analiz_ornegi_dengesi(t, &maske)?;
-                // K3e: "Her seçeneği gruplara orantılı dağıt" işaretli sütunlar, dosya sırasıyla.
+                // K3e: "Her seçeneği gruplara orantılı dağıt" işaretli sütunlar, dosya sırasıyla;
+                // yalnızca tabakalama etkinken (proje sahibi, 23 Aralık 2026). Tek tabakaya
+                // çökmüş tasarımda bu sütunlar öteki seçenekli bilgiler gibidir (K3a/K3b).
                 let cfg = &t.sonuc.config;
+                let etkin = t.sonuc.plan.etkin;
                 let mut sutunlar: Vec<_> = cfg
                     .columns
                     .iter()
-                    .filter(|c| cfg.kodlama_rolu(c) == Role::Stratum)
+                    .filter(|c| etkin && cfg.kodlama_rolu(c) == Role::Stratum)
                     .collect();
                 sutunlar.sort_by_key(|c| c.index);
                 let tabakalama = sutunlar.into_iter().map(|c| c.header.clone()).collect();
@@ -867,6 +902,11 @@ impl Analiz {
             })
             .collect();
         let k3d = k3d_gizle(&tabaka_atanan, &dustu);
+        let kucuk_tabaka_uyarisi = kucuk_tabaka_uyarisi(
+            t.sonuc.plan.etkin,
+            &tabaka_atanan,
+            sonuclu.deney + sonuclu.kontrol < atanan.deney + atanan.kontrol,
+        );
         let tabakalar = t
             .sonuc
             .plan
@@ -915,6 +955,7 @@ impl Analiz {
             dusen_cekilis,
             atanmayan_degerli: self.atanmayan_degerli,
             kucuk_ornek_uyarisi,
+            kucuk_tabaka_uyarisi,
         })
     }
 }

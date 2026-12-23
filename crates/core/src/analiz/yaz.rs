@@ -3,8 +3,11 @@
 //!
 //! **Koruma kuralları** (plan, "Koruma kuralları"): tek tek kişilerin değerlerinden türeyen alan
 //! yazılmaz; tabaka başına fark yoktur (K4); analiz örneğinde dengede yalnızca SMD'ler ve grup
-//! toplamları vardır, tabakalama sütunları yoktur (K3, K3a/K3b, K3e); küçük örnek uyarısı Özet'in başındadır (K5, S4); histogram
-//! yoksa yerinde bir cümle durur (K2; τ̂ tanımsızken Görev 11 kararı 7).
+//! toplamları vardır, etkin tabakalamada tabakalama sütunları yoktur (K3, K3a/K3b, K3e); küçük
+//! örnek uyarısı ya da küçük tabaka uyarısı Özet'in başındadır (K5 ve genişlemesi, S4); histogram
+//! yoksa yerinde bir cümle durur (K2; τ̂ tanımsızken Görev 11 kararı 7). Gizleme kuralları en iyi
+//! çabadır (proje sahibi, 23 Aralık 2026): kazara okumayı engeller, bilerek hesap yapana karşı
+//! garanti vermez.
 //!
 //! **Çalışma ölçümleri** (Görev 11 kararı 4; proje sahibi, 22 Aralık 2026): analiz zamanı, süre ve
 //! ön çekimin özeti (deneme, kabul, kabul oranı, farklı atama) [`CalismaOlcumleri`] olarak dışarıdan
@@ -173,8 +176,16 @@ pub fn analiz_yaz(s: &AnalizSonucu, olcum: &CalismaOlcumleri) -> Result<Vec<u8>,
 /// varsayım ve yorum cümleleri.
 fn ozet(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), AnalizHatasi> {
     let mut y = Yazici { ws, r: 0 };
-    if s.kucuk_ornek_uyarisi {
-        y.kalin(0, m::KUCUK_ORNEK_UYARISI, b)?;
+    // K5 ve genişlemesi (proje sahibi, 23 Aralık 2026): ikisi de açıksa yalnızca K5'in cümlesi.
+    let uyari = if s.kucuk_ornek_uyarisi {
+        Some(m::KUCUK_ORNEK_UYARISI)
+    } else if s.kucuk_tabaka_uyarisi {
+        Some(m::KUCUK_TABAKA_UYARISI)
+    } else {
+        None
+    };
+    if let Some(u) = uyari {
+        y.kalin(0, u, b)?;
         y.r += 2;
     }
     let sayi_sonucu = s.istek.tur == SonucTuru::Sayi;

@@ -204,6 +204,93 @@ fn k3e_yalniz_tabaka() -> Vec<u8> {
     })
 }
 
+/// Atama dosyasına sonuç sütunu: her grubun dosya sırasıyla ilk üç kişisinin sonucu yok (6 kişi
+/// ayrılır).
+fn ilk_uc_ayrilir(atama: &[u8], tohum: u64) -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(tohum);
+    let mut sayac: BTreeMap<bool, u32> = BTreeMap::new();
+    sonuc_ekle(atama, |_, g, _| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        if g == G::Atanmadi {
+            return None;
+        }
+        let i = sayac.entry(g == G::Deney).or_insert(0);
+        *i += 1;
+        (*i > 3).then_some(e + if g == G::Deney { 1.0 } else { 0.0 })
+    })
+}
+
+/// B3 (Görev 11 tur 3–4 gözden geçirmesi): tabakasız ve dengesi verilen senaryo. 120 kişi, "X"
+/// sayı, "Bölge" iki seçenekli (60/60; tabaka değil, dengelenen bilgi), 30/30; her grubun ilk üç
+/// kişisi ayrılır.
+fn tabakasiz_dengeli() -> Vec<u8> {
+    use analiz_senaryolar::senaryolar;
+    use equiset_core::Role::{Categorical, Id, Numeric};
+    use equiset_core::{Allocator, sonuc_yaz};
+    let mut wb = rust_xlsxwriter::Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.set_name("Sheet1").unwrap();
+    for (c, h) in ["Kimlik", "X", "Bölge"].iter().enumerate() {
+        ws.write_string(0, c as u16, *h).unwrap();
+    }
+    for i in 0..120u32 {
+        let r = i + 1;
+        ws.write_string(r, 0, format!("T{i:03}")).unwrap();
+        ws.write_number(r, 1, f64::from((i * 37) % 101) / 3.0)
+            .unwrap();
+        ws.write_string(r, 2, ["Kuzey", "Güney"][(i % 2) as usize])
+            .unwrap();
+    }
+    let b = wb.save_to_buffer().unwrap();
+    let c = senaryolar::yapilandirma(
+        &b,
+        "Sheet1",
+        &[Id, Numeric, Categorical],
+        30,
+        30,
+        senaryolar::TOHUM,
+    );
+    let mut a = Allocator::new(&b, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    ilk_uc_ayrilir(&sonuc_yaz(&a.finish().unwrap()).unwrap(), 9_116)
+}
+
+/// B3 ve K3e'nin çökmüş tasarımı (proje sahibi, 23 Aralık 2026): tabakalama istenmiş ama tek
+/// tabakaya çökmüştür (`StrataPlan::etkin == false`). 120 kişi, 30/30; iki tabakalama sütunu:
+/// "Cinsiyet" iki seçenekli (60/60) ve "Okul" 20 seçenekli (her biri 6 kişi). Bileşimler 3 kişilik
+/// olduğu için hepsi küçüktür (3 · 30 < 120) ve tek tabaka kalır. Her grubun ilk üç kişisi ayrılır.
+fn cokmus_tabakali() -> Vec<u8> {
+    use analiz_senaryolar::senaryolar;
+    use equiset_core::Role::{Id, Stratum};
+    use equiset_core::{Allocator, sonuc_yaz};
+    let mut wb = rust_xlsxwriter::Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.set_name("Sheet1").unwrap();
+    for (c, h) in ["Kimlik", "Cinsiyet", "Okul"].iter().enumerate() {
+        ws.write_string(0, c as u16, *h).unwrap();
+    }
+    for i in 0..120u32 {
+        let r = i + 1;
+        ws.write_string(r, 0, format!("C{i:03}")).unwrap();
+        ws.write_string(r, 1, ["Kadın", "Erkek"][(i % 2) as usize])
+            .unwrap();
+        ws.write_string(r, 2, format!("Okul {:02}", (i / 2) % 20 + 1))
+            .unwrap();
+    }
+    let b = wb.save_to_buffer().unwrap();
+    let c = senaryolar::yapilandirma(
+        &b,
+        "Sheet1",
+        &[Id, Stratum, Stratum],
+        30,
+        30,
+        senaryolar::TOHUM,
+    );
+    let mut a = Allocator::new(&b, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    ilk_uc_ayrilir(&sonuc_yaz(&a.finish().unwrap()).unwrap(), 9_117)
+}
+
 /// K3d senaryoları (Görev 11 düzeltme turu 3; proje sahibi, 22 Aralık 2026): tabakali-600, 30/30.
 /// Tabakalar Ankara 12/12, İstanbul 10/11, İzmir 6/6, "Az kişili seçenekler + Bursa" 2/1 (Görev
 /// 11 güvenlik incelemesinin tasarımı). `bos(il, g, i)`: `il` tabakasının `g` grubundaki i. kişinin
@@ -259,7 +346,7 @@ type K3dSen = (
 ///   Bursa'nın Kontrol kişisinin yok; Bursa düşer).
 /// - `k3d_tek_dusen`: aynısı, ek olarak İzmir'de bir Deney ve İstanbul'da bir Kontrol kişisinin sonucu
 ///   yok. "düşmedi" sınıfında tek gizli tabaka (İzmir) kalır; tamamlayıcı İstanbul'dur. "düştü"
-///   sınıfında yalnızca Bursa vardır (bilinen sınır).
+///   sınıfında yalnızca Bursa vardır.
 /// - `k3d_iki_sinif`: İzmir (Deney'in hepsi) ve Ankara (Kontrol'ün hepsi) düşer; İstanbul'da bir Deney
 ///   ve bir Kontrol kişisinin sonucu yok. İki sınıfta da tek gizli tabaka kalır (İzmir, Bursa);
 ///   tamamlayıcılar Ankara ve İstanbul'dur.
@@ -308,8 +395,9 @@ const K3D_SENARYOLARI: [K3dSen; 4] = [
     ),
 ];
 
-/// Bütün senaryolar, bir kez hesaplanır: R senaryoları, τ̂ tanımsız, grup adlı, sayı kimlikli ve
-/// K3d senaryoları ve K3e senaryosu.
+/// Bütün senaryolar, bir kez hesaplanır: R senaryoları, τ̂ tanımsız, grup adlı, sayı kimlikli, K3d
+/// senaryoları, K3e senaryosu, tabakasız ve dengesi verilen, çökmüş tabakalı ve ayrılmasız K3d
+/// senaryosu.
 fn durumlar() -> &'static Vec<Durum> {
     static D: OnceLock<Vec<Durum>> = OnceLock::new();
     D.get_or_init(|| {
@@ -331,6 +419,16 @@ fn durumlar() -> &'static Vec<Durum> {
             isler.push(k.spawn(|| kur("grup_adli", grup_adli(), istek())));
             isler.push(k.spawn(|| kur("kimlik_sayi", kimlik_sayi(), istek())));
             isler.push(k.spawn(|| kur("k3e_yalniz_tabaka", k3e_yalniz_tabaka(), istek())));
+            isler.push(k.spawn(|| kur("tabakasiz_dengeli", tabakasiz_dengeli(), istek())));
+            isler.push(k.spawn(|| kur("cokmus_tabakali", cokmus_tabakali(), istek())));
+            // K5'in genişlemesi: küçük tabakalar var, herkesin sonucu var.
+            isler.push(k.spawn(|| {
+                kur(
+                    "k3d_ayrilmasiz",
+                    tabakali_600_k3d(9_118, |_, _, _| false),
+                    istek(),
+                )
+            }));
             for (ad, dosya, _, _) in K3D_SENARYOLARI {
                 isler.push(k.spawn(move || kur(ad, dosya(), istek())));
             }
@@ -1210,9 +1308,11 @@ fn analiz_json(d: &Durum) -> serde_json::Value {
     serde_json::from_str(&tam).unwrap()
 }
 
-/// K3d: gizlenen "Sonucu olan" sayıları dosyanın hiçbir yerinde geçmez (Görev 11 düzeltme turu 3).
-/// Küçük tam sayılar dosyada başka anlamlarla da geçtiği için (atanan sayıları, toplamlar) denetim
-/// yapısaldır: tabaka düzeyinde grup sayısı taşıyabilecek her yer taranır.
+/// K3d: gizlenen "Sonucu olan" sayıları dosyaya yazılmaz (Görev 11 düzeltme turu 3). Test kuralın
+/// kendisini sınar; sayıların dosyadaki öbür bilgilerden çıkarılamayacağını iddia etmez (gizleme
+/// kuralları en iyi çabadır; proje sahibi, 23 Aralık 2026). Küçük tam sayılar dosyada başka
+/// anlamlarla da geçtiği için (atanan sayıları, toplamlar) denetim yapısaldır: tabaka düzeyinde
+/// grup sayısı taşıyabilecek her yer taranır.
 /// - Tabakalar: gizlenen satırda "Sonucu olan" hücrelerinde "gizli" yazar; satırdaki sayılar
 ///   yalnızca m_s, tasarım ağırlığı, (düşmediyse) analiz ağırlığı ve iki atanan sayısıdır.
 /// - Parametreler'deki analiz JSON'u: gizlenen tabakanın `sonuclu`'su `null`'dur; `{deney,
@@ -1374,158 +1474,18 @@ fn k3d_sinif_ici_tamamlayici() {
     }
 }
 
-/// Gizli bir hücrenin Özet toplamlarından çıkarılabilen aralığı.
-#[derive(Debug)]
-struct Aralik3d {
-    il: &'static str,
-    deney: bool,
-    alt: u32,
-    ust: u32,
-    /// İkinci bilinen sınırın kapsadığı hücre mi: sınıfta tek gizli tabaka var, ya da sınıfın o
-    /// grubunda gizli hücrelerin toplamı 0 ya da atanan sayılarının toplamına eşit, ya da hücrenin
-    /// atanan sayısı 0.
-    bilinen_sinir: bool,
-}
-
-/// Güvenlik incelemesinin hesabı, yalnızca dosyadan: Özet'teki "Sonucu olan" ve "Analize giren"
-/// toplamları ile Tabakalar'daki gösterilen sayılar. "düşmedi" sınıfında gizli hücrelerin toplamı
-/// Analize giren − gösterilen düşmeyenler; "düştü" sınıfında (Sonucu olan − Analize giren) −
-/// gösterilen düşenler. Her gizli hücre [max(0, S − öbür gizlilerin atananı), min(atanan, S)]
-/// aralığındadır.
-fn ozetten_cozum(d: &Durum) -> Vec<Aralik3d> {
-    let ozet = sayfa(d, m::SAYFA_OZET);
-    let iki = |etiket: &str| {
-        let r = satir(ozet, etiket).unwrap_or_else(|| panic!("{}: {etiket} yok", d.ad));
-        let s = |h: &Data| match h {
-            Data::Float(x) => *x as u32,
-            h => panic!("{}: {etiket}: {h:?}", d.ad),
-        };
-        [s(&r[1]), s(&r[2])]
-    };
-    let sonuclu = iki(m::ETIKET_SONUCLU);
-    let giren = iki(m::ETIKET_ANALIZE_GIREN);
-    let izgara = sayfa(d, m::SAYFA_TABAKALAR);
-    let gizli_metni = Data::String(m::K3D_GIZLI.into());
-    // (il, düştü mü, atanan [D, K], gösterilen sonuclu [D, K] ya da gizli)
-    let mut satirlar = Vec::new();
-    for s in &izgara[1..] {
-        let Some(etiket) = s.first().and_then(metin) else {
-            break;
-        };
-        if etiket == m::ETIKET_HESAP_DISI || !K3D_ILLER.iter().any(|il| etiket.contains(il)) {
-            break;
-        }
-        let h = |c: usize| s.get(c).cloned().unwrap_or(Data::Empty);
-        let sayi = |c: usize| match h(c) {
-            Data::Float(x) => x as u32,
-            x => panic!("{}: {etiket} sütun {c}: {x:?}", d.ad),
-        };
-        let dustu = metin(&h(8)) == Some(m::DUSTU);
-        let atanan = [sayi(4), sayi(5)];
-        let gosterilen = if h(6) == gizli_metni {
-            assert_eq!(h(7), gizli_metni, "{}: {etiket}", d.ad);
-            None
-        } else {
-            Some([sayi(6), sayi(7)])
-        };
-        satirlar.push((il_adi(etiket), dustu, atanan, gosterilen));
-    }
-    let mut sonuc = Vec::new();
-    for sinif in [false, true] {
-        let uyeler: Vec<_> = satirlar.iter().filter(|r| r.1 == sinif).collect();
-        let gizliler: Vec<_> = uyeler.iter().filter(|r| r.3.is_none()).collect();
-        for g in 0..2 {
-            let toplam = if sinif {
-                sonuclu[g] - giren[g]
-            } else {
-                giren[g]
-            };
-            let gosterilen: u32 = uyeler.iter().filter_map(|r| r.3.map(|x| x[g])).sum();
-            let s = toplam - gosterilen;
-            let gizli_atanan: u32 = gizliler.iter().map(|r| r.2[g]).sum();
-            for r in &gizliler {
-                let obur = gizli_atanan - r.2[g];
-                sonuc.push(Aralik3d {
-                    il: r.0,
-                    deney: g == 0,
-                    alt: s.saturating_sub(obur),
-                    ust: r.2[g].min(s),
-                    bilinen_sinir: gizliler.len() == 1
-                        || s == 0
-                        || s == gizli_atanan
-                        || r.2[g] == 0,
-                });
-            }
-        }
-    }
-    sonuc
-}
-
-/// Güvenlik incelemesinin tabakali-600 hesabı yeniden (Görev 11 düzeltme turu 3). İncelemede İzmir
-/// (6, 6) ve Bursa (2, 0) Özet toplamlarından tek değere iniyordu.
-/// - Her senaryoda tek değere inen her gizli hücre ikinci bilinen sınırın kapsamındadır.
-/// - `k3d_tek_dusen` (incelemenin senaryosu, İzmir ve İstanbul'da birer ayrılmayla): İzmir'in ve
-///   tamamlayıcısı İstanbul'un hücreleri tek değere inmez. Bursa tek düşen tabakadır: bilinen sınır,
-///   davranış sabitlenir; sayıları (2, 0) olarak çıkar.
-/// - `k3d_iki_sinif` ve `k3d_iki_dusen`: hiçbir gizli hücre tek değere inmez; `k3d_iki_dusen`'de
-///   İzmir ve Bursa ikisi de düşer ve ikisi de tek değere inmez.
-/// - `k3d_inceleme` (incelemenin senaryosu, olduğu gibi): İzmir'in tamamlayıcısı İstanbul'dur; ama
-///   herkesin sonucu olduğu için toplam atanan sayılarına eşittir ve bütün hücreler bilinen sınırla
-///   iner. Bursa yine tek düşen tabakadır.
-#[test]
-fn k3d_ozet_toplamlarindan_cozum() {
-    for (ad, _, _, _) in K3D_SENARYOLARI {
-        let d = durum(ad);
-        let araliklar = ozetten_cozum(d);
-        assert!(!araliklar.is_empty(), "{ad}");
-        for a in &araliklar {
-            assert!(a.alt <= a.ust, "{ad}: {a:?}");
-            if a.alt == a.ust {
-                assert!(a.bilinen_sinir, "{ad}: tek değere iniyor: {a:?}");
-            }
-        }
-        let tek = |il: &str, deney: bool| {
-            let a = araliklar
-                .iter()
-                .find(|a| a.il == il && a.deney == deney)
-                .unwrap_or_else(|| panic!("{ad}: {il} gizli değil"));
-            (a.alt == a.ust).then_some(a.alt)
-        };
-        match ad {
-            "k3d_tek_dusen" => {
-                for il in ["İzmir", "İstanbul"] {
-                    assert_eq!((tek(il, true), tek(il, false)), (None, None), "{ad}: {il}");
-                }
-                assert_eq!(
-                    (tek("Bursa", true), tek("Bursa", false)),
-                    (Some(2), Some(0))
-                );
-            }
-            "k3d_iki_sinif" | "k3d_iki_dusen" => {
-                assert!(
-                    araliklar.iter().all(|a| a.alt < a.ust),
-                    "{ad}: {araliklar:?}"
-                );
-            }
-            "k3d_inceleme" => {
-                assert_eq!(
-                    (tek("İzmir", true), tek("İzmir", false)),
-                    (Some(6), Some(6))
-                );
-                assert_eq!(
-                    (tek("Bursa", true), tek("Bursa", false)),
-                    (Some(2), Some(0))
-                );
-            }
-            _ => unreachable!(),
-        }
-    }
-}
-
-/// K3e: atama dosyasında "Her seçeneği gruplara orantılı dağıt" işaretli sütunların adları, dosya
-/// sırasıyla.
+/// K3e: tabakalama etkinse (`StrataPlan::etkin`; proje sahibi, 23 Aralık 2026) atama dosyasında
+/// "Her seçeneği gruplara orantılı dağıt" işaretli sütunların adları, dosya sırasıyla; değilse boş.
 fn tabakalama_adlari(d: &Durum) -> Vec<String> {
     let ad = analiz_dosyasi_oku(&d.girdi).unwrap();
+    if !equiset_core::analiz::tasarim_kur(&ad)
+        .unwrap()
+        .sonuc
+        .plan
+        .etkin
+    {
+        return Vec::new();
+    }
     let mut c: Vec<_> = ad
         .parametreler
         .config
@@ -1559,6 +1519,7 @@ fn k3e_tabakalama_satirlari_yok() {
         let a1 = metin(hucre(izgara, 0, 0));
         if adlar.is_empty() {
             tabakasiz += 1;
+            assert!(dg.tabakalama_sutunlari.is_empty(), "{}", d.ad);
             assert!(
                 !metinler(izgara).iter().any(|h| h.starts_with(m::K3E_ONCE)),
                 "{}",
@@ -1615,75 +1576,193 @@ fn k3e_tabakalama_satirlari_yok() {
         assert_eq!(a1, Some(k3e_cumlesi(&adlar).as_str()), "{}", d.ad);
         assert_eq!(dg.tabakalama_sutunlari, adlar, "{}", d.ad);
     }
-    // Bugünkü senaryolarda dengesi verilen her senaryo tabakalıdır; tabakasız dal yalnızca
-    // cümlenin yokluğunu denetler.
-    assert!(tabakali > 0, "{tabakali} / {tabakasiz}");
+    // Tabakasız dal (B3): `tabakasiz_dengeli` ve çökmüş tasarım (`cokmus_tabakali`). Sayfa düzeni
+    // `denge_sayfasi`'nda, çökmüş tasarımın satırları `k3e_cokmus_tasarim`'da denetlenir.
+    assert!(tabakali > 0 && tabakasiz >= 2, "{tabakali} / {tabakasiz}");
 }
 
-/// K3e: gözden geçiricinin SMD'den hesaplaması (Görev 11 düzeltme turu 3, rapor §2) yeniden.
-/// `k3d_tek_dusen`'de İzmir ve tamamlayıcısı İstanbul gizlidir. Özet toplamlarından İstanbul'un
-/// analiz örneğindeki sayıları (x_D, x_K) iki değerlik aralıklara iner; eskiden Denge'deki
-/// "İl / İstanbul" satırının SMD'si (0,03; n 27/28) tek adayı, (10, 10)'u bırakıyordu ve İzmir
-/// (5, 6) bulunuyordu. Artık satır yoktur; bütün adaylar kalır ve hiçbir gizli sayı tek değere
-/// inmez. Ön koşul: İstanbul atamada iki grupta da ≥ 10 kişidir (K3a onu gizlemezdi).
+/// K3e yalnızca etkin tabakalamada (proje sahibi, 23 Aralık 2026). `cokmus_tabakali`'da tabakalama
+/// istenmiş ama tek tabakaya çökmüştür: K3e cümlesi yoktur, `tabakalama_sutunlari` boştur ve iki
+/// tabakalama sütunu öteki seçenekli bilgiler gibidir. Satırlarına K3a/K3b uygulanır: atama anında
+/// bir grupta 10'dan az kişi olan seçenekler gizlenir ve özet satırında sayılır; tamamlayıcı
+/// gizleme sütun içindedir; kalanlar gösterilir. Gösterilen satırlar Parametreler'deki analiz
+/// JSON'unda da vardır.
 #[test]
-fn k3e_smd_cozumu() {
-    let d = durum("k3d_tek_dusen");
+fn k3e_cokmus_tasarim() {
+    let d = durum("cokmus_tabakali");
     let t = equiset_core::analiz::tasarim_kur(&analiz_dosyasi_oku(&d.girdi).unwrap()).unwrap();
-    let a = t
-        .sonuc
-        .rapor
-        .satirlar
-        .iter()
-        .find(|r| r.degisken == "İl" && r.duzey.as_deref() == Some("İstanbul"))
-        .expect("atamada İl / İstanbul yok");
-    let (equiset_core::Ozet::Oran { sayi: ad, .. }, equiset_core::Ozet::Oran { sayi: ak, .. }) =
-        (&a.deney, &a.kontrol)
-    else {
-        panic!("{a:?}")
-    };
-    assert!((*ad).min(*ak) >= 10, "{ad}/{ak}");
-
-    let araliklar = ozetten_cozum(d);
-    let aralik = |il: &str, deney: bool| {
-        let a = araliklar
-            .iter()
-            .find(|a| a.il == il && a.deney == deney)
-            .unwrap_or_else(|| panic!("{il} gizli değil"));
-        a.alt..=a.ust
-    };
+    let plan = &t.sonuc.plan;
+    assert!(plan.istendi && !plan.etkin, "tasarım çökmemiş");
+    assert_eq!(plan.tabakalar.len(), 1);
+    let dg = d.s.analiz_ornegi_dengesi.as_ref().expect("denge yok");
+    assert!(dg.tabakalama_sutunlari.is_empty());
     let izgara = sayfa(d, m::SAYFA_DENGE);
-    let n = satir(izgara, m::ETIKET_N_ANALIZ).expect("grup toplamları yok");
-    let n = |c: usize| match n[c] {
-        Data::Float(x) => x,
-        ref h => panic!("{h:?}"),
+    assert!(
+        !metinler(izgara).iter().any(|h| h.starts_with(m::K3E_ONCE)),
+        "K3e cümlesi var"
+    );
+    assert_eq!(metin(hucre(izgara, 0, 0)), Some(m::ETIKET_BILGI));
+    // K3a/K3b, atamanın kendi raporundaki sayılarla.
+    let sayi = |o: &equiset_core::Ozet| match o {
+        equiset_core::Ozet::Oran { sayi, .. } => *sayi,
+        o => panic!("{o:?}"),
     };
-    let (n_d, n_k) = (n(1), n(2));
-    assert_eq!((n_d, n_k), (27.0, 28.0));
-    // Denge'de İl / İstanbul satırı varsa SMD'si adayları süzer (gözden geçiricinin yolu).
-    let smd = izgara
-        .iter()
-        .find(|s| {
-            s.first().and_then(metin) == Some("İl") && s.get(1).and_then(metin) == Some("İstanbul")
-        })
-        .and_then(|s| match s.get(3) {
-            Some(Data::Float(x)) => Some(*x),
-            _ => None,
-        });
-    let oran_smd = |xd: u32, xk: u32| {
-        let (pt, pc) = (f64::from(xd) / n_d, f64::from(xk) / n_k);
-        (pt - pc) / ((pt * (1.0 - pt) + pc * (1.0 - pc)) / 2.0).sqrt()
+    let mut gizli = 0;
+    let j = analiz_json(d);
+    let json_satirlari = j["analiz_ornegi_dengesi"]["satirlar"].as_array().unwrap();
+    for sutun in ["Cinsiyet", "Okul"] {
+        let atamada: Vec<_> = t
+            .sonuc
+            .rapor
+            .satirlar
+            .iter()
+            .filter(|r| r.degisken == sutun && r.tur == equiset_core::SatirTuru::Duzey)
+            .collect();
+        assert!(atamada.len() > 1, "{sutun}");
+        let kucuk: Vec<bool> = atamada
+            .iter()
+            .map(|r| sayi(&r.deney).min(sayi(&r.kontrol)) < 10)
+            .collect();
+        let buyuk = kucuk.iter().filter(|&&k| !k).count();
+        // Tamamlayıcı gizleme: gizli varken tek gösterilen kalırsa o da gizlenir.
+        let tamamlayici = buyuk == 1 && buyuk < kucuk.len();
+        for (r, &k) in atamada.iter().zip(&kucuk) {
+            let gosterilmeli = !k && !tamamlayici;
+            let sonucta = dg
+                .satirlar
+                .iter()
+                .any(|s| s.degisken == sutun && s.duzey == r.duzey);
+            let sayfada = izgara.iter().any(|s| {
+                s.first().and_then(metin) == Some(sutun)
+                    && s.get(1).and_then(metin) == r.duzey.as_deref()
+            });
+            let jsonda = json_satirlari
+                .iter()
+                .any(|s| s["degisken"] == sutun && s["duzey"].as_str() == r.duzey.as_deref());
+            assert_eq!(
+                (sonucta, sayfada, jsonda),
+                (gosterilmeli, gosterilmeli, gosterilmeli),
+                "{sutun} / {:?}",
+                r.duzey
+            );
+            gizli += usize::from(!gosterilmeli);
+        }
+    }
+    // İki seçenekli Cinsiyet (60/60) gösterilir; 20 seçenekli Okul'un seçenekleri (6 kişi) gizlidir.
+    assert!(dg.satirlar.iter().any(|s| s.degisken == "Cinsiyet"));
+    assert!(!dg.satirlar.iter().any(|s| s.degisken == "Okul"));
+    // Özet satırı bu satırları sayar (sütunların başka gizli satırı yoktur).
+    assert_eq!(dg.az_kisili_secenek as usize, gizli);
+    let ozet = format!(
+        "{} {gizli} {}",
+        m::AZ_KISILI_SECENEK_ONCE,
+        m::AZ_KISILI_SECENEK_SONRA
+    );
+    assert!(metinler(izgara).contains(&ozet.as_str()));
+}
+
+/// B3: tabakasız ve dengesi verilen senaryo (`tabakasiz_dengeli`). Tabakalama sütunu yoktur: K3e
+/// cümlesi yoktur ve tablo başlığı A1'dedir; dengelenen "Bölge" ve "X" satırları K3a'ya göre
+/// gösterilir. Tabakalar sayfasında tek tabaka ("Tüm katılımcılar") vardır.
+#[test]
+fn tabakasiz_denge_sayfasi() {
+    let d = durum("tabakasiz_dengeli");
+    let t = equiset_core::analiz::tasarim_kur(&analiz_dosyasi_oku(&d.girdi).unwrap()).unwrap();
+    assert!(!t.sonuc.plan.istendi && !t.sonuc.plan.etkin);
+    let dg = d.s.analiz_ornegi_dengesi.as_ref().expect("denge yok");
+    assert!(dg.tabakalama_sutunlari.is_empty());
+    let izgara = sayfa(d, m::SAYFA_DENGE);
+    assert_eq!(
+        izgara[0].iter().filter_map(metin).collect::<Vec<_>>(),
+        [
+            m::ETIKET_BILGI,
+            m::ETIKET_SECENEK,
+            m::ETIKET_SMD_ATAMA,
+            m::ETIKET_SMD_ANALIZ
+        ]
+    );
+    assert!(!metinler(izgara).iter().any(|h| h.starts_with(m::K3E_ONCE)));
+    assert!(dg.satirlar.iter().any(|s| s.degisken == "X"));
+    assert!(dg.satirlar.iter().any(|s| s.degisken == "Bölge"));
+    assert_eq!(d.s.tabakalar.len(), 1);
+    assert!(!d.s.kucuk_tabaka_uyarisi);
+}
+
+/// K5'in genişlemesi (proje sahibi, 23 Aralık 2026): Özet'in A1'inde küçük tabaka uyarısı, üç
+/// koşulun hepsi sağlanınca (etkin tabakalama, atama anında küçük tabaka, sonucu olmayan atanan
+/// kişi); K5'in kendi koşulu da sağlanıyorsa yalnızca K5'in cümlesi.
+/// - Üçü birden: `k3d_tek_dusen` (ve öbür tabakali-600 senaryoları).
+/// - Etkin tabakalama yok: `cokmus_tabakali`, `tabakasiz_dengeli`. Bu senaryolarda
+///   tek tabaka küçük de değildir; bu koşulun tek başına eksikliği
+///   `analiz_akis::k5_kucuk_tabaka_kosullari`'nda ve aşağıda sonucun alanıyla sınanır.
+/// - Küçük tabaka yok: `k3e_yalniz_tabaka`, `kimlik_sayi` (tabakalar 10/10).
+/// - Herkesin sonucu var: `k3d_ayrilmasiz` (İzmir 6/6, Bursa 2/1).
+/// - K5 ile birlikte: `genis_uc` (tabakali-600, çok az sonuç): yalnızca K5'in cümlesi.
+#[test]
+fn k5_kucuk_tabaka_uyarisi() {
+    let a1 = |d: &Durum| metin(hucre(sayfa(d, m::SAYFA_OZET), 0, 0)).map(str::to_string);
+    let tabaka_cumlesi_yok = |d: &Durum| {
+        assert!(
+            !metinler(sayfa(d, m::SAYFA_OZET)).contains(&m::KUCUK_TABAKA_UYARISI),
+            "{}",
+            d.ad
+        );
     };
-    let adaylar: Vec<(u32, u32)> = aralik("İstanbul", true)
-        .flat_map(|xd| aralik("İstanbul", false).map(move |xk| (xd, xk)))
-        .filter(|&(xd, xk)| smd.is_none_or(|s| (oran_smd(xd, xk) - s).abs() <= 0.005 + 1e-12))
-        .collect();
-    assert!(adaylar.len() > 1, "İstanbul tek değere iniyor: {adaylar:?}");
-    // İzmir = sınıf toplamı − İstanbul: İstanbul'un her ekseni birden çok değerli kaldıkça İzmir de.
-    let d_ler: std::collections::BTreeSet<u32> = adaylar.iter().map(|a| a.0).collect();
-    let k_ler: std::collections::BTreeSet<u32> = adaylar.iter().map(|a| a.1).collect();
-    assert!(d_ler.len() > 1 && k_ler.len() > 1, "{adaylar:?}");
-    assert_eq!(smd, None, "Denge'de İl / İstanbul SMD'si var");
+    // Üçü birden.
+    let d = durum("k3d_tek_dusen");
+    assert!(d.s.kucuk_tabaka_uyarisi && !d.s.kucuk_ornek_uyarisi);
+    assert_eq!(a1(d).as_deref(), Some(m::KUCUK_TABAKA_UYARISI));
+    assert!(!metinler(sayfa(d, m::SAYFA_OZET)).contains(&m::KUCUK_ORNEK_UYARISI));
+    // Koşullardan biri eksik.
+    for (ad, etkin, kucuk_tabaka, eksik) in [
+        ("cokmus_tabakali", false, false, true),
+        ("tabakasiz_dengeli", false, false, true),
+        ("k3e_yalniz_tabaka", true, false, true),
+        ("kimlik_sayi", true, false, true),
+        ("k3d_ayrilmasiz", true, true, false),
+    ] {
+        let d = durum(ad);
+        let t = equiset_core::analiz::tasarim_kur(&analiz_dosyasi_oku(&d.girdi).unwrap()).unwrap();
+        let sy = d.s.sayimlar;
+        let kucuk =
+            d.s.tabakalar
+                .iter()
+                .any(|t| t.atanan.deney.min(t.atanan.kontrol) < 10);
+        assert_eq!(
+            (
+                t.sonuc.plan.etkin,
+                kucuk,
+                sy.sonuclu.deney + sy.sonuclu.kontrol < sy.atanan.deney + sy.atanan.kontrol
+            ),
+            (etkin, kucuk_tabaka, eksik),
+            "{ad}: ön koşul"
+        );
+        assert!(
+            !d.s.kucuk_tabaka_uyarisi && !d.s.kucuk_ornek_uyarisi,
+            "{ad}"
+        );
+        tabaka_cumlesi_yok(d);
+        assert_ne!(a1(d).as_deref(), Some(m::KUCUK_ORNEK_UYARISI), "{ad}");
+    }
+    // K5 ile birlikte: yalnızca K5'in cümlesi.
+    let d = durum("genis_uc");
+    assert!(d.s.kucuk_tabaka_uyarisi && d.s.kucuk_ornek_uyarisi);
+    assert_eq!(a1(d).as_deref(), Some(m::KUCUK_ORNEK_UYARISI));
+    tabaka_cumlesi_yok(d);
+    // Yazıcının dalları, sonucun alanlarıyla: tabaka uyarısı kapalıysa cümle yok; ikisi de açıksa
+    // yalnızca K5.
+    let mut s = durum("k3d_tek_dusen").s.clone();
+    s.kucuk_tabaka_uyarisi = false;
+    assert!(
+        !ozet_metinleri(&s)
+            .iter()
+            .any(|h| h == m::KUCUK_TABAKA_UYARISI)
+    );
+    s.kucuk_tabaka_uyarisi = true;
+    s.kucuk_ornek_uyarisi = true;
+    let o = ozet_metinleri(&s);
+    assert_eq!(o.first().map(String::as_str), Some(m::KUCUK_ORNEK_UYARISI));
+    assert!(!o.iter().any(|h| h == m::KUCUK_TABAKA_UYARISI));
 }
 
 /// K3e: dengelenen bütün bilgiler tabakalama sütunuysa sayfada yalnızca K3e cümlesi ve grup

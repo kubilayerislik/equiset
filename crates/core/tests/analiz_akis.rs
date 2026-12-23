@@ -739,6 +739,7 @@ fn k2_k5_kucuk_ornek() {
             "dusen_cekilis",
             "atanmayan_degerli",
             "kucuk_ornek_uyarisi",
+            "kucuk_tabaka_uyarisi",
         ])
     );
     assert_eq!(anahtarlar(&v["grup_adlari"]), sirali(&["deney", "kontrol"]));
@@ -1755,7 +1756,7 @@ fn k3d_tamamlayici_gizleme() {
 ///   küçük tabakası seçilmez.
 /// - Güvenlik incelemesinin düzeni (İzmir düşmedi, Bursa düştü): eski kural iki gizli tabakayı
 ///   yeterli sayıyordu; yeni kuralda düşmeyenlerden İstanbul da gizlenir. Bursa sınıfında tek
-///   tabakadır: bir şey yapılmaz (ikinci bilinen sınır).
+///   tabakadır: bir şey yapılmaz.
 /// - Tek düşmüş tabaka gizli değilse (≥ 10/10) gizlenmez.
 #[test]
 fn k3d_sinif_ici() {
@@ -1842,4 +1843,36 @@ fn k3d_akista() {
         assert_eq!(t.sonuclu.is_none(), g, "{}", t.etiket);
         assert!(t.w_s > 0.0 && t.m_s == t.atanan.deney + t.atanan.kontrol);
     }
+    // K5'in genişlemesi: herkesin sonucu var (üçüncü koşul eksik), uyarı yok.
+    assert_eq!(s.sayimlar.sonuclu, s.sayimlar.atanan);
+    assert!(!s.kucuk_tabaka_uyarisi && !s.kucuk_ornek_uyarisi);
+}
+
+/// K5'in genişlemesi (proje sahibi, 23 Aralık 2026): küçük tabaka uyarısı üç koşulun hepsiyle
+/// açıktır (etkin tabakalama; atama anında bir tabakada bir grupta 10'dan az kişi; sonucu olmayan
+/// atanan kişi). Koşullardan biri eksikse kapalıdır. Eşik atama anındaki sayılara bakar: 9/10
+/// küçük, 10/10 küçük değildir.
+#[test]
+fn k5_kucuk_tabaka_kosullari() {
+    use equiset_core::analiz::akis::kucuk_tabaka_uyarisi;
+    let kucuk = [gs(30, 30), gs(9, 10), gs(20, 20)];
+    let buyuk = [gs(30, 30), gs(10, 10), gs(20, 20)];
+    assert!(kucuk_tabaka_uyarisi(true, &kucuk, true), "üçü birden");
+    assert!(
+        !kucuk_tabaka_uyarisi(false, &kucuk, true),
+        "tabakalama etkin değil"
+    );
+    assert!(
+        !kucuk_tabaka_uyarisi(true, &buyuk, true),
+        "küçük tabaka yok"
+    );
+    assert!(
+        !kucuk_tabaka_uyarisi(true, &kucuk, false),
+        "herkesin sonucu var"
+    );
+    assert!(
+        kucuk_tabaka_uyarisi(true, &[gs(10, 10), gs(12, 3)], true),
+        "Kontrol küçük"
+    );
+    assert!(!kucuk_tabaka_uyarisi(false, &[gs(5, 5)], false));
 }

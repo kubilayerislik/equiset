@@ -297,7 +297,8 @@ metinler, değişiklik özeti 10).
 | `arac_surumu` satırı yok | {arac_surumu} + " " + `OKUNAMADI_SATIR_YOK` | {arac_surumu} satırı yok | the {arac_surumu} row is missing | Kesin (23 Aralık) |
 | Sürüm metni çözülemedi | {arac_surumu} + " " + `OKUNAMADI_SURUM` + ": " + {sürüm} | {arac_surumu} okunamadı: {sürüm} | {arac_surumu} could not be read: {sürüm} | Kesin (23 Aralık) |
 | `atama_basliklari` ek sütunlarla bitmiyor | "atama_basliklari, " + `OKUNAMADI_EK_SUTUNLAR` | atama_basliklari, Equiset'in eklediği sütunlarla bitmiyor | atama_basliklari does not end with the columns Equiset added | Kesin (23 Aralık) |
-| Kimlik sütunu özgün sütunlarda yok; {sütun} sütunun adı (yapılandırmadaki başlık; sırası değil; kesin metinlerin koşulları, madde 7) | `OKUNAMADI_KIMLIK_ONCE` + " “{sütun}” " + `OKUNAMADI_KIMLIK_SONRA` | kimlik sütunu “{sütun}” yok | identifier column “{sütun}” is missing | Kesin (23 Aralık) |
+| Kimlik sütunu özgün sütunlarda yok; {sütun} sütunun adı (yapılandırmadaki sütun tanımının başlığı; kesin metinlerin koşulları, madde 7) | `OKUNAMADI_KIMLIK_ONCE` + " “{sütun}” " + `OKUNAMADI_KIMLIK_SONRA` | kimlik sütunu “{sütun}” yok | identifier column “{sütun}” is missing | Kesin (23 Aralık) |
+| Aynı durum, sütunun adı hiçbir yerde yoksa; {n} 1'den sayılan sıra numarası (altın analiz dosyaları kararı, madde 3) | `OKUNAMADI_KIMLIK_ONCE` + " ({n}" + `OKUNAMADI_KIMLIK_SIRA` + ") " + `OKUNAMADI_KIMLIK_SONRA` | kimlik sütunu ({n}. sütun) yok | identifier column (column {n}) is missing | Kesin (23 Aralık) |
 
 ### Birleşik iletiler
 

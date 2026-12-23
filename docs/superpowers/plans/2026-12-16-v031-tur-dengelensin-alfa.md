@@ -1948,6 +1948,8 @@ var olan yapısal bir durum. PR #15'i engellemez; kod değişikliği yok.
   - Kapsam ölçülecek: tek sayıda kişisi olan iki değerli seçenekler (örneğin 31/29), M'deyken ve az bilgi
     dengelenirken aynı etkiyi gösterebilir. v050'deki §5.6 notu (ön çekimde "hiç kabul çıkmadı") bu ölçümle
     birlikte ele alınır.
+  - Birlikte ele alınır (proje sahibi, 23 Aralık 2026): v0.5.0 analizinde küçük tabakaları analizden önce
+    birleştirmek (v050 planı, "Gizleme kuralları en iyi çabadır", seçenek C).
   - Örnek (elle denetim, 23 Aralık 2026; B2): "türü değiştir" ile 34 seçenekli olan Yaş açıkken kabul 52.552
     çekişte geldi (p_a = 0,01).
 

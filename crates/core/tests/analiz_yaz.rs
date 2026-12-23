@@ -2045,3 +2045,32 @@ fn tasarim_cumlesi() {
         }
     }
 }
+
+/// Altın analiz dosyaları kararı, madde 3 (proje sahibi, 23 Aralık 2026): kimlik sütununun adı hiçbir
+/// yerde yoksa ileti 1'den sayılan sıra numarasını yazar. Bugünkü biçimdeki (sürüm 2) bir sonuç
+/// dosyasında `kimlik_sutunu` sütun tanımı olmayan bir dizine (7) çevrilir.
+#[test]
+fn kimlik_sutunu_adi_yoksa_sira_numarasi() {
+    let girdi = tasarim_dosyasi(0, 20, 20, 9_125);
+    let mut sayfalar = kitap_oku(&girdi);
+    let izgara = &mut sayfalar
+        .iter_mut()
+        .find(|(a, _)| a == "Parametreler")
+        .unwrap()
+        .1;
+    let mut degisti = false;
+    for satir in izgara.iter_mut() {
+        if let Some(Data::String(a)) = satir.first()
+            && a.starts_with("yapilandirma_json_")
+            && let Data::String(j) = &satir[2]
+            && j.contains("\"kimlik_sutunu\":0")
+        {
+            satir[2] = Data::String(j.replacen("\"kimlik_sutunu\":0", "\"kimlik_sutunu\":7", 1));
+            degisti = true;
+        }
+    }
+    assert!(degisti, "kimlik_sutunu bulunamadı");
+    let x = analiz_senaryolar::kitap_yaz(&sayfalar);
+    let ileti = analiz_dosyasi_oku(&x).unwrap_err().to_string();
+    assert!(ileti.contains("kimlik sütunu (8. sütun) yok"), "{ileti}");
+}

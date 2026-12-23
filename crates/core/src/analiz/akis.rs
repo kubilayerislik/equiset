@@ -115,12 +115,14 @@ pub struct Sayimlar {
     /// veriden dışarıda kalanlar dahil). Sonuç dosyasının Parametreler'indeki `n_toplam` ve Görev
     /// 32'deki yüzdenin paydasıyla aynı tanım (Görev 11 kararı 3).
     pub listede: u32,
-    /// Eksik bilgi yüzünden atanmayanlar: atama dosyasının "Atanmama nedeni" sütununda "Eksik
-    /// veri" yazan kişiler (yeniden üretilen tasarımda kodlamaya girmeyen satırlar). Tasarım
-    /// cümlesi için (kesin metinlerin koşulları, madde 2).
+    /// Eksik bilgi yüzünden atanmayanlar: yeniden üretilen atamada kodlamaya girmeyen satırlar.
+    /// Sütundan okunmaz; "Atanmama nedeni" sütununu yazan kuralla ("Eksik veri") aynı biçimde
+    /// yeniden üretilen atamadan sayılır, çünkü o sütunun değerleri denetlenmez (kesin metin
+    /// turunun üç açık noktası, madde 1). Tasarım cümlesi için.
     pub eksik_bilgi: u32,
-    /// Rastgele seçimle atanmayanlar: "Atanmama nedeni" sütununda "Rastgele seçilmedi" yazan
-    /// kişiler (tasarımda `Atanmadi`). `listede = eksik_bilgi + rastgele_secilmedi + atanan`.
+    /// Rastgele seçimle atanmayanlar: yeniden üretilen atamada kodlamada olup `Atanmadi` olan
+    /// kişiler (sütunu yazan kuralda "Rastgele seçilmedi"); sütundan okunmaz.
+    /// `listede = eksik_bilgi + rastgele_secilmedi + atanan`.
     pub rastgele_secilmedi: u32,
     pub atanan: GrupSayilari,
     pub sonuclu: GrupSayilari,

@@ -138,8 +138,11 @@ pub mod tr {
     /// Kimlik sütunu özgün sütunlarda yok: bu, “{sütun}” (sütunun adı) ve
     /// [`OKUNAMADI_KIMLIK_SONRA`].
     pub const OKUNAMADI_KIMLIK_ONCE: &str = "kimlik sütunu";
-    /// Kimlik sütununun adından sonra.
+    /// Kimlik sütununun adından ya da sıra numarasından sonra.
     pub const OKUNAMADI_KIMLIK_SONRA: &str = "yok";
+    /// Kimlik sütununun adı hiçbir yerde yoksa: [`OKUNAMADI_KIMLIK_ONCE`], "({n}" ve bu, ")" ve
+    /// [`OKUNAMADI_KIMLIK_SONRA`]: "kimlik sütunu ({n}. sütun) yok" ({n} 1'den sayılan sıra).
+    pub const OKUNAMADI_KIMLIK_SIRA: &str = ". sütun";
 
     // Koruma kuralları (proje sahibi, 20–23 Aralık 2026).
 

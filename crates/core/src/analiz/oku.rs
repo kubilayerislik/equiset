@@ -302,19 +302,25 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
     // Kimlikler.
     let kimlik = match parametreler.config.kimlik_sutunu {
         Some(k) => Some(usize::try_from(k).ok().filter(|&k| k < n).ok_or_else(|| {
-            // Sütunun sırası değil adı gösterilir (kesin metinlerin koşulları, madde 7); ad
-            // yapılandırmadaki sütun tanımından gelir.
-            let ad = parametreler
-                .config
-                .columns
-                .iter()
-                .find(|c| c.index == k)
-                .map_or_else(|| k.to_string(), |c| c.header.clone());
-            parametre_hatasi(format!(
-                "{} \u{201c}{ad}\u{201d} {}",
-                m::OKUNAMADI_KIMLIK_ONCE,
-                m::OKUNAMADI_KIMLIK_SONRA
-            ))
+            // Sütunun adı gösterilir (kesin metinlerin koşulları, madde 7): yapılandırmadaki sütun
+            // tanımından. Ad hiçbir yerde yoksa 1'den sayılan sıra numarası (altın analiz dosyaları
+            // kararı, madde 3; proje sahibi, 23 Aralık 2026).
+            let ayrinti = match parametreler.config.columns.iter().find(|c| c.index == k) {
+                Some(c) => format!(
+                    "{} \u{201c}{}\u{201d} {}",
+                    m::OKUNAMADI_KIMLIK_ONCE,
+                    c.header,
+                    m::OKUNAMADI_KIMLIK_SONRA
+                ),
+                None => format!(
+                    "{} ({}{}) {}",
+                    m::OKUNAMADI_KIMLIK_ONCE,
+                    u64::from(k) + 1,
+                    m::OKUNAMADI_KIMLIK_SIRA,
+                    m::OKUNAMADI_KIMLIK_SONRA
+                ),
+            };
+            parametre_hatasi(ayrinti)
         })?),
         None => None,
     };

@@ -275,6 +275,23 @@ Sabitler iletide aşağıdaki biçimlerde birleşir. "Satır" ve "satır" sözc�
 | `AnalizOnCekimKabulYok` | `ON_CEKIM_KABUL_YOK` ({deneme} `DENEME`). |
 | `IcHata` | `IC_HATA`: {ayrıntı} |
 
+### Koda gömülü metinler (henüz `metinler::tr`'de değil)
+
+Görev 11 tur 5 gözden geçirmesi (M3, 23 Aralık 2026). Bunlar kullanıcıya görünebilir ama sabit değildir; kesin
+metinler gelince `metinler::tr`'ye alınır (v0.4.0'ın İngilizce arayüzü için gerekli).
+
+| Yer | Koddaki metin | İngilizce | Not |
+|---|---|---|---|
+| `hata.rs`, `GRUP_FARKLI` iletisi | Satır | | yukarıda `SATIR` diye geçer |
+| `oku.rs`, `GRUP_TANINMIYOR` iletisi | satır | | |
+| `oku.rs`, `hucre_metni` (mantıksal hücre iletilerde) | DOĞRU / YANLIŞ | | Excel'in Türkçe mantıksal değerleri |
+| `oku.rs`, Parametreler okunamadı (`ParametrelerOkunamadi` ayrıntısı) | "{Parametreler sayfa adı}" sayfası yok | | çekirdeğin `ParametrelerOkunamadi` iletisine eklenir |
+| aynı | {arac_surumu} değeri metin değil | | |
+| aynı | {arac_surumu} satırı yok | | |
+| aynı | {arac_surumu} çözülemedi: {sürüm} | | |
+| aynı | atama_basliklari ek sütunlarla bitmiyor | | |
+| aynı | kimlik sütunu {sütun} yok | | |
+
 ## Sayı biçimleri
 
 Hücredeki değer tamdır; aşağıdakiler yalnızca gösterimdir.

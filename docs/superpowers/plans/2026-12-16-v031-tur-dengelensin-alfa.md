@@ -1894,7 +1894,7 @@ verilir.
 | 7 | **APA.** "Tabloyu kopyala" ile Word'e yapıştırınca biçim korunur (koyu temada da). α seçimi Karar sütununu ve dosya adını değiştirir. Excel'deki APA Not satırı taşmaz. <br>• Kapalı ama tabloda gösterilen bir bilgi APA tablosunda dipnotuyla görünür; dipnot Word'e yapıştırınca da korunur. | ✓ | ✓ | ✓ | 23 Aralık 2026 |
 | 8 | **Kılavuz PDF'i** (`equiset-kullanim-kilavuzu-v0.3.1.pdf`). <br>• Açılır. <br>• Kapak ve künyede baskı tarihi 23 Aralık 2026'dır; ilk satırdaki HTML SHA'sı yayımlanan dosyanınkiyle aynıdır. <br>• Görseller nettir; en küçük yazı basılı çıktıda okunur. <br>• İç bağlantılar ve yöntem kılavuzu bağlantısı çalışır. <br>• Kısa son sayfa yoktur. <br>• Yazdırma önizlemesi düzgündür. | — | — | — | PDF okuyucu ve yazdırma: ✓ (23 Aralık 2026) |
 | 9 | **Windows: sayfa listesi.** İndirilmemiş bir sonuç varken Dosya adımındaki sayfa listesi açılır ve Enter ile başka bir sayfa seçilir; "yeni dosyaya geçilsin mi?" sorusu açık kalmalıdır. Otomatik test sistem listesine ulaşamıyor. | — | — | ✓ | yalnızca Windows; 23 Aralık 2026 |
-| 10 | **SHA.** Denetlenen ve yayımlanan dosyanın SHA-256'sı aynıdır. Release'ten yeniden indirilerek denetlenir. | — | — | — | yayımdan sonra |
+| 10 | **SHA.** Denetlenen ve yayımlanan dosyanın SHA-256'sı aynıdır. Release'ten yeniden indirilerek denetlenir. | — | — | — | yayımdan sonra: ✓ (23 Aralık 2026). Release v0.3.1 yayımlandı (etiket 997663a → ed42d95). Release'ten yeniden indirildi: HTML `4d666c51…e41f`, lisans `a8da97c4…1e4b`, PDF `182a1102…8c14`; üçü de kayıttakiyle aynı. |
 
 **Liste kararları** (proje sahibi, 21 Aralık 2026; liste bu değişikliklerle onaylandı):
 1. **Sentetik deneme dosyası.** 4. ve 6. maddeleri tek bir dosya karşılar.

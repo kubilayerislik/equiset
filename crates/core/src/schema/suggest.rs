@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::cell::Cell;
-use crate::config::{LevelMerge, Role};
+use crate::config::{LevelMerge, Role, Tur};
 use crate::encode::{build_levels, level_key, rare_suggestion};
 use crate::error::CoreError;
 use crate::io::{ParsedSheet, parse_sheet};
@@ -18,6 +18,8 @@ use crate::uyari::{Uyari, YinelenenDeger};
 pub struct SheetSchema {
     pub headers: Vec<String>,
     pub n_rows: u32,
+    /// Bugün kimlik önerilen sütunun `index`i (en çok bir).
+    pub kimlik_onerisi: Option<u32>,
     pub columns: Vec<ColumnSchema>,
     pub warnings: Vec<Uyari>,
 }
@@ -28,7 +30,20 @@ pub struct SheetSchema {
 pub struct ColumnSchema {
     pub index: u32,
     pub header: String,
-    pub suggested: Role,
+    /// Önerilen tür. `Kullanilamaz`: n = 0, boş hücresiz d = 1, tarih ya da 20'den fazla
+    /// farklı değer. Tek dolu değer + boş hücreler `Secenek`tir.
+    /// Kimlik önerilen sütunda, kimlik olmasaydı alacağı tür.
+    pub tur: Tur,
+    /// Sütun kimlik olarak önerildi mi (`SheetSchema.kimlik_onerisi` ile aynı sütun).
+    pub kimlik_adayi: bool,
+    /// Kimlik benzeri mi (spec §13): ya en az bir dolu hücre var, bütün dolu hücreler ondalıksız,
+    /// hepsi birbirinden farklı ve her biri en az 9 basamaklı (baştaki sıfır dahil); ya da önerilen
+    /// tür `Secenek`, en az iki dolu hücre var ve dolu hücrelerin hepsi farklı (her seçenek tek
+    /// kişiye ait: ad soyad, e-posta, telefon). Tek dolu hücre ve "tek değer + boş" sütunu
+    /// ikinci koşula girmez (Görev 17).
+    /// Arayüz kapalı satırda "APA tablosunda göster" kutusunu bu sütunda kapalı önerir.
+    /// `kimlik_adayi`dan bağımsızdır.
+    pub kimlik_benzeri: bool,
     pub missing: u32,
     pub distinct: u32,
     /// `build_levels` sırasıyla (eksik düzey hariç); sayısal önerilen sütunda boş.
@@ -71,6 +86,45 @@ fn kimlik_metni(c: &Cell) -> Option<String> {
         Cell::Bool(false) => "YANLIŞ".to_string(),
     };
     (!m.is_empty()).then_some(m)
+}
+
+/// Kimlik benzeri sütunun en az basamak sayısı (spec §13).
+pub const KIMLIK_BENZERI_BASAMAK: usize = 9;
+
+/// Hücrenin ondalıksız, işaretsiz sayı olarak basamakları (baştaki sıfırlar dahil); değilse `None`.
+/// Metin hücresi kırpılır ve yalnızca rakamlardan oluşmalıdır (boşluk, artı, ayırıcı yok).
+fn basamaklar(c: &Cell) -> Option<String> {
+    match c {
+        Cell::Int(i) if *i >= 0 => Some(i.to_string()),
+        // 1e15'ten büyük Excel sayıları tam sayı olarak güvenilir değildir.
+        Cell::Float(f) if f.is_finite() && f.fract() == 0.0 && *f >= 0.0 && *f < 1e15 => {
+            Some(format!("{f:.0}"))
+        }
+        Cell::String(s) => {
+            let t = s.trim();
+            (!t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())).then(|| t.to_string())
+        }
+        _ => None,
+    }
+}
+
+/// Spec §13 kuralı: boş ve Excel hata hücreleri sayılmaz.
+fn kimlik_benzeri_mi(sheet: &ParsedSheet, j: usize) -> bool {
+    let mut gorulen = std::collections::HashSet::new();
+    for r in &sheet.rows {
+        let c = match r.cells.get(j) {
+            None | Some(Cell::Empty | Cell::Error(_)) => continue,
+            Some(Cell::String(s)) if s.trim().is_empty() => continue,
+            Some(c) => c,
+        };
+        let Some(b) = basamaklar(c) else {
+            return false;
+        };
+        if b.len() < KIMLIK_BENZERI_BASAMAK || !gorulen.insert(b) {
+            return false;
+        }
+    }
+    !gorulen.is_empty()
 }
 
 /// Ekranda gösterilecek en çok satır sayısı (`SayiOlmayanDeger` metnindeki liste uzunluğu).
@@ -202,13 +256,42 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             _ => false,
         });
         let id_adayi = id_turu && (baslik_kimlik_mi(header) || (j == 0 && d == n));
+        let sayisal_kural = hepsi_sayi
+            && !sayisal_values.iter().any(|v| {
+                matches!(
+                    v,
+                    Value::Number {
+                        leading_zero: true,
+                        ..
+                    }
+                )
+            })
+            && sayisal_d > 10.min(n / 2);
+        let tarih_var = values.iter().any(|v| matches!(v, Value::Date(_)));
+        // Kimlik olmasaydı sütunun alacağı tür (kimlik dalından sonraki kurallar). Tek dolu değer
+        // + boş hücreler herkeste aynı sayılmaz: seçenektir ("Eksik" ayrı seçenek olur; kapalıyken
+        // APA tablosuna girer). Kodlama rolü (`Unused`) değişmez; "herkeste aynı" (`SabitSutun`)
+        // uyarısı yalnızca boş hücresiz tek değerli sütunda verilir (Görev 17).
+        let kimliksiz_tur = if n == 0 || (d == 1 && missing == 0) {
+            Tur::Kullanilamaz
+        } else if d == 1 {
+            Tur::Secenek
+        } else if sayisal_kural {
+            Tur::Sayi
+        } else if tarih_var || d > 20 {
+            Tur::Kullanilamaz
+        } else {
+            Tur::Secenek
+        };
 
         if n == 0 {
             role = Role::Unused;
             warnings.push(Uyari::BosSutun { sutun });
         } else if d == 1 {
             role = Role::Unused;
-            warnings.push(Uyari::SabitSutun { sutun });
+            if missing == 0 {
+                warnings.push(Uyari::SabitSutun { sutun });
+            }
         } else if !id_verildi && id_adayi {
             id_verildi = true;
             role = Role::Id;
@@ -246,20 +329,9 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
                     warnings.push(Uyari::YinelenenKimlik { sutun, degerler });
                 }
             }
-        } else if hepsi_sayi
-            && !sayisal_values.iter().any(|v| {
-                matches!(
-                    v,
-                    Value::Number {
-                        leading_zero: true,
-                        ..
-                    }
-                )
-            })
-            && sayisal_d > 10.min(n / 2)
-        {
+        } else if sayisal_kural {
             role = Role::Numeric;
-        } else if values.iter().any(|v| matches!(v, Value::Date(_))) {
+        } else if tarih_var {
             role = Role::Unused;
         } else if d <= 20 {
             role = Role::Categorical;
@@ -300,7 +372,10 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
         columns.push(ColumnSchema {
             index: j as u32,
             header: header.clone(),
-            suggested: role,
+            tur: kimliksiz_tur,
+            kimlik_adayi: role == Role::Id,
+            kimlik_benzeri: kimlik_benzeri_mi(sheet, j)
+                || (kimliksiz_tur == Tur::Secenek && d >= 2 && d == n),
             missing,
             distinct: d,
             levels,
@@ -313,9 +388,11 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
         });
     }
 
+    let kimlik_onerisi = columns.iter().find(|c| c.kimlik_adayi).map(|c| c.index);
     SheetSchema {
         headers: sheet.headers.clone(),
         n_rows,
+        kimlik_onerisi,
         columns,
         warnings,
     }

@@ -94,6 +94,25 @@ export function e2eSayilari(rapor) {
   return sayilar;
 }
 
+/**
+ * Birden çok raporun motor başına sayılarını toplar (CI'da her tarayıcı ayrı işte koşar).
+ * Liste boşsa ya da hiçbir öğe tanımlı değilse undefined döner.
+ */
+export function e2eSayilariBirlestir(liste) {
+  const tanimli = (liste ?? []).filter((s) => s && typeof s === 'object');
+  if (tanimli.length === 0) return undefined;
+  const toplam = {};
+  for (const sayilar of tanimli) {
+    for (const [motor, s] of Object.entries(sayilar)) {
+      const t = (toplam[motor] ??= { gecen: 0, basarisiz: 0, atlanan: 0 });
+      t.gecen += sayi(s?.gecen) ?? 0;
+      t.basarisiz += sayi(s?.basarisiz) ?? 0;
+      t.atlanan += sayi(s?.atlanan) ?? 0;
+    }
+  }
+  return toplam;
+}
+
 /** Test sayısı koruması: gerekli her motorda geçen ≥ taban, başarısız = 0 ve atlanan = 0. Boş liste = tamam. */
 export function testSayisiDenetle(sayilar, taban, motorlar) {
   const hatalar = [];
@@ -122,11 +141,20 @@ function oku(yol) {
 function main() {
   const kok = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const olcumDizini = path.join(kok, 'web', 'test-results', 'olcumler');
-  const rapor = oku(path.join(olcumDizini, 'e2e-rapor.json'));
-  const e2e = rapor ? e2eSayilari(rapor) : undefined;
-  const di = process.argv.indexOf('--denetle');
+  const argumanlar = process.argv.slice(2);
+  const di = argumanlar.indexOf('--denetle');
+  // `--rapor <yol>` (tekrarlanabilir, `--denetle`'den önce): raporlar birleştirilir. Yoksa varsayılan rapor okunur.
+  const secenekler = di === -1 ? argumanlar : argumanlar.slice(0, di);
+  const raporYollari = [];
+  for (let i = 0; i < secenekler.length; i++) {
+    if (secenekler[i] === '--rapor' && i + 1 < secenekler.length) raporYollari.push(path.resolve(secenekler[++i]));
+  }
+  if (raporYollari.length === 0) raporYollari.push(path.join(olcumDizini, 'e2e-rapor.json'));
+  const e2e = e2eSayilariBirlestir(
+    raporYollari.map((y) => oku(y)).filter((r) => r !== undefined).map((r) => e2eSayilari(r)),
+  );
   if (di !== -1) {
-    const motorlar = process.argv.slice(di + 1);
+    const motorlar = argumanlar.slice(di + 1);
     const taban = oku(path.join(kok, 'web', 'e2e', 'sayilar.json'))?.taban;
     const hatalar = Number.isInteger(taban)
       ? testSayisiDenetle(e2e, taban, motorlar)
@@ -135,7 +163,10 @@ function main() {
       for (const h of hatalar) console.error(`HATA: ${h}`);
       process.exit(1);
     }
-    console.log(`e2e test sayısı tamam (${motorlar.join(', ')}; taban ${taban}).`);
+    const toplam = motorlar.reduce((t, m) => t + e2e[m].gecen, 0);
+    console.log(
+      `e2e test sayısı tamam (${motorlar.map((m) => `${m} ${e2e[m].gecen}`).join(', ')}; toplam ${toplam}; taban ${taban}).`,
+    );
     return;
   }
   const hazir = {};

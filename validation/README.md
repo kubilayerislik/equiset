@@ -42,7 +42,13 @@ betiklerin SHA-256 özetleridir; Rust testi bunları diskle karşılaştırır v
   Dört senaryo yukarıdakilerdir; ek olarak iki senaryo daha vardır: `denge_seyrek` (40 kişi: 2×2 seyrek Fisher, 3 düzeyli seyrek permütasyon,
   toplamı 0 olup düşen düzey, MeanIndicator'da `Eksik` düzeyi ve gösterge satırı, iki grupta sıfır varyanslı sayısal) ve
   `denge_haric` (aynı veri, ExcludeRows). Senaryolar `crates/core/tests/senaryolar/mod.rs` içinde kurulur; örnek ve
-  `dogrulama_denge` testi aynı kodu kullanır. Bu iki senaryonun grupları kodda sabitlenir (yalnız `-ham.csv` yazılır).
+  `dogrulama_denge` testi aynı kodu kullanır. Altıncı senaryo `denge_kapali` (100 kişi, ExcludeRows): dengelenen `Yas`
+  (6 eksik) ve `Cins` ile, dengelenmeyip APA tablosuna giren kapalı bilgiler `Boy` (sayı, 20 eksik: Welch t ve
+  "Eksik: Boy" gösterge satırı), `Bolge` (3 düzey + "Eksik" düzeyi: ki-kare) ve `Ikili` (seyrek 2×2: Fisher).
+  Kapalı sütunlar `-ham.csv`'de dengelenenlerin ardından aynı `s:`/`k:` biçimiyle yazılır; `denge.R` aynı formüllerle
+  hesaplar, Rust testi `rapor.satirlar` ile `kapali_satirlar`'ı birlikte denetler. ExcludeRows yalnız dengelenen
+  sütunlardaki eksik kişileri düşürür, kapalılardaki eksikler kalır. Atama gerçek `Allocator` çıktısıdır (ham.csv'deki
+  `grup` yazılır). Bu iki senaryonun grupları kodda sabitlenir (yalnız `-ham.csv` yazılır).
 - `ortak.R`: CSV/JSON yardımcıları ve ölçüt (tasarım §5.6 kurallarıyla).
 - `denge.R`: `beklenen/denge.json` (SMD, `t.test`, `chisq.test(correct = FALSE)`, `fisher.test`; seyrek çok düzeyli
   tabloda `chisq.test(simulate.p.value = TRUE, B = 1e6)` p'si `set.seed(1)` ile). Anahtar:

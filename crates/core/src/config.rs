@@ -21,11 +21,15 @@ pub struct AllocationConfig {
     pub input_name: String,
     pub sheet: String,
     pub header_row: u32,
+    /// Kişileri tanıtan sütunun `index`'i ya da yok; sütun `columns` içinde kalır.
+    pub kimlik_sutunu: Option<u32>,
     pub columns: Vec<ColumnSpec>,
     pub n_t: u32,
     pub n_c: u32,
     pub group_labels: (String, String),
     pub p_a: AcceptanceProb,
+    /// APA tablolarının anlamlılık düzeyi; atamayı etkilemez.
+    pub alfa: Alfa,
     pub missing: MissingMethod,
     /// Tohum; JSON'da ondalık metin (bkz. `tohum`).
     #[serde(with = "crate::tohum::seed_serde")]
@@ -40,7 +44,7 @@ pub struct AllocationConfig {
 /// `ExcelDateTime::from_timestamp` saniye aralığı `[-2_209_075_200, 253_402_300_800)` ile aynı.
 pub const CREATED_AT_ARALIGI: std::ops::Range<i64> = -2_209_075_200_000..253_402_300_800_000;
 
-/// Bir sütunun rolü ve düzey birleştirmeleri.
+/// Bir sütunun türü, dengelenip dengelenmeyeceği ve düzey birleştirmeleri.
 /// `index`: `ParsedSheet::headers` içindeki 0 tabanlı sıra (Excel sütunu değil).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -48,11 +52,26 @@ pub const CREATED_AT_ARALIGI: std::ops::Range<i64> = -2_209_075_200_000..253_402
 pub struct ColumnSpec {
     pub index: u32,
     pub header: String,
-    pub role: Role,
+    pub tur: Tur,
+    /// Atamada dengelenir (kodlanır).
+    pub dengelensin: bool,
+    /// Seçenekleri gruplara orantılı dağıtılır (tabaka); `tur = secenek` ve `dengelensin` ister.
+    pub esit_dagit: bool,
     pub merges: Vec<LevelMerge>,
     /// Sayı metinlerinin ondalık ayırıcısı; yoksa `otomatik` okunur.
     #[serde(default)]
     pub ondalik_ayirici: OndalikAyirici,
+    /// "APA tablosunda göster" (spec §13). Yalnızca kapalı (`dengelensin = false`), kimlik
+    /// olmayan, `tur ∈ {sayi, secenek}` sütunda etkilidir: `false` ise sütun APA tablosuna, veri
+    /// özetlerine ve okuma uyarılarına girmez. Açık sütunda ve kimlikte yok sayılır. Alanı olmayan
+    /// dosyalarda `true`.
+    #[serde(default = "dogru")]
+    pub apa_goster: bool,
+}
+
+/// `serde` varsayılanı: `true`.
+pub(crate) fn dogru() -> bool {
+    true
 }
 
 /// Sütun başına ondalık ayırıcı seçimi.
@@ -67,9 +86,20 @@ pub enum OndalikAyirici {
     Virgul,
 }
 
-/// Sütun rolü.
+/// Sütun türü.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum Tur {
+    Sayi,
+    Secenek,
+    /// Tarih, çok fazla farklı değerli metin, boş ya da sabit sütun: hesaba girmez.
+    Kullanilamaz,
+}
+
+/// Kodlamanın rolü (`VariableEncoding.role`); `ColumnSpec`'te yer almaz,
+/// `AllocationConfig::kodlama_rolu` ile türetilir.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     Id,
@@ -88,15 +118,71 @@ pub struct LevelMerge {
     pub to: String,
 }
 
+impl ColumnSpec {
+    /// Kodlama rolü; `kimlik`: yapılandırmanın kimlik sütunu (`AllocationConfig::kodlama_rolu`).
+    pub(crate) fn rol(&self, kimlik: Option<u32>) -> Role {
+        if kimlik == Some(self.index) {
+            Role::Id
+        } else if !self.dengelensin {
+            Role::Unused
+        } else if self.esit_dagit {
+            Role::Stratum
+        } else {
+            match self.tur {
+                Tur::Sayi => Role::Numeric,
+                Tur::Secenek => Role::Categorical,
+                // Doğrulama `kullanilamaz` + `dengelensin`'i reddeder.
+                Tur::Kullanilamaz => Role::Unused,
+            }
+        }
+    }
+}
+
 impl AllocationConfig {
-    /// Dosyaya bakmadan yapılabilen denetimler: grup etiketleri ve sütun birleştirmeleri.
+    /// Sütunun kodlama rolü: kimlik → `Id`; kapalı → `Unused`; orantılı dağıtılan → `Stratum`;
+    /// sayı → `Numeric`; seçenek → `Categorical`.
+    pub fn kodlama_rolu(&self, c: &ColumnSpec) -> Role {
+        c.rol(self.kimlik_sutunu)
+    }
+
+    /// Dosyaya bakmadan yapılabilen denetimler: grup etiketleri, kimlik, sütun alanları ve
+    /// birleştirmeler.
     pub fn dogrula(&self) -> Result<(), CoreError> {
         etiketleri_dogrula(&self.group_labels)?;
         let gecersiz = |m: String| Err(CoreError::GecersizYapilandirma(m));
         if !CREATED_AT_ARALIGI.contains(&self.created_at_unix_ms) {
             return gecersiz("Oluşturulma zamanı geçerli aralıkta değil (1900–9999)".to_string());
         }
+        if let Some(k) = self.kimlik_sutunu {
+            let Some(c) = self.columns.iter().find(|c| c.index == k) else {
+                return gecersiz(format!("Kişileri tanıtan sütun ({k}) sütun listesinde yok"));
+            };
+            if c.dengelensin {
+                return gecersiz(format!("{}: kişileri tanıtan sütun dengelenemez", c.header));
+            }
+            if c.esit_dagit {
+                return gecersiz(format!(
+                    "{}: kişileri tanıtan sütun orantılı dağıtılamaz",
+                    c.header
+                ));
+            }
+        }
         for c in &self.columns {
+            if c.esit_dagit && c.tur != Tur::Secenek {
+                return gecersiz(format!(
+                    "{}: orantılı dağıtılan bilgi seçenekli olmalı",
+                    c.header
+                ));
+            }
+            if c.esit_dagit && !c.dengelensin {
+                return gecersiz(format!(
+                    "{}: orantılı dağıtılan bilgi dengelenmeli",
+                    c.header
+                ));
+            }
+            if c.tur == Tur::Kullanilamaz && c.dengelensin {
+                return gecersiz(format!("{}: kullanılamaz bilgi dengelenemez", c.header));
+            }
             birlestirmeleri_dogrula(&c.header, &c.merges)?;
         }
         Ok(())
@@ -185,6 +271,33 @@ impl AcceptanceProb {
     }
 }
 
+/// APA tablolarının anlamlılık düzeyi (α); `p_a` ile aynı metin anahtarları.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum Alfa {
+    #[default]
+    #[serde(rename = "0.05")]
+    A05,
+    #[serde(rename = "0.01")]
+    A01,
+    #[serde(rename = "0.001")]
+    A001,
+}
+
+impl Alfa {
+    /// Seçilebilen bütün α değerleri, büyükten küçüğe.
+    pub const HEPSI: [Alfa; 3] = [Alfa::A05, Alfa::A01, Alfa::A001];
+
+    /// Sayısal değer.
+    pub fn value(self) -> f64 {
+        match self {
+            Alfa::A05 => 0.05,
+            Alfa::A01 => 0.01,
+            Alfa::A001 => 0.001,
+        }
+    }
+}
+
 /// Eksik değer yöntemi.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -218,29 +331,37 @@ mod tests {
             input_name: "ornek.xlsx".into(),
             sheet: "Veri".into(),
             header_row: 1,
+            kimlik_sutunu: Some(0),
             columns: vec![
                 ColumnSpec {
                     index: 0,
                     header: "Kimlik".into(),
-                    role: Role::Id,
+                    tur: Tur::Kullanilamaz,
+                    dengelensin: false,
+                    esit_dagit: false,
                     merges: vec![],
                     ondalik_ayirici: OndalikAyirici::Otomatik,
+                    apa_goster: true,
                 },
                 ColumnSpec {
                     index: 1,
                     header: "Cinsiyet".into(),
-                    role: Role::Categorical,
+                    tur: Tur::Secenek,
+                    dengelensin: true,
+                    esit_dagit: false,
                     merges: vec![LevelMerge {
                         from: vec!["K".into(), "Kadın".into()],
                         to: "K".into(),
                     }],
                     ondalik_ayirici: OndalikAyirici::Virgul,
+                    apa_goster: false,
                 },
             ],
             n_t: 10,
             n_c: 12,
             group_labels: ("Deney".into(), "Kontrol".into()),
             p_a: AcceptanceProb::P001,
+            alfa: Alfa::A01,
             missing: MissingMethod::MeanIndicator,
             seed: u64::MAX,
             created_at_unix_ms: 1_700_000_000_000,
@@ -248,7 +369,8 @@ mod tests {
         let j = serde_json::to_string(&c).unwrap();
         assert_eq!(serde_json::from_str::<AllocationConfig>(&j).unwrap(), c);
         assert!(j.contains("\"seed\":\"18446744073709551615\""));
-        assert!(j.contains("\"mean_indicator\"") && j.contains("\"categorical\""));
+        assert!(j.contains("\"mean_indicator\"") && j.contains("\"tur\":\"secenek\""));
+        assert!(j.contains("\"alfa\":\"0.01\"") && j.contains("\"kimlik_sutunu\":0"));
     }
 
     fn ornek_yapilandirma(created_at: i64) -> AllocationConfig {
@@ -256,11 +378,13 @@ mod tests {
             input_name: "ornek.xlsx".into(),
             sheet: "Veri".into(),
             header_row: 1,
+            kimlik_sutunu: None,
             columns: vec![],
             n_t: 10,
             n_c: 12,
             group_labels: ("Deney".into(), "Kontrol".into()),
             p_a: AcceptanceProb::P05,
+            alfa: Alfa::A05,
             missing: MissingMethod::MeanIndicator,
             seed: 1,
             created_at_unix_ms: created_at,
@@ -295,7 +419,7 @@ mod tests {
 
     #[test]
     fn ondalik_ayirici_eski_json_otomatik() {
-        let j = r#"{"index":0,"header":"A","role":"numeric","merges":[]}"#;
+        let j = r#"{"index":0,"header":"A","tur":"sayi","dengelensin":true,"esit_dagit":false,"merges":[]}"#;
         let c: ColumnSpec = serde_json::from_str(j).unwrap();
         assert_eq!(c.ondalik_ayirici, OndalikAyirici::Otomatik);
     }
@@ -313,12 +437,16 @@ mod tests {
         let c = ColumnSpec {
             index: 0,
             header: "A".into(),
-            role: Role::Numeric,
+            tur: Tur::Sayi,
+            dengelensin: true,
+            esit_dagit: false,
             merges: vec![],
             ondalik_ayirici: OndalikAyirici::Virgul,
+            apa_goster: true,
         };
         let j = serde_json::to_string(&c).unwrap();
         assert!(j.contains("\"ondalik_ayirici\":\"virgul\""));
+        assert!(j.contains("\"apa_goster\":true"));
         assert_eq!(serde_json::from_str::<ColumnSpec>(&j).unwrap(), c);
     }
 }

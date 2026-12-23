@@ -15,7 +15,7 @@ sablondaki: string,
  */
 yeni: string, 
 /**
- * `true`: yeni sütunun kimlik önerisi geri çekildi (rol `Unused`);
- * `false`: şablonun kimliği dosyada yok, öneri korundu.
+ * `true`: yeni sütunun kimlik önerisi geri çekildi (kimlik şablonunkidir, yeni sütun
+ * kapalı); `false`: şablonun kimliği dosyada yok, öneri korundu.
  */
 geri_cekildi: boolean, };

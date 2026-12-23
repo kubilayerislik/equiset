@@ -214,7 +214,14 @@ fn senaryo_denetle(ad: &str) {
         hatalar: RefCell::default(),
         en_buyuk: RefCell::default(),
     };
-    for r in &sen.sonuc.rapor.satirlar {
+    // Dengelenen bilgiler ve kapalı bilgiler (APA tablosuna dengelenmeden girenler) aynı formüllerle.
+    for r in sen
+        .sonuc
+        .rapor
+        .satirlar
+        .iter()
+        .chain(&sen.sonuc.kapali_satirlar)
+    {
         c.satir(r);
     }
     let tum: BTreeSet<String> =
@@ -284,6 +291,44 @@ fn denge_seyrek_r_ile_ayni() {
 #[test]
 fn denge_haric_r_ile_ayni() {
     senaryo_denetle("denge_haric");
+}
+
+#[test]
+fn denge_kapali_r_ile_ayni() {
+    senaryo_denetle("denge_kapali");
+}
+
+/// Kapsama: kapalı senaryo kapalı satırları ve istenen test yollarını (Welch, ki-kare, Fisher)
+/// gerçekten çalıştırır; ExcludeRows yalnızca dengelenen sütunları etkiler.
+#[test]
+fn denge_kapali_kapsami() {
+    let sen = senaryolar()
+        .iter()
+        .find(|s| s.ad == "denge_kapali")
+        .unwrap();
+    let kap = &sen.sonuc.kapali_satirlar;
+    let test = |d: &str| {
+        kap.iter()
+            .filter(|r| r.degisken == d)
+            .find_map(|r| r.test.as_ref().map(|t| t.tur))
+    };
+    assert_eq!(test("Boy"), Some(TestTuru::WelchT));
+    assert_eq!(test("Bolge"), Some(TestTuru::KiKare));
+    assert_eq!(test("Ikili"), Some(TestTuru::FisherKesin));
+    // Kapalı sayıda eksik var: gösterge satırı çıkar ve "Eksik" düzeyi bölgede teste girer.
+    assert!(kap.iter().any(|r| r.degisken == "Eksik: Boy"));
+    assert!(
+        kap.iter()
+            .any(|r| r.degisken == "Bolge" && r.duzey.as_deref() == Some("Eksik"))
+    );
+    // Dengelenen satırlarda kapalılar yok; Yas eksikleri düşürülmüş (gösterge/Eksik düzeyi yok).
+    let d = &sen.sonuc.rapor.satirlar;
+    assert!(
+        d.iter()
+            .all(|r| !["Boy", "Bolge", "Ikili"].contains(&r.degisken.as_str()))
+    );
+    assert!(d.iter().all(|r| !r.degisken.starts_with("Eksik:")));
+    assert!(!sen.sonuc.kodlama.excluded.is_empty());
 }
 
 /// Kapsama: seyrek senaryolar istenen test yollarını gerçekten çalıştırır.

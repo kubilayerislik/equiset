@@ -27,12 +27,26 @@ const sha256 = (yol: string) => createHash('sha256').update(readFileSync(yol)).d
 const satir = (page: Page, baslik: string) => page.locator(`[data-testid="bilgi-satiri"][data-baslik="${baslik}"]`);
 
 type Sutun = AllocationConfig['columns'][number];
-const sutun = (index: number, header: string, role: Sutun['role'], merges: Sutun['merges'] = []): Sutun => ({
+/** Sütun kısaltması (v0.3.0 rol adları; çekirdekte artık serileştirilmiyor). */
+type Role = 'id' | 'unused' | 'numeric' | 'categorical' | 'stratum';
+/**
+ * Rol kısaltması: kimlik ve kapalı bilgi kullanılamaz + kapalı (buradaki fikstürlerde kimlik ve
+ * kapalı sütunların önerisi kullanılamaz); tabaka seçenek + orantılı dağıt.
+ */
+const ALANLAR: Record<Role, Pick<Sutun, 'tur' | 'dengelensin' | 'esit_dagit'>> = {
+  id: { tur: 'kullanilamaz', dengelensin: false, esit_dagit: false },
+  unused: { tur: 'kullanilamaz', dengelensin: false, esit_dagit: false },
+  numeric: { tur: 'sayi', dengelensin: true, esit_dagit: false },
+  categorical: { tur: 'secenek', dengelensin: true, esit_dagit: false },
+  stratum: { tur: 'secenek', dengelensin: true, esit_dagit: true },
+};
+const sutun = (index: number, header: string, rol: Role, merges: Sutun['merges'] = []): Sutun => ({
   index,
   header,
-  role,
+  ...ALANLAR[rol],
   merges,
   ondalik_ayirici: 'otomatik',
+  apa_goster: true,
 });
 
 type Senaryo = {
@@ -53,36 +67,54 @@ type Senaryo = {
 
 const ortak = {
   header_row: 1,
+  // Bütün senaryolarda kimlik ilk sütun.
+  kimlik_sutunu: 0,
+  alfa: '0.05' as const,
   group_labels: ['Deney', 'Kontrol'] as [string, string],
   seed: TOHUM,
   created_at_unix_ms: SABIT_SAAT,
 };
 
+const ORNEK_KUCUK: Senaryo = {
+  ad: 'ornek-kucuk, önerilen ayarlar',
+  dosya: 'ornek-kucuk.xlsx',
+  beklenen: {
+    ...ortak,
+    input_name: 'ornek-kucuk.xlsx',
+    sheet: 'Katılımcılar',
+    columns: [
+      sutun(0, 'Kimlik', 'id'),
+      sutun(1, 'Yaş', 'numeric'),
+      sutun(2, 'Cinsiyet', 'categorical'),
+      sutun(3, 'Öğrenim düzeyi', 'categorical'),
+      sutun(4, 'İl', 'categorical'),
+      sutun(5, 'Şube', 'categorical'),
+    ],
+    n_t: 12,
+    n_c: 12,
+    p_a: '0.01',
+    missing: 'mean_indicator',
+  },
+  sure: 120_000,
+};
+
 const SENARYOLAR: Senaryo[] = [
+  ORNEK_KUCUK,
   {
-    ad: 'ornek-kucuk, önerilen ayarlar',
-    dosya: 'ornek-kucuk.xlsx',
-    beklenen: {
-      ...ortak,
-      input_name: 'ornek-kucuk.xlsx',
-      sheet: 'Katılımcılar',
-      columns: [
-        sutun(0, 'Kimlik', 'id'),
-        sutun(1, 'Yaş', 'numeric'),
-        sutun(2, 'Cinsiyet', 'categorical'),
-        sutun(3, 'Öğrenim düzeyi', 'categorical'),
-        sutun(4, 'İl', 'categorical'),
-        sutun(5, 'Şube', 'categorical'),
-      ],
-      n_t: 12,
-      n_c: 12,
-      p_a: '0.01',
-      missing: 'mean_indicator',
+    // Aynı senaryo, Sonuç ekranında seçilen α ile (v0.3.1 §6.1): yerel çekirdek atamayı baştan
+    // `alfa = 0.01` yapılandırmasıyla koşar; tarayıcı aynı atamanın α = 0,01 kopyasını yazar.
+    ...ORNEK_KUCUK,
+    ad: 'ornek-kucuk, α = 0,01',
+    sonuc: async (page) => {
+      await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+      const a01 = page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: '0,01', exact: true });
+      await a01.click();
+      await expect(a01).toHaveAttribute('aria-pressed', 'true');
     },
-    sure: 120_000,
+    beklenen: { ...ORNEK_KUCUK.beklenen, alfa: '0.01' },
   },
   {
-    ad: 'tabakali-600, İl birebir eşit (Az kişili seçenekler), hassasiyet 0,01',
+    ad: 'tabakali-600, İl orantılı dağıtım (Az kişili seçenekler), hassasiyet 0,01',
     dosya: 'tabakali-600.xlsx',
     bilgiler: async (page) => {
       const il = satir(page, 'İl');
@@ -90,7 +122,7 @@ const SENARYOLAR: Senaryo[] = [
       // tabaka birleşmesi doğmaz.
       await il.getByTestId('diger-onerisi').getByRole('button', { name: 'Ayrı tut' }).click();
       await expect(il.getByTestId('diger-onerisi')).toContainText('ayrı tutulacak');
-      await il.getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' }).check();
+      await il.getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' }).check();
     },
     gruplar: async (page) => {
       // 50 + 50: Trabzon (6 kişi; 6 · 50 < 600) küçük kalır ve çekirdek onu "Az kişili seçenekler"
@@ -103,7 +135,7 @@ const SENARYOLAR: Senaryo[] = [
     },
     sonuc: async (page) => {
       await expect(page.locator('body')).toContainText(
-        '“Trabzon” seçeneğinde az kişi olduğu için “Bursa” ile birlikte eşit dağıtıldı.',
+        '“Trabzon” seçeneğinde az kişi olduğu için “Bursa” ile birlikte orantılı dağıtıldı.',
       );
     },
     beklenen: {

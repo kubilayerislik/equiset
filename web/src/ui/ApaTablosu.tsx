@@ -1,10 +1,12 @@
-// APA 7 tablosu (v0.3.0 tasarım §5.5): dil seçimi, "Tabloyu kopyala" ve serif tablo. Hücreler
+// APA 7 tablosu (v0.3.0 tasarım §5.5): α (v0.3.1 §6.1) ve dil seçimi, "Tabloyu kopyala" ve serif tablo. Hücreler
 // çekirdeğin parçalarından olduğu gibi çizilir (italik <i>, üst simge <sup>, yalnız numara kalın);
 // sayılar burada biçimlenmez.
 import { useRef, useState, type ReactNode } from 'react';
 import { APA_METINLERI as M } from '../hatalar';
+import { ALFA_ETIKETI, alfaMetni } from '../metinler-v031';
 import { kopyalaKisayolu, tabloHtml, tabloMetni } from '../model/kopyala';
 import type { ApaUcBicim } from '../model/durum';
+import type { Alfa } from '../tipler/cekirdek/Alfa';
 import type { Parca } from '../tipler/cekirdek/Parca';
 import { Bolumlu } from './Bolumlu';
 
@@ -16,7 +18,9 @@ const SECENEKLER: { deger: Dil; icerik: string }[] = [
   { deger: 'en', icerik: M.en },
 ];
 
-/** Oturum içindeki son seçim (sayfa yenilenene kadar); yapılandırmaya ve dosyaya girmez. */
+const ALFALAR = (['0.05', '0.01', '0.001'] satisfies Alfa[]).map((a) => ({ deger: a, icerik: alfaMetni(a) }));
+
+/** Oturum içindeki son dil seçimi (sayfa yenilenene kadar); yapılandırmaya ve dosyaya girmez. */
 let sonDil: Dil = 'tr_virgul';
 
 function Hucre({ parcalar }: { parcalar: Parca[] }) {
@@ -65,7 +69,8 @@ async function panoyaYaz(html: string, metin: string, kaynak: HTMLElement | null
   return kopyalandi;
 }
 
-export function ApaTablosu({ apa }: { apa: ApaUcBicim }) {
+/** `apa`: seçili α'nın tabloları; α seçimi durumda tutulur (indirme ve şablon da onu kullanır). */
+export function ApaTablosu({ apa, alfa, onAlfa }: { apa: ApaUcBicim; alfa: Alfa; onAlfa: (alfa: Alfa) => void }) {
   const [dil, setDil] = useState<Dil>(sonDil);
   const [ileti, setIleti] = useState('');
   const tabloRef = useRef<HTMLDivElement>(null);
@@ -74,6 +79,11 @@ export function ApaTablosu({ apa }: { apa: ApaUcBicim }) {
   function dilSec(d: Dil) {
     sonDil = d;
     setDil(d);
+    setIleti('');
+  }
+
+  function alfaSec(a: Alfa) {
+    onAlfa(a);
     setIleti('');
   }
 
@@ -89,6 +99,10 @@ export function ApaTablosu({ apa }: { apa: ApaUcBicim }) {
       <h2 id="apa-tablosu-baslik" tabIndex={-1} className="m-0 mt-2 text-base font-semibold">
         APA tablosu
       </h2>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="text-[15px] font-medium">{ALFA_ETIKETI}</span>
+        <Bolumlu etiket={ALFA_ETIKETI} secenekler={ALFALAR} deger={alfa} onSec={alfaSec} />
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <Bolumlu etiket={M.dilGrubu} secenekler={SECENEKLER} deger={dil} onSec={dilSec} />
         <button

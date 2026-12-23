@@ -1,12 +1,17 @@
 //! `Atayici` ve `analyzeSheet` bağlamalarının JS dışı iç işlevleri (yerel rlib testi).
 
+#[path = "../../core/tests/ortak/mod.rs"]
+mod ortak;
+
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
+use equiset_core::apa::{ApaBicimi, apa_tablosu};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Allocator, ColumnSpec, MissingMethod, OndalikAyirici,
-    SheetSchema, analyze_sheet, parse_sheet, sonuc_yaz,
+    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, MissingMethod,
+    SheetSchema, alfa_ile, analyze_sheet, parametreler_oku, parse_sheet, sonuc_yaz,
 };
 use equiset_wasm::ic::{IcAtayici, analiz_json, atayici_yeni};
+use ortak::{kimlik, sutunlar};
 use sha2::{Digest, Sha256};
 use std::io::Cursor;
 
@@ -22,23 +27,13 @@ fn ornek_kucuk() -> AllocationConfig {
         input_name: "altin.xlsx".into(),
         sheet: SAYFA.into(),
         header_row: 1,
-        columns: p
-            .headers
-            .iter()
-            .zip(roller)
-            .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: r,
-                merges: vec![],
-                ondalik_ayirici: OndalikAyirici::Otomatik,
-            })
-            .collect(),
+        kimlik_sutunu: kimlik(&roller),
+        columns: sutunlar(&p.headers, &roller),
         n_t: 10,
         n_c: 10,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: 1,
         created_at_unix_ms: 1_700_000_000_000,
@@ -68,13 +63,72 @@ fn kos(json: &str, dilim: u32) -> Vec<u8> {
             break;
         }
     }
-    a.finish().unwrap().xlsx
+    // α = 0,05 (ilk öğe) yapılandırmanın kendi α'sıdır.
+    a.finish().unwrap().sonuclar.swap_remove(0).xlsx
+}
+
+fn dogrudan_sonuc() -> AllocationResult {
+    let mut a = Allocator::new(KUCUK, ornek_kucuk()).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    a.finish().unwrap()
 }
 
 fn dogrudan() -> Vec<u8> {
-    let mut a = Allocator::new(KUCUK, ornek_kucuk()).unwrap();
-    assert!(a.step(u32::MAX).unwrap().accepted);
-    sonuc_yaz(&a.finish().unwrap()).unwrap()
+    sonuc_yaz(&dogrudan_sonuc()).unwrap()
+}
+
+/// Bir sayfanın bütün hücreleri, satır satır (`Data`'nın `Debug` yazımı).
+fn sayfa_dokumu(xlsx: &[u8], sayfa: &str) -> Vec<Vec<String>> {
+    let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx)).unwrap();
+    let r = wb.worksheet_range(sayfa).unwrap();
+    r.rows()
+        .map(|s| s.iter().map(|d| format!("{d:?}")).collect())
+        .collect()
+}
+
+#[test]
+fn finish_uc_alfa_doner() {
+    let mut a = atayici_yeni(KUCUK, &kanonik()).unwrap();
+    assert!(a.step(u32::MAX).unwrap().kabul);
+    let s = a.finish().unwrap();
+    let alfalar: Vec<&str> = s.sonuclar.iter().map(|o| o.alfa.as_str()).collect();
+    assert_eq!(alfalar, ["0.05", "0.01", "0.001"]);
+    let r = dogrudan_sonuc();
+    for (o, alfa) in s.sonuclar.iter().zip(Alfa::HEPSI) {
+        // Her dosya çekirdeğin o α ile yazdığı dosyayla bayt bayt aynı.
+        assert_eq!(
+            o.xlsx,
+            sonuc_yaz(&alfa_ile(&r, alfa)).unwrap(),
+            "{}",
+            o.alfa
+        );
+        assert_eq!(parametreler_oku(&o.xlsx).unwrap().config.alfa, alfa);
+        // APA tabloları o α ile: üç biçim, Karar başlığında α'nın metni.
+        let apa: serde_json::Value = serde_json::from_str(&o.apa).unwrap();
+        assert_eq!(apa.as_object().unwrap().len(), 3);
+        let beklenen =
+            serde_json::to_value(apa_tablosu(&alfa_ile(&r, alfa), ApaBicimi::En)).unwrap();
+        assert_eq!(apa["en"], beklenen, "{}", o.alfa);
+    }
+    // Üç dosya ayrı; Atama ve Denge raporu sayfaları aynı.
+    let [x05, x01, x001] = [0, 1, 2].map(|i| &s.sonuclar[i].xlsx);
+    assert_ne!(x05, x01);
+    assert_ne!(x05, x001);
+    assert_ne!(x01, x001);
+    for sayfa in ["Atama", "Denge raporu"] {
+        let d = sayfa_dokumu(x05, sayfa);
+        assert!(!d.is_empty());
+        assert_eq!(d, sayfa_dokumu(x01, sayfa), "{sayfa}");
+        assert_eq!(d, sayfa_dokumu(x001, sayfa), "{sayfa}");
+    }
+    // Parametreler'de fark yalnızca `alfa` alanında.
+    let p05 = parametreler_oku(x05).unwrap();
+    for x in [x01, x001] {
+        let mut p = parametreler_oku(x).unwrap();
+        assert_ne!(p.config.alfa, p05.config.alfa);
+        p.config.alfa = p05.config.alfa;
+        assert_eq!(p, p05);
+    }
 }
 
 #[test]
@@ -138,14 +192,15 @@ fn finish_sonrasi_gecersiz_durum() {
     let mut a: IcAtayici = atayici_yeni(KUCUK, &kanonik()).unwrap();
     assert!(a.step(u32::MAX).unwrap().kabul);
     let s = a.finish().unwrap();
-    assert!(!s.xlsx.is_empty());
+    assert_eq!(s.sonuclar.len(), 3);
+    assert!(s.sonuclar.iter().all(|o| !o.xlsx.is_empty()));
     let r: serde_json::Value = serde_json::from_str(&s.rapor).unwrap();
     assert!(r["satirlar"].is_array());
     let u: serde_json::Value = serde_json::from_str(&s.uyarilar).unwrap();
     assert!(u.is_array());
     let k: serde_json::Value = serde_json::from_str(&s.kriter).unwrap();
     assert!(k["p_a"].is_number());
-    let apa: serde_json::Value = serde_json::from_str(&s.apa).unwrap();
+    let apa: serde_json::Value = serde_json::from_str(&s.sonuclar[0].apa).unwrap();
     for anahtar in ["tr_virgul", "tr_nokta", "en"] {
         assert!(!apa[anahtar]["satirlar"].as_array().unwrap().is_empty());
     }

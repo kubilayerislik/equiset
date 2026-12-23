@@ -6,4 +6,8 @@ import type { Uyari } from "./Uyari";
 /**
  * Bir sayfanın sütun türü önerileri.
  */
-export type SheetSchema = { headers: Array<string>, n_rows: number, columns: Array<ColumnSchema>, warnings: Array<Uyari>, };
+export type SheetSchema = { headers: Array<string>, n_rows: number, 
+/**
+ * Bugün kimlik önerilen sütunun `index`i (en çok bir).
+ */
+kimlik_onerisi: number | null, columns: Array<ColumnSchema>, warnings: Array<Uyari>, };

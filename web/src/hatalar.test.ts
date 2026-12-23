@@ -53,6 +53,7 @@ const ORNEK_UYARILAR = {
   RANK_DUSUK: { kod: 'RANK_DUSUK', k_etkin_denge: 5, r_denge: 4 },
   SONLU_OLMAYAN_ISTATISTIK: { kod: 'SONLU_OLMAYAN_ISTATISTIK', degisken: 'Yaş', alan: 'smd' },
   KULLANILMAYAN_SUTUN_UYARILARI: { kod: 'KULLANILMAYAN_SUTUN_UYARILARI', uyari_sayisi: 7, sutun_sayisi: 2 },
+  KAPALI_SUTUN_ATLANDI: { kod: 'KAPALI_SUTUN_ATLANDI', sutun: 'Kilo' },
 } satisfies { [K in Uyari['kod']]: Extract<Uyari, { kod: K }> };
 
 test('HataKodu.ts\'teki ve ISTEMCI_HATA_KODLARI\'ndaki her kodun boş olmayan metni var', () => {
@@ -168,6 +169,10 @@ test('uyarı örnek metinleri', () => {
     '“Yaş” için bir istatistik hesaplanamadı ve “—” gösterildi.',
   );
   assert.ok(uyariMetni(ORNEK_UYARILAR.EKSIK_NEDENIYLE_DISARIDA, ['Deney', 'Kontrol']).includes('“Deney”'));
+  assert.equal(
+    uyariMetni(ORNEK_UYARILAR.KAPALI_SUTUN_ATLANDI),
+    '“Kilo” sütununun ondalık ayırıcısı belirlenemediği için bu sütun APA tablosuna alınmadı. Bilgiler adımında ayırıcıyı seçerseniz tabloya girer.',
+  );
 });
 
 test('uzun satır listeleri kısaltılır', () => {
@@ -206,9 +211,9 @@ test('grup sayıları cümleye çevrilince teknik null; AZAMI_CEKIM_ASILDI ayrı
 });
 
 const TK_SON =
-  'Birebir eşitlik gerekiyorsa az kişili seçenekleri birleştirmeyi ya da birebir eşit dağıtımı daha az bilgiyle yapmayı deneyin.';
+  'Orantılı dağıtım gerekiyorsa az kişili seçenekleri birleştirmeyi ya da “orantılı dağıt” kutusunu daha az bilgide işaretlemeyi deneyin.';
 const OLCUT_SON =
-  'Seçtiğiniz bilgiler ya herkeste aynı ya da birebir eşit dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.';
+  'Seçtiğiniz bilgiler ya herkeste aynı ya da orantılı dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.';
 
 test('tasarımda sabitlenen metinler birebir', () => {
   assert.equal(HATA_METINLERI.IPTAL_EDILDI, 'İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz.');
@@ -223,14 +228,14 @@ test('tasarımda sabitlenen metinler birebir', () => {
   );
   assert.equal(
     uyariMetni(olcut, undefined, undefined, { tabakaSutunlari: ['İl'] }),
-    `Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre birebir eşit dağıtıldı; geri kalanı rastgele belirlendi. ${OLCUT_SON}`,
+    `Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre orantılı dağıtıldı; geri kalanı rastgele belirlendi. ${OLCUT_SON}`,
   );
 });
 
-test('OLCUT_YOK: tabakalama çöktüyse "birebir eşit dağıtıldı" denmez', () => {
+test('OLCUT_YOK: tabakalama çöktüyse "orantılı dağıtıldı" denmez', () => {
   const m = uyariMetni({ kod: 'OLCUT_YOK' }, undefined, undefined, { tabakaSutunlari: ['İl'], tabakalamaEtkin: false });
   assert.equal(m, `Dengelenecek bir bilgi kalmadığı için gruplar yalnızca rastgele oluşturuldu. ${OLCUT_SON}`);
-  assert.ok(!m.includes('eşit dağıtıldı'));
+  assert.ok(!m.includes('orantılı dağıtıldı'));
 });
 
 test('TABAKALAMA_KAPALI metni: bağlamsız, tek ve çok sütun', () => {
@@ -238,18 +243,25 @@ test('TABAKALAMA_KAPALI metni: bağlamsız, tek ve çok sütun', () => {
   const ortak = 'bazı seçenekler çok az kişide olduğu için gruplar';
   assert.equal(
     uyariMetni(u),
-    `Birebir eşit dağıtım yapılamadı: ${ortak} bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. ${TK_SON}`,
+    `Orantılı dağıtım yapılamadı: ${ortak} bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. ${TK_SON}`,
   );
   assert.equal(TABAKALAMA_KAPALI_METNI, uyariMetni(u));
-  const tek = `“İl” bilgisine göre birebir eşit dağıtım yapılamadı: ${ortak} bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. ${TK_SON}`;
+  const tek = `“İl” bilgisine göre orantılı dağıtım yapılamadı: ${ortak} bu bilgiye göre bölünemedi. Bu bilgi yine de diğerleriyle birlikte dengelendi. ${TK_SON}`;
   assert.equal(uyariMetni(u, undefined, undefined, { tabakaSutunlari: ['İl'] }), tek);
   assert.equal(tabakalamaKapaliMetni(['İl']), tek);
   assert.equal(
     uyariMetni(u, undefined, undefined, { tabakaSutunlari: ['İl', 'Cinsiyet'] }),
-    `“İl” ve “Cinsiyet” bilgilerine göre birebir eşit dağıtım yapılamadı: ${ortak} bu bilgilere göre bölünemedi. Bu bilgiler yine de diğerleriyle birlikte dengelendi. ${TK_SON}`,
+    `“İl” ve “Cinsiyet” bilgilerine göre orantılı dağıtım yapılamadı: ${ortak} bu bilgilere göre bölünemedi. Bu bilgiler yine de diğerleriyle birlikte dengelendi. ${TK_SON}`,
   );
   // Bağlam var ama tabaka sütunu yok: bağlamsız biçim.
   assert.equal(uyariMetni(u, undefined, undefined, { tabakaSutunlari: [] }), uyariMetni(u));
+});
+
+test('COK_DUZEYLI metni (metin tablosu 9b)', () => {
+  assert.equal(
+    uyariMetni({ kod: 'COK_DUZEYLI', sutun: 'Okul', duzey_sayisi: 37 }),
+    '“Okul” sütununda 37 farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirin ya da bu bilgiyi kapalı bırakın.',
+  );
 });
 
 test('düzeltilen uyarı metinleri', () => {
@@ -276,38 +288,38 @@ const BIRLESTIRME_ORNEKLERI: { ozgun: string[]; hedef: string; normal: string | 
     ozgun: ['Bursa', 'Trabzon'],
     hedef: 'Az kişili seçenekler',
     normal: null,
-    beklenen: '“Bursa” ve “Trabzon” seçeneklerinde az kişi olduğu için bu seçenekler “Az kişili seçenekler” adıyla birlikte eşit dağıtıldı.',
+    beklenen: '“Bursa” ve “Trabzon” seçeneklerinde az kişi olduğu için bu seçenekler “Az kişili seçenekler” adıyla birlikte orantılı dağıtıldı.',
   },
   {
     ozgun: ['Bursa'],
     hedef: 'Az kişili seçenekler',
     normal: null,
-    beklenen: '“Bursa” seçeneğinde az kişi olduğu için bu seçenek “Az kişili seçenekler” adıyla ayrı olarak eşit dağıtıldı.',
+    beklenen: '“Bursa” seçeneğinde az kişi olduğu için bu seçenek “Az kişili seçenekler” adıyla ayrı olarak orantılı dağıtıldı.',
   },
   {
     ozgun: ['Trabzon', 'İzmir'],
     hedef: 'Az kişili seçenekler + İzmir',
     normal: 'İzmir',
-    beklenen: '“Trabzon” seçeneğinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.',
+    beklenen: '“Trabzon” seçeneğinde az kişi olduğu için “İzmir” ile birlikte orantılı dağıtıldı.',
   },
   {
     ozgun: ['Bursa', 'Rize', 'Trabzon', 'İzmir'],
     hedef: 'Az kişili seçenekler + İzmir',
     normal: 'İzmir',
-    beklenen: '“Bursa”, “Rize” ve “Trabzon” seçeneklerinde az kişi olduğu için “İzmir” ile birlikte eşit dağıtıldı.',
+    beklenen: '“Bursa”, “Rize” ve “Trabzon” seçeneklerinde az kişi olduğu için “İzmir” ile birlikte orantılı dağıtıldı.',
   },
   {
     ozgun: ['Bursa × Erkek', 'Bursa × Kadın', 'İzmir × Kadın'],
     hedef: 'Az kişili seçenekler + İzmir × Kadın',
     normal: 'İzmir × Kadın',
     beklenen:
-      '“Bursa × Erkek” ve “Bursa × Kadın” seçeneklerinde az kişi olduğu için “İzmir × Kadın” ile birlikte eşit dağıtıldı.',
+      '“Bursa × Erkek” ve “Bursa × Kadın” seçeneklerinde az kişi olduğu için “İzmir × Kadın” ile birlikte orantılı dağıtıldı.',
   },
   {
     ozgun: ['Bursa', 'Trabzon', 'İzmir'],
     hedef: 'Tüm katılımcılar',
     normal: 'İzmir',
-    beklenen: 'Seçeneklerde gruplara bölünecek kadar kişi olmadığı için bu bilgi birebir eşit dağıtılamadı.',
+    beklenen: 'Seçeneklerde gruplara bölünecek kadar kişi olmadığı için bu bilgi orantılı dağıtılamadı.',
   },
 ];
 
@@ -342,18 +354,40 @@ test('hataNesnesi: tipli hata korunur; başka değerler BILINMEYEN olur', () => 
 test('SAYI_OLMAYAN_DEGER: okuma ayrıntısı varsa tasarım cümlesi, yoksa satır listesi', () => {
   const u: Uyari = { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'Gelir', satirlar: [3, 5, 9] };
   assert.equal(
-    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: true }),
+    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: true, eksik: 'mean_indicator' }),
     '3 kişide “Gelir” yerine “bilinmiyor” yazıyor. Bu kişilerin “Gelir” bilgisi boş sayılacak.',
   );
   // Değerler birbirinden farklıysa tek değer yazılmaz.
   assert.equal(
-    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: false }),
+    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: false, eksik: 'mean_indicator' }),
     '3 kişide “Gelir” yerine sayı olmayan bir değer yazıyor (örneğin “bilinmiyor”). Bu kişilerin “Gelir” bilgisi boş sayılacak.',
   );
   // Sayı satır listesinden değil, okuma sayısından gelir (liste en çok 10 satırdır).
-  assert.ok(uyariMetni(u, undefined, { sayi: 1200, ornek: 'x', tekDeger: true }).startsWith('1.200 kişide'));
+  assert.ok(
+    uyariMetni(u, undefined, { sayi: 1200, ornek: 'x', tekDeger: true, eksik: 'mean_indicator' }).startsWith('1.200 kişide'),
+  );
   // Uzun örnek kırpılır, vekil çiftler bölünmez.
   const uzun = '😀'.repeat(40);
-  assert.ok(uyariMetni(u, undefined, { sayi: 2, ornek: uzun, tekDeger: true }).includes(`“${'😀'.repeat(30)}…”`));
+  assert.ok(
+    uyariMetni(u, undefined, { sayi: 2, ornek: uzun, tekDeger: true, eksik: 'mean_indicator' }).includes(
+      `“${'😀'.repeat(30)}…”`,
+    ),
+  );
+  assert.equal(uyariMetni(u), '“Gelir” sütununda sayı olmayan değerler eksik sayıldı (satır 3, 5, 9).');
+});
+
+// Görev 33 (proje sahibi, 20 Aralık 2026): eksik veri yöntemi "Gruplara alma" iken cümlenin sonuna ek;
+// öteki yöntemde metin aynı kalır (yukarıdaki test).
+test('SAYI_OLMAYAN_DEGER: "Gruplara alma" yönteminde dışarıda kalma cümlesi eklenir', () => {
+  const u: Uyari = { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'Gelir', satirlar: [3, 5, 9] };
+  assert.equal(
+    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: true, eksik: 'exclude_rows' }),
+    '3 kişide “Gelir” yerine “bilinmiyor” yazıyor. Bu kişilerin “Gelir” bilgisi boş sayılacak. Bilgisi eksik kişiler gruplara alınmayacağı için bu kişiler de dışarıda kalacak.',
+  );
+  assert.equal(
+    uyariMetni(u, undefined, { sayi: 3, ornek: 'bilinmiyor', tekDeger: false, eksik: 'exclude_rows' }),
+    '3 kişide “Gelir” yerine sayı olmayan bir değer yazıyor (örneğin “bilinmiyor”). Bu kişilerin “Gelir” bilgisi boş sayılacak. Bilgisi eksik kişiler gruplara alınmayacağı için bu kişiler de dışarıda kalacak.',
+  );
+  // Ayrıntısız (satır listeli) metin yöntemden bağımsızdır.
   assert.equal(uyariMetni(u), '“Gelir” sütununda sayı olmayan değerler eksik sayıldı (satır 3, 5, 9).');
 });

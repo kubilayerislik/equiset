@@ -10,6 +10,7 @@ import {
   kilavuzBasligiOku,
   type Metinler,
 } from './denetim.ts';
+import { GORSEL_ISARETLERI, gorselIsaretleri } from './gorsel-isaretleri.ts';
 import { DEPO_KOKU, YAYIMLANAN_SHA256 } from './html.ts';
 
 const DOCS = path.join(DEPO_KOKU, 'docs');
@@ -75,11 +76,14 @@ test('varyant görsellerinin altında birebir not var', () => {
   const satirlar = metin.split('\n');
   const notlu = gorseller(metin).filter((g) => {
     const ad = path.basename(g.yol);
-    return ad.startsWith('varyant-') || ad === 'sablon-bandi.png';
+    return ad.startsWith('varyant-') || ad === 'sablon-bandi.png' || ad === 'sablon-satiri.png';
   });
-  assert.equal(notlu.length, 7, 'altı varyant görseli ve sablon-bandi bekleniyordu');
+  assert.equal(notlu.length, 8, 'altı varyant görseli, sablon-bandi ve sablon-satiri bekleniyordu');
   for (const g of notlu) {
-    const sonraki = satirlar.slice(g.satir + 1).find((s) => s.trim() !== '');
+    // Art arda görsellerde (sablon-bandi + sablon-satiri) not grubun sonundadır: aradaki görsel atlanır.
+    const sonraki = satirlar
+      .slice(g.satir + 1)
+      .find((s) => s.trim() !== '' && !/^!\[[^\]]*\]\([^)]+\)\s*$/.test(s.trim()));
     assert.equal(sonraki?.trim(), VARYANT_NOTU, `${g.yol} görselinin altında not yok ya da farklı`);
   }
 });
@@ -114,6 +118,100 @@ test('türü değiştir iki yönüyle anlatılır', () => {
     '"türü değiştir" bölümünde onaylı tür önerisi kuralı yok',
   );
   assert.doesNotMatch(md(), /türü nasıl tahmin ettiği/);
+});
+
+/**
+ * Görselin açıklaması: görselden hemen önceki paragraf (girişi; ör. 4.2'de varyant-tur-sonra'nın işareti
+ * "…① [[türü değiştir]] bağlantısına basınca tür [[Sayı]] olur:" cümlesindedir) ve görselden sonraki metin,
+ * sonraki görsele ya da başlığa kadar. Kod içindeki işaretler sayılmaz.
+ */
+function gorselAciklamalari(metin: string): { ad: string; aciklama: string; grup: number }[] {
+  const satirlar = metin.split('\n');
+  const gorselMi = (s: string): boolean => /^!\[[^\]]*\]\([^)]+\)\s*$/.test(s.trim());
+  const sonuc: { ad: string; aciklama: string; grup: number }[] = [];
+  let grup = 0;
+  satirlar.forEach((s, i) => {
+    if (!gorselMi(s)) return;
+    // Arka arkaya gelen görseller (aralarında yalnız boş satır; Görev 31 A, madde 8: sablon-bandi ve
+    // sablon-satiri) tek grup: girişi ilkinin, açıklaması sonuncunun; işaretler grupta ortak sırayla artar.
+    let o = i - 1;
+    while (o >= 0 && (satirlar[o] ?? '').trim() === '') o--;
+    const oncekiGorsel = o >= 0 && gorselMi(satirlar[o] as string);
+    if (!oncekiGorsel) grup++;
+    const yol = /\]\(([^)\s]+)/.exec(s)?.[1] ?? '';
+    // Giriş: görselden önceki boş satırla ayrılmış blok (çapa yorumları hariç), paragrafsa.
+    let k = i - 1;
+    while (k >= 0 && (satirlar[k] ?? '').trim() === '') k--;
+    const giris: string[] = [];
+    for (; k >= 0 && (satirlar[k] ?? '').trim() !== ''; k--) giris.unshift(satirlar[k] as string);
+    const paragraf = giris.filter((g) => !/^<!--.*-->$/.test(g.trim()));
+    const girisMetni = paragraf.length > 0 && !/^(#|!\[|>|- |\d+\.|\|)/.test(paragraf[0]?.trim() ?? '') ? paragraf.join('\n') : '';
+    const sonra: string[] = [];
+    for (let j = i + 1; j < satirlar.length; j++) {
+      const t = satirlar[j] as string;
+      if (gorselMi(t) || /^#{2,3} /.test(t)) break;
+      sonra.push(t);
+    }
+    const aciklama = `${girisMetni}\n${sonra.join('\n')}`.replace(/`[^`]*`/g, '');
+    sonuc.push({ ad: path.basename(decodeURI(yol), '.png'), aciklama, grup });
+  });
+  return sonuc;
+}
+
+/** Açıklamada ilk geçiş sırasıyla işaret numaraları (①–⑳ → 1–20). */
+const ilkGecisSirasi = (aciklama: string): number[] =>
+  [...new Set([...aciklama.matchAll(/[①-⑳]/g)].map((m) => m[0].charCodeAt(0) - 0x2460 + 1))];
+
+/** Görselin işaret sırası hatası; uygunsa `undefined`. `uretici`: görseldeki işaret numaraları. */
+function isaretSirasiHatasi(ad: string, uretici: number[], aciklama: string): string | undefined {
+  const sira = ilkGecisSirasi(aciklama);
+  const beklenen = [...uretici].sort((a, b) => a - b);
+  const kume = beklenen.join(',');
+  if (kume !== beklenen.map((_, i) => i + 1).join(',')) return `${ad}: görseldeki işaretler 1'den ardışık değil (${kume})`;
+  const eksik = beklenen.filter((n) => !sira.includes(n));
+  const fazla = sira.filter((n) => !beklenen.includes(n));
+  if (eksik.length > 0 || fazla.length > 0) {
+    return `${ad}: metinde eksik işaret [${eksik.join(',')}], görselde olmayan işaret [${fazla.join(',')}]`;
+  }
+  if (sira.join(',') !== kume) return `${ad}: işaretler metinde ilk geçiş sırasıyla artmıyor (${sira.join(',')})`;
+  return undefined;
+}
+
+test('isaret_sirasi_kurali: eksik, fazla ve sırasız işaret görselin adıyla hata verir; girişteki işaret sayılır', () => {
+  assert.equal(isaretSirasiHatasi('a', [1, 2, 3], 'x ① y ② ③ ① tekrar.'), undefined);
+  assert.match(isaretSirasiHatasi('a', [1, 2, 3], '① ③ ②') ?? '', /^a: .*sırasıyla artmıyor \(1,3,2\)/);
+  assert.match(isaretSirasiHatasi('b', [1, 2], '①') ?? '', /^b: metinde eksik işaret \[2\]/);
+  assert.match(isaretSirasiHatasi('c', [1], '① ②') ?? '', /^c: .*görselde olmayan işaret \[2\]/);
+  const md = 'Giriş ① basınca:\n\n![a](g/x.png "X")\n\nSonra.\n\n### 1.1 B\n\n① başka bölüm.\n';
+  assert.deepEqual(gorselAciklamalari(md), [{ ad: 'x', aciklama: 'Giriş ① basınca:\n\nSonra.\n', grup: 1 }]);
+  // Arka arkaya iki görsel tek grup: girişi ilkinin, açıklaması sonuncunun.
+  const ikili = 'Giriş:\n\n![a](g/x.png "X")\n\n![b](g/y.png "Y")\n\n① ve ② ③.\n';
+  const g = gorselAciklamalari(ikili);
+  assert.deepEqual(g.map((x) => [x.ad, x.grup]), [['x', 1], ['y', 1]]);
+  assert.match(gruplar(g)[0]?.aciklama ?? '', /^Giriş:\s+① ve ② ③\.\s*$/);
+  assert.equal(isaretSirasiHatasi('x + y', [1, 2, 3], gruplar(g)[0]?.aciklama ?? ''), undefined);
+});
+
+/** Görselleri gruplarına toplar: adlar sırayla "a + b", açıklamalar art arda. */
+function gruplar(liste: { ad: string; aciklama: string; grup: number }[]): { adlar: string[]; aciklama: string }[] {
+  const sonuc = new Map<number, { adlar: string[]; aciklama: string }>();
+  for (const { ad, aciklama, grup } of liste) {
+    const g = sonuc.get(grup) ?? { adlar: [], aciklama: '' };
+    g.adlar.push(ad);
+    g.aciklama += aciklama;
+    sonuc.set(grup, g);
+  }
+  return [...sonuc.values()];
+}
+
+test('isaret_sirasi: her görselin (art arda görsellerde grubun) işaretleri metinde ilk geçtikleri sırayla artar (①, ②, ③…)', () => {
+  const aciklamalar = gorselAciklamalari(md());
+  assert.equal(aciklamalar.length, Object.keys(GORSEL_ISARETLERI).length, 'her görselin işaret listesi olmalı');
+  const hatalar = gruplar(aciklamalar)
+    .map(({ adlar, aciklama }) =>
+      isaretSirasiHatasi(adlar.join(' + '), adlar.flatMap((ad) => gorselIsaretleri(ad).map((i) => i.numara)), aciklama))
+    .filter((h): h is string => h !== undefined);
+  assert.deepEqual(hatalar, []);
 });
 
 test('ekran okuyucu etiketi kılavuzda geçmez', () => {

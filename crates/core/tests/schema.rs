@@ -1,6 +1,6 @@
 //! `analyze_sheet` testleri (sentetik veri).
 
-use equiset_core::{Role, Uyari, YinelenenDeger, analyze_sheet, inspect};
+use equiset_core::{Role, Tur, Uyari, YinelenenDeger, analyze_sheet, inspect};
 use std::path::PathBuf;
 
 fn testdata_dizini() -> PathBuf {
@@ -31,7 +31,16 @@ fn roller(dosya: &str, sayfa: &str, satir: u32) -> Vec<Role> {
         .unwrap()
         .columns
         .iter()
-        .map(|c| c.suggested)
+        .map(|c| {
+            if c.kimlik_adayi {
+                return Id;
+            }
+            match c.tur {
+                Tur::Sayi => Numeric,
+                Tur::Secenek => Categorical,
+                Tur::Kullanilamaz => Unused,
+            }
+        })
         .collect()
 }
 use Role::*;
@@ -92,13 +101,17 @@ fn oneriler_testdata() {
 }
 
 #[test]
-fn tabaka_hic_onerilmez() {
+fn kimlik_onerisi_testdata_ile_tutarli() {
     for dosya in xlsx_dosyalari() {
         if let Ok(s) = analyze_sheet(&std::fs::read(&dosya).unwrap(), &ilk_sayfa(&dosya), 1) {
-            assert!(
-                s.columns.iter().all(|c| c.suggested != Stratum),
-                "{dosya:?}"
-            );
+            let adaylar: Vec<u32> = s
+                .columns
+                .iter()
+                .filter(|c| c.kimlik_adayi)
+                .map(|c| c.index)
+                .collect();
+            assert_eq!(s.kimlik_onerisi, adaylar.first().copied(), "{dosya:?}");
+            assert!(adaylar.len() <= 1, "{dosya:?}");
         }
     }
 }
@@ -182,12 +195,13 @@ fn buyuk_harf_turkce_kimlik_basliklari() {
             warnings: vec![],
         };
         let s = suggest(&p);
-        assert_eq!(s.columns[1].suggested == Role::Id, id_olmali, "{baslik}");
+        assert_eq!(s.columns[1].kimlik_adayi, id_olmali, "{baslik}");
+        assert_eq!(s.kimlik_onerisi == Some(1), id_olmali, "{baslik}");
     }
 }
 
 mod ondalik {
-    use equiset_core::{Ayirici, Cell, OndalikCikarim, ParsedRow, ParsedSheet, Role, suggest};
+    use equiset_core::{Ayirici, Cell, OndalikCikarim, ParsedRow, ParsedSheet, Tur, suggest};
 
     fn s(t: &str) -> Cell {
         Cell::String(t.into())
@@ -222,7 +236,7 @@ mod ondalik {
             sch.columns[0].ondalik,
             OndalikCikarim::Kesin(Ayirici::Virgul)
         );
-        assert_eq!(sch.columns[0].suggested, Role::Numeric);
+        assert_eq!(sch.columns[0].tur, Tur::Sayi);
         // Sayı olmayan bir hücre ("bilinmiyor") varsa sütun sayısal önerilmez (kural 3).
         let p = sayfa(vec![
             Cell::Float(12500.0),
@@ -237,7 +251,7 @@ mod ondalik {
             sch.columns[0].ondalik,
             OndalikCikarim::Kesin(Ayirici::Virgul)
         );
-        assert_ne!(sch.columns[0].suggested, Role::Numeric);
+        assert_ne!(sch.columns[0].tur, Tur::Sayi);
     }
 
     #[test]
@@ -254,14 +268,15 @@ mod ondalik {
             r.cells.insert(0, s(&format!("P{i}")));
         }
         let sch = suggest(&p);
-        assert_eq!(sch.columns[0].suggested, Role::Id);
+        assert!(sch.columns[0].kimlik_adayi);
+        assert_eq!(sch.kimlik_onerisi, Some(0));
         assert_eq!(
             sch.columns[1].ondalik,
             OndalikCikarim::Belirsiz {
                 ornekler: vec!["12.500".into(), "9.800".into()]
             }
         );
-        assert_eq!(sch.columns[1].suggested, Role::Numeric);
+        assert_eq!(sch.columns[1].tur, Tur::Sayi);
     }
 
     #[test]
@@ -278,7 +293,9 @@ mod ondalik {
 
     #[test]
     fn kategorik_belirsiz_duzeyler_ham_metin_kalir() {
-        use equiset_core::{AcceptanceProb, AllocationConfig, ColumnSpec, MissingMethod, encode};
+        use equiset_core::{
+            AcceptanceProb, Alfa, AllocationConfig, ColumnSpec, MissingMethod, Tur, encode,
+        };
         let mut h = Vec::new();
         for i in 0..30 {
             h.push(s(if i % 2 == 0 { "1.100" } else { "2.200" }));
@@ -292,7 +309,7 @@ mod ondalik {
         let sch = suggest(&p);
         let c = &sch.columns[0];
         assert!(matches!(c.ondalik, OndalikCikarim::Belirsiz { .. }));
-        assert_eq!(c.suggested, Role::Categorical);
+        assert_eq!(c.tur, Tur::Secenek);
         let adlar: Vec<&str> = c.levels.iter().map(|(k, _)| k.as_str()).collect();
         assert!(
             adlar.contains(&"1.100") && adlar.contains(&"3.300"),
@@ -305,17 +322,22 @@ mod ondalik {
             input_name: "t.xlsx".into(),
             sheet: "S".into(),
             header_row: 1,
+            kimlik_sutunu: None,
             columns: vec![ColumnSpec {
                 index: 0,
                 header: "Kod".into(),
-                role: Role::Categorical,
+                tur: Tur::Secenek,
+                dengelensin: true,
+                esit_dagit: false,
                 merges: vec![m],
                 ondalik_ayirici: Default::default(),
+                apa_goster: true,
             }],
             n_t: 2,
             n_c: 2,
             group_labels: ("Deney".into(), "Kontrol".into()),
             p_a: AcceptanceProb::P05,
+            alfa: Alfa::A05,
             missing: MissingMethod::MeanIndicator,
             seed: 1,
             created_at_unix_ms: 0,
@@ -326,7 +348,7 @@ mod ondalik {
 }
 
 mod kimlik_yinelenen {
-    use equiset_core::{Cell, ParsedRow, ParsedSheet, Role, Uyari, suggest};
+    use equiset_core::{Cell, ParsedRow, ParsedSheet, Uyari, suggest};
 
     fn sayfa(kimlikler: &[&str]) -> ParsedSheet {
         ParsedSheet {
@@ -353,14 +375,14 @@ mod kimlik_yinelenen {
     #[test]
     fn kimlikte_012_ve_12_farkli() {
         let s = suggest(&sayfa(&["012", "12", "K1", "K2"]));
-        assert_eq!(s.columns[0].suggested, Role::Id);
+        assert!(s.columns[0].kimlik_adayi);
         assert!(yinelenen(&s).is_empty(), "{:?}", s.warnings);
     }
 
     #[test]
     fn kimlikte_bosluk_kirpilir() {
         let s = suggest(&sayfa(&["K1", " K1 ", "K2"]));
-        assert_eq!(s.columns[0].suggested, Role::Id);
+        assert!(s.columns[0].kimlik_adayi);
         let y = yinelenen(&s);
         assert_eq!(y.len(), 1, "{:?}", s.warnings);
         match y[0] {
@@ -371,5 +393,163 @@ mod kimlik_yinelenen {
             }
             _ => unreachable!(),
         }
+    }
+}
+
+mod tur_onerisi {
+    use equiset_core::{Cell, ParsedRow, ParsedSheet, SheetSchema, Tur, Uyari, suggest};
+
+    /// Başlıklar ve sütun sütun hücrelerden sayfa.
+    fn sayfa(sutunlar: Vec<(&str, Vec<Cell>)>) -> ParsedSheet {
+        let n = sutunlar[0].1.len();
+        ParsedSheet {
+            headers: sutunlar.iter().map(|(h, _)| (*h).into()).collect(),
+            rows: (0..n)
+                .map(|i| ParsedRow {
+                    excel_row: i as u32 + 2,
+                    cells: sutunlar.iter().map(|(_, c)| c[i].clone()).collect(),
+                })
+                .collect(),
+            warnings: vec![],
+        }
+    }
+
+    fn metin(t: &str) -> Cell {
+        Cell::String(t.into())
+    }
+
+    fn sutun(s: &SheetSchema, ad: &str) -> equiset_core::ColumnSchema {
+        s.columns.iter().find(|c| c.header == ad).unwrap().clone()
+    }
+
+    fn degisken(n: usize) -> Vec<Cell> {
+        (0..n)
+            .map(|i| metin(if i % 2 == 0 { "a" } else { "b" }))
+            .collect()
+    }
+
+    #[test]
+    fn bos_sutun_kullanilamaz() {
+        let s = suggest(&sayfa(vec![
+            ("Grup", degisken(6)),
+            ("Boş", vec![Cell::Empty; 6]),
+        ]));
+        assert_eq!(sutun(&s, "Boş").tur, Tur::Kullanilamaz);
+        assert!(s.warnings.contains(&Uyari::BosSutun {
+            sutun: "Boş".into()
+        }));
+    }
+
+    #[test]
+    fn sabit_sutun_kullanilamaz() {
+        let s = suggest(&sayfa(vec![
+            ("Grup", degisken(6)),
+            ("Sabit", vec![metin("x"); 6]),
+        ]));
+        assert_eq!(sutun(&s, "Sabit").tur, Tur::Kullanilamaz);
+        assert!(s.warnings.contains(&Uyari::SabitSutun {
+            sutun: "Sabit".into()
+        }));
+    }
+
+    #[test]
+    fn tek_dolu_ve_bos_secenek() {
+        // Tek dolu değer + boş hücreler herkeste aynı sayılmaz: seçenek önerilir ("Eksik" ayrı
+        // seçenek olur, kapalıyken APA tablosuna girer). "Herkeste aynı" (`SabitSutun`) uyarısı
+        // yalnızca boş hücresiz tek değerli sütunda verilir (Görev 17).
+        let mut tek = vec![metin("Evet"); 6];
+        tek[1] = Cell::Empty;
+        tek[4] = Cell::Empty;
+        let mut tek_sayi = vec![Cell::Float(7.0); 6];
+        tek_sayi[2] = Cell::Empty;
+        let s = suggest(&sayfa(vec![
+            ("Grup", degisken(6)),
+            ("Gönüllü", tek),
+            ("Puan", tek_sayi),
+            ("Sabit", vec![metin("x"); 6]),
+        ]));
+        assert_eq!(sutun(&s, "Gönüllü").tur, Tur::Secenek);
+        assert_eq!(sutun(&s, "Puan").tur, Tur::Secenek);
+        assert_eq!(sutun(&s, "Sabit").tur, Tur::Kullanilamaz);
+        for ad in ["Gönüllü", "Puan"] {
+            assert!(
+                !s.warnings.contains(&Uyari::SabitSutun { sutun: ad.into() }),
+                "{ad}: tek değer + boş herkeste aynı sayılmaz"
+            );
+        }
+        assert!(s.warnings.contains(&Uyari::SabitSutun {
+            sutun: "Sabit".into()
+        }));
+    }
+
+    #[test]
+    fn tarih_sutunu_kullanilamaz() {
+        let tarihler: Vec<Cell> = (0..6)
+            .map(|i| Cell::DateTime(45000.0 + f64::from(i)))
+            .collect();
+        let s = suggest(&sayfa(vec![("Grup", degisken(6)), ("Tarih", tarihler)]));
+        assert_eq!(sutun(&s, "Tarih").tur, Tur::Kullanilamaz);
+    }
+
+    #[test]
+    fn yirmiden_fazla_metin_kullanilamaz() {
+        // 30 satır, 25 farklı değer (d < n): çok düzeyli uyarısı da çıkar.
+        let degerler: Vec<Cell> = (0..30).map(|i| metin(&format!("M{}", i % 25))).collect();
+        let s = suggest(&sayfa(vec![
+            ("Grup", {
+                let mut g = degisken(30);
+                g[0] = metin("a");
+                g
+            }),
+            ("Meslek", degerler),
+        ]));
+        assert_eq!(sutun(&s, "Meslek").tur, Tur::Kullanilamaz);
+        assert!(s.warnings.contains(&Uyari::CokDuzeyli {
+            sutun: "Meslek".into(),
+            duzey_sayisi: 25
+        }));
+    }
+
+    #[test]
+    fn yirmi_duzey_secenek() {
+        let degerler: Vec<Cell> = (0..40).map(|i| metin(&format!("M{}", i % 20))).collect();
+        let s = suggest(&sayfa(vec![("Grup", degisken(40)), ("Meslek", degerler)]));
+        assert_eq!(sutun(&s, "Meslek").tur, Tur::Secenek);
+    }
+
+    #[test]
+    fn kimlik_onerisi_ayri_alanda() {
+        let kimlik: Vec<Cell> = (0..12).map(|i| metin(&format!("K{i}"))).collect();
+        let s = suggest(&sayfa(vec![("Kimlik", kimlik), ("Grup", degisken(12))]));
+        assert_eq!(s.kimlik_onerisi, Some(0));
+        assert!(s.columns[0].kimlik_adayi);
+        assert!(!s.columns[1].kimlik_adayi);
+        // 12 farklı metin (d <= 20): kimlik olmasaydı seçenek olurdu.
+        assert_eq!(s.columns[0].tur, Tur::Secenek);
+        assert_eq!(s.columns[1].tur, Tur::Secenek);
+    }
+
+    #[test]
+    fn kimlik_adayinin_turu_kimliksiz_kurallardan() {
+        // 30 farklı kimlik: 20'den fazla değer, kimlik olmasa kullanılamaz olurdu.
+        let kimlik: Vec<Cell> = (0..30).map(|i| metin(&format!("K{i}"))).collect();
+        let s = suggest(&sayfa(vec![("Kimlik", kimlik), ("Grup", degisken(30))]));
+        assert_eq!(s.kimlik_onerisi, Some(0));
+        assert_eq!(s.columns[0].tur, Tur::Kullanilamaz);
+        // Sayısal kimlik: kimlik olmasa sayı olurdu.
+        let sayi: Vec<Cell> = (0..30).map(|i| Cell::Float(f64::from(i) + 1.0)).collect();
+        let s = suggest(&sayfa(vec![("No", sayi), ("Grup", degisken(30))]));
+        assert_eq!(s.kimlik_onerisi, Some(0));
+        assert_eq!(s.columns[0].tur, Tur::Sayi);
+    }
+
+    #[test]
+    fn kimlik_yoksa_oneri_yok() {
+        let s = suggest(&sayfa(vec![
+            ("Grup", degisken(6)),
+            ("Sabit", vec![metin("x"); 6]),
+        ]));
+        assert_eq!(s.kimlik_onerisi, None);
+        assert!(s.columns.iter().all(|c| !c.kimlik_adayi));
     }
 }

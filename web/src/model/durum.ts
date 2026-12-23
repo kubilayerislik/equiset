@@ -1,22 +1,30 @@
 // Uygulama durumu ve saf indirgeyici. Rastgelelik ve zaman eylem yüküyle gelir (`yeniTohum`,
 // `sifirla`, `baslangicDurumu` tohumu çağırandan alır); `indirge` aynı girdiye aynı sonucu verir.
 import type { AcceptanceProb } from "../tipler/cekirdek/AcceptanceProb.ts";
+import type { Alfa } from "../tipler/cekirdek/Alfa.ts";
 import type { AllocationConfig } from "../tipler/cekirdek/AllocationConfig.ts";
 import type { ApaTablosu } from "../tipler/cekirdek/ApaTablosu.ts";
 import type { BalanceReport } from "../tipler/cekirdek/BalanceReport.ts";
 import type { GrafikDegeri } from "../tipler/cekirdek/GrafikDegeri.ts";
 import type { ColumnSchema } from "../tipler/cekirdek/ColumnSchema.ts";
+import type { EslesenSutun } from "../tipler/cekirdek/EslesenSutun.ts";
 import type { KalanKisi } from "../tipler/cekirdek/KalanKisi.ts";
 import type { KriterOzeti } from "../tipler/cekirdek/KriterOzeti.ts";
 import type { MissingMethod } from "../tipler/cekirdek/MissingMethod.ts";
 import type { OndalikAyirici } from "../tipler/cekirdek/OndalikAyirici.ts";
-import type { Role } from "../tipler/cekirdek/Role.ts";
 import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
+import type { Tur } from "../tipler/cekirdek/Tur.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
+import {
+  COK_SECENEK_BILGISI,
+  KIMLIK_BENZERI_NEDENI,
+  TEK_DEGER_BOS_ILETISI,
+  YENI_DOSYA_SORUSU_ALFA,
+} from "../metinler-v031.ts";
 import { tohumDenetle } from "./tohum.ts";
-import { sabitSutunlar } from "./sonuc.ts";
-import { kalanIstegi, sablondanUygula } from "./yapilandirma.ts";
+import { sabitSutunlar, type EksikSayisi } from "./sonuc.ts";
+import { birlestirmeler, kalanIstegi, sablondanUygula, sutunTuru } from "./yapilandirma.ts";
 
 export type Adim = 1 | 2 | 3 | 4 | 5;
 
@@ -24,21 +32,41 @@ export type Adim = 1 | 2 | 3 | 4 | 5;
 export const TEKRAR_UYARISI =
   "Bu dosya için bu oturumda daha önce de gruplar oluşturdunuz. Her çalışma için tek bir sonuç kullanın; beğenileni seçmek sonuçları yanıltabilir.";
 
+/** İndirilmemiş sonuç varken yeni dosyaya geçme sorusu (tasarım §5.5). */
+export const YENI_DOSYA_SORUSU = "Excel'i indirmediniz. Yine de yeni dosyaya geçilsin mi?";
+
+/** Bilgiler ekranında seçilebilen tür ("türü değiştir"). */
+export type SecilenTur = Exclude<Tur, "kullanilamaz">;
+
 /**
- * Bir sütunun ayarı (sayfanın her sütunu için bir kayıt, sayfa sırasıyla).
- * `rol`, bilgi açıkken kullanılacak roldür; yapılandırmadaki rol: kimlik sütunu → `id`,
- * `acik=false` → `unused`, kategorik ve `tabaka` → `stratum`, aksi hâlde `rol`.
+ * Bir sütunun ayarı (sayfanın her sütunu için bir kayıt, sayfa sırasıyla). Yapılandırmaya
+ * eşlemesi `yapilandirma.ts`'tedir: `acik` → `dengelensin` (kimlik hariç), `tabaka` →
+ * `esit_dagit` (açık seçenekte), tür → `sutunTuru`.
  */
 export type BilgiAyari = {
   index: number;
   baslik: string;
   acik: boolean;
-  rol: Role;
+  /** Bilginin türü; kapatılınca korunur. Önerisi kullanılamaz olan sütunda `secenek` başlar. */
+  tur: SecilenTur;
+  /** Dosyanın önerdiği tür (şemadan); `kullanilamaz` ise sütun kapalıyken kullanılamaz yazılır. */
+  onerilenTur: Tur;
   tabaka: boolean;
   ayirici: OndalikAyirici;
   digerBirlestir: boolean;
+  /**
+   * "Diğer" birleştirmesi kullanıcının seçimi mi: kullanıcı "Diğer" denetimine dokunduysa ya da
+   * birleştirme şablondan geldiyse. Kapalı sütunda yalnızca bu durumda birleştirme yazılır.
+   */
+  digerKullanici: boolean;
   durum: "normal" | "yeni" | "gozden_gecir";
   onaylandi: boolean;
+  /**
+   * "APA tablosunda göster" kutusu (spec §13). Yalnızca kapalı, kimlik olmayan ve kullanılabilir
+   * sütunda etkilidir (`apaKutusuVar`); açılıp kapanınca korunur. Kimlik benzeri sütunda kapalı
+   * başlar; şablon ve sonuç dosyasından kaydedilen seçimle gelir.
+   */
+  apaGoster: boolean;
 };
 
 export type DosyaBilgisi = {
@@ -72,18 +100,30 @@ export type Calisma =
 /** Çekirdeğin ürettiği üç APA tablosu biçimi. */
 export type ApaUcBicim = { tr_virgul: ApaTablosu; tr_nokta: ApaTablosu; en: ApaTablosu };
 
+/** Bir α'nın sonucu: APA tablosu modeli üç biçimde ve o α ile yazılmış sonuç dosyası. */
+export type AlfaSonucu = { apa: ApaUcBicim; xlsx: Uint8Array };
+
+const VARSAYILAN_ALFA: Alfa = "0.05";
+
 export type SonucBilgisi = {
   rapor: BalanceReport;
   uyarilar: Uyari[];
   kriter: KriterOzeti;
-  /** APA tablosu modeli, üç biçimde (ekran dili ve ondalık ayırıcıya göre seçilir). */
-  apa: ApaUcBicim;
+  /** Her α'nın APA tabloları ve dosyası; ekran, kopyalama ve indirme `alfa`'nınkini kullanır. */
+  sonuclar: Record<Alfa, AlfaSonucu>;
   /** Denge grafiğinin değer sütunları (rapor satırlarıyla aynı sıra). */
   grafik: GrafikDegeri[];
-  xlsx: Uint8Array;
-  /** Bu sonucu üreten yapılandırma (dosya adı tarihi, grup adları, hüküm). */
+  /**
+   * Eksik bilgi yüzünden gruplara alınmayanların sütun başına sayısı (Görev 32; çekirdekten, WASM
+   * sonucunun `eksik_sayilari` alanı). Yalnızca "gruplara alma" yönteminde dolar.
+   */
+  eksikSayilari: EksikSayisi[];
+  /** Bu sonucu üreten yapılandırma (dosya adı tarihi, grup adları, hüküm). α'sı seçimi izlemez. */
   yapilandirma: AllocationConfig;
-  indirildi: boolean;
+  /** Sonuç ekranında seçili α; atamayı etkilemez (v0.3.1 §6.1). */
+  alfa: Alfa;
+  /** Excel dosyası indirilen α'lar. */
+  indirilenler: Alfa[];
 };
 
 export type Durum = {
@@ -100,6 +140,12 @@ export type Durum = {
   gelismis: { p_a: AcceptanceProb; eksik: MissingMethod; tohum: string };
   kalan: KalanKisi | null;
   calisma: Calisma;
+  /**
+   * Son kullanılan α (v0.3.1 §4.2): şablondan gelir, Sonuç'taki seçimle değişir. Yeni atama onunla
+   * başlar; Gruplar şablona onu yazar. Eldeki sonucun α'sı `sonuc.alfa`'dır (sonuçtan sonra
+   * yüklenen şablon yalnızca bunu değiştirir).
+   */
+  sonAlfa: Alfa;
   sonuc: SonucBilgisi | null;
   /** Bu oturumda atanan girdi özetleri (yalnız bellekte). */
   oturumOzetleri: ReadonlySet<string>;
@@ -117,10 +163,12 @@ export type Eylem =
   | { tur: "bilgiAc"; index: number }
   | { tur: "bilgiKapa"; index: number }
   | { tur: "tumunuAcKapa" }
-  | { tur: "rolDegistir"; index: number; rol: Role }
+  | { tur: "turDegistir"; index: number; yeniTur: SecilenTur }
   | { tur: "tabakaDegistir"; index: number; tabaka: boolean }
   | { tur: "ayiriciSec"; index: number; ayirici: OndalikAyirici }
   | { tur: "digerDegistir"; index: number; birlestir: boolean }
+  /** Kapalı satırdaki "APA tablosunda göster" kutusu (§13). */
+  | { tur: "apaGosterDegistir"; index: number; goster: boolean }
   | { tur: "yeniOnayla"; index: number }
   | { tur: "kimlikSec"; index: number | null }
   | { tur: "grupAdi"; grup: Grup; ad: string }
@@ -139,13 +187,16 @@ export type Eylem =
       rapor: BalanceReport;
       uyarilar: Uyari[];
       kriter: KriterOzeti;
-      apa: ApaUcBicim;
+      sonuclar: Record<Alfa, AlfaSonucu>;
       grafik: GrafikDegeri[];
-      xlsx: Uint8Array;
+      eksikSayilari: EksikSayisi[];
       yapilandirma: AllocationConfig;
     }
   | { tur: "calismaIptal" }
   | { tur: "calismaHata"; kod: string; ayrinti: string }
+  /** Sonuç ekranında α seçimi; gruplar yeniden oluşturulmaz. */
+  | { tur: "alfaSec"; alfa: Alfa }
+  /** Seçili α'nın dosyası indirildi. */
   | { tur: "indirildi" }
   | { tur: "sifirla"; tohum: string };
 
@@ -158,12 +209,26 @@ export function calismaSuruyor(d: Durum): boolean {
   return d.calisma.tur === "kurulum" || d.calisma.tur === "cekim";
 }
 
+/** Seçili α'nın dosyası indirildi mi. */
+export function seciliIndirildi(s: SonucBilgisi): boolean {
+  return s.indirilenler.includes(s.alfa);
+}
+
 /**
- * İndirilmemiş bir sonuç var mı: sayfadan ayrılırken tarayıcı uyarısı, yeni dosyaya geçerken
- * uygulama içi onay (tasarım §5.5).
+ * İndirilmemiş bir sonuç var mı (seçili α'ya göre): sayfadan ayrılırken tarayıcı uyarısı, yeni
+ * dosyaya geçerken uygulama içi onay (tasarım §5.5; v0.3.1 §6.1).
  */
 export function indirilmemisSonucVar(d: Durum): boolean {
-  return d.sonuc !== null && !d.sonuc.indirildi;
+  return d.sonuc !== null && !seciliIndirildi(d.sonuc);
+}
+
+/**
+ * Yeni dosyaya geçme onayının sorusu. Başka bir α'nın dosyası indirilmişse "Excel'i indirmediniz"
+ * yanlış olur; soru indirilmeyen (seçili) α'yı söyler.
+ */
+export function yeniDosyaSorusu(d: Durum): string {
+  const s = d.sonuc;
+  return s && s.indirilenler.length > 0 ? YENI_DOSYA_SORUSU_ALFA(s.alfa) : YENI_DOSYA_SORUSU;
 }
 
 /** `tohum`: çağıranın `yeniTohum()` ile ürettiği ilk başlangıç sayısı. */
@@ -179,57 +244,77 @@ export function baslangicDurumu(tohum: string): Durum {
     gelismis: { p_a: VARSAYILAN_P_A, eksik: VARSAYILAN_EKSIK, tohum },
     kalan: null,
     calisma: { tur: "yok" },
+    sonAlfa: VARSAYILAN_ALFA,
     sonuc: null,
     oturumOzetleri: new Set(),
     tekrarUyarisi: false,
   };
 }
 
-/** Bilgi açılınca kullanılacak rol: kimlik ya da kullanılmayan önerilmiş sütun kategorik açılır. */
-function acikRolu(rol: Role): Role {
-  if (rol === "id" || rol === "unused" || rol === "stratum") return "categorical";
-  return rol;
+/** Açılınca kullanılacak tür: önerisi kullanılamaz olan sütun seçenek olarak açılır (§7.1). */
+function secilenTur(t: Tur): SecilenTur {
+  return t === "kullanilamaz" ? "secenek" : t;
 }
 
 function semadanBilgi(c: ColumnSchema): BilgiAyari {
   return {
     index: c.index,
     baslik: c.header,
-    acik: c.suggested !== "unused" && c.suggested !== "id",
-    rol: acikRolu(c.suggested),
-    tabaka: c.suggested === "stratum",
+    // Tek dolu değer + boş hücreli sütun (önerisi seçenek) kapalı başlar; kapalıyken de APA
+    // tablosuna girer. Kimlik benzeri sütun (§13) kapalı başlar ve tabloya alınmaz.
+    acik: c.tur !== "kullanilamaz" && !c.kimlik_adayi && !c.kimlik_benzeri && c.distinct > 1,
+    tur: secilenTur(c.tur),
+    onerilenTur: c.tur,
+    tabaka: false,
     ayirici: "otomatik",
+    // Dosyanın önerisi açılışta seçili; kullanıcının seçimi sayılmaz.
     digerBirlestir: c.rare_merge !== null,
+    digerKullanici: false,
     durum: "normal",
     onaylandi: true,
+    apaGoster: !c.kimlik_benzeri,
   };
 }
 
 /** Şemadan bilgiler ve kimlik (şablonsuz varsayılanlar). */
 function semadanKur(d: Durum, sema: SheetSchema): Durum {
-  const kimlik = sema.columns.find((c) => c.suggested === "id")?.index ?? null;
+  const kimlik = sema.kimlik_onerisi;
   return { ...d, bilgiler: sema.columns.map(semadanBilgi), kimlik, kimlikSorusu: null };
+}
+
+/**
+ * Eşleşen sütunun ayarı. Eşleşme doğrulama kurallarına uyar (çekirdek); yine de kimlik sütunu
+ * açılmaz. Şablondan gelen birleştirme kayıtlı bir seçimdir (kapalı sütunda da korunur).
+ */
+function eslesmedenBilgi(c: ColumnSchema, s: EslesenSutun, kimlik: number | null): BilgiAyari {
+  const durum = s.durum === "eslesen" ? "normal" : s.durum;
+  const birlesik = s.birlestirmeler.length > 0;
+  return {
+    index: c.index,
+    baslik: c.header,
+    acik: s.dengelensin && s.tur !== "kullanilamaz" && s.index !== kimlik,
+    tur: secilenTur(s.tur),
+    onerilenTur: c.tur,
+    tabaka: s.esit_dagit,
+    ayirici: s.ondalik_ayirici,
+    digerBirlestir: birlesik,
+    digerKullanici: birlesik,
+    durum,
+    onaylandi: durum === "normal",
+    // Kaydedilen seçim (eski dosyalarda true); şablonda olmayan sütunda çekirdeğin önerisi.
+    // Açık sütunda ve kimlikte kayıt anlamsızdır (true yazılır): kapatılırsa kutu dosyanın
+    // önerisiyle gelir (kimlik benzeri sütunda kapalı).
+    apaGoster: s.dengelensin || s.index === kimlik ? !c.kimlik_benzeri : s.apa_goster,
+  };
 }
 
 /** Şablon eşleşmesinden bilgiler, kimlik, kimlik sorusu ve Gruplar ön değerleri. */
 function eslesmedenKur(d: Durum, sema: SheetSchema, e: SablonEslesmesi): Durum {
   const bilgiler = sema.columns.map((c): BilgiAyari => {
     const s = e.sutunlar.find((x) => x.index === c.index);
-    if (!s) return semadanBilgi(c);
-    const durum = s.durum === "eslesen" ? "normal" : s.durum;
-    return {
-      index: c.index,
-      baslik: c.header,
-      acik: s.rol !== "unused" && s.rol !== "id",
-      rol: s.rol === "id" || s.rol === "unused" ? acikRolu(c.suggested) : acikRolu(s.rol),
-      tabaka: s.rol === "stratum",
-      ayirici: s.ondalik_ayirici,
-      digerBirlestir: s.birlestirmeler.length > 0,
-      durum,
-      onaylandi: durum === "normal",
-    };
+    return s ? eslesmedenBilgi(c, s, e.kimlik_sutunu) : semadanBilgi(c);
   });
-  let kimlik = e.sutunlar.find((s) => s.rol === "id")?.index ?? null;
+  let kimlik = e.kimlik_sutunu;
   let kimlikSorusu: KimlikSorusu | null = null;
   const k = e.kimlik_cakismasi;
   if (k?.geri_cekildi) {
@@ -265,19 +350,71 @@ function bilgiGuncelle(d: Durum, index: number, f: (b: BilgiAyari) => BilgiAyari
   return { ...d, bilgiler: d.bilgiler.map((b) => (b.index === index ? f(b) : b)) };
 }
 
-const ac = (b: BilgiAyari): BilgiAyari => ({ ...b, acik: true, rol: acikRolu(b.rol) });
+const ac = (b: BilgiAyari): BilgiAyari => ({ ...b, acik: true });
 const kapa = (b: BilgiAyari): BilgiAyari => ({ ...b, acik: false });
 
-/** Kimlik sütunu bilgi olarak açılamaz (iki rol taşımasın). */
+/** Kimlik sütunu bilgi olarak açılamaz (iki rol taşımasın); kilitli sütun da açılamaz. */
 function bilgiAcilabilir(d: Durum, index: number): boolean {
-  return index !== d.kimlik && !sabitMi(d, index);
+  return index !== d.kimlik && kilitNedeni(d, index) === null;
 }
 
-/** Herkeste aynı değer olan sütun (şema bayrağı): dengelemeye katılamaz, açılamaz. */
-export function sabitMi(d: Durum, index: number): boolean {
+/**
+ * Sütun Bilgiler'de kilitli mi, neden: hiç değeri olmayan sütun (`bos`) ya da herkeste aynı
+ * değer olan, boş hücresi de olmayan sütun (`sabit`). Kilitli sütun açılamaz ve kapalıyken
+ * kullanılamaz yazılır (önerisi kullanılamaz). Tek dolu seçenek + boş hücreler kilitli değildir
+ * (önerisi seçenek; kapalı başlar, kapalıyken APA tablosuna girer).
+ */
+export function kilitNedeni(d: Durum, index: number): "bos" | "sabit" | null {
   const sema = d.dosya?.sema;
   const c = sema?.columns.find((x) => x.index === index);
-  return c !== undefined && sabitSutunlar(sema).has(c.header);
+  if (!sema || !c) return null;
+  if (c.missing >= sema.n_rows) return "bos";
+  return sabitSutunlar(sema).has(c.header) ? "sabit" : null;
+}
+
+/**
+ * Satırda "APA tablosunda göster" kutusu var mı (§13): yalnızca kapalı, kimlik olmayan, kilitli
+ * olmayan ve önerisi kullanılabilir (sayı ya da seçenek) sütunda. Açık bilgiler her zaman,
+ * kullanılamaz ve kimlik sütunu hiçbir zaman tabloda.
+ */
+export function apaKutusuVar(d: Durum, b: BilgiAyari): boolean {
+  return !b.acik && b.index !== d.kimlik && b.onerilenTur !== "kullanilamaz" && kilitNedeni(d, b.index) === null;
+}
+
+/** Kimlik benzeri sütun kapalı ve tabloya alınmıyorken satırdaki neden (§13); yoksa `null`. */
+export function kimlikBenzeriNedeni(d: Durum, b: BilgiAyari): string | null {
+  if (!apaKutusuVar(d, b) || b.apaGoster) return null;
+  const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
+  return c?.kimlik_benzeri ? KIMLIK_BENZERI_NEDENI : null;
+}
+
+/**
+ * Tek değerli ve boş hücreli sütunun satırının altındaki ileti (Görev 31a); yoksa `null`. Koşul
+ * şemadan gelir: `distinct === 1 && missing > 0` (Görev 17'nin "herkeste aynı sayılmaz" durumu;
+ * `sabitSutunlar`ın tümleyeni). Değer, çekirdeğin `levels` listesindeki tek düzeydir.
+ */
+export function tekDegerBosIletisi(d: Durum, b: BilgiAyari): string | null {
+  const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
+  if (!c || c.distinct !== 1 || c.missing === 0) return null;
+  const deger = c.levels[0]?.[0];
+  return deger === undefined ? null : TEK_DEGER_BOS_ILETISI(c.header, deger);
+}
+
+/** Açık sütunun birleştirmelerden sonra kalan seçenek sayısı (her birleştirme tek seçenek olur). */
+function kalanSecenek(d: Durum, b: BilgiAyari, distinct: number): number {
+  return birlestirmeler(d, b).reduce((n, m) => n - (m.from.length - 1), distinct);
+}
+
+/**
+ * Önerisi kullanılamaz olan (tarih ya da 20'den fazla farklı değerli) ve kilitli olmayan sütun
+ * açıkken satırın altındaki bilgi (§7.1); yoksa `null`.
+ */
+export function cokSecenekBilgisi(d: Durum, b: BilgiAyari): string | null {
+  if (!b.acik || b.index === d.kimlik || b.onerilenTur !== "kullanilamaz" || b.tur !== "secenek") return null;
+  if (kilitNedeni(d, b.index) !== null) return null;
+  const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
+  if (!c || c.distinct <= 1) return null;
+  return COK_SECENEK_BILGISI(b.baslik, kalanSecenek(d, b, c.distinct));
 }
 
 function cekirdekIndirge(d: Durum, e: Eylem): Durum {
@@ -295,17 +432,26 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
         sablon,
         kalan: null,
         calisma: { tur: "yok" },
+        // Aynı dosyanın sayfası ya da başlık satırı değişince korunur; yeni dosyada Dosya ekranı
+        // önce sıfırlar (`sifirla`).
+        sonAlfa: e.eslesme?.alfa ?? d.sonAlfa,
         sonuc: null,
         tekrarUyarisi: false,
       };
       return esitBol(bilgileriKur(yeni));
     }
     case "sablonYuklendi":
-      return bilgileriKur({ ...d, sablon: { ad: e.ad, metin: e.metin, eslesme: e.eslesme } });
+      return bilgileriKur({
+        ...d,
+        sablon: { ad: e.ad, metin: e.metin, eslesme: e.eslesme },
+        // Eşleşme henüz yoksa α da bilinmez; eşleşmeyle (ya da dosyayla) gelir.
+        sonAlfa: e.eslesme?.alfa ?? d.sonAlfa,
+      });
     case "sablonKaldir":
       return bilgileriKur({
         ...d,
         sablon: null,
+        sonAlfa: VARSAYILAN_ALFA,
         gruplar: { ...d.gruplar, adlar: VARSAYILAN_ADLAR },
         gelismis: { ...d.gelismis, p_a: VARSAYILAN_P_A, eksik: VARSAYILAN_EKSIK },
       });
@@ -323,18 +469,16 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
         ),
       };
     }
-    case "rolDegistir":
-      return bilgiGuncelle(d, e.index, (b) => {
-        if (e.rol === "unused") return kapa(b);
-        if (e.rol === "stratum") return { ...b, rol: "categorical", tabaka: true };
-        return { ...b, rol: e.rol };
-      });
+    case "turDegistir":
+      return bilgiGuncelle(d, e.index, (b) => ({ ...b, tur: e.yeniTur }));
     case "tabakaDegistir":
       return bilgiGuncelle(d, e.index, (b) => ({ ...b, tabaka: e.tabaka }));
     case "ayiriciSec":
       return bilgiGuncelle(d, e.index, (b) => ({ ...b, ayirici: e.ayirici }));
     case "digerDegistir":
-      return bilgiGuncelle(d, e.index, (b) => ({ ...b, digerBirlestir: e.birlestir }));
+      return bilgiGuncelle(d, e.index, (b) => ({ ...b, digerBirlestir: e.birlestir, digerKullanici: true }));
+    case "apaGosterDegistir":
+      return bilgiGuncelle(d, e.index, (b) => ({ ...b, apaGoster: e.goster }));
     case "yeniOnayla":
       return bilgiGuncelle(d, e.index, (b) => ({ ...b, onaylandi: true }));
     case "kimlikSec": {
@@ -404,11 +548,12 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
           rapor: e.rapor,
           uyarilar: e.uyarilar,
           kriter: e.kriter,
-          apa: e.apa,
+          sonuclar: e.sonuclar,
           grafik: e.grafik,
-          xlsx: e.xlsx,
+          eksikSayilari: e.eksikSayilari,
           yapilandirma: e.yapilandirma,
-          indirildi: false,
+          alfa: d.sonAlfa,
+          indirilenler: [],
         },
         oturumOzetleri,
         tekrarUyarisi: ozet !== undefined && d.oturumOzetleri.has(ozet),
@@ -418,8 +563,13 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
       return { ...d, calisma: { tur: "iptal" } };
     case "calismaHata":
       return { ...d, calisma: { tur: "hata", kod: e.kod, ayrinti: e.ayrinti } };
-    case "indirildi":
-      return d.sonuc ? { ...d, sonuc: { ...d.sonuc, indirildi: true } } : d;
+    case "alfaSec":
+      return d.sonuc ? { ...d, sonAlfa: e.alfa, sonuc: { ...d.sonuc, alfa: e.alfa } } : d;
+    case "indirildi": {
+      const s = d.sonuc;
+      if (!s || seciliIndirildi(s)) return d;
+      return { ...d, sonuc: { ...s, indirilenler: [...s.indirilenler, s.alfa] } };
+    }
     case "sifirla":
       // "Yeni dosyayla başla": oturumun atama özetleri korunur.
       return { ...baslangicDurumu(e.tohum), oturumOzetleri: d.oturumOzetleri };
@@ -451,7 +601,16 @@ function celiskiliMi(c: ColumnSchema | undefined): boolean {
 
 /** Açık ve sayısal okunan bilgi (ondalık ayırıcı yalnız sayısal sütunda hata verir). */
 function sayisalAcik(d: Durum, b: BilgiAyari): boolean {
-  return b.acik && b.index !== d.kimlik && b.rol === "numeric";
+  return b.acik && b.index !== d.kimlik && b.tur === "sayi";
+}
+
+/**
+ * Ondalık denetimi (ayırıcı sorusu ya da çelişki) gösterilecek sütun: yapılandırmada türü sayı
+ * olan, kimlik olmayan sütun. Açıksa Devam'ı kilitler; kapalıysa kilitlemez (cevaplanmazsa
+ * sütun APA tablosuna girmez, §7.1). "APA tablosunda göster" kapalı sütun okunmaz; denetim yok.
+ */
+export function ondalikDenetimi(d: Durum, b: BilgiAyari): boolean {
+  return b.index !== d.kimlik && sutunTuru(b) === "sayi" && (b.acik || b.apaGoster);
 }
 
 function bilgilerNedeni(d: Durum): string | null {
@@ -465,13 +624,17 @@ function bilgilerNedeni(d: Durum): string | null {
       return `${b.baslik} sütunundaki sayılar okunamıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.`;
   const soru = d.kimlikSorusu;
   const soruda = (i: number) => soru !== null && (i === soru.sablondakiIndex || i === soru.yeniIndex);
-  const onaysiz = d.bilgiler.filter((b) => !b.onaylandi && !soruda(b.index)).length;
-  if (onaysiz > 0) return `Yeni ${onaysiz} bilgiyi onaylayın.`;
+  const onaysizlar = d.bilgiler.filter((b) => !b.onaylandi && !soruda(b.index));
+  if (onaysizlar.length > 0) {
+    // Gözden geçirilecek (yeni olmayan) sütun varsa sayım "yeni" demez; şablon bandının sözü.
+    const gozden = onaysizlar.some((b) => b.durum === "gozden_gecir");
+    return gozden
+      ? `${onaysizlar.length} bilgiyi gözden geçirip onaylayın.`
+      : `Yeni ${onaysizlar.length} bilgiyi onaylayın.`;
+  }
   if (soru) return "Kişileri tanıtan sütunu seçin.";
   const aciklar = d.bilgiler.filter((b) => b.acik && b.index !== d.kimlik);
   if (aciklar.length === 0) return "En az bir bilgi seçin.";
-  const kimlikSayisi = (d.kimlik !== null ? 1 : 0) + aciklar.filter((b) => b.rol === "id").length;
-  if (kimlikSayisi > 1) return "Yalnızca bir kişi tanıtan sütun seçin.";
   return null;
 }
 

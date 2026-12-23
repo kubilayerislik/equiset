@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { EkranOzellikleri } from '../App';
 import { hataGosterimi, hataNesnesi } from '../hatalar';
-import { devamNedeni, indirilmemisSonucVar } from '../model/durum';
+import { devamNedeni, indirilmemisSonucVar, yeniDosyaSorusu } from '../model/durum';
 import { yeniTohum } from '../model/tohum';
 import type { Sablon } from '../tipler/cekirdek/Sablon';
 import { AltCubuk } from '../ui/AltCubuk';
@@ -274,8 +274,11 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
   }
 
   function satirTusu(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') satirOnayla(e.currentTarget.value);
-    else if (e.key === 'Escape') setSatirAcik(false);
+    if (e.key === 'Enter') {
+      // Aynı basışın `keypress`'i, açılan sorunun odağı alan "Vazgeç" düğmesine gidip onu tıklamasın.
+      e.preventDefault();
+      satirOnayla(e.currentTarget.value);
+    } else if (e.key === 'Escape') setSatirAcik(false);
   }
 
   const dosya = durum.dosya;
@@ -446,7 +449,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
         onChange={dosyaGirdiDegisti}
       />
       {alan}
-      {bekleyen && <YeniDosyaOnayi className="mt-4" onVazgec={onayVazgec} onGec={onayGec} />}
+      {bekleyen && <YeniDosyaOnayi className="mt-4" soru={yeniDosyaSorusu(durum)} onVazgec={onayVazgec} onGec={onayGec} />}
       <p className="mt-2.5 text-sm text-ink-2">Dosya bilgisayarınızdan çıkmaz.</p>
       {hata && (
         <div data-testid="dosya-hatasi" className="mt-2.5">

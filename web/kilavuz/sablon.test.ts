@@ -2,12 +2,13 @@
 // Typst kurulu değilse bu testler atlanmaz; README'deki kurulum bölümünü gösteren bir iletiyle düşer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DEPO_KOKU } from './html.ts';
 import {
   SABLON,
   TYPST_SURUMU,
+  kararsizlikIletisi,
   sekilBaskiGenisligi,
   surumUygun,
   typstDerle,
@@ -159,7 +160,196 @@ test('durulmayan_yerlesim_hata: Typst\'in "did not converge" uyarısı derlemeyi
   assert.throws(() => problar('durulmaz', [
     '#context { let n = query(<prob>).len(); for i in range(n + 1) [#metadata((ad: "a", deger: str(i))) <prob>] }',
     '',
-  ]), /yerleşim durulmadı/);
+  ]), (h: Error) => {
+    // Şekil yok: yer bir şekle indirilemez; ileti bunu söyler, Typst'in uyarısı sonda kalır.
+    assert.match(h.message, /^Sayfa düzeni kararlı değil/);
+    assert.match(h.message, /Yer: tek bir yere indirilemedi/);
+    assert.match(h.message, /Typst'in özgün uyarısı:\nwarning: document did not converge within five attempts/);
+    return true;
+  });
+});
+
+// ---- "Sayfa düzeni kararlı değil" iletisi (spec §9) ----
+// Her bölüm: bölüm açılışı, 60 sözcüklük paragraf, üç satırdan uzun girişli bir şekil ve ardından metin.
+// Yinelenebilir kararsız örnek ('salinim'): şeklin önündeki bir `#context`, şeklin kendi kararını okur; şekil
+// yerinde kalmışsa 120 sözcük ekler (kart artık sığmaz, altta üçte birden büyük boşluk kalır, şekil kayar),
+// kaymışsa eklemez (kart sığar, yerinde kalır)… Kararsızlığın kaynağı şeklin kararıdır: şekil sabitlenince belge
+// durulur. (Eski örnek %91 genişlikti; kartın üst aralığı iki kez sayıldığı için kararsızdı, artık kararlı:
+// kart_boyu_ust_aralik.) %60'ta, `#context` olmadan, kart rahatça sığar ve belge durulur.
+
+const SOZCUKLER = 'dolgu sözcük metin satır deneme yerleşim sayfa paragraf'.split(' ');
+const sozcukler = (n: number): string => Array.from({ length: n }, (_, i) => SOZCUKLER[i % SOZCUKLER.length]).join(' ') + '.';
+const KARARSIZ = 'salinim';
+const KARARLI = 60;
+
+/** Her bölüm için şeklin genişliği (%) ya da kararsız örnek; bölümler 1'den numaralanır. */
+function bolumluBelge(bolumler: (number | typeof KARARSIZ)[]): string[] {
+  return [
+    '#import "/web/kilavuz/sablon/kilavuz.typ": *',
+    '#show: kilavuz',
+    ...bolumler.flatMap((b, i) => {
+      const no = `${i + 1}.1`;
+      const salinim = b === KARARSIZ
+        ? [`#context if query(<sekil-kayan>).filter(m => m.value == "${no}").len() == 0 [${sozcukler(120)}] else []`, '']
+        : [];
+      return [
+        `#bolum(${i + 1}, "Bölüm adı ${i + 1}")`, '', sozcukler(60), '', ...salinim,
+        `#sekil("/docs/kullanim-kilavuzu/gorseller/dosya-ekrani.png", "${no}", "Ekran", genis: ${b === KARARSIZ ? 70 : b}%, giris: [${sozcukler(60)}])`,
+        '', sozcukler(80), '',
+      ];
+    }),
+  ];
+}
+
+/** Belgeyi derler; Typst durulmazsa iletiyi döndürür, durulursa `undefined`. */
+function derlemeIletisi(ad: string, satirlar: string[], kaynak?: string): string | undefined {
+  const ust = path.join(DEPO_KOKU, 'web', 'dist-kilavuz');
+  mkdirSync(ust, { recursive: true });
+  const dizin = mkdtempSync(path.join(ust, 'sablon-test-'));
+  try {
+    const giris = path.join(dizin, `${ad}.typ`);
+    writeFileSync(giris, satirlar.join('\n'));
+    typstDerle(giris, path.join(dizin, `${ad}.pdf`), kaynak);
+    return undefined;
+  } catch (hata: unknown) {
+    return hata instanceof Error ? hata.message : String(hata);
+  } finally {
+    rmSync(dizin, { recursive: true, force: true });
+  }
+}
+
+/** İletinin "Yer:" satırı. */
+const yerSatiri = (ileti: string): string => /^Yer: .*$/m.exec(ileti)?.[0] ?? '';
+
+test('kararsiz_yerlesim_yeri: ileti kararsız şeklin bölümünü, sayfasını, yapılacak işi ve Typst\'in uyarısını verir', () => {
+  const ileti = derlemeIletisi('kararsiz2', bolumluBelge([KARARLI, KARARSIZ, KARARLI]), 'docs/deneme-kilavuz.md');
+  assert.ok(ileti !== undefined, 'kararsız örnek durulmamalıydı');
+  assert.match(ileti, /^Sayfa düzeni kararlı değil/);
+  assert.equal(yerSatiri(ileti), 'Yer: Bölüm 2 "Bölüm adı 2", s. 2, Şekil 2.1.');
+  assert.match(ileti, /^Yer: .*\nSayfa numarası son denemedekidir/m);
+  // Kaynak, pdf.ts'e verilen Markdown'dur; yapılacak iş satır sayısının değişmesini ister.
+  assert.match(
+    ileti,
+    /^Yapılacak: docs\/deneme-kilavuz\.md'de şeklin \(Şekil 2\.1\) hemen önündeki paragrafı, satır sayısı en az bir değişecek kadar kısaltın ya da uzatın; olmazsa görselin genişliğini değiştirin/m,
+  );
+  assert.doesNotMatch(ileti, /kullanim-kilavuzu\.md/);
+  // Typst'in özgün uyarısı iletinin sonunda, değişmeden.
+  const bas = ileti.indexOf("Typst'in özgün uyarısı:\n");
+  assert.ok(bas > 0, 'Typst\'in uyarısı yok');
+  assert.match(ileti.slice(bas), /^Typst'in özgün uyarısı:\nwarning: document did not converge within five attempts/);
+  assert.ok(ileti.indexOf('Yer:') < bas && ileti.indexOf('Yapılacak:') < bas);
+});
+
+test('kararsiz_yerlesim_yeri_tasinir: kararsızlık başka bölüme taşınınca iletideki yer de değişir', () => {
+  const ileti = derlemeIletisi('kararsiz3', bolumluBelge([KARARLI, KARARLI, KARARSIZ]));
+  assert.ok(ileti !== undefined, 'kararsız örnek durulmamalıydı');
+  assert.equal(yerSatiri(ileti), 'Yer: Bölüm 3 "Bölüm adı 3", s. 3, Şekil 3.1.');
+});
+
+test('kararsiz_yerlesim_aralik: iki ayrı yerde kararsızlık tek yere indirilemez; ileti en dar aralığı verir', () => {
+  const ileti = derlemeIletisi('kararsiz13', bolumluBelge([KARARSIZ, KARARLI, KARARSIZ, KARARLI]));
+  assert.ok(ileti !== undefined, 'kararsız örnek durulmamalıydı');
+  // Sayfalar son yerleşimdendir: orada Şekil 1.1 kaymış, 1. bölüm iki sayfa sürmüştür; 3. bölüm s. 4'te açılır.
+  assert.equal(
+    yerSatiri(ileti),
+    'Yer: tek bir yere indirilemedi; bulunan en dar aralık (bir aralıktır): Bölüm 1 "Bölüm adı 1", s. 1, Şekil 1.1 ile Bölüm 3 "Bölüm adı 3", s. 4, Şekil 3.1 arası.',
+  );
+  assert.match(ileti, /Bu aralıkta 2 şeklin .*: Şekil 1\.1, Şekil 3\.1\./);
+});
+
+test('kararsiz_yerlesim_sekilsiz: şekil kararı değişmiyorsa aralık Typst\'in uyarısındaki sayfalardan, bölümüyle verilir', () => {
+  const uyari = [
+    'warning: document did not converge within five attempts',
+    '',
+    'warning: page number of the metadata did not stabilize',
+    '    = hint: the following page numbers were observed:',
+    '      - run 1: page 1',
+    '      - run 4: page 9',
+    '      - run 5: page 10',
+    '      - final: page 9',
+    '      - final: page 12 at (91pt, 300pt)',
+    '',
+  ].join('\n');
+  const ileti = kararsizlikIletisi({
+    sekiller: [{ no: '3.1', kayar: false, degisti: false, sayfa: 6, pdf: 9, bolum: { no: '3', ad: 'Dosya' } }],
+    bolumler: [{ no: '3', ad: 'Dosya', sayfa: 6, pdf: 9 }, { no: 'A', ad: 'SSS', sayfa: 8, pdf: 11 }],
+  }, uyari);
+  assert.equal(
+    yerSatiri(ileti),
+    "Yer: tek bir yere indirilemedi; hiçbir şeklin yerleşim kararı değişmiyor. Typst'in uyarısında değişen değerlere göre en dar aralık (bir aralıktır): s. 6 (Bölüm 3 \"Dosya\") ile s. 9 (Ek A \"SSS\") arası.",
+  );
+  assert.ok(ileti.endsWith(`Typst'in özgün uyarısı:\n${uyari}`));
+});
+
+/**
+ * Şekilden gelmeyen kararsızlık (gözden geçirmenin örneği): 1. bölümde bir `#context`, sonraki bir etiket eşiğin
+ * üstündeyse 40 sözcük ekler; ekleyince etiket aşağı iner ve sözcükler kalkar, etiket yukarı çıkar… Ardındaki
+ * %78'lik şeklin kararı da bu yüzden gidip gelir, ama kararsızlığın kaynağı yalnız şekil değildir: şekil sabitlense
+ * de belge durulmaz. (Kartın üst aralığı bir kez sayıldığından beri şeklin kararı bu salınımla yalnızca %76–80
+ * arasında değişir; dışında ileti "hiçbir şeklin yerleşim kararı değişmiyor" der.)
+ */
+function salinimliBelge(): string[] {
+  return [
+    '#import "/web/kilavuz/sablon/kilavuz.typ": *',
+    '#show: kilavuz',
+    '#bolum(1, "Bölüm adı 1")', '', sozcukler(60), '',
+    `#context { let p = query(<hedef>).first().location().position().y; if p < 330pt { [${sozcukler(40)}] } else { [] } }`,
+    '', sozcukler(20), '', '#metadata(0) <hedef>', '', '.', '',
+    `#sekil("/docs/kullanim-kilavuzu/gorseller/dosya-ekrani.png", "1.1", "Ekran", genis: 78%, giris: [${sozcukler(60)}])`,
+    '', sozcukler(200), '',
+  ];
+}
+
+test('kararsiz_yerlesim_dogrulanir: şekil sabitlenince de durulmuyorsa tek yer söylenmez, aralık verilir', () => {
+  const ileti = derlemeIletisi('salinim', salinimliBelge());
+  assert.ok(ileti !== undefined, 'salınımlı örnek durulmamalıydı');
+  assert.equal(
+    yerSatiri(ileti),
+    'Yer: tek bir yere indirilemedi; Şekil 1.1 sabitlenince de yerleşim durulmuyor, kararsızlık başka bir öğeden de geliyor. ' +
+      'Bulunan en dar aralık (bir aralıktır): s. 1 (Bölüm 1 "Bölüm adı 1").',
+  );
+});
+
+test('durulmayan_pdf_kalmaz: durulmayan derleme çıktıyı yazmaz; önceki iyi PDF yerinde kalır, geçici dosya kalmaz', () => {
+  const ust = path.join(DEPO_KOKU, 'web', 'dist-kilavuz');
+  mkdirSync(ust, { recursive: true });
+  const dizin = mkdtempSync(path.join(ust, 'sablon-test-'));
+  try {
+    const giris = path.join(dizin, 'k.typ');
+    writeFileSync(giris, bolumluBelge([KARARSIZ]).join('\n'));
+    const yeni = path.join(dizin, 'yeni.pdf');
+    const eski = path.join(dizin, 'eski.pdf');
+    writeFileSync(eski, 'önceki iyi PDF');
+    assert.throws(() => typstDerle(giris, yeni), /Sayfa düzeni kararlı değil/);
+    assert.throws(() => typstDerle(giris, eski), /Sayfa düzeni kararlı değil/);
+    assert.ok(readFileSync(eski, 'utf8') === 'önceki iyi PDF', 'önceki PDF değişti');
+    assert.deepEqual(readdirSync(dizin).sort(), ['eski.pdf', 'k.typ']);
+    // Durulan belge aynı yola yazılır.
+    writeFileSync(giris, bolumluBelge([KARARLI]).join('\n'));
+    typstDerle(giris, eski);
+    assert.equal(readFileSync(eski).subarray(0, 5).toString('latin1'), '%PDF-');
+    assert.deepEqual(readdirSync(dizin).sort(), ['eski.pdf', 'k.typ']);
+  } finally {
+    rmSync(dizin, { recursive: true, force: true });
+  }
+});
+
+/**
+ * Kartın üst aralığı (1,2em) bir kez sayılır: şeklin önündeki işaret her durumda aralığın altındadır. Eskiden
+ * `kart-boyu` işaret aralığın altındayken de 1,2em ekliyordu; kartın sayfanın kalanına sığıp sığmadığı yerinde
+ * kalınca başka, kayınca başka ölçülüyordu ve aradaki 13 puntoluk pencerede yerleşim gidip geliyordu (ör. %91).
+ * Şeklin genişliği taranır: her belge durulur ve yerinde kalan kart metin alanının altını aşmaz.
+ */
+test('kart_boyu_ust_aralik: kartın üst aralığı bir kez sayılır; genişlik taranınca her belge durulur', () => {
+  const kararsiz: number[] = [];
+  for (let g = 80; g <= 100; g++) {
+    if (derlemeIletisi(`tarama${g}`, bolumluBelge([g])) !== undefined) kararsiz.push(g);
+  }
+  assert.deepEqual(kararsiz, [], `durulmayan genişlikler (%): ${kararsiz.join(', ')}`);
+});
+
+test('kararli_belge_iletisiz: aynı belge kararlı genişliklerle hatasız derlenir', () => {
+  assert.equal(derlemeIletisi('kararli', bolumluBelge([KARARLI, KARARLI, KARARLI])), undefined);
 });
 
 test('sekil_gorsel_genisligi: hesaplanan baskı genişliği, görselin şekil kartında dizildiği genişliktir', () => {

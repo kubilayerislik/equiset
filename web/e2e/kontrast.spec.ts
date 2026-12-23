@@ -21,7 +21,7 @@ type Durum = { ekran: string; tema: Tema; ihlal: number; belirsiz: number; belir
 
 /** Her kipin kayıtları ayrı tutulur: yeniden denemede çiftlenmez (kip başına test başında sıfırlanır). */
 const kayitlar = new Map<string, Durum[]>();
-const BEKLENEN_DURUM = 18;
+const BEKLENEN_DURUM = 19;
 /** Temaya göre gövde arka planı: iki temanın gerçekten farklı boyandığı kanıtlanır. */
 const govdeRenkleri: Partial<Record<Tema, string>> = {};
 const ihlalMetinleri: string[] = [];
@@ -181,7 +181,7 @@ for (const kip of KIPLER) {
       await adim(page, 2);
       await page
         .locator('[data-testid="bilgi-satiri"][data-baslik="İl"]')
-        .getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' })
+        .getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' })
         .check();
       await devam(page).click();
       await adim(page, 3);
@@ -191,6 +191,7 @@ for (const kip of KIPLER) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('● Gruplar dengeli');
       await d('Sonuç: dengeli');
       await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+      await page.locator('summary', { hasText: 'Ayrıntılı grafik' }).click();
       await expect(page.getByTestId('love-satiri').first()).toBeVisible();
       await expect(page.getByTestId('rapor-tablosu')).toBeVisible();
       await d('Sonuç: ayrıntılı rapor açık (Love grafiği, tablo)');
@@ -229,6 +230,9 @@ for (const kip of KIPLER) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(/küçük fark var$/);
       await d('Sonuç: küçük fark (warning rozetleri)');
       await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+      await expect(page.getByTestId('ozet-satiri').first()).toBeVisible();
+      await d('Sonuç: küçük fark, ayrıntılı rapor açık, grafik özeti');
+      await page.locator('summary', { hasText: 'Ayrıntılı grafik' }).click();
       await expect(page.getByTestId('love-satiri').first()).toBeVisible();
       await d('Sonuç: küçük fark, ayrıntılı rapor açık');
 
@@ -241,7 +245,7 @@ for (const kip of KIPLER) {
       await adim(page, 2);
       await page
         .locator('[data-testid="bilgi-satiri"][data-baslik="Kod"]')
-        .getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' })
+        .getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' })
         .check();
       await devam(page).click();
       await adim(page, 3);
@@ -253,7 +257,7 @@ for (const kip of KIPLER) {
       await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261212');
       await olustur(page);
       const kodSatiri = page.locator('[data-testid="durum-satiri"][data-baslik="Kod"]');
-      const uyariRozeti = kodSatiri.getByText('· birebir eşit dağıtılamadı');
+      const uyariRozeti = kodSatiri.getByText('· orantılı dağıtılamadı');
       await expect(uyariRozeti).toBeVisible();
       await expect(uyariRozeti).toHaveClass(/bg-warning-bg/);
       await expect(uyariRozeti).toHaveClass(/text-warning/);

@@ -1,10 +1,13 @@
 //! Girdi ve veri özetleri (sentetik veri).
 
+mod ortak;
+
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Allocator, Cell, ColumnSpec, MissingMethod, ParsedRow,
-    ParsedSheet, Role, girdi_ozeti, parse_sheet, veri_ozetleri,
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, Cell, MissingMethod, ParsedRow, ParsedSheet,
+    Role, girdi_ozeti, parse_sheet, veri_ozetleri,
 };
+use ortak::{kimlik, sutun, sutunlar};
 use sha2::{Digest, Sha256};
 
 fn sha(metin: &str) -> String {
@@ -33,22 +36,18 @@ fn cfg(basliklar: &[&str], roller: &[Role]) -> AllocationConfig {
         input_name: "t.xlsx".into(),
         sheet: "S".into(),
         header_row: 1,
+        kimlik_sutunu: kimlik(roller),
         columns: basliklar
             .iter()
             .zip(roller)
             .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.to_string(),
-                role: *r,
-                merges: vec![],
-                ondalik_ayirici: Default::default(),
-            })
+            .map(|(i, (h, r))| sutun(i as u32, *h, *r))
             .collect(),
         n_t: 2,
         n_c: 2,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: 1,
         created_at_unix_ms: 0,
@@ -114,6 +113,40 @@ fn kullanilmayan_sutun_ozete_girmez() {
 }
 
 #[test]
+fn kapali_sutun_ozete_girer_kullanilamaz_ve_atlanan_girmez() {
+    let b = ["Sayi", "Kat", "Belirsiz", "Bos"];
+    let s = sayfa(
+        &b,
+        vec![
+            vec![Cell::Float(1.5), Cell::Empty],
+            vec![Cell::String("a".into()), Cell::String("012".into())],
+            vec![Cell::String("12.500".into()), Cell::Float(2.0)],
+            vec![Cell::Empty, Cell::Empty],
+        ],
+    );
+    let mut c = cfg(&b, &[Unused, Unused, Unused, Unused]);
+    c.columns[0].tur = equiset_core::Tur::Sayi;
+    c.columns[1].tur = equiset_core::Tur::Secenek;
+    // Kapalı sayı, ondalık ayırıcısı belirsiz ve seçilmemiş: APA'ya girmez, özete de girmez.
+    c.columns[2].tur = equiset_core::Tur::Sayi;
+    let o = veri_ozetleri(&s, &c).unwrap();
+    let h1 = sha("N:3ff8000000000000:0\nM");
+    let h2 = sha("T:1:a\nN:4028000000000000:1");
+    let basliklar: Vec<&str> = o.sutunlar.iter().map(|x| x.baslik.as_str()).collect();
+    assert_eq!(basliklar, ["Sayi", "Kat"]);
+    assert_eq!(o.sutunlar[0].sha256, h1);
+    assert_eq!(o.sutunlar[1].sha256, h2);
+    // Ayırıcı seçilince girer.
+    c.columns[2].ondalik_ayirici = equiset_core::OndalikAyirici::Virgul;
+    let o = veri_ozetleri(&s, &c).unwrap();
+    assert_eq!(o.sutunlar.len(), 3);
+    assert_eq!(
+        o.sutunlar[2].sha256,
+        sha("N:40c86a0000000000:0\nN:4000000000000000:0")
+    );
+}
+
+#[test]
 fn allocation_result_alanlari() {
     let bayt = std::fs::read(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -124,19 +157,8 @@ fn allocation_result_alanlari() {
     let roller = [Id, Numeric, Categorical, Unused, Unused, Unused];
     let mut c = cfg(&[], &[]);
     c.sheet = "Katılımcılar".into();
-    c.columns = p
-        .headers
-        .iter()
-        .zip(roller)
-        .enumerate()
-        .map(|(i, (h, r))| ColumnSpec {
-            index: i as u32,
-            header: h.clone(),
-            role: r,
-            merges: vec![],
-            ondalik_ayirici: Default::default(),
-        })
-        .collect();
+    c.kimlik_sutunu = kimlik(&roller);
+    c.columns = sutunlar(&p.headers, &roller);
     c.n_t = 10;
     c.n_c = 10;
     let mut a = Allocator::new(&bayt, c).unwrap();

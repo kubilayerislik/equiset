@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::levels::{build_levels, level_key};
 use crate::config::{
-    AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role,
+    AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role, Tur,
 };
 use crate::error::CoreError;
 use crate::io::ParsedSheet;
@@ -72,14 +72,15 @@ impl RawColumn {
 
 /// Bir sütunun ondalık ayırıcısını çözer (encode ve veri özetleri ortak kullanır).
 ///
-/// Sayısal sütunda belirsizlik ve çelişki hatadır. Kategorik ve tabaka sütununda
-/// hata verilmez: belirsiz metin olduğu gibi düzey metni kalır.
+/// Sayısal sütunda (`rol == Numeric`) belirsizlik ve çelişki hatadır. Kategorik ve tabaka
+/// sütununda hata verilmez: belirsiz metin olduğu gibi düzey metni kalır.
 pub(crate) fn sutun_ayiricisi(
     sheet: &ParsedSheet,
     spec: &crate::config::ColumnSpec,
+    rol: Role,
     ci: usize,
 ) -> Result<Option<Ayirici>, CoreError> {
-    let sayisal = spec.role == Role::Numeric;
+    let sayisal = rol == Role::Numeric;
     match spec.ondalik_ayirici {
         OndalikAyirici::Nokta => return Ok(Some(Ayirici::Nokta)),
         OndalikAyirici::Virgul => return Ok(Some(Ayirici::Virgul)),
@@ -123,8 +124,8 @@ fn sinir_denetle(n: usize, k: usize) -> Result<(), CoreError> {
     Ok(())
 }
 
-/// Sütun yapılandırmasının sayfayla eşleşmesi ve tek kimlik denetimi
-/// (`encode` ve `kalan_kisi` ortak kullanır).
+/// Sütun yapılandırmasının sayfayla eşleşmesi (`encode` ve `kalan_kisi` ortak kullanır).
+/// Kimlik tek bir `kimlik_sutunu` alanıdır; iki kimlik yapı gereği kurulamaz.
 pub(crate) fn sutunlari_denetle(
     sheet: &ParsedSheet,
     columns: &[ColumnSpec],
@@ -151,16 +152,104 @@ pub(crate) fn sutunlari_denetle(
             });
         }
     }
-    // 2. Kimlik.
-    let ids: Vec<String> = columns
-        .iter()
-        .filter(|c| c.role == Role::Id)
-        .map(|c| c.header.clone())
-        .collect();
-    if ids.len() > 1 {
-        return Err(CoreError::BirdenFazlaKimlik { sutunlar: ids });
-    }
     Ok(())
+}
+
+/// Tek sütunun bütün satırlardaki ham (yorumlanmış) değerleri. `rol == Numeric` ise sayı olmayan
+/// (metin, DOĞRU/YANLIŞ) hücreler eksik sayılır ve `SayiOlmayanDeger` uyarısı döner; değilse
+/// değerler düzey anahtarıdır. Dengelenen ve kapalı sütunlar ortak kullanır.
+pub(crate) fn ham_sutun(
+    sheet: &ParsedSheet,
+    spec: &ColumnSpec,
+    ci: usize,
+    rol: Role,
+    ayirici: Option<Ayirici>,
+) -> (RawColumn, Option<Uyari>) {
+    let values = sheet.rows.iter().map(|r| {
+        r.cells
+            .get(ci)
+            .map_or(Value::Missing, |c| interpret_with(c, ayirici))
+    });
+    if rol != Role::Numeric {
+        return (
+            RawColumn::Categorical(values.map(|v| level_key(&v)).collect()),
+            None,
+        );
+    }
+    let mut bad: Vec<u32> = Vec::new();
+    let mut col = Vec::with_capacity(sheet.rows.len());
+    for (r, v) in values.enumerate() {
+        col.push(match v {
+            Value::Number { value, .. } => Some(value),
+            Value::Date(s) => Some(s),
+            Value::Missing => None,
+            Value::Text(_) | Value::Bool(_) => {
+                bad.push(sheet.rows[r].excel_row);
+                None
+            }
+        });
+    }
+    let uyari = (!bad.is_empty()).then(|| Uyari::SayiOlmayanDeger {
+        sutun: spec.header.clone(),
+        satirlar: bad,
+    });
+    (RawColumn::Numeric(col), uyari)
+}
+
+/// Kapalı bir sütunun (kimlik değil, dengelenmiyor, türü sayı ya da seçenek: APA tablosuna
+/// dengelenmeden giren sütun) okunuşu.
+pub(crate) enum KapaliOkuma {
+    /// Okunur: kodlama rolü gibi kullanılacak rol (`Numeric` ya da `Categorical`) ve ayırıcı.
+    Oku { rol: Role, ayirici: Option<Ayirici> },
+    /// Sayı sütununun ondalık ayırıcısı belirsiz ya da çelişkili ve seçilmemiş: APA tablosuna
+    /// girmez (`KapaliSutunAtlandi`); atamayı durdurmaz.
+    Atla,
+}
+
+/// Sütun kapalıysa okunuşu, değilse (kimlik, dengelenen, kullanılamaz ya da "APA tablosunda
+/// göster" kapalı, spec §13) `None`.
+/// Ayırıcı, dengelenen sütundaki kuralla çözülür; sayıdaki belirsizlik/çelişki burada hata değil
+/// `Atla`dır.
+pub(crate) fn kapali_okuma(
+    sheet: &ParsedSheet,
+    config: &AllocationConfig,
+    spec: &ColumnSpec,
+    ci: usize,
+) -> Result<Option<KapaliOkuma>, CoreError> {
+    if config.kodlama_rolu(spec) != Role::Unused || !spec.apa_goster {
+        return Ok(None);
+    }
+    let rol = match spec.tur {
+        Tur::Sayi => Role::Numeric,
+        Tur::Secenek => Role::Categorical,
+        Tur::Kullanilamaz => return Ok(None),
+    };
+    match sutun_ayiricisi(sheet, spec, rol, ci) {
+        Ok(ayirici) => Ok(Some(KapaliOkuma::Oku { rol, ayirici })),
+        Err(CoreError::OndalikAyiriciBelirsiz { .. } | CoreError::OndalikAyiriciCeliski { .. }) => {
+            Ok(Some(KapaliOkuma::Atla))
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// Sütun "kullanılan" mı: kimlik, dengelenen ya da APA tablosuna giren kapalı sütun. Veri
+/// özetleri ve okuma uyarılarının özetlenmesi bu kuralı kullanır. Dönüş: kullanılıyorsa
+/// değerlerin okunduğu ondalık ayırıcı.
+pub(crate) fn kullanilan_sutun(
+    sheet: &ParsedSheet,
+    config: &AllocationConfig,
+    spec: &ColumnSpec,
+    ci: usize,
+) -> Result<Option<Option<Ayirici>>, CoreError> {
+    let rol = config.kodlama_rolu(spec);
+    if rol != Role::Unused {
+        return sutun_ayiricisi(sheet, spec, rol, ci).map(Some);
+    }
+    Ok(match kapali_okuma(sheet, config, spec, ci)? {
+        Some(KapaliOkuma::Oku { ayirici, .. }) => Some(ayirici),
+        Some(KapaliOkuma::Atla) | None => None,
+    })
 }
 
 /// Ham sütunlar: denge sütunlarının yorumlanmış değerleri ve ilgili uyarılar.
@@ -171,67 +260,35 @@ pub(crate) struct HamSutunlar {
     pub(crate) uyarilar: Vec<Uyari>,
 }
 
-/// Rolü sayısal, kategorik ya da tabaka olan sütunların ham değerlerini çıkarır
-/// (ondalık ayırıcı denetimi dahil; `encode` ve `kalan_kisi` ortak kullanır).
+/// Kodlama rolü sayısal, kategorik ya da tabaka olan (dengelenen) sütunların ham değerlerini
+/// çıkarır (ondalık ayırıcı denetimi dahil; `encode` ve `kalan_kisi` ortak kullanır).
+/// `kimlik`: yapılandırmanın kimlik sütunu.
 pub(crate) fn ham_sutunlar(
     sheet: &ParsedSheet,
     columns: &[ColumnSpec],
+    kimlik: Option<u32>,
 ) -> Result<HamSutunlar, CoreError> {
     let mut warnings: Vec<Uyari> = Vec::new();
-    let n_rows = sheet.rows.len();
-    let balance: Vec<usize> = columns
+    let roller: Vec<Role> = columns.iter().map(|c| c.rol(kimlik)).collect();
+    let balance: Vec<usize> = roller
         .iter()
         .enumerate()
-        .filter(|(_, c)| matches!(c.role, Role::Numeric | Role::Categorical | Role::Stratum))
+        .filter(|(_, r)| matches!(r, Role::Numeric | Role::Categorical | Role::Stratum))
         .map(|(i, _)| i)
         .collect();
 
     // 4. Ondalık ayırıcı (sütun sırasıyla, ilk hatalı sütun).
     let mut ayiricilar: Vec<Option<Ayirici>> = Vec::with_capacity(balance.len());
     for &ci in &balance {
-        ayiricilar.push(sutun_ayiricisi(sheet, &columns[ci], ci)?);
+        ayiricilar.push(sutun_ayiricisi(sheet, &columns[ci], roller[ci], ci)?);
     }
 
     // Ham sütunlar.
     let mut raws: Vec<RawColumn> = Vec::with_capacity(balance.len());
     for (b, &ci) in balance.iter().enumerate() {
-        let spec = &columns[ci];
-        let ayirici = ayiricilar[b];
-        let values: Vec<Value> = sheet
-            .rows
-            .iter()
-            .map(|r| {
-                r.cells
-                    .get(ci)
-                    .map_or(Value::Missing, |c| interpret_with(c, ayirici))
-            })
-            .collect();
-        if spec.role == Role::Numeric {
-            let mut bad: Vec<u32> = Vec::new();
-            let mut col = Vec::with_capacity(n_rows);
-            for (r, v) in values.iter().enumerate() {
-                col.push(match v {
-                    Value::Number { value, .. } => Some(*value),
-                    Value::Date(s) => Some(*s),
-                    Value::Missing => None,
-                    Value::Text(_) | Value::Bool(_) => {
-                        bad.push(sheet.rows[r].excel_row);
-                        None
-                    }
-                });
-            }
-            if !bad.is_empty() {
-                warnings.push(Uyari::SayiOlmayanDeger {
-                    sutun: spec.header.clone(),
-                    satirlar: bad,
-                });
-            }
-            raws.push(RawColumn::Numeric(col));
-        } else {
-            raws.push(RawColumn::Categorical(
-                values.iter().map(level_key).collect(),
-            ));
-        }
+        let (ham, uyari) = ham_sutun(sheet, &columns[ci], ci, roller[ci], ayiricilar[b]);
+        warnings.extend(uyari);
+        raws.push(ham);
     }
 
     Ok(HamSutunlar {
@@ -276,7 +333,7 @@ pub fn encode(
         raws,
         denge: balance,
         uyarilar: mut warnings,
-    } = ham_sutunlar(sheet, &config.columns)?;
+    } = ham_sutunlar(sheet, &config.columns, config.kimlik_sutunu)?;
 
     // Eksik sayıları (çıkarmadan önce) ve dışarıda bırakma.
     let missing_counts: Vec<u32> = raws
@@ -323,7 +380,7 @@ pub fn encode(
         let mut var = VariableEncoding {
             source,
             header: spec.header.clone(),
-            role: spec.role,
+            role: config.kodlama_rolu(spec),
             levels: Vec::new(),
             imputed_mean: None,
             missing: missing_counts[b],
@@ -415,7 +472,7 @@ pub fn encode(
                             .collect(),
                     );
                 }
-                if spec.role == Role::Stratum {
+                if var.role == Role::Stratum {
                     strata_columns.push(source);
                     for (i, a) in table.assignment.iter().enumerate() {
                         // Eksik düzey varsa atanmıştır; ExcludeRows'ta eksik kalmaz.

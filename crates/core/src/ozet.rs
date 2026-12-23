@@ -1,6 +1,10 @@
 //! Girdi ve veri özetleri (SHA-256). Kurallı metin biçimi bağlayıcıdır; Faz 4 aynı kuralı uygular.
 //!
-//! Sütun özeti: kullanılan (rolü `Unused` olmayan) her sütun için her kişi satırı bir satır üretir
+//! Kullanılan sütun: kimlik + APA tablosuna giren her sütun (dengelenen ya da kapalı; kapalı sayı
+//! sütununun ondalık ayırıcısı belirsiz/çelişkili ve seçilmemişse sütun APA'ya girmez, özete de
+//! girmez). Ayırıcı, APA sayılarının okunduğu ayırıcıdır (kapalı sayıda dengelenen sayıyla aynı kural).
+//!
+//! Sütun özeti: kullanılan her sütun için her kişi satırı bir satır üretir
 //! (`M`, `N:<bits>:<0|1>`, `T:<utf8 bayt uzunluğu>:<metin>`, `B:<0|1>`, `D:<bits>`); satırlar `\n` ile birleşir ve
 //! SHA-256'sı alınır. Metin satırı uzunluk önekli olduğundan (satır sonu içeren metin dahil)
 //! kodlama birebirdir (injective). Toplam: sütun özetlerinin hex metinlerinin `\n` birleşiminin SHA-256'sı.
@@ -8,8 +12,8 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::config::{AllocationConfig, Role};
-use crate::encode::matrix::sutun_ayiricisi;
+use crate::config::AllocationConfig;
+use crate::encode::matrix::kullanilan_sutun;
 use crate::error::CoreError;
 use crate::io::ParsedSheet;
 use crate::schema::{Value, interpret_with};
@@ -57,15 +61,19 @@ fn satir(v: &Value) -> String {
 }
 
 /// Kullanılan sütunların kurallı özetlerini ve toplamı hesaplar.
-/// Ayırıcı, kodlamanın kullandığı çözümle aynıdır (sayısalda belirsizlik hatadır).
+/// Ayırıcı, kodlamanın kullandığı çözümle aynıdır (dengelenen sayıda belirsizlik hatadır; kapalı
+/// sayıda sütun atlanır).
 pub fn veri_ozetleri(
     sayfa: &ParsedSheet,
     config: &AllocationConfig,
 ) -> Result<VeriOzetleri, CoreError> {
     let mut sutunlar = Vec::new();
-    for spec in config.columns.iter().filter(|c| c.role != Role::Unused) {
+    // Kimlik, dengelenen ve APA tablosuna giren kapalı sütunlar.
+    for spec in config.columns.iter() {
         let ci = spec.index as usize;
-        let ayirici = sutun_ayiricisi(sayfa, spec, ci)?;
+        let Some(ayirici) = kullanilan_sutun(sayfa, config, spec, ci)? else {
+            continue;
+        };
         let metin = sayfa
             .rows
             .iter()

@@ -14,7 +14,7 @@ import {
 import type { InspectResult } from './generated/wasm-pkg/equiset_wasm';
 import type { Istek, Yanit } from './protocol';
 import { atamaDongusu, mesajKanaliErtele } from './atama-dongusu';
-import { hataMetni, isciHataYaniti } from './wasm-istemci-cekirdek';
+import { atamaBittiYaniti, hataMetni, isciHataYaniti } from './wasm-istemci-cekirdek';
 
 const kapsam = self as unknown as DedicatedWorkerGlobalScope;
 
@@ -54,19 +54,7 @@ async function atamaYurut(id: number, dosya: ArrayBuffer, yapilandirma: string):
     if (sonuc === 'iptal') {
       gonder({ tur: 'iptalEdildi', id });
     } else {
-      gonder(
-        {
-          tur: 'atamaBitti',
-          id,
-          xlsx: sonuc.xlsx,
-          rapor: sonuc.rapor,
-          uyarilar: sonuc.uyarilar,
-          kriter: sonuc.kriter,
-          apa: sonuc.apa,
-          grafik: sonuc.grafik,
-        },
-        [sonuc.xlsx.buffer as ArrayBuffer],
-      );
+      gonder(...atamaBittiYaniti(id, sonuc));
     }
   } catch (h) {
     hataGonder(id, h);
@@ -137,7 +125,7 @@ kapsam.addEventListener('message', (olay: MessageEvent<Istek>) => {
       yanitla(m.id, () => sablonYaz(m.sablon));
       return;
     case 'sablonYapilandirmadan':
-      yanitla(m.id, () => sablonYapilandirmadan(m.yapilandirma));
+      yanitla(m.id, () => sablonYapilandirmadan(m.yapilandirma, m.alfa));
       return;
     case 'atamaBaslat':
       void atamaYurut(m.id, m.dosya, m.yapilandirma);

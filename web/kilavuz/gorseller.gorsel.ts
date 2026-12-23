@@ -1,5 +1,5 @@
-// Kılavuz görsellerinin ve metinler.json'un üreticisi (tasarım §7.2, §7.4, §10). Yayımlanan v0.3.0
-// dosyasıyla, örnek dosya ve ondan bellekte türetilen beş varyantla akışı yürütür; ilgili bölgelerin
+// Kılavuz görsellerinin ve metinler.json'un üreticisi (tasarım §7.2, §7.4, §10). Kılavuzun anlattığı
+// sürümün dosyasıyla (KILAVUZ_SURUMU), örnek dosya ve ondan bellekte türetilen yedi varyantla akışı yürütür; ilgili bölgelerin
 // görüntüsünü numaralı işaretlerle alır, ziyaret edilen her ekran durumunun görünür metnini yazar.
 // Çalıştırma: `pnpm kilavuz:gorseller` (yalnız Chromium; bkz. playwright.kilavuz.config.ts).
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect } from '../e2e/yardimci.ts';
 import type { Metinler } from './denetim.ts';
+import { TUR_BASLIGI, gorselIsaretleri, satirSecici } from './gorsel-isaretleri.ts';
 import { DEPO_KOKU, KILAVUZ_SURUMU, kilavuzHtml } from './html.ts';
 import {
   caplariDenetle,
@@ -16,7 +17,6 @@ import {
   isaretleriKaldir,
   metinKutulari,
   ortulenMetinler,
-  type Isaret,
 } from './isaret.ts';
 import { kenarDenetle, pngCoz, renkOku } from './kenar.ts';
 import { sekilBaskiGenisligi } from './typst-derle.ts';
@@ -24,9 +24,11 @@ import { sekilGenisi } from './typst.ts';
 import {
   ORNEK_YOLU,
   digerVaryanti,
+  ekVaryanti,
   kimlikVaryanti,
   ondalikVaryanti,
   sabitVaryanti,
+  turBastaVaryanti,
   turVaryanti,
   type VaryantDosyasi,
 } from './varyantlar.ts';
@@ -49,17 +51,21 @@ const PENCERELER: Record<string, number> = {
   'dosya-ekrani': 900,
   'dosya-ornek-karti': 900,
   'dosya-yuklendi': 900,
-  'bilgiler-liste': 900,
+  // v0.3.1'in yardım satırları yeniden kırılır: kırılma ve komşu izinli (KIRILMA_IZINLERI, KOMSU_IZINLERI).
+  'bilgiler-liste': 1040,
   'bilgiler-esit-dagit': TAM_PENCERE,
   'gruplar-ekrani': 900,
   'gruplar-gelismis': TAM_PENCERE,
   'sonuc-karti': 900,
+  'sonuc-grafik-ozeti': 900,
   // 900'de iki yön yazısı yeniden kırılır.
   'sonuc-grafik': 940,
   'sonuc-apa': TAM_PENCERE,
   'sonuc-teknik-ozet': 900,
-  // Daha darında Onayla alt satıra iner.
-  'sablon-bandi': 1020,
+  // Görev 31 A kararları, madde 8 (f): bant ve yeni bilginin satırı iki görsel, yaklaşık 1040 px'ten (daha darında
+  // Onayla alt satıra iner). Satırın yardım metni yeniden kırılır: kırılma ve komşu izinli.
+  'sablon-bandi': 1040,
+  'sablon-satiri': 1040,
   'varyant-kimlik': 900,
   'varyant-tur-once': TAM_PENCERE,
   'varyant-tur-sonra': TAM_PENCERE,
@@ -68,12 +74,23 @@ const PENCERELER: Record<string, number> = {
   'varyant-sabit': TAM_PENCERE,
 };
 /** Proje sahibinin onayladığı izin: "paragraf içi satır kırılması serbest" (öğeler, sıra, satır ve sütunlar yine aynı). */
-const KIRILMA_IZINLERI = ['sonuc-karti'];
+const KIRILMA_IZINLERI = [
+  'sonuc-karti',
+  // Görev 31 A kararları (proje sahibi, 20 Aralık 2026): 1280 px'te baskıda en küçük yazı 6 puntonun altına
+  // iniyordu.
+  'bilgiler-liste',
+  'sablon-satiri',
+];
+/**
+ * Kırılma izninin genişletilmiş hâli (proje sahibi, 21 Aralık 2026; yalnız bilgiler-liste ve sablon-bandi'nin
+ * satırı, madde 8'den beri ayrı görsel sablon-satiri): izinle yeniden
+ * kırılan yardım satırının komşusu (dikeyde ortalı "dengelenir" yazısı, anahtar, Onayla) yanından üstüne ya da
+ * altına geçebilir. Öteki görsellerde denetim aynen kalır.
+ */
+const KOMSU_IZINLERI = ['bilgiler-liste', 'sablon-satiri'];
 const GORSEL_SAYISI = Object.keys(PENCERELER).length;
 /** playwright.kilavuz.config.ts'teki aygıt ölçeği (deviceScaleFactor). */
 const OLCEK = 2;
-/** turVaryanti()'nin eklediği sütun (varyantlar.ts). */
-const TUR_BASLIGI = 'Ön test';
 const TUR_SECENEK = '9 seçenek';
 const HUKUMLER = /^(● Gruplar dengeli|▲ Bir bilgide küçük fark var|▲ \d+ bilgide küçük fark var|● Gruplar oluşturuldu)$/;
 /** Ekran ve kart görüntülerinde kenar payı (CSS px): soldaki işaretler bu payın içine düşer. */
@@ -103,6 +120,12 @@ type Kirp = {
   sagBosluguKirp?: boolean;
   /** Öğe sayfa zemini üzerinde (kart içinde değil) duran bir bileşimse: kart sınırına kıstırma ve kenar denetimi yok. */
   sayfa?: boolean;
+  /**
+   * Yatay kırpım (Görev 31 A kararları, madde 8): kırpımın sağ kenarı `oge`nin sağ kenarı (`icerik` ise
+   * içindeki metnin en sağ noktası) + `pay`. İki sütunlu listede yalnız sol sütunu almak, bantta yalnız yazının
+   * kapladığı genişliği almak için.
+   */
+  sagSinir?: { oge: Locator; pay: number; icerik?: boolean };
 };
 /** Öğe görüntüsü (nesne payı, sayfa bileşimi değil): kart sınırına kıstırılır, kenarı denetlenir. */
 const kartaKirpilirMi = (kirp: Kirp): boolean => typeof kirp.pay !== 'number' && !kirp.sayfa;
@@ -112,8 +135,6 @@ const boyutlar: { ad: string; bayt: number }[] = [];
 /** 1280 px ile karşılaştırılan (dar pencerede alınan) görseller. */
 const karsilastirilan: string[] = [];
 
-const tid = (ad: string) => `[data-testid="${ad}"]`;
-const satirSecici = (baslik: string) => `[data-testid="bilgi-satiri"][data-baslik="${baslik}"]`;
 const satir = (page: Page, baslik: string) => page.locator(satirSecici(baslik));
 
 /**
@@ -166,7 +187,7 @@ async function pencereyiDaralt(page: Page, ad: string, kirp: Kirp) {
   await page.setViewportSize({ width: pencere, height: PENCERE_YUKSEKLIGI });
   const dar = await olc(pencere);
   const izin = KIRILMA_IZINLERI.includes(ad);
-  const { paragrafFarki } = yerlesimKarsilastir(ad, genis, dar, izin);
+  const { paragrafFarki } = yerlesimKarsilastir(ad, genis, dar, izin, KOMSU_IZINLERI.includes(ad));
   karsilastirilan.push(ad);
   const not = izin ? ` (izinli: paragraf içi satır kırılması, ${paragrafFarki} paragraf)` : '';
   console.log(`${ad}: ${pencere} px, yerleşim aynı${not}; ${genis.ogeler.length} öğe`);
@@ -231,7 +252,11 @@ async function yerlesimOlc(page: Page, kirp: Kirp, ad: string): Promise<Olcum> {
         if (b.width > 0 && b.height > 0) ekle(tur, [deger], false, { x1: b.left, y1: b.top, x2: b.right, y2: b.bottom });
         if (svgResmi) return;
       }
-      if (el.tagName === 'P' && !el.querySelector(DENETIM)) {
+      // Paragraf: içinde denetim öğesi olmayan blok metin, `<p>` ya da yalnız metin içeren blok öğe (ör.
+      // `display:block` yardım `<span>`'ı; Görev 31 A kararları, madde 7).
+      const blokMetin =
+        el.tagName === 'P' || (el.children.length === 0 && getComputedStyle(el).display === 'block');
+      if (blokMetin && !el.querySelector(DENETIM)) {
         const dugumler: Node[] = [];
         const g = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         while (g.nextNode()) dugumler.push(g.currentNode);
@@ -260,6 +285,7 @@ async function yerlesimOlc(page: Page, kirp: Kirp, ad: string): Promise<Olcum> {
  * Bölge görüntüsü: `kirp`teki öğelerin birleşik kutusu paylı kırpılır. İşaretler yalnız bu sırada
  * sayfadadır; baskıdaki çapları bütün görsellerde ISARET_CAPI'dir ve hiçbiri metnin üzerine gelmez.
  * Pencere görsele göre daraltılır ve görüntüden sonra 1280'e döner.
+ * İşaretler görselin adıyla GORSEL_ISARETLERI'nden gelir (gorsel-isaretleri.ts; metindeki sırayı kılavuz testi denetler).
  * `yedekOlcek`: görüntü tam ölçekte (2) bütçeyi aşarsa yalnız o görüntü bu ölçekle yeniden alınır
  * (tasarım §10.3: önce bölge daraltılır, yetmezse ölçek 1,5).
  */
@@ -267,10 +293,10 @@ async function goruntu(
   page: Page,
   ad: string,
   bolge: Locator,
-  isaretler: Isaret[],
   kirp: Kirp,
   yedekOlcek?: number,
 ) {
+  const isaretler = gorselIsaretleri(ad);
   await expect(bolge).toBeVisible();
   await duraganYap(page);
   await pencereyiDaralt(page, ad, kirp);
@@ -410,6 +436,11 @@ async function kirpKutusu(page: Page, kirp: Kirp, ad: string): Promise<{ kutu: K
   let cy1 = Math.max(0, y1 - py);
   let cx2 = x2 + px;
   let cy2 = y2 + py;
+  if (kirp.sagSinir) {
+    const { oge, pay, icerik } = kirp.sagSinir;
+    const sag = icerik ? await icerikSagKenari(oge) : (await belgeKutusu(page, oge)).x2;
+    cx2 = Math.min(cx2, sag + pay);
+  }
   let kose = 0;
   if (kartaKirpilirMi(kirp)) {
     // Öğe görüntüsü: kırpım, öğeyi içeren kartın (yüzey rengi dolgulu kap) sınırına kıstırılır.
@@ -565,9 +596,9 @@ async function varyantBilgiler(context: BrowserContext, url: string, dosya: Vary
 }
 
 /** Bilgi satırı görüntüsü (yalnız satır, yatayda paylı). */
-async function satirGoruntusu(page: Page, ad: string, baslik: string, isaretler: Isaret[]) {
+async function satirGoruntusu(page: Page, ad: string, baslik: string) {
   const s = satir(page, baslik);
-  await goruntu(page, ad, s, isaretler, { ogeler: [s], pay: SATIR_PAYI });
+  await goruntu(page, ad, s, { ogeler: [s], pay: SATIR_PAYI });
 }
 
 test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) => {
@@ -583,12 +614,6 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     page,
     'dosya-ekrani',
     page.getByTestId('ekran'),
-    [
-      { secici: tid('birakma-alani'), numara: 1, yer: 'sol' },
-      { secici: tid('ornek-karti'), numara: 2, yer: 'sol' },
-      { secici: 'role=button[name="Önceki bir çalışmanın ayarlarını kullan"]', numara: 3, yer: 'sol' },
-      { secici: tid('devam-nedeni'), numara: 4, yer: 'sol' },
-    ],
     ekranKirp(page),
   );
   const ornekKarti = page.getByTestId('ornek-karti');
@@ -596,11 +621,6 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     page,
     'dosya-ornek-karti',
     ornekKarti,
-    [
-      { secici: `${tid('ornek-karti')} table`, numara: 1, yer: 'sol' },
-      { secici: `${tid('ornek-karti')} ul`, numara: 2, yer: 'sol' },
-      { secici: 'role=button[name="Örnek dosyayı indir"]', numara: 3, yer: 'sol' },
-    ],
     { ogeler: [ornekKarti], pay: DAR_PAY },
   );
 
@@ -614,12 +634,6 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     page,
     'dosya-yuklendi',
     kart,
-    [
-      { secici: tid('dosya-karti'), numara: 1, yer: 'sol' },
-      { secici: 'role=button[name="Başka dosya"]', numara: 2, yer: 'sol' },
-      { secici: 'role=button[name="Başlık satırı değiştir"]', numara: 3, yer: 'sag' },
-      { secici: tid('devam'), numara: 4, yer: 'sol' },
-    ],
     ekranKirp(page),
   );
 
@@ -633,24 +647,21 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     page,
     'bilgiler-liste',
     liste,
-    [
-      { secici: tid('kimlik-satiri'), numara: 1, yer: 'sol' },
-      { secici: `${satirSecici('Yaş')} [role="switch"]`, numara: 2, yer: 'sol' },
-      { secici: `${satirSecici('Yaş')} button:has-text("türü değiştir")`, numara: 3, yer: 'sag' },
-      { secici: `${satirSecici('Cinsiyet')} label`, numara: 4, yer: 'sol' },
-      { secici: tid('tumu-durumu'), numara: 5, yer: 'sol' },
-    ],
-    { ogeler: [page.getByRole('heading', { level: 1 }), liste.locator('..')], pay: PAY },
+    // Görev 31 A kararları, madde 8 (e): yalnız sol sütun (Kimlik satırı, Yaş, Öğrenim); dar şekil olarak
+    // basılır, yazı 6 puntonun üstünde kalır. Sağ pay sütun aralığının (32 px) yarısı: sağ sütundan şerit kalmaz.
+    {
+      ogeler: [page.getByTestId('kimlik-satiri'), satir(page, 'Yaş'), satir(page, 'Öğrenim')],
+      pay: PAY,
+      sagSinir: { oge: satir(page, 'Yaş'), pay: 16 },
+    },
   );
 
   const cinsiyet = satir(page, 'Cinsiyet');
-  const esit = cinsiyet.getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' });
+  const esit = cinsiyet.getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' });
   await esit.check();
   await expect(esit).toBeChecked();
   await metinKaydet(page, 'bilgiler-esit-dagit');
-  await satirGoruntusu(page, 'bilgiler-esit-dagit', 'Cinsiyet', [
-    { secici: `${satirSecici('Cinsiyet')} label`, numara: 1, yer: 'sol' },
-  ]);
+  await satirGoruntusu(page, 'bilgiler-esit-dagit', 'Cinsiyet');
 
   // --- Adım 3 · Gruplar -------------------------------------------------------------------------
   await page.getByTestId('devam').click();
@@ -662,13 +673,6 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     page,
     'gruplar-ekrani',
     page.getByTestId('ekran'),
-    [
-      { secici: 'role=textbox[name="Birinci grubun adı"]', numara: 1, yer: 'sol' },
-      { secici: 'role=spinbutton[name="Birinci grubun kişi sayısı"]', numara: 2, yer: 'sol' },
-      { secici: 'role=button[name="Eşit böl"]', numara: 3, yer: 'sol' },
-      { secici: 'summary:has-text("Gelişmiş")', numara: 4, yer: 'sol' },
-      { secici: tid('devam'), numara: 5, yer: 'sol' },
-    ],
     ekranKirp(page),
   );
 
@@ -686,11 +690,6 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     page,
     'gruplar-gelismis',
     gelismis,
-    [
-      { secici: tid('hassasiyet-basligi'), numara: 1, yer: 'sol' },
-      { secici: 'role=group[name="Bilgisi eksik kişiler"]', numara: 2, yer: 'sol' },
-      { secici: 'role=textbox[name="Başlangıç sayısı"]', numara: 3, yer: 'sol' },
-    ],
     { ogeler: [gelismis], pay: DAR_PAY, sagBosluguKirp: true },
   );
 
@@ -707,20 +706,25 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     page,
     'sonuc-karti',
     page.getByTestId('ekran'),
-    [
-      { secici: 'h1', numara: 1, yer: 'sol' },
-      { secici: tid('grup-sayilari'), numara: 2, yer: 'sol' },
-      { secici: 'role=button[name="Excel\'i indir"]', numara: 3, yer: 'sol' },
-      { secici: 'role=button[name="Bu ayarları sonraki çalışma için kaydet"]', numara: 4, yer: 'sol' },
-      { secici: `${tid('durum-satiri')} >> nth=0`, numara: 5, yer: 'sol' },
-      { secici: 'summary:has-text("Ayrıntılı denge raporu")', numara: 6, yer: 'sol' },
-    ],
     // Üstte ve altta az sayfa zemini: şekil, yazısı 6 puntonun altına inmeden 6.2'nin girişiyle aynı sayfaya
     // sığar (sığmazsa sonraki sayfaya kayar ve ④–⑥ açıklamaları şeklin önüne geçer).
     { ogeler: [page.getByRole('heading', { level: 1 }), ayarlaraDon, yeniDosya], pay: { x: PAY, y: 8 }, sayfa: true },
   );
 
   await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  // v0.3.1 (Görev 25): önce başlık cümlesi ve özet listesi; grafik kapalı "Ayrıntılı grafik" bölümünde.
+  const ayrintiliGrafik = page.getByTestId('ayrintili-grafik');
+  await expect(page.getByTestId('grafik-ozeti')).toBeVisible();
+  await expect(ayrintiliGrafik).not.toHaveAttribute('open');
+  const ozetKabi = page.getByTestId('grafik-basligi').locator('..');
+  await goruntu(
+    page,
+    'sonuc-grafik-ozeti',
+    ozetKabi,
+    { ogeler: [ozetKabi], pay: DAR_PAY },
+  );
+  await ayrintiliGrafik.locator('summary').click();
+  await expect(ayrintiliGrafik).toHaveAttribute('open');
   const grafik = page.getByTestId('love-grafigi');
   await expect(grafik).toBeVisible();
   const grafikKabi = grafik.locator('..');
@@ -728,14 +732,6 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     page,
     'sonuc-grafik',
     grafikKabi,
-    [
-      { secici: tid('grafik-basligi'), numara: 1, yer: 'sol' },
-      // Etiket tam genişlikte bir kutu (metin ortada); işaret gölgeli şeridin kendisine konur.
-      { secici: tid('love-serit'), numara: 2, yer: 'sol' },
-      { secici: `${tid('love-satiri')} >> nth=0`, numara: 3, yer: 'sol' },
-      { secici: `${tid('love-sutun-basligi')}:has-text("Fark")`, numara: 4, yer: 'sag' },
-      { secici: tid('love-yon-sol'), numara: 5, yer: 'sol' },
-    ],
     { ogeler: [grafikKabi], pay: DAR_PAY },
   );
 
@@ -747,11 +743,6 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     page,
     'sonuc-apa',
     apa,
-    [
-      { secici: '#apa-tablosu [role="group"]', numara: 1, yer: 'sol' },
-      { secici: '#apa-tablosu button:has-text("Tabloyu kopyala")', numara: 2, yer: 'sag' },
-      { secici: tid('apa-tablo'), numara: 3, yer: 'sol' },
-    ],
     { ogeler: [apa], pay: DAR_PAY },
     1.5,
   );
@@ -763,7 +754,6 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     page,
     'sonuc-teknik-ozet',
     teknik,
-    [{ secici: `${tid('teknik-ozet')} .font-mono`, numara: 1, yer: 'sag' }],
     { ogeler: [page.locator('h2', { hasText: 'Teknik özet' }), teknik], pay: DAR_PAY },
   );
 
@@ -774,6 +764,29 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
   await d.saveAs(sonucYolu);
   await expect(page.getByText('İndirildi.')).toBeVisible();
   await metinKaydet(page, 'sonuc-indirildi');
+
+  // --- Eksik bilgi dökümü (Görev 32; kılavuz 6.2): "Gruplara alma" ve 24 + 24 kişi; yalnız metin ----------
+  // Örnek dosyada 3 kişinin yaşı, 2 kişinin öğrenimi boş: 5 kişi eksik bilgi yüzünden, 50 kişiden 2'si
+  // grup sayıları listeden az olduğu için rastgele seçimle dışarıda kalır.
+  {
+    const s = await yeniSayfa(context);
+    await ac(s.p, html.url);
+    await dosyaYukle(s.p, ORNEK_YOLU);
+    await bilgilereGec(s.p);
+    await s.p.getByTestId('devam').click();
+    await expect(s.p).toHaveURL(/#adim-3$/);
+    await s.p.locator('summary', { hasText: 'Gelişmiş' }).click();
+    await s.p.getByRole('group', { name: 'Bilgisi eksik kişiler' }).getByRole('button', { name: 'Gruplara alma' }).click();
+    await s.p.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(TOHUM);
+    await s.p.getByRole('spinbutton', { name: 'Birinci grubun kişi sayısı' }).fill('24');
+    await s.p.getByRole('spinbutton', { name: 'İkinci grubun kişi sayısı' }).fill('24');
+    await expect(s.p.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+    await s.p.getByTestId('devam').click();
+    await expect(s.p).toHaveURL(/#adim-5$/, { timeout: 120_000 });
+    await expect(s.p.locator('main')).toContainText('Eksik bilgi yüzünden');
+    await metinKaydet(s.p, 'sonuc-eksik');
+    await s.kapat();
+  }
 
   // --- Şablon: önceki sonuç dosyası + örnek dosya -----------------------------------------------
   {
@@ -789,27 +802,23 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
 
   // --- Şablon + tür varyantı: yeni bilgi (Ön test) "Yeni" rozeti ve "Onayla" ile -------------------
   {
-    const s = await varyantBilgiler(context, html.url, turVaryanti(), sonucYolu);
+    const s = await varyantBilgiler(context, html.url, turBastaVaryanti(), sonucYolu);
     const bant = s.p.getByTestId('sablon-bandi');
     await expect(bant).toBeVisible();
     const onayla = satir(s.p, TUR_BASLIGI).getByRole('button', { name: `Onayla: ${TUR_BASLIGI}` });
     await expect(onayla).toBeVisible();
     await expect(satir(s.p, TUR_BASLIGI).getByTestId('rozet')).toHaveText('Yeni');
     await metinKaydet(s.p, 'sablon-onayla');
+    // Görev 31 A kararları, madde 8 (f): iki görsel. (i) Yalnız bant, yazısının kapladığı genişlikte (sağda
+    // bandın iç dolgusu kadar pay); (ii) yeni bilginin satırı (listenin ilki; turBastaVaryanti), rozet ve
+    // Onayla ile. İkisi de dar şekil olarak basılır.
     await goruntu(
       s.p,
       'sablon-bandi',
       bant,
-      [
-        { secici: tid('sablon-bandi'), numara: 1, yer: 'sol' },
-        { secici: `${satirSecici(TUR_BASLIGI)} ${tid('rozet')}`, numara: 2, yer: 'sag' },
-        { secici: `role=button[name="Onayla: ${TUR_BASLIGI}"]`, numara: 3, yer: 'sol' },
-      ],
-      {
-        ogeler: [s.p.getByRole('heading', { level: 1 }), bant, s.p.getByTestId('bilgi-listesi').locator('..')],
-        pay: PAY,
-      },
+      { ogeler: [bant], pay: DAR_PAY, sayfa: true, sagSinir: { oge: bant, pay: 16, icerik: true } },
     );
+    await satirGoruntusu(s.p, 'sablon-satiri', TUR_BASLIGI);
     await s.kapat();
   }
 
@@ -823,10 +832,6 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
       s.p,
       'varyant-kimlik',
       soru,
-      [
-        { secici: tid('kimlik-sorusu'), numara: 1, yer: 'sol' },
-        { secici: `${tid('kimlik-sorusu')} button:has-text("Öğrenci No")`, numara: 2, yer: 'sag' },
-      ],
       // Bant sayfa zemininde, soru kartta: sayfa bileşimi (ekran görüntüleri gibi), karta kıstırılmaz.
       { ogeler: [s.p.getByTestId('sablon-bandi'), soru], pay: DAR_PAY, sayfa: true },
     );
@@ -839,15 +844,16 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
   {
     const s = await varyantBilgiler(context, html.url, turVaryanti());
     const onTest = satir(s.p, TUR_BASLIGI);
-    const degistir = `${satirSecici(TUR_BASLIGI)} button:has-text("türü değiştir")`;
     await expect(onTest).toContainText(TUR_SECENEK);
     await metinKaydet(s.p, 'varyant-tur-once');
-    await satirGoruntusu(s.p, 'varyant-tur-once', TUR_BASLIGI, [{ secici: degistir, numara: 1, yer: 'sag' }]);
-    await onTest.getByRole('button', { name: `${TUR_BASLIGI} türünü değiştir` }).click();
+    await satirGoruntusu(s.p, 'varyant-tur-once', TUR_BASLIGI);
+    // Erişilebilir ad v0.3.0'da "Ön test türünü değiştir", v0.3.1'de "türü değiştir: Ön test" (Görev 18);
+    // görseller kılavuzun anlattığı sürümün dosyasıyla üretilir, ikisi de tanınır.
+    await onTest.getByRole('button', { name: new RegExp(`^(${TUR_BASLIGI} türünü değiştir|türü değiştir: ${TUR_BASLIGI})$`) }).click();
     await expect(onTest).toContainText('Sayı');
     await expect(onTest).not.toContainText(TUR_SECENEK);
     await metinKaydet(s.p, 'varyant-tur-sonra');
-    await satirGoruntusu(s.p, 'varyant-tur-sonra', TUR_BASLIGI, [{ secici: degistir, numara: 1, yer: 'sag' }]);
+    await satirGoruntusu(s.p, 'varyant-tur-sonra', TUR_BASLIGI);
     await s.kapat();
   }
 
@@ -856,9 +862,7 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     const s = await varyantBilgiler(context, html.url, ondalikVaryanti());
     await expect(s.p.getByTestId('ayirici-sorusu')).toBeVisible();
     await metinKaydet(s.p, 'varyant-ondalik');
-    await satirGoruntusu(s.p, 'varyant-ondalik', 'Gelir', [
-      { secici: tid('ayirici-sorusu'), numara: 1, yer: 'sol' },
-    ]);
+    await satirGoruntusu(s.p, 'varyant-ondalik', 'Gelir');
     await s.kapat();
   }
 
@@ -867,10 +871,7 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     const s = await varyantBilgiler(context, html.url, digerVaryanti());
     await expect(s.p.getByTestId('diger-onerisi')).toBeVisible();
     await metinKaydet(s.p, 'varyant-diger');
-    await satirGoruntusu(s.p, 'varyant-diger', 'İl', [
-      { secici: tid('diger-onerisi'), numara: 1, yer: 'sol' },
-      { secici: `${tid('diger-onerisi')} button`, numara: 2, yer: 'sag' },
-    ]);
+    await satirGoruntusu(s.p, 'varyant-diger', 'İl');
     await s.kapat();
   }
 
@@ -879,11 +880,17 @@ test('kılavuz görselleri ve metinler.json', async ({ page, context }, info) =>
     const s = await varyantBilgiler(context, html.url, sabitVaryanti());
     await expect(s.p.getByTestId('sabit-aciklama')).toBeVisible();
     await metinKaydet(s.p, 'varyant-sabit');
-    await satirGoruntusu(s.p, 'varyant-sabit', 'Şube', [
-      { secici: tid('sabit-aciklama'), numara: 1, yer: 'ust' },
-      { secici: `${satirSecici('Şube')} [role="switch"]`, numara: 2, yer: 'ust' },
-      { secici: `${satirSecici('Şube')} ${tid('sutun-uyarisi')}`, numara: 3, yer: 'sol' },
-    ]);
+    await satirGoruntusu(s.p, 'varyant-sabit', 'Şube');
+    await s.kapat();
+  }
+
+  // --- Kimlik benzeri sütun, tek değer + boş hücre (kılavuz 4.4) ve çok seçenekli sütun (SSS); yalnız metin --
+  {
+    const s = await varyantBilgiler(context, html.url, ekVaryanti());
+    await expect(satir(s.p, 'Telefon').getByTestId('apa-nedeni')).toBeVisible();
+    await expect(satir(s.p, 'Burs').getByTestId('tek-deger-bos-iletisi')).toBeVisible();
+    await expect(satir(s.p, 'Okul')).toContainText('“Okul” sütununda 23 farklı seçenek var.');
+    await metinKaydet(s.p, 'varyant-ek');
     await s.kapat();
   }
 

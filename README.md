@@ -1,6 +1,6 @@
 # Equiset
 
-Çevrimdışı, tek HTML dosyası olarak çalışan araç (Rust çekirdeği, WASM, React/Vite). Bu depo Faz 0 iskeletini ve Faz 1 çekirdeğini (okuma, atama, denge raporu, sonuç xlsx) içerir; arayüz Faz 2'de çekirdeğe bağlanacak.
+Çevrimdışı, tek HTML dosyası olarak çalışan araç (Rust çekirdeği, WASM, React/Vite). Katılımcı listesini iki gruba dengeli olarak atar. Sonucu Excel dosyası olarak verir: atama, denge raporu ve APA tabloları. Yayımlanan sürümler GitHub Release'lerindedir.
 
 ## Gereken araçlar
 
@@ -68,7 +68,7 @@ Karar 1 ölçütü ve sayısal işlevler R ile çapraz denetlenir; beklenen değ
 
 ## Belgeler
 
-- [docs/kullanim-kilavuzu.md](docs/kullanim-kilavuzu.md): ekran görüntülü kullanım kılavuzu (v0.3.0); PDF'i `pnpm kilavuz:pdf` Typst ile üretir (iki kez derler, iki PDF'in SHA-256'sı aynı olmalı)
+- [docs/kullanim-kilavuzu.md](docs/kullanim-kilavuzu.md): ekran görüntülü kullanım kılavuzu (v0.3.1); PDF'i `pnpm kilavuz:pdf` Typst ile üretir (iki kez derler, iki PDF'in SHA-256'sı aynı olmalı)
 - [docs/kilavuz.md](docs/kilavuz.md): yöntem kılavuzu (§6.1–6.3: sonuç dosyası, Denge raporu, Parametreler)
 - [docs/surum-yayimlama.md](docs/surum-yayimlama.md): sürüm yayımlama kontrol listesi
 - [docs/superpowers/specs/2026-12-10-faz1-cekirdek-design.md](docs/superpowers/specs/2026-12-10-faz1-cekirdek-design.md): Faz 1 çekirdek tasarımı
@@ -79,9 +79,17 @@ Karar 1 ölçütü ve sayısal işlevler R ile çapraz denetlenir; beklenen değ
 
 ## CI
 
-`.github/workflows/ci.yml` her push ve pull request'te `ubuntu-24.04` üzerinde tek işte araçları `tools.env`, `.nvmrc`, `rust-toolchain.toml` ve `packageManager` sürümleriyle kurar, ardından `pnpm ci:yerel` çalıştırır; yerel ve CI adımları böylece ayrışmaz. e2e üç tarayıcıda tek koşucuda sırayla çalışır.
+`.github/workflows/ci.yml` her push ve pull request'te `ubuntu-24.04` üzerinde koşar. Araçlar `tools.env`, `.nvmrc`, `rust-toolchain.toml` ve `packageManager` sürümleriyle kurulur. İşler:
 
-Yapıtlar 14 gün saklanır: `equiset-yapit` (`equiset-v*.html` ve `.html.sha256`) ve başarısızlıkta `test-results` (Playwright izleri).
+- `ci`: derleme ve testler;
+- `e2e`: tarayıcı başına bir iş (Chromium, Firefox, WebKit);
+- `e2e-sayisi`: üç tarayıcının test sayısını denetler ve yapıtı yükler;
+- `istatistik`: yavaş istatistik testleri (`--ignored`, release derlemesi);
+- `wasm-esitlik`.
+
+Yalnızca `docs/superpowers/**` değiştiren commit'lerde CI koşmaz. Yerelde aynı adımlar `pnpm ci:yerel` ile çalışır; yavaş testler `EQUISET_YAVAS=1` ile eklenir.
+
+Yapıtlar 14 gün saklanır: `equiset-yapit` (`equiset-v*.html`, `.html.sha256` ve `equiset-v*-ucuncu-taraf-lisanslari.txt`) ve başarısızlıkta `test-results` (Playwright izleri).
 
 ## Lisans
 
@@ -90,3 +98,4 @@ Yapıtlar 14 gün saklanır: `equiset-yapit` (`equiset-v*.html` ve `.html.sha256
 - Kod: MIT ([LICENSE](LICENSE))
 - Belgeler ve kullanım kılavuzu (`docs/`): CC BY 4.0 ([docs/LICENSE](docs/LICENSE))
 - İstisna: `docs/kullanim-kilavuzu/yazitipleri/` altındaki Inter yazı tipi dosyaları SIL Open Font License 1.1 altında kalır ([OFL.txt](docs/kullanim-kilavuzu/yazitipleri/OFL.txt))
+- HTML'e giren üçüncü taraf yazılımların bildirimleri derlemede üretilir (`web/lisanslar/`): uygulamadaki "Lisanslar" penceresinde ve `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt` dosyasında aynı metin vardır

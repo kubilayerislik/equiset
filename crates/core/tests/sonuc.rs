@@ -1,5 +1,7 @@
 //! Sonuç çalışma kitabı: beş sayfa, Parametreler anahtarları, kayıpsız değerler (sentetik veri).
 
+mod ortak;
+
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::MissingMethod::{self, MeanIndicator};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
@@ -8,9 +10,10 @@ use equiset_core::io::sonuc::{
     SAYFA_PARAMETRELER, sayi_metni, sonuc_yaz,
 };
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, AllocationResult, Allocator, Cell, ColumnSpec,
-    OndalikAyirici, Role, Uyari, parametreler_oku, parse_sheet, tohum_coz, tohum_metni,
+    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, Cell, Role, Uyari,
+    parametreler_oku, parse_sheet, tohum_coz, tohum_metni,
 };
+use ortak::{kimlik, sutunlar};
 use rust_xlsxwriter::Workbook;
 use std::io::Cursor;
 use std::path::PathBuf;
@@ -33,23 +36,13 @@ fn yapilandirma(
         input_name: "test.xlsx".into(),
         sheet: sayfa.into(),
         header_row: 1,
-        columns: p
-            .headers
-            .iter()
-            .zip(roller)
-            .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: *r,
-                merges: vec![],
-                ondalik_ayirici: OndalikAyirici::Otomatik,
-            })
-            .collect(),
+        kimlik_sutunu: kimlik(roller),
+        columns: sutunlar(&p.headers, roller),
         n_t,
         n_c,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P01,
+        alfa: Alfa::A05,
         missing: MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 1_700_000_000_000,
@@ -141,7 +134,7 @@ fn bes_sayfa_sirasiyla() {
             SAYFA_APA_EN
         ]
     );
-    assert_eq!(BICIM_SURUMU, 1);
+    assert_eq!(BICIM_SURUMU, 2);
 }
 
 #[test]
@@ -358,7 +351,7 @@ fn yapilandirma_json_birlesince_gecerli() {
         .map(|s| metin(&s[2]))
         .collect();
     let j: serde_json::Value = serde_json::from_str(&parcalar.concat()).unwrap();
-    assert_eq!(j["bicim_surumu"], 1);
+    assert_eq!(j["bicim_surumu"], 2);
     let c: AllocationConfig = serde_json::from_value(j["config"].clone()).unwrap();
     assert_eq!(c, r.config);
     let m = j["atama"]["m"].as_f64().unwrap();

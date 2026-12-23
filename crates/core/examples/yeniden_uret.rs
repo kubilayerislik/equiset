@@ -165,9 +165,9 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use equiset_core::Role::{Categorical, Id, Numeric, Unused};
+    use equiset_core::Tur::{Kullanilamaz, Sayi, Secenek};
     use equiset_core::{
-        AcceptanceProb, AllocationConfig, ColumnSpec, MissingMethod, Role, parse_sheet,
+        AcceptanceProb, Alfa, AllocationConfig, ColumnSpec, MissingMethod, parse_sheet,
     };
 
     const KUCUK: &[u8] = include_bytes!("../../../testdata/ornek-kucuk.xlsx");
@@ -176,30 +176,42 @@ mod tests {
     /// ornek-kucuk.xlsx için sabit tohumlu yapılandırma (sentetik veri).
     fn yapilandirma() -> AllocationConfig {
         let p = parse_sheet(KUCUK, "Katılımcılar", 1).unwrap();
-        // Kimlik, Yaş, Cinsiyet, Öğrenim düzeyi, İl, Şube.
-        let roller: [Role; 6] = [Id, Numeric, Categorical, Categorical, Unused, Unused];
-        assert_eq!(p.headers.len(), roller.len());
+        // Kimlik (kimlik_sutunu), Yaş, Cinsiyet, Öğrenim düzeyi; İl ve Şube kapalı.
+        let alanlar = [
+            (Kullanilamaz, false),
+            (Sayi, true),
+            (Secenek, true),
+            (Secenek, true),
+            (Kullanilamaz, false),
+            (Kullanilamaz, false),
+        ];
+        assert_eq!(p.headers.len(), alanlar.len());
         AllocationConfig {
             input_name: "ornek-kucuk.xlsx".into(),
             sheet: "Katılımcılar".into(),
             header_row: 1,
+            kimlik_sutunu: Some(0),
             columns: p
                 .headers
                 .iter()
-                .zip(roller)
+                .zip(alanlar)
                 .enumerate()
-                .map(|(i, (h, r))| ColumnSpec {
+                .map(|(i, (h, (tur, dengelensin)))| ColumnSpec {
                     index: i as u32,
                     header: h.clone(),
-                    role: r,
+                    tur,
+                    dengelensin,
+                    esit_dagit: false,
                     merges: vec![],
                     ondalik_ayirici: Default::default(),
+                    apa_goster: true,
                 })
                 .collect(),
             n_t: 12,
             n_c: 13,
             group_labels: ("Deney".into(), "Kontrol".into()),
             p_a: AcceptanceProb::P05,
+            alfa: Alfa::A05,
             missing: MissingMethod::MeanIndicator,
             seed: 42,
             created_at_unix_ms: 1_700_000_000_000,

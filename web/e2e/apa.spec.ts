@@ -3,13 +3,13 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
-import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc } from './yardimci';
+import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc, sabitTohum } from './yardimci';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const TABAKALI = path.resolve(buDizin, '..', '..', 'testdata', 'tabakali-600.xlsx');
 const HUKUMLER = /^(● Gruplar dengeli|▲ Bir bilgide küçük fark var|▲ \d+ bilgide küçük fark var|● Gruplar oluşturuldu)$/;
 
-/** Dosyayı okur, İl'i tabaka yapar, grupları oluşturur ve Ayrıntılı denge raporunu açar. */
+/** Dosyayı okur, İl'i tabaka yapar, sabit başlangıç sayısıyla grupları oluşturur ve Ayrıntılı denge raporunu açar. */
 async function sonucaGec(page: Page) {
   await page.goto(htmlYolu);
   await page.getByTestId('dosya-girdi').setInputFiles(TABAKALI);
@@ -18,10 +18,11 @@ async function sonucaGec(page: Page) {
   await expect(page).toHaveURL(/#adim-2$/);
   await page
     .locator('[data-testid="bilgi-satiri"][data-baslik="İl"]')
-    .getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' })
+    .getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' })
     .check();
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-3$/);
+  await sabitTohum(page);
   await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 60_000 });
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
@@ -58,11 +59,12 @@ test('APA tablosu: varsayılan Türkçe virgül; English ve Türkçe nokta biçi
   // Tabaka değişkeni üst simgeli; dipnot altta.
   await expect(tablo.locator('tbody sup')).toHaveText(['a']);
   await expect(tablo).toContainText('Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir).');
-  const pVirgul = await sutun(page, 4);
+  // Sütunlar: Değişken, deney, kontrol, Test, Karar, p, SMD.
+  const pVirgul = await sutun(page, 5);
   expect(pVirgul.length).toBeGreaterThan(0);
   // p ve SMD üç ondalık (proje sahibinin kararı, 14 Aralık 2026).
   for (const p of pVirgul) expect(p).toMatch(/^(< ,001|1,000|,\d{3}|—)$/);
-  const smdVirgul = await sutun(page, 5);
+  const smdVirgul = await sutun(page, 6);
   for (const s of smdVirgul) expect(s).toMatch(/^(−?\d+,\d{3}|—)$/);
   // Ayrıntılı tablo çekirdeğin metinlerini yazar: p ve SMD APA tablosundakilerle aynı.
   const ayrinti = page.getByTestId('rapor-tablosu');
@@ -76,14 +78,14 @@ test('APA tablosu: varsayılan Türkçe virgül; English ve Türkçe nokta biçi
   await expect(dil(page, 'English')).toHaveAttribute('aria-pressed', 'true');
   await expect(tablo.locator('thead')).toContainText('Variable');
   await expect(tablo).toContainText('Table 1');
-  const pEn = await sutun(page, 4);
+  const pEn = await sutun(page, 5);
   for (const p of pEn) expect(p).toMatch(/^(< \.001|1\.000|\.\d{3}|—)$/);
-  for (const s of await sutun(page, 5)) expect(s).toMatch(/^(−?\d+\.\d{3}|—)$/);
+  for (const s of await sutun(page, 6)) expect(s).toMatch(/^(−?\d+\.\d{3}|—)$/);
 
   await dil(page, 'Türkçe, nokta').click();
   await expect(tablo.locator('thead')).toContainText('Değişken');
-  for (const p of await sutun(page, 4)) expect(p).toMatch(/^(< \.001|1\.000|\.\d{3}|—)$/);
-  for (const s of await sutun(page, 5)) expect(s).toMatch(/^(−?\d+\.\d{3}|—)$/);
+  for (const p of await sutun(page, 5)) expect(p).toMatch(/^(< \.001|1\.000|\.\d{3}|—)$/);
+  for (const s of await sutun(page, 6)) expect(s).toMatch(/^(−?\d+\.\d{3}|—)$/);
 
   // Seçim oturum içinde kalır: rapor kapatılıp açılınca da "Türkçe, nokta".
   await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
@@ -93,6 +95,62 @@ test('APA tablosu: varsayılan Türkçe virgül; English ve Türkçe nokta biçi
   // Ekranda tek vurgu düğmesi; kopyalama düğmesi ikincil.
   await expect(page.getByRole('button', { name: 'Tabloyu kopyala' })).toHaveClass(/bg-surface-2/);
   await expect(page.locator('main .bg-accent')).toHaveCount(1);
+});
+
+const alfa = (page: Page, ad: string) =>
+  page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: ad, exact: true });
+
+/** Karar sütununun başlığı (Değişken, deney, kontrol, Test, Karar, …). */
+const kararBasligi = (page: Page) => page.locator('#apa-tablosu thead tr').nth(1).locator('th').nth(4);
+
+test('α seçimi: Karar başlığı ve kopyalanan tablo değişir; ayrıntılı tablo, grafik ve grup sayıları değişmez', async ({
+  page,
+  context,
+}, testInfo) => {
+  const chromium = testInfo.project.name === 'chromium';
+  if (chromium) await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await sonucaGec(page);
+  await expect(alfa(page, '0,05')).toHaveAttribute('aria-pressed', 'true');
+  await expect(kararBasligi(page)).toHaveText('Karar (α = ,05)');
+  // Grafik kapalı bölümde: metni karşılaştırılabilsin diye açılır.
+  await page.locator('summary', { hasText: 'Ayrıntılı grafik' }).click();
+  await expect(page.getByTestId('love-grafigi')).toBeVisible();
+
+  const degismeyen = async () => ({
+    sayilar: await page.getByTestId('grup-sayilari').innerText(),
+    rapor: await page.getByTestId('rapor-tablosu').innerText(),
+    grafik: await page.getByTestId('love-grafigi').innerText(),
+    isaretler: await page.getByTestId('love-isaret').evaluateAll((l) => l.map((e) => e.getAttribute('data-smd'))),
+    ozet: await page.getByTestId('teknik-ozet').innerText(),
+    smd: await sutun(page, 6),
+  });
+  const once = await degismeyen();
+  for (const [ad, yazim] of [
+    ['0,01', '01'],
+    ['0,001', '001'],
+  ]) {
+    await alfa(page, ad).click();
+    await expect(alfa(page, ad)).toHaveAttribute('aria-pressed', 'true');
+    await expect(alfa(page, '0,05')).toHaveAttribute('aria-pressed', 'false');
+    await expect(kararBasligi(page)).toHaveText(`Karar (α = ,${yazim})`);
+    expect(await degismeyen()).toEqual(once);
+  }
+
+  // Dil seçimi α'yı korur; kopyalanan tablo seçili α'nınkidir.
+  await alfa(page, '0,01').click();
+  await dil(page, 'English').click();
+  await expect(kararBasligi(page)).toHaveText('Decision (α = .01)');
+  await dil(page, 'Türkçe, virgül').click();
+  await page.getByRole('button', { name: 'Tabloyu kopyala' }).click();
+  const ileti = page.getByTestId('kopyala-iletisi');
+  await expect(ileti).not.toHaveText('');
+  if (chromium) {
+    const metin = await page.evaluate(() => navigator.clipboard.readText());
+    expect(metin).toContain('Karar (α = ,01)');
+  }
+  // α değişince eski tablonun kopyalama iletisi kalkar.
+  await alfa(page, '0,05').click();
+  await expect(ileti).toHaveText('');
 });
 
 test('Tabloyu kopyala: pano HTML ve düz metin alır (Chromium); diğer motorlarda başarı ya da yedek ileti', async ({

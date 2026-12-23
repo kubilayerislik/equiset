@@ -58,7 +58,8 @@ v0.3.1 → v0.4.0 (İngilizce) → v0.5.0 (analiz modu) → v1.0.0
 
 - **Kapsam:**
   - Kaynaklar: tasarım belgesi `docs/superpowers/specs/2026-12-18-v050-analiz-modu-design.md` (main'de);
-    ayrıca `docs/kilavuz.md` §2.11 ve `docs/plan.md` "Deney sonrası analiz: randomizasyon testi".
+    ayrıca `docs/kilavuz.md` §2.11 ve `docs/plan.md` "Deney sonrası analiz: randomizasyon testi". §2.11 v0.5.0'da
+    güncellenene kadar çelişkide tasarım belgesi geçerlidir.
   - Kullanıcı sonuç dosyasına bir sonuç sütunu ekler ve dosyayı analiz modunda açar.
   - Araç atamayı yeniden üretir ve sürümü denetler. Aynı ölçütle (aynı tabakalar, aynı a) B kabul edilebilir
     atama üretir.

@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use equiset_core::{
-    AllocationResult, Ayirici, DUZEY_EKSIK, Grup, Role, Value, interpret_with, level_key,
+    AllocationResult, Ayirici, DUZEY_EKSIK, Grup, Role, Tur, Value, interpret_with, level_key,
 };
 
 #[path = "../tests/senaryolar/mod.rs"]
@@ -75,7 +75,7 @@ fn yaz(dizin: &std::path::Path, ad: &str, s: &AllocationResult, maske: &[bool], 
 /// sayısal `{:.17e}` ya da `NA`, kategorik düzey metni (eksik: `Eksik`).
 fn yaz_ham(dizin: &std::path::Path, ad: &str, s: &AllocationResult) {
     let kod = &s.kodlama;
-    let sutunlar: Vec<(usize, bool, &str)> = kod
+    let mut sutunlar: Vec<(usize, bool, &str)> = kod
         .variables
         .iter()
         .map(|v| {
@@ -88,6 +88,17 @@ fn yaz_ham(dizin: &std::path::Path, ad: &str, s: &AllocationResult) {
             (ci, v.role == Role::Numeric, v.header.as_str())
         })
         .collect();
+    // Kapalı bilgiler (kimlik olmayan, sayı/seçenek, dengelenmeyen) dosya sırasıyla sona eklenir.
+    for (ci, c) in s.config.columns.iter().enumerate() {
+        if c.dengelensin || s.config.kimlik_sutunu == Some(c.index) {
+            continue;
+        }
+        match c.tur {
+            Tur::Sayi => sutunlar.push((ci, true, c.header.as_str())),
+            Tur::Secenek => sutunlar.push((ci, false, c.header.as_str())),
+            Tur::Kullanilamaz => {}
+        }
+    }
     let guvenli = |x: &str| {
         assert!(
             !x.contains([',', '"', '\n', '\r']),

@@ -6,9 +6,14 @@ use std::path::PathBuf;
 
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, AllocationResult, Allocator, ColumnSpec, EncodedColumn, Grup,
-    MissingMethod, Role, denge_raporu, parse_sheet,
+    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, ColumnSpec, EncodedColumn,
+    Grup, MissingMethod, Role, Tur, denge_raporu, parse_sheet,
 };
+
+#[path = "../ortak/mod.rs"]
+mod ortak;
+#[allow(unused_imports)]
+pub use ortak::{kimlik, sutun, sutunlar};
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::{Rng, SeedableRng};
 use rust_xlsxwriter::Workbook;
@@ -35,23 +40,13 @@ pub fn yapilandirma(
         input_name: "dogrulama.xlsx".into(),
         sheet: sayfa.into(),
         header_row: 1,
-        columns: p
-            .headers
-            .iter()
-            .zip(roller)
-            .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: *r,
-                merges: vec![],
-                ondalik_ayirici: Default::default(),
-            })
-            .collect(),
+        kimlik_sutunu: kimlik(roller),
+        columns: sutunlar(&p.headers, roller),
         n_t,
         n_c,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,
@@ -168,6 +163,46 @@ pub fn seyrek_xlsx() -> Vec<u8> {
             _ => "r",
         };
         ws.write_string(r, 6, dortlu).unwrap();
+    }
+    wb.save_to_buffer().unwrap()
+}
+
+/// `denge_kapali` girdisi: 100 kişi. Sütunlar: Kimlik, Yas (dengelenen sayı, 6 eksik), Cins
+/// (dengelenen seçenek), Boy (kapalı sayı, 20 eksik), Bolge (kapalı seçenek, 3 düzey + 20 eksik),
+/// Ikili (kapalı seçenek, seyrek 2×2: Fisher), Not (metin, kullanılamaz).
+pub fn kapali_dogrulama_xlsx() -> Vec<u8> {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    for (j, b) in ["Kimlik", "Yas", "Cins", "Boy", "Bolge", "Ikili", "Not"]
+        .iter()
+        .enumerate()
+    {
+        ws.write_string(0, j as u16, *b).unwrap();
+    }
+    for i in 0..100u32 {
+        let r = i + 1;
+        ws.write_string(r, 0, format!("K{i:03}")).unwrap();
+        if i % 17 != 4 {
+            let x = 20.0 + f64::from((i * 7919) % 31) * 0.5 + f64::from(i % 3) * 0.25;
+            ws.write_number(r, 1, x).unwrap();
+        }
+        ws.write_string(r, 2, if (i * 7) % 5 < 2 { "K" } else { "E" })
+            .unwrap();
+        if i % 5 != 2 {
+            let x = 150.0 + f64::from((i * 37) % 41) * 0.75 + f64::from(i % 4) * 0.125;
+            ws.write_number(r, 3, x).unwrap();
+        }
+        if i % 5 != 3 {
+            ws.write_string(
+                r,
+                4,
+                ["Kuzey", "Güney", "Doğu"][((i * 13 + i / 4) % 3) as usize],
+            )
+            .unwrap();
+        }
+        ws.write_string(r, 5, if i % 16 == 5 { "B" } else { "A" })
+            .unwrap();
+        ws.write_string(r, 6, format!("not {i}")).unwrap();
     }
     wb.save_to_buffer().unwrap()
 }
@@ -289,7 +324,132 @@ pub fn tumu() -> Vec<Sen> {
     let mut c = yapilandirma(&b, "Sheet1", &roller, 14, 14, TOHUM);
     c.missing = MissingMethod::ExcludeRows;
     ekle("denge_haric", &b, c, false, true);
+    // Kapalı bilgiler: Boy (sayı), Bolge ve Ikili (seçenek) dengelenmez ama APA tablosuna girer.
+    // ExcludeRows yalnızca dengelenen sütunlardaki (Yas) eksik kişileri düşürür; kapalılarda
+    // eksik kalır. Atama gerçek Allocator çıktısıdır (ham.csv grupları yazar).
+    let b = kapali_dogrulama_xlsx();
+    let sp = |index: u32, header: &str, tur: Tur, dengelensin: bool| ColumnSpec {
+        index,
+        header: header.into(),
+        tur,
+        dengelensin,
+        esit_dagit: false,
+        merges: vec![],
+        ondalik_ayirici: Default::default(),
+        apa_goster: true,
+    };
+    let mut c = yapilandirma(
+        &b,
+        "Sheet1",
+        &[Id, Numeric, Categorical, Unused, Unused, Unused, Unused],
+        40,
+        40,
+        TOHUM,
+    );
+    c.columns = vec![
+        sp(0, "Kimlik", Tur::Kullanilamaz, false),
+        sp(1, "Yas", Tur::Sayi, true),
+        sp(2, "Cins", Tur::Secenek, true),
+        sp(3, "Boy", Tur::Sayi, false),
+        sp(4, "Bolge", Tur::Secenek, false),
+        sp(5, "Ikili", Tur::Secenek, false),
+        sp(6, "Not", Tur::Kullanilamaz, false),
+    ];
+    c.missing = MissingMethod::ExcludeRows;
+    ekle("denge_kapali", &b, c, false, false);
     v
+}
+
+/// Kapalı bilgili APA senaryosunun seçenekleri.
+#[derive(Clone, Copy, Default)]
+pub struct KapaliSecenek {
+    /// `Il` orantılı dağıtılır (tabaka); değilse dengelenen düz seçenek.
+    pub tabaka: bool,
+    /// `Cinsiyet` orantılı dağıtılır (tabaka; dosyada kapalı bilgilerden sonra gelir).
+    pub tabaka_cinsiyet: bool,
+    /// Kapalı `Boy`'da boş hücreler.
+    pub bos_boy: bool,
+    /// Kapalı `Bolge`'de boş hücreler ("Eksik" seçeneği).
+    pub bos_bolge: bool,
+    /// Kimlik sütununun türü `sayi` (kapalı); değilse `kullanilamaz`.
+    pub kimlik_sayi: bool,
+    pub missing: MissingMethod,
+}
+
+/// Kapalı bilgili APA senaryosu (60 kişi, 25/25; sayfa `S`). Sütunlar dosya sırasıyla:
+/// Kimlik (sayı), Il (dengelenen), Boy (kapalı sayı), Yas (dengelenen sayı), Bolge (kapalı
+/// seçenek), Not (metin, kullanılamaz), Puan (sayı, kullanılamaz), Cinsiyet (dengelenen).
+pub fn kapali_senaryo(s: KapaliSecenek) -> AllocationResult {
+    use equiset_core::Tur;
+    let n = 60u32;
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet().set_name("S").unwrap();
+    let basliklar = [
+        "Kimlik", "Il", "Boy", "Yas", "Bolge", "Not", "Puan", "Cinsiyet",
+    ];
+    for (j, b) in basliklar.iter().enumerate() {
+        ws.write_string(0, j as u16, *b).unwrap();
+    }
+    for i in 0..n {
+        let r = i + 1;
+        ws.write_number(r, 0, f64::from(i + 1)).unwrap();
+        ws.write_string(r, 1, ["A", "B"][(i % 2) as usize]).unwrap();
+        if !(s.bos_boy && i % 7 == 0) {
+            ws.write_number(r, 2, 150.0 + f64::from((i * 37) % 41) + 0.5)
+                .unwrap();
+        }
+        ws.write_number(r, 3, 20.0 + f64::from((i * 7919) % 31))
+            .unwrap();
+        if !(s.bos_bolge && i % 9 == 0) {
+            ws.write_string(r, 4, ["Kuzey", "Güney", "Doğu"][((i * 13) % 3) as usize])
+                .unwrap();
+        }
+        ws.write_string(r, 5, format!("not {i}")).unwrap();
+        ws.write_number(r, 6, f64::from((i * 11) % 17)).unwrap();
+        ws.write_string(r, 7, if (i * 7) % 5 < 2 { "K" } else { "E" })
+            .unwrap();
+    }
+    let bayt = wb.save_to_buffer().unwrap();
+    let sp = |index: u32, tur: Tur, dengelensin: bool, esit_dagit: bool| equiset_core::ColumnSpec {
+        index,
+        header: basliklar[index as usize].into(),
+        tur,
+        dengelensin,
+        esit_dagit,
+        merges: vec![],
+        ondalik_ayirici: Default::default(),
+        apa_goster: true,
+    };
+    let kimlik_turu = if s.kimlik_sayi {
+        Tur::Sayi
+    } else {
+        Tur::Kullanilamaz
+    };
+    let c = AllocationConfig {
+        input_name: "kapali.xlsx".into(),
+        sheet: "S".into(),
+        header_row: 1,
+        kimlik_sutunu: Some(0),
+        columns: vec![
+            sp(0, kimlik_turu, false, false),
+            sp(1, Tur::Secenek, true, s.tabaka),
+            sp(2, Tur::Sayi, false, false),
+            sp(3, Tur::Sayi, true, false),
+            sp(4, Tur::Secenek, false, false),
+            sp(5, Tur::Kullanilamaz, false, false),
+            sp(6, Tur::Kullanilamaz, false, false),
+            sp(7, Tur::Secenek, true, s.tabaka_cinsiyet),
+        ],
+        n_t: 25,
+        n_c: 25,
+        group_labels: ("Deney".into(), "Kontrol".into()),
+        p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
+        missing: s.missing,
+        seed: 20_261_217,
+        created_at_unix_ms: 0,
+    };
+    atayici(&bayt, c).0
 }
 
 /// Altın `cokme` senaryosu (A 29 / B 1: küçük tabaka çöker): donmuş girdi

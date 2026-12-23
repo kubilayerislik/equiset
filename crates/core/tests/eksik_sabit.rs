@@ -2,11 +2,14 @@
 //! doldurulan ortalama gözlenen değerle bit düzeyinde aynı olmalı; sütun havuzda sabit
 //! sayılmalı ve gösterge sütunuyla sahte bir doğrusal bağımlılık (RANK_DUSUK) doğmamalı.
 
+mod ortak;
+
 use equiset_core::Role::{Id, Numeric};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Allocator, ColumnSpec, EncodedColumn, MissingMethod, Role,
-    Uyari, parse_sheet,
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, EncodedColumn, MissingMethod, Role, Uyari,
+    parse_sheet,
 };
+use ortak::{kimlik, sutunlar};
 use rust_xlsxwriter::Workbook;
 
 const DEGER: f64 = 36.6;
@@ -44,23 +47,13 @@ fn yapilandirma(bayt: &[u8]) -> AllocationConfig {
         input_name: "test.xlsx".into(),
         sheet: "Sheet1".into(),
         header_row: 1,
-        columns: p
-            .headers
-            .iter()
-            .zip(roller)
-            .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: r,
-                merges: vec![],
-                ondalik_ayirici: Default::default(),
-            })
-            .collect(),
+        kimlik_sutunu: kimlik(&roller),
+        columns: sutunlar(&p.headers, &roller),
         n_t: 6,
         n_c: 6,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: 20261212,
         created_at_unix_ms: 0,

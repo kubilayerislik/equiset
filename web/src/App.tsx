@@ -12,6 +12,7 @@ import {
   indirilmemisSonucVar,
   izinliEnIleri,
   type Adim,
+  type AlfaSonucu,
   type ApaUcBicim,
   type Durum,
   type Eylem,
@@ -19,6 +20,7 @@ import {
 import { tarayiciGecmisiKur, type AdimGecmisi } from './model/gecmis';
 import { yeniTohum } from './model/tohum';
 import { yapilandirmaKur } from './model/yapilandirma';
+import type { Alfa } from './tipler/cekirdek/Alfa';
 import type { BalanceReport } from './tipler/cekirdek/BalanceReport';
 import type { GrafikDegeri } from './tipler/cekirdek/GrafikDegeri';
 import type { KriterOzeti } from './tipler/cekirdek/KriterOzeti';
@@ -175,25 +177,31 @@ export function App() {
           // Worker yanıtı çözülemezse iş hata olarak biter (Oluşturuluyor'da takılı kalınmasın).
           let cozulmus;
           try {
+            const alfaSonucu = (alfa: Alfa): AlfaSonucu => {
+              const o = s.sonuclar.find((x) => x.alfa === alfa);
+              if (!o) throw new Error(`α = ${alfa} sonucu yok`);
+              return { apa: JSON.parse(o.apa) as ApaUcBicim, xlsx: o.xlsx };
+            };
             cozulmus = {
               rapor: JSON.parse(s.rapor) as BalanceReport,
               uyarilar: JSON.parse(s.uyarilar) as Uyari[],
               kriter: JSON.parse(s.kriter) as KriterOzeti,
-              apa: JSON.parse(s.apa) as ApaUcBicim,
+              sonuclar: { '0.05': alfaSonucu('0.05'), '0.01': alfaSonucu('0.01'), '0.001': alfaSonucu('0.001') },
               grafik: JSON.parse(s.grafik) as GrafikDegeri[],
+              eksikSayilari: s.eksik_sayilari,
             };
           } catch (h) {
             bitmedi({ kod: 'IC_HATA', ayrinti: `Atama sonucu çözülemedi: ${String(h)}` });
             return;
           }
-          gonder({ tur: 'calismaBitti', ...cozulmus, xlsx: s.xlsx, yapilandirma });
+          gonder({ tur: 'calismaBitti', ...cozulmus, yapilandirma });
           if (adimRef.current === 4) git(5, true);
         },
         (h: unknown) => bitmedi(hataNesnesi(h)),
       );
   }, [git, geri]);
 
-  // Ayrılma uyarısı: sonuç var ve Excel indirilmediyse (tarayıcının kendi diyaloğu; uygulama içi
+  // Ayrılma uyarısı: sonuç var ve seçili α'nın Excel'i indirilmediyse (tarayıcının kendi diyaloğu; uygulama içi
   // adım gezinmesi `beforeunload` tetiklemez).
   const ayrilmaUyarisi = indirilmemisSonucVar(durum);
   useEffect(() => {

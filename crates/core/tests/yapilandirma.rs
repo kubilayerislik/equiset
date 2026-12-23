@@ -1,9 +1,9 @@
 //! Yapılandırma doğrulamaları ve hücre uzunluğu sınırı (sentetik veri).
 
-use equiset_core::Role::{Categorical, Id, Numeric, Unused};
+use equiset_core::Tur::{Kullanilamaz, Sayi, Secenek};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Allocator, ColumnSpec, CoreError, EXCEL_HUCRE_SINIRI,
-    GRUP_ETIKETI_SINIRI, LevelMerge, MissingMethod, analyze_sheet, parse_sheet,
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, ColumnSpec, CoreError, EXCEL_HUCRE_SINIRI,
+    GRUP_ETIKETI_SINIRI, LevelMerge, MissingMethod, Role, analyze_sheet, parse_sheet,
 };
 use rust_xlsxwriter::{Formula, Workbook};
 
@@ -11,30 +11,43 @@ const KUCUK: &[u8] = include_bytes!("../../../testdata/ornek-kucuk.xlsx");
 const SAYFA: &str = "Katılımcılar";
 
 /// ornek-kucuk: Kimlik, Yaş, Cinsiyet (Kadın/Erkek), Öğrenim düzeyi, İl, Şube.
+/// Kimlik 0; Yaş sayı ve Cinsiyet seçenek, ikisi dengelenir; gerisi kapalı.
 fn yapilandirma() -> AllocationConfig {
     let p = parse_sheet(KUCUK, SAYFA, 1).unwrap();
-    let roller = [Id, Numeric, Categorical, Unused, Unused, Unused];
+    let alanlar = [
+        (Kullanilamaz, false),
+        (Sayi, true),
+        (Secenek, true),
+        (Kullanilamaz, false),
+        (Kullanilamaz, false),
+        (Kullanilamaz, false),
+    ];
     AllocationConfig {
         input_name: "test.xlsx".into(),
         sheet: SAYFA.into(),
         header_row: 1,
+        kimlik_sutunu: Some(0),
         columns: p
             .headers
             .iter()
-            .zip(roller)
+            .zip(alanlar)
             .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
+            .map(|(i, (h, (tur, dengelensin)))| ColumnSpec {
                 index: i as u32,
                 header: h.clone(),
-                role: r,
+                tur,
+                dengelensin,
+                esit_dagit: false,
                 merges: vec![],
                 ondalik_ayirici: Default::default(),
+                apa_goster: true,
             })
             .collect(),
         n_t: 10,
         n_c: 10,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
         seed: 1,
         created_at_unix_ms: 0,
@@ -67,6 +80,141 @@ fn birlesme(from: &[&str], to: &str) -> LevelMerge {
 #[test]
 fn gecerli_yapilandirma_kurulur() {
     assert!(Allocator::new(KUCUK, yapilandirma()).is_ok());
+}
+
+/// Yapılandırma kuralı ihlali: hem `dogrula` hem `Allocator::new` (dosya okunmadan) reddeder.
+fn kural_ihlali(c: AllocationConfig, beklenen: &str) {
+    let e = c.dogrula().unwrap_err();
+    gecersiz_mi(&e);
+    assert!(e.ayrinti().contains(beklenen), "{}", e.ayrinti());
+    gecersiz_mi(&kurulum_hatasi(b"bozuk", c));
+}
+
+#[test]
+fn esit_dagit_sayi_turunde_reddedilir() {
+    let mut c = yapilandirma();
+    c.columns[1].esit_dagit = true;
+    kural_ihlali(c, "Yaş: orantılı dağıtılan bilgi seçenekli olmalı");
+}
+
+#[test]
+fn esit_dagit_kapali_bilgide_reddedilir() {
+    let mut c = yapilandirma();
+    c.columns[3].tur = Secenek;
+    c.columns[3].esit_dagit = true;
+    kural_ihlali(c, "Öğrenim düzeyi: orantılı dağıtılan bilgi dengelenmeli");
+}
+
+#[test]
+fn kullanilamaz_dengelenemez() {
+    let mut c = yapilandirma();
+    c.columns[4].dengelensin = true;
+    kural_ihlali(c, "İl: kullanılamaz bilgi dengelenemez");
+}
+
+#[test]
+fn kimlik_dengelenemez() {
+    let mut c = yapilandirma();
+    c.columns[0].tur = Secenek;
+    c.columns[0].dengelensin = true;
+    kural_ihlali(c, "Kimlik: kişileri tanıtan sütun dengelenemez");
+}
+
+#[test]
+fn kimlik_esit_dagitilamaz() {
+    let mut c = yapilandirma();
+    c.columns[0].tur = Secenek;
+    c.columns[0].esit_dagit = true;
+    kural_ihlali(c, "Kimlik: kişileri tanıtan sütun orantılı dağıtılamaz");
+}
+
+#[test]
+fn kimlik_listede_olmali() {
+    let mut c = yapilandirma();
+    c.kimlik_sutunu = Some(99);
+    kural_ihlali(c, "Kişileri tanıtan sütun (99) sütun listesinde yok");
+}
+
+#[test]
+fn kimliksiz_yapilandirma_gecerli() {
+    let mut c = yapilandirma();
+    c.kimlik_sutunu = None;
+    assert!(c.dogrula().is_ok());
+    assert!(Allocator::new(KUCUK, c).is_ok());
+}
+
+#[test]
+fn bilinmeyen_alan_reddedilir_role() {
+    let j = serde_json::to_string(&yapilandirma()).unwrap();
+    assert!(!j.contains("\"role\""), "{j}");
+    let eski = j.replacen("{\"index\":0,", "{\"index\":0,\"role\":\"id\",", 1);
+    assert_ne!(eski, j);
+    let e = serde_json::from_str::<AllocationConfig>(&eski).unwrap_err();
+    assert!(e.to_string().contains("role"), "{e}");
+}
+
+#[test]
+fn alfa_varsayilan_005() {
+    assert_eq!(Alfa::default(), Alfa::A05);
+    assert_eq!(Alfa::HEPSI, [Alfa::A05, Alfa::A01, Alfa::A001]);
+    for (a, m, v) in [
+        (Alfa::A05, "\"0.05\"", 0.05),
+        (Alfa::A01, "\"0.01\"", 0.01),
+        (Alfa::A001, "\"0.001\"", 0.001),
+    ] {
+        assert_eq!(serde_json::to_string(&a).unwrap(), m);
+        assert_eq!(serde_json::from_str::<Alfa>(m).unwrap(), a);
+        assert_eq!(a.value(), v);
+    }
+}
+
+#[test]
+fn yeni_alanlar_json_adlari() {
+    let mut c = yapilandirma();
+    c.columns[2].esit_dagit = true;
+    c.alfa = Alfa::A001;
+    let j = serde_json::to_string(&c).unwrap();
+    for parca in [
+        "\"kimlik_sutunu\":0",
+        "\"alfa\":\"0.001\"",
+        "\"tur\":\"sayi\"",
+        "\"tur\":\"secenek\"",
+        "\"tur\":\"kullanilamaz\"",
+        "\"dengelensin\":true",
+        "\"esit_dagit\":true",
+    ] {
+        assert!(j.contains(parca), "{parca}: {j}");
+    }
+    assert_eq!(serde_json::from_str::<AllocationConfig>(&j).unwrap(), c);
+    c.kimlik_sutunu = None;
+    let j = serde_json::to_string(&c).unwrap();
+    assert!(j.contains("\"kimlik_sutunu\":null"), "{j}");
+}
+
+#[test]
+fn kodlama_rolu_eslemesi() {
+    let mut c = yapilandirma();
+    c.columns[2].esit_dagit = true;
+    let roller: Vec<Role> = c.columns.iter().map(|s| c.kodlama_rolu(s)).collect();
+    assert_eq!(
+        roller,
+        [
+            Role::Id,
+            Role::Numeric,
+            Role::Stratum,
+            Role::Unused,
+            Role::Unused,
+            Role::Unused
+        ]
+    );
+    // Kapalı sayı ve kapalı seçenek de kodlanmaz.
+    c.columns[1].dengelensin = false;
+    c.columns[2].dengelensin = false;
+    c.columns[2].esit_dagit = false;
+    assert_eq!(c.kodlama_rolu(&c.columns[1]), Role::Unused);
+    assert_eq!(c.kodlama_rolu(&c.columns[2]), Role::Unused);
+    c.columns[2].dengelensin = true;
+    assert_eq!(c.kodlama_rolu(&c.columns[2]), Role::Categorical);
 }
 
 #[test]
@@ -201,9 +349,12 @@ fn bilinmeyen_enum_reddedilir() {
     let p = j.replace("\"p_a\":\"0.05\"", "\"p_a\":\"0.02\"");
     assert_ne!(p, j);
     assert!(serde_json::from_str::<AllocationConfig>(&p).is_err());
-    let rol = j.replacen("\"role\":\"id\"", "\"role\":\"kimlik\"", 1);
-    assert_ne!(rol, j);
-    assert!(serde_json::from_str::<AllocationConfig>(&rol).is_err());
+    let tur = j.replacen("\"tur\":\"sayi\"", "\"tur\":\"tarih\"", 1);
+    assert_ne!(tur, j);
+    assert!(serde_json::from_str::<AllocationConfig>(&tur).is_err());
+    let alfa = j.replace("\"alfa\":\"0.05\"", "\"alfa\":\"0.1\"");
+    assert_ne!(alfa, j);
+    assert!(serde_json::from_str::<AllocationConfig>(&alfa).is_err());
 }
 
 /// İki sütunlu sayfa; `metin` (satır, sütun) hücresine önbellekli formül sonucu olarak yazılır.
@@ -257,6 +408,7 @@ fn uzun_hucre_atamayi_baslatmaz() {
     let p = parse_sheet(&uzun_hucreli(2, 1, "x"), "S", 1).unwrap();
     let mut c = yapilandirma();
     c.sheet = "S".into();
+    c.kimlik_sutunu = Some(0);
     c.columns = p
         .headers
         .iter()
@@ -264,9 +416,12 @@ fn uzun_hucre_atamayi_baslatmaz() {
         .map(|(i, h)| ColumnSpec {
             index: i as u32,
             header: h.clone(),
-            role: if i == 0 { Id } else { Categorical },
+            tur: if i == 0 { Kullanilamaz } else { Secenek },
+            dengelensin: i != 0,
+            esit_dagit: false,
             merges: vec![],
             ondalik_ayirici: Default::default(),
+            apa_goster: true,
         })
         .collect();
     c.n_t = 1;

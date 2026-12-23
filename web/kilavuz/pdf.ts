@@ -54,8 +54,9 @@ function main(): number {
   const ikinciYol = path.join(cikti, `equiset-kullanim-kilavuzu-v${surum}.ikinci.pdf`);
   writeFileSync(govdeYolu, govde);
 
-  typstDerle(govdeYolu, pdfYolu);
-  typstDerle(govdeYolu, ikinciYol);
+  const kaynak = path.relative(DEPO_KOKU, mdYolu);
+  typstDerle(govdeYolu, pdfYolu, kaynak);
+  typstDerle(govdeYolu, ikinciYol, kaynak);
   const birinci = sha256(pdfYolu);
   const ikinci = sha256(ikinciYol);
   rmSync(ikinciYol);

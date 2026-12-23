@@ -1,11 +1,14 @@
 //! `encode` testleri (sentetik veri).
 
+mod ortak;
+
 use equiset_core::MissingMethod::{ExcludeRows, MeanIndicator};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::{
-    AcceptanceProb, AllocationConfig, Cell, ColumnSpec, CoreError, EncodedColumn, LevelMerge,
+    AcceptanceProb, Alfa, AllocationConfig, Cell, CoreError, EncodedColumn, LevelMerge,
     MissingMethod, ParsedSheet, Role, Uyari, Value, encode, interpret, parse_sheet,
 };
+use ortak::{kimlik, sutunlar};
 use std::path::PathBuf;
 
 fn testdata_dizini() -> PathBuf {
@@ -27,23 +30,13 @@ fn yapilandirma(
         input_name: "test.xlsx".into(),
         sheet: "Sheet1".into(),
         header_row: 1,
-        columns: p
-            .headers
-            .iter()
-            .zip(roller)
-            .enumerate()
-            .map(|(i, (h, r))| ColumnSpec {
-                index: i as u32,
-                header: h.clone(),
-                role: *r,
-                merges: vec![],
-                ondalik_ayirici: Default::default(),
-            })
-            .collect(),
+        kimlik_sutunu: kimlik(roller),
+        columns: sutunlar(&p.headers, roller),
         n_t,
         n_c,
         group_labels: ("Deney".into(), "Kontrol".into()),
         p_a: AcceptanceProb::P05,
+        alfa: Alfa::A05,
         missing,
         seed: 1,
         created_at_unix_ms: 0,
@@ -253,19 +246,6 @@ fn yapilandirma_uyumsuz() {
         encode(&p, &c).unwrap_err().kod(),
         "SUTUN_YAPILANDIRMASI_UYUMSUZ"
     );
-}
-
-#[test]
-fn birden_fazla_kimlik() {
-    let p = parse_sheet(&oku("ornek-kucuk.xlsx"), "Katılımcılar", 1).unwrap();
-    let c = yapilandirma(
-        &p,
-        &[Id, Id, Categorical, Categorical, Categorical, Categorical],
-        MeanIndicator,
-        5,
-        5,
-    );
-    assert_eq!(encode(&p, &c).unwrap_err().kod(), "BIRDEN_FAZLA_KIMLIK");
 }
 
 #[test]

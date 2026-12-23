@@ -27,9 +27,26 @@ v0.3.0'da eklenen Dosya adımındaki örnek tablo ve "Örnek dosyayı indir" met
 
 ## 3. "Birebir eşit dağıt" ifadeleri (proje sahibi, 14 Aralık 2026)
 
+**v0.3.1 tasarımına taşındı** (`docs/superpowers/specs/2026-12-16-v031-tur-dengelensin-alfa-design.md`, §10/8).
+
 Arayüzdeki "birebir eşit dağıt" ifadeleri (Bilgiler ekranındaki anahtar, `TABAKALAMA_KAPALI` metni, "Birebir eşit dağıtılan bilgiler" grubu, APA Not'undaki "Birebir eşit dağıtım yapılamadı." vb.) grup büyüklükleri farklıyken doğru değil: çekirdek her tabakayı grup büyüklükleriyle orantılı böler. Çeviri sırasında "Bu bilgiye göre gruplara aynı oranda dağıt" gibi bir ifadeyle birlikte gözden geçirilsin. (v0.3.0'da APA dipnotu bu doğru ifadeye geçirildi.)
 
 ## Tasarım sırasında dikkat
 
 - Parametreler'e dil alanı girmesi altın dosyaların Parametreler dökümünü değiştirir; bu, bilinçli yenileme ve proje sahibinin onayı gerektirir (v0.3.0'daki "mevcut sayfalar değişmez" kuralı orada geçerliydi).
 - Sayfaları adla bulan mevcut okuyucu (`parametreler_oku`, şablon okuma, `crates/core/tests/altin.rs`) işaret tabanlı bulmaya taşınmalı; eski (v0.2.0, v0.3.0) dosyalar da okunabilmeli.
+- **Metinlerde dil anahtarı tek düzene inmeli** (proje sahibi, 21 Aralık 2026). Bugün iki düzen var:
+  - APA metinleri `_TR`/`_EN` son ekiyle duruyor;
+  - v0.5.0 analiz Excel'inin metinleri `analiz::metinler::tr` modülünde duruyor (İngilizce aynı adlarla bir `en`
+    modülüne gelecek).
+
+  v0.4.0 tasarımında iki düzen birleştirilir. Her metnin iki dilde de bulunduğunu denetleyen bir eksiksizlik
+  denetimi eklenir. v0.5.0'da şimdilik yeniden adlandırma yapılmaz.
+- **Çeviri sırasında gözden geçirilecek iki v0.3.1 metni** (proje sahibi, 22 Aralık 2026):
+  1. **`TEK_DEGER_BOS_ILETISI`.** İletideki “Hayır” her değere uymuyor; örneğin tek değer “1” ya da “Var” olabilir.
+     Önerilen yön: "Boşlar başka bir değer anlamına geliyorsa (örneğin “Hayır” ya da 0) bunu dosyaya açıkça yazın."
+  2. **`EKSIK_DOKUMU_RASTGELE`.** "grup sayıları listeden az" karşılaştırması tam değil, çünkü rastgele seçim eksik
+     bilgili kişiler çıktıktan sonra kalanlarla yapılıyor. Önerilen yön: "grupların toplamı, gruplara alınabilecek
+     kişi sayısından az olduğu için".
+- v0.5.0'ın analiz okuyucusu (`analiz_dosyasi_oku`) da sayfaları adla buluyor; v0.4.0'ın işaret tabanlı bulma işlevi
+  gelince onu kullanacak (v050 planı, Görev 13 önkoşulu).

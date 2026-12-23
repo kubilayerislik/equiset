@@ -3,10 +3,15 @@
 //! Bütün sayılar `bicim` işlevleriyle yazılır. Boş hücre: satırın türü gereği değer
 //! düşmeyen hücre; "—": değer düşmesi gerekirken tanımsız.
 
-use super::bicim::{ApaBicimi, p_degeri, sayi, yuzde};
+use super::bicim::{ApaBicimi, alfa_metni, p_degeri, p_degeri_alfa, sayi, yuzde};
+use super::metinler::{
+    DIPNOT_KAPALI_EN, DIPNOT_KAPALI_TR, KARAR_ANLAMLI_EN, KARAR_ANLAMLI_TR, KARAR_ANLAMSIZ_EN,
+    KARAR_ANLAMSIZ_TR, KARAR_BASLIK_EN, KARAR_BASLIK_TR, NOT_EKSIK_EN, NOT_EKSIK_TR, NOT_P_EN,
+    NOT_P_TR, SAYI_SATIRI_EN, SAYI_SATIRI_TR,
+};
 use super::{ApaSatiri, ApaTablosu, GrafikDegeri, Hucre, Parca};
 use crate::balance::{Ozet, RaporSatiri, SatirTuru, TestSonucu, TestTuru};
-use crate::config::Role;
+use crate::config::{Alfa, Role};
 use crate::encode::{DUZEY_DIGER, DUZEY_EKSIK};
 use crate::kriter::Grup;
 use crate::rerand::AllocationResult;
@@ -139,8 +144,19 @@ fn test_hucresi(t: Option<&TestSonucu>, n_toplam: u32, b: ApaBicimi, dil: &Dil) 
     }
 }
 
-fn p_hucresi(t: Option<&TestSonucu>, b: ApaBicimi) -> Hucre {
-    duz(&p_degeri(t.and_then(|t| t.p), b))
+/// *p* hücresi: Karar ile tutarlı yazım (`p_degeri_alfa`, §6.2).
+fn p_hucresi(t: Option<&TestSonucu>, alfa: Alfa, b: ApaBicimi) -> Hucre {
+    duz(&p_degeri_alfa(t.and_then(|t| t.p), alfa, b))
+}
+
+/// Karar hücresi (§6.2): ham *p* < α → anlamlı, aksi anlamlı değil; *p* tanımsızsa "—".
+/// Yalnızca testli satırlarda çağrılır.
+fn karar_hucresi(t: Option<&TestSonucu>, alfa: Alfa, dil: &Dil) -> Hucre {
+    match t.and_then(|t| t.p).filter(|p| p.is_finite() && *p >= 0.0) {
+        None => duz(TANIMSIZ),
+        Some(p) if p < alfa.value() => duz(dil.sec(KARAR_ANLAMLI_TR, KARAR_ANLAMLI_EN)),
+        Some(_) => duz(dil.sec(KARAR_ANLAMSIZ_TR, KARAR_ANLAMSIZ_EN)),
+    }
 }
 
 /// SMD'nin ondalık sayısı (proje sahibinin kararı, 14 Aralık 2026).
@@ -156,7 +172,7 @@ fn tabaka_durumu(r: &AllocationResult) -> (Vec<&str>, bool, bool) {
         .config
         .columns
         .iter()
-        .filter(|c| c.role == Role::Stratum)
+        .filter(|c| r.config.kodlama_rolu(c) == Role::Stratum)
         .map(|c| c.header.as_str())
         .collect();
     let kapali = r.uyarilar.contains(&Uyari::TabakalamaKapali);
@@ -177,7 +193,82 @@ fn atanmayan_sayisi(r: &AllocationResult) -> usize {
     r.sayfa.rows.len().saturating_sub(grupta)
 }
 
-/// Denge raporundan APA 7 tablosu.
+/// Dipnot türleri; harfleri ilk görünüş sırasıyla atanır (§7.4).
+#[derive(Clone, Copy, PartialEq)]
+enum Dipnot {
+    Tabaka,
+    Kapali,
+}
+
+const DIPNOT_HARFLERI: [&str; 2] = ["a", "b"];
+
+/// Tabloda görünen dipnotlar, görünüş sırasıyla.
+#[derive(Default)]
+struct Dipnotlar(Vec<Dipnot>);
+
+impl Dipnotlar {
+    /// Dipnotun harfi; ilk görünüşte sıradaki harf atanır.
+    fn harf(&mut self, d: Dipnot) -> &'static str {
+        let i = match self.0.iter().position(|x| *x == d) {
+            Some(i) => i,
+            None => {
+                self.0.push(d);
+                self.0.len() - 1
+            }
+        };
+        DIPNOT_HARFLERI[i]
+    }
+}
+
+/// Rapor satırlarını değişken bloklarına böler: sayısal satır ve ardındaki gösterge satırı; aynı
+/// değişkenin ardışık seçenek satırları.
+fn bloklar(satirlar: &[RaporSatiri]) -> Vec<&[RaporSatiri]> {
+    let mut v = Vec::new();
+    let mut bas = 0;
+    for i in 1..=satirlar.len() {
+        let yeni = i == satirlar.len()
+            || match satirlar[i].tur {
+                SatirTuru::Sayisal => true,
+                SatirTuru::Gosterge => false,
+                SatirTuru::Duzey => {
+                    let o = &satirlar[i - 1];
+                    o.tur != SatirTuru::Duzey || o.degisken != satirlar[i].degisken
+                }
+            };
+        if yeni {
+            v.push(&satirlar[bas..i]);
+            bas = i;
+        }
+    }
+    v
+}
+
+/// Tablonun değişken blokları ve kapalı olup olmadıkları (§7.2 satır sırası). Dengelenen bloklar
+/// kendi sıralarıyla kalır; kapalı bloklar (dosya sırasıyla gelir) sütunların `config.columns`
+/// içindeki sırasına göre araya girer: bir kapalı blok, dosyada kendisinden sonra gelen ilk
+/// dengelenen bloğun önüne yazılır.
+fn tablo_bloklari(r: &AllocationResult) -> Vec<(&[RaporSatiri], bool)> {
+    let sira = |blok: &[RaporSatiri]| {
+        r.config
+            .columns
+            .iter()
+            .position(|c| c.header == blok[0].degisken)
+            .unwrap_or(usize::MAX)
+    };
+    let mut kapali = bloklar(&r.kapali_satirlar).into_iter().peekable();
+    let mut v = Vec::new();
+    for d in bloklar(&r.rapor.satirlar) {
+        let s = sira(d);
+        while let Some(k) = kapali.next_if(|k| sira(k) < s) {
+            v.push((k, true));
+        }
+        v.push((d, false));
+    }
+    v.extend(kapali.map(|k| (k, true)));
+    v
+}
+
+/// Denge raporundan ve kapalı bilgilerin satırlarından APA 7 tablosu; α `config.alfa`'dan.
 pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
     let b = bicim;
     let dil = Dil {
@@ -203,7 +294,9 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
         Vec::new(),
         Vec::new(),
         Vec::new(),
+        Vec::new(),
     ];
+    let alfa = r.config.alfa;
     let n_hucresi = |n: u32| {
         Kurucu::default()
             .duz("(")
@@ -216,6 +309,12 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
         n_hucresi(r.rapor.genel.n_t),
         n_hucresi(r.rapor.genel.n_c),
         duz("Test"),
+        Kurucu::default()
+            .duz(dil.sec(KARAR_BASLIK_TR, KARAR_BASLIK_EN))
+            .duz(" (")
+            .italik("α")
+            .duz(&format!(" = {})", alfa_metni(alfa, b)))
+            .bitir(),
         Kurucu::default().italik("p").bitir(),
         duz("SMD"),
     ];
@@ -223,91 +322,102 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
     let mut satirlar = Vec::new();
     let mut fisher = false;
     let mut permutasyon: Option<u32> = None;
-    let mut tabaka_isaretli = false;
-    let rapor = &r.rapor.satirlar;
-    for (i, s) in rapor.iter().enumerate() {
-        match s.tur {
-            SatirTuru::Sayisal => {
-                let ad = Kurucu::default()
-                    .duz(&s.degisken)
-                    .isaretli(", *M* (*SD*)")
-                    .bitir();
-                satirlar.push(ApaSatiri {
-                    girinti: false,
-                    hucreler: [
-                        ad,
-                        ozet_hucresi(&s.deney, b),
-                        ozet_hucresi(&s.kontrol, b),
-                        test_hucresi(s.test.as_ref(), 0, b, &dil),
-                        p_hucresi(s.test.as_ref(), b),
-                        smd_hucresi(s, b),
-                    ],
-                });
-            }
-            SatirTuru::Gosterge => {
-                let ad = Kurucu::default()
-                    .duz(dil.sec("Eksik", "Missing"))
-                    .isaretli(", *n* (%)")
-                    .bitir();
-                satirlar.push(ApaSatiri {
-                    girinti: true,
-                    hucreler: [
-                        ad,
-                        ozet_hucresi(&s.deney, b),
-                        ozet_hucresi(&s.kontrol, b),
-                        Vec::new(),
-                        Vec::new(),
-                        smd_hucresi(s, b),
-                    ],
-                });
-            }
-            SatirTuru::Duzey => {
-                let ilk = i == 0 || {
-                    let o = &rapor[i - 1];
-                    o.tur != SatirTuru::Duzey || o.degisken != s.degisken
-                };
-                if ilk {
+    let mut dipnot = Dipnotlar::default();
+    // Tabloda eksik var mı: gösterge satırı ya da "Eksik" seçeneği (§7.3).
+    let mut eksik_var = false;
+    for (blok, kapali) in tablo_bloklari(r) {
+        for (i, s) in blok.iter().enumerate() {
+            match s.tur {
+                SatirTuru::Sayisal => {
                     let mut ad = Kurucu::default().duz(&s.degisken);
-                    if tabaka_etkin && tabakalar.contains(&s.degisken.as_str()) {
-                        ad = ad.ust("a");
-                        tabaka_isaretli = true;
+                    if kapali {
+                        ad = ad.ust(dipnot.harf(Dipnot::Kapali));
                     }
                     let t = s.test.as_ref();
-                    match t.map(|t| t.tur) {
-                        Some(TestTuru::FisherKesin) => fisher = true,
-                        Some(TestTuru::Permutasyon) => {
-                            permutasyon = permutasyon.or(t.and_then(|t| t.permutasyon));
-                        }
-                        _ => {}
-                    }
-                    let n_toplam = ozet_n(&s.deney) + ozet_n(&s.kontrol);
                     satirlar.push(ApaSatiri {
                         girinti: false,
                         hucreler: [
-                            ad.bitir(),
-                            Vec::new(),
-                            Vec::new(),
-                            test_hucresi(t, n_toplam, b, &dil),
-                            p_hucresi(t, b),
-                            Vec::new(),
+                            ad.isaretli(dil.sec(SAYI_SATIRI_TR, SAYI_SATIRI_EN)).bitir(),
+                            ozet_hucresi(&s.deney, b),
+                            ozet_hucresi(&s.kontrol, b),
+                            test_hucresi(t, 0, b, &dil),
+                            karar_hucresi(t, alfa, &dil),
+                            p_hucresi(t, alfa, b),
+                            smd_hucresi(s, b),
                         ],
                     });
                 }
-                let ad = Kurucu::default()
-                    .duz(dil.duzey_adi(s.duzey.as_deref().unwrap_or("")))
-                    .isaretli(", *n* (%)")
-                    .bitir();
-                satirlar.push(ApaSatiri {
-                    girinti: true,
-                    hucreler: [
-                        ad,
-                        ozet_hucresi(&s.deney, b),
-                        ozet_hucresi(&s.kontrol, b),
-                        Vec::new(),
-                        Vec::new(),
-                        smd_hucresi(s, b),
-                    ],
-                });
+                SatirTuru::Gosterge => {
+                    eksik_var = true;
+                    let ad = Kurucu::default()
+                        .duz(dil.sec("Eksik", "Missing"))
+                        .isaretli(", *n* (%)")
+                        .bitir();
+                    satirlar.push(ApaSatiri {
+                        girinti: true,
+                        hucreler: [
+                            ad,
+                            ozet_hucresi(&s.deney, b),
+                            ozet_hucresi(&s.kontrol, b),
+                            Vec::new(),
+                            Vec::new(),
+                            Vec::new(),
+                            smd_hucresi(s, b),
+                        ],
+                    });
+                }
+                SatirTuru::Duzey => {
+                    if s.duzey.as_deref() == Some(DUZEY_EKSIK) {
+                        eksik_var = true;
+                    }
+                    // Blok tek değişkenin seçenekleridir; test ilk seçenek satırındadır.
+                    if i == 0 {
+                        let mut ad = Kurucu::default().duz(&s.degisken);
+                        if tabaka_etkin && tabakalar.contains(&s.degisken.as_str()) {
+                            ad = ad.ust(dipnot.harf(Dipnot::Tabaka));
+                        }
+                        if kapali {
+                            ad = ad.ust(dipnot.harf(Dipnot::Kapali));
+                        }
+                        let t = s.test.as_ref();
+                        match t.map(|t| t.tur) {
+                            Some(TestTuru::FisherKesin) => fisher = true,
+                            Some(TestTuru::Permutasyon) => {
+                                permutasyon = permutasyon.or(t.and_then(|t| t.permutasyon));
+                            }
+                            _ => {}
+                        }
+                        let n_toplam = ozet_n(&s.deney) + ozet_n(&s.kontrol);
+                        satirlar.push(ApaSatiri {
+                            girinti: false,
+                            hucreler: [
+                                ad.bitir(),
+                                Vec::new(),
+                                Vec::new(),
+                                test_hucresi(t, n_toplam, b, &dil),
+                                karar_hucresi(t, alfa, &dil),
+                                p_hucresi(t, alfa, b),
+                                Vec::new(),
+                            ],
+                        });
+                    }
+                    let ad = Kurucu::default()
+                        .duz(dil.duzey_adi(s.duzey.as_deref().unwrap_or("")))
+                        .isaretli(", *n* (%)")
+                        .bitir();
+                    satirlar.push(ApaSatiri {
+                        girinti: true,
+                        hucreler: [
+                            ad,
+                            ozet_hucresi(&s.deney, b),
+                            ozet_hucresi(&s.kontrol, b),
+                            Vec::new(),
+                            Vec::new(),
+                            Vec::new(),
+                            smd_hucresi(s, b),
+                        ],
+                    });
+                }
             }
         }
     }
@@ -349,14 +459,15 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
             ))
         };
     }
-    not = not.isaretli(dil.sec(
-        " Gruplar yeniden rastgeleleme ile oluşturulduğundan *p* değerleri betimleyicidir; denge için SMD'ye bakılmalıdır.",
-        " Because groups were formed by rerandomization, *p* values are descriptive; balance should be judged by SMD.",
-    ));
+    // Birleşik Not cümlesi (§7.5, §10/4) ve eksik cümlesi (§7.3).
+    not = not.duz(" ").isaretli(dil.sec(NOT_P_TR, NOT_P_EN));
+    if eksik_var {
+        not = not.duz(" ").duz(dil.sec(NOT_EKSIK_TR, NOT_EKSIK_EN));
+    }
     if tabaka_cokmus {
         not = not.duz(dil.sec(
-            " Birebir eşit dağıtım yapılamadı.",
-            " Exact equal allocation was not possible.",
+            " Orantılı dağıtım yapılamadı.",
+            " Stratified allocation was not possible.",
         ));
     }
     let k = atanmayan_sayisi(r);
@@ -373,18 +484,23 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
         };
     }
 
-    let mut dipnotlar = Vec::new();
-    if tabaka_isaretli {
-        dipnotlar.push(
-            Kurucu::default()
-                .ust("a")
-                .duz(dil.sec(
-                    " Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir).",
-                    " These variables were used for stratification; within each stratum, participants were allocated in proportion to group sizes (allowing a difference of at most one participant due to rounding).",
-                ))
-                .bitir(),
-        );
-    }
+    // Dipnotlar harf sırasıyla (ilk görünüş sırası).
+    let dipnotlar = dipnot
+        .0
+        .iter()
+        .zip(DIPNOT_HARFLERI)
+        .map(|(d, harf)| {
+            let k = Kurucu::default().ust(harf).duz(" ");
+            match d {
+                Dipnot::Tabaka => k.duz(dil.sec(
+                    "Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir).",
+                    "These variables were used for stratification; within each stratum, participants were allocated in proportion to group sizes (allowing a difference of at most one participant due to rounding).",
+                )),
+                Dipnot::Kapali => k.duz(dil.sec(DIPNOT_KAPALI_TR, DIPNOT_KAPALI_EN)),
+            }
+            .bitir()
+        })
+        .collect();
 
     ApaTablosu {
         numara,

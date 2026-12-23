@@ -6,6 +6,7 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::io::Cursor;
 
+use crate::io::eski::v1_yapilandirma;
 use crate::io::sonuc::{AtamaSutunlari, BICIM_SURUMU, SAYFA_PARAMETRELER};
 use crate::{
     Allocation, AllocationConfig, CoreError, KriterOzeti, StrataPlan, Uyari, VariableEncoding,
@@ -38,6 +39,28 @@ fn okunamadi(m: impl std::fmt::Display) -> CoreError {
 /// Parametreler sayfasında `yapilandirma_json_1`, `_2`, … parçalarını (C sütunu) sırayla,
 /// arasına bir şey eklemeden birleştirip çözer.
 pub fn parametreler_oku(xlsx: &[u8]) -> Result<SonucParametreleri, CoreError> {
+    let (surum, mut deger) = parametreler_ham(xlsx)?;
+    if surum == 1 {
+        // Sürüm 1 (`role` alanlı) yapılandırma tek çeviriden geçer (spec §5); diğer alanlar
+        // bugünkü tiplerle okunur.
+        let eski = deger
+            .get_mut("config")
+            .map(serde_json::Value::take)
+            .ok_or_else(|| okunamadi("config yok"))?;
+        let config = v1_yapilandirma(eski)?;
+        deger["config"] = serde_json::to_value(config).map_err(okunamadi)?;
+    }
+    parametreler_coz(deger)
+}
+
+/// Bugünkü biçimdeki (sürüm 1 çevrilmiş ya da sürüm 2) makine JSON'unu çözer.
+pub(crate) fn parametreler_coz(deger: serde_json::Value) -> Result<SonucParametreleri, CoreError> {
+    serde_json::from_value(deger).map_err(okunamadi)
+}
+
+/// Parametreler sayfasının makine JSON'u ve `bicim_surumu`'su, sürüme göre çevrilmeden.
+/// Desteklenenden yeni sürüm `BicimSurumuYeni` döner.
+pub(crate) fn parametreler_ham(xlsx: &[u8]) -> Result<(u32, serde_json::Value), CoreError> {
     let mut kitap: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx))
         .map_err(|e| okunamadi(format!("dosya açılamadı: {e}")))?;
     let aralik = kitap
@@ -87,5 +110,6 @@ pub fn parametreler_oku(xlsx: &[u8]) -> Result<SonucParametreleri, CoreError> {
             desteklenen: BICIM_SURUMU,
         });
     }
-    serde_json::from_value(deger).map_err(okunamadi)
+    // `surum <= BICIM_SURUMU`: u32'ye sığar.
+    Ok((surum as u32, deger))
 }

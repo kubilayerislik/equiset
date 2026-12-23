@@ -35,19 +35,22 @@ fn eksik(yontem: equiset_core::MissingMethod) -> AllocationResult {
     atayici(&b, c).0
 }
 
+/// APA tablosunun sütun sayısı: Değişken, deney, kontrol, Test, Karar, p, SMD.
+const S: usize = 7;
+
 fn metin(h: &Hucre) -> String {
     h.iter().map(|p| p.metin.as_str()).collect()
 }
 
 /// Sayfanın beklenen düz metin ızgarası: numara, başlık, üst başlık, alt başlık,
-/// veri satırları, Not, dipnotlar (Not ve dipnotlar A sütununda, A:F birleşik).
-fn izgara(t: &ApaTablosu) -> Vec<[String; 6]> {
+/// veri satırları, Not, dipnotlar (Not ve dipnotlar A sütununda, A:G birleşik).
+fn izgara(t: &ApaTablosu) -> Vec<[String; S]> {
     let tek = |h: &Hucre| {
-        let mut s: [String; 6] = Default::default();
+        let mut s: [String; S] = Default::default();
         s[0] = metin(h);
         s
     };
-    let alti = |h: &[Hucre; 6]| -> [String; 6] { std::array::from_fn(|i| metin(&h[i])) };
+    let alti = |h: &[Hucre; S]| -> [String; S] { std::array::from_fn(|i| metin(&h[i])) };
     let mut v = vec![tek(&t.numara), tek(&t.baslik)];
     v.push(alti(&t.ust_baslik));
     v.push(alti(&t.alt_baslik));
@@ -65,12 +68,12 @@ fn hucre_metni(d: Option<&Data>) -> String {
     }
 }
 
-fn sayfa_izgarasi(xlsx: &[u8], sayfa: &str) -> Vec<[String; 6]> {
+fn sayfa_izgarasi(xlsx: &[u8], sayfa: &str) -> Vec<[String; S]> {
     let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx.to_vec())).unwrap();
     let r = wb.worksheet_range(sayfa).unwrap();
     assert_eq!(r.start(), Some((0, 0)), "{sayfa}: A1'den başlamalı");
     let (son_satir, son_sutun) = r.end().unwrap();
-    assert!(son_sutun <= 5, "{sayfa}: F sütunundan öteye taşma");
+    assert!(son_sutun <= 6, "{sayfa}: G sütunundan öteye taşma");
     (0..=son_satir)
         .map(|i| std::array::from_fn(|j| hucre_metni(r.get_value((i, j as u32)))))
         .collect()
@@ -221,10 +224,10 @@ fn italik_ust_simge_ve_kenarlik() {
             xml.matches(" t=\"s\"").count(),
             "{sayfa}: metin olmayan hücre"
         );
-        // Not ve her dipnot A:F birleşik tek satır.
+        // Not ve her dipnot A:G birleşik tek satır.
         let ilk = 4 + t.satirlar.len() + 1; // Not'un 1 tabanlı satırı
         let mut birlesik: Vec<String> = (0..=t.dipnotlar.len())
-            .map(|k| format!("<mergeCell ref=\"A{0}:F{0}\"/>", ilk + k))
+            .map(|k| format!("<mergeCell ref=\"A{0}:G{0}\"/>", ilk + k))
             .collect();
         birlesik.sort();
         let mut bulunan: Vec<String> = xml
@@ -237,22 +240,22 @@ fn italik_ust_simge_ve_kenarlik() {
     }
 }
 
-/// Sayfa XML'indeki `<col min=".." max=".." width="..">` öğelerinden A..F genişlikleri.
-fn sutun_genislikleri(xlsx: &[u8], sayfa: &str) -> [f64; 6] {
+/// Sayfa XML'indeki `<col min=".." max=".." width="..">` öğelerinden A..G genişlikleri.
+fn sutun_genislikleri(xlsx: &[u8], sayfa: &str) -> [f64; S] {
     let xml = zip_dosyasi(xlsx, &sayfa_xml_yolu(xlsx, sayfa));
     let oznitelik = |oge: &str, ad: &str| -> String {
         let a = format!(" {ad}=\"");
         let b = oge.find(&a).unwrap_or_else(|| panic!("{ad} yok: {oge}")) + a.len();
         oge[b..b + oge[b..].find('"').unwrap()].to_string()
     };
-    let mut g = [f64::NAN; 6];
+    let mut g = [f64::NAN; S];
     for oge in xml.split("<col ").skip(1) {
         let oge = format!(" {}", &oge[..oge.find("/>").unwrap()]);
         let min: usize = oznitelik(&oge, "min").parse().unwrap();
         let max: usize = oznitelik(&oge, "max").parse().unwrap();
         let w: f64 = oznitelik(&oge, "width").parse().unwrap();
         for s in min..=max {
-            if (1..=6).contains(&s) {
+            if (1..=S).contains(&s) {
                 g[s - 1] = w;
             }
         }
@@ -265,8 +268,8 @@ fn sutun_genislikleri(xlsx: &[u8], sayfa: &str) -> [f64; 6] {
 }
 
 /// Başlık ve gövde satırlarında (Not/dipnot hariç) her sütunun en uzun hücresi (karakter).
-fn en_uzun_hucreler(t: &ApaTablosu) -> [usize; 6] {
-    let mut m = [0usize; 6];
+fn en_uzun_hucreler(t: &ApaTablosu) -> [usize; S] {
+    let mut m = [0usize; S];
     let satirlar = [&t.ust_baslik, &t.alt_baslik]
         .into_iter()
         .chain(t.satirlar.iter().map(|s| &s.hucreler));
@@ -278,9 +281,9 @@ fn en_uzun_hucreler(t: &ApaTablosu) -> [usize; 6] {
     m
 }
 
-fn genislik_yeterli(r: &AllocationResult, ad: &str) -> [[f64; 6]; 2] {
+fn genislik_yeterli(r: &AllocationResult, ad: &str) -> [[f64; S]; 2] {
     let xlsx = sonuc_yaz(r).unwrap();
-    let mut sonuc = [[0.0; 6]; 2];
+    let mut sonuc = [[0.0; S]; 2];
     for (k, (sayfa, b)) in [
         (SAYFA_APA_TR, ApaBicimi::TrVirgul),
         (SAYFA_APA_EN, ApaBicimi::En),
@@ -290,7 +293,7 @@ fn genislik_yeterli(r: &AllocationResult, ad: &str) -> [[f64; 6]; 2] {
     {
         let g = sutun_genislikleri(&xlsx, sayfa);
         let m = en_uzun_hucreler(&apa_tablosu(r, b));
-        for j in 0..6 {
+        for j in 0..S {
             assert!(
                 g[j] >= m[j] as f64 * 1.2,
                 "{ad} {sayfa} sütun {j}: genişlik {} < {} karakter × 1,2",
@@ -360,11 +363,11 @@ fn uc_yatay_cizgi() {
             .collect()
     };
     let xml = zip_dosyasi(&xlsx, &sayfa_xml_yolu(&xlsx, SAYFA_APA_TR));
-    // Her satır için A..F hücrelerinin (üst, alt) kenarlığı.
+    // Her satır için A..G hücrelerinin (üst, alt) kenarlığı.
     let n = 4 + t.satirlar.len() + 1 + t.dipnotlar.len();
     for satir in 1..=n {
         let beklenen = (satir == 3, satir == 4 || satir == 4 + t.satirlar.len());
-        for sutun in ["A", "B", "C", "D", "E", "F"] {
+        for sutun in ["A", "B", "C", "D", "E", "F", "G"] {
             let anahtar = format!("<c r=\"{sutun}{satir}\"");
             let stil = xml.find(&anahtar).map(|b| {
                 let c = &xml[b..b + xml[b..].find('>').unwrap()];
@@ -378,4 +381,99 @@ fn uc_yatay_cizgi() {
             assert_eq!(gercek, beklenen, "{sutun}{satir}: (üst, alt) kenarlık");
         }
     }
+}
+
+// ---- v0.3.1 (Görev 6): Karar sütunu ve α ----
+
+fn kapali() -> AllocationResult {
+    senaryolar::kapali_senaryo(senaryolar::KapaliSecenek {
+        tabaka: true,
+        bos_boy: true,
+        ..Default::default()
+    })
+}
+
+#[test]
+fn apa_excel_yedi_sutun_iki_sayfa() {
+    let r = kapali();
+    for alfa in equiset_core::Alfa::HEPSI {
+        let r = equiset_core::alfa_ile(&r, alfa);
+        let xlsx = sonuc_yaz(&r).unwrap();
+        for (sayfa, b, baslik) in [
+            (SAYFA_APA_TR, ApaBicimi::TrVirgul, "Karar (α = "),
+            (SAYFA_APA_EN, ApaBicimi::En, "Decision (α = "),
+        ] {
+            let t = apa_tablosu(&r, b);
+            let izg = sayfa_izgarasi(&xlsx, sayfa);
+            assert_eq!(izg, izgara(&t), "{sayfa}");
+            // Alt başlık (4. satır): Değişken, deney, kontrol, Test, Karar, p, SMD.
+            assert!(izg[3][4].starts_with(baslik), "{sayfa}: {:?}", izg[3]);
+            assert_eq!(izg[3][5], "p");
+            assert_eq!(izg[3][6], "SMD");
+            // Kapalı bilgilerin satırlarında Karar dolu.
+            let boy = izg.iter().find(|s| s[0].starts_with("Boyb, ")).unwrap();
+            assert!(!boy[4].is_empty() && !boy[5].is_empty());
+        }
+        // α italik parça.
+        assert!(
+            zengin_parcalar(&xlsx)
+                .iter()
+                .any(|(rpr, t)| t == "α" && rpr.contains("<i/>")),
+            "α italik değil"
+        );
+    }
+}
+
+/// Sayfanın tam dökümü (hücre türüyle).
+fn dokum(xlsx: &[u8], sayfa: &str) -> Vec<Vec<String>> {
+    let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx.to_vec())).unwrap();
+    let r = wb.worksheet_range(sayfa).unwrap();
+    r.rows()
+        .map(|s| s.iter().map(|h| format!("{h:?}")).collect())
+        .collect()
+}
+
+/// Parametreler: JSON dışındaki satırlar ve birleştirilmiş JSON.
+fn parametreler(xlsx: &[u8]) -> (Vec<Vec<String>>, serde_json::Value) {
+    let mut json = String::new();
+    let mut diger = Vec::new();
+    let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx.to_vec())).unwrap();
+    let r = wb
+        .worksheet_range(equiset_core::io::sonuc::SAYFA_PARAMETRELER)
+        .unwrap();
+    for s in r.rows() {
+        if s[0].to_string().starts_with("yapilandirma_json_") {
+            json.push_str(&s[2].to_string());
+        } else {
+            diger.push(s.iter().map(|h| format!("{h:?}")).collect());
+        }
+    }
+    (diger, serde_json::from_str(&json).unwrap())
+}
+
+#[test]
+fn alfa_atamayi_ve_denge_sayfasini_degistirmez() {
+    let r = kapali();
+    let dosyalar: Vec<Vec<u8>> = equiset_core::Alfa::HEPSI
+        .iter()
+        .map(|&a| sonuc_yaz(&equiset_core::alfa_ile(&r, a)).unwrap())
+        .collect();
+    let (diger0, mut json0) = parametreler(&dosyalar[0]);
+    assert_eq!(json0["config"]["alfa"], "0.05");
+    json0["config"]["alfa"] = serde_json::Value::Null;
+    for (x, beklenen) in dosyalar.iter().zip(["0.05", "0.01", "0.001"]) {
+        for sayfa in ["Atama", "Denge raporu"] {
+            assert_eq!(dokum(x, sayfa), dokum(&dosyalar[0], sayfa), "{sayfa}");
+        }
+        let (diger, mut json) = parametreler(x);
+        assert_eq!(diger, diger0);
+        assert_eq!(json["config"]["alfa"], beklenen);
+        json["config"]["alfa"] = serde_json::Value::Null;
+        assert_eq!(json, json0);
+    }
+    // APA sayfaları α'ya göre değişir.
+    assert_ne!(
+        dokum(&dosyalar[0], SAYFA_APA_TR),
+        dokum(&dosyalar[1], SAYFA_APA_TR)
+    );
 }

@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import { atamaDongusu, mesajKanaliErtele, sonrakiDilim, type AtayiciBenzeri } from './atama-dongusu.ts';
 import type { IlerlemeView, SonucView } from './generated/wasm-pkg/equiset_wasm';
 
-const SONUC = { xlsx: new Uint8Array([1]), rapor: 'r', uyarilar: 'u', kriter: 'k', apa: 'a', grafik: 'g' } as SonucView;
+const SONUC = {
+  rapor: 'r',
+  uyarilar: 'u',
+  kriter: 'k',
+  grafik: 'g',
+  sonuclar: [{ alfa: '0.05', xlsx: new Uint8Array([1]), apa: 'a' }],
+} as SonucView;
 
 function sahte(kabulDilimi: number, hata?: unknown) {
   const s = { stepArgs: [] as number[], finish: 0, free: 0 };

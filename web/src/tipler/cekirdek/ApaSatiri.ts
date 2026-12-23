@@ -3,10 +3,10 @@
 import type { Parca } from "./Parca";
 
 /**
- * Tablo satırı. Sütunlar: Değişken, deney, kontrol, Test, *p*, SMD.
+ * Tablo satırı. Sütunlar: Değişken, deney, kontrol, Test, Karar, *p*, SMD.
  */
 export type ApaSatiri = { 
 /**
  * Seçenek ve eksik göstergesi satırları girintilidir.
  */
-girinti: boolean, hucreler: [Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>], };
+girinti: boolean, hucreler: [Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>, Array<Parca>], };

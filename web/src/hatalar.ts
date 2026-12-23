@@ -1,6 +1,7 @@
 // Bütün hata ve uyarı metinleri (tasarım §8, yerleşim B). Arayüzde sabit metinle hata yazılmaz.
 // Metinler sorunu ve kullanıcının yapacağı şeyi söyler; istatistik terimi içermez.
 import type { HataKodu } from './tipler/cekirdek/HataKodu';
+import type { MissingMethod } from './tipler/cekirdek/MissingMethod';
 import type { Uyari } from './tipler/cekirdek/Uyari';
 import type { ISTEMCI_HATA_KODLARI, WasmIstemciHatasi } from './wasm-istemci-cekirdek';
 
@@ -165,7 +166,7 @@ export type UyariBaglami = {
 };
 
 /**
- * `TABAKALAMA_KAPALI` metni; `bilgiler` birebir eşit dağıtılamayan sütunların başlıklarıdır.
+ * `TABAKALAMA_KAPALI` metni; `bilgiler` orantılı dağıtılamayan sütunların başlıklarıdır.
  * Boşsa ya da verilmezse bilgi adı yazılmaz. Sonuç ekranı çöken tabaka satırının altında da
  * bu cümleyi (o sütunla) gösterir.
  */
@@ -173,14 +174,24 @@ export function tabakalamaKapaliMetni(bilgiler: string[] = []): string {
   const coklu = bilgiler.length > 1;
   const bas =
     bilgiler.length === 0
-      ? 'Birebir eşit dağıtım yapılamadı'
-      : `${veListesi(bilgiler)} ${coklu ? 'bilgilerine' : 'bilgisine'} göre birebir eşit dağıtım yapılamadı`;
+      ? 'Orantılı dağıtım yapılamadı'
+      : `${veListesi(bilgiler)} ${coklu ? 'bilgilerine' : 'bilgisine'} göre orantılı dağıtım yapılamadı`;
   const bunlar = coklu ? 'Bu bilgiler' : 'Bu bilgi';
-  return `${bas}: bazı seçenekler çok az kişide olduğu için gruplar ${coklu ? 'bu bilgilere' : 'bu bilgiye'} göre bölünemedi. ${bunlar} yine de diğerleriyle birlikte dengelendi. Birebir eşitlik gerekiyorsa az kişili seçenekleri birleştirmeyi ya da birebir eşit dağıtımı daha az bilgiyle yapmayı deneyin.`;
+  return `${bas}: bazı seçenekler çok az kişide olduğu için gruplar ${coklu ? 'bu bilgilere' : 'bu bilgiye'} göre bölünemedi. ${bunlar} yine de diğerleriyle birlikte dengelendi. Orantılı dağıtım gerekiyorsa az kişili seçenekleri birleştirmeyi ya da “orantılı dağıt” kutusunu daha az bilgide işaretlemeyi deneyin.`;
 }
 
 /** Bilgiler ekranında herkeste aynı değer olan sütunun anahtarının yanındaki metin. */
-export const SABIT_SUTUN_ACIKLAMASI = "Herkeste aynı değer var; dengelemeye katılamaz.";
+export const SABIT_SUTUN_ACIKLAMASI = "Herkeste aynı değer.";
+
+/** Bilgiler ekranında hiç değeri olmayan sütunun anahtarının yanındaki metin. */
+export const BOS_SUTUN_ACIKLAMASI = "Hiç değer yok; dengelemeye katılamaz.";
+
+/**
+ * Bilgiler ekranında kapalı (dengelenmeyen) sayı sütununda ondalık ayırıcı çelişkisi: Devam'ı
+ * kilitlemez; ayırıcı seçilirse sütun APA tablosuna girer (tasarım §7.1).
+ */
+export const kapaliCeliskiMetni = (sutun: string) =>
+  `“${sutun}” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor. Bu bilgi dengelenmiyor; APA tablosunda yer alması için ondalık ayırıcıyı seçin. Seçime uymayan sayılar boş sayılır.`;
 
 /** Sonuç ekranında herkeste aynı değer olan bilginin durum etiketi (seçili kalmışsa). */
 export const HERKESTE_AYNI_ETIKETI = "— Herkeste aynı";
@@ -208,7 +219,8 @@ export const APA_METINLERI = {
 
 /**
  * Denge grafiği (v0.3.0 tasarım §6): başlık cümlesi, yönerge, şerit, eksen ve yön yazıları.
- * Grafik aynalıdır: SMD deney − kontrol; pozitif fark solda (deney), negatif sağda (kontrol).
+ * Grafik aynalıdır (Görev 27): SMD deney − kontrol; pozitif fark solda (deney), negatif sağda (kontrol).
+ * Satırın ekran okuyucu metni `metinler-v031.ts`'te (`GRAFIK_OKUNAN`).
  */
 export const GRAFIK_METINLERI = {
   hepsiYakin: 'Bütün bilgilerde iki grup birbirine çok yakın.',
@@ -226,11 +238,6 @@ export const GRAFIK_METINLERI = {
   fark: 'Fark',
   tabloBaglantisi: 'Aynı bilgiler aşağıdaki tabloda',
   grafikAdi: 'Denge grafiği',
-  /** Satırın ekran okuyucu metni: "{ad}: fark {fark}, {deney} {değer}, {kontrol} {değer}". */
-  okunan: (ad: string, fark: string, degerler: [string, string, string, string] | null) =>
-    degerler === null
-      ? `${ad}: fark ${fark}`
-      : `${ad}: fark ${fark}, ${degerler[0]} ${degerler[1]}, ${degerler[2]} ${degerler[3]}`,
 } as const;
 
 /** Bilgi adsız `TABAKALAMA_KAPALI` metni. */
@@ -243,9 +250,9 @@ const KUCUKLER_ARTI = KUCUKLER + ' + ';
 /**
  * Tabakalama tek tabakaya çöktüğünde (hedef "Tüm katılımcılar") birleştirme uyarısının metni.
  * `TABAKALAMA_KAPALI` ile aynı uyarı listesinde yan yana çıktığı için aynı cümle yinelenmez;
- * yalnız birebir eşit dağıtılamadığını ve nedenini söyler.
+ * yalnız orantılı dağıtılamadığını ve nedenini söyler.
  */
-const BIRLESTIRME_COKTU = 'Seçeneklerde gruplara bölünecek kadar kişi olmadığı için bu bilgi birebir eşit dağıtılamadı.';
+const BIRLESTIRME_COKTU = 'Seçeneklerde gruplara bölünecek kadar kişi olmadığı için bu bilgi orantılı dağıtılamadı.';
 
 /**
  * `TABAKA_BIRLESTIRILDI` için düz cümle ("tabaka" kelimesi geçmez); Sonuç ekranı ve uyarı
@@ -267,11 +274,11 @@ export function birlestirmeMetni(u: { ozgun: string[]; hedef: string }): string 
   if (kucukler.length === 0) return null;
   const tek = kucukler.length === 1;
   const neden = `${veListesi(kucukler)} ${tek ? 'seçeneğinde' : 'seçeneklerinde'} az kişi olduğu için`;
-  if (ortak !== null) return `${neden} ${tirnak(ortak)} ile birlikte eşit dağıtıldı.`;
+  if (ortak !== null) return `${neden} ${tirnak(ortak)} ile birlikte orantılı dağıtıldı.`;
   const ad = tirnak(KUCUKLER);
   return tek
-    ? `${neden} bu seçenek ${ad} adıyla ayrı olarak eşit dağıtıldı.`
-    : `${neden} bu seçenekler ${ad} adıyla birlikte eşit dağıtıldı.`;
+    ? `${neden} bu seçenek ${ad} adıyla ayrı olarak orantılı dağıtıldı.`
+    : `${neden} bu seçenekler ${ad} adıyla birlikte orantılı dağıtıldı.`;
 }
 
 function liste(ogeler: string[], sinir = 10): string {
@@ -280,8 +287,11 @@ function liste(ogeler: string[], sinir = 10): string {
   return kalan > 0 ? `${ilk} ve ${sayi(kalan)} tane daha` : ilk;
 }
 
-/** Okuma sırasında bilinen sayı olmayan değerler (`ColumnSchema`); satır listesi yerine geçer. */
-export type SayiOlmayanAyrinti = { sayi: number; ornek: string; tekDeger: boolean };
+/**
+ * Okuma sırasında bilinen sayı olmayan değerler (`ColumnSchema`); satır listesi yerine geçer.
+ * `eksik` o anki eksik veri yöntemidir (Görev 33): "Gruplara alma"da cümleye ek gelir.
+ */
+export type SayiOlmayanAyrinti = { sayi: number; ornek: string; tekDeger: boolean; eksik: MissingMethod };
 
 type UyariBicimi<K extends Uyari['kod']> = (
   u: Extract<Uyari, { kod: K }>,
@@ -302,7 +312,7 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
   SABIT_SUTUN: (u) => `${tirnak(u.sutun)} sütununda herkeste aynı değer var; bu sütun dengelemeye bir şey katmaz.`,
   BOS_SUTUN: (u) => `${tirnak(u.sutun)} sütununda hiç değer yok.`,
   COK_DUZEYLI: (u) =>
-    `${tirnak(u.sutun)} sütununda ${sayi(u.duzey_sayisi)} farklı seçenek var. Az kişili seçenekleri birleştirmeyi ya da bu sütunu kullanmamayı düşünün.`,
+    `${tirnak(u.sutun)} sütununda ${sayi(u.duzey_sayisi)} farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirin ya da bu bilgiyi kapalı bırakın.`,
   NADIR_DUZEY: (u) =>
     `${tirnak(u.sutun)} sütununda çok az kişide görülen seçenekler var: ${liste(u.duzeyler)}. Bunları birleştirmeyi düşünün.`,
   BIRLESIK_HUCRE: (u) =>
@@ -321,7 +331,11 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
     const ne = ayrinti.tekDeger
       ? `${tirnak(kisalt(ayrinti.ornek))} yazıyor`
       : `sayı olmayan bir değer yazıyor (örneğin ${tirnak(kisalt(ayrinti.ornek))})`;
-    return `${sayi(ayrinti.sayi)} kişide ${tirnak(u.sutun)} yerine ${ne}. Bu kişilerin ${tirnak(u.sutun)} bilgisi boş sayılacak.`;
+    const disarida =
+      ayrinti.eksik === 'exclude_rows'
+        ? ' Bilgisi eksik kişiler gruplara alınmayacağı için bu kişiler de dışarıda kalacak.'
+        : '';
+    return `${sayi(ayrinti.sayi)} kişide ${tirnak(u.sutun)} yerine ${ne}. Bu kişilerin ${tirnak(u.sutun)} bilgisi boş sayılacak.${disarida}`;
   },
   EKSIK_NEDENIYLE_DISARIDA: (u, adlar) =>
     adlar
@@ -333,15 +347,17 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
     const ilk = !baglam
       ? 'Dengelenecek ek bir bilgi kalmadığı için gruplar ek bir denge araması yapılmadan oluşturuldu.'
       : baglam.tabakaSutunlari.length > 0 && baglam.tabakalamaEtkin !== false
-        ? 'Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre birebir eşit dağıtıldı; geri kalanı rastgele belirlendi.'
+        ? 'Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre orantılı dağıtıldı; geri kalanı rastgele belirlendi.'
         : 'Dengelenecek bir bilgi kalmadığı için gruplar yalnızca rastgele oluşturuldu.';
-    return `${ilk} Seçtiğiniz bilgiler ya herkeste aynı ya da birebir eşit dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.`;
+    return `${ilk} Seçtiğiniz bilgiler ya herkeste aynı ya da orantılı dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.`;
   },
   RANK_DUSUK: () =>
     'Seçtiğiniz bilgilerden bazıları birbirini tekrarlıyor: biri bilinince diğeri de biliniyor. Bunlar dengelemeye bir kez katıldı; bu sonucu etkilemez. İsterseniz tekrarlayan bilgilerden birini kapatabilirsiniz.',
   SONLU_OLMAYAN_ISTATISTIK: (u) => `${tirnak(u.degisken)} için bir istatistik hesaplanamadı ve “—” gösterildi.`,
   KULLANILMAYAN_SUTUN_UYARILARI: (u) =>
     `Kullanılmayan ${sayi(u.sutun_sayisi)} sütunda ${sayi(u.uyari_sayisi)} okuma uyarısı var.`,
+  KAPALI_SUTUN_ATLANDI: (u) =>
+    `${tirnak(u.sutun)} sütununun ondalık ayırıcısı belirlenemediği için bu sütun APA tablosuna alınmadı. Bilgiler adımında ayırıcıyı seçerseniz tabloya girer.`,
 };
 
 /**

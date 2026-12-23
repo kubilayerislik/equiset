@@ -1,10 +1,11 @@
 // Oluşturuluyor ve Sonuç ekranları (tasarım §5.4, §5.5, §5.5.1): hüküm, indirme adı, tabaka
 // satırı, Ayrıntılı denge raporu, ayrılma uyarısı, "Yeni dosyayla başla" onayı, tekrar uyarısı,
 // Oluşturuluyor'da İptal ve tarayıcı geri.
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Dialog, Page } from '@playwright/test';
-import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc } from './yardimci';
+import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc, sabitTohum } from './yardimci';
 import { xlsxDosyasi, type Hucre } from './xlsx-uret.ts';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
@@ -29,10 +30,17 @@ async function gruplaraGec(page: Page, dosya: string | ReturnType<typeof xlsxDos
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-2$/);
   if (ilTabaka)
-    await satir(page, 'İl').getByRole('checkbox', { name: 'Her seçeneği gruplara birebir eşit dağıt' }).check();
+    await satir(page, 'İl').getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' }).check();
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-3$/);
   await expect(page.getByTestId('devam')).toBeEnabled({ timeout: okumaSuresi });
+}
+
+/** Ayrıntılı denge raporunu ve içindeki kapalı "Ayrıntılı grafik" bölümünü açar. */
+async function grafigiAc(page: Page) {
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await page.locator('summary', { hasText: 'Ayrıntılı grafik' }).click();
+  await expect(page.getByTestId('love-grafigi')).toBeVisible();
 }
 
 async function olustur(page: Page) {
@@ -76,11 +84,12 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   // Yerel saatle 11 Aralık 2026 öğlen: dosya adı tarihi yerel gündür.
   await page.clock.setFixedTime(new Date(2026, 11, 11, 12, 0, 0));
   await gruplaraGec(page, TABAKALI, true);
+  await sabitTohum(page);
   await olustur(page);
 
   await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 300 kişi · Kontrol 300 kişi');
   const il = page.locator('[data-testid="durum-satiri"][data-baslik="İl"]');
-  await expect(il).toContainText('birebir eşit dağıtıldı');
+  await expect(il).toContainText('orantılı dağıtıldı');
   await expect(page.getByTestId('tekrar-uyarisi')).toHaveCount(0);
   // İstatistik terimleri yalnız katlı raporun içinde.
   await expect(page.getByText(/SMD|p-değer/).filter({ visible: true })).toHaveCount(0);
@@ -89,11 +98,14 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   await expect(page.locator('main .bg-accent')).toHaveCount(1);
 
   // Ayrıntılı denge raporu.
-  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await grafigiAc(page);
   await expect(page.getByTestId('love-satiri').first()).toBeVisible();
   expect(await page.getByTestId('love-satiri').count()).toBeGreaterThan(0);
   await expect(
-    page.getByTestId('love-okunan').filter({ hasText: /^Yaş: fark −?\d,\d{3}, Deney \d+,\d{2}, Kontrol \d+,\d{2}$/ }),
+    page.getByTestId('love-okunan').filter({
+      hasText:
+        /^Yaş: (küçük fark; )?fark \d,\d{3}; (Deney grubunda daha fazla|Kontrol grubunda daha fazla|iki grupta aynı) \(Deney \d+,\d{2}, Kontrol \d+,\d{2}\)\.$/,
+    }),
   ).toHaveCount(1);
   // Ayrıntılı tablo: SMD ve p üç ondalık, p baştaki sıfırsız (çekirdeğin metni).
   const yasSatiri = page.getByTestId('rapor-tablosu').locator('tbody tr').filter({ has: page.locator('td:first-child', { hasText: /^Yaş$/ }) });
@@ -120,6 +132,154 @@ test('mutlu yol: hüküm, kişi sayıları, tabaka satırı, rapor, indirme adı
   const ihlaller = await page.evaluate(() => window.__cspIhlalleri ?? []);
   expect(ihlaller).toEqual([]);
   expect(await ayrilmaDiyalogu(page)).toBe(false);
+});
+
+test('α: değişince tekrar uyarısı çıkmaz, indirilmeyen α için ayrılma uyarısı yeniden çıkar; şablon ve yeniden atama seçili α\'yı taşır', async ({ page }) => {
+  await gruplaraGec(page, TABAKALI, false);
+  await olustur(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  const alfa = (ad: string) =>
+    page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: ad, exact: true });
+  const indir = async () => {
+    const indirme = page.waitForEvent('download');
+    await page.getByRole('button', { name: "Excel'i indir" }).click();
+    return readFileSync(await (await indirme).path());
+  };
+  const sablonAlfasi = async (dugme: string) => {
+    const indirme = page.waitForEvent('download');
+    await page.getByRole('button', { name: dugme }).click();
+    return (JSON.parse(readFileSync(await (await indirme).path(), 'utf8')) as { alfa: string }).alfa;
+  };
+  const bildirim = page.getByText('İndirildi.', { exact: true });
+
+  expect(await ayrilmaEngelli(page)).toBe(true);
+  const dosya05 = await indir();
+  await expect(bildirim).toBeVisible();
+  await expect.poll(() => ayrilmaEngelli(page)).toBe(false);
+
+  // 0,01'in dosyası indirilmedi: uyarı yeniden çıkar; gruplar yeniden oluşturulmaz.
+  await alfa('0,01').click();
+  await expect(page).toHaveURL(/#adim-5$/);
+  await expect(page.getByTestId('tekrar-uyarisi')).toHaveCount(0);
+  await expect(bildirim).toHaveCount(0);
+  await expect.poll(() => ayrilmaEngelli(page)).toBe(true);
+  // İndirilmiş α'ya dönünce uyarı yok.
+  await alfa('0,05').click();
+  await expect.poll(() => ayrilmaEngelli(page)).toBe(false);
+  await alfa('0,01').click();
+  const dosya01 = await indir();
+  expect(dosya01.equals(dosya05)).toBe(false);
+  await expect.poll(() => ayrilmaEngelli(page)).toBe(false);
+
+  // Şablon: Sonuç'ta ve Gruplar'a dönünce seçili α.
+  expect(await sablonAlfasi('Bu ayarları sonraki çalışma için kaydet')).toBe('0.01');
+  await page.getByRole('button', { name: 'Ayarlara dön' }).click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+  expect(await sablonAlfasi('Ayarları şablon olarak kaydet')).toBe('0.01');
+  // α değişimi yeni bir atama sayılmaz (Gruplar'da da tekrar uyarısı yok).
+  await expect(page.getByText(TEKRAR_UYARISI)).toHaveCount(0);
+
+  // Yeniden atama son seçilen α ile başlar; onun dosyası henüz indirilmedi.
+  await olustur(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await expect(alfa('0,01')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#apa-tablosu thead')).toContainText('Karar (α = ,01)');
+  await expect.poll(() => ayrilmaEngelli(page)).toBe(true);
+});
+
+test('α 0,05 değilse indirme düğmesinin yanında yazılı; başka α indirildiyse yeni dosya onayı seçili α\'yı anar', async ({ page }) => {
+  await gruplaraGec(page, TABAKALI, false);
+  await olustur(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  const alfa = (ad: string) =>
+    page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: ad, exact: true });
+  const indirDugmesi = page.getByRole('button', { name: "Excel'i indir" });
+  const not = page.getByTestId('alfa-indirme-notu');
+  await expect(not).toHaveCount(0);
+  await expect(indirDugmesi).toHaveAccessibleDescription('');
+  const indirme = page.waitForEvent('download');
+  await indirDugmesi.click();
+  await indirme;
+
+  for (const ad of ['0,01', '0,001']) {
+    await alfa(ad).click();
+    await expect(not).toHaveText(`APA sayfaları α = ${ad} ile yazılır.`);
+    await expect(not).toBeVisible();
+    await expect(indirDugmesi).toHaveAccessibleDescription(`APA sayfaları α = ${ad} ile yazılır.`);
+  }
+
+  // 0,05'in dosyası indirildi, 0,001'inki indirilmedi: soru seçili α'yı söyler.
+  const yeni = page.getByRole('button', { name: 'Yeni dosyayla başla' });
+  await yeni.click();
+  const onay = page.getByTestId('yeni-dosya-onayi');
+  await expect(onay).toContainText("α = 0,001 ile yazılan Excel'i indirmediniz. Yine de yeni dosyaya geçilsin mi?");
+
+  // Soru açıkken dosya indirilince soru kapanır.
+  const ikinciIndirme = page.waitForEvent('download');
+  await indirDugmesi.click();
+  await ikinciIndirme;
+  await expect(onay).toHaveCount(0);
+  // İndirilmemiş 0,01'de soru yeniden açılır.
+  await alfa('0,01').click();
+  await yeni.click();
+  await expect(onay).toContainText('α = 0,01 ile yazılan');
+
+  // İndirilmiş α'ya dönünce açık soru ve not kalkar; yeni dosyaya sorulmadan geçilir.
+  await alfa('0,05').click();
+  await expect(onay).toHaveCount(0);
+  await expect(not).toHaveCount(0);
+  await yeni.click();
+  await expect(page).toHaveURL(/#adim-1$/);
+});
+
+test('α dosya adı: 0,05\'te eksiz, 0,01 ve 0,001\'de noktalı ek; 0,05\'e dönünce ek kalkar; ekli adla inen dosya ayar kaynağı olur ve α\'sı gelir', async ({ page }, info) => {
+  // Spec §6.1 "Dosya adı". Yerel saatle 11 Aralık 2026 öğlen: dosya adı tarihi yerel gündür.
+  await page.clock.setFixedTime(new Date(2026, 11, 11, 12, 0, 0));
+  const ORNEK = testdata('ornek-kucuk.xlsx');
+  await gruplaraGec(page, ORNEK, false);
+  await olustur(page);
+  const raporuAc = () => page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await raporuAc();
+  const alfa = (ad: string) =>
+    page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: ad, exact: true });
+  const indir = async () => {
+    const indirme = page.waitForEvent('download');
+    await page.getByRole('button', { name: "Excel'i indir" }).click();
+    return indirme;
+  };
+  const GOVDE = 'equiset-sonuc-ornek-kucuk-2026-12-11';
+
+  expect((await indir()).suggestedFilename()).toBe(`${GOVDE}.xlsx`);
+  await alfa('0,01').click();
+  const d01 = await indir();
+  expect(d01.suggestedFilename()).toBe(`${GOVDE}-alfa-0.01.xlsx`);
+  await alfa('0,001').click();
+  expect((await indir()).suggestedFilename()).toBe(`${GOVDE}-alfa-0.001.xlsx`);
+  // 0,01'den 0,05'e dönünce ek yok.
+  await alfa('0,01').click();
+  await alfa('0,05').click();
+  expect((await indir()).suggestedFilename()).toBe(`${GOVDE}.xlsx`);
+
+  // Ekli adla inen dosya, adıyla birlikte önceki çalışmanın ayarları olarak yüklenir.
+  const ad01 = d01.suggestedFilename();
+  const yol = info.outputPath(ad01);
+  await d01.saveAs(yol);
+  await page.getByRole('button', { name: 'Yeni dosyayla başla' }).click();
+  await expect(page).toHaveURL(/#adim-1$/);
+  await page.getByTestId('sablon-girdi').setInputFiles(yol);
+  await expect(page.getByTestId('sablon-durumu')).toContainText(`✓ Önceki çalışmanın ayarları kullanılacak (${ad01})`);
+  await page.getByTestId('dosya-girdi').setInputFiles(ORNEK);
+  await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await olustur(page);
+  await raporuAc();
+  await expect(alfa('0,01')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#apa-tablosu thead')).toContainText('Karar (α = ,01)');
+  expect((await indir()).suggestedFilename()).toBe(`${GOVDE}-alfa-0.01.xlsx`);
 });
 
 test('tekrar uyarısı: aynı dosyayla ikinci atama; "Yeni dosyayla başla" indirilmemişse onay ister', async ({ page }) => {
@@ -208,35 +368,54 @@ function onSecenekliDosya() {
 
 test('Love grafiği: 8\'den fazla seçenekli bilgi klavyeyle katlanır ve açılır (aria-expanded, aria-controls)', async ({ page }) => {
   await gruplaraGec(page, onSecenekliDosya(), false);
+  await sabitTohum(page);
   await olustur(page);
-  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await grafigiAc(page);
   const dugme = page.getByRole('button', { name: /^Bölüm · 10 seçenek$/ });
   await expect(dugme).toBeVisible();
   const hedef = page.locator(`[id="${await dugme.getAttribute('aria-controls')}"]`);
   await expect(hedef).toHaveCount(1);
-  const duzey = page.getByTestId('love-okunan').filter({ hasText: /^Bölüm, B1: fark / });
+  // Sabit başlangıç sayısıyla (Görev 29): B1 ▲ (fark 0,134), B3 ▲'sız (fark 0,067). ▲ satırı olan
+  // bilgi açık başlar; katlanınca başlık satırı en büyük farkı (B1) taşır.
+  const satiri = (ad: string) => page.getByTestId('love-satiri').filter({ hasText: `${ad}:` });
+  const isaretli = satiri('Bölüm, B1');
+  const isaretsiz = satiri('Bölüm, B3');
+  const katli = satiri('Bölüm');
+  await expect(dugme).toHaveAttribute('aria-expanded', 'true');
 
-  const durum = async () => (await dugme.getAttribute('aria-expanded')) === 'true';
-  const ilk = await durum();
-  for (const [tus, beklenen] of [['Enter', !ilk], [' ', ilk], ['Enter', !ilk]] as const) {
+  for (const [tus, beklenen] of [['Enter', false], [' ', true], ['Enter', false]] as const) {
     await dugme.focus();
     await page.keyboard.press(tus === ' ' ? 'Space' : tus);
     await expect(dugme).toHaveAttribute('aria-expanded', String(beklenen));
     await expect(dugme).toBeFocused();
     if (beklenen) {
       await expect(hedef).toBeVisible();
-      await expect(duzey).toBeVisible();
+      await expect(katli).toHaveCount(0);
+      // ▲ olan satır.
+      await expect(isaretli.getByTestId('love-okunan')).toHaveText(
+        'Bölüm, B1: küçük fark; fark 0,134; Kontrol grubunda daha fazla (Deney %8,0, Kontrol %12,0).',
+      );
+      await expect(isaretli.getByTestId('love-fark')).toHaveText('▲ 0,134');
+      await expect(isaretli.getByTestId('love-isaret')).toHaveText('▲');
+      // ▲ olmayan satır.
+      await expect(isaretsiz.getByTestId('love-okunan')).toHaveText(
+        'Bölüm, B3: fark 0,067; Deney grubunda daha fazla (Deney %11,0, Kontrol %9,0).',
+      );
+      await expect(isaretsiz.getByTestId('love-fark')).toHaveText('0,067');
+      await expect(isaretsiz.getByTestId('love-isaret')).toHaveText('');
     } else {
       await expect(hedef).toBeHidden();
-      await expect(page.getByTestId('love-okunan').filter({ hasText: /^Bölüm: fark −?\d,\d{3}$/ })).toBeVisible();
+      await expect(katli.getByTestId('love-okunan')).toHaveText('Bölüm: küçük fark; fark 0,134; Kontrol grubunda daha fazla.');
+      await expect(katli.getByTestId('love-fark')).toHaveText('▲ 0,134');
     }
   }
 });
 
 test('Love grafiği: eksen etiketleri 390 ve 1280 px genişlikte çakışmaz, merkezler en az 40 px arayla', async ({ page }) => {
   await gruplaraGec(page, onSecenekliDosya(), false);
+  await sabitTohum(page);
   await olustur(page);
-  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await grafigiAc(page);
   const etiketler = page.getByTestId('love-etiketi');
   await expect(etiketler.first()).toBeVisible();
   const olc = () =>
@@ -264,7 +443,7 @@ test('Love grafiği: eksen etiketleri 390 ve 1280 px genişlikte çakışmaz, me
   }
   expect(sonuc[390].eksen).toBeLessThan(sonuc[1280].eksen);
   expect(sonuc[390].sayi).toBeLessThanOrEqual(sonuc[1280].sayi);
-  // Aynalı eksen: etiketler işaretsiz ve sıfırın iki yanında simetrik (aynı metinler).
+  // Aynalı eksen (Görev 27): etiketler işaretsiz ve sıfırın iki yanında simetrik (aynı metinler).
   const metinler = await etiketler.allTextContents();
   for (const m of metinler) expect(m).not.toMatch(/[−-]/);
   expect(metinler).toEqual([...metinler].reverse());
@@ -310,7 +489,7 @@ test('küçük fark: açıklama cümlesi ve öneri Sonuç ekranında görünür 
   await expect(cumle).toBeVisible();
   // Sabit başlangıç sayısıyla Deney 2 Evet / 8 Hayır, Kontrol 3 Evet / 7 Hayır alır.
   await expect(cumle).toHaveText(
-    '“Hayır” seçeneği Deney grubunda biraz daha fazla (%80 / %70). Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara birebir eşit dağıt” seçeneğini kullanın.',
+    '“Hayır” seçeneği Deney grubunda biraz daha fazla (%80 / %70). Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara orantılı dağıt” seçeneğini kullanın.',
   );
 });
 
@@ -350,7 +529,7 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
   await normalVeSabitTohum(page);
   await olustur(page);
   const h1 = await page.getByRole('heading', { level: 1 }).textContent();
-  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await grafigiAc(page);
 
   // Başlık cümlesi kartla aynı bilgiyi söyler ve grafiğin erişilebilir açıklamasıdır.
   const baslik = page.getByTestId('grafik-basligi');
@@ -366,7 +545,7 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
   await expect(page.getByTestId('love-serit-etiketi')).toHaveText('ihmal edilebilir fark (±0,1)');
   await expect(page.getByTestId('love-eksen-adi')).toHaveText('Standartlaştırılmış ortalama farkı');
 
-  // Yön yazıları kullanıcının etiketleriyle, oksuz: solda deney, sağda kontrol.
+  // Yön yazıları kullanıcının etiketleriyle, oksuz: solda deney, sağda kontrol (aynalı, Görev 27).
   await expect(page.getByTestId('love-yon-sol')).toHaveText(`${UZUN_DENEY} grubunda daha fazla`);
   await expect(page.getByTestId('love-yon-sag')).toHaveText(`${UZUN_KONTROL} grubunda daha fazla`);
   // Sütun başlıkları: Fark, deney, kontrol (oksuz).
@@ -392,7 +571,7 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
   expect(o.serit.sol).toBeLessThan(o.sifir.orta);
   expect(o.serit.sag).toBeGreaterThan(o.sifir.orta);
 
-  // Proje sahibinin testi: pozitif SMD (deney − kontrol) sıfırın solunda, negatif sağında.
+  // Aynalı çizim: pozitif SMD (deney − kontrol) sıfırın solunda, negatif sağında.
   const pozitif = o.isaretler.filter((i) => i.smd > 0);
   const negatif = o.isaretler.filter((i) => i.smd < 0);
   expect(pozitif.length, JSON.stringify(o.isaretler)).toBeGreaterThan(0);
@@ -400,17 +579,24 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
   for (const i of pozitif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(o.sifir.orta - 1);
   for (const i of negatif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(o.sifir.orta + 1);
 
-  // Sigara satırı: ▲ uyarı renginde; Fark metni çekirdeğin değeri (APA tablosundaki SMD ile aynı).
+  // Sigara satırı: ▲ uyarı renginde; Fark metni çekirdeğin değerinin mutlak değeri (Görev 27);
+  // APA tablosundaki işaretli SMD değişmez. Ekran okuyucu metni işaretsiz Fark ve yönü sözle verir.
   const sigara = page.getByTestId('love-satiri').filter({ hasText: 'Sigara · Hayır' });
   const fark = sigara.getByTestId('love-fark');
-  await expect(fark).toHaveText(/^▲ −?\d,\d{3}$/);
+  await expect(fark).toHaveText(/^▲ \d,\d{3}$/);
   await expect(fark).toHaveClass(/text-warning/);
   await expect(sigara.getByTestId('love-isaret')).toHaveText('▲');
   const farkMetni = (await fark.textContent())!.replace('▲ ', '');
   const apaSatiri = page.getByTestId('apa-tablo').locator('tbody tr', { hasText: 'Hayır' });
-  await expect(apaSatiri.locator('td').filter({ hasText: new RegExp(`^${farkMetni}$`) })).toHaveCount(1);
+  const apaFark = apaSatiri.locator('td').filter({ hasText: new RegExp(`^−?${farkMetni}$`) });
+  await expect(apaFark).toHaveCount(1);
+  const isaretliFark = (await apaFark.textContent())!;
+  const smd = Number(await sigara.getByTestId('love-isaret').getAttribute('data-smd'));
+  expect(isaretliFark.startsWith('−'), `APA ${isaretliFark}, SMD ${smd}`).toBe(smd < 0);
   await expect(sigara.getByTestId('love-okunan')).toHaveText(
-    new RegExp(`^Sigara · Hayır: fark ${farkMetni}, ${UZUN_DENEY} %\\d+,\\d, ${UZUN_KONTROL} %\\d+,\\d$`),
+    new RegExp(
+      `^Sigara · Hayır: küçük fark; fark ${farkMetni}; ${smd > 0 ? UZUN_DENEY : UZUN_KONTROL} grubunda daha fazla \\(${UZUN_DENEY} %\\d+,\\d, ${UZUN_KONTROL} %\\d+,\\d\\)\\.$`,
+    ),
   );
 
   // Tabloya bağlantı adresi değiştirmez, tabloyu gösterir.
@@ -443,6 +629,327 @@ test('denge grafiği: başlık cümlesi, aynalı çizim, işaretsiz eksen, yön 
   expect(darNegatif.length, JSON.stringify(dar.isaretler)).toBeGreaterThan(0);
   for (const i of darPozitif) expect(i.x, `SMD ${i.smd}`).toBeLessThan(dar.sifir.orta - 1);
   for (const i of darNegatif) expect(i.x, `SMD ${i.smd}`).toBeGreaterThan(dar.sifir.orta + 1);
+});
+
+const ORNEK_DOSYA = testdata('equiset-ornek.xlsx');
+
+/** Örnek dosya, kılavuzdaki akışla: Cinsiyet orantılı dağıtılır, 0,01 hassasiyet, başlangıç sayısı 20261216. */
+async function ornekSonucu(page: Page) {
+  await page.goto(htmlYolu);
+  await page.getByTestId('dosya-girdi').setInputFiles(ORNEK_DOSYA);
+  await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await satir(page, 'Cinsiyet').getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' }).check();
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,01', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261216');
+  await olustur(page);
+}
+
+/** Bir satırın yönü: değeri büyük olan grubun yanı ya da noktanın sıfıra göre yeri. */
+type Yon = 'sol' | 'sıfır' | 'sağ';
+
+/** Çekirdeğin değer metni ("%22,2", "34,56", "1.234,5") sayıya; "—" → NaN. */
+const degerSayisi = (m: string) => Number(m.replace('%', '').replace(/\./g, '').replace(',', '.'));
+
+test('denge grafiği: nokta değeri büyük grubun yanında; Fark sütunu işaretsiz ve noktanın merkeze uzaklığıyla tutarlı (Görev 27)', async ({ page }) => {
+  await ornekSonucu(page);
+  await grafigiAc(page);
+  await expect(page.getByTestId('love-satiri').first()).toBeVisible();
+  // Aynalı eksen: deney solda, kontrol sağda (kullanıcının etiketleriyle).
+  await expect.soft(page.getByTestId('love-yon-sol')).toHaveText('Deney grubunda daha fazla');
+  await expect.soft(page.getByTestId('love-yon-sag')).toHaveText('Kontrol grubunda daha fazla');
+  // Ekran okuyucu metni (proje sahibi kararı): işaretsiz Fark ve yön sözle; üç durum.
+  const okunan = page.getByTestId('love-okunan');
+  await expect.soft(okunan.filter({ hasText: /^İl, Bursa:/ })).toHaveText(
+    'İl, Bursa: küçük fark; fark 0,210; Deney grubunda daha fazla (Deney %18,5, Kontrol %11,1).',
+  );
+  await expect.soft(okunan.filter({ hasText: /^İl, İstanbul:/ })).toHaveText(
+    'İl, İstanbul: küçük fark; fark 0,170; Kontrol grubunda daha fazla (Deney %22,2, Kontrol %29,6).',
+  );
+  await expect.soft(okunan.filter({ hasText: /^Öğrenim, Lisans:/ })).toHaveText(
+    'Öğrenim, Lisans: fark 0,000; iki grupta aynı (Deney %25,9, Kontrol %25,9).',
+  );
+  await expect.soft(okunan.filter({ hasText: /^İl, Ankara:/ })).toHaveText(
+    'İl, Ankara: fark 0,092; Deney grubunda daha fazla (Deney %22,2, Kontrol %18,5).',
+  );
+  for (const genislik of [940, 390]) {
+    await page.setViewportSize({ width: genislik, height: 900 });
+    const olcum = await page.getByTestId('love-grafigi').evaluate((g) => {
+      const orta = (e: Element) => {
+        const b = e.getBoundingClientRect();
+        return (b.left + b.right) / 2;
+      };
+      const sifir = orta(g.querySelector('[data-testid="love-sifir"]')!);
+      return {
+        etiketler: [...g.querySelectorAll('[data-testid="love-etiketi"]')].map((e) => ({
+          metin: e.textContent ?? '',
+          x: orta(e) - sifir,
+        })),
+        satirlar: [...g.querySelectorAll('[data-testid="love-satiri"]')].map((s) => {
+          const isaret = s.querySelector('[data-testid="love-isaret"]');
+          return {
+            okunan: s.querySelector('[data-testid="love-okunan"]')?.textContent ?? '',
+            fark: s.querySelector('[data-testid="love-fark"]')?.textContent ?? '',
+            deney: s.querySelector('[data-testid="love-deney"]')?.textContent ?? '',
+            kontrol: s.querySelector('[data-testid="love-kontrol"]')?.textContent ?? '',
+            x: isaret ? orta(isaret) - sifir : null,
+          };
+        }),
+      };
+    });
+    // Piksel/birim ölçeği eksen etiketlerinden: etiket metni sıfırdan uzaklıktır (işaretsiz).
+    const enUzak = olcum.etiketler.reduce((a, b) => (Math.abs(b.x) > Math.abs(a.x) ? b : a));
+    const olcek = Math.abs(enUzak.x) / Math.abs(Number(enUzak.metin.replace('−', '-').replace(',', '.')));
+    expect(olcek, JSON.stringify(olcum.etiketler)).toBeGreaterThan(0);
+    // Örnekte bütün satırlar açık ve deney/kontrol değerleri var; iki yönde de satır var.
+    expect(olcum.satirlar.length).toBeGreaterThanOrEqual(10);
+    const beklenen: string[] = [];
+    const gercek: string[] = [];
+    for (const s of olcum.satirlar) {
+      const d = degerSayisi(s.deney);
+      const k = degerSayisi(s.kontrol);
+      expect(Number.isFinite(d) && Number.isFinite(k), `${s.okunan}: ${s.deney} / ${s.kontrol}`).toBe(true);
+      expect(s.x, s.okunan).not.toBeNull();
+      const x = s.x!;
+      const metin = s.fark.replace('▲ ', '');
+      // Büyük grubun yanı: deney solda, kontrol sağda. Değerler eşit yazılmışsa nokta sıfırda.
+      const buyuk: Yon = d > k ? 'sol' : d < k ? 'sağ' : 'sıfır';
+      const nokta: Yon = Math.abs(x) < 0.5 ? 'sıfır' : x < 0 ? 'sol' : 'sağ';
+      // Fark işaretsiz; noktanın merkeze uzaklığı |Fark| × ölçek (metin 3 ondalık: ±0,0005 ve 1 px pay).
+      const farkSayisi = Math.abs(Number(metin.replace('−', '-').replace(',', '.')));
+      const uzaklikTutarli = Math.abs(Math.abs(x) - farkSayisi * olcek) <= 0.0005 * olcek + 1;
+      beklenen.push(`${s.okunan} → ${buyuk}; Fark işaretsiz; uzaklık tutarlı`);
+      gercek.push(
+        `${s.okunan} → ${nokta}; Fark ${/^\d,\d{3}$/.test(metin) ? 'işaretsiz' : `"${metin}"`}; uzaklık ${
+          uzaklikTutarli ? 'tutarlı' : `${Math.abs(x).toFixed(1)} px ≠ ${(farkSayisi * olcek).toFixed(1)} px`
+        }`,
+      );
+    }
+    expect.soft(gercek, `${genislik} px`).toEqual(beklenen);
+    expect(beklenen.some((b) => b.includes('→ sol;'))).toBe(true);
+    expect(beklenen.some((b) => b.includes('→ sağ;'))).toBe(true);
+  }
+});
+
+test('denge grafiği özeti: küçük farklı satırlar cümleyle, grafikle aynı sırada; grafik kapalı "Ayrıntılı grafik" bölümünde', async ({ page }) => {
+  await ornekSonucu(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  const baslik = page.getByTestId('grafik-basligi');
+  await expect(baslik).toHaveText('3 bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.');
+  const satirlar = page.getByTestId('ozet-satiri');
+  // Cümle; satır başındaki ▲ ekran okuyucudan gizli bir işarettir.
+  await expect(satirlar.getByTestId('ozet-cumlesi')).toHaveText([
+    'İl · İstanbul: Kontrol grubunda daha fazla (Deney %22,2 · Kontrol %29,6)',
+    'İl · İzmir: Kontrol grubunda daha fazla (Deney %22,2 · Kontrol %29,6)',
+    'İl · Bursa: Deney grubunda daha fazla (Deney %18,5 · Kontrol %11,1)',
+    'İl · Antalya: Deney grubunda daha fazla (Deney %14,8 · Kontrol %11,1)',
+    'Öğrenim · Doktora: Deney grubunda daha fazla (Deney %25,9 · Kontrol %18,5)',
+    'Öğrenim · Lise: Kontrol grubunda daha fazla (Deney %14,8 · Kontrol %22,2)',
+    'Yaş: Deney grubunda daha fazla (Deney 44,08 · Kontrol 41,96)',
+    '“Yaş” bilgisi boş olanlar: Kontrol grubunda daha fazla (Deney %3,7 · Kontrol %7,4)',
+  ]);
+  await expect(page.getByTestId('ozet-yakin')).toHaveText('Grafikteki diğer 5 satırda iki grup birbirine çok yakın.');
+  await expect(page.getByTestId('ozet-kalan')).toHaveCount(0);
+  // Liste gerçek bir <ul>; ekran okuyucu grafikten önce okur.
+  await expect(page.getByRole('list').filter({ has: satirlar.first() })).toHaveCount(1);
+  // `list-none` listesi WebKit/VoiceOver'da liste anlamını yitirmesin (Görev 24c).
+  await expect(page.getByTestId('grafik-ozeti')).toHaveAttribute('role', 'list');
+  await expect(page.getByTestId('ozet-orantili')).toHaveCount(0);
+
+  // Grafik kapalı başlar; tablo bağlantısı bölümün dışında görünür.
+  const bolum = page.getByTestId('ayrintili-grafik');
+  await expect(bolum).not.toHaveAttribute('open');
+  await expect(page.getByTestId('love-grafigi')).toBeHidden();
+  await expect(page.getByTestId('grafik-yonergesi')).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Aynı bilgiler aşağıdaki tabloda' })).toBeVisible();
+
+  // Klavyeyle açılır: yönerge, ▲ açıklaması ve grafik; grafiğin açıklaması başlık cümlesi.
+  const ozetBasligi = page.locator('summary', { hasText: 'Ayrıntılı grafik' });
+  await ozetBasligi.focus();
+  await page.keyboard.press('Enter');
+  await expect(bolum).toHaveAttribute('open');
+  await expect(page.getByTestId('grafik-isaret-aciklamasi')).toHaveText('▲ küçük fark (|fark| ≥ 0,1)');
+  await expect(page.getByTestId('grafik-yonergesi')).toBeVisible();
+  const grafik = page.getByTestId('love-grafigi');
+  await expect(grafik).toBeVisible();
+  await expect(grafik).toHaveAttribute('aria-describedby', (await baslik.getAttribute('id'))!);
+
+  // Sıra grafikteki ▲ satırlarının sırasıyla aynı (grafikte seçenek adı bilgi başlığının altında).
+  const grafikteki = await grafik.getByTestId('love-satiri').evaluateAll((l) =>
+    l
+      .filter((s) => s.querySelector('[data-testid="love-fark"]')?.textContent?.startsWith('▲'))
+      .map((s) => s.querySelector('[data-testid="love-okunan"]')!.textContent!.split(':')[0]),
+  );
+  expect(grafikteki).toEqual(['İl, İstanbul', 'İl, İzmir', 'İl, Bursa', 'İl, Antalya', 'Öğrenim, Doktora', 'Öğrenim, Lise', 'Yaş', 'Yaş · eksik']);
+  // Orantılı dağıtılan bilgiler grafikte kalır.
+  await expect(grafik).toContainText('Orantılı dağıtılan bilgiler');
+});
+
+test('denge grafiği özeti: küçük fark yoksa yalnız başlık cümlesi; grafik yine kapalı bölümde', async ({ page }) => {
+  await gruplaraGec(page, TABAKALI, true);
+  await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+  await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261211');
+  await olustur(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('● Gruplar dengeli');
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await expect(page.getByTestId('grafik-basligi')).toHaveText('Bütün bilgilerde iki grup birbirine çok yakın.');
+  await expect(page.getByTestId('grafik-ozeti')).toHaveCount(0);
+  await expect(page.getByTestId('ozet-yakin')).toHaveCount(0);
+  await expect(page.getByTestId('ozet-orantili')).toHaveCount(0);
+  await expect(page.getByTestId('ayrintili-grafik')).toBeVisible();
+  await expect(page.getByTestId('love-grafigi')).toBeHidden();
+});
+
+// Görev 24c: orantılı dağıtılan bilgilerin ▲ satırları özete girmez; grafikte kendi başlıkları
+// altında kalır ve özetin sonunda tek gri satır yazılır. 20 kişi (sentetik), "Sigara" 5 Evet / 15
+// Hayır ve bir sayı sütunu: tek sayıdaki "Evet" orantılı dağıtılsa da 3 / 2 bölünür; Sigara'da ▲
+// kalır, Puan dengelenir.
+const GRI_SATIR =
+  'Orantılı dağıtılan bilgilerde, kişiler tam bölünemediği için kaçınılmaz küçük farklar kaldı; ayrıntılı grafikte görebilirsiniz.';
+
+/** 20 kişi, Sigara orantılı dağıtılır (3 / 2 bölünür, ▲ kalır), Puan dengelenir; Sonuç'ta rapor açık. */
+async function tabakaKucukFarkSonucu(page: Page) {
+  await page.goto(htmlYolu);
+  const satirlar: Hucre[][] = [['Kimlik', 'Sigara', 'Puan']];
+  for (let i = 0; i < 20; i++) satirlar.push([`K${String(i + 1).padStart(2, '0')}`, i % 4 === 0 ? 'Evet' : 'Hayır', i + 1]);
+  await page.getByTestId('dosya-girdi').setInputFiles(xlsxDosyasi('tabaka-kucuk-fark.xlsx', satirlar));
+  await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await satir(page, 'Sigara').getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' }).check();
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+  await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,01', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(KUCUK_FARK_TOHUMU);
+  await olustur(page);
+  await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+}
+
+// Görev 24c düzeltmesi (proje sahibi, 20 Aralık 2026): liste boşken de gri satır gösterilir.
+test('denge grafiği özeti: liste boş, başlık “Bütün bilgilerde…”; altında yalnızca gri satır', async ({ page }) => {
+  await tabakaKucukFarkSonucu(page);
+  const baslik = page.getByTestId('grafik-basligi');
+  await expect(baslik).toHaveText('Bütün bilgilerde iki grup birbirine çok yakın.');
+  await expect(page.getByTestId('grafik-ozeti')).toHaveCount(0);
+  await expect(page.getByTestId('ozet-orantili')).toHaveText(GRI_SATIR);
+  // Başlık ile "Ayrıntılı grafik" bölümü arasında yalnızca gri satırı taşıyan özet var.
+  const arada = await baslik.evaluate((b) => {
+    const ogeler: string[] = [];
+    for (let e = b.nextElementSibling; e && e.getAttribute('data-testid') !== 'ayrintili-grafik'; e = e.nextElementSibling)
+      ogeler.push((e as HTMLElement).innerText.trim());
+    return ogeler;
+  });
+  expect(arada).toEqual([GRI_SATIR]);
+});
+
+test('denge grafiği özeti: orantılı dağıtılan bilgilerin ▲ satırları özete girmez; başlık “Bütün bilgilerde…” derken ▲ satırı yok, gri satır var', async ({ page }) => {
+  await tabakaKucukFarkSonucu(page);
+  await expect(page.getByTestId('grafik-basligi')).toHaveText('Bütün bilgilerde iki grup birbirine çok yakın.');
+  await expect(page.getByTestId('ozet-satiri')).toHaveCount(0);
+  await expect(page.getByTestId('grafik-ozeti')).toHaveCount(0);
+  await expect(page.getByTestId('ozet-yakin')).toHaveCount(0);
+  await expect(page.getByTestId('ozet-orantili')).toHaveText(GRI_SATIR);
+  // Ayrıntılı grafikte Sigara ▲ ile "Orantılı dağıtılan bilgiler" başlığı altında kalır.
+  await page.locator('summary', { hasText: 'Ayrıntılı grafik' }).click();
+  const grafik = page.getByTestId('love-grafigi');
+  await expect(grafik).toBeVisible();
+  await expect(grafik).toContainText('Orantılı dağıtılan bilgiler');
+  const isaretliler = await grafik.getByTestId('love-satiri').evaluateAll((l) =>
+    l
+      .filter((s) => s.querySelector('[data-testid="love-fark"]')?.textContent?.startsWith('▲'))
+      .map((s) => s.querySelector('[data-testid="love-okunan"]')!.textContent!.split(':')[0]),
+  );
+  expect(isaretliler.length).toBeGreaterThan(0);
+  expect(isaretliler.every((o) => o.startsWith('Sigara'))).toBe(true);
+});
+
+test('α: aynı dosyanın başlık satırı değişince korunur; yeni dosyada (seçme, bırakma, "Yeni dosyayla başla") 0,05\'e döner', async ({ page }) => {
+  const alfa01 = page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: '0,01', exact: true });
+  const kart = page.getByTestId('dosya-karti');
+  const gec = () => page.getByTestId('yeni-dosya-onayi').getByRole('button', { name: 'Yeni dosyaya geç' }).click();
+  /** Dosya'dan Gruplar'a geçip kaydedilen şablonun α'sı. */
+  const gruplarAlfasi = async () => {
+    await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-2$/);
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-3$/);
+    await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+    const indirme = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Ayarları şablon olarak kaydet' }).click();
+    return (JSON.parse(readFileSync(await (await indirme).path(), 'utf8')) as { alfa: string }).alfa;
+  };
+  const yollar: Record<string, { beklenen: string; degistir: () => Promise<void> }> = {
+    'başlık satırı': {
+      beklenen: '0.01',
+      degistir: async () => {
+        await kart.getByRole('button', { name: 'Başlık satırı değiştir' }).click();
+        await kart.getByTestId('baslik-satiri').fill('2');
+        await page.keyboard.press('Enter');
+        await gec();
+        await expect(kart).toContainText('Başlık satırı: 2');
+      },
+    },
+    seçme: {
+      beklenen: '0.05',
+      degistir: async () => {
+        await kart.getByRole('button', { name: 'Başka dosya' }).click();
+        const secici = page.waitForEvent('filechooser');
+        await gec();
+        await (await secici).setFiles(kucukFarkDosyasi('ikinci.xlsx'));
+        await expect(kart).toContainText('ikinci.xlsx');
+      },
+    },
+    bırakma: {
+      beklenen: '0.05',
+      degistir: async () => {
+        const b64 = kucukFarkDosyasi().buffer.toString('base64');
+        const veri = await page.evaluateHandle((b) => {
+          const dt = new DataTransfer();
+          dt.items.add(new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], 'birakilan.xlsx'));
+          return dt;
+        }, b64);
+        await kart.dispatchEvent('drop', { dataTransfer: veri });
+        await gec();
+        await expect(kart).toContainText('birakilan.xlsx');
+      },
+    },
+    'Yeni dosyayla başla': {
+      beklenen: '0.05',
+      degistir: async () => {
+        for (const n of [2, 3, 5]) {
+          await page.goForward();
+          await expect(page).toHaveURL(new RegExp(`#adim-${n}$`));
+        }
+        await page.getByRole('button', { name: 'Yeni dosyayla başla' }).click();
+        await gec();
+        await expect(page).toHaveURL(/#adim-1$/);
+        await page.getByTestId('dosya-girdi').setInputFiles(kucukFarkDosyasi('ucuncu.xlsx'));
+        await expect(kart).toContainText('ucuncu.xlsx');
+      },
+    },
+  };
+  for (const [ad, { beklenen, degistir }] of Object.entries(yollar)) {
+    await test.step(ad, async () => {
+      await page.goto('about:blank');
+      await gruplaraGec(page, kucukFarkDosyasi(), false);
+      await normalVeSabitTohum(page);
+      await olustur(page);
+      await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+      await alfa01.click();
+      for (const n of [3, 2, 1]) {
+        await page.goBack();
+        await expect(page).toHaveURL(new RegExp(`#adim-${n}$`));
+      }
+      await degistir();
+      expect(await gruplarAlfasi()).toBe(beklenen);
+    });
+  }
 });
 
 test('Dosya ekranında indirilmemiş sonuç varken başka dosyaya geçmek onay ister', async ({ page }) => {
@@ -498,4 +1005,123 @@ test('Dosya ekranında indirilmemiş sonuç varken başka dosyaya geçmek onay i
   await expect(kart).toContainText('ikinci.xlsx');
   await expect(onay).toHaveCount(0);
   expect(await ayrilmaEngelli(page)).toBe(false);
+});
+
+// --- Görev 32: eksik veri yüzünden dışarıda kalanlar satırı ---
+
+/**
+ * 60 satır: Kimlik, Cinsiyet (boşsuz), Yaş (sayı; 24–26. kişiler boş), Burs (Evet/Hayır; ilk 24 kişi
+ * boş). 24. kişide hem Yaş hem Burs boş: "gruplara alma" ile 24 + 3 − 1 = 26 kişi dışarıda, 34 kişi kalır.
+ */
+function eksikDokumDosyasi() {
+  const satirlar: Hucre[][] = [['Kimlik', 'Cinsiyet', 'Yaş', 'Burs']];
+  for (let i = 0; i < 60; i++)
+    satirlar.push([
+      `K${String(i + 1).padStart(3, '0')}`,
+      i % 2 === 0 ? 'Kadın' : 'Erkek',
+      i >= 23 && i <= 25 ? null : 20 + ((i * 7) % 23),
+      i < 24 ? null : (i * 5) % 7 < 3 ? 'Evet' : 'Hayır',
+    ]);
+  return xlsxDosyasi('eksik-dokum.xlsx', satirlar);
+}
+
+const EKSIK_DOKUMU_17 =
+  "Eksik bilgi yüzünden 26 kişi (listenin %43'ü) gruplara alınmadı: Burs 24, Yaş 3. Bir kişi birden fazla bilgide eksik olabilir.";
+
+/** 0,05 hassasiyet ve sabit başlangıç sayısıyla "Bilgisi eksik kişiler: Gruplara alma" seçer; isteğe bağlı grup sayıları. */
+async function gruplaraAlma(page: Page, n?: number) {
+  await normalVeSabitTohum(page);
+  await page.getByRole('group', { name: 'Bilgisi eksik kişiler' }).getByRole('button', { name: 'Gruplara alma' }).click();
+  await expect(page.getByTestId('kisi-sayisi')).toHaveText(
+    '34 kişi gruplara ayrılabilir. (Bilgisi eksik 26 kişi gruplara alınmayacak.)',
+  );
+  if (n !== undefined)
+    for (const ad of ['Birinci grubun kişi sayısı', 'İkinci grubun kişi sayısı'])
+      await page.getByRole('spinbutton', { name: ad }).fill(String(n));
+}
+
+test('eksik veri dökümü 17/17: "gruba alınmayan 26"nın hemen altında, sütunlar azalan sırada; rastgele cümlesi yok', async ({ page }) => {
+  await gruplaraGec(page, eksikDokumDosyasi(), false);
+  await gruplaraAlma(page);
+  await olustur(page);
+  await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 17 kişi · Kontrol 17 kişi · gruba alınmayan 26');
+  // Ayrıntılı rapor kapalıyken görünür ve "gruba alınmayan" satırının hemen ardından gelir.
+  const dokum = page.locator('[data-testid="grup-sayilari"] + [data-testid="eksik-dokumu"]');
+  await expect(dokum).toBeVisible();
+  await expect(dokum).toHaveText(EKSIK_DOKUMU_17);
+});
+
+test('eksik veri dökümü 12/12: iki neden birlikte, rastgele cümlesi aynı satırın sonunda', async ({ page }) => {
+  await gruplaraGec(page, eksikDokumDosyasi(), false);
+  await gruplaraAlma(page, 12);
+  await olustur(page);
+  await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 12 kişi · Kontrol 12 kişi · gruba alınmayan 36');
+  await expect(page.getByTestId('eksik-dokumu')).toHaveText(
+    `${EKSIK_DOKUMU_17} Öteki 10 kişi, grup sayıları listeden az olduğu için rastgele seçimle dışarıda kaldı.`,
+  );
+});
+
+test('eksik veri dökümü yok: başka eksik veri yönteminde (yalnızca rastgele dışarıda kalanlar)', async ({ page }) => {
+  // Varsayılan yöntem: boş hücreli dosyada da herkes gruplara alınabilir; satır yok.
+  await gruplaraGec(page, eksikDokumDosyasi(), false);
+  await normalVeSabitTohum(page);
+  await page.getByRole('spinbutton', { name: 'Birinci grubun kişi sayısı' }).fill('25');
+  await page.getByRole('spinbutton', { name: 'İkinci grubun kişi sayısı' }).fill('25');
+  await olustur(page);
+  await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 25 kişi · Kontrol 25 kişi · gruba alınmayan 10');
+  await expect(page.getByTestId('eksik-dokumu')).toHaveCount(0);
+});
+
+/**
+ * "Fark tanımsız" (Görev 29), sentetik: 30 kişi, gruplar 12 / 12 (m < N; 6 kişi "Atanmadı").
+ * Renk: Yeşil / Mavi dönüşümlü, yalnız K30 "Kırmızı". Sabit başlangıç sayısıyla K30 atanmaz:
+ * atananlarda "Kırmızı" göstergesinin standart sapması sıfırdır, fark tanımsız çıkar. Renk
+ * listenin tamamında değişken olduğu için Bilgiler'de kilitlenmez; atananlarda iki seçenek
+ * görüldüğü için Sonuç'ta "herkeste aynı" da sayılmaz, grafikte kalır.
+ * (Önerilen biçim, yani yalnız K30'da farklı olan bir sütun, Sonuç'ta "— Herkeste aynı" olur ve
+ * grafikten düşer: `sabitAtananlar`, web/src/model/sonuc.ts. Bu yüzden fark seçenek satırındadır.)
+ */
+function farkTanimsizDosyasi() {
+  const satirlar: Hucre[][] = [['Kimlik', 'Renk', 'Yaş']];
+  for (let i = 0; i < 30; i++)
+    satirlar.push([`K${String(i + 1).padStart(2, '0')}`, i === 29 ? 'Kırmızı' : i % 2 ? 'Mavi' : 'Yeşil', 20 + ((i * 7) % 23)]);
+  return xlsxDosyasi('fark-tanimsiz.xlsx', satirlar);
+}
+
+test('fark tanımsız: yalnız atanmayan kişide görülen seçenek "fark hesaplanamadı" okunur, yön yok', async ({ page }) => {
+  await page.goto(htmlYolu);
+  await page.getByTestId('dosya-girdi').setInputFiles(farkTanimsizDosyasi());
+  await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  // Renk kilitli değil ve dengelenir.
+  const renk = page.getByRole('switch', { name: 'Renk dengelensin' });
+  await expect(renk).toBeEnabled();
+  await expect(renk).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+  for (const ad of ['Birinci grubun kişi sayısı', 'İkinci grubun kişi sayısı'])
+    await page.getByRole('spinbutton', { name: ad }).fill('12');
+  await sabitTohum(page);
+  await olustur(page);
+  await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 12 kişi · Kontrol 12 kişi · gruba alınmayan 6');
+  await expect(page.locator('[data-testid="durum-satiri"][data-baslik="Renk"]')).toContainText('● Dengeli');
+
+  await grafigiAc(page);
+  const kirmizi = page.getByTestId('love-satiri').filter({ hasText: 'Renk, Kırmızı:' });
+  await expect(kirmizi).toHaveCount(1);
+  // Ekran okuyucu metni: "fark hesaplanamadı", yön yok; Kırmızı atananlarda hiç yok (%0,0 / %0,0).
+  await expect(kirmizi.getByTestId('love-okunan')).toHaveText('Renk, Kırmızı: fark hesaplanamadı (Deney %0,0, Kontrol %0,0).');
+  await expect(kirmizi.getByTestId('love-okunan')).not.toContainText('grubunda daha fazla');
+  await expect(kirmizi.getByTestId('love-fark')).toHaveText('—');
+  await expect(kirmizi.getByTestId('love-isaret')).toHaveCount(0);
+});
+
+test('eksik veri dökümü yok: "Gruplara alma" ile eksik yüzünden kimse dışarıda değilken', async ({ page }) => {
+  await gruplaraGec(page, kucukFarkDosyasi(), false);
+  await normalVeSabitTohum(page);
+  await page.getByRole('group', { name: 'Bilgisi eksik kişiler' }).getByRole('button', { name: 'Gruplara alma' }).click();
+  await olustur(page);
+  await expect(page.getByTestId('eksik-dokumu')).toHaveCount(0);
 });

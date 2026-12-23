@@ -27,8 +27,8 @@ pub use balance::{
 };
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
 pub use config::{
-    AcceptanceProb, AllocationConfig, CREATED_AT_ARALIGI, ColumnSpec, GRUP_ETIKETI_SINIRI,
-    LevelMerge, MissingMethod, OndalikAyirici, Role, VARSAYILAN_ETIKETLER, etiketleri_dogrula,
+    AcceptanceProb, Alfa, AllocationConfig, CREATED_AT_ARALIGI, ColumnSpec, GRUP_ETIKETI_SINIRI,
+    LevelMerge, MissingMethod, OndalikAyirici, Role, Tur, VARSAYILAN_ETIKETLER, etiketleri_dogrula,
 };
 pub use encode::{
     DUZEY_DIGER, DUZEY_EKSIK, EncodedColumn, EncodedMatrix, LevelTable, VariableEncoding,
@@ -45,7 +45,7 @@ pub use io::{
 pub use kalan::{KalanKisi, KalanKisiIstegi, kalan_kisi};
 pub use kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE, Grup, Kriter, KriterOzeti};
 pub use ozet::{SutunOzeti, VeriOzetleri, girdi_ozeti, veri_ozetleri};
-pub use rerand::{AZAMI_CEKIM, Allocation, AllocationResult, Allocator, Progress};
+pub use rerand::{AZAMI_CEKIM, Allocation, AllocationResult, Allocator, Progress, alfa_ile};
 pub use sablon::{
     BulunamayanDuzey, EslesenSutun, EslesmeDurumu, KimlikCakismasi, SABLON_SURUMU, Sablon,
     SablonEslesmesi, SablonSutunu, sablon_eslestir, sablon_oku, sablon_yaz,
@@ -68,6 +68,6 @@ mod tests {
 
     #[test]
     fn surum_cargo_ile_ayni() {
-        assert_eq!(VERSION, "0.3.0");
+        assert_eq!(VERSION, "0.3.1");
     }
 }

@@ -2,11 +2,12 @@
 //! olduğu gibi çizer; sayıları kendileri biçimlemez.
 
 mod bicim;
+pub mod metinler;
 mod tablo;
 
 use serde::Serialize;
 
-pub use bicim::{ApaBicimi, p_degeri, sayi, yuvarla_metin, yuzde};
+pub use bicim::{ApaBicimi, alfa_metni, p_degeri, p_degeri_alfa, sayi, yuvarla_metin, yuzde};
 pub use tablo::{apa_tablosu, grafik_degerleri};
 
 /// Bir hücre metninin biçimli parçası.
@@ -21,13 +22,16 @@ pub struct Parca {
 /// Hücre: parçaların sırayla birleşimi; boş vektör boş hücredir.
 pub type Hucre = Vec<Parca>;
 
-/// Tablo satırı. Sütunlar: Değişken, deney, kontrol, Test, *p*, SMD.
+/// Tablodaki sütun sayısı: Değişken, deney, kontrol, Test, Karar, *p*, SMD.
+pub const APA_SUTUN_SAYISI: usize = 7;
+
+/// Tablo satırı. Sütunlar: Değişken, deney, kontrol, Test, Karar, *p*, SMD.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ApaSatiri {
     /// Seçenek ve eksik göstergesi satırları girintilidir.
     pub girinti: bool,
-    pub hucreler: [Hucre; 6],
+    pub hucreler: [Hucre; 7],
 }
 
 /// Biçimlenmiş APA 7 tablosu.
@@ -39,9 +43,9 @@ pub struct ApaTablosu {
     /// Tamamı italik.
     pub baslik: Hucre,
     /// Grup adları satırı.
-    pub ust_baslik: [Hucre; 6],
+    pub ust_baslik: [Hucre; 7],
     /// Sütun adları ve grup büyüklükleri satırı.
-    pub alt_baslik: [Hucre; 6],
+    pub alt_baslik: [Hucre; 7],
     pub satirlar: Vec<ApaSatiri>,
     /// "Not." satırı.
     pub not: Hucre,

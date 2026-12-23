@@ -341,6 +341,33 @@ test('geçmiş: 1→2→3→5; "Ayarlara dön" sonra ekrandaki Geri → 2; taray
   await expect(page.getByTestId('adim-gostergesi')).toContainText('Adım 5 / 5');
 });
 
+test('α gidiş-dönüşü: 0,001 ile indirilen sonuç dosyası şablon olarak yüklenince Sonuç\'ta α 0,001 seçili gelir', async ({ page }, info) => {
+  const alfa = (ad: string) =>
+    page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: ad, exact: true });
+  const raporuAc = () => page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+  await gruplaraGec(page, ORNEK_KUCUK);
+  await olustur(page);
+  await raporuAc();
+  await expect(alfa('0,05')).toHaveAttribute('aria-pressed', 'true');
+  await alfa('0,001').click();
+  const { yol } = await excelIndir(page, info, 'alfa-0001.xlsx');
+
+  await page.getByRole('button', { name: 'Yeni dosyayla başla' }).click();
+  await expect(page).toHaveURL(/#adim-1$/);
+  await page.getByTestId('sablon-girdi').setInputFiles(yol);
+  await expect(page.getByTestId('sablon-durumu')).toBeVisible();
+  await page.getByTestId('dosya-girdi').setInputFiles(ORNEK_KUCUK);
+  await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await olustur(page);
+  await raporuAc();
+  await expect(alfa('0,001')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#apa-tablosu thead')).toContainText('Karar (α = ,001)');
+});
+
 test.describe('hareketi azalt', () => {
   test.use({ reducedMotion: 'reduce' });
 

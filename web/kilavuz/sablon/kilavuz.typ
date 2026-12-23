@@ -80,11 +80,34 @@
   grid(columns: (1.35em, 1fr), column-gutter: 0.35em,
     box(height: 0.75em, place(left + horizon, dy: 0.02em, isaret-daire(n))), govde))
 
+// Kontrol listesi maddesi: madde noktası yerine boş bir kutucuk. Kutucuk çizilir (yazı tipine bağlı değil),
+// içi beyaz ve kenarı koyu; basılı kâğıtta kalemle işaretlenebilir. Her kutucuk <kontrol-kutucugu> bırakır.
+#let kontrol-maddesi(govde) = block(above: 0.55em, below: 0.55em,
+  grid(columns: (1.35em, 1fr), column-gutter: 0.35em,
+    box(height: 0.75em, place(left + horizon, dy: 0.02em, {
+      [#metadata(none) <kontrol-kutucugu>]
+      rect(width: 0.95em, height: 0.95em, radius: 1pt, stroke: 0.8pt + renk.murekkep, fill: white)
+    })),
+    govde))
+
 // İki noktayla biten ve ardından liste ya da şekil gelen paragraf (ör. "… şöyle söyler:"): sayfanın
 // sonunda tek kalmaz, sonraki bloğun en az ilk parçasıyla aynı sayfada durur. Aralık gövde
 // paragraflarınınkiyle aynıdır.
 #let paragraf-araligi = 0.95em
 #let on-cumle(govde) = block(sticky: true, above: paragraf-araligi, below: paragraf-araligi, govde)
+
+// İşaretli maddelerin (ve aynı listedeki düz maddelerin) listesi. Maddelerin kendi aralığı 0,55em; listeden
+// sonra gelen paragrafın üstünde ise gövdedeki gibi paragraf aralığı olur (Typst'in #list'i gibi). Kural
+// bütün kılavuzdadır: düz ve numaralı listeler bunu zaten yapar.
+#let isaretli-liste(govde) = block(above: 0.55em, below: paragraf-araligi, govde)
+
+// Bölümün son iki düz paragrafı (typst.ts): bölümün son sayfasında son paragraf tek kalmasın, önceki paragraf da
+// ikiye bölünüp birkaç satırı bölüm sonu sayfasına düşmesin. İkisi birlikte metin alanının üçte birinden kısaysa
+// bölünmez bir blok olur (sayfa sonuna en çok o kadar boşluk bırakabilir); uzunsa olağan dizilir. Bağlam ister.
+#let bolum-sonu(govde) = context {
+  let boy = measure(block(width: sayfa-duzeni.metin-genisligi, govde)).height
+  if boy < sayfa-duzeni.metin-yuksekligi / 3 { block(breakable: false, govde) } else { govde }
+}
 
 // İşaretli maddelerle aynı listedeki düz madde: aynı hizada, dairenin yerinde madde noktası.
 #let madde(govde) = block(above: 0.55em, below: 0.55em,
@@ -137,6 +160,13 @@
   } else if tur == "onemli" {
     rect(width: boyut, height: boyut, radius: 1.5pt, fill: renk.mor, inset: 0pt,
       align(center + horizon, text(font: sans, weight: "bold", size: 6.5pt, fill: white, "!")))
+  } else if tur == "kontrol" {
+    // İçinde onay işareti olan kutucuk.
+    box(width: boyut, height: boyut, {
+      place(rect(width: boyut, height: boyut, radius: 1.5pt, stroke: 1pt + renk.murekkep, fill: white))
+      place(curve(stroke: (paint: renk.murekkep, thickness: 1.2pt, cap: "round", join: "round"),
+        curve.move((2.2pt, 4.6pt)), curve.line((3.9pt, 6.4pt)), curve.line((6.9pt, 2.6pt))))
+    })
   } else {
     box(width: 10pt, height: 9pt, {
       place(polygon(fill: renk.uyari, stroke: none, (5pt, 0pt), (10pt, 9pt), (0pt, 9pt)))
@@ -145,14 +175,16 @@
   }
 }
 
-// Uyarı kutusu (`tur`: "not" | "ipucu" | "onemli" | "dikkat"): simgeli başlık bandı; siyah-beyazda
+// Uyarı kutusu (`tur`: "not" | "ipucu" | "onemli" | "dikkat" | "kontrol"): simgeli başlık bandı; siyah-beyazda
 // çizgi biçimi de türü ayırır. `baslik` verilirse gövdenin üstünde kalın bir satır olur. Kutu bölünmez.
+// "kontrol": kontrol listesi; maddeleri `kontrol-maddesi`dir (basılı kutucuklu).
 #let kutu(tur, baslik: none, govde) = {
   let ayarlar = (
     "not": (ad: "Not", renk: renk.bilgi, zemin: renk.bilgi-zemin, cizgi: (thickness: 0.6pt, dash: "solid")),
     ipucu: (ad: "İpucu", renk: renk.basari, zemin: renk.basari-zemin, cizgi: (thickness: 0.6pt, dash: "dashed")),
     onemli: (ad: "Önemli", renk: renk.mor, zemin: renk.mor-zemin, cizgi: (thickness: 1.2pt, dash: "solid")),
     dikkat: (ad: "Dikkat", renk: renk.uyari, zemin: renk.uyari-zemin, cizgi: (thickness: 1.6pt, dash: "solid")),
+    kontrol: (ad: "Kontrol listesi", renk: renk.murekkep, zemin: renk.yuzey, cizgi: (thickness: 0.9pt, dash: "densely-dotted")),
   )
   assert(tur in ayarlar, message: "kutu: bilinmeyen tür: " + str(tur))
   let ayar = ayarlar.at(tur)
@@ -216,16 +248,29 @@
 // her durumda kendi şeklinin ardında kalır.
 // Konum şeklin önüne bırakılan işaretten (<sekil-oncesi>) okunur: bağlamın kendi konumu, sığmayan
 // kart sonraki sayfaya geçince oranın başı olurdu.
+// Karar `_sekil-kayar`dadır. Kararın dayandığı ölçüler <sekil-karar> olarak bırakılır: yerleşim durulmazsa
+// typst-derle.ts kararı son yerleşimin konumlarıyla yeniden verir; değişen karar, kararsızlığın yeridir.
+#let _sekil-kayar(konum, kart-boyu, birim-boyu, onceki-bekliyor) = {
+  let kalan = sayfa-duzeni.metin-alti - konum.y
+  let bosluk-buyuk = kart-boyu > kalan and kalan > sayfa-duzeni.metin-yuksekligi / 3
+  (onceki-bekliyor or bosluk-buyuk) and birim-boyu < sayfa-duzeni.metin-yuksekligi * 0.9
+}
 #let _sekil-yerlesimi(yol, no, alt, genis, degistirilmis, alt-metni, aciklama) = context {
   let kart = _sekil-karti(yol, no, alt, genis, degistirilmis, alt-metni)
   let konum = query(selector(<sekil-oncesi>).before(here())).last().location().position()
-  let kalan = sayfa-duzeni.metin-alti - konum.y
-  let kart-boyu = measure(block(width: sayfa-duzeni.metin-genisligi, kart)).height + 1.2em.to-absolute()
+  // İşaret kartın üst aralığının altındadır (sekil, `v(1.2em, weak: true)`): kartın gereksindiği yer yalnızca boyudur.
+  let kart-boyu = measure(block(width: sayfa-duzeni.metin-genisligi, kart)).height
   let birim-boyu = measure(block(width: sayfa-duzeni.metin-genisligi, { kart; aciklama })).height
   let bekleyen = query(selector(<sekil-kayan>).before(here()))
   let onceki-bekliyor = bekleyen.len() > 0 and bekleyen.last().location().page() > konum.page
-  let bosluk-buyuk = kart-boyu > kalan and kalan > sayfa-duzeni.metin-yuksekligi / 3
-  if (onceki-bekliyor or bosluk-buyuk) and birim-boyu < sayfa-duzeni.metin-yuksekligi * 0.9 {
+  // Tanı: `--input sekil-sabit=<no>:<true|false>` o şeklin kararını sabitler (typst-derle.ts, yer doğrulaması).
+  // Olağan derlemede bu girdi yoktur.
+  let sabit = sys.inputs.at("sekil-sabit", default: none)
+  let kayar = if sabit == no + ":true" { true } else if sabit == no + ":false" { false } else {
+    _sekil-kayar(konum, kart-boyu, birim-boyu, onceki-bekliyor)
+  }
+  place([#metadata((no: no, kart-boyu: kart-boyu, birim-boyu: birim-boyu, kayar: kayar)) <sekil-karar>])
+  if kayar {
     place(top, float: true, clearance: 1.2em, block(width: 100%, {
       [#metadata(no) <sekil-kayan>]
       kart
@@ -236,11 +281,11 @@
     aciklama
   }
 }
-// Paragraf gövde genişliğinde, kendi yazı tipiyle dizildiğinde en çok iki satır mı? Ölçülen yükseklik üç
+// Paragraf `genislik`te, kendi yazı tipiyle dizildiğinde en çok iki satır mı? Ölçülen yükseklik üç
 // satırınkiyle karşılaştırılır; yarım satırlık pay, satır yüksekliğindeki küçük farkları (kod, etiket) karşılar.
 // Bağlam ister.
-#let _en-cok-iki-satir(paragraf) = {
-  let boy(icerik) = measure(block(width: sayfa-duzeni.metin-genisligi, icerik)).height
+#let _en-cok-iki-satir(paragraf, genislik) = {
+  let boy(icerik) = measure(block(width: genislik, icerik)).height
   boy(paragraf) < boy[X\ X\ X] - boy[X] / 2
 }
 // `giris`: görselden hemen önceki paragraf; `iki-nokta`: "…:" ile bitiyor (on-cumle). Giriş en çok iki
@@ -248,23 +293,39 @@
 // birlikte sonraki sayfaya geçer. Böyle bir görsel kayan öğe olmaz (başlığından koparırdı): önünde bekleyen
 // kayan görsel varsa önce o yerleşir (flush). Daha uzun giriş sıradan paragraf gibi dizilir ve bölünebilir.
 // Aralıklar iki durumda da aynıdır.
+// Giriş, görselin dizildiği kabın genişliğinde ölçülür (liste maddesinde, kutuda daha dar): kabın genişliği
+// akışta yer kaplamayan bir `layout` ile <sekil-genislik> olarak bırakılır. Giriş ve görsel birlikte bir
+// sayfaya sığmıyorsa (metin alanının %90'ı; kayan şekildeki sınırla aynı) bağlanmaz: bağlansa blok hiçbir
+// sayfaya sığmaz, başlık önceki sayfada yalnız kalırdı. O zaman giriş sıradan paragraf olur, başlık ona yapışır.
 #let sekil(yol, no, alt, genis: true, degistirilmis: false, alt-metni: none, giris: none, iki-nokta: false, aciklama: none) = {
   let ayri = {
-    // place: işaret akışta yer kaplamaz ve sonraki karta bağlanmaz; önceki metnin bittiği yerde kalır.
+    // İşaret kartın üst aralığının (1,2em) altına konur: zayıf aralık kartınkiyle birleşir (şekil yerinde
+    // kalınca kartın üstü işaretin yeridir), şekil kayınca da aynı yerde kalır. Böylece `kart-boyu` aralığı
+    // iki kez saymaz ve karar şeklin kendi durumuna (yerinde ya da kayan) bağlı olmaz; eskiden aralık yerinde
+    // kalan şekilde iki kez sayılıyor, sığma sınırındaki 13 puntoluk pencerede yerleşim gidip geliyordu.
+    v(1.2em, weak: true)
+    // place: işaret akışta yer kaplamaz ve sonraki karta bağlanmaz.
     place([#metadata(no) <sekil-oncesi>])
     _sekil-yerlesimi(yol, no, alt, genis, degistirilmis, alt-metni, aciklama)
   }
   if giris == none { return ayri }
-  context if _en-cok-iki-satir(giris) {
-    place.flush()
-    block(width: 100%, breakable: false, above: if iki-nokta { paragraf-araligi } else { auto }, below: 1.2em, {
+  place(layout(boyut => [#metadata(boyut.width) <sekil-genislik>]))
+  context {
+    let olculen = query(selector(<sekil-genislik>).before(here()))
+    let genislik = if olculen.len() == 0 { sayfa-duzeni.metin-genisligi } else { olculen.last().value }
+    let bagli = {
       par(giris)
       _sekil-karti(yol, no, alt, genis, degistirilmis, alt-metni)
-    })
-    aciklama
-  } else {
-    if iki-nokta { on-cumle(giris) } else { par(giris) }
-    ayri
+    }
+    let sigar = measure(block(width: genislik, bagli)).height < sayfa-duzeni.metin-yuksekligi * 0.9
+    if sigar and _en-cok-iki-satir(giris, genislik) {
+      place.flush()
+      block(width: 100%, breakable: false, above: if iki-nokta { paragraf-araligi } else { auto }, below: 1.2em, bagli)
+      aciklama
+    } else {
+      if iki-nokta { on-cumle(giris) } else { par(giris) }
+      ayri
+    }
   }
 }
 
@@ -299,6 +360,31 @@
     _cubuk()
   })
 }
+// Bölüm açılışındaki iri başlık: metin genişliğine sığmazsa iki satıra dengeli kırılır. Kırılma yeri, uzun
+// satırı en kısa yapan sözcük arasıdır; bir satır bağlaçla ("ve", "ile", "veya", "ya da"nın "ya"sı) bitmez
+// ("Sık sorulan sorular / ve sorun giderme", "…ve sorun / giderme" değil; proje sahibinin kuralı). İki
+// satıra dengeli sığmıyorsa olağan kırılma kalır; bağlaç orada da satır sonunda kalmaz.
+// İçindekiler, kısım sayfası ve üst bilgi başlığı kendi yerlerinde olduğu gibi (tek satır) yazar. Bağlam ister.
+#let _dengeli-baslik(ad, bicim) = {
+  let genislik(s) = measure(bicim(s)).width
+  let sinir = sayfa-duzeni.metin-genisligi
+  if genislik(ad) <= sinir { return bicim(ad) }
+  let sozler = ad.split(" ")
+  // "ya": "ya da"nın ilk sözcüğü.
+  let baglaclar = ("ve", "ile", "veya", "ya")
+  let en-iyi = none
+  for i in range(1, sozler.len()) {
+    if sozler.at(i - 1) in baglaclar { continue }
+    let (bir, iki) = (sozler.slice(0, i).join(" "), sozler.slice(i).join(" "))
+    let uzun = calc.max(genislik(bir), genislik(iki))
+    if uzun <= sinir and (en-iyi == none or uzun < en-iyi.uzun) { en-iyi = (uzun: uzun, bir: bir, iki: iki) }
+  }
+  // İki satıra dengeli sığmıyorsa olağan kırılma; bağlaç orada da satır sonunda kalmasın diye sonraki
+  // sözcüğe bölünmez boşlukla bağlanır.
+  let bagli = range(sozler.len()).map(i => sozler.at(i) + if i == sozler.len() - 1 { "" } else if sozler.at(i) in baglaclar { "\u{a0}" } else { " " }).join()
+  if en-iyi == none { bicim(bagli) } else { bicim(en-iyi.bir + "\n" + en-iyi.iki) }
+}
+
 #let bolum(no, ad, ust: none) = {
   if no == none { return _bolum-sayfada(ad) }
   pagebreak(weak: true)
@@ -324,7 +410,8 @@
     text(font: sans, weight: "semibold", size: 8.5pt, tracking: 1.6pt, fill: renk.vurgu, buyuk(etiket-metni))
     v(2mm)
   }
-  text(font: sans, weight: "bold", size: 26pt, fill: renk.murekkep, ad)
+  context _dengeli-baslik(ad, s => text(font: sans, weight: "bold", size: 26pt, fill: renk.murekkep,
+    s.split("\n").join(linebreak())))
   v(1mm)
   _cubuk()
   v(5mm)

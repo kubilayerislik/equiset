@@ -1,10 +1,11 @@
 // Kılavuz Markdown'unu (docs/kullanim-kilavuzu.md) Typst kaynağına çeviren saf modül. Çıktı
 // web/kilavuz/sablon/kilavuz.typ şablonunun işlevlerini çağırır; metin değişmez, yalnızca dizilir.
 // Tanınmayan yapı (gönderme, başlık düzeyi, uyarı türü, başlıksız görsel…) sessizce geçmez: hata verir.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Marked, type Token, type Tokens, type TokenizerExtension } from 'marked';
+import { calismaAgaciUyarisi, dusmeIletisi, etiketKarari, paketSurumu } from './etiket.ts';
 import { BASLIK_YORUMU, CAPA_YORUMU, baglantiHedefi, isaretUzantilari, type IsaretJetonu } from './md.ts';
 
 export type Tarih = { yil: number; ay: number; gun: number };
@@ -17,7 +18,7 @@ const DEPO_URL = 'https://github.com/kubilayerislik/equiset';
  * Kılavuzun baskı tarihi; tarihin tek kaynağı (saat okunmaz). Kapak ve künyedeki ay, künyedeki "Bu baskı"
  * satırı ve PDF'in belge tarihi bundan türer. Kılavuz yeniden basılınca güncellenir (docs/surum-yayimlama.md).
  */
-export const BASKI_TARIHI: Tarih = { yil: 2026, ay: 12, gun: 17 };
+export const BASKI_TARIHI: Tarih = { yil: 2026, ay: 12, gun: 23 };
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 /** Künyedeki telif ve lisans cümlesi (LICENSE, docs/LICENSE); yılı telif yılıdır, baskı tarihinden türemez. */
 const LISANS_CUMLESI =
@@ -26,12 +27,14 @@ const VARYANT_NOTU = 'Örnek dosyanın bu durumu göstermek için değiştirilmi
 /** Bu piksel genişliğinden dar görseller (tek satırlık görüntüler) dar şekil olur. */
 const GENIS_ESIGI = 1400;
 /**
- * Baskı genişliği (metin genişliğinin yüzdesi) elle seçilen görseller. Gelişmiş bölümü: sayfa sonu ②'nin
- * listesiyle ③'ün arasına gelir, ikisi de bölünmez (%88–93). Sonuç kartı: 6.2'nin girişiyle aynı sayfaya
+ * Baskı genişliği (metin genişliğinin yüzdesi) elle seçilen görseller. Gelişmiş bölümü: 5. bölüm kısa son
+ * sayfayla bitmez (v0.3.0'da %90: sayfa sonu ②'nin listesiyle ③'ün arasına geliyordu). Sonuç kartı: 6.2'nin girişiyle aynı sayfaya
  * sığar ve 14 px'lik yazı 6 puntodur.
  */
 const SEKIL_ORANLARI = new Map([
-  ['gruplar-gelismis.png', 90],
+  // v0.3.1 (Görev 31 A kararları, madde 7): 5. bölüm kısa son sayfayla bitmesin diye %74; 14 px'lik yazı
+  // baskıda 6 puntonun üstünde kalır.
+  ['gruplar-gelismis.png', 74],
   ['sonuc-karti.png', 91],
 ]);
 
@@ -302,9 +305,19 @@ class Cevirici {
     const govde: string[] = [];
     let kisim: Kisim | null = null;
     let numaraliGoruldu = false;
+    // Bölüm sonu: bölümün son iki çıktısı düz paragrafsa birlikte `#bolum-sonu` bloğuna girer (kilavuz.typ).
+    const duzParagraflar = new Set<number>();
+    const bolumuKapat = (): void => {
+      const n = govde.length;
+      if (n >= 2 && duzParagraflar.has(n - 1) && duzParagraflar.has(n - 2)) {
+        govde.splice(n - 2, 2, `#bolum-sonu[\n${govde[n - 2]}\n${govde[n - 1]}]\n`);
+      }
+      duzParagraflar.clear();
+    };
 
     for (let i = 0; i < jetonlar.length; i++) {
       const j = jetonlar[i] as Token;
+      if (j.type === 'heading' && (j as Tokens.Heading).depth === 2) bolumuKapat();
       if (j.type === 'heading') {
         const h = j as Tokens.Heading;
         const metin = duzMetin(h.tokens).trim();
@@ -366,9 +379,14 @@ class Cevirici {
         continue;
       }
       const { cikti, atla } = this.blok(jetonlar, i);
-      if (cikti !== null) hedef.push(cikti);
+      if (cikti !== null) {
+        hedef.push(cikti);
+        const duz = j.type === 'paragraph' && atla === 0 && !cikti.startsWith('#sekil(') && !cikti.startsWith('#on-cumle[');
+        if (duz && hedef === govde && this.bolum?.sayi != null) duzParagraflar.add(govde.length - 1);
+      }
       i += atla;
     }
+    bolumuKapat();
     for (const ad of this.capalar.keys()) {
       if (!this.dizilenCapalar.has(ad)) {
         throw new Error(`bu öğeye çapa konamaz (paragraf, madde ya da uyarı kutusu olmalı): ${ad}`);
@@ -632,14 +650,19 @@ class Cevirici {
   }
 
   private liste(l: Tokens.List): string {
+    if (l.items.some((m) => m.task)) {
+      throw new Error(`görev maddesi ("- [ ]") yalnızca kontrol listesinde (uyarı türü olmayan alıntıda) olabilir: ${l.raw.trim().slice(0, 60)}`);
+    }
     const maddeler = l.items.map((m) => {
       const n = isaretiAyikla(m.tokens);
       return { n, icerik: this.maddeIcerigi(m.tokens) };
     });
     if (!l.ordered && maddeler.some((m) => m.n !== null)) {
-      return maddeler
+      // Maddeler tek bir liste bloğunda: ardından gelen paragrafın üstünde paragraf aralığı olur (isaretli-liste).
+      const ic = maddeler
         .map((m) => (m.n === null ? `#madde[${m.icerik}]\n` : `#isaretli-madde(${m.n})[${m.icerik}]\n`))
         .join('');
+      return `#isaretli-liste[\n${ic}]\n`;
     }
     const ogeler = maddeler.map((m) => `[${m.n === null ? m.icerik : `#isaret(${m.n}); ${m.icerik}`}]`).join(', ');
     if (l.ordered) {
@@ -661,20 +684,47 @@ class Cevirici {
   private alinti(b: Tokens.Blockquote): string {
     const m = /^\[!([A-Za-z]+)\][ \t]*(?:\r?\n|$)/.exec(b.text);
     const isaret = this.konuIsareti(b);
-    if (!m) return `#quote(block: true)[${isaret}${this.bloklar(b.tokens)}]\n`;
+    if (!m) {
+      if (b.tokens.some((t) => t.type === 'list' && (t as Tokens.List).items.some((i) => i.task))) {
+        return this.kontrolListesi([...b.tokens], isaret);
+      }
+      return `#quote(block: true)[${isaret}${this.bloklar(b.tokens)}]\n`;
+    }
     const tur = KUTU_TURLERI[(m[1] as string).toUpperCase()];
     if (!tur) throw new Error(`bilinmeyen uyarı türü [!${m[1]}] (NOTE, TIP, IMPORTANT, WARNING)`);
     const ic = this.lexer.lexer(b.text.slice(m[0].length));
-    let baslik = '';
-    const ilk = ic.find((t) => t.type !== 'space');
-    if (ilk?.type === 'paragraph') {
-      const dolu = (ilk as Tokens.Paragraph).tokens.filter((t) => !(t.type === 'text' && t.raw.trim() === ''));
-      if (dolu.length === 1 && dolu[0]?.type === 'strong') {
-        baslik = `, baslik: [${basKacis(this.satirIci((dolu[0] as Tokens.Strong).tokens))}]`;
-        ic.splice(ic.indexOf(ilk), 1);
-      }
-    }
+    const baslik = this.kutuBasligi(ic);
     return `#kutu(${dizgi(tur)}${baslik})[${isaret}${this.bloklar(ic)}]\n`;
+  }
+
+  /** Kutunun ilk bloğu tamamen kalın bir paragrafsa onu jetonlardan çıkarır ve `, baslik: […]` döndürür. */
+  private kutuBasligi(ic: Token[]): string {
+    const ilk = ic.find((t) => t.type !== 'space');
+    if (ilk?.type !== 'paragraph') return '';
+    const dolu = (ilk as Tokens.Paragraph).tokens.filter((t) => !(t.type === 'text' && t.raw.trim() === ''));
+    if (dolu.length !== 1 || dolu[0]?.type !== 'strong') return '';
+    ic.splice(ic.indexOf(ilk), 1);
+    return `, baslik: [${basKacis(this.satirIci((dolu[0] as Tokens.Strong).tokens))}]`;
+  }
+
+  /**
+   * Kontrol listesi: uyarı türü olmayan alıntıda (isteğe bağlı kalın başlık ve) yalnızca işaretsiz görev
+   * maddeleri ("- [ ] …"). GitHub'da işaretlenebilir kutucuklarla görünür; PDF'te "KONTROL LİSTESİ" kutusu olur,
+   * her madde basılı bir kutucukla başlar. Başka bir blok ya da işaretli madde ("- [x]") hata verir.
+   */
+  private kontrolListesi(ic: Token[], isaret: string): string {
+    const baslik = this.kutuBasligi(ic);
+    const bloklar = ic.filter((t) => t.type !== 'space');
+    const liste = bloklar[0] as Tokens.List | undefined;
+    if (bloklar.length !== 1 || liste?.type !== 'list' || liste.ordered || !liste.items.every((i) => i.task)) {
+      throw new Error('kontrol listesi: alıntıda kalın başlıktan sonra yalnızca görev maddeli ("- [ ]") tek bir liste olmalı');
+    }
+    const maddeler = liste.items.map((madde) => {
+      if (madde.checked) throw new Error(`kontrol listesi: madde işaretli olmamalı ("- [ ]"): ${madde.raw.trim().slice(0, 60)}`);
+      const icerik = madde.tokens.filter((t) => t.type !== 'checkbox');
+      return `#kontrol-maddesi[${this.maddeIcerigi(icerik)}]\n`;
+    });
+    return `#kutu("kontrol"${baslik})[${isaret}${maddeler.join('')}]\n`;
   }
 
   private tablo(t: Tokens.Table): string {
@@ -830,11 +880,31 @@ class Cevirici {
 // ---- Yardımcılar ----
 
 /**
- * `v<surum>` etiketindeki docs/kilavuz.md. Etiket bu kopyada yoksa (ör. CI'daki sığ ve etiketsiz
- * checkout) etiketi ve onu getiren komutu yazan bir hata verir.
+ * `v<surum>` etiketindeki docs/kilavuz.md (etiket kuralı: etiket.ts). Etiket bu kopyada yoksa ve `surum`
+ * web/package.json sürümünün `-dev`'siz hâline eşitse (yayım adayı) çalışma ağacındaki docs/kilavuz.md
+ * okunur ve `uyar` ile bir uyarı satırı yazılır. Öteki durumlarda etiketi ve onu getiren komutu yazan bir
+ * hata verir.
  */
-export function yontemKilavuzu(depoKoku: string, surum: string): string {
+export function yontemKilavuzu(
+  depoKoku: string,
+  surum: string,
+  uyar: (satir: string) => void = (s) => console.warn(`uyarı: ${s}`),
+): string {
   const etiket = `v${surum}`;
+  const etiketVar =
+    spawnSync('git', ['-C', depoKoku, 'rev-parse', '-q', '--verify', `refs/tags/${etiket}`], { stdio: 'ignore' })
+      .status === 0;
+  const karar = etiketKarari(etiketVar, surum, paketSurumu(depoKoku));
+  if (karar === 'calisma-agaci') {
+    uyar(calismaAgaciUyarisi(surum));
+    return readFileSync(path.join(depoKoku, 'docs', 'kilavuz.md'), 'utf8');
+  }
+  if (karar === 'dus') {
+    throw new Error(
+      `${dusmeIletisi(surum, paketSurumu(depoKoku))} Etiketi getirin: ` +
+        `git fetch --no-tags origin "refs/tags/${etiket}:refs/tags/${etiket}"`,
+    );
+  }
   try {
     return execFileSync('git', ['-C', depoKoku, 'show', `${etiket}:docs/kilavuz.md`], {
       encoding: 'utf8',

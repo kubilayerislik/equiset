@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::config::Alfa;
+
 /// Tablonun sayı ve ayırıcı biçimi.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -143,6 +145,65 @@ pub fn p_degeri(p: Option<f64>, bicim: ApaBicimi) -> String {
     match uc.strip_prefix("0.") {
         Some(kuyruk) if p < 1.0 => format!("{ondalik}{kuyruk}"),
         _ => format!("1{ondalik}000"),
+    }
+}
+
+/// α'nın tablodaki yazımı: baştaki sıfırsız, biçimin ondalık ayırıcısıyla (",05", ".001").
+pub fn alfa_metni(alfa: Alfa, bicim: ApaBicimi) -> String {
+    let (_, ondalik) = ayiricilar(bicim);
+    let kuyruk = match alfa {
+        Alfa::A05 => "05",
+        Alfa::A01 => "01",
+        Alfa::A001 => "001",
+    };
+    format!("{ondalik}{kuyruk}")
+}
+
+/// APA tablosunun *p* hücresi: `p_degeri`, ama metin Karar ile çelişmesin (proje sahibi kararı,
+/// tasarım §6.2). Karar ham *p* ile verilir (*p* < α → anlamlı). Üç ondalıklı metnin değeri ham
+/// *p*'nin α'ya göre tarafıyla çelişiyorsa (ör. *p* = 0,0496 → ".050") ondalık, çelişki kalkana
+/// kadar artırılır (en çok 6; aynı yuvarlama kuralı: en kısa ondalık gösterimden, yarım değer
+/// sıfırdan uzağa). Altı ondalıkta da çelişiyorsa ve ham *p* < α ise APA'nın eşitsizlik biçimi
+/// yazılır: "< .05". ".001" altı her zaman "< .001"dir (α ≥ .001 olduğundan Karar ile uyumlu).
+/// Yalnızca APA tablosu kullanır; Denge raporu ve ayrıntılı tablo `p_degeri` ile kalır.
+pub fn p_degeri_alfa(p: Option<f64>, alfa: Alfa, bicim: ApaBicimi) -> String {
+    let uc = p_degeri(p, bicim);
+    let Some(p) = p.filter(|v| v.is_finite() && *v >= 0.001) else {
+        return uc;
+    };
+    let anlamli = p < alfa.value();
+    // α, binde birlerle tam sayı.
+    let alfa_binde: u64 = match alfa {
+        Alfa::A05 => 50,
+        Alfa::A01 => 10,
+        Alfa::A001 => 1,
+    };
+    // Yuvarlanmış metnin değeri α'dan küçük görünüyor mu (ondalık tam sayı karşılaştırması).
+    let kucuk_gorunur = |metin: &str, basamak: u32| -> bool {
+        let rakamlar: String = metin.chars().filter(char::is_ascii_digit).collect();
+        match rakamlar.parse::<u64>() {
+            Ok(v) => v < alfa_binde * 10u64.pow(basamak - 3),
+            // 1'e yakın p'nin bu kadar uzun rakam dizisi olmaz; güvenli taraf: çelişmez say.
+            Err(_) => !anlamli,
+        }
+    };
+    if kucuk_gorunur(&yuvarla_metin(p, 3), 3) == anlamli {
+        return uc;
+    }
+    let (_, ondalik) = ayiricilar(bicim);
+    for basamak in 4..=6 {
+        let m = yuvarla_metin(p, basamak);
+        if kucuk_gorunur(&m, basamak) == anlamli
+            && let Some(kuyruk) = m.strip_prefix("0.")
+        {
+            return format!("{ondalik}{kuyruk}");
+        }
+    }
+    if anlamli {
+        format!("< {}", alfa_metni(alfa, bicim))
+    } else {
+        // Ulaşılmaz: α üç ondalıkta tam yazıldığından ham p ≥ α'nın metni α'dan küçük görünmez.
+        uc
     }
 }
 

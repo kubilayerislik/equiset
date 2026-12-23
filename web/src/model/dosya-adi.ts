@@ -1,3 +1,5 @@
+import type { Alfa } from "../tipler/cekirdek/Alfa.ts";
+
 const AYRILMIS = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
 
 /** Tasarım §6.4: girdi adından güvenli dosya adı gövdesi üretir. */
@@ -18,12 +20,19 @@ export function adTemizle(dosyaAdi: string): string {
 
 const iki = (n: number): string => String(n).padStart(2, "0");
 
-/** Tarih, `createdAtMs`'in yerel saat dilimindeki günüdür. */
-export function sonucDosyaAdi(girdiAdi: string, createdAtMs: number): string {
+/**
+ * Sonuç Excel dosyasının adı; adı yalnızca bu işlev üretir. Tarih, `createdAtMs`'in yerel saat
+ * dilimindeki günüdür. Spec §6.1 "Dosya adı" (proje sahibi, 17 Aralık 2026): α 0,05'te ad eksizdir;
+ * başka α'da `-alfa-0.01` ya da `-alfa-0.001` eklenir (ekte virgül değil nokta). Ek, temizlenip
+ * kısaltılan gövdeden sonra gelir, kısaltmadan etkilenmez.
+ */
+export function sonucDosyaAdi(girdiAdi: string, createdAtMs: number, alfa: Alfa): string {
   const t = new Date(createdAtMs);
-  return `equiset-sonuc-${adTemizle(girdiAdi)}-${t.getFullYear()}-${iki(t.getMonth() + 1)}-${iki(t.getDate())}.xlsx`;
+  const ek = alfa === "0.05" ? "" : `-alfa-${alfa}`;
+  return `equiset-sonuc-${adTemizle(girdiAdi)}-${t.getFullYear()}-${iki(t.getMonth() + 1)}-${iki(t.getDate())}${ek}.xlsx`;
 }
 
+/** Şablonun (JSON) adı α'ya bağlı değildir (spec §6.1). */
 export function sablonDosyaAdi(girdiAdi: string): string {
   return `equiset-ayarlar-${adTemizle(girdiAdi)}.json`;
 }

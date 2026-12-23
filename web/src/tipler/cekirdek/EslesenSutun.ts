@@ -3,9 +3,14 @@
 import type { EslesmeDurumu } from "./EslesmeDurumu";
 import type { LevelMerge } from "./LevelMerge";
 import type { OndalikAyirici } from "./OndalikAyirici";
-import type { Role } from "./Role";
+import type { Tur } from "./Tur";
 
 /**
- * Bir dosya sütunu için önerilen ayarlar.
+ * Bir dosya sütunu için önerilen ayarlar (yapılandırmanın doğrulama kurallarına uyar).
  */
-export type EslesenSutun = { index: number, baslik: string, durum: EslesmeDurumu, rol: Role, birlestirmeler: Array<LevelMerge>, ondalik_ayirici: OndalikAyirici, };
+export type EslesenSutun = { index: number, baslik: string, durum: EslesmeDurumu, tur: Tur, dengelensin: boolean, esit_dagit: boolean, birlestirmeler: Array<LevelMerge>, ondalik_ayirici: OndalikAyirici, 
+/**
+ * "APA tablosunda göster": şablondaki seçim (eski şablonlarda `true`); şablonda olmayan
+ * sütunda dosyanın önerisi (kimlik benzeri sütunda `false`, spec §13); kimlikte `true`.
+ */
+apa_goster: boolean, };

@@ -7,6 +7,18 @@ import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import { birlestirmeMetni, GRAFIK_METINLERI } from "../hatalar.ts";
+import {
+  EKSIK_DOKUMU,
+  EKSIK_DOKUMU_CAKISMA,
+  EKSIK_DOKUMU_KALAN,
+  EKSIK_DOKUMU_RASTGELE,
+  GRAFIK_DEGER_YOK,
+  GRAFIK_OKUNAN,
+  GRAFIK_OKUNAN_AYNI,
+  OZET_GOSTERGE_ETIKETI,
+  YUZDE_BIRDEN_AZ,
+  YUZDE_DOKSAN_DOKUZDAN_FAZLA,
+} from "../metinler-v031.ts";
 
 /** |SMD| bu değerden küçük değilse "küçük fark" (çekirdekteki `SMD_ESIGI`). */
 const SMD_ESIGI = 0.1;
@@ -14,7 +26,7 @@ const SMD_ESIGI = 0.1;
 const KATLAMA_DUZEY = 8;
 
 const ONERI =
-  "Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara birebir eşit dağıt” seçeneğini kullanın.";
+  "Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara orantılı dağıt” seçeneğini kullanın.";
 
 export type BilgiDurumu = {
   degisken: string;
@@ -44,6 +56,72 @@ export type LoveGrup = {
   maxSira: number | null;
   satirlar: LoveSatiri[];
 };
+
+/** Bir sütunun eksik sayısı (WASM sonucundaki `eksik_sayilari` öğesi; `bilgi` dosyadaki başlık). */
+export type EksikSayisi = { bilgi: string; sayi: number };
+
+/** Dökümde yazılan en çok sütun sayısı; kalanlar "ve N bilgi daha" olur. */
+const EKSIK_DOKUM_SINIRI = 5;
+
+const tr = (n: number) => n.toLocaleString("tr-TR");
+
+/** Birler ve onlar basamağının okunuşuna göre iyelik eki (bir → i, iki → si, …; on → u, yirmi → si, …). */
+const BIRLER_EKI = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
+const ONLAR_EKI = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
+
+/**
+ * Yüzde sayısından (1–100) sonra gelen iyelik eki: okunuşun son sözcüğüne göre ("%35'i", "%43'ü",
+ * "%40'ı", "%50'si", "%6'sı", "%100'ü").
+ */
+export function yuzdeEki(n: number): string {
+  if (n === 100) return "ü";
+  return n % 10 !== 0 ? BIRLER_EKI[n % 10] : ONLAR_EKI[n / 10];
+}
+
+/**
+ * `pay / payda` yüzdesi, tam sayıya yuvarlanıp ekiyle: "%43'ü". Sıfıra yuvarlanan sıfırdan büyük
+ * oran "%1'inden azı", 100'e yuvarlanan ama herkesi kapsamayan oran "%99'undan fazlası" yazılır.
+ */
+export function yuzdeMetni(pay: number, payda: number): string {
+  const y = Math.round((pay * 100) / payda);
+  if (y === 0 && pay > 0) return YUZDE_BIRDEN_AZ;
+  if (y === 100 && pay < payda) return YUZDE_DOKSAN_DOKUZDAN_FAZLA;
+  return `%${y}'${yuzdeEki(y)}`;
+}
+
+/**
+ * Sonuç kartında "gruba alınmayan N" satırının altındaki döküm (Görev 32). Eksik bilgi yüzünden kimse
+ * dışarıda değilse (ya da yöntem "gruplara alma" değilse; o zaman uyarı da sayılar da yoktur) `null`.
+ * - Toplam `EKSIK_NEDENIYLE_DISARIDA` uyarısının sayısıdır; yüzdenin paydası listedeki satır sayısı.
+ * - Sütunlar eksik sayısına göre azalan sırada (eşitlikte dosya sırası), en çok 5; kalanlar
+ *   "ve N bilgi daha".
+ * - Sütun sayılarının toplamı dışarıda kalanlardan büyükse "Bir kişi birden fazla bilgide…" eklenir.
+ * - Rastgele seçimle dışarıda kalan da varsa (`disarida` > eksik yüzünden dışarıda kalan) onun cümlesi
+ *   aynı satırın sonuna eklenir.
+ */
+export function eksikDokumu(g: {
+  eksikSayilari: EksikSayisi[];
+  uyarilar: Uyari[];
+  /** Listedeki bütün satırlar. */
+  toplam: number;
+  /** Gruplara alınmayan bütün kişiler (eksik veri ve rastgele seçim). */
+  disarida: number;
+}): string | null {
+  const uyari = g.uyarilar.find((u) => u.kod === "EKSIK_NEDENIYLE_DISARIDA");
+  const kisi = uyari?.kod === "EKSIK_NEDENIYLE_DISARIDA" ? uyari.sayi : 0;
+  if (kisi === 0 || g.eksikSayilari.length === 0) return null;
+  // `sort` kararlıdır: eşit sayılar dosya sırasını korur.
+  const sirali = [...g.eksikSayilari].sort((x, y) => y.sayi - x.sayi);
+  const yazilan = sirali.slice(0, EKSIK_DOKUM_SINIRI).map((e) => `${e.bilgi} ${tr(e.sayi)}`);
+  const kalan = sirali.length - EKSIK_DOKUM_SINIRI;
+  const liste = kalan > 0 ? `${yazilan.join(", ")} ${EKSIK_DOKUMU_KALAN(tr(kalan))}` : yazilan.join(", ");
+  const parcalar = [EKSIK_DOKUMU(tr(kisi), yuzdeMetni(kisi, g.toplam), liste)];
+  const sutunToplami = g.eksikSayilari.reduce((t, e) => t + e.sayi, 0);
+  if (sutunToplami > kisi) parcalar.push(EKSIK_DOKUMU_CAKISMA);
+  const rastgele = g.disarida - kisi;
+  if (rastgele > 0) parcalar.push(EKSIK_DOKUMU_RASTGELE(tr(rastgele)));
+  return parcalar.join(" ");
+}
 
 /**
  * Sonuç ekranında gösterilecek uyarılar. Tabakalama tek tabakaya çöktüyse (`TABAKALAMA_KAPALI`)
@@ -111,9 +189,7 @@ function isaretli(smd: number | null): boolean {
 
 /** Dengelenen bilgiler (sayısal, kategorik, tabaka), yapılandırma sırasıyla. */
 function dengelenenler(config: AllocationConfig): ColumnSpec[] {
-  return config.columns.filter(
-    (c) => c.role === "numeric" || c.role === "categorical" || c.role === "stratum",
-  );
+  return config.columns.filter((c) => c.dengelensin);
 }
 
 /** Bir bilginin rapor satırları: kendi satırları ve eksik göstergesi ("Eksik: <ad>"). */
@@ -158,7 +234,8 @@ function yuzde(x: number | null): string {
   return x === null ? "—" : "%" + Math.round(x * 100);
 }
 
-function aciklama(s: RaporSatiri, adlar: [string, string]): string {
+/** `bilgi`: satırın ait olduğu bilginin adı (eksik göstergesinde "Eksik: " öneki olmadan). */
+function aciklama(s: RaporSatiri, adlar: [string, string], bilgi: string): string {
   const deneyFazla = (s.smd as number) > 0;
   const grup = deneyFazla ? adlar[0] : adlar[1];
   const [a, b] = deneyFazla
@@ -168,7 +245,7 @@ function aciklama(s: RaporSatiri, adlar: [string, string]): string {
   if (s.tur === "Sayisal") ilk = `${grup} grubunda biraz daha yüksek.`;
   else if (s.tur === "Duzey")
     ilk = `“${s.duzey ?? ""}” seçeneği ${grup} grubunda biraz daha fazla (${yuzde(a)} / ${yuzde(b)}).`;
-  else ilk = `Bu bilgisi boş olan kişiler ${grup} grubunda biraz daha fazla (${yuzde(a)} / ${yuzde(b)}).`;
+  else ilk = `“${bilgi}” bilgisi boş olan kişiler ${grup} grubunda biraz daha fazla (${yuzde(a)} / ${yuzde(b)}).`;
   return `${ilk} ${ONERI}`;
 }
 
@@ -188,13 +265,13 @@ export function bilgiDurumlari(
     const { kendi, gosterge } = satirlari(rapor, c.header);
     const en = enBuyuk([...kendi, ...gosterge]);
     const ayni = sabit.has(c.header);
-    const tabakaMi = c.role === "stratum" && !ayni;
+    const tabakaMi = c.esit_dagit && !ayni;
     const fark = !ayni && !tabakaMi && en !== null && isaretli(en.smd);
     const d: BilgiDurumu = {
       degisken: c.header,
       durum: ayni ? "herkeste_ayni" : fark ? "kucuk_fark" : "dengeli",
       tabaka: tabakaMi ? (cokmus ? "cokmus" : "etkin") : "yok",
-      aciklama: fark && en !== null ? aciklama(en, adlar) : null,
+      aciklama: fark && en !== null ? aciklama(en, adlar, c.header) : null,
       birlestirme: tabakaMi && !cokmus && birlesme !== "" ? birlesme : null,
     };
     return { d, smd: ayni ? null : (en?.smd ?? null) };
@@ -213,7 +290,7 @@ export function hukum(durumlar: BilgiDurumu[], uyarilar: Uyari[], kriter: Kriter
       baslik: "● Gruplar oluşturuldu",
       tur: "notr",
       alt: tabakaEtkin
-        ? "Seçilen bilgiler birebir eşit dağıtıldı; ek denge araması yapılmadı."
+        ? "Seçilen bilgiler orantılı dağıtıldı; ek denge araması yapılmadı."
         : "Gruplar rastgele oluşturuldu; dengelenecek bilgi bulunmadı.",
     };
   }
@@ -303,7 +380,7 @@ export function loveSatirlari(
       const en = enBuyuk(tum);
       return {
         degisken: ad,
-        tabaka: c.role === "stratum",
+        tabaka: c.esit_dagit,
         katli: duzeyler.length > KATLAMA_DUZEY && !tum.some((s) => isaretli(s.smd)),
         duzeySayisi: duzeyler.length,
         maxSmd: en?.smd ?? null,
@@ -316,6 +393,51 @@ export function loveSatirlari(
     (g) => g.tabaka,
     (g) => g.maxSmd,
   );
+}
+
+/** Denge grafiğinin özetinde en çok bu kadar satır yazılır (Görev 25). */
+const OZET_EN_COK = 10;
+
+/** Özetin bir satırı: grafikteki küçük farklı (▲) bir satır; değerler `grafik[sira]`'dan okunur. */
+export type OzetSatiri = { etiket: string; deneyFazla: boolean; sira: number };
+
+/**
+ * `satirlar`: orantılı dağıtılmayan bilgilerin ilk 10 küçük farklı satırı; `kalan`: bunlardan
+ * yazılmayanların sayısı; `yakin`: grafiğin öteki satırları (SMD'si tanımlı ve |SMD| < 0,1;
+ * orantılı dağıtılanlarınki dahil); `orantiliFark`: orantılı dağıtılan bir bilgide ▲ var (Görev 24c:
+ * bu satırlar özete girmez, yerlerine tek gri satır yazılır).
+ */
+export type GrafikOzeti = { satirlar: OzetSatiri[]; kalan: number; yakin: number; orantiliFark: boolean };
+
+/** Özet satırının adı: "İl · İstanbul", "Yaş" ya da eksik göstergesinde "“Yaş” bilgisi boş olanlar". */
+function ozetEtiketi(degisken: string, s: RaporSatiri | undefined): string {
+  if (s?.tur === "Gosterge") return OZET_GOSTERGE_ETIKETI(degisken);
+  if (s?.tur === "Duzey") return `${degisken} · ${s.duzey ?? ""}`;
+  return degisken;
+}
+
+/**
+ * Denge grafiğinin özeti (Görev 25, seçenek C): grafikteki küçük farklı satırlar, grafikle aynı
+ * sırada (`loveSatirlari`). Orantılı dağıtılan bilgilerin ▲ satırları özete girmez (Görev 24c);
+ * ayrıntılı grafikte kendi başlıkları altında kalır. Başlık cümlesi de onları saymaz.
+ */
+export function grafikOzeti(gruplar: LoveGrup[], rapor: BalanceReport): GrafikOzeti {
+  const farkli: OzetSatiri[] = [];
+  let yakin = 0;
+  let orantiliFark = false;
+  for (const g of gruplar)
+    for (const s of g.satirlar) {
+      if (s.isaret && g.tabaka) orantiliFark = true;
+      else if (s.isaret)
+        farkli.push({ etiket: ozetEtiketi(g.degisken, rapor.satirlar[s.sira]), deneyFazla: (s.smd as number) > 0, sira: s.sira });
+      else if (s.smd !== null && Number.isFinite(s.smd)) yakin++;
+    }
+  return {
+    satirlar: farkli.slice(0, OZET_EN_COK),
+    kalan: Math.max(0, farkli.length - OZET_EN_COK),
+    yakin,
+    orantiliFark,
+  };
 }
 
 /** Türkçe sayı: ondalık virgül, binlik nokta, eksi "−"; `null` ya da sonlu değilse "—". */
@@ -338,14 +460,52 @@ export function eksenSiniri(gruplar: LoveGrup[]): number {
 }
 
 /**
- * Eksen etiketi metni, işaretsiz (grafik aynalı: iki yanda da sıfırdan uzaklık): |v|; 0,1'in
- * katıysa 1, değilse 2 ondalık (ör. "0,45"); 0 için "0".
+ * Eksen etiketi metni, işaretsiz (grafik aynalı, Görev 27: iki yanda da sıfırdan uzaklık): |v|;
+ * 0,1'in katıysa 1, değilse 2 ondalık (ör. "0,45"); 0 için "0".
  */
 export function eksenEtiketMetni(v: number): string {
   if (v === 0) return "0";
   const m = Math.abs(v);
   const onda = Math.abs(m * 10 - Math.round(m * 10)) < 1e-9 ? 1 : 2;
   return sayiBicim(m, onda);
+}
+
+/**
+ * Grafiğin yanındaki Fark sütunu için çekirdeğin SMD metninin mutlak değeri (Görev 27): baştaki
+ * "−" (U+2212) ya da "-" kalkar; sayı yeniden yuvarlanmaz. APA ve ayrıntılı tablo işaretli kalır.
+ */
+export function farkMutlak(metin: string): string {
+  return metin.replace(/^[−-]/, "");
+}
+
+/**
+ * Grafik satırının ekran okuyucu metni (Görev 27): işaretsiz Fark, yön sözle ve değerler. Yön çekirdeğin
+ * SMD metninin (deney − kontrol) işaretinden: eksi → kontrol, artı → deney, sıfır → "iki grupta aynı".
+ * Fark tanımsızsa ("—") "fark hesaplanamadı", yön yok. `adlar` [deney, kontrol] etiketleri; `degerler`
+ * [deney, kontrol] çekirdek metinleri ("—" → "değer yok"), katlı başlık satırında `null`.
+ */
+export function grafikOkunan(
+  ad: string,
+  fark: string,
+  adlar: [string, string],
+  kucukFark: boolean,
+  degerler: [string, string] | null,
+): string {
+  const mutlak = farkMutlak(fark);
+  const tanimli = /\d/.test(mutlak);
+  const yon = !tanimli
+    ? null
+    : /^[0.,]+$/.test(mutlak)
+      ? GRAFIK_OKUNAN_AYNI
+      : GRAFIK_METINLERI.yon(mutlak === fark ? adlar[0] : adlar[1]);
+  const oku = (d: string) => (d === "—" ? GRAFIK_DEGER_YOK : d);
+  return GRAFIK_OKUNAN(
+    ad,
+    tanimli ? mutlak : null,
+    yon,
+    kucukFark,
+    degerler === null ? null : [adlar[0], oku(degerler[0]), adlar[1], oku(degerler[1])],
+  );
 }
 
 /**

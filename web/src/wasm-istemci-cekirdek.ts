@@ -1,7 +1,8 @@
 // WasmIstemcisi çekirdeği: Vite'a özgü içe aktarma yoktur (yalnız tip içe aktarımları),
 // böylece sahte bir kanal ile Node'un yerleşik test koşucusunda sınanabilir.
-import type { InspectResult } from './generated/wasm-pkg/equiset_wasm';
+import type { EksikSayisiView, InspectResult, SonucAlfaView, SonucView } from './generated/wasm-pkg/equiset_wasm';
 import type { Istek, Yanit } from './protocol';
+import type { Alfa } from './tipler/cekirdek/Alfa';
 import type { AllocationConfig } from './tipler/cekirdek/AllocationConfig';
 import type { KalanKisi } from './tipler/cekirdek/KalanKisi';
 import type { KalanKisiIstegi } from './tipler/cekirdek/KalanKisiIstegi';
@@ -67,18 +68,24 @@ export type AtamaGeriCagrilari = {
 type AnalizGirdisi = { dosya: ArrayBuffer; sayfa: string; baslikSatiri: number };
 
 export type AtamaSonucu = {
-  /** Sonuç çalışma kitabı. */
-  xlsx: Uint8Array;
-  /** JSON metni: `BalanceReport` (tipler/cekirdek/BalanceReport.ts). */
+  /** JSON metni: `BalanceReport` (tipler/cekirdek/BalanceReport.ts); yalnızca dengelenen bilgiler. */
   rapor: string;
   /** JSON metni: `Uyari[]` (tipler/cekirdek/Uyari.ts). */
   uyarilar: string;
   /** JSON metni: `KriterOzeti` (tipler/cekirdek/KriterOzeti.ts). */
   kriter: string;
-  /** JSON metni: `{ tr_virgul, tr_nokta, en }` (her biri tipler/cekirdek/ApaTablosu.ts). */
-  apa: string;
   /** JSON metni: `GrafikDegeri[]` (tipler/cekirdek/GrafikDegeri.ts). */
   grafik: string;
+  /**
+   * Her α için (0.05, 0.01, 0.001) sonuç çalışma kitabı (`xlsx`) ve APA tabloları (`apa`,
+   * JSON metni: `{ tr_virgul, tr_nokta, en }`, her biri tipler/cekirdek/ApaTablosu.ts).
+   */
+  sonuclar: SonucAlfaView[];
+  /**
+   * Eksik bilgi yüzünden gruplara alınmayanların sütun başına sayısı (Görev 32): yalnızca "gruplara
+   * alma" yönteminde dolar; dosya sırasıyla, yalnızca eksiği olan sütunlar.
+   */
+  eksik_sayilari: EksikSayisiView[];
 };
 
 /** Ölçüm işareti (yalnız ilk başlatma için); performance yoksa ya da işaret zaten varsa hiçbir şey yapmaz. */
@@ -113,6 +120,26 @@ export function isciHataYaniti(id: number | null, h: unknown): Yanit {
     return { tur: 'hata', id, kod, ayrinti: String(ayrinti ?? '') };
   }
   return { tur: 'isciBozuldu', ayrinti: hataMetni(h) };
+}
+
+/**
+ * Worker'ın `atamaBitti` yanıtı ve aktarım listesi: her α'nın xlsx tamponu (üç ayrı
+ * tampon) kopyalanmadan aktarılır.
+ */
+export function atamaBittiYaniti(id: number, s: SonucView): [Yanit, Transferable[]] {
+  return [
+    {
+      tur: 'atamaBitti',
+      id,
+      rapor: s.rapor,
+      uyarilar: s.uyarilar,
+      kriter: s.kriter,
+      grafik: s.grafik,
+      sonuclar: s.sonuclar,
+      eksik_sayilari: s.eksik_sayilari,
+    },
+    s.sonuclar.map((o) => o.xlsx.buffer as ArrayBuffer),
+  ];
 }
 
 function cspIhlaliKaydet(yonerge: string, engellenen: string): void {
@@ -430,9 +457,10 @@ export class WasmIstemcisi {
     return (await this.istekGonder((id) => ({ tur: 'sablonYaz', id, sablon: JSON.stringify(s) }), [])) as string;
   }
 
-  async sablonYapilandirmadan(c: AllocationConfig): Promise<Sablon> {
+  /** `alfa`: şablona yazılacak α (Sonuç ekranında seçili α). */
+  async sablonYapilandirmadan(c: AllocationConfig, alfa: Alfa): Promise<Sablon> {
     const v = await this.istekGonder(
-      (id) => ({ tur: 'sablonYapilandirmadan', id, yapilandirma: JSON.stringify(c) }),
+      (id) => ({ tur: 'sablonYapilandirmadan', id, yapilandirma: JSON.stringify(c), alfa }),
       [],
     );
     return JSON.parse(v as string) as Sablon;
@@ -619,12 +647,12 @@ export class WasmIstemcisi {
         const b = this.bekleyenler.get(y.id);
         this.bekleyenler.delete(y.id);
         b?.coz({
-          xlsx: y.xlsx,
           rapor: y.rapor,
           uyarilar: y.uyarilar,
           kriter: y.kriter,
-          apa: y.apa,
           grafik: y.grafik,
+          sonuclar: y.sonuclar,
+          eksik_sayilari: y.eksik_sayilari,
         } as never);
         return;
       }

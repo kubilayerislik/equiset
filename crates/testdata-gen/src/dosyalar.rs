@@ -1,4 +1,4 @@
-//! 14 test dosyasının tanımları ve yazıcıları.
+//! 15 test dosyasının tanımları ve yazıcıları.
 
 use std::error::Error;
 use std::path::Path;
@@ -170,8 +170,16 @@ pub fn tanimlar() -> Vec<Tanim> {
             ornek::BASLIKLAR.to_vec(),
             ornek::yaz,
         ),
+        t(
+            "el-denetimi.xlsx",
+            EL_DENETIMI_DURUM,
+            vec!["Kimlik", "Yaş", "Burs", "Puan", "Dönem", "Meslek"],
+            el_denetimi,
+        ),
     ]
 }
+
+const EL_DENETIMI_DURUM: &str = "Sürüm öncesi el ile kontrol listesinin (Sonuç satırı ve Bilgiler adımı maddeleri) deneme dosyası: 60 veri satırı, sayfa `Katılımcılar`, `Kimlik` K001–K060. `Burs` yalnızca `Evet` ve boş (24 boş: sıra no mod 5 = 1 ya da 3); `Yaş` sayısal (3 boş: 7., 29., 41. veri satırı; 41. satırda `Burs` da boş); `Puan` 2–10 arası sayılar, 10., 30., 50. satırda `yok`, 20., 40., 60. satırda `-`; `Dönem` herkeste `2026 Güz`; `Meslek` 25 seçenekli (`Meslek 01`–`Meslek 25`).";
 
 const ORNEK_DURUM: &str = "Dosya adımındaki örnek dosya (arayüze gömülü, \"Örnek dosyayı indir\"): 55 uydurma veri satırı; `Kimlik` K001–K055, `Yaş` sayısal (3 boş: 12., 29., 47. veri satırı), `Cinsiyet` (Kadın/Erkek), `Öğrenim` (Lise/Lisans/Yüksek lisans/Doktora; 2 boş: 20., 38. veri satırı), `İl` (5 il). Sayfa `Katılımcılar`.";
 
@@ -461,6 +469,33 @@ fn eksik_veri(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
         let tarih = ExcelDateTime::from_serial_datetime(tarih.to_excel() + i as f64)?;
         ws.write_datetime_with_format(r, 5, &tarih, &tarih_bicimi)?;
         ws.write_boolean(r, 6, sec(rng, 2) == 0)?;
+    }
+    Ok(())
+}
+
+/// El ile kontrol listesinin deneme dosyası (v0.3.1). Eksik ve sayı olmayan hücrelerin yeri
+/// sabittir; yalnız `Yaş` değerleri tohumdan gelir.
+fn el_denetimi(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    ws.set_name("Katılımcılar")?;
+    baslik(ws, 0, b)?;
+    for i in 1..=60usize {
+        let r = i as u32;
+        ws.write_string(r, 0, kimlik(i))?;
+        let yas = (18 + sec(rng, 48)) as f64;
+        if ![7, 29, 41].contains(&i) {
+            ws.write_number(r, 1, yas)?;
+        }
+        if !matches!(i % 5, 1 | 3) {
+            ws.write_string(r, 2, "Evet")?;
+        }
+        match i % 20 {
+            10 => ws.write_string(r, 3, "yok")?,
+            0 => ws.write_string(r, 3, "-")?,
+            _ => ws.write_number(r, 3, (1 + i % 10) as f64)?,
+        };
+        ws.write_string(r, 4, "2026 Güz")?;
+        ws.write_string(r, 5, format!("Meslek {:02}", (i - 1) % 25 + 1))?;
     }
     Ok(())
 }

@@ -17,23 +17,26 @@ import type { IlerlemeView } from './generated/wasm-pkg/equiset_wasm';
 
 const PAKET = new URL('./generated/wasm-pkg/equiset_wasm_bg.wasm', import.meta.url);
 const KUCUK = new URL('../../testdata/ornek-kucuk.xlsx', import.meta.url);
+const EKSIK = new URL('../../testdata/eksik-veri.xlsx', import.meta.url);
 
 const YAPILANDIRMA = JSON.stringify({
   input_name: 'ornek.xlsx',
   sheet: 'Katılımcılar',
   header_row: 1,
+  kimlik_sutunu: 0,
   columns: [
-    ['Kimlik', 'id'],
-    ['Yaş', 'numeric'],
-    ['Cinsiyet', 'categorical'],
-    ['Öğrenim düzeyi', 'unused'],
-    ['İl', 'unused'],
-    ['Şube', 'unused'],
-  ].map(([header, role], index) => ({ index, header, role, merges: [] })),
+    ['Kimlik', 'kullanilamaz', false],
+    ['Yaş', 'sayi', true],
+    ['Cinsiyet', 'secenek', true],
+    ['Öğrenim düzeyi', 'kullanilamaz', false],
+    ['İl', 'kullanilamaz', false],
+    ['Şube', 'kullanilamaz', false],
+  ].map(([header, tur, dengelensin], index) => ({ index, header, tur, dengelensin, esit_dagit: false, merges: [] })),
   n_t: 10,
   n_c: 10,
   group_labels: ['Deney', 'Kontrol'],
   p_a: '0.05',
+  alfa: '0.05',
   missing: 'mean_indicator',
   seed: '1',
   created_at_unix_ms: 1_700_000_000_000,
@@ -54,21 +57,74 @@ test('step(0) enIyiM null, sonra sonlu sayı (WASM sınırı)', () => {
   }
 });
 
-test('finish: apa üç biçim, grafik rapor satırı sayısında (WASM sınırı)', () => {
+test('finish: üç α (0.05, 0.01, 0.001) için xlsx ve üç biçim apa; grafik rapor satırı sayısında (WASM sınırı)', () => {
   initSync({ module: readFileSync(PAKET) });
   const a = new Atayici(new Uint8Array(readFileSync(KUCUK)), YAPILANDIRMA);
   try {
     assert.equal(a.step(1_000_000).kabul, true);
     const s = a.finish();
-    const apa = JSON.parse(s.apa) as Record<string, { satirlar: unknown[] }>;
-    assert.deepEqual(Object.keys(apa).sort(), ['en', 'tr_nokta', 'tr_virgul']);
-    for (const t of Object.values(apa)) assert.ok(t.satirlar.length > 0);
+    assert.deepEqual(s.sonuclar.map((o) => o.alfa), ['0.05', '0.01', '0.001']);
+    for (const o of s.sonuclar) {
+      assert.ok(o.xlsx instanceof Uint8Array && o.xlsx.length > 0);
+      const apa = JSON.parse(o.apa) as Record<string, { satirlar: unknown[] }>;
+      assert.deepEqual(Object.keys(apa).sort(), ['en', 'tr_nokta', 'tr_virgul']);
+      for (const t of Object.values(apa)) assert.ok(t.satirlar.length > 0);
+    }
+    // Üç ayrı tampon (worker üçünü de aktarır) ve farklı içerik.
+    assert.equal(new Set(s.sonuclar.map((o) => o.xlsx.buffer)).size, 3);
+    assert.notDeepEqual(s.sonuclar[0].xlsx, s.sonuclar[1].xlsx);
     const rapor = JSON.parse(s.rapor) as { satirlar: unknown[] };
     const grafik = JSON.parse(s.grafik) as unknown[];
     assert.equal(grafik.length, rapor.satirlar.length);
   } finally {
     a.free();
   }
+});
+
+test('finish: eksik_sayilari düz nesne dizisi; yalnızca "gruplara alma"da dolar, dosya sırasıyla (WASM sınırı, Görev 32)', () => {
+  initSync({ module: readFileSync(PAKET) });
+  // eksik-veri.xlsx: Yaş 4, Gelir 5, Cinsiyet 3 boş; en az birinde boş olan 11 satır.
+  const bayt = new Uint8Array(readFileSync(EKSIK));
+  const sema = JSON.parse(analyzeSheet(bayt, 'Sheet1', 1)) as { headers: string[] };
+  const turler = ['kullanilamaz', 'sayi', 'sayi', 'secenek', 'kullanilamaz', 'kullanilamaz', 'kullanilamaz'];
+  const yapilandirma = (missing: string) =>
+    JSON.stringify({
+      ...JSON.parse(YAPILANDIRMA),
+      input_name: 'eksik-veri.xlsx',
+      sheet: 'Sheet1',
+      columns: sema.headers.map((header, index) => ({
+        index,
+        header,
+        tur: turler[index],
+        dengelensin: turler[index] !== 'kullanilamaz',
+        esit_dagit: false,
+        merges: [],
+      })),
+      n_t: 8,
+      n_c: 8,
+      missing,
+    });
+  const sonuc = (missing: string) => {
+    const a = new Atayici(bayt, yapilandirma(missing));
+    try {
+      assert.equal(a.step(1_000_000).kabul, true);
+      return a.finish();
+    } finally {
+      a.free();
+    }
+  };
+  const s = sonuc('exclude_rows');
+  assert.ok(Array.isArray(s.eksik_sayilari));
+  assert.deepEqual(s.eksik_sayilari, [
+    { bilgi: sema.headers[1], sayi: 4 },
+    { bilgi: sema.headers[2], sayi: 5 },
+    { bilgi: sema.headers[3], sayi: 3 },
+  ]);
+  assert.deepEqual(
+    (JSON.parse(s.uyarilar) as { kod: string; sayi?: number }[]).find((u) => u.kod === 'EKSIK_NEDENIYLE_DISARIDA')?.sayi,
+    11,
+  );
+  assert.deepEqual(sonuc('mean_indicator').eksik_sayilari, []);
 });
 
 test('SayfaAnalizi: sema analyzeSheet ile aynı, kalanKisi null yok (WASM sınırı)', () => {
@@ -88,10 +144,13 @@ test('SayfaAnalizi: sema analyzeSheet ile aynı, kalanKisi null yok (WASM sını
 
 test('sablonYapilandirmadan -> sablonYaz -> sablonOku gidiş-dönüşü; sablonEslestir (WASM sınırı)', () => {
   initSync({ module: readFileSync(PAKET) });
-  const sablon = sablonYapilandirmadan(YAPILANDIRMA);
+  const sablon = sablonYapilandirmadan(YAPILANDIRMA, '0.05');
   const metin = sablonYaz(sablon);
   const okunan = sablonOku(new TextEncoder().encode(metin));
   assert.deepEqual(JSON.parse(okunan), JSON.parse(sablon));
+  // Şablona parametre olarak verilen α yazılır; geçersiz α GECERSIZ_YAPILANDIRMA atar.
+  assert.equal(JSON.parse(sablonYapilandirmadan(YAPILANDIRMA, '0.001')).alfa, '0.001');
+  assert.throws(() => sablonYapilandirmadan(YAPILANDIRMA, '0.02'), { kod: 'GECERSIZ_YAPILANDIRMA' });
   const s = new SayfaAnalizi(new Uint8Array(readFileSync(KUCUK)), 'Katılımcılar', 1);
   try {
     const e = JSON.parse(s.sablonEslestir(sablon));

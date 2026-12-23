@@ -85,6 +85,11 @@ pub enum Uyari {
         uyari_sayisi: u32,
         sutun_sayisi: u32,
     },
+    /// Kapalı bir sayı sütununun ondalık ayırıcısı belirsiz ya da çelişkili ve seçilmemiş:
+    /// sütun atamayı durdurmaz, APA tablosuna (kapalı satırlara) girmez.
+    KapaliSutunAtlandi {
+        sutun: String,
+    },
 }
 
 impl Uyari {
@@ -109,6 +114,7 @@ impl Uyari {
             Uyari::RankDusuk { .. } => "RANK_DUSUK",
             Uyari::SonluOlmayanIstatistik { .. } => "SONLU_OLMAYAN_ISTATISTIK",
             Uyari::KullanilmayanSutunUyarilari { .. } => "KULLANILMAYAN_SUTUN_UYARILARI",
+            Uyari::KapaliSutunAtlandi { .. } => "KAPALI_SUTUN_ATLANDI",
         }
     }
 }
@@ -174,6 +180,7 @@ mod tests {
                 uyari_sayisi: 2,
                 sutun_sayisi: 1,
             },
+            Uyari::KapaliSutunAtlandi { sutun: s() },
         ];
         // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
         for u in &ornekler {
@@ -195,10 +202,11 @@ mod tests {
                 | Uyari::OlcutYok
                 | Uyari::RankDusuk { .. }
                 | Uyari::SonluOlmayanIstatistik { .. }
-                | Uyari::KullanilmayanSutunUyarilari { .. } => {}
+                | Uyari::KullanilmayanSutunUyarilari { .. }
+                | Uyari::KapaliSutunAtlandi { .. } => {}
             }
         }
-        assert_eq!(ornekler.len(), 18);
+        assert_eq!(ornekler.len(), 19);
         ornekler
     }
 
@@ -223,6 +231,7 @@ mod tests {
             "RANK_DUSUK",
             "SONLU_OLMAYAN_ISTATISTIK",
             "KULLANILMAYAN_SUTUN_UYARILARI",
+            "KAPALI_SUTUN_ATLANDI",
         ];
         let gercek: Vec<&str> = ornek_uyarilar().iter().map(|u| u.kod()).collect();
         assert_eq!(gercek, beklenen);

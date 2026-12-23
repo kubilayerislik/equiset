@@ -26,7 +26,7 @@ function gez(jetonlar: Token[], ziyaret: (j: Token) => void): void {
 
 const jetonlar = (): Token[] => new Marked({ gfm: true }).lexer(md());
 
-test('yontem_capalari_v030_basliklarinda_var: her kilavuz.md#… çapası v0.3.0 başlıklarından üretilir', () => {
+test('yontem_capalari_surum_basliklarinda_var: her kilavuz.md#… çapası KILAVUZ_SURUMU başlıklarından üretilir', () => {
   const capalar = kilavuzBasliklari(yontemKilavuzu(DEPO_KOKU, KILAVUZ_SURUMU));
   const bulunan: string[] = [];
   const capasiz: string[] = [];
@@ -71,11 +71,12 @@ test('gorsellerin_hepsi_basliklı: her görselin alt yazısı (title) var', () =
   assert.deepEqual(basliksiz, [], 'alt yazısı olmayan görseller');
 });
 
-test('onemli_on_eki_kutuda_yok: [!IMPORTANT] kutularında "**Önemli:**" ön eki yok', () => {
+test('onemli_on_eki_kutuda_yok: [!IMPORTANT] kutularında ve kontrol listesinde "**Önemli:**" ön eki yok', () => {
   const kutular = jetonlar().filter(
-    (j): j is Tokens.Blockquote => j.type === 'blockquote' && /^\[!IMPORTANT\]/.test((j as Tokens.Blockquote).text),
+    (j): j is Tokens.Blockquote => j.type === 'blockquote' &&
+      (/^\[!IMPORTANT\]/.test((j as Tokens.Blockquote).text) || /^> - \[ \] /m.test(j.raw)),
   );
-  assert.ok(kutular.length >= 2, `en az iki Önemli kutusu bekleniyordu (5. bölüm notu ve kontrol listesi): ${kutular.length}`);
+  assert.ok(kutular.length >= 2, `en az iki kutu bekleniyordu (5. bölüm Önemli kutusu ve kontrol listesi): ${kutular.length}`);
   for (const k of kutular) {
     assert.ok(!/\*\*Önemli:?\*\*/.test(k.raw), `kutuda ön ek kaldı: ${k.raw.slice(0, 80)}`);
   }

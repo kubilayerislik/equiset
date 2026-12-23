@@ -84,6 +84,20 @@ export const test = temel.extend<{ denetim: Denetim; beklenenCspIhlali: string |
 export { expect };
 
 /**
+ * Sonucu atamaya bağlı e2e testlerinin sabit başlangıç sayısı (Görev 29). Tohumsuz test her
+ * koşuda başka bir atama görür; Görev 27'de bir satırın ▲ alıp almaması koşudan koşuya değişti.
+ */
+export const SABIT_TOHUM = '20261211';
+
+/** Gruplar'da Gelişmiş'i (kapalıysa) açar ve başlangıç sayısını yazar; başka ayara dokunmaz. */
+export async function sabitTohum(page: Page, tohum = SABIT_TOHUM) {
+  const gelismis = page.locator('details', { has: page.locator('summary', { hasText: 'Gelişmiş' }) });
+  if ((await gelismis.getAttribute('open')) === null) await gelismis.locator('summary').click();
+  await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(tohum);
+  await expect(page.getByRole('textbox', { name: 'Başlangıç sayısı' })).toHaveValue(tohum);
+}
+
+/**
  * Geniş yazı tipi emülasyonu: Linux CI'daki yedek yazı tipleri macOS'tan geniştir; yerelde de
  * taşmayı yakalamak için bütün yazıları geniş bir yazı tipine zorlar.
  */

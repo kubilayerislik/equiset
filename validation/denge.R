@@ -2,6 +2,10 @@
 # Kullanım: Rscript denge.R [cikti_dizini]   (çıktı dizini verilmezse validation/beklenen/)
 # Girdi: girdiler/<ad>-ham.csv (kişi başına grup T/C/U ve gözlenen değerler; s: sayısal, k: kategorik).
 # Anahtar: <senaryo>|<değişken>|<düzey ya da ->|<alan>. Tanımsız değerler (NA) yazılmaz (anahtar yok).
+# Kapalı bilgiler (dengelenmeyen, APA tablosuna giren sütunlar) ham.csv'de dengelenenlerle aynı
+# sütun biçimindedir (s:/k:) ve aynı formüllerle hesaplanır: dengelenenlerden tek fark, eksik
+# hücrelerin ExcludeRows'ta bile kalması; "Eksik: <başlık>" satırı en az bir eksik varsa çıkar
+# ve kategorikte "Eksik" bir düzeydir (teste girer).
 # test kodu: 1 Welch t, 2 ki-kare, 3 Fisher kesin, 4 permütasyon. Test alanları <değişken>|-|... altındadır.
 kok <- local({
   arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
@@ -12,7 +16,7 @@ args <- commandArgs(trailingOnly = TRUE)
 cikti <- if (length(args) >= 1) args[1] else file.path(kok, "beklenen")
 dir.create(cikti, showWarnings = FALSE, recursive = TRUE)
 
-senaryolar <- c("tabakasiz", "tabakali", "tabakali_birlesik", "kotu_kosullu", "denge_seyrek", "denge_haric")
+senaryolar <- c("tabakasiz", "tabakali", "tabakali_birlesik", "kotu_kosullu", "denge_seyrek", "denge_haric", "denge_kapali")
 girdi <- file.path(kok, "girdiler")
 B_PERM <- 1e6
 degerler <- list()

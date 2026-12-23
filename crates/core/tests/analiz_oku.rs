@@ -749,10 +749,40 @@ fn taninmayan_grup_etiketi() {
     ));
 }
 
+/// Kesin metinlerin koşulları, madde 7 (proje sahibi, 23 Aralık 2026): kimlik sütunu özgün
+/// sütunların arasında yoksa ileti sütunun sırasını değil adını yazar. Parametreler JSON'unda
+/// kimlik sütununun dizini özgün sütunların dışına (9) taşınır.
+#[test]
+fn kimlik_sutunu_yok_adiyla() {
+    let b = sutun_ekle(&fikstur(V030), "Kaygı", &sayilar(25));
+    let x = sayfa_degistir(&b, "Parametreler", |izgara| {
+        for satir in izgara.iter_mut() {
+            if let Some(Data::String(a)) = satir.first()
+                && a.starts_with("yapilandirma_json_")
+                && let Data::String(m) = &satir[2]
+            {
+                satir[2] = Data::String(m.replacen(
+                    "\"index\":0,\"header\":\"Kimlik\"",
+                    "\"index\":9,\"header\":\"Kimlik\"",
+                    1,
+                ));
+            }
+        }
+    });
+    let ileti = analiz_dosyasi_oku(&x).unwrap_err().to_string();
+    assert!(
+        ileti.contains("kimlik sütunu \u{201c}Kimlik\u{201d} yok"),
+        "{ileti}"
+    );
+}
+
 #[test]
 fn hata_iletileri_turkce() {
     let b = sutun_ekle(&fikstur(V010), "Kaygı", &sayilar(25));
     let ileti = analiz_dosyasi_oku(&b).unwrap_err().to_string();
-    assert!(ileti.contains("0.1.0"), "{ileti}");
-    assert!(ileti.contains("desteklenmiyor"), "{ileti}");
+    assert_eq!(
+        ileti,
+        "Bu dosya, analizin desteklemediği bir Equiset sürümüyle üretilmiş (0.1.0). Analiz, \
+         Equiset v0.2.0 ve sonraki sürümlerin sonuç dosyalarıyla çalışır."
+    );
 }

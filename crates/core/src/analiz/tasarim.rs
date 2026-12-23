@@ -103,12 +103,13 @@ fn uretilemedi(neden: String) -> AnalizHatasi {
 /// Atamayı yeniden üretir ve dosyayla karşılaştırır (modül belgesindeki üç denetim).
 ///
 /// Yeniden üretim tutmadığında (`AnalizYenidenUretilemedi`) ve Atama'daki satır sayısı
-/// Parametreler'deki `n_toplam`'dan farklıysa iletinin sonuna [`m::SATIR_SILMEYIN`] eklenir
-/// (düzeltme turu 1, seçenek B). Satır sayısı ayrı bir denetim değildir; yalnızca iletiyi seçer.
+/// Parametreler'deki `n_toplam`'dan azsa iletinin sonuna [`m::SATIR_SILMEYIN`] eklenir
+/// (düzeltme turu 1, seçenek B; yalnızca azsa: kesin metinlerin koşulları, madde 7, proje sahibi,
+/// 23 Aralık 2026). Satır sayısı ayrı bir denetim değildir; yalnızca iletiyi seçer.
 pub fn tasarim_kur(d: &AnalizDosyasi) -> Result<Tasarim, AnalizHatasi> {
     yeniden_uret(d).map_err(|e| match e {
         AnalizHatasi::AnalizYenidenUretilemedi { neden }
-            if d.n_toplam.is_some_and(|n| n as usize != d.sayfa.rows.len()) =>
+            if d.n_toplam.is_some_and(|n| d.sayfa.rows.len() < n as usize) =>
         {
             uretilemedi(format!("{neden}. {}", m::SATIR_SILMEYIN))
         }

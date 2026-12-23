@@ -246,7 +246,9 @@ fn satir_silinmis() {
     }
 }
 
-/// `Satır no` kuralı: Atama'ya yeni bir satır eklenmiş (yeni `Satır no`, "Atanmadı").
+/// `Satır no` kuralı: Atama'ya yeni bir satır eklenmiş (yeni `Satır no`, "Atanmadı"). Satır sayısı
+/// Parametreler'deki kişi sayısından fazla olduğu için ileti satır silmemeyi söylemez (kesin
+/// metinlerin koşulları, madde 7; proje sahibi, 23 Aralık 2026).
 #[test]
 fn satir_eklenmis() {
     let b = sonuc_ekle(&fikstur(V030));
@@ -262,7 +264,7 @@ fn satir_eklenmis() {
     assert_eq!(d.n_toplam, Some(25));
     let e = tasarim_kur(&d).unwrap_err();
     assert!(
-        yeniden_uretilemedi(&e).contains(metinler::SATIR_SILMEYIN),
+        !yeniden_uretilemedi(&e).contains(metinler::SATIR_SILMEYIN),
         "{e}"
     );
 }

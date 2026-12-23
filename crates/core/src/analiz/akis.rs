@@ -28,7 +28,9 @@
 //! - K3e: tabakalama etkinse (`StrataPlan::etkin`) tabakalamada kullanılan sütunların satırları
 //!   dengede hiç verilmez; yerine bir cümle. Tabakalama tek tabakaya çöktüyse bu sütunlar öteki
 //!   seçenekli bilgiler gibidir (K3a/K3b; proje sahibi, 23 Aralık 2026).
-//! - K5: bir grupta 10'dan az kişi varsa `kucuk_ornek_uyarisi` açıktır. Genişlemesi (proje sahibi,
+//! - K5: analiz örneğinde bir grupta 10'dan az kişi varsa `kucuk_ornek_uyarisi` açıktır; τ̂
+//!   tanımsızken ölçüt sonucu olan kişilerin grup sayılarıdır (S4; kesin metinlerin koşulları,
+//!   madde 5, proje sahibi, 23 Aralık 2026). Genişlemesi (proje sahibi,
 //!   23 Aralık 2026): etkin tabakalamada bir tabaka küçükse ve sonucu olmayan atanan kişi varsa
 //!   `kucuk_tabaka_uyarisi` açıktır (`kucuk_tabaka_uyarisi`).
 //! - Gizleme kuralları en iyi çabadır (proje sahibi, 23 Aralık 2026): sayıların kazara okunmasını
@@ -113,6 +115,13 @@ pub struct Sayimlar {
     /// veriden dışarıda kalanlar dahil). Sonuç dosyasının Parametreler'indeki `n_toplam` ve Görev
     /// 32'deki yüzdenin paydasıyla aynı tanım (Görev 11 kararı 3).
     pub listede: u32,
+    /// Eksik bilgi yüzünden atanmayanlar: atama dosyasının "Atanmama nedeni" sütununda "Eksik
+    /// veri" yazan kişiler (yeniden üretilen tasarımda kodlamaya girmeyen satırlar). Tasarım
+    /// cümlesi için (kesin metinlerin koşulları, madde 2).
+    pub eksik_bilgi: u32,
+    /// Rastgele seçimle atanmayanlar: "Atanmama nedeni" sütununda "Rastgele seçilmedi" yazan
+    /// kişiler (tasarımda `Atanmadi`). `listede = eksik_bilgi + rastgele_secilmedi + atanan`.
+    pub rastgele_secilmedi: u32,
     pub atanan: GrupSayilari,
     pub sonuclu: GrupSayilari,
     /// Sonucu olan ve gözlenen atamada düşmeyen bir tabakada olanlar.
@@ -503,8 +512,9 @@ pub struct AnalizSonucu {
     pub dusen_cekilis: u32,
     /// `Atanmadı` satırlarındaki dolu sonuç hücresi sayısı (spec §4.1 madde 9).
     pub atanmayan_degerli: u32,
-    /// K5: analiz örneğinde gruplardan birinde 10'dan az kişi var (τ̂ tanımsızken analiz örneği boş
-    /// olduğu için de açıktır). Metin: [`crate::analiz::metinler::tr::KUCUK_ORNEK_UYARISI`].
+    /// K5: analiz örneğinde gruplardan birinde 10'dan az kişi var; τ̂ tanımsızken sonucu olan
+    /// kişilerden (düşen tabakalardakiler dahil) gruplardan birinde 10'dan az kişi var (S4; kesin
+    /// metinlerin koşulları, madde 5). Metin: [`crate::analiz::metinler::tr::KUCUK_ORNEK_UYARISI`].
     pub kucuk_ornek_uyarisi: bool,
     /// K5'in genişlemesi (proje sahibi, 23 Aralık 2026): tabakalama gerçekten kullanılmış
     /// (`StrataPlan::etkin`), atama anında bir tabakada gruplardan birinde [`KUCUK_ORNEK`]'ten (10)
@@ -778,8 +788,28 @@ impl Analiz {
                 .map(|&(p, _)| p)
                 .filter(|&p| maske[p as usize]),
         );
+        // "Atanmama nedeni" sütununu sonuç dosyasını yazan kodla aynı kural: kodlamaya girmeyen
+        // satır "Eksik veri", kodlamada olup atanmayan kişi "Rastgele seçilmedi"
+        // (`io::sonuc`'un `NEDEN_EKSIK` / `NEDEN_SECILMEDI`'si; v0.2.0'dan beri yalnızca bu ikisi).
+        let rastgele_secilmedi = sayi(
+            t.sonuc
+                .atama
+                .gruplar
+                .iter()
+                .filter(|g| **g == crate::Grup::Atanmadi)
+                .count(),
+        );
+        let eksik_bilgi = sayi(
+            t.sonuc
+                .sayfa
+                .rows
+                .len()
+                .saturating_sub(t.sonuc.kodlama.persons.len()),
+        );
         let sayimlar = Sayimlar {
             listede: sayi(t.sonuc.sayfa.rows.len()),
+            eksik_bilgi,
+            rastgele_secilmedi,
             atanan,
             sonuclu,
             analize_giren,
@@ -805,7 +835,15 @@ impl Analiz {
 
         // Koruma kuralları için analiz örneğindeki en küçük grup (τ̂ tanımsızken 0).
         let en_kucuk_grup = analize_giren.deney.min(analize_giren.kontrol);
-        let kucuk_ornek_uyarisi = en_kucuk_grup < KUCUK_ORNEK;
+        // K5 ve S4: tahmin varken ölçüt analiz örneğidir; yokken (analiz örneği boş) sonucu olan
+        // kişilerin grup sayıları, düşen tabakalardakiler dahil (kesin metinlerin koşulları,
+        // madde 5; proje sahibi, 23 Aralık 2026).
+        let k5_olcutu = if tau_hat.is_some() {
+            en_kucuk_grup
+        } else {
+            sonuclu.deney.min(sonuclu.kontrol)
+        };
+        let kucuk_ornek_uyarisi = k5_olcutu < KUCUK_ORNEK;
 
         // Etki ve p.
         let (etki, tau_yok) = match &tau_hat {

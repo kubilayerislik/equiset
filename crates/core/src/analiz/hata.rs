@@ -85,8 +85,9 @@ impl fmt::Display for AnalizHatasi {
                 };
                 write!(
                     f,
-                    "{} Satır {satir}: \u{201c}{deger}\u{201d}, {neden}.",
-                    m::SATIR_NO_GECERSIZ
+                    "{} {} {satir}: \u{201c}{deger}\u{201d}, {neden}.",
+                    m::SATIR_NO_GECERSIZ,
+                    m::SATIR
                 )
             }
             AnalizHatasi::AnalizSayiDegil { hucreler, kalan } => {

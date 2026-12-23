@@ -67,9 +67,17 @@ pub(crate) fn hucre_metni(c: &Cell) -> String {
         Cell::String(s) | Cell::DateTimeIso(s) | Cell::DurationIso(s) | Cell::Error(s) => s.clone(),
         Cell::Float(f) | Cell::DateTime(f) => f.to_string(),
         Cell::Int(i) => i.to_string(),
-        Cell::Bool(true) => "DOĞRU".to_string(),
-        Cell::Bool(false) => "YANLIŞ".to_string(),
+        Cell::Bool(true) => m::MANTIKSAL_DOGRU.to_string(),
+        Cell::Bool(false) => m::MANTIKSAL_YANLIS.to_string(),
     }
+}
+
+/// Parametreler sayfası yok: “Parametreler” sayfası yok.
+fn sayfa_yok() -> AnalizHatasi {
+    parametre_hatasi(format!(
+        "\u{201c}{SAYFA_PARAMETRELER}\u{201d} {}",
+        m::OKUNAMADI_SAYFA_YOK
+    ))
 }
 
 /// `"0.3.1-dev"` gibi bir sürüm metninin sayısal kısmı; ön sürüm ve derleme ekleri atılır.
@@ -117,19 +125,21 @@ fn arac_surumu_oku(xlsx: &[u8]) -> Result<String, AnalizHatasi> {
     let mut kitap = kitap_ac(xlsx)?;
     let aralik = kitap
         .worksheet_range(SAYFA_PARAMETRELER)
-        .map_err(|_| parametre_hatasi(format!("\"{SAYFA_PARAMETRELER}\" sayfası yok")))?;
+        .map_err(|_| sayfa_yok())?;
     for satir in aralik.rows() {
         if matches!(satir.first(), Some(Data::String(a)) if a == ANAHTAR_ARAC_SURUMU) {
             return match satir.get(2) {
                 Some(Data::String(s)) => Ok(s.clone()),
                 _ => Err(parametre_hatasi(format!(
-                    "{ANAHTAR_ARAC_SURUMU} değeri metin değil"
+                    "{ANAHTAR_ARAC_SURUMU} {}",
+                    m::OKUNAMADI_DEGER_METIN_DEGIL
                 ))),
             };
         }
     }
     Err(parametre_hatasi(format!(
-        "{ANAHTAR_ARAC_SURUMU} satırı yok"
+        "{ANAHTAR_ARAC_SURUMU} {}",
+        m::OKUNAMADI_SATIR_YOK
     )))
 }
 
@@ -138,7 +148,7 @@ fn arac_surumu_oku(xlsx: &[u8]) -> Result<String, AnalizHatasi> {
 fn atama_zamani_oku(xlsx: &[u8]) -> Result<Option<String>, AnalizHatasi> {
     let aralik = kitap_ac(xlsx)?
         .worksheet_range(SAYFA_PARAMETRELER)
-        .map_err(|_| parametre_hatasi(format!("\"{SAYFA_PARAMETRELER}\" sayfası yok")))?;
+        .map_err(|_| sayfa_yok())?;
     Ok(aralik
         .rows()
         .find(|s| matches!(s.first(), Some(Data::String(a)) if a == ANAHTAR_OLUSTURMA_ZAMANI))
@@ -154,7 +164,7 @@ fn atama_zamani_oku(xlsx: &[u8]) -> Result<Option<String>, AnalizHatasi> {
 fn n_toplam_oku(xlsx: &[u8]) -> Result<Option<u32>, AnalizHatasi> {
     let aralik = kitap_ac(xlsx)?
         .worksheet_range(SAYFA_PARAMETRELER)
-        .map_err(|_| parametre_hatasi(format!("\"{SAYFA_PARAMETRELER}\" sayfası yok")))?;
+        .map_err(|_| sayfa_yok())?;
     Ok(aralik
         .rows()
         .find(|s| matches!(s.first(), Some(Data::String(a)) if a == ANAHTAR_N_TOPLAM))
@@ -178,8 +188,12 @@ fn satir_no_degeri(c: &Cell) -> Option<u32> {
 /// Atama sayfasının sütunları, `Satır no`, grup etiketleri.
 pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
     let surum = arac_surumu_oku(xlsx)?;
-    let sayisal = surum_coz(&surum)
-        .ok_or_else(|| parametre_hatasi(format!("{ANAHTAR_ARAC_SURUMU} çözülemedi: {surum}")))?;
+    let sayisal = surum_coz(&surum).ok_or_else(|| {
+        parametre_hatasi(format!(
+            "{ANAHTAR_ARAC_SURUMU} {}: {surum}",
+            m::OKUNAMADI_SURUM
+        ))
+    })?;
     if sayisal < EN_ESKI_SURUM {
         return Err(AnalizHatasi::AnalizSurumDesteklenmiyor { surum });
     }
@@ -201,7 +215,9 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
         .len()
         .checked_sub(ek_adlar.len())
         .filter(|&n| basliklar[n..].iter().eq(ek_adlar))
-        .ok_or_else(|| parametre_hatasi("atama_basliklari ek sütunlarla bitmiyor"))?;
+        .ok_or_else(|| {
+            parametre_hatasi(format!("atama_basliklari, {}", m::OKUNAMADI_EK_SUTUNLAR))
+        })?;
     // Katı düzen (proje sahibi, 20 Aralık 2026): ileti beklenen ve bulunan ilk farklı sütunu
     // adıyla yazar.
     if let Some((beklenen, bulunan)) = basliklar
@@ -271,8 +287,9 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
             diger => {
                 return Err(AnalizHatasi::AnalizYenidenUretilemedi {
                     neden: format!(
-                        "{}: satır {}, \u{201c}{}\u{201d}",
+                        "{}: {} {}, \u{201c}{}\u{201d}",
                         m::GRUP_TANINMIYOR,
+                        m::SATIR_KUCUK,
                         satir.excel_row,
                         hucre_metni(diger)
                     ),
@@ -284,12 +301,21 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
 
     // Kimlikler.
     let kimlik = match parametreler.config.kimlik_sutunu {
-        Some(k) => Some(
-            usize::try_from(k)
-                .ok()
-                .filter(|&k| k < n)
-                .ok_or_else(|| parametre_hatasi(format!("kimlik sütunu {k} yok")))?,
-        ),
+        Some(k) => Some(usize::try_from(k).ok().filter(|&k| k < n).ok_or_else(|| {
+            // Sütunun sırası değil adı gösterilir (kesin metinlerin koşulları, madde 7); ad
+            // yapılandırmadaki sütun tanımından gelir.
+            let ad = parametreler
+                .config
+                .columns
+                .iter()
+                .find(|c| c.index == k)
+                .map_or_else(|| k.to_string(), |c| c.header.clone());
+            parametre_hatasi(format!(
+                "{} \u{201c}{ad}\u{201d} {}",
+                m::OKUNAMADI_KIMLIK_ONCE,
+                m::OKUNAMADI_KIMLIK_SONRA
+            ))
+        })?),
         None => None,
     };
     let kimlikler = satirlar

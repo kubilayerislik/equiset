@@ -1574,7 +1574,17 @@ fn alt_alanlar_sabit() {
     assert_eq!(anahtarlar(&v["istek"]), sirali(&["sutun", "tur", "alfa"]));
     assert_eq!(
         anahtarlar(&v["sayimlar"]),
-        sirali(&["listede", "atanan", "sonuclu", "analize_giren"])
+        // `eksik_bilgi` ve `rastgele_secilmedi`: listenin tamamı düzeyinde atanmama nedenlerinin
+        // sayıları (tasarım cümlesi; kesin metinlerin koşulları, madde 2). Grup ya da tabaka
+        // düzeyinde değildir.
+        sirali(&[
+            "listede",
+            "eksik_bilgi",
+            "rastgele_secilmedi",
+            "atanan",
+            "sonuclu",
+            "analize_giren"
+        ])
     );
     for a in ["atanan", "sonuclu", "analize_giren"] {
         assert_eq!(anahtarlar(&v["sayimlar"][a]), grup_sayilari, "{a}");

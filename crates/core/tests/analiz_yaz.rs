@@ -798,12 +798,15 @@ fn tau_hucresi() {
             continue;
         };
         let izgara = sayfa(d, m::SAYFA_OZET);
-        let etiket = if d.s.istek.tur == equiset_core::analiz::SonucTuru::Sayi {
-            m::ETIKET_ETKI
+        // Farkın yönü etikette, grup adlarıyla (kesin metinler, değişiklik özeti 3).
+        let ad = if d.s.istek.tur == equiset_core::analiz::SonucTuru::Sayi {
+            "Tahmin edilen etki, τ\u{302}"
         } else {
-            m::ETIKET_ORAN_FARKI
+            "Oranlar arasındaki fark, τ\u{302}"
         };
-        let r = satir(izgara, etiket).unwrap_or_else(|| panic!("{}: etki satırı yok", d.ad));
+        let g = &d.s.grup_adlari;
+        let etiket = format!("{ad} ({} − {})", g.deney, g.kontrol);
+        let r = satir(izgara, &etiket).unwrap_or_else(|| panic!("{}: etki satırı yok", d.ad));
         assert_eq!(r[1], Data::Float(e.tau), "{}", d.ad);
         let r = satir(izgara, m::ETIKET_P).unwrap();
         assert_eq!(r[1], Data::Float(e.p.p), "{}", d.ad);
@@ -1013,15 +1016,11 @@ fn ozet_sayimlar() {
             "{etiket}"
         );
     }
-    let cumle = format!(
-        "{} {} {} {} {}",
-        m::TASARIM_ONCE,
-        sy.listede,
-        m::TASARIM_ORTA,
-        sy.atanan.deney + sy.atanan.kontrol,
-        m::TASARIM_SONRA
-    );
-    assert!(metinler(izgara).contains(&cumle.as_str()), "{cumle}");
+    // ornek-kucuk: 25 kişiden 20'si atanır, 5'i rastgele seçimle dışarıda kalır.
+    let cumle = "Listedeki 25 kişiden 20 kişi atandı (5 kişi rastgele seçimle dışarıda kaldı). \
+                 Etki tahmini listenin tamamı için değil, atananlar içindir.";
+    assert!(metinler(izgara).contains(&cumle), "{cumle}");
+    assert_eq!((sy.eksik_bilgi, sy.rastgele_secilmedi), (0, 5));
     assert_eq!(d.s.atanmayan_degerli, 0);
     assert!(
         !metinler(izgara)
@@ -1789,4 +1788,260 @@ fn k3e_yalniz_tabaka_sayfasi() {
         sayilar(izgara),
         [f64::from(dg.n_deney), f64::from(dg.n_kontrol)]
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Kesin metinlerin koşulları (proje sahibi, 23 Aralık 2026; plan, Spec düzeltme listesi, "Kesin
+// metinlerin koşulları ve ek metinler"). Beklenen metinler burada elle yazılıdır.
+
+/// Madde 1: tahmin yokken (bütün tabakalar düştü) Özet'te `TASARIM`, `IKI_KATMAN_A`,
+/// `IKI_KATMAN_B` (ve düşen tabakalı biçimi), `SIFIR_HIPOTEZI` ve `COKLU_KARSILASTIRMA` yazılmaz;
+/// `TAU_TANIMSIZ` tek başına kalır. tau_tanimsiz'de atanmayan kişi vardır (tasarım cümlesinin öbür
+/// koşulu sağlanır).
+#[test]
+fn tahmin_yokken_ozet_cumleleri_yok() {
+    let d = durum("tau_tanimsiz");
+    assert!(d.s.etki.is_none());
+    let sy = d.s.sayimlar;
+    assert!(sy.atanan.deney + sy.atanan.kontrol < sy.listede);
+    let o = metinler(sayfa(d, m::SAYFA_OZET));
+    assert!(o.contains(&m::TAU_TANIMSIZ));
+    for c in [
+        m::IKI_KATMAN_A,
+        m::IKI_KATMAN_B,
+        m::SIFIR_HIPOTEZI,
+        m::COKLU_KARSILASTIRMA,
+    ] {
+        assert!(!o.contains(&c), "{c}");
+    }
+    assert!(!o.iter().any(|h| h.contains(" kişiden ")), "{o:?}");
+    assert!(
+        !o.iter().any(|h| h.starts_with("Sonucu eksik kişiler")),
+        "{o:?}"
+    );
+    // Tahmin varken yazılırlar.
+    let o = metinler(sayfa(durum("tabakali"), m::SAYFA_OZET));
+    for c in [m::IKI_KATMAN_A, m::SIFIR_HIPOTEZI, m::COKLU_KARSILASTIRMA] {
+        assert!(o.contains(&c), "{c}");
+    }
+}
+
+/// Madde 3: `DUSEN_TABAKA` yalnızca bazı tabakalar düştüğünde yazılır; hepsi düştüğünde yazılmaz.
+#[test]
+fn dusen_tabaka_yalniz_bazi_tabakalar_dustugunde() {
+    let d = durum("tau_tanimsiz");
+    assert!(d.s.tabakalar.iter().all(|t| t.dustu));
+    assert!(!metinler(sayfa(d, m::SAYFA_TABAKALAR)).contains(&m::DUSEN_TABAKA));
+    let d = durum("bos_tabaka");
+    assert!(d.s.tabakalar.iter().any(|t| t.dustu));
+    assert!(!d.s.tabakalar.iter().all(|t| t.dustu));
+    assert!(metinler(sayfa(d, m::SAYFA_TABAKALAR)).contains(&m::DUSEN_TABAKA));
+}
+
+/// Madde 4: bazı tabakalar düştüyse `IKI_KATMAN_B` yerine `IKI_KATMAN_B_DUSEN`; hiçbiri düşmediyse
+/// `IKI_KATMAN_B`.
+#[test]
+fn iki_katman_b_dusen_tabakada() {
+    const DUSEN: &str = "Sonucu eksik kişiler kendi tabakasında ve grubunda sonucu olanlara \
+                         benziyorsa, tahmin düşmeyen tabakalardaki bütün atananlar için de geçerlidir.";
+    const DUSMEYEN: &str = "Sonucu eksik kişiler kendi tabakasında ve grubunda sonucu olanlara \
+                            benziyorsa, tahmin bütün atananlar için de geçerlidir.";
+    let d = durum("bos_tabaka");
+    assert!(d.s.etki.is_some() && d.s.tabakalar.iter().any(|t| t.dustu));
+    let o = metinler(sayfa(d, m::SAYFA_OZET));
+    assert!(o.contains(&DUSEN), "{o:?}");
+    assert!(!o.contains(&DUSMEYEN), "{o:?}");
+    let d = durum("tabakali");
+    assert!(d.s.tabakalar.iter().all(|t| !t.dustu));
+    let o = metinler(sayfa(d, m::SAYFA_OZET));
+    assert!(o.contains(&DUSMEYEN), "{o:?}");
+    assert!(!o.contains(&DUSEN), "{o:?}");
+}
+
+/// Madde 5'in senaryosu: tabakali-600 (30/30; Ankara 12/12, İstanbul 10/11, İzmir 6/6, "Az kişili
+/// seçenekler + Bursa" 2/1). Ankara ve İzmir'de Kontrol'ün, İstanbul ve Bursa'da Deney'in bütün
+/// sonuçları boş: her tabaka düşer (tahmin yok), ama sonucu olan kişiler Deney'de 18, Kontrol'de 12.
+fn tau_tanimsiz_buyuk() -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(9_119);
+    sonuc_ekle(&analiz_senaryolar::tabakali_60(), |_, g, tabaka| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        let bos = match g {
+            G::Atanmadi => true,
+            G::Kontrol => tabaka.contains("Ankara") || tabaka.contains("İzmir"),
+            G::Deney => tabaka.contains("İstanbul") || tabaka.contains("Bursa"),
+        };
+        (!bos).then_some(e)
+    })
+}
+
+/// Madde 5: tahmin yokken K5'in ölçütü sonucu olan kişilerin grup sayılarıdır (düşen tabakalardakiler
+/// dahil). İki grupta da 10 ya da daha çok sonuçlu kişi varsa uyarı kapalıdır; tau_tanimsiz'de
+/// (Kontrol'ün bütün sonuçları boş) açıktır (S4).
+#[test]
+fn k5_tahmin_yokken_sonuclu_sayilar() {
+    let d = kur("tau_tanimsiz_buyuk", tau_tanimsiz_buyuk(), istek());
+    assert!(d.s.etki.is_none());
+    let so = d.s.sayimlar.sonuclu;
+    assert_eq!((so.deney, so.kontrol), (18, 12));
+    assert!(!d.s.kucuk_ornek_uyarisi);
+    // Küçük tabaka uyarısının üç koşulu sağlanır (etkin tabakalama, İzmir 6/6, sonucu eksik kişi).
+    assert!(d.s.kucuk_tabaka_uyarisi);
+    let a1 = metin(hucre(sayfa(&d, m::SAYFA_OZET), 0, 0));
+    assert_eq!(a1, Some(m::KUCUK_TABAKA_UYARISI));
+    let d = durum("tau_tanimsiz");
+    assert!(d.s.sayimlar.sonuclu.kontrol < 10);
+    assert!(d.s.kucuk_ornek_uyarisi);
+}
+
+/// Tur 5 notu M1: küçük tabaka uyarısının `StrataPlan.etkin` koşulu tek başına. Tabakalama
+/// istenmiş ama tek tabakaya çökmüştür (40 kişi, "Cinsiyet" 2 ve "Okul" 20 seçenekli; bileşimler
+/// birer kişilik); atamada gruplar 8/8 (< 10) ve her grubun ilk kişisinin sonucu yok. Öbür iki koşul
+/// sağlandığı halde bayrak kapalıdır.
+#[test]
+fn k5_kucuk_tabaka_etkin_kosulu() {
+    use analiz_senaryolar::senaryolar;
+    use equiset_core::Role::{Id, Stratum};
+    use equiset_core::{Allocator, sonuc_yaz};
+    let mut wb = rust_xlsxwriter::Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.set_name("Sheet1").unwrap();
+    for (c, h) in ["Kimlik", "Cinsiyet", "Okul"].iter().enumerate() {
+        ws.write_string(0, c as u16, *h).unwrap();
+    }
+    for i in 0..40u32 {
+        let r = i + 1;
+        ws.write_string(r, 0, format!("E{i:03}")).unwrap();
+        ws.write_string(r, 1, ["Kadın", "Erkek"][(i % 2) as usize])
+            .unwrap();
+        ws.write_string(r, 2, format!("Okul {:02}", (i / 2) % 20 + 1))
+            .unwrap();
+    }
+    let b = wb.save_to_buffer().unwrap();
+    let c = senaryolar::yapilandirma(
+        &b,
+        "Sheet1",
+        &[Id, Stratum, Stratum],
+        8,
+        8,
+        senaryolar::TOHUM,
+    );
+    let mut a = Allocator::new(&b, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    let girdi = ilk_uc_ayrilir(&sonuc_yaz(&a.finish().unwrap()).unwrap(), 9_124);
+    let t = equiset_core::analiz::tasarim_kur(&analiz_dosyasi_oku(&girdi).unwrap()).unwrap();
+    assert!(!t.sonuc.plan.etkin, "tabakalama çökmedi");
+    let d = kur("k5_cokmus_kucuk", girdi, istek());
+    let sy = d.s.sayimlar;
+    assert!(
+        d.s.tabakalar
+            .iter()
+            .any(|t| t.atanan.deney.min(t.atanan.kontrol) < 10)
+    );
+    assert!(sy.sonuclu.deney + sy.sonuclu.kontrol < sy.atanan.deney + sy.atanan.kontrol);
+    assert!(!d.s.kucuk_tabaka_uyarisi);
+}
+
+/// Madde 2'nin senaryoları: 40 kişi ("Kimlik", "X"); ilk `eksik` kişinin X'i boştur ve eksik satırlar
+/// dışarıda bırakılır (`ExcludeRows`); n_T/n_C atanır. Her atananın sonucu vardır.
+fn tasarim_dosyasi(eksik: u32, n_t: u32, n_c: u32, tohum: u64) -> Vec<u8> {
+    use analiz_senaryolar::senaryolar;
+    use equiset_core::Role::{Id, Numeric};
+    use equiset_core::{Allocator, MissingMethod, sonuc_yaz};
+    let mut wb = rust_xlsxwriter::Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.set_name("Sheet1").unwrap();
+    for (c, h) in ["Kimlik", "X"].iter().enumerate() {
+        ws.write_string(0, c as u16, *h).unwrap();
+    }
+    for i in 0..40u32 {
+        let r = i + 1;
+        ws.write_string(r, 0, format!("D{i:03}")).unwrap();
+        if i >= eksik {
+            ws.write_number(r, 1, f64::from((i * 37) % 101) / 3.0)
+                .unwrap();
+        }
+    }
+    let b = wb.save_to_buffer().unwrap();
+    let mut c = senaryolar::yapilandirma(&b, "Sheet1", &[Id, Numeric], n_t, n_c, senaryolar::TOHUM);
+    c.missing = MissingMethod::ExcludeRows;
+    let mut a = Allocator::new(&b, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    let atama = sonuc_yaz(&a.finish().unwrap()).unwrap();
+    let mut r = ChaCha20Rng::seed_from_u64(tohum);
+    sonuc_ekle(&atama, |_, g, _| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        (g != G::Atanmadi).then_some(e)
+    })
+}
+
+/// Atama sayfasının "Atanmama nedeni" sütunundaki (eksik bilgi, rastgele seçim) sayıları.
+fn atanmama_nedenleri(xlsx: &[u8]) -> (u32, u32) {
+    let k = kitap_oku(xlsx);
+    let izgara = &k.iter().find(|(a, _)| a == "Atama").unwrap().1;
+    let j = izgara[0]
+        .iter()
+        .position(|h| metin(h) == Some("Atanmama nedeni"))
+        .expect("Atanmama nedeni sütunu yok");
+    let (mut e, mut r) = (0, 0);
+    for s in &izgara[1..] {
+        match s.get(j).and_then(metin) {
+            Some("Eksik veri") => e += 1,
+            Some("Rastgele seçilmedi") => r += 1,
+            None | Some("") => {}
+            Some(x) => panic!("beklenmeyen neden: {x}"),
+        }
+    }
+    (e, r)
+}
+
+/// Madde 2: `TASARIM` tek kalıptır, nedenler parantezde; sıfır olan neden yazılmaz, herkes
+/// atandıysa cümle yoktur. Sayılar atama dosyasının "Atanmama nedeni" sütunundakilerle aynıdır.
+#[test]
+fn tasarim_cumlesi() {
+    const SONRA: &str = "Etki tahmini listenin tamamı için değil, atananlar içindir.";
+    /// Ad, eksik X'li kişi, grup başına atanan, beklenen (eksik bilgi, rastgele seçim), cümle.
+    type TasarimSen = (&'static str, u32, u32, (u32, u32), Option<String>);
+    let senaryolar: [TasarimSen; 4] = [
+        ("herkes_atandi", 0, 20, (0, 0), None),
+        (
+            "yalniz_eksik",
+            4,
+            18,
+            (4, 0),
+            Some(format!(
+                "Listedeki 40 kişiden 36 kişi atandı (4 kişi eksik bilgi yüzünden dışarıda kaldı). {SONRA}"
+            )),
+        ),
+        (
+            "yalniz_rastgele",
+            0,
+            15,
+            (0, 10),
+            Some(format!(
+                "Listedeki 40 kişiden 30 kişi atandı (10 kişi rastgele seçimle dışarıda kaldı). {SONRA}"
+            )),
+        ),
+        (
+            "ikisi_birden",
+            4,
+            15,
+            (4, 6),
+            Some(format!(
+                "Listedeki 40 kişiden 30 kişi atandı (4 kişi eksik bilgi yüzünden, 6 kişi rastgele \
+                 seçimle dışarıda kaldı). {SONRA}"
+            )),
+        ),
+    ];
+    for (i, (ad, eksik, n, nedenler, beklenen)) in senaryolar.into_iter().enumerate() {
+        let girdi = tasarim_dosyasi(eksik, n, n, 9_120 + i as u64);
+        assert_eq!(atanmama_nedenleri(&girdi), nedenler, "{ad}");
+        let d = kur(ad, girdi, istek());
+        assert!(d.s.etki.is_some(), "{ad}");
+        let o = metinler(sayfa(&d, m::SAYFA_OZET));
+        let tasarim: Vec<&&str> = o.iter().filter(|h| h.contains(" kişiden ")).collect();
+        match beklenen {
+            None => assert!(tasarim.is_empty(), "{ad}: {tasarim:?}"),
+            Some(b) => assert_eq!(tasarim, [&b.as_str()], "{ad}"),
+        }
+    }
 }

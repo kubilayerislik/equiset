@@ -19,7 +19,9 @@
 
 use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet, XlsxError};
 
-use crate::analiz::akis::{AnalizSonucu, FarkTuru, GrupAdlari, GrupSayilari, OnCekimOzeti};
+use crate::analiz::akis::{
+    AnalizSonucu, FarkTuru, GrupAdlari, GrupSayilari, OnCekimOzeti, Sayimlar,
+};
 use crate::analiz::cikarim::Aralik;
 use crate::analiz::hata::AnalizHatasi;
 use crate::analiz::metinler::tr as m;
@@ -256,7 +258,9 @@ fn ozet(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), Analiz
                 FarkTuru::OrtalamaFarki => m::ETIKET_ETKI,
                 FarkTuru::OranFarki => m::ETIKET_ORAN_FARKI,
             };
-            y.metin(0, etiket)?;
+            // Farkın yönü etikette, grup adlarıyla (kesin metinler, değişiklik özeti 3).
+            let g = &s.grup_adlari;
+            y.metin(0, &format!("{etiket} ({} − {})", g.deney, g.kontrol))?;
             y.sayi(1, Some(e.tau), Some(&b.uc))?;
             y.r += 1;
             y.metin(0, m::ETIKET_P)?;
@@ -297,22 +301,25 @@ fn ozet(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), Analiz
     }
     y.bos();
 
-    let atanan = sy.atanan.deney + sy.atanan.kontrol;
-    y.cumle(&format!(
-        "{} {} {} {atanan} {}",
-        m::TASARIM_ONCE,
-        sy.listede,
-        m::TASARIM_ORTA,
-        m::TASARIM_SONRA
-    ))?;
-    y.cumle(m::ETKI_KIMLER)?;
-    y.cumle(m::IKI_KATMAN_A)?;
-    y.cumle(m::IKI_KATMAN_B)?;
-    y.cumle(m::SIFIR_HIPOTEZI)?;
-    if s.etki.as_ref().is_some_and(|e| e.aralik.is_some()) {
-        y.cumle(m::ARALIK_VARSAYIMI)?;
+    // Yorum cümleleri yalnızca tahmin varken; yokken `TAU_TANIMSIZ` tek başına kalır (kesin
+    // metinlerin koşulları, madde 1; proje sahibi, 23 Aralık 2026).
+    if let Some(e) = &s.etki {
+        if let Some(c) = tasarim_cumlesi(sy) {
+            y.cumle(&c)?;
+        }
+        y.cumle(m::IKI_KATMAN_A)?;
+        // Madde 4: bazı tabakalar düştüyse tahminin kapsamı düşmeyen tabakalardır.
+        y.cumle(if s.tabakalar.iter().any(|t| t.dustu) {
+            m::IKI_KATMAN_B_DUSEN
+        } else {
+            m::IKI_KATMAN_B
+        })?;
+        y.cumle(m::SIFIR_HIPOTEZI)?;
+        if e.aralik.is_some() {
+            y.cumle(m::ARALIK_VARSAYIMI)?;
+        }
+        y.cumle(m::COKLU_KARSILASTIRMA)?;
     }
-    y.cumle(m::COKLU_KARSILASTIRMA)?;
     if s.atanmayan_degerli > 0 {
         y.cumle(&format!(
             "{} {} {}",
@@ -325,6 +332,28 @@ fn ozet(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), Analiz
     y.ws.set_column_width(1, 16).map_err(hata)?;
     y.ws.set_column_width(2, 16).map_err(hata)?;
     Ok(())
+}
+
+/// Tasarım cümlesi (Karar 3 madde 4; kesin metinlerin koşulları, madde 2): tek kalıp, dışarıda
+/// kalma nedenleri parantezde; sıfır olan neden yazılmaz. Herkes atandıysa `None`.
+fn tasarim_cumlesi(sy: &Sayimlar) -> Option<String> {
+    let atanan = sy.atanan.deney + sy.atanan.kontrol;
+    let (e, r) = (sy.eksik_bilgi, sy.rastgele_secilmedi);
+    let nedenler = match (e, r) {
+        (0, 0) => return None,
+        (e, 0) => format!("{e} {}", m::TASARIM_EKSIK),
+        (0, r) => format!("{r} {}", m::TASARIM_RASTGELE),
+        (e, r) => format!("{e} {}, {r} {}", m::TASARIM_EKSIK, m::TASARIM_RASTGELE),
+    };
+    Some(format!(
+        "{} {} {} {atanan} {} ({nedenler} {}). {}",
+        m::TASARIM_ONCE,
+        sy.listede,
+        m::TASARIM_ORTA,
+        m::TASARIM_ATANDI,
+        m::TASARIM_DISARIDA,
+        m::TASARIM_SONRA
+    ))
 }
 
 fn wwc_metni(s: Sinif) -> &'static str {
@@ -498,7 +527,11 @@ fn tabakalar(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), A
             .map(|t| say(&t))
             .sum();
         y.bos();
-        y.cumle(m::DUSEN_TABAKA)?;
+        // Yalnızca bazı tabakalar düştüyse; hepsi düştüyse kalan tabaka ve tahmin yoktur (kesin
+        // metinlerin koşulları, madde 3).
+        if !s.tabakalar.iter().all(|t| t.dustu) {
+            y.cumle(m::DUSEN_TABAKA)?;
+        }
         y.metin(0, m::ETIKET_HESAP_DISI)?;
         if tum > 0 {
             y.sayi(1, Some(f64::from(dusen) / f64::from(tum)), Some(&b.yuzde))?;

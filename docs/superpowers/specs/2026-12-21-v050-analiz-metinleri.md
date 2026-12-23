@@ -1,8 +1,10 @@
 # Görev 11: analiz Excel'inin bütün metinleri (yer tutucu tablosu)
 
 Kayıt: 21 Aralık 2026. Kaynak: Görev 11'in uygulayıcısının tablosu (`f672f9d`). Güncelleme: 23 Aralık 2026, Görev 11
-düzeltme turları 1–3 ve K3e'den sonraki kod (proje sahibi, 23 Aralık 2026, "Metin tablosunun güncellenmesi"). Bu
-belge kesin metinler verilene kadar taslaktır.
+düzeltme turları 1–3 ve K3e'den sonraki kod (proje sahibi, 23 Aralık 2026, "Metin tablosunun güncellenmesi"). İkinci
+güncelleme: 23 Aralık 2026, Görev 11 tur 5 (proje sahibi, 23 Aralık 2026: "Gizleme kuralları en iyi çabadır", "K3e
+yalnızca etkin tabakalamada", "Hata iletileri metin tablosunda"): küçük tabaka uyarısı (K5'in genişlemesi), K3e'nin
+koşulu ve "Hata iletileri" bölümü. Bu belge kesin metinler verilene kadar taslaktır.
 
 - Kod: `crates/core/src/analiz/metinler.rs`, modül `tr`. Bu modül dil anahtarıdır; İngilizce v0.4.0'da aynı adlarla
   bir `en` modülüne gelir. Excel'i yazan dosya `crates/core/src/analiz/yaz.rs`'tir.
@@ -18,6 +20,8 @@ belge kesin metinler verilene kadar taslaktır.
     beş noktadaki kararlar 1). Sabit "Deney"/"Kontrol" metni yoktur. Farkın yönü değişmez: {grup1} − {grup2}.
   - `{N}`, `{m}`, `{i}`, `{n}`, `{düzey}`: sayılar;
   - `{sütun}`, `{sütun adları}`, `{seçenek}`, `{tabaka}`: atama dosyasından gelen adlar.
+  - Hata iletilerinde: `{sürüm}`, `{satır}`, `{değer}`, `{neden}`, `{bölge}`, `{kimlik}`, `{grup}`, `{M}`, `{deneme}`,
+    `{ayrıntı}` (bkz. "Hata iletileri").
 
 ## Sayfa adları
 
@@ -43,7 +47,7 @@ belge kesin metinler verilene kadar taslaktır.
 ## Özet
 
 Sıra:
-1. K5 uyarısı;
+1. K5 uyarısı ya da küçük tabaka uyarısı (ikisinin koşulu da sağlanıyorsa yalnızca K5 uyarısı);
 2. sonuç sütunu, tür, α, listedeki kişi;
 3. grup başlığı ({grup1}, {grup2}) ve sayımlar;
 4. grup özetleri;
@@ -53,6 +57,7 @@ Sıra:
 | Yer | Sabit | Taslak metin | İngilizce | Durum | Spec karşılığı |
 |---|---|---|---|---|---|
 | A1, kalın; küçük örnekte (τ̂ tanımsızken de) | `KUCUK_ORNEK_UYARISI` | Gruplar küçük olduğu için bu dosyadaki toplam değerler bile tek tek kişilerin sonuçlarını ele verebilir. Paylaşırken dikkat edin. | | K (yer tutucu) | K5, S4 |
+| A1, kalın; `KUCUK_ORNEK_UYARISI` yazılmadığında, üç koşulun hepsiyle: tabakalama etkin (`StrataPlan.etkin`), atama anında bir tabakada gruplardan birinde 10'dan az kişi, en az bir atanan kişinin sonucu yok (`kucuk_tabaka_uyarisi`) | `KUCUK_TABAKA_UYARISI` | Bazı tabakalar küçük olduğu için bu dosyadan tek tek kişilerin ayrılıp ayrılmadığı çıkarılabilir. Paylaşırken dikkat edin. | | K (yer tutucu, 23 Aralık) | K5'in genişlemesi |
 | A sütunu | `ETIKET_SONUC_SUTUNU` | Sonuç sütunu | | E | §4.2 |
 | A sütunu | `ETIKET_SONUC_TURU` | Sonuç türü | | E | §5.3 |
 | B sütunu | `TUR_SAYI` | Sayı | | E | §5.3 |
@@ -101,14 +106,15 @@ Sıra:
 
 ## Analiz örneğinde denge
 
-Sıra: K3e cümlesi (tabakalama sütunu varsa) → boş satır → başlık ve satırlar → K3a/K3b özet satırı → boş satır → grup
+Sıra: K3e cümlesi (tabakalama etkinse) → boş satır → başlık ve satırlar → K3a/K3b özet satırı → boş satır → grup
 başlığı ve grup toplamları. Gösterilecek satır kalmadıysa başlık ve boş satır yazılmaz; sayfada K3e cümlesi ve grup
-toplamları kalır (K3e).
+toplamları kalır (K3e). Tabakalama tek tabakaya çöktüyse (`StrataPlan.etkin` değil) K3e cümlesi yazılmaz; tabakalama
+sütunları öteki seçenekli bilgiler gibi gösterilir (K3a/K3b) ve başlık A1'dedir.
 
 | Yer | Sabit | Taslak metin | İngilizce | Durum | Spec karşılığı |
 |---|---|---|---|---|---|
 | A1 (S2 durumunda sayfanın tek içeriği) | `ANALIZ_ORNEGI_DENGESI_YOK` | Analiz örneğinde denge, gruplar küçük olduğu ya da gruplardan ayrılan kişi az olduğu için gösterilmiyor; az sayıda kişinin bilgisi tek tek görülebilirdi. | | K (yer tutucu) | S2 |
-| A1, satırların üstünde (tabakalama sütunu varsa); {sütun adları} "Her seçeneği gruplara orantılı dağıt" işaretli sütunların adları, atama dosyasındaki sırayla, ", " ile birleşik | `K3E_ONCE` + " ({sütun adları}) " + `K3E_SONRA` | Tabakalamada kullanılan bilgiler ({sütun adları}) bu sayfada gösterilmez: analiz her tabakayı kendi içinde karşılaştırdığı ve tabakaları atamadaki paylarıyla ağırlıklandırdığı için bu bilgiler tahminde dengelidir. | | K (yer tutucu, 23 Aralık) | K3e |
+| A1, satırların üstünde (tabakalama etkinse); {sütun adları} "Her seçeneği gruplara orantılı dağıt" işaretli sütunların adları, atama dosyasındaki sırayla, ", " ile birleşik | `K3E_ONCE` + " ({sütun adları}) " + `K3E_SONRA` | Tabakalamada kullanılan bilgiler ({sütun adları}) bu sayfada gösterilmez: analiz her tabakayı kendi içinde karşılaştırdığı ve tabakaları atamadaki paylarıyla ağırlıklandırdığı için bu bilgiler tahminde dengelidir. | | K (yer tutucu, 23 Aralık) | K3e |
 | Başlık (A; K3e cümlesi varsa A3, yoksa A1) | `ETIKET_BILGI` | Bilgi | | E | Karar 1 madde 4 |
 | Başlık (B) | `ETIKET_SECENEK` | Seçenek | | E | Karar 1 madde 4 |
 | Başlık (C) | `ETIKET_SMD_ATAMA` | SMD (atamada) | | E | Görev 11 kararı 1 |
@@ -204,6 +210,70 @@ gibi yazar. v0.4.0'da İngilizce karşılık isterler (Görev 11 gözden geçirm
 | Denge B sütunu (birleşen az kişili seçenekler) | `encode/levels.rs` `DUZEY_DIGER` | Diğer | | K (v0.2) | denge raporu |
 | Denge A sütunu (sayı sütununun eksik bilgi göstergesi satırı) | `balance.rs` ("Eksik: " + başlık) | Eksik: {sütun} | | K (v0.3) | denge raporu |
 | Parametreler C sütunu, boş değer (ör. atama zamanı yoksa) | `yaz.rs` (sonuç dosyasıyla aynı kural) | - | | K | Parametreler'in boş değer düzeni |
+
+## Hata iletileri
+
+Analiz başlamadan (ya da ön çekimde) duran analizin iletileri (proje sahibi, 23 Aralık 2026, "Hata iletileri metin
+tablosunda"). Excel'e girmez; ekranda gösterilir. Kod: `metinler::tr`'nin 31 sabiti; iletiler `hata.rs`'te
+(`AnalizHatasi`'nın `Display`'i) ve `oku.rs`, `tasarim.rs`, `sonuc.rs`'te birleştirilir. Çekirdeğin kendi hataları
+(`AnalizHatasi::Cekirdek`) çekirdeğin metniyle yazılır; bu tabloda değildir.
+
+### Sabitler
+
+| Yer | Sabit | Taslak metin | İngilizce | Durum | Spec karşılığı |
+|---|---|---|---|---|---|
+| Sürüm iletisi, sürümden önce | `SURUM_DESTEKLENMIYOR` | Bu dosya, analizin desteklemediği bir Equiset sürümüyle üretilmiş; sürüm desteklenmiyor | | E | §4.1 madde 3, §5.4 |
+| Sürüm iletisi, sonda | `SURUM_DESTEKLENEN` | Analiz, v0.2.0 ve sonraki sürümlerle üretilmiş sonuç dosyalarını destekler. | | E | §4.1 madde 3, §5.4 |
+| `Satır no` iletisi, başta | `SATIR_NO_GECERSIZ` | Atama sayfasındaki “Satır no” sütunu bozulmuş. Her değer, girdi dosyasındaki Excel satır numarasıdır ve birbirinden farklı bir pozitif tam sayı olmalıdır. | | E | plan, "`Satır no` kuralı" |
+| `Satır no` iletisi, neden (değer yineleniyor) | `SATIR_NO_YINELENEN` | bu değer başka bir satırda da var | | E | plan, "`Satır no` kuralı" |
+| `Satır no` iletisi, neden (değer pozitif tam sayı değil) | `SATIR_NO_TAM_SAYI_DEGIL` | pozitif tam sayı değil | | E | plan, "`Satır no` kuralı" |
+| Yeniden üretim iletisi, başta; ardından ": " ve neden | `YENIDEN_URETILEMEDI` | Dosya ile tasarım uyuşmuyor; atama yeniden üretilemez | | E | §4.1 madde 3 |
+| Neden: Grup sütununda tanınmayan etiket | `GRUP_TANINMIYOR` | Grup sütununda tanınmayan etiket | | E | §4.1 madde 3 |
+| Neden: sütun düzeni, başta | `SUTUNLAR_UYUSMUYOR` | Atama sayfasının sütunları, aracın yazdığı sütunlarla aynı sırada değil | | E | §4.1 madde 3; katı düzen (20 Aralık) |
+| Neden: sütun düzeni, beklenen sütunun adından önce | `SUTUN_BEKLENEN` | beklenen | | E | katı düzen (20 Aralık) |
+| Neden: sütun düzeni, bulunan sütunun adından önce | `SUTUN_BULUNAN` | bulunan | | E | katı düzen (20 Aralık) |
+| Neden: sütun düzeni, beklenen konumda sütun yoksa sütun adı yerine | `SUTUN_YOK` | (sütun yok) | | E | katı düzen (20 Aralık) |
+| Neden: sütun düzeni, sonda | `SONUC_SUTUNU_EN_SAGA` | Sonuç sütununu en sağa, aracın eklediği dört sütundan (Satır no, Grup, Tabaka, Atanmama nedeni) sonra ekleyin; özgün sütunların yerini ve adını değiştirmeyin. | | E | katı düzen (20 Aralık) |
+| Birleştirilmiş hücre iletisi, başta; ardından ": " ve bölge | `BIRLESIK_HUCRE` | Atama sayfasında birleştirilmiş hücre var | | E | birleştirilmiş hücre kuralı (20 Aralık) |
+| Birleştirilmiş hücre iletisi, sonda | `BIRLESIK_HUCRE_KALDIR` | Birleştirmeyi kaldırın; her kişinin değeri kendi satırında olsun. | | E | birleştirilmiş hücre kuralı (20 Aralık) |
+| Neden: Grup sütunu yeniden üretimden farklı, başta | `GRUP_FARKLI` | Grup sütunu, yeniden üretilen atamayla aynı değil | | E | Görev 2, birinci denetim |
+| Grup sütunu nedeninde dosyadaki grubun önünde; M iletisinde dosyadaki M'nin önünde | `GRUP_DOSYADA` | dosyada | | E | Görev 2; §5.7 |
+| Grup sütunu nedeninde yeniden üretilen grubun önünde; M iletisinde yeniden üretilen M'nin önünde | `GRUP_URETILEN` | yeniden üretimde | | E | Görev 2; §5.7 |
+| Yeniden üretim iletisinin sonunda, Atama'daki satır sayısı Parametreler'deki kişi sayısından farklıysa | `SATIR_SILMEYIN` | Ayrılan kişinin satırını silmeyin, sonuç hücresini boş bırakın. | | K (düzeltme turu 1, seçenek B) | §4.1 madde 3; plan, "Satır iletisi (seçenek B)" |
+| M iletisi, başta | `M_TUTMADI` | Atamanın M değeri yeniden üretilemedi; dosya ile tasarım uyuşmuyor | | E | §5.7, Karar 3 madde 2 |
+| Neden: veri özetleri farklı; ardından ": " ve ilk farklı sütunun adı (bulunursa) | `VERI_OZETI_FARKLI` | Atamada kullanılan bir sütunun değerleri, atamadakiyle aynı değil | | E | Görev 2, üçüncü denetim |
+| Kimlik yerine `Satır no` gösterilirken önek (sorunlu hücre listesi; Grup sütunu nedeni) | `SATIR` | Satır | | E | plan, "Satır N" biçimi (20 Aralık) |
+| Sorunlu hücre listesinde değer yerine: yalnızca boşluk içeren metin | `DEGER_BOSLUK` | (yalnızca boşluk) | | E | düzeltme turu 1 (20 Aralık) |
+| Sorunlu hücre listesinde değer yerine: formülün verdiği boş metin | `DEGER_BOS_METIN` | (formülden boş metin) | | E | düzeltme turu 1 (20 Aralık) |
+| Sorunlu hücre listesinde değer yerine: tarih hücresi | `DEGER_TARIH` | (tarih) | | E | düzeltme turu 1 (20 Aralık) |
+| Sayı olmayan değer iletisi, başta | `SAYI_DEGIL` | Sonuç sütununda sayı olmayan değerler var. Eksik sonuç için hücreyi boş bırakın; NA, - ya da metin olarak yazılmış sayı kabul edilmez. | | E | §4.1 madde 8 |
+| Evet/hayır iletisi, başta | `IKI_DEGERLI_KOD` | Evet/hayır sonucu yalnızca 0 ve 1 olabilir; 1, olayın gerçekleştiğini gösterir. Sütunu 0/1'e çevirin. | | E | §4.1 madde 5 |
+| Evet/hayır iletisi, `IKI_DEGERLI_KOD`'dan sonra | `IKIDEN_FAZLA_SECENEK` | İkiden fazla seçenekli sonuç desteklenmez. | | E | §4.1 madde 5 |
+| Sorunlu hücre listesinin sonunda, listelenmeyen hücre sayısından önce | `VE_KALAN` | listelenmeyen hücre sayısı | | E | §4.1 madde 8 |
+| Ön çekim iletisi, başta | `ON_CEKIM_KABUL_YOK` | Ön çekimde hiçbir referans ataması kabul edilmedi; atananlar sabitken eşiği karşılayan bir grup dağılımı bulunamadığı için analiz yapılamaz | | E | §5.6 |
+| Ön çekim iletisi, deneme sayısından sonra | `DENEME` | deneme | | E | §5.6 |
+| İç hata iletisi, başta; ardından ": " ve ayrıntı | `IC_HATA` | İç hata | | E | — |
+
+### Birleşik iletiler
+
+Sabitler iletide aşağıdaki biçimlerde birleşir. "Satır" ve "satır" sözcüklerinden ikisi koddaki sabit metindir;
+`SATIR` sabitinden gelmez (aşağıda işaretli).
+
+| İleti (`AnalizHatasi`) | Biçim |
+|---|---|
+| `AnalizSurumDesteklenmiyor` | `SURUM_DESTEKLENMIYOR` ({sürüm}). `SURUM_DESTEKLENEN` |
+| `AnalizSatirNo` | `SATIR_NO_GECERSIZ` Satır {satır}: “{değer}”, `SATIR_NO_YINELENEN` ya da `SATIR_NO_TAM_SAYI_DEGIL`. ("Satır" `hata.rs`'te sabit metin) |
+| `AnalizSayiDegil` | `SAYI_DEGIL`; ardından en çok 20 satır "{kimlik}: “{değer}”"; listelenmeyen varsa son satır "`VE_KALAN`: {N}". {kimlik} kimlik hücresi ya da "`SATIR` {satır}"; {değer} hücre metni ya da `DEGER_BOSLUK`, `DEGER_BOS_METIN`, `DEGER_TARIH` |
+| `AnalizIkiDegerliKod` | `IKI_DEGERLI_KOD` `IKIDEN_FAZLA_SECENEK`; ardından `AnalizSayiDegil`'deki gibi liste |
+| `AnalizYenidenUretilemedi` | `YENIDEN_URETILEMEDI`: {neden}. Neden yeniden üretimdense (Grup sütunu farklı, veri özetleri farklı ya da çekirdeğin yeniden üretimdeki hatası, çekirdeğin metniyle) ve Atama'daki satır sayısı Parametreler'deki kişi sayısından farklıysa {neden} sonuna ". `SATIR_SILMEYIN`" eklenir; okumadan gelen nedenlerde (sütun düzeni, tanınmayan grup etiketi) eklenmez |
+| Neden: sütun düzeni | `SUTUNLAR_UYUSMUYOR`: `SUTUN_BEKLENEN` “{sütun}”, `SUTUN_BULUNAN` “{sütun}” (sütun yoksa “`SUTUN_YOK`”). `SONUC_SUTUNU_EN_SAGA` |
+| Neden: tanınmayan grup etiketi | `GRUP_TANINMIYOR`: satır {satır}, “{değer}” ("satır" `oku.rs`'te sabit metin) |
+| Neden: Grup sütunu farklı | `GRUP_FARKLI`: `SATIR` {satır}, `GRUP_DOSYADA` “{grup}”, `GRUP_URETILEN` “{grup}” |
+| Neden: veri özetleri farklı | `VERI_OZETI_FARKLI`: “{sütun}” (sütun bulunamazsa yalnızca `VERI_OZETI_FARKLI`) |
+| `AnalizMTutmadi` | `M_TUTMADI`: `GRUP_DOSYADA` {M}, `GRUP_URETILEN` {M}. |
+| `AnalizBirlesikHucre` | `BIRLESIK_HUCRE`: {bölge}. `BIRLESIK_HUCRE_KALDIR` ({bölge} "F12:F13" biçiminde) |
+| `AnalizOnCekimKabulYok` | `ON_CEKIM_KABUL_YOK` ({deneme} `DENEME`). |
+| `IcHata` | `IC_HATA`: {ayrıntı} |
 
 ## Sayı biçimleri
 

@@ -130,8 +130,9 @@ pub mod tr {
     /// analiz örneğinde dengede gösterilmeyen satırların özet satırı. Cümle
     /// "Az kişili seçenekleri korumak için N satır gösterilmiyor." biçimindedir: bu parça, sayı
     /// (`AnalizOrnegiDengesi::az_kisili_secenek`) ve [`AZ_KISILI_SECENEK_SONRA`]. Sayım, gizlenen
-    /// eksik veri göstergesi satırlarını ve tamamlayıcı gizlenen seçenekleri de kapsar (eski yer
-    /// tutucu: "Az kişili N seçenek gösterilmiyor.").
+    /// eksik veri göstergesi satırlarını ve tamamlayıcı gizlenen seçenekleri de kapsar; K3e'nin
+    /// çıkardığı tabakalama sütunu satırlarını kapsamaz (eski yer tutucu: "Az kişili N seçenek
+    /// gösterilmiyor.").
     pub const AZ_KISILI_SECENEK_ONCE: &str = "Az kişili seçenekleri korumak için";
     /// YER TUTUCU (K3a/K3b): özet satırında sayıdan sonra.
     pub const AZ_KISILI_SECENEK_SONRA: &str = "satır gösterilmiyor.";
@@ -145,6 +146,17 @@ pub mod tr {
     /// YER TUTUCU (K3d, proje sahibi, 22 Aralık 2026): Tabakalar'da gizlenen tabakanın "Sonucu
     /// olan" hücrelerine boş yerine yazılan metin.
     pub const K3D_GIZLI: &str = "gizli";
+
+    /// YER TUTUCU (K3e, proje sahibi, 23 Aralık 2026; kesin metni proje sahibi sonra onaylar):
+    /// analiz örneğinde dengede satırların üstündeki cümle, sütun adlarından önce. Cümle
+    /// "Tabakalamada kullanılan bilgiler ({sütun adları}) bu sayfada gösterilmez: …" biçimindedir:
+    /// bu parça, parantez içinde ", " ile birleştirilmiş sütun adları
+    /// (`AnalizOrnegiDengesi::tabakalama_sutunlari`, dosya sırasıyla) ve [`K3E_SONRA`].
+    pub const K3E_ONCE: &str = "Tabakalamada kullanılan bilgiler";
+    /// YER TUTUCU (K3e): sütun adlarından sonra.
+    pub const K3E_SONRA: &str = "bu sayfada gösterilmez: analiz her tabakayı kendi içinde \
+     karşılaştırdığı ve tabakaları atamadaki paylarıyla ağırlıklandırdığı için bu bilgiler \
+     tahminde dengelidir.";
 
     /// İç hata.
     pub const IC_HATA: &str = "İç hata";

@@ -3,7 +3,7 @@
 //!
 //! **Koruma kuralları** (plan, "Koruma kuralları"): tek tek kişilerin değerlerinden türeyen alan
 //! yazılmaz; tabaka başına fark yoktur (K4); analiz örneğinde dengede yalnızca SMD'ler ve grup
-//! toplamları vardır (K3, K3a/K3b); küçük örnek uyarısı Özet'in başındadır (K5, S4); histogram
+//! toplamları vardır, tabakalama sütunları yoktur (K3, K3a/K3b, K3e); küçük örnek uyarısı Özet'in başındadır (K5, S4); histogram
 //! yoksa yerinde bir cümle durur (K2; τ̂ tanımsızken Görev 11 kararı 7).
 //!
 //! **Çalışma ölçümleri** (Görev 11 kararı 4; proje sahibi, 22 Aralık 2026): analiz zamanı, süre ve
@@ -359,17 +359,32 @@ fn ayrilma(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), Ana
 }
 
 /// Analiz örneğinde denge (Karar 1 madde 4; Görev 11 kararı 1): iki SMD yan yana; S2'de yalnızca
-/// neden cümlesi.
+/// neden cümlesi. K3e: tabakalama sütunu varsa satırların üstünde cümlesi; gösterilecek başka
+/// satır kalmadıysa tablo başlığı yazılmaz (sayfada cümle ve grup toplamları kalır).
 fn denge(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), AnalizHatasi> {
     let mut y = Yazici { ws, r: 0 };
     let Some(d) = &s.analiz_ornegi_dengesi else {
         return y.cumle(m::ANALIZ_ORNEGI_DENGESI_YOK);
     };
-    y.kalin(0, m::ETIKET_BILGI, b)?;
-    y.kalin(1, m::ETIKET_SECENEK, b)?;
-    y.kalin(2, m::ETIKET_SMD_ATAMA, b)?;
-    y.kalin(3, m::ETIKET_SMD_ANALIZ, b)?;
-    y.r += 1;
+    let k3e = !d.tabakalama_sutunlari.is_empty();
+    if k3e {
+        y.cumle(&format!(
+            "{} ({}) {}",
+            m::K3E_ONCE,
+            d.tabakalama_sutunlari.join(", "),
+            m::K3E_SONRA
+        ))?;
+    }
+    if !d.satirlar.is_empty() || !k3e {
+        if k3e {
+            y.bos();
+        }
+        y.kalin(0, m::ETIKET_BILGI, b)?;
+        y.kalin(1, m::ETIKET_SECENEK, b)?;
+        y.kalin(2, m::ETIKET_SMD_ATAMA, b)?;
+        y.kalin(3, m::ETIKET_SMD_ANALIZ, b)?;
+        y.r += 1;
+    }
     for r in &d.satirlar {
         y.metin(0, &r.degisken)?;
         y.metin(1, r.duzey.as_deref().unwrap_or(""))?;

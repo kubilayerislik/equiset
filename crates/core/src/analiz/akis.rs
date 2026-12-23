@@ -23,6 +23,7 @@
 //! - K3: analiz örneğinde dengede yalnızca SMD'ler ve grup toplamları bulunur.
 //! - K3a: atama anında bir grupta 10'dan az kişi olan seçenek satırları verilmez, sayılır.
 //! - K3b: tamamlayıcı gizleme; eksik bilgi göstergesi satırlarına aynı eşik (atama anı).
+//! - K3e: tabakalamada kullanılan sütunların satırları dengede hiç verilmez; yerine bir cümle.
 //! - K5: bir grupta 10'dan az kişi varsa `kucuk_ornek_uyarisi` açıktır.
 //! - S2: analiz örneğinde denge, bir grupta [`KUCUK_ORNEK`]'ten (10) az kişi varsa ya da analiz
 //!   örneğinin dışında [`DENGE_AZ_AYRILAN`]'dan (5) az atanmış kişi kalıyorsa verilmez
@@ -51,6 +52,7 @@ use crate::analiz::{
 };
 use crate::apa::yuvarla_metin;
 use crate::balance::{BalanceReport, Ozet, SatirTuru};
+use crate::config::Role;
 use crate::rng::analiz_tohumu;
 
 /// Ayrılma testinin toleransı (proje sahibi, 20 Aralık 2026): ayrılma farkı oranlar farkıdır
@@ -190,13 +192,24 @@ pub struct GrupOzetleri {
 /// seçenek varken gösterilen tek bir seçenek kalıyorsa o da verilmez (tamamlayıcı gizleme). Gizlenen
 /// bütün satırların sayısı `az_kisili_secenek`'tedir. Satırlarda kişi sayısı yoktur; yalnızca grup
 /// toplamları vardır. Sayı sütunlarının satırları değişmez (korumaları S2'dir).
+///
+/// K3e (proje sahibi, 23 Aralık 2026): tabakalamada kullanılan sütunların ("Her seçeneği gruplara
+/// orantılı dağıt", `esit_dagit` işaretli) satırları hiç verilmez ve `az_kisili_secenek`'te
+/// sayılmaz; adları `tabakalama_sutunlari`'ndadır. Analiz her tabakayı kendi içinde karşılaştırıp
+/// tabakaları atamadaki paylarıyla ağırlıklandırdığı için bu sütunlar tahminde dengelidir;
+/// ağırlıksız SMD'leri yalnızca tahminin düzelttiği ayrılma farkını gösterirdi ve K3d'nin gizlediği
+/// tabaka sayılarını ele verebilirdi.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AnalizOrnegiDengesi {
     /// Analiz örneğinde Deney'deki kişi sayısı.
     pub n_deney: u32,
     /// Analiz örneğinde Kontrol'deki kişi sayısı.
     pub n_kontrol: u32,
-    /// Denge raporunun sırasıyla, K3a'nın verilmeyen seçenekleri dışındaki satırlar.
+    /// K3e: tabakalamada kullanılan sütunların adları, atama dosyasındaki sırayla. Excel ve ekran
+    /// satırların üstüne [`crate::analiz::metinler::tr::K3E_ONCE`] cümlesini yazar.
+    pub tabakalama_sutunlari: Vec<String>,
+    /// Denge raporunun sırasıyla, K3a'nın verilmeyen seçenekleri ve K3e'nin tabakalama sütunları
+    /// dışındaki satırlar.
     pub satirlar: Vec<DengeSatiri>,
     /// K3a/K3b: verilmeyen satır sayısı (az kişili seçenekler, tamamlayıcı gizlenen seçenekler ve
     /// az eksikli göstergeler). Excel ve ekran "Az kişili seçenekleri korumak için N satır
@@ -247,10 +260,11 @@ fn smd_yuvarla(x: f64) -> f64 {
 impl AnalizOrnegiDengesi {
     /// `r`: analiz örneğinin denge raporu; `atama`: atamanın kendi denge raporu (atama anı). İki
     /// rapor aynı atama sonucundan, yalnızca grupları değiştirilerek kurulduğu için satırları aynı
-    /// sıradadır; değilse `IcHata`.
+    /// sıradadır; değilse `IcHata`. `tabakalama_sutunlari`: K3e'nin sütunları, dosya sırasıyla.
     fn daralt(
         r: &BalanceReport,
         atama: &BalanceReport,
+        tabakalama_sutunlari: Vec<String>,
     ) -> Result<AnalizOrnegiDengesi, AnalizHatasi> {
         if r.satirlar.len() != atama.satirlar.len() {
             return Err(ic(
@@ -303,9 +317,15 @@ impl AnalizOrnegiDengesi {
                 gizli[i] = true;
             }
         }
+        // 3. K3e: tabakalama sütunlarının satırları hiç verilmez ve özet satırında sayılmaz (ayrı
+        //    cümlesi vardır). Tabakalama sütunu seçeneklidir; satırları yalnızca `Duzey`'dir.
+        //    Başlıklar dosyada birbirinden farklıdır (yinelenen başlık yeniden adlandırılır).
         let mut satirlar = Vec::with_capacity(r.satirlar.len());
         let mut az_kisili_secenek = 0u32;
         for ((s, a), &g) in r.satirlar.iter().zip(&atama.satirlar).zip(&gizli) {
+            if a.tur == SatirTuru::Duzey && tabakalama_sutunlari.contains(&a.degisken) {
+                continue;
+            }
             if g {
                 az_kisili_secenek += 1;
                 continue;
@@ -321,6 +341,7 @@ impl AnalizOrnegiDengesi {
         Ok(AnalizOrnegiDengesi {
             n_deney: r.genel.n_t,
             n_kontrol: r.genel.n_c,
+            tabakalama_sutunlari,
             satirlar,
             az_kisili_secenek,
         })
@@ -811,8 +832,21 @@ impl Analiz {
                 (None, Some(DengeYokNedeni::KucukSayilar))
             } else {
                 let rapor = analiz_ornegi_dengesi(t, &maske)?;
+                // K3e: "Her seçeneği gruplara orantılı dağıt" işaretli sütunlar, dosya sırasıyla.
+                let cfg = &t.sonuc.config;
+                let mut sutunlar: Vec<_> = cfg
+                    .columns
+                    .iter()
+                    .filter(|c| cfg.kodlama_rolu(c) == Role::Stratum)
+                    .collect();
+                sutunlar.sort_by_key(|c| c.index);
+                let tabakalama = sutunlar.into_iter().map(|c| c.header.clone()).collect();
                 (
-                    Some(AnalizOrnegiDengesi::daralt(&rapor, &t.sonuc.rapor)?),
+                    Some(AnalizOrnegiDengesi::daralt(
+                        &rapor,
+                        &t.sonuc.rapor,
+                        tabakalama,
+                    )?),
                     None,
                 )
             };

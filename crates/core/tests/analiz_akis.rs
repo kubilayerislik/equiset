@@ -759,12 +759,21 @@ fn k3_denge_yalniz_smd_ve_sayi() {
     // K3a: kişi sayıları yalnızca grup toplamlarıdır; satırlarda kişi sayısı yoktur.
     assert_eq!(
         anahtarlar(d),
-        sirali(&["n_deney", "n_kontrol", "satirlar", "az_kisili_secenek"])
+        sirali(&[
+            "n_deney",
+            "n_kontrol",
+            "tabakalama_sutunlari",
+            "satirlar",
+            "az_kisili_secenek"
+        ])
     );
     assert_eq!(
         (d["n_deney"].as_u64(), d["n_kontrol"].as_u64()),
         (Some(97), Some(98))
     );
+    // K3e: tabakalama sütunu (İl) dengede yoktur.
+    assert_eq!(d["tabakalama_sutunlari"], serde_json::json!(["İl"]));
+    let tabaka_mi = |a: &RaporSatiri| a.tur == SatirTuru::Duzey && a.degisken == "İl";
     let satirlar = d["satirlar"].as_array().unwrap();
     assert!(!satirlar.is_empty());
     for r in satirlar {
@@ -782,24 +791,26 @@ fn k3_denge_yalniz_smd_ve_sayi() {
     }
 
     // K3a: atama anında gruplardan birinde 10'dan az kişi olan seçenekler gösterilmez ve sayılır.
-    // Trabzon (atamada 1/1) bunlardan biridir.
+    // K3e'nin çıkardığı İl satırları sayılmaz; Trabzon (İl, atamada 1/1) K3e ile yoktur.
     let (ham, atama) = ham_ve_atama(&dosya);
     let az: Vec<(&str, &str)> = atama
         .satirlar
         .iter()
         .filter(|a| {
-            a.tur == SatirTuru::Duzey && secenek_sayilari(a).0.min(secenek_sayilari(a).1) < 10
+            a.tur == SatirTuru::Duzey
+                && !tabaka_mi(a)
+                && secenek_sayilari(a).0.min(secenek_sayilari(a).1) < 10
         })
         .map(|a| (a.degisken.as_str(), a.duzey.as_deref().unwrap()))
         .collect();
-    println!("atamada az kişili seçenekler: {az:?}");
+    println!("atamada az kişili seçenekler (İl dışında): {az:?}");
     let trabzon = atama
         .satirlar
         .iter()
         .find(|a| a.duzey.as_deref() == Some("Trabzon"))
         .expect("Trabzon satırı yok");
     assert_eq!(secenek_sayilari(trabzon), (1, 1));
-    assert!(az.contains(&("İl", "Trabzon")));
+    assert!(!satirlar.iter().any(|r| r["degisken"] == "İl"));
     assert_eq!(d["az_kisili_secenek"].as_u64(), Some(az.len() as u64));
     for (dg, dz) in &az {
         assert!(
@@ -809,10 +820,12 @@ fn k3_denge_yalniz_smd_ve_sayi() {
             "{dg} = {dz} gösteriliyor"
         );
     }
-    // Gösterilen satırlar: atamanın bütün satırları, az kişili seçenekler dışında, aynı sırayla.
+    // Gösterilen satırlar: atamanın bütün satırları, az kişili seçenekler ve İl dışında, aynı
+    // sırayla.
     let beklenen: Vec<(&str, Option<&str>)> = atama
         .satirlar
         .iter()
+        .filter(|a| !tabaka_mi(a))
         .filter(|a| {
             a.tur != SatirTuru::Duzey
                 || !az.contains(&(a.degisken.as_str(), a.duzey.as_deref().unwrap()))
@@ -834,6 +847,7 @@ fn k3_denge_yalniz_smd_ve_sayi() {
         .zip(&atama.satirlar)
         .filter(|(h, a)| {
             h.tur == SatirTuru::Duzey
+                && !tabaka_mi(a)
                 && !az.contains(&(a.degisken.as_str(), a.duzey.as_deref().unwrap()))
         })
         .min_by_key(|(_, a)| secenek_sayilari(a).0 + secenek_sayilari(a).1)
@@ -885,12 +899,15 @@ fn ham_ve_atama(dosya: &[u8]) -> (BalanceReport, BalanceReport) {
 
 /// K3a için sentetik girdi: 200 kişi, hepsi atanır (100/100). Bölge tabakadır: "Dokuz" 19 kişi
 /// (atamada 9/10 ya da 10/9), "On" 20 kişi (10/10), "Büyük" 161 kişi. X dengelenen bir sayı
-/// sütunudur. Sonuç dosyası döner.
+/// sütunudur. "Bölge kopyası", Bölge'nin aynısı olan dengelenen bir seçenek sütunudur (tabaka
+/// değil): K3e tabakalama sütununu (Bölge) dengeden çıkardığı için K3a kopyada sınanır. Kopya,
+/// K3e'nin bilinen sınırının durumudur (program sütunlar arasındaki ilişkiyi denetlemez). Sonuç
+/// dosyası döner.
 fn k3a_girdisi() -> Vec<u8> {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
     ws.set_name("Sheet1").unwrap();
-    for (c, h) in ["Kimlik", "X", "Bölge"].iter().enumerate() {
+    for (c, h) in ["Kimlik", "X", "Bölge", "Bölge kopyası"].iter().enumerate() {
         ws.write_string(0, c as u16, *h).unwrap();
     }
     for i in 0..200u32 {
@@ -904,12 +921,13 @@ fn k3a_girdisi() -> Vec<u8> {
         ws.write_number(r, 1, f64::from((i * 37) % 101) / 3.0)
             .unwrap();
         ws.write_string(r, 2, bolge).unwrap();
+        ws.write_string(r, 3, bolge).unwrap();
     }
     let b = wb.save_to_buffer().unwrap();
     let c = senaryolar::yapilandirma(
         &b,
         "Sheet1",
-        &[Id, Numeric, Stratum],
+        &[Id, Numeric, Stratum, Categorical],
         100,
         100,
         senaryolar::TOHUM,
@@ -970,7 +988,14 @@ fn k3a_dokuz_on_gizli_on_on_gorunur() {
     assert_eq!(dokuz.0.max(dokuz.1), 10);
     assert_eq!(on_say, (10, 10));
     let d = s.analiz_ornegi_dengesi.as_ref().expect("denge yok");
-    let goster = |dz: &str| d.satirlar.iter().any(|r| r.duzey.as_deref() == Some(dz));
+    // K3e: tabakalama sütununun satırları yok; K3a kopyada sınanır.
+    assert_eq!(d.tabakalama_sutunlari, ["Bölge"]);
+    assert!(d.satirlar.iter().all(|r| r.degisken != "Bölge"));
+    let goster = |dz: &str| {
+        d.satirlar
+            .iter()
+            .any(|r| r.degisken == "Bölge kopyası" && r.duzey.as_deref() == Some(dz))
+    };
     assert!(!goster("Dokuz"), "9/10 gösteriliyor");
     assert!(goster("On"), "10/10 gösterilmiyor");
     assert!(goster("Büyük"));
@@ -1603,8 +1628,16 @@ fn alt_alanlar_sabit() {
     let d = &v["analiz_ornegi_dengesi"];
     assert_eq!(
         anahtarlar(d),
-        sirali(&["n_deney", "n_kontrol", "satirlar", "az_kisili_secenek"])
+        sirali(&[
+            "n_deney",
+            "n_kontrol",
+            "tabakalama_sutunlari",
+            "satirlar",
+            "az_kisili_secenek"
+        ])
     );
+    // K3e: yalnızca sütun başlıkları (kişi değeri değil).
+    assert_eq!(d["tabakalama_sutunlari"], serde_json::json!(["İl"]));
     let satirlar = d["satirlar"].as_array().unwrap();
     assert!(!satirlar.is_empty());
     for r in satirlar {

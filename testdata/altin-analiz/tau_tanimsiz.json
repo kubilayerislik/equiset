@@ -1,0 +1,375 @@
+{
+  "girdi_sha256": "b64372287202c2c82c98bf5932b2e3d73fa898e787e722a6e4bf01d684d48d83",
+  "sayfalar": {
+    "Ayrılma": [
+      [
+        "s:Genel ayrılma",
+        "f:0.5",
+        "e:"
+      ],
+      [
+        "s:Ayrılma farkı (Deney − Kontrol)",
+        "f:-1",
+        "e:"
+      ],
+      [
+        "s:Ayrılma farkının p'si (iki yönlü)",
+        "f:0.0005999400059994001",
+        "e:"
+      ],
+      [
+        "s:WWC sınıflandırması, temkinli sınır",
+        "s:Yüksek ayrılma",
+        "e:"
+      ],
+      [
+        "s:WWC sınıflandırması, iyimser sınır",
+        "s:Yüksek ayrılma",
+        "e:"
+      ],
+      [
+        "s:Kaynak",
+        "s:What Works Clearinghouse, Procedures and Standards Handbook, sürüm 5.0 (Aralık 2022 gözden geçirmesi), Tablo C.1, s. 150–151; PDF SHA-256 e603da1684993273e8cc3a4f7ebd76060261ef61107b8db9776c99efcfaf07ea",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Deney",
+        "s:Kontrol"
+      ],
+      [
+        "s:Atanan",
+        "f:10",
+        "f:10"
+      ],
+      [
+        "s:Sonucu olan",
+        "f:10",
+        "f:0"
+      ]
+    ],
+    "Parametreler": [
+      [
+        "s:Anahtar",
+        "s:Açıklama",
+        "s:Değer"
+      ],
+      [
+        "s:arac_surumu",
+        "s:Araç sürümü",
+        "s:0.3.1-dev"
+      ],
+      [
+        "s:atama_zamani",
+        "s:Atama zamanı (atama dosyasından)",
+        "s:2023-11-14T22:13:20Z"
+      ],
+      [
+        "s:analiz_zamani",
+        "s:Analiz zamanı (UTC; her çalıştırmada değişir)",
+        "s:2026-12-21T12:00:00Z"
+      ],
+      [
+        "s:dosya_sha256",
+        "s:Analiz edilen dosyanın SHA-256'sı",
+        "s:<girdi_sha256>"
+      ],
+      [
+        "s:parmak_izi",
+        "s:Atamanın parmak izi (dosya içeriğinden hesaplanır)",
+        "s:0ef228c48790f8a6d4fbf6ffa888ae1188e5e6e3e66d78e8162b7b3ce12c66ec"
+      ],
+      [
+        "s:analiz_tohumu",
+        "s:Analiz tohumu (atamanın tohumundan türetilir)",
+        "s:17443390952395400492"
+      ],
+      [
+        "s:b",
+        "s:Referans atama sayısı (B)",
+        "s:10000"
+      ],
+      [
+        "s:alfa",
+        "s:Analiz α'sı",
+        "s:0.05"
+      ],
+      [
+        "s:sonuc_sutunu",
+        "s:Sonuç sütunu",
+        "s:Son test"
+      ],
+      [
+        "s:sonuc_turu",
+        "s:Sonuç türü",
+        "s:Sayi"
+      ],
+      [
+        "s:on_cekim_deneme",
+        "s:Ön çekim (süre tahmini için): deneme sayısı (her çalıştırmada değişebilir)",
+        "s:1000"
+      ],
+      [
+        "s:on_cekim_kabul",
+        "s:Ön çekim: kabul edilen atama sayısı (her çalıştırmada değişebilir)",
+        "s:100"
+      ],
+      [
+        "s:on_cekim_kabul_orani",
+        "s:Ön çekim: kabul oranı (her çalıştırmada değişebilir)",
+        "s:0.1"
+      ],
+      [
+        "s:on_cekim_farkli_atama",
+        "s:Ön çekim: birbirinden farklı atama sayısı (her çalıştırmada değişebilir)",
+        "s:97"
+      ],
+      [
+        "s:farkli_atama",
+        "s:B referans ataması içinde birbirinden farklı olanların sayısı",
+        "s:7500"
+      ],
+      [
+        "s:en_kucuk_p",
+        "s:Ulaşılabilir en küçük p",
+        "s:0.0005999400059994001"
+      ],
+      [
+        "s:tanimsiz_atama",
+        "s:İstatistiği hesaplanamayan referans ataması sayısı",
+        "s:2"
+      ],
+      [
+        "s:ayni_bolunme",
+        "s:Gözlenen atamayla aynı bölünmeyi veren referans ataması sayısı",
+        "s:0"
+      ],
+      [
+        "s:dusen_cekilis",
+        "s:En az bir tabakası düşen referans ataması sayısı",
+        "s:2"
+      ],
+      [
+        "s:sure_sn",
+        "s:Analiz süresi (saniye; her çalıştırmada değişir)",
+        "s:1.5"
+      ],
+      [
+        "s:denetim_kapsami",
+        "s:Denetim kapsamı",
+        "s:Denetlenenler: sütunların sırası ve başlıkları, grup sütunu (satır satır, atama yeniden üretilerek), M değeri (bit düzeyinde) ve kimlik sütunu, dengelenen bilgiler ile APA tablosunda gösterilen bilgilerin veri özetleri (Parametreler'deki kayıtla). Öteki sütunların değerleri denetlenmez; bu değerler analizi etkilemez."
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:analiz_json_1",
+        "s:Analiz JSON'u, parça 1/1 — parçalar sırayla art arda birleştirilir",
+        "s:<analiz_json>"
+      ]
+    ],
+    "Randomizasyon dağılımı": [
+      [
+        "s:Bütün tabakalar düştüğü için randomizasyon dağılımı gösterilmiyor."
+      ]
+    ],
+    "Tabakalar": [
+      [
+        "s:Tabaka",
+        "s:Atanan kişi, toplam (m_s)",
+        "s:Tasarım ağırlığı",
+        "s:Analizde kullanılan ağırlık",
+        "s:Atanan (Deney)",
+        "s:Atanan (Kontrol)",
+        "s:Sonucu olan (Deney)",
+        "s:Sonucu olan (Kontrol)",
+        "s:Durum"
+      ],
+      [
+        "s:Tüm katılımcılar",
+        "f:20",
+        "f:1",
+        "s:—",
+        "f:10",
+        "f:10",
+        "f:10",
+        "f:0",
+        "s:düştü"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Düşen tabakalardaki atanan kişilerin payı",
+        "f:1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ]
+    ],
+    "Özet": [
+      [
+        "s:Gruplar küçük olduğu için bu dosyadaki özet değerler bile tek tek kişilerin sonuçlarını ya da kimin sonucunun eksik olduğunu ele verebilir. Bu dosyayı kişisel veri içeren bir dosya gibi saklayın ve paylaşın.",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Sonuç sütunu",
+        "s:Son test",
+        "e:"
+      ],
+      [
+        "s:Sonuç türü",
+        "s:Sayı",
+        "e:"
+      ],
+      [
+        "s:Analiz α'sı",
+        "f:0.05",
+        "e:"
+      ],
+      [
+        "s:Listedeki kişi",
+        "f:25",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Deney",
+        "s:Kontrol"
+      ],
+      [
+        "s:Atanan",
+        "f:10",
+        "f:10"
+      ],
+      [
+        "s:Sonucu olan",
+        "f:10",
+        "f:0"
+      ],
+      [
+        "s:Analize giren",
+        "f:0",
+        "f:0"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Bütün tabakalar düştü: her tabakada gruplardan birinde sonucu olan kimse yok. Etki ve p hesaplanamıyor; yalnızca ayrılma raporu verilir.",
+        "e:",
+        "e:"
+      ]
+    ]
+  },
+  "sonuc": {
+    "alfa": 0.05,
+    "analiz_ornegi_dengesi": null,
+    "analiz_ornegi_dengesi_yok": null,
+    "analiz_tohumu": "17443390952395400492",
+    "atama_zamani": "2023-11-14T22:13:20Z",
+    "atanmayan_degerli": 0,
+    "ayrilma": {
+      "fark": -1.0,
+      "genel": 0.5,
+      "p": {
+        "arti": 1.0,
+        "eksi": 0.00029997000299970003,
+        "p": 0.0005999400059994001
+      },
+      "wwc_iyimser": "Yuksek",
+      "wwc_temkinli": "Yuksek"
+    },
+    "b": 10000,
+    "dosya_sha256": "<girdi_sha256>",
+    "dusen_cekilis": 2,
+    "en_kucuk_p": 0.0005999400059994001,
+    "etki": null,
+    "fark_turu": "OrtalamaFarki",
+    "farkli_atama": 7500,
+    "grup_adlari": {
+      "deney": "Deney",
+      "kontrol": "Kontrol"
+    },
+    "her_zaman_uc": {
+      "ayni_bolunme": 0,
+      "tanimsiz": 2
+    },
+    "istek": {
+      "alfa": "0.05",
+      "sutun": "Son test",
+      "tur": "Sayi"
+    },
+    "kucuk_ornek_uyarisi": true,
+    "kucuk_tabaka_uyarisi": false,
+    "parmak_izi": "0ef228c48790f8a6d4fbf6ffa888ae1188e5e6e3e66d78e8162b7b3ce12c66ec",
+    "sayimlar": {
+      "analize_giren": {
+        "deney": 0,
+        "kontrol": 0
+      },
+      "atanan": {
+        "deney": 10,
+        "kontrol": 10
+      },
+      "eksik_bilgi": 0,
+      "listede": 25,
+      "rastgele_secilmedi": 5,
+      "sonuclu": {
+        "deney": 10,
+        "kontrol": 0
+      }
+    },
+    "surum": "0.3.1-dev",
+    "tabakalar": [
+      {
+        "atanan": {
+          "deney": 10,
+          "kontrol": 10
+        },
+        "dustu": true,
+        "etiket": "Tüm katılımcılar",
+        "m_s": 20,
+        "sonuclu": {
+          "deney": 10,
+          "kontrol": 0
+        },
+        "w_s": 1.0
+      }
+    ],
+    "tau_yok": "TumTabakalarDustu"
+  },
+  "xlsx_sha256": "a9efe0a7bc38c913caa917aa338faab45410627e521725f976c508142186d836"
+}

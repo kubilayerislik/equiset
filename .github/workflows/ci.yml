@@ -287,6 +287,10 @@ jobs:
       - name: Analiz akışı (yavaş testler)
         run: cargo test -p equiset-core --release --test analiz_akis --locked -- --ignored
 
+      # Altın analiz dosyalarının debug'da 10 saniyeden uzun senaryoları (proje sahibi, 23 Aralık 2026).
+      - name: Altın analiz dosyaları (yavaş senaryolar)
+        run: cargo test -p equiset-core --release --test altin_analiz --locked -- --ignored
+
       # Sonlu değer kuralı sürüm derlemesinde de geçerli (debug_assertions kapalı).
       - name: Sonlu değer testleri (sürüm derlemesi)
         run: cargo test -p equiset-core --release --test sonlu --locked
@@ -335,4 +339,4 @@ jobs:
       - name: Yerel = wasm32 tekrar üretim ve altın dosyalar
         env:
           CARGO_TARGET_WASM32_WASIP1_RUNNER: wasmtime
-        run: cargo test -p equiset-core --target wasm32-wasip1 --locked --test tekrar_uretim --test altin
+        run: cargo test -p equiset-core --target wasm32-wasip1 --locked --test tekrar_uretim --test altin --test altin_analiz

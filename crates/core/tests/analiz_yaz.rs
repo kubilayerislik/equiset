@@ -13,7 +13,10 @@ mod analiz_senaryolar;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use analiz_senaryolar::{AnalizSen, G, gurultu, istek, kitap_oku, ornek_kucuk, sonuc_ekle};
+use analiz_senaryolar::{
+    AnalizSen, G, GRUP_ADLARI, cokmus_tabakali, grup_adli, gurultu, ilk_uc_ayrilir, istek,
+    kitap_oku, sdp_sifir, sonuc_ekle, tasarim_dosyasi, tau_tanimsiz,
+};
 use calamine::Data;
 use equiset_core::analiz::metinler::tr as m;
 use equiset_core::analiz::{
@@ -79,48 +82,6 @@ fn kur(ad: &'static str, girdi: Vec<u8>, istek: equiset_core::analiz::AnalizIste
         xlsx,
         kitap,
     }
-}
-
-/// ornek-kucuk; Kontrol'ün bütün sonuçları boş: gözlenen atamada τ̂ tanımsız (bütün tabakalar
-/// düştü).
-fn tau_tanimsiz() -> Vec<u8> {
-    let mut r = ChaCha20Rng::seed_from_u64(9_101);
-    sonuc_ekle(&ornek_kucuk(), |_, g, _| {
-        let e = 50.0 + 2.0 * gurultu(&mut r);
-        (g == G::Deney).then_some(e)
-    })
-}
-
-/// Kullanıcının grup adları (beş noktadaki kararlar 1): tabakali-600, 30/30, grup adları
-/// "Müdahale" ve "Karşılaştırma"; %10 ayrılma.
-const GRUP_ADLARI: (&str, &str) = ("Müdahale", "Karşılaştırma");
-
-fn grup_adli() -> Vec<u8> {
-    use analiz_senaryolar::senaryolar;
-    use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
-    use equiset_core::{Allocator, sonuc_yaz};
-    let b = senaryolar::testdata("tabakali-600.xlsx");
-    let roller = [
-        Id,
-        Numeric,
-        Numeric,
-        Numeric,
-        Categorical,
-        Categorical,
-        Stratum,
-        Unused,
-    ];
-    let mut c = senaryolar::yapilandirma(&b, "Sheet1", &roller, 30, 30, senaryolar::TOHUM);
-    c.group_labels = (GRUP_ADLARI.0.into(), GRUP_ADLARI.1.into());
-    let mut a = Allocator::new(&b, c).unwrap();
-    assert!(a.step(u32::MAX).unwrap().accepted);
-    let atama = sonuc_yaz(&a.finish().unwrap()).unwrap();
-    let mut r = ChaCha20Rng::seed_from_u64(9_102);
-    sonuc_ekle(&atama, |_, g, _| {
-        let e = 50.0 + 2.0 * gurultu(&mut r);
-        let u = senaryolar::tekduze(&mut r);
-        (g != G::Atanmadi && u >= 0.1).then_some(e)
-    })
 }
 
 /// Kişi adı sütununun başlığı (`kimlik_sayi` senaryosu).
@@ -204,22 +165,6 @@ fn k3e_yalniz_tabaka() -> Vec<u8> {
     })
 }
 
-/// Atama dosyasına sonuç sütunu: her grubun dosya sırasıyla ilk üç kişisinin sonucu yok (6 kişi
-/// ayrılır).
-fn ilk_uc_ayrilir(atama: &[u8], tohum: u64) -> Vec<u8> {
-    let mut r = ChaCha20Rng::seed_from_u64(tohum);
-    let mut sayac: BTreeMap<bool, u32> = BTreeMap::new();
-    sonuc_ekle(atama, |_, g, _| {
-        let e = 50.0 + 2.0 * gurultu(&mut r);
-        if g == G::Atanmadi {
-            return None;
-        }
-        let i = sayac.entry(g == G::Deney).or_insert(0);
-        *i += 1;
-        (*i > 3).then_some(e + if g == G::Deney { 1.0 } else { 0.0 })
-    })
-}
-
 /// B3 (Görev 11 tur 3–4 gözden geçirmesi): tabakasız ve dengesi verilen senaryo. 120 kişi, "X"
 /// sayı, "Bölge" iki seçenekli (60/60; tabaka değil, dengelenen bilgi), 30/30; her grubun ilk üç
 /// kişisi ayrılır.
@@ -253,42 +198,6 @@ fn tabakasiz_dengeli() -> Vec<u8> {
     let mut a = Allocator::new(&b, c).unwrap();
     assert!(a.step(u32::MAX).unwrap().accepted);
     ilk_uc_ayrilir(&sonuc_yaz(&a.finish().unwrap()).unwrap(), 9_116)
-}
-
-/// B3 ve K3e'nin çökmüş tasarımı (proje sahibi, 23 Aralık 2026): tabakalama istenmiş ama tek
-/// tabakaya çökmüştür (`StrataPlan::etkin == false`). 120 kişi, 30/30; iki tabakalama sütunu:
-/// "Cinsiyet" iki seçenekli (60/60) ve "Okul" 20 seçenekli (her biri 6 kişi). Bileşimler 3 kişilik
-/// olduğu için hepsi küçüktür (3 · 30 < 120) ve tek tabaka kalır. Her grubun ilk üç kişisi ayrılır.
-fn cokmus_tabakali() -> Vec<u8> {
-    use analiz_senaryolar::senaryolar;
-    use equiset_core::Role::{Id, Stratum};
-    use equiset_core::{Allocator, sonuc_yaz};
-    let mut wb = rust_xlsxwriter::Workbook::new();
-    let ws = wb.add_worksheet();
-    ws.set_name("Sheet1").unwrap();
-    for (c, h) in ["Kimlik", "Cinsiyet", "Okul"].iter().enumerate() {
-        ws.write_string(0, c as u16, *h).unwrap();
-    }
-    for i in 0..120u32 {
-        let r = i + 1;
-        ws.write_string(r, 0, format!("C{i:03}")).unwrap();
-        ws.write_string(r, 1, ["Kadın", "Erkek"][(i % 2) as usize])
-            .unwrap();
-        ws.write_string(r, 2, format!("Okul {:02}", (i / 2) % 20 + 1))
-            .unwrap();
-    }
-    let b = wb.save_to_buffer().unwrap();
-    let c = senaryolar::yapilandirma(
-        &b,
-        "Sheet1",
-        &[Id, Stratum, Stratum],
-        30,
-        30,
-        senaryolar::TOHUM,
-    );
-    let mut a = Allocator::new(&b, c).unwrap();
-    assert!(a.step(u32::MAX).unwrap().accepted);
-    ilk_uc_ayrilir(&sonuc_yaz(&a.finish().unwrap()).unwrap(), 9_117)
 }
 
 /// K3d senaryoları (Görev 11 düzeltme turu 3; proje sahibi, 22 Aralık 2026): tabakali-600, 30/30.
@@ -1169,8 +1078,7 @@ fn atama_zamani_yok_ve_metin_olmayan() {
 /// m3: SD_p = 0 (bütün sonuçlar eşit) → g yerine `NEDEN_SDP_SIFIR`; grup özetleri yine yazılır.
 #[test]
 fn sdp_sifir_cumlesi() {
-    let girdi = sonuc_ekle(&ornek_kucuk(), |_, g, _| (g != G::Atanmadi).then_some(5.0));
-    let d = kur("sabit", girdi, istek());
+    let d = kur("sabit", sdp_sifir(), istek());
     let g = d.s.etki.as_ref().unwrap().gruplar.expect("grup özeti yok");
     assert_eq!(g.g, None);
     let izgara = sayfa(&d, m::SAYFA_OZET);
@@ -1939,39 +1847,6 @@ fn k5_kucuk_tabaka_etkin_kosulu() {
     );
     assert!(sy.sonuclu.deney + sy.sonuclu.kontrol < sy.atanan.deney + sy.atanan.kontrol);
     assert!(!d.s.kucuk_tabaka_uyarisi);
-}
-
-/// Madde 2'nin senaryoları: 40 kişi ("Kimlik", "X"); ilk `eksik` kişinin X'i boştur ve eksik satırlar
-/// dışarıda bırakılır (`ExcludeRows`); n_T/n_C atanır. Her atananın sonucu vardır.
-fn tasarim_dosyasi(eksik: u32, n_t: u32, n_c: u32, tohum: u64) -> Vec<u8> {
-    use analiz_senaryolar::senaryolar;
-    use equiset_core::Role::{Id, Numeric};
-    use equiset_core::{Allocator, MissingMethod, sonuc_yaz};
-    let mut wb = rust_xlsxwriter::Workbook::new();
-    let ws = wb.add_worksheet();
-    ws.set_name("Sheet1").unwrap();
-    for (c, h) in ["Kimlik", "X"].iter().enumerate() {
-        ws.write_string(0, c as u16, *h).unwrap();
-    }
-    for i in 0..40u32 {
-        let r = i + 1;
-        ws.write_string(r, 0, format!("D{i:03}")).unwrap();
-        if i >= eksik {
-            ws.write_number(r, 1, f64::from((i * 37) % 101) / 3.0)
-                .unwrap();
-        }
-    }
-    let b = wb.save_to_buffer().unwrap();
-    let mut c = senaryolar::yapilandirma(&b, "Sheet1", &[Id, Numeric], n_t, n_c, senaryolar::TOHUM);
-    c.missing = MissingMethod::ExcludeRows;
-    let mut a = Allocator::new(&b, c).unwrap();
-    assert!(a.step(u32::MAX).unwrap().accepted);
-    let atama = sonuc_yaz(&a.finish().unwrap()).unwrap();
-    let mut r = ChaCha20Rng::seed_from_u64(tohum);
-    sonuc_ekle(&atama, |_, g, _| {
-        let e = 50.0 + 2.0 * gurultu(&mut r);
-        (g != G::Atanmadi).then_some(e)
-    })
 }
 
 /// Atama sayfasının "Atanmama nedeni" sütunundaki (eksik bilgi, rastgele seçim) sayıları.

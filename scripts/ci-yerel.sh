@@ -33,6 +33,7 @@ elif [ "${EQUISET_YAVAS:-}" = "1" ]; then
   cargo test -p equiset-core --release --test analiz_her_zaman_uc --locked -- --ignored --nocapture
   cargo test -p equiset-core --release --test analiz_kapsama --locked -- --ignored --nocapture
   cargo test -p equiset-core --release --test analiz_akis --locked -- --ignored
+  cargo test -p equiset-core --release --test altin_analiz --locked -- --ignored
   cargo test -p equiset-testdata-gen --release --test iptal --locked -- --ignored
 else
   echo "Yavaş testler varsayılan olarak koşmaz; EQUISET_YAVAS=1 ile koşar. Bu adım atlandı."
@@ -42,7 +43,8 @@ adim 6/14 "yerel = wasm32 (wasmtime)"
 if command -v wasmtime >/dev/null 2>&1; then
   rustup target add wasm32-wasip1
   CARGO_TARGET_WASM32_WASIP1_RUNNER=wasmtime \
-    cargo test -p equiset-core --target wasm32-wasip1 --locked --test tekrar_uretim --test altin
+    cargo test -p equiset-core --target wasm32-wasip1 --locked --test tekrar_uretim --test altin \
+    --test altin_analiz
 else
   echo "wasmtime bulunamadı; wasm adımı atlandı (CI'da wasm-esitlik işi çalışır)."
 fi

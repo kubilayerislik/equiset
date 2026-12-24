@@ -1,0 +1,295 @@
+//! Analiz Excel'inin altın dosyaları (Görev 11; proje sahibi, 23 Aralık 2026, "Altın analiz
+//! dosyaları"). Sentetik veri; ürün akışı (ön çekim, 100 blok, `bitir`; B = 10 000) ve sabit çalışma
+//! ölçümleri.
+//!
+//! Her senaryo `testdata/altin-analiz/<ad>.json` ile karşılaştırılır:
+//! - **anlamsal:** `sonuc` (`AnalizSonucu`'nun JSON'u, tohum metin olarak) ve `sayfalar` (altı
+//!   sayfanın hücre dökümü, `tur:deger`; biçim `tests/altin.rs`'teki gibi);
+//! - **bayt düzeyi:** `girdi_sha256` (analiz edilen dosyanın baytları) ve `xlsx_sha256` (analiz
+//!   Excel'inin baytları).
+//!
+//! Girdi dosyaları testte rust_xlsxwriter ile kurulur; baytları bağımlılık yükseltmesinde değişebilir.
+//! Bu yüzden anlamsal dökümde girdinin SHA-256'sı (`dosya_sha256`; Parametreler'in `dosya_sha256`
+//! satırı ve analiz JSON'u) `<girdi_sha256>` ile değiştirilir; değerin kendisi bayt düzeyindedir.
+//! Analiz JSON'unun parçaları (`analiz_json_<i>`) sayfa dökümünde `<analiz_json>` olarak durur;
+//! birleşimleri `sonuc`'tadır.
+//!
+//! Yenileme kuralı `testdata/altin/README.md`'deki gibidir (bkz. `testdata/altin-analiz/README.md`).
+//! Yerelde `EQUISET_ALTIN_GUNCELLE=1` yazar; anlamsal döküm değişmişse ayrıca
+//! `EQUISET_ALTIN_ANLAMSAL=1` gerekir. Debug'da 10 saniyeyi aşan senaryolar `#[ignore]`'dur ve
+//! CI'ın istatistik işinde release'te koşar (proje sahibi, 23 Aralık 2026).
+
+mod analiz_senaryolar;
+
+use std::io::Cursor;
+
+use analiz_senaryolar::{
+    G, gurultu, istek, kitap_oku, kitap_yaz, ornek_kucuk, senaryolar, sonuc_ekle,
+};
+use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
+use equiset_core::analiz::{
+    Analiz, AnalizIstegi, BlokSonucu, CalismaOlcumleri, OnCekimOzeti, analiz_yaz,
+};
+use equiset_core::tohum::tohum_metni;
+use rand_chacha::ChaCha20Rng;
+use rand_chacha::rand_core::SeedableRng;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+/// Sabit çalışma ölçümleri (`analiz_yaz` testleriyle aynı): 2026-12-21 12:00:00 UTC.
+const OLCUM: CalismaOlcumleri = CalismaOlcumleri {
+    zaman_unix_ms: 1_797_854_400_000,
+    sure_sn: 1.5,
+    on_cekim: OnCekimOzeti {
+        deneme: 1_000,
+        kabul: 100,
+        kabul_orani: 0.1,
+        farkli_atama: 97,
+    },
+};
+
+const GIRDI: &str = "<girdi_sha256>";
+const PARCA: &str = "<analiz_json>";
+
+fn sha(b: &[u8]) -> String {
+    Sha256::digest(b)
+        .iter()
+        .map(|x| format!("{x:02x}"))
+        .collect()
+}
+
+fn hucre(d: &Data) -> String {
+    match d {
+        Data::Empty => "e:".into(),
+        Data::String(s) => format!("s:{s}"),
+        Data::Float(f) => format!("f:{f}"),
+        Data::Int(i) => format!("i:{i}"),
+        Data::Bool(b) => format!("b:{b}"),
+        Data::DateTime(t) => format!("d:{}", t.as_f64()),
+        Data::DateTimeIso(s) => format!("t:{s}"),
+        Data::DurationIso(s) => format!("u:{s}"),
+        Data::Error(e) => format!("x:{e:?}"),
+    }
+}
+
+/// Bütün sayfaların dökümü, sırasıyla. Parametreler'de `dosya_sha256` değeri ve JSON parçaları
+/// yer tutucuyla.
+fn sayfalar(xlsx: &[u8]) -> Value {
+    let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx.to_vec())).unwrap();
+    let mut out = serde_json::Map::new();
+    for ad in wb.sheet_names() {
+        let r = wb.worksheet_range(&ad).unwrap();
+        let satirlar: Vec<Vec<String>> = r
+            .rows()
+            .map(|s| {
+                let mut v: Vec<String> = s.iter().map(hucre).collect();
+                if ad == "Parametreler" && v.len() > 2 {
+                    if v[0] == "s:dosya_sha256" {
+                        v[2] = format!("s:{GIRDI}");
+                    } else if v[0].starts_with("s:analiz_json_") {
+                        v[2] = format!("s:{PARCA}");
+                    }
+                }
+                v
+            })
+            .collect();
+        out.insert(ad, json!(satirlar));
+    }
+    Value::Object(out)
+}
+
+/// Ürün akışıyla analiz; altın kaydı.
+fn uret(girdi: &[u8], ist: AnalizIstegi) -> Value {
+    let mut a = Analiz::kur(girdi, ist).unwrap_or_else(|e| panic!("{e}"));
+    while !a.on_cekim().step(1_000).bitti {}
+    let bloklar: Vec<BlokSonucu> = (0..100).map(|i| a.blok(i)).collect();
+    let s = a.bitir(bloklar).unwrap_or_else(|e| panic!("{e}"));
+    let xlsx = analiz_yaz(&s, &OLCUM).unwrap();
+    let mut sonuc = serde_json::to_value(&s).unwrap();
+    sonuc["analiz_tohumu"] = Value::String(tohum_metni(s.analiz_tohumu));
+    assert_eq!(sonuc["dosya_sha256"], Value::String(sha(girdi)));
+    sonuc["dosya_sha256"] = Value::String(GIRDI.into());
+    json!({
+        "girdi_sha256": sha(girdi),
+        "xlsx_sha256": sha(&xlsx),
+        "sonuc": sonuc,
+        "sayfalar": sayfalar(&xlsx),
+    })
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn yol(ad: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/altin-analiz")
+        .join(format!("{ad}.json"))
+}
+
+fn anlamsal(v: &Value) -> (Value, Value) {
+    (v["sonuc"].clone(), v["sayfalar"].clone())
+}
+
+fn dogrula(ad: &str, girdi: &[u8], ist: AnalizIstegi, gomulu: &str) {
+    let yeni = uret(girdi, ist);
+    #[cfg(not(target_family = "wasm"))]
+    if std::env::var("EQUISET_ALTIN_GUNCELLE").as_deref() == Ok("1") {
+        let eski: Value = std::fs::read_to_string(yol(ad))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or(Value::Null);
+        if eski.get("sayfalar").is_some()
+            && anlamsal(&eski) != anlamsal(&yeni)
+            && std::env::var("EQUISET_ALTIN_ANLAMSAL").as_deref() != Ok("1")
+        {
+            panic!(
+                "{ad}: anlamsal altın değişti; güncelleme reddedildi. Bilinçli değişiklikse \
+                 EQUISET_ALTIN_ANLAMSAL=1 de verin (testdata/altin-analiz/README.md)."
+            );
+        }
+        let mut t = serde_json::to_string_pretty(&yeni).unwrap();
+        t.push('\n');
+        std::fs::write(yol(ad), t).unwrap();
+        return;
+    }
+    let beklenen: Value = serde_json::from_str(gomulu).unwrap_or(Value::Null);
+    assert!(
+        beklenen.get("sayfalar").is_some(),
+        "{ad}: altın dosya boş; EQUISET_ALTIN_GUNCELLE=1 ile üretin"
+    );
+    assert_eq!(
+        beklenen["sonuc"], yeni["sonuc"],
+        "{ad}: analiz sonucu altından farklı"
+    );
+    let (b, y) = (&beklenen["sayfalar"], &yeni["sayfalar"]);
+    assert_eq!(
+        b.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()),
+        y.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()),
+        "{ad}: sayfa adları ya da sırası altından farklı"
+    );
+    for (sayfa, bs) in b.as_object().unwrap() {
+        assert_eq!(bs, &y[sayfa], "{ad}: '{sayfa}' sayfası altından farklı");
+    }
+    assert_eq!(
+        beklenen["girdi_sha256"], yeni["girdi_sha256"],
+        "{ad}: girdi baytları değişti (anlamsal altın aynı). Yalnızca rust_xlsxwriter/zip gibi bir \
+         bağımlılık yükseltmesinde bilinçli olarak yenilenir (testdata/altin/README.md)"
+    );
+    assert_eq!(
+        beklenen["xlsx_sha256"], yeni["xlsx_sha256"],
+        "{ad}: analiz xlsx baytları değişti (anlamsal altın aynı). Yalnızca rust_xlsxwriter/zip \
+         gibi bir bağımlılık yükseltmesinde bilinçli olarak yenilenir (testdata/altin/README.md)"
+    );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Senaryolar.
+
+/// v030_ornek_kucuk ve v020_ornek_kucuk: ornek-kucuk sonuç dosyasına (25 satır; 10/10, 5 atanmadı)
+/// sabit sonuç sütunu; dosya sırasıyla 50 + 2·gürültü + 1,5·W. Atanmayan ilk iki satırın da değeri
+/// var (`ATANMAYAN_…`; altın analiz dosyaları kararı, madde 1).
+fn ornek_kucuk_sonuclu(atama: &[u8]) -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(9_301);
+    let mut atanmayan = 0u32;
+    sonuc_ekle(atama, |_, g, _| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        match g {
+            G::Deney => Some(e + 1.5),
+            G::Kontrol => Some(e),
+            G::Atanmadi => {
+                atanmayan += 1;
+                (atanmayan <= 2).then_some(e)
+            }
+        }
+    })
+}
+
+fn v030() -> Vec<u8> {
+    ornek_kucuk_sonuclu(&ornek_kucuk())
+}
+
+fn tumu_senaryo(ad: &str) -> (Vec<u8>, AnalizIstegi) {
+    let s = analiz_senaryolar::tumu()
+        .into_iter()
+        .find(|s| s.ad == ad)
+        .unwrap_or_else(|| panic!("{ad} yok"));
+    (s.xlsx, s.istek)
+}
+
+/// `altin!(ad, (girdi, istek))`: `testdata/altin-analiz/<ad>.json` ile karşılaştıran test.
+macro_rules! altin {
+    ($(#[$m:meta])* $ad:ident, $girdi_istek:expr) => {
+        #[test]
+        $(#[$m])*
+        fn $ad() {
+            let (girdi, ist): (Vec<u8>, AnalizIstegi) = $girdi_istek;
+            dogrula(
+                stringify!($ad),
+                &girdi,
+                ist,
+                include_str!(concat!("../../../testdata/altin-analiz/", stringify!($ad), ".json")),
+            );
+        }
+    };
+}
+
+altin!(v030_ornek_kucuk, (v030(), istek()));
+altin!(
+    v020_ornek_kucuk,
+    (
+        ornek_kucuk_sonuclu(&senaryolar::testdata(
+            "surumler/v0.2.0-ornek-kucuk-sonuc.xlsx"
+        )),
+        istek()
+    )
+);
+// Kurucular ortak senaryo modülündedir; `analiz_yaz.rs` aynılarını kullanır (proje sahibi, 24 Aralık
+// 2026).
+altin!(tau_tanimsiz, (analiz_senaryolar::tau_tanimsiz(), istek()));
+altin!(sdp_sifir, (analiz_senaryolar::sdp_sifir(), istek()));
+altin!(
+    tasarim_eksik_rastgele,
+    (
+        analiz_senaryolar::tasarim_dosyasi(4, 15, 15, 9_123),
+        istek()
+    )
+);
+altin!(kucuk, tumu_senaryo("kucuk"));
+altin!(tabakali, tumu_senaryo("tabakali"));
+altin!(
+    #[ignore = "yavaş (debug'da 10 saniyeden uzun): CI istatistik işinde --ignored ile koşar"]
+    bos_tabaka,
+    tumu_senaryo("bos_tabaka")
+);
+altin!(evet_hayir, tumu_senaryo("evet_hayir"));
+altin!(grup_adli, (analiz_senaryolar::grup_adli(), istek()));
+altin!(
+    #[ignore = "yavaş (debug'da 10 saniyeden uzun): CI istatistik işinde --ignored ile koşar"]
+    cokmus_tabakali,
+    (analiz_senaryolar::cokmus_tabakali(), istek())
+);
+
+/// Review Focus 2: Atama sayfası başka bir sütuna göre (Kimlik, azalan) sıralanmış kopya,
+/// v030_ornek_kucuk'un anlamsal altın değerlerini verir (ayrı dosya yok).
+#[test]
+fn siralanmis_atama() {
+    // Yenilemede v030_ornek_kucuk'un gömülü altını eski olabilir; karşılaştırma denetim koşusundadır.
+    #[cfg(not(target_family = "wasm"))]
+    if std::env::var("EQUISET_ALTIN_GUNCELLE").as_deref() == Ok("1") {
+        return;
+    }
+    let mut kitap = kitap_oku(&v030());
+    let izgara = &mut kitap.iter_mut().find(|(a, _)| a == "Atama").unwrap().1;
+    let baslik = izgara.remove(0);
+    izgara.sort_by(|a, b| hucre(&b[0]).cmp(&hucre(&a[0])));
+    izgara.insert(0, baslik);
+    let siralanmis = kitap_yaz(&kitap);
+    let yeni = uret(&siralanmis, istek());
+    let beklenen: Value = serde_json::from_str(include_str!(
+        "../../../testdata/altin-analiz/v030_ornek_kucuk.json"
+    ))
+    .unwrap_or(Value::Null);
+    assert!(
+        beklenen.get("sayfalar").is_some(),
+        "v030_ornek_kucuk altın dosyası boş"
+    );
+    assert_eq!(anlamsal(&beklenen), anlamsal(&yeni));
+}

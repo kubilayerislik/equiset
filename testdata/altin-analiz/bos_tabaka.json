@@ -1,0 +1,1045 @@
+{
+  "girdi_sha256": "5191c8047cd20a66a5812c0d42c3c26fa8ec95008f9b2d640b01430865df47ad",
+  "sayfalar": {
+    "Analiz örneğinde denge": [
+      [
+        "s:Tabakalamada kullanılan bilgiler (İl) bu sayfada yok: analiz her tabakayı kendi içinde karşılaştırıp tabakaları atamadaki paylarıyla ağırlıklandırdığı için bu bilgiler tahminde zaten dengelidir.",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Bilgi",
+        "s:Seçenek",
+        "s:SMD (atamada)",
+        "s:SMD (analiz örneğinde)"
+      ],
+      [
+        "s:Yaş",
+        "e:",
+        "f:0.07",
+        "f:-0.44"
+      ],
+      [
+        "s:Puan",
+        "e:",
+        "f:0.14",
+        "f:0.25"
+      ],
+      [
+        "s:Gelir",
+        "e:",
+        "f:0.04",
+        "f:0.25"
+      ],
+      [
+        "s:Cinsiyet",
+        "s:Kadın",
+        "f:0.13",
+        "f:-0.01"
+      ],
+      [
+        "s:Cinsiyet",
+        "s:Erkek",
+        "f:-0.13",
+        "f:0.01"
+      ],
+      [
+        "s:Az kişili seçenekleri korumak için 4 satır gösterilmiyor.",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Deney",
+        "s:Kontrol",
+        "e:"
+      ],
+      [
+        "s:Analize giren",
+        "f:15",
+        "f:17",
+        "e:"
+      ]
+    ],
+    "Ayrılma": [
+      [
+        "s:Genel ayrılma",
+        "f:0.43333333333333335",
+        "e:"
+      ],
+      [
+        "s:Ayrılma farkı (Deney − Kontrol)",
+        "f:0",
+        "e:"
+      ],
+      [
+        "s:Ayrılma farkının p'si (iki yönlü)",
+        "f:1",
+        "e:"
+      ],
+      [
+        "s:WWC sınıflandırması, temkinli sınır",
+        "s:Düşük ayrılma",
+        "e:"
+      ],
+      [
+        "s:WWC sınıflandırması, iyimser sınır",
+        "s:Düşük ayrılma",
+        "e:"
+      ],
+      [
+        "s:Kaynak",
+        "s:What Works Clearinghouse, Procedures and Standards Handbook, sürüm 5.0 (Aralık 2022 gözden geçirmesi), Tablo C.1, s. 150–151; PDF SHA-256 e603da1684993273e8cc3a4f7ebd76060261ef61107b8db9776c99efcfaf07ea",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Deney",
+        "s:Kontrol"
+      ],
+      [
+        "s:Atanan",
+        "f:30",
+        "f:30"
+      ],
+      [
+        "s:Sonucu olan",
+        "f:17",
+        "f:17"
+      ]
+    ],
+    "Parametreler": [
+      [
+        "s:Anahtar",
+        "s:Açıklama",
+        "s:Değer"
+      ],
+      [
+        "s:arac_surumu",
+        "s:Araç sürümü",
+        "s:0.3.1-dev"
+      ],
+      [
+        "s:atama_zamani",
+        "s:Atama zamanı (atama dosyasından)",
+        "s:1970-01-01T00:00:00Z"
+      ],
+      [
+        "s:analiz_zamani",
+        "s:Analiz zamanı (UTC; her çalıştırmada değişir)",
+        "s:2026-12-21T12:00:00Z"
+      ],
+      [
+        "s:dosya_sha256",
+        "s:Analiz edilen dosyanın SHA-256'sı",
+        "s:<girdi_sha256>"
+      ],
+      [
+        "s:parmak_izi",
+        "s:Atamanın parmak izi (dosya içeriğinden hesaplanır)",
+        "s:0de6161586383e40f70a474833f911f5b5bb28bec2ff6c8d3ee082cf35adf097"
+      ],
+      [
+        "s:analiz_tohumu",
+        "s:Analiz tohumu (atamanın tohumundan türetilir)",
+        "s:8670791751666311940"
+      ],
+      [
+        "s:b",
+        "s:Referans atama sayısı (B)",
+        "s:10000"
+      ],
+      [
+        "s:alfa",
+        "s:Analiz α'sı",
+        "s:0.05"
+      ],
+      [
+        "s:sonuc_sutunu",
+        "s:Sonuç sütunu",
+        "s:Son test"
+      ],
+      [
+        "s:sonuc_turu",
+        "s:Sonuç türü",
+        "s:Sayi"
+      ],
+      [
+        "s:on_cekim_deneme",
+        "s:Ön çekim (süre tahmini için): deneme sayısı (her çalıştırmada değişebilir)",
+        "s:1000"
+      ],
+      [
+        "s:on_cekim_kabul",
+        "s:Ön çekim: kabul edilen atama sayısı (her çalıştırmada değişebilir)",
+        "s:100"
+      ],
+      [
+        "s:on_cekim_kabul_orani",
+        "s:Ön çekim: kabul oranı (her çalıştırmada değişebilir)",
+        "s:0.1"
+      ],
+      [
+        "s:on_cekim_farkli_atama",
+        "s:Ön çekim: birbirinden farklı atama sayısı (her çalıştırmada değişebilir)",
+        "s:97"
+      ],
+      [
+        "s:farkli_atama",
+        "s:B referans ataması içinde birbirinden farklı olanların sayısı",
+        "s:10000"
+      ],
+      [
+        "s:en_kucuk_p",
+        "s:Ulaşılabilir en küçük p",
+        "s:0.00019998000199980003"
+      ],
+      [
+        "s:tanimsiz_atama",
+        "s:İstatistiği hesaplanamayan referans ataması sayısı",
+        "s:0"
+      ],
+      [
+        "s:ayni_bolunme",
+        "s:Gözlenen atamayla aynı bölünmeyi veren referans ataması sayısı",
+        "s:0"
+      ],
+      [
+        "s:dusen_cekilis",
+        "s:En az bir tabakası düşen referans ataması sayısı",
+        "s:4712"
+      ],
+      [
+        "s:sure_sn",
+        "s:Analiz süresi (saniye; her çalıştırmada değişir)",
+        "s:1.5"
+      ],
+      [
+        "s:denetim_kapsami",
+        "s:Denetim kapsamı",
+        "s:Denetlenenler: sütunların sırası ve başlıkları, grup sütunu (satır satır, atama yeniden üretilerek), M değeri (bit düzeyinde) ve kimlik sütunu, dengelenen bilgiler ile APA tablosunda gösterilen bilgilerin veri özetleri (Parametreler'deki kayıtla). Öteki sütunların değerleri denetlenmez; bu değerler analizi etkilemez."
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:analiz_json_1",
+        "s:Analiz JSON'u, parça 1/1 — parçalar sırayla art arda birleştirilir",
+        "s:<analiz_json>"
+      ]
+    ],
+    "Randomizasyon dağılımı": [
+      [
+        "s:Etki yokken (τ₀ = 0) referans atamalarında istatistiğin dağılımı; 40 eşit genişlikte sınıf. p, gözlenen τ̂'nın bu dağılımın neresine düştüğüne bakar.",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Sınıfın alt sınırı",
+        "s:Sınıfın üst sınırı",
+        "s:Sıklık",
+        "e:"
+      ],
+      [
+        "f:-2.0681967443308573",
+        "f:-1.96227793998864",
+        "f:3",
+        "e:"
+      ],
+      [
+        "f:-1.96227793998864",
+        "f:-1.8563591356464229",
+        "f:2",
+        "e:"
+      ],
+      [
+        "f:-1.8563591356464229",
+        "f:-1.7504403313042056",
+        "f:11",
+        "e:"
+      ],
+      [
+        "f:-1.7504403313042056",
+        "f:-1.6445215269619884",
+        "f:15",
+        "e:"
+      ],
+      [
+        "f:-1.6445215269619884",
+        "f:-1.5386027226197712",
+        "f:15",
+        "e:"
+      ],
+      [
+        "f:-1.5386027226197712",
+        "f:-1.432683918277554",
+        "f:25",
+        "e:"
+      ],
+      [
+        "f:-1.432683918277554",
+        "f:-1.3267651139353367",
+        "f:50",
+        "e:"
+      ],
+      [
+        "f:-1.3267651139353367",
+        "f:-1.2208463095931195",
+        "f:83",
+        "e:"
+      ],
+      [
+        "f:-1.2208463095931195",
+        "f:-1.1149275052509022",
+        "f:111",
+        "e:"
+      ],
+      [
+        "f:-1.1149275052509022",
+        "f:-1.009008700908685",
+        "f:146",
+        "e:"
+      ],
+      [
+        "f:-1.009008700908685",
+        "f:-0.9030898965664678",
+        "f:177",
+        "e:"
+      ],
+      [
+        "f:-0.9030898965664678",
+        "f:-0.7971710922242505",
+        "f:252",
+        "e:"
+      ],
+      [
+        "f:-0.7971710922242505",
+        "f:-0.6912522878820333",
+        "f:317",
+        "e:"
+      ],
+      [
+        "f:-0.6912522878820333",
+        "f:-0.5853334835398161",
+        "f:433",
+        "e:"
+      ],
+      [
+        "f:-0.5853334835398161",
+        "f:-0.47941467919759884",
+        "f:459",
+        "e:"
+      ],
+      [
+        "f:-0.47941467919759884",
+        "f:-0.3734958748553816",
+        "f:564",
+        "e:"
+      ],
+      [
+        "f:-0.3734958748553816",
+        "f:-0.2675770705131644",
+        "f:601",
+        "e:"
+      ],
+      [
+        "f:-0.2675770705131644",
+        "f:-0.16165826617094714",
+        "f:677",
+        "e:"
+      ],
+      [
+        "f:-0.16165826617094714",
+        "f:-0.05573946182872991",
+        "f:662",
+        "e:"
+      ],
+      [
+        "f:-0.05573946182872991",
+        "f:0.050179342513487324",
+        "f:696",
+        "e:"
+      ],
+      [
+        "f:0.050179342513487324",
+        "f:0.15609814685570456",
+        "f:694",
+        "e:"
+      ],
+      [
+        "f:0.15609814685570456",
+        "f:0.2620169511979218",
+        "f:611",
+        "e:"
+      ],
+      [
+        "f:0.2620169511979218",
+        "f:0.367935755540139",
+        "f:661",
+        "e:"
+      ],
+      [
+        "f:0.367935755540139",
+        "f:0.47385455988235625",
+        "f:564",
+        "e:"
+      ],
+      [
+        "f:0.47385455988235625",
+        "f:0.5797733642245735",
+        "f:474",
+        "e:"
+      ],
+      [
+        "f:0.5797733642245735",
+        "f:0.6856921685667907",
+        "f:415",
+        "s:◀ gözlenen τ̂"
+      ],
+      [
+        "f:0.6856921685667907",
+        "f:0.791610972909008",
+        "f:350",
+        "e:"
+      ],
+      [
+        "f:0.791610972909008",
+        "f:0.8975297772512252",
+        "f:269",
+        "e:"
+      ],
+      [
+        "f:0.8975297772512252",
+        "f:1.0034485815934424",
+        "f:209",
+        "e:"
+      ],
+      [
+        "f:1.0034485815934424",
+        "f:1.1093673859356596",
+        "f:151",
+        "e:"
+      ],
+      [
+        "f:1.1093673859356596",
+        "f:1.2152861902778769",
+        "f:116",
+        "e:"
+      ],
+      [
+        "f:1.2152861902778769",
+        "f:1.321204994620094",
+        "f:73",
+        "e:"
+      ],
+      [
+        "f:1.321204994620094",
+        "f:1.4271237989623113",
+        "f:45",
+        "e:"
+      ],
+      [
+        "f:1.4271237989623113",
+        "f:1.5330426033045286",
+        "f:36",
+        "e:"
+      ],
+      [
+        "f:1.5330426033045286",
+        "f:1.6389614076467458",
+        "f:11",
+        "e:"
+      ],
+      [
+        "f:1.6389614076467458",
+        "f:1.744880211988963",
+        "f:16",
+        "e:"
+      ],
+      [
+        "f:1.744880211988963",
+        "f:1.8507990163311803",
+        "f:3",
+        "e:"
+      ],
+      [
+        "f:1.8507990163311803",
+        "f:1.9567178206733975",
+        "f:2",
+        "e:"
+      ],
+      [
+        "f:1.9567178206733975",
+        "f:2.062636625015615",
+        "f:0",
+        "e:"
+      ],
+      [
+        "f:2.062636625015615",
+        "f:2.168555429357832",
+        "f:1",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Gözlenen τ̂",
+        "f:0.6412154275687918",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:İstatistiği hesaplanamayan referans ataması (histogramda yok)",
+        "f:0",
+        "e:",
+        "e:"
+      ]
+    ],
+    "Tabakalar": [
+      [
+        "s:Tabaka",
+        "s:Atanan kişi, toplam (m_s)",
+        "s:Tasarım ağırlığı",
+        "s:Analizde kullanılan ağırlık",
+        "s:Atanan (Deney)",
+        "s:Atanan (Kontrol)",
+        "s:Sonucu olan (Deney)",
+        "s:Sonucu olan (Kontrol)",
+        "s:Durum"
+      ],
+      [
+        "s:Ankara",
+        "f:24",
+        "f:0.4",
+        "s:—",
+        "f:12",
+        "f:12",
+        "f:2",
+        "f:0",
+        "s:düştü"
+      ],
+      [
+        "s:İstanbul",
+        "f:21",
+        "f:0.35",
+        "f:0.5833333333333334",
+        "f:10",
+        "f:11",
+        "f:7",
+        "f:10",
+        "e:"
+      ],
+      [
+        "s:İzmir",
+        "f:12",
+        "f:0.2",
+        "f:0.3333333333333333",
+        "f:6",
+        "f:6",
+        "s:gizli",
+        "s:gizli",
+        "e:"
+      ],
+      [
+        "s:Az kişili seçenekler + Bursa",
+        "f:3",
+        "f:0.05",
+        "f:0.08333333333333333",
+        "f:2",
+        "f:1",
+        "s:gizli",
+        "s:gizli",
+        "e:"
+      ],
+      [
+        "s:Az kişili tabakaları korumak için 2 tabakada sonucu olan kişi sayıları gösterilmiyor.",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:“düştü” işaretli tabakalarda gruplardan birinde sonucu olan kimse kalmadığı için bu tabakalar analize girmedi. Kalan tabakaların ağırlıkları, toplamları 1 olacak biçimde yeniden ölçeklendi; bu yüzden tahmin düşen tabakaları temsil etmez.",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Düşen tabakalardaki atanan kişilerin payı",
+        "f:0.4",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ]
+    ],
+    "Özet": [
+      [
+        "s:Bazı tabakalar küçük olduğu için bu dosyadan kimin sonucunun eksik olduğu çıkarılabilir. Bu dosyayı kişisel veri içeren bir dosya gibi saklayın ve paylaşın.",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Sonuç sütunu",
+        "s:Son test",
+        "e:"
+      ],
+      [
+        "s:Sonuç türü",
+        "s:Sayı",
+        "e:"
+      ],
+      [
+        "s:Analiz α'sı",
+        "f:0.05",
+        "e:"
+      ],
+      [
+        "s:Listedeki kişi",
+        "f:600",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Deney",
+        "s:Kontrol"
+      ],
+      [
+        "s:Atanan",
+        "f:30",
+        "f:30"
+      ],
+      [
+        "s:Sonucu olan",
+        "f:17",
+        "f:17"
+      ],
+      [
+        "s:Analize giren",
+        "f:15",
+        "f:17"
+      ],
+      [
+        "s:Tabaka ağırlıklı ortalama",
+        "f:51.11770813622711",
+        "f:50.47649270865831"
+      ],
+      [
+        "s:Standart sapma (ağırlıksız)",
+        "f:1.27370374617733",
+        "f:2.452959933462177"
+      ],
+      [
+        "s:Hedges' g",
+        "f:0.3138557322481948",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Tahmin edilen etki, τ̂ (Deney − Kontrol)",
+        "f:0.6412154275687918",
+        "e:"
+      ],
+      [
+        "s:p (iki yönlü)",
+        "f:0.28817118288171184",
+        "e:"
+      ],
+      [
+        "s:Karar",
+        "s:Anlamlı değil (p > α)",
+        "e:"
+      ],
+      [
+        "s:p'nin Monte Carlo standart hatası",
+        "f:0.007023529989399766",
+        "e:"
+      ],
+      [
+        "s:%95 güven aralığı (alt, üst)",
+        "f:-0.5514332476711826",
+        "f:1.8710664513849888"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Listedeki 600 kişiden 60 kişi atandı (540 kişi rastgele seçimle dışarıda kaldı). Etki tahmini listenin tamamı için değil, atananlar içindir.",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Bu tahmin sonucu olan kişileri karşılaştırır; tabakalar atamadaki paylarıyla ağırlıklandırılmıştır.",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Sonucu eksik kişiler kendi tabakasında ve grubunda sonucu olanlara benziyorsa, tahmin düşmeyen tabakalardaki bütün atananlar için de geçerlidir.",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:p değeri, “müdahale ne sonucu ne de ayrılmayı etkiledi” birleşik sıfır hipotezini sınar.",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Güven aralığı iki varsayıma dayanır: etki herkeste aynıdır ve müdahale kimin ayrıldığını etkilemez.",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Aynı dosyadaki birden fazla sonuç sütunu analiz edilirse her biri ayrı bir testtir; bazıları yalnızca şans eseri anlamlı çıkabilir. Analiz edeceğiniz sonuçları önceden belirleyin.",
+        "e:",
+        "e:"
+      ]
+    ]
+  },
+  "sonuc": {
+    "alfa": 0.05,
+    "analiz_ornegi_dengesi": {
+      "az_kisili_secenek": 4,
+      "n_deney": 15,
+      "n_kontrol": 17,
+      "satirlar": [
+        {
+          "degisken": "Yaş",
+          "duzey": null,
+          "smd": -0.44,
+          "smd_atama": 0.07,
+          "tur": "Sayisal"
+        },
+        {
+          "degisken": "Puan",
+          "duzey": null,
+          "smd": 0.25,
+          "smd_atama": 0.14,
+          "tur": "Sayisal"
+        },
+        {
+          "degisken": "Gelir",
+          "duzey": null,
+          "smd": 0.25,
+          "smd_atama": 0.04,
+          "tur": "Sayisal"
+        },
+        {
+          "degisken": "Cinsiyet",
+          "duzey": "Kadın",
+          "smd": -0.01,
+          "smd_atama": 0.13,
+          "tur": "Duzey"
+        },
+        {
+          "degisken": "Cinsiyet",
+          "duzey": "Erkek",
+          "smd": 0.01,
+          "smd_atama": -0.13,
+          "tur": "Duzey"
+        }
+      ],
+      "tabakalama_sutunlari": [
+        "İl"
+      ]
+    },
+    "analiz_ornegi_dengesi_yok": null,
+    "analiz_tohumu": "8670791751666311940",
+    "atama_zamani": "1970-01-01T00:00:00Z",
+    "atanmayan_degerli": 0,
+    "ayrilma": {
+      "fark": 0.0,
+      "genel": 0.43333333333333335,
+      "p": {
+        "arti": 0.632936706329367,
+        "eksi": 0.704929507049295,
+        "p": 1.0
+      },
+      "wwc_iyimser": "Dusuk",
+      "wwc_temkinli": "Dusuk"
+    },
+    "b": 10000,
+    "dosya_sha256": "<girdi_sha256>",
+    "dusen_cekilis": 4712,
+    "en_kucuk_p": 0.00019998000199980003,
+    "etki": {
+      "anlamli": false,
+      "aralik": {
+        "Sinirli": {
+          "alt": -0.5514332476711826,
+          "ust": 1.8710664513849888
+        }
+      },
+      "duyarli": false,
+      "gruplar": {
+        "deney": {
+          "n": 15,
+          "ortalama": 51.11770813622711,
+          "ss": 1.27370374617733
+        },
+        "g": 0.3138557322481948,
+        "kontrol": {
+          "n": 17,
+          "ortalama": 50.47649270865831,
+          "ss": 2.452959933462177
+        }
+      },
+      "histogram": {
+        "gozlenen": 0.6412154275687918,
+        "sikliklar": [
+          3,
+          2,
+          11,
+          15,
+          15,
+          25,
+          50,
+          83,
+          111,
+          146,
+          177,
+          252,
+          317,
+          433,
+          459,
+          564,
+          601,
+          677,
+          662,
+          696,
+          694,
+          611,
+          661,
+          564,
+          474,
+          415,
+          350,
+          269,
+          209,
+          151,
+          116,
+          73,
+          45,
+          36,
+          11,
+          16,
+          3,
+          2,
+          0,
+          1
+        ],
+        "sinirlar": [
+          -2.0681967443308573,
+          -1.96227793998864,
+          -1.8563591356464229,
+          -1.7504403313042056,
+          -1.6445215269619884,
+          -1.5386027226197712,
+          -1.432683918277554,
+          -1.3267651139353367,
+          -1.2208463095931195,
+          -1.1149275052509022,
+          -1.009008700908685,
+          -0.9030898965664678,
+          -0.7971710922242505,
+          -0.6912522878820333,
+          -0.5853334835398161,
+          -0.47941467919759884,
+          -0.3734958748553816,
+          -0.2675770705131644,
+          -0.16165826617094714,
+          -0.05573946182872991,
+          0.050179342513487324,
+          0.15609814685570456,
+          0.2620169511979218,
+          0.367935755540139,
+          0.47385455988235625,
+          0.5797733642245735,
+          0.6856921685667907,
+          0.791610972909008,
+          0.8975297772512252,
+          1.0034485815934424,
+          1.1093673859356596,
+          1.2152861902778769,
+          1.321204994620094,
+          1.4271237989623113,
+          1.5330426033045286,
+          1.6389614076467458,
+          1.744880211988963,
+          1.8507990163311803,
+          1.9567178206733975,
+          2.062636625015615,
+          2.168555429357832
+        ],
+        "tanimsiz": 0
+      },
+      "mc_se": 0.007023529989399766,
+      "p": {
+        "arti": 0.14408559144085592,
+        "eksi": 0.8560143985601439,
+        "p": 0.28817118288171184
+      },
+      "tau": 0.6412154275687918
+    },
+    "fark_turu": "OrtalamaFarki",
+    "farkli_atama": 10000,
+    "grup_adlari": {
+      "deney": "Deney",
+      "kontrol": "Kontrol"
+    },
+    "her_zaman_uc": {
+      "ayni_bolunme": 0,
+      "tanimsiz": 0
+    },
+    "istek": {
+      "alfa": "0.05",
+      "sutun": "Son test",
+      "tur": "Sayi"
+    },
+    "kucuk_ornek_uyarisi": false,
+    "kucuk_tabaka_uyarisi": true,
+    "parmak_izi": "0de6161586383e40f70a474833f911f5b5bb28bec2ff6c8d3ee082cf35adf097",
+    "sayimlar": {
+      "analize_giren": {
+        "deney": 15,
+        "kontrol": 17
+      },
+      "atanan": {
+        "deney": 30,
+        "kontrol": 30
+      },
+      "eksik_bilgi": 0,
+      "listede": 600,
+      "rastgele_secilmedi": 540,
+      "sonuclu": {
+        "deney": 17,
+        "kontrol": 17
+      }
+    },
+    "surum": "0.3.1-dev",
+    "tabakalar": [
+      {
+        "atanan": {
+          "deney": 12,
+          "kontrol": 12
+        },
+        "dustu": true,
+        "etiket": "Ankara",
+        "m_s": 24,
+        "sonuclu": {
+          "deney": 2,
+          "kontrol": 0
+        },
+        "w_s": 0.4
+      },
+      {
+        "atanan": {
+          "deney": 10,
+          "kontrol": 11
+        },
+        "dustu": false,
+        "etiket": "İstanbul",
+        "m_s": 21,
+        "sonuclu": {
+          "deney": 7,
+          "kontrol": 10
+        },
+        "w_s": 0.35
+      },
+      {
+        "atanan": {
+          "deney": 6,
+          "kontrol": 6
+        },
+        "dustu": false,
+        "etiket": "İzmir",
+        "m_s": 12,
+        "sonuclu": null,
+        "w_s": 0.2
+      },
+      {
+        "atanan": {
+          "deney": 2,
+          "kontrol": 1
+        },
+        "dustu": false,
+        "etiket": "Az kişili seçenekler + Bursa",
+        "m_s": 3,
+        "sonuclu": null,
+        "w_s": 0.05
+      }
+    ],
+    "tau_yok": null
+  },
+  "xlsx_sha256": "84497addbba5847ee3e675ee3ab06b9a3a5c2b53002a60d6f3fd4cdfa517fbd5"
+}

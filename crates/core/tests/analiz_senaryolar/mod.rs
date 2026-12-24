@@ -32,7 +32,7 @@ use equiset_core::analiz::{
 use equiset_core::{Allocator, sonuc_yaz};
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::SeedableRng;
-use rust_xlsxwriter::{Format, Formula, Workbook};
+use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Formula, Workbook};
 
 /// Sonuç sütununun başlığı.
 pub const SUTUN: &str = "Son test";
@@ -108,9 +108,20 @@ pub fn kitap_oku(xlsx: &[u8]) -> Vec<(String, Vec<Vec<Data>>)> {
     sayfalar
 }
 
+/// Test girdilerinin sabit oluşturma zamanı (`tests/altin.rs`'teki `cokme-girdi.xlsx` ile aynı).
+pub fn sabit_zaman() -> ExcelDateTime {
+    ExcelDateTime::from_ymd(2023, 11, 14)
+        .unwrap()
+        .and_hms(22, 13, 20)
+        .unwrap()
+}
+
 /// Sayfaları değerleriyle yazar (biçimler kopyalanmaz; tarih hücresi tarih biçimli sayıdır).
+/// Oluşturma zamanı sabittir (2023-11-14 22:13:20); böylece aynı sayfalar aynı baytları verir
+/// (altın analiz dosyalarının `girdi_sha256`'sı).
 pub fn kitap_yaz(sayfalar: &[(String, Vec<Vec<Data>>)]) -> Vec<u8> {
     let mut wb = Workbook::new();
+    wb.set_properties(&DocProperties::new().set_creation_datetime(&sabit_zaman()));
     let tarih = Format::new().set_num_format("yyyy-mm-dd");
     for (ad, izgara) in sayfalar {
         let ws = wb.add_worksheet();
@@ -389,6 +400,142 @@ pub fn tumu() -> Vec<AnalizSen> {
             istek: evet_hayir_istegi,
         },
     ]
+}
+
+// ---------------------------------------------------------------------------------------------
+// Analiz Excel'i testlerinin ve altın analiz dosyalarının ortak kurucuları (`analiz_yaz.rs`,
+// `altin_analiz.rs`; proje sahibi, 24 Aralık 2026). Kendi çalışma kitabını kuranların oluşturma
+// zamanı sabittir; böylece girdi baytları her koşuda aynıdır.
+
+/// Çalışma kitabının oluşturma zamanını [`sabit_zaman`] yapar.
+pub fn sabit_zamanli(wb: &mut Workbook) {
+    wb.set_properties(&DocProperties::new().set_creation_datetime(&sabit_zaman()));
+}
+
+/// ornek-kucuk; Kontrol'ün bütün sonuçları boş: gözlenen atamada τ̂ tanımsız (bütün tabakalar
+/// düştü).
+pub fn tau_tanimsiz() -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(9_101);
+    sonuc_ekle(&ornek_kucuk(), |_, g, _| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        (g == G::Deney).then_some(e)
+    })
+}
+
+/// `grup_adli` senaryosunun grup adları (beş noktadaki kararlar 1).
+pub const GRUP_ADLARI: (&str, &str) = ("Müdahale", "Karşılaştırma");
+
+/// Kullanıcının grup adları: tabakali-600, 30/30, grup adları [`GRUP_ADLARI`]; %10 ayrılma.
+pub fn grup_adli() -> Vec<u8> {
+    let b = senaryolar::testdata("tabakali-600.xlsx");
+    let roller = [
+        Id,
+        Numeric,
+        Numeric,
+        Numeric,
+        Categorical,
+        Categorical,
+        Stratum,
+        Unused,
+    ];
+    let mut c = senaryolar::yapilandirma(&b, "Sheet1", &roller, 30, 30, senaryolar::TOHUM);
+    c.group_labels = (GRUP_ADLARI.0.into(), GRUP_ADLARI.1.into());
+    let mut a = Allocator::new(&b, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    let atama = sonuc_yaz(&a.finish().unwrap()).unwrap();
+    let mut r = ChaCha20Rng::seed_from_u64(9_102);
+    sonuc_ekle(&atama, |_, g, _| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        let u = senaryolar::tekduze(&mut r);
+        (g != G::Atanmadi && u >= 0.1).then_some(e)
+    })
+}
+
+/// Atama dosyasına sonuç sütunu: her grubun dosya sırasıyla ilk üç kişisinin sonucu yok (6 kişi
+/// ayrılır).
+pub fn ilk_uc_ayrilir(atama: &[u8], tohum: u64) -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(tohum);
+    let mut sayac: std::collections::BTreeMap<bool, u32> = std::collections::BTreeMap::new();
+    sonuc_ekle(atama, |_, g, _| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        if g == G::Atanmadi {
+            return None;
+        }
+        let i = sayac.entry(g == G::Deney).or_insert(0);
+        *i += 1;
+        (*i > 3).then_some(e + if g == G::Deney { 1.0 } else { 0.0 })
+    })
+}
+
+/// B3 ve K3e'nin çökmüş tasarımı (proje sahibi, 23 Aralık 2026): tabakalama istenmiş ama tek
+/// tabakaya çökmüştür (`StrataPlan::etkin == false`). 120 kişi, 30/30; iki tabakalama sütunu:
+/// "Cinsiyet" iki seçenekli (60/60) ve "Okul" 20 seçenekli (her biri 6 kişi). Bileşimler 3 kişilik
+/// olduğu için hepsi küçüktür (3 · 30 < 120) ve tek tabaka kalır. Her grubun ilk üç kişisi ayrılır.
+pub fn cokmus_tabakali() -> Vec<u8> {
+    let mut wb = Workbook::new();
+    sabit_zamanli(&mut wb);
+    let ws = wb.add_worksheet();
+    ws.set_name("Sheet1").unwrap();
+    for (c, h) in ["Kimlik", "Cinsiyet", "Okul"].iter().enumerate() {
+        ws.write_string(0, c as u16, *h).unwrap();
+    }
+    for i in 0..120u32 {
+        let r = i + 1;
+        ws.write_string(r, 0, format!("C{i:03}")).unwrap();
+        ws.write_string(r, 1, ["Kadın", "Erkek"][(i % 2) as usize])
+            .unwrap();
+        ws.write_string(r, 2, format!("Okul {:02}", (i / 2) % 20 + 1))
+            .unwrap();
+    }
+    let b = wb.save_to_buffer().unwrap();
+    let c = senaryolar::yapilandirma(
+        &b,
+        "Sheet1",
+        &[Id, Stratum, Stratum],
+        30,
+        30,
+        senaryolar::TOHUM,
+    );
+    let mut a = Allocator::new(&b, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    ilk_uc_ayrilir(&sonuc_yaz(&a.finish().unwrap()).unwrap(), 9_117)
+}
+
+/// Tasarım cümlesinin senaryoları (kesin metinlerin koşulları, madde 2): 40 kişi ("Kimlik", "X");
+/// ilk `eksik` kişinin X'i boştur ve eksik satırlar dışarıda bırakılır (`ExcludeRows`); n_T/n_C
+/// atanır. Her atananın sonucu vardır.
+pub fn tasarim_dosyasi(eksik: u32, n_t: u32, n_c: u32, tohum: u64) -> Vec<u8> {
+    let mut wb = Workbook::new();
+    sabit_zamanli(&mut wb);
+    let ws = wb.add_worksheet();
+    ws.set_name("Sheet1").unwrap();
+    for (c, h) in ["Kimlik", "X"].iter().enumerate() {
+        ws.write_string(0, c as u16, *h).unwrap();
+    }
+    for i in 0..40u32 {
+        let r = i + 1;
+        ws.write_string(r, 0, format!("D{i:03}")).unwrap();
+        if i >= eksik {
+            ws.write_number(r, 1, f64::from((i * 37) % 101) / 3.0)
+                .unwrap();
+        }
+    }
+    let b = wb.save_to_buffer().unwrap();
+    let mut c = senaryolar::yapilandirma(&b, "Sheet1", &[Id, Numeric], n_t, n_c, senaryolar::TOHUM);
+    c.missing = equiset_core::MissingMethod::ExcludeRows;
+    let mut a = Allocator::new(&b, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    let atama = sonuc_yaz(&a.finish().unwrap()).unwrap();
+    let mut r = ChaCha20Rng::seed_from_u64(tohum);
+    sonuc_ekle(&atama, |_, g, _| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        (g != G::Atanmadi).then_some(e)
+    })
+}
+
+/// SD_p = 0 senaryosu (K6): ornek-kucuk, her atananın sonucu 5.
+pub fn sdp_sifir() -> Vec<u8> {
+    sonuc_ekle(&ornek_kucuk(), |_, g, _| (g != G::Atanmadi).then_some(5.0))
 }
 
 /// Bütün akış, tek işçide: ön çekim bitene kadar, bloklar 0..100 sırasıyla, `bitir`.

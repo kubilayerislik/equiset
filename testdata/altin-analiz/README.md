@@ -1,0 +1,60 @@
+# Altın analiz dosyaları
+
+> Bu dizindeki `.json` dosyaları `crates/core/tests/altin_analiz.rs` testiyle otomatik üretilir; elle düzenlemeyin.
+
+Analiz Excel'inin (v0.5.0 analiz modu, Görev 11) altın dosyaları (proje sahibi, 23 Aralık 2026, "Altın analiz
+dosyaları"). Veri sentetiktir; girdiler test içinde kurulur. Analiz ürün akışıyla koşar: ön çekim, 100 blok,
+`bitir`; B = 10 000. Çalışma ölçümleri sabittir: analiz zamanı 2026-12-21 12:00:00 UTC, süre 1,5 s, ön çekim
+1.000 deneme, 100 kabul.
+
+## Biçim
+
+- **Anlamsal:**
+  - `sonuc`: `AnalizSonucu`'nun JSON'u, tohum metin olarak.
+  - `sayfalar`: altı sayfanın hücre dökümü, `tur:deger` (`tests/altin.rs`'teki biçim).
+  - Girdinin SHA-256'sı anlamsal dökümde `<girdi_sha256>` olarak durur. Parametreler'deki analiz JSON parçaları
+    `<analiz_json>` olarak durur; birleşimleri `sonuc`'tadır.
+- **Bayt düzeyi:**
+  - `girdi_sha256`: analiz edilen dosyanın baytları.
+  - `xlsx_sha256`: analiz Excel'inin baytları.
+
+## Senaryolar
+
+| Dosya | Senaryo | Sınadığı kurallar ve metinler |
+|---|---|---|
+| `v030_ornek_kucuk.json` | v0.3.0 ornek-kucuk + sabit sonuç; atanmayan iki satırda da değer var | tabakasız ve ayrılmasız (Denge sayfası yok); `TASARIM` yalnızca rastgele seçimle; sınırlı aralık; `ARALIK_VARSAYIMI`; histogram; `IKI_KATMAN_B`; `ATANMAYAN_…` |
+| `v020_ornek_kucuk.json` | aynı sonuç, v0.2.0 fikstürü | desteklenen en eski sürüm |
+| (yok) | v030'un Atama'sı sıralanmış (`siralanmis_atama`) | v030_ornek_kucuk'un anlamsal değerleri |
+| `tabakali.json` | R senaryosu `tabakali` | S2 (`ANALIZ_ORNEGI_DENGESI_YOK`); K3d; `KUCUK_TABAKA_UYARISI` |
+| `bos_tabaka.json` | R senaryosu `bos_tabaka` | bazı tabakaların düşmesi: `DUSEN_TABAKA`, `IKI_KATMAN_B_DUSEN`, "—"/"düştü", hesap dışı pay; K3e; K3a/K3b özet satırı; K3d |
+| `kucuk.json` | R senaryosu `kucuk` | K1 `NEDEN_KUCUK_GRUP`; K2 `HISTOGRAM_YOK`; K5; `ARALIK_SINIRSIZ` |
+| `tau_tanimsiz.json` | ornek-kucuk, Kontrol'ün bütün sonuçları boş | `TAU_TANIMSIZ` tek başına; `DAGILIM_TAU_YOK`; hepsi düştü, `DUSEN_TABAKA` yok; tahmin yokken K5 (S4) |
+| `evet_hayir.json` | R senaryosu `evet_hayir` | evet/hayır sonuç: `ETIKET_ORAN`, `ETIKET_ORAN_FARKI`, `ARALIK_IKILI_YOK`; `ARALIK_VARSAYIMI` yok |
+| `grup_adli.json` | tabakali-600, grup adları "Müdahale"/"Karşılaştırma" | kullanıcının grup adları; farkın yönü etikette |
+| `cokmus_tabakali.json` | tabakalama tek tabakaya çökmüş (120 kişi) | K3e yok; tabakalama sütunlarına K3a/K3b |
+| `tasarim_eksik_rastgele.json` | 40 kişi, 4 eksik X ("dışarıda bırak"), 15/15 | `TASARIM` iki nedenle |
+| `sdp_sifir.json` | ornek-kucuk, bütün sonuçlar 5 | `NEDEN_SDP_SIFIR` |
+
+`MC_DUYARLI` doğal bir senaryoda çıkmaz; dalını `analiz_yaz` testindeki `kosullu_cumleler` sınar.
+
+## Yenileme kuralı
+
+`testdata/altin/README.md`'deki kuralın aynısıdır:
+- Anlamsal altın (`sonuc`, `sayfalar`) bağımlılık yükseltmesinde değişmez; değişirse hata vardır.
+- `girdi_sha256` ve `xlsx_sha256` yalnızca rust_xlsxwriter/zip gibi bir bağımlılık yükseltmesinde, anlamsal altın aynı
+  kalırken bilinçli olarak yenilenir.
+- Sürüm istisnası: `arac_surumu` anlamsal altındadır. Crate sürümü yükseltildiğinde `EQUISET_ALTIN_ANLAMSAL=1` ile
+  yenilenir ve bu commit mesajında belirtilir.
+
+Komutlar:
+- Yenileme (yalnızca yerelde): `EQUISET_ALTIN_GUNCELLE=1 cargo test -p equiset-core --release --test altin_analiz -- --include-ignored`.
+  Anlamsal döküm değişmişse güncelleme reddedilir; bilinçli, gerekçeli bir değişiklikte `EQUISET_ALTIN_ANLAMSAL=1` de
+  verilir.
+- Denetim:
+  - normal takım: `cargo test -p equiset-core --test altin_analiz`;
+  - yavaş senaryolar (debug'da 10 saniyeden uzun, `#[ignore]`; CI istatistik işi):
+    `cargo test -p equiset-core --release --test altin_analiz -- --ignored`;
+  - wasm32 (CI `wasm-esitlik` işi): `cargo test -p equiset-core --target wasm32-wasip1 --test altin_analiz`.
+
+Girdiler test içinde kurulur ve oluşturma zamanları sabittir (`analiz_senaryolar::sabit_zaman`). Girdilerin
+baytları yalnızca rust_xlsxwriter/zip yükseltmesinde değişebilir.

@@ -1,7 +1,6 @@
 # v0.4.0 — Türkçe ve İngilizce arayüz: tasarım
 
-Kayıt tarihi: 24 Aralık 2026 · Durum: **onaylandı (proje sahibi, 24 Aralık 2026; §12'deki cevaplarla).** Açık
-kalan tek madde: katılımcı rehberi (§12, 6).
+Kayıt tarihi: 24 Aralık 2026 · Durum: **onaylandı (proje sahibi, 24 Aralık 2026; §12'deki cevaplarla).**
 
 Kaynaklar: `docs/v040-istekler.md` (§1–4 ve "Tasarım sırasında dikkat"), `docs/v100-yol-haritasi.md` (v0.4.0
 kapsamı ve kapısı), v050 dalındaki `docs/superpowers/specs/2026-12-21-v050-analiz-metinleri.md` (terim sözlüğü,
@@ -64,7 +63,7 @@ madde 2). Türkçe kullanıcı için hiçbir şey değişmez; yalnızca dil seç
   için yazılan her şey dilden bağımsız.
 - Türkçe ve İngilizce sonuç dosyaları birbirinin şablonu olarak okunur; v0.1.0–v0.3.1 dosyaları okunmaya devam eder.
 - Örnek tablo ve örnek dosya İngilizce (`equiset-sample.xlsx`; §2 istekleri).
-- Kullanım kılavuzu, `docs/kilavuz.md` ve katılımcı rehberi iki dilde.
+- Kullanım kılavuzu ve `docs/kilavuz.md` iki dilde.
 - B1–B3 ve ulaşılamayan eşiğin kanıtlanabilir durumu (kararlar 5–6).
 
 **Kapsam dışı.**
@@ -287,7 +286,7 @@ Bugün `HataKutusu.tsx:29-31` gri kod satırını her kutuda gösteriyor. v0.4.0
   (b) Sonuç'taki ayrıntılı grafikte 20'den fazla seçenekli bilgiler kapalı başlar; kullanıcı açabilir. Eşik 20,
   bugün `suggest.rs:336`'da sabit bir sayı; adlı bir sabite alınır ve iki yerde de o kullanılır.
 
-## 9. Kılavuz, katılımcı rehberi ve `docs/kilavuz.md`
+## 9. Kılavuz, kapı sınavı görev kâğıdı ve `docs/kilavuz.md`
 
 - Kullanım kılavuzu iki dilde derlenir. Kaynak `docs/kullanim-kilavuzu.md` (görseller ve `metinler.json`
   `docs/kullanim-kilavuzu/` altında); Typst şablonu `web/kilavuz/sablon/kilavuz.typ`. Çevrilen, Markdown
@@ -296,7 +295,14 @@ Bugün `HataKutusu.tsx:29-31` gri kod satırını her kutuda gösteriyor. v0.4.0
   (6 punto, kısa son sayfa, "…" kuralı) iki dilde de koşar.
 - `docs/kilavuz.md` İngilizceye çevrilir (`docs/guide.md`); "Faz 1'de doldurulacak" bölümleri de çevrilir
   (`docs/v100-yol-haritasi.md`).
-- Katılımcı rehberi iki dilde.
+- İngilizce kılavuzun ve `docs/guide.md`'nin taslağını uygulayıcı tarafı, kesin terim sözlüğüyle yazar; proje sahibi
+  satır satır kesin metin vermez, terimleri ve doğruluğu gözden geçirip düzeltmeleri verir (24 Aralık 2026).
+- **Kapı sınavı görev kâğıdı** (proje sahibi, 24 Aralık 2026). En çok bir sayfalık İngilizce bir metin: sınavı yapacak
+  akademisyene yapılacak işi ve kullanılacak örnek dosyayı söyler; arayüzü, düğmeleri ya da adımları anlatmaz
+  (anlatırsa sınav yardımsız kullanımı ölçemez). Taslağı uygulayıcı tarafı yazar, kesin metni proje sahibi verir.
+  Sınav v0.4.0'ın aday sürümüyle, yayımdan önce yapılır; sınavı yapan kişi terim sözlüğünü ve İngilizce metinleri
+  önceden görmez. Sonuçlar ve gözlemler `docs/pilot-kaydi.md`'ye yazılır; sınavda çıkan sorunlar yayımdan önce
+  düzeltilir.
 - Dosya adları dile göre: `equiset-v0.4.0.html` tek dosyadır (iki dil içinde); sonuç dosyasının adı arayüzün
   dilinde kurulur (bugünkü kuralın İngilizce karşılığı metin tablosunda).
 
@@ -332,8 +338,8 @@ Bağımsız okumadan sonra (24 Aralık 2026) proje sahibine tek mesajda sunuldu.
    birebir eşitse varsayılan sayılır ve arayüzün diline uyar; şablondan gelen adlar için de geçerlidir. Öteki adlar
    olduğu gibi kalır. İngilizce varsayılan adların kesin metnini proje sahibi verir.
 5. `DOĞRU`/`YANLIŞ`: öneri onaylandı.
-6. Katılımcı rehberi: **açık** — proje sahibi yazacak (cevap henüz verilmedi). Plan bu maddeyi bekleyen bir görev
-   olarak taşır.
+6. Katılımcı rehberi: **kapsamdan çıkarıldı** (proje sahibi, 24 Aralık 2026). Ne olduğu belli değildi; istek
+   listesine bir yanlış anlamayla girmişti. Yerine kapı sınavı görev kâğıdı gelir (§9).
 7. Kimlik sözcükleri: İngilizce sözcükler ancak kimlik önerisi aynı zamanda sütundaki bütün değerlerin birbirinden
    farklı olmasını şart koşuyorsa eklenir. **Durum:** bugün bu şart yok. `suggest.rs:258`: `id_adayi = id_turu &&
    (baslik_kimlik_mi(header) || (j == 0 && d == n))`; sözcük eşleşmesi yolunda bütün değerlerin farklı olması
@@ -357,7 +363,7 @@ Bağımsız okumadan sonra (24 Aralık 2026) proje sahibine tek mesajda sunuldu.
    değiştirmediyse dile uyar; şablondan ya da kullanıcıdan gelen adlar olduğu gibi kalır.
 5. **`DOĞRU`/`YANLIŞ`.** Öneri: işaretli değer (makine için `true`/`false`), görünen metin dosyanın dilinde; eski
    dosyalarda metin olarak görülürse çevrilir.
-6. **Katılımcı rehberi.** Depoda bu adla bir belge yok. Nedir, kim yazar, hangi biçimde?
+6. **Katılımcı rehberi.** Depoda bu adla bir belge yok. Nedir, kim yazar, hangi biçimde? (Cevap: kapsamdan çıktı.)
 7. **Kimlik sütunu sözcükleri.** `suggest.rs:68` yalnızca Türkçe ve kısa sözcükleri tanıyor
    (`kimlik`, `id`, `no`, `numara`, `sicil`). Öneri: İngilizce sözcükler (`participant`, `subject`, `code`)
    iki dilde birlikte eklenir; Türkçe kullanıcının önerileri de değişebilir.

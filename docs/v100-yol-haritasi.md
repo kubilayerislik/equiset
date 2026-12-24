@@ -42,7 +42,7 @@ v0.3.1 → v0.4.0 (İngilizce) → v0.5.0 (analiz modu) → v1.0.0
 
 - **Kapsam:** `docs/v040-istekler.md` §1–2.
   - İki dilde arayüz, ekrandaki sayılar, varsayılan grup adları, dosya adları, örnek dosya.
-  - Kılavuz ve katılımcı rehberi de iki dilde.
+  - Kullanım kılavuzu da iki dilde. ("Katılımcı rehberi" kapsamdan çıkarıldı; proje sahibi, 24 Aralık 2026.)
   - Excel'de makine için yazılan her şey dilden bağımsız kalır. Okuyucu sayfaları adıyla değil,
     Parametreler'deki işaretle bulur.
   - §3'teki "birebir eşit dağıt" ifadesi v0.3.1'in pilot sonrası metinlerine çekildi (v0.3.1 spec §10/8).

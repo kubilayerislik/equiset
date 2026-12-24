@@ -11,7 +11,7 @@ Amaç: yabancı akademisyenler de aracı kullanabilsin.
   - `<html lang>` seçilen dile göre değişir.
   - Her metin anahtarının iki dilde de karşılığı olduğunu bir test denetler.
 - **Ekrandaki sayılar** arayüz diline göre biçimlenir (çekirdeğin biçimleri).
-- **İki dilde olacak diğer şeyler:** varsayılan grup adları, ondalık sorusu, dosya adları, kılavuz ve katılımcı rehberi.
+- **İki dilde olacak diğer şeyler:** varsayılan grup adları, ondalık sorusu, dosya adları ve kullanım kılavuzu. ("Katılımcı rehberi" kapsamdan çıkarıldı: ne olduğu belli değildi, listeye bir yanlış anlamayla girmişti; proje sahibi, 24 Aralık 2026.)
 - **Excel:**
   - Makine için yazılan her şey dilden bağımsız kalır (ASCII anahtarlar, JSON).
   - Sayfa adları, sütun başlıkları ve açıklamalar seçilen dilde.

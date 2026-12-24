@@ -40,8 +40,24 @@ fn ornek_kucuk_xlsx() -> Vec<u8> {
 /// Kitabın bütün sayfalarını, hücre değerleriyle, `adlar`'daki adlarla yeniden yazar
 /// (biçim kopyalanmaz; okuyucu yalnızca değerlere bakar).
 fn yeniden_adlandir(bayt: &[u8], adlar: &BTreeMap<&str, &str>) -> Vec<u8> {
+    veri_sayfasiyla(bayt, adlar, &[])
+}
+
+/// `yeniden_adlandir` gibi; kitabın başına, A sütununda `a_sutunu` değerleri olan bir
+/// katılımcı veri sayfası ("Veri") ekler. `a_sutunu` boşsa sayfa eklenmez.
+fn veri_sayfasiyla(bayt: &[u8], adlar: &BTreeMap<&str, &str>, a_sutunu: &[&str]) -> Vec<u8> {
     let mut kaynak = kitap(bayt);
     let mut wb = Workbook::new();
+    if !a_sutunu.is_empty() {
+        let ws = wb.add_worksheet();
+        ws.set_name("Veri").unwrap();
+        ws.write_string(0, 0, "Kod").unwrap();
+        ws.write_string(0, 1, "Yaş").unwrap();
+        for (i, a) in a_sutunu.iter().enumerate() {
+            ws.write_string(i as u32 + 1, 0, *a).unwrap();
+            ws.write_number(i as u32 + 1, 1, 20.0 + i as f64).unwrap();
+        }
+    }
     for ad in kaynak.sheet_names() {
         let aralik = kaynak.worksheet_range(&ad).unwrap();
         let ws = wb.add_worksheet();
@@ -154,6 +170,64 @@ fn parametreler_icerikten() {
         parametreler_sayfasi(&mut kitap(&karisik)).unwrap(),
         "Ayarlar"
     );
+}
+
+/// Yayımlanmış sürümlerin Parametreler sayfalarında yapı denetiminin iki işareti de var:
+/// A sütununda `bicim_surumu` ve `yapilandirma_json_` ile başlayan hücre.
+#[test]
+fn surumlerde_yapi_isaretleri_var() {
+    for ad in SURUMLER {
+        let mut k = kitap(&testdata(ad));
+        let r = k.worksheet_range("Parametreler").unwrap();
+        let a: Vec<String> = r.rows().map(|s| s[0].to_string()).collect();
+        assert!(a.iter().any(|x| x == "bicim_surumu"), "{ad}");
+        assert!(
+            a.iter().any(|x| x.starts_with("yapilandirma_json_")),
+            "{ad}"
+        );
+    }
+}
+
+/// Önce gelen bir veri sayfasındaki rastlantısal işaretler gerçek Parametreler'i gölgelemez.
+#[test]
+fn veri_sayfasi_parametreleri_golgelemez() {
+    let ozgun = ornek_kucuk_xlsx();
+    // (a) İlk sayfa katılımcı verisi; A sütununda iki işaret de değer olarak geçiyor.
+    // Gerçek sayfa varsayılan adıyla sonra geliyor: o seçilir.
+    let a = veri_sayfasiyla(
+        &ozgun,
+        &BTreeMap::new(),
+        &["bicim_surumu", "yapilandirma_json_1", "K3"],
+    );
+    let mut k = kitap(&a);
+    assert_eq!(k.sheet_names()[0], "Veri");
+    assert_eq!(parametreler_sayfasi(&mut k).unwrap(), "Parametreler");
+    assert_eq!(
+        parametreler_oku(&a).unwrap(),
+        parametreler_oku(&ozgun).unwrap()
+    );
+    // (b) Veri sayfasında yalnızca `bicim_surumu` (parça işareti yok); gerçek sayfanın adı
+    // değişmiş: tarama veri sayfasını atlar, adı değişmiş gerçek sayfayı seçer.
+    let b = veri_sayfasiyla(
+        &ozgun,
+        &BTreeMap::from([(SAYFA_PARAMETRELER, "Ayarlar")]),
+        &["bicim_surumu", "K2"],
+    );
+    let mut k = kitap(&b);
+    assert_eq!(k.sheet_names()[0], "Veri");
+    assert_eq!(parametreler_sayfasi(&mut k).unwrap(), "Ayarlar");
+    assert_eq!(
+        parametreler_oku(&b).unwrap(),
+        parametreler_oku(&ozgun).unwrap()
+    );
+    // Varsayılan adlı sayfa yapıya uymuyorsa (yalnızca `bicim_surumu`) atlanır.
+    let c = veri_sayfasiyla(
+        &ozgun,
+        &BTreeMap::from([(SAYFA_PARAMETRELER, "Ayarlar")]),
+        &["bicim_surumu"],
+    );
+    let c = yeniden_adlandir(&c, &BTreeMap::from([("Veri", "Parameters")]));
+    assert_eq!(parametreler_sayfasi(&mut kitap(&c)).unwrap(), "Ayarlar");
 }
 
 #[test]

@@ -1,7 +1,8 @@
 //! Sonuç dosyasında sayfaları bulma (spec §4.2, §4.5).
 //!
-//! Parametreler sayfası içeriğinden tanınır: A sütununda `bicim_surumu` geçen ilk sayfa
-//! (v0.1.0–v0.3.0 dosyalarının hepsinde bu satır var). Öteki sayfalar görevle aranır:
+//! Parametreler sayfası içeriğinden tanınır: A sütununda `bicim_surumu` ve
+//! `yapilandirma_json_N` satırları (v0.1.0–v0.3.0 dosyalarının hepsinde ikisi de var);
+//! önce varsayılan adlı sayfa, sonra bütün sayfalar denenir. Öteki sayfalar görevle aranır:
 //! eşlemedeki ad → Türkçe varsayılan ad → İngilizce varsayılan ad.
 
 use calamine::{Data, Reader, Xlsx};
@@ -10,6 +11,7 @@ use std::collections::BTreeMap;
 use std::io::{Read, Seek};
 
 use crate::CoreError;
+use crate::io::parametreler::PARCA_ONEKI;
 use crate::metin::{Dil, SayfaAdlari};
 
 /// Parametreler sayfasını tanıtan A sütunu anahtarı.
@@ -78,28 +80,50 @@ pub fn sayfa_bul<R: Read + Seek>(
     }
 }
 
-/// Parametreler sayfasının adı: kitap sırasıyla, A sütununda tam olarak `bicim_surumu`
-/// geçen ilk sayfa. Adına bakılmaz. Yoksa `ParametrelerOkunamadi`; ileti iki dildeki
-/// varsayılan adı söyler.
-pub fn parametreler_sayfasi<R: Read + Seek>(kitap: &mut Xlsx<R>) -> Result<String, CoreError> {
-    for ad in kitap.sheet_names() {
-        let Ok(aralik) = kitap.worksheet_range(&ad) else {
-            continue;
-        };
-        let (Some((ilk, bas_sutun)), Some((son, _))) = (aralik.start(), aralik.end()) else {
-            continue;
-        };
-        if bas_sutun != 0 {
-            continue;
+/// Sayfa Parametreler yapısında mı: A sütununda tam olarak `bicim_surumu` ve
+/// `yapilandirma_json_` ile başlayan en az bir hücre var.
+fn parametreler_yapisi<R: Read + Seek>(kitap: &mut Xlsx<R>, ad: &str) -> bool {
+    let Ok(aralik) = kitap.worksheet_range(ad) else {
+        return false;
+    };
+    let (Some((ilk, bas_sutun)), Some((son, _))) = (aralik.start(), aralik.end()) else {
+        return false;
+    };
+    if bas_sutun != 0 {
+        return false;
+    }
+    let (mut surum, mut parca) = (false, false);
+    for satir in ilk..=son {
+        if let Some(Data::String(a)) = aralik.get_value((satir, 0)) {
+            surum |= a == BICIM_ANAHTARI;
+            parca |= a.starts_with(PARCA_ONEKI);
         }
-        let var = (ilk..=son).any(|satir| {
-            matches!(aralik.get_value((satir, 0)), Some(Data::String(a)) if a == BICIM_ANAHTARI)
-        });
-        if var {
+        if surum && parca {
+            return true;
+        }
+    }
+    false
+}
+
+/// Parametreler sayfasının adı (spec §4.2). Önce varsayılan adlar (Türkçe, İngilizce)
+/// denenir; bulunan sayfa ancak Parametreler yapısındaysa (`parametreler_yapisi`) kabul
+/// edilir. İkisi de uymazsa bütün sayfalar kitap sırasıyla taranır ve yapıya uyan ilki
+/// alınır (kullanıcı sayfanın adını değiştirmiş olabilir). Böylece önce gelen bir veri
+/// sayfasındaki rastlantısal `bicim_surumu` hücresi gerçek Parametreler sayfasını gölgelemez.
+/// Yoksa `ParametrelerOkunamadi`; ileti iki dildeki varsayılan adı söyler.
+pub fn parametreler_sayfasi<R: Read + Seek>(kitap: &mut Xlsx<R>) -> Result<String, CoreError> {
+    let adlar = kitap.sheet_names();
+    let denenen = aday_adlar(SayfaGorevi::Parametreler, None);
+    for ad in &denenen {
+        if adlar.contains(ad) && parametreler_yapisi(kitap, ad) {
+            return Ok(ad.clone());
+        }
+    }
+    for ad in adlar {
+        if parametreler_yapisi(kitap, &ad) {
             return Ok(ad);
         }
     }
-    let denenen = aday_adlar(SayfaGorevi::Parametreler, None);
     Err(CoreError::ParametrelerOkunamadi(format!(
         "{} sayfası yok (A sütununda {BICIM_ANAHTARI} satırı olan sayfa yok)",
         denenen

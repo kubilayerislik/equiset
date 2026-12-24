@@ -14,7 +14,7 @@ use crate::{
     VeriOzetleri,
 };
 
-const PARCA_ONEKI: &str = "yapilandirma_json_";
+pub(crate) const PARCA_ONEKI: &str = "yapilandirma_json_";
 
 /// Parametreler sayfasındaki makine JSON'u; `sonuc.rs` `YapilandirmaJson`'un sahipli aynası
 /// (aynı alan adları ve sırası).

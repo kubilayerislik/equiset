@@ -48,3 +48,262 @@ başlangıç noktası).
 8. **v050'nin v040'ın üzerine taşınması** planda ayrı bir adımdır (onaylandı).
 9. **Yerel Firefox.** Firefox yerelde koşulmaz; yerel takımın e2e adımı yalnızca Chromium ve WebKit ile koşar.
    Yerel CI betiği Firefox'u varsayılan olarak koşuyorsa bunu düzeltmek planda küçük bir görevdir.
+   (Durum: `scripts/ci-yerel.sh:8` varsayılanı `chromium firefox webkit`; düzeltilecek.)
+
+---
+
+## 1. Amaç ve kapsam
+
+**Amaç.** Türkçe bilmeyen bir akademisyen Equiset'i İngilizce arayüzle yardımsız kullanabilsin (v1.0 kapısı,
+madde 2). Türkçe kullanıcı için hiçbir şey değişmez; yalnızca dil seçimi eklenir.
+
+**Hedefler.**
+- Arayüzün bütün metinleri iki dilde; dil ekranın köşesinden seçilir (`docs/v040-istekler.md` §1).
+- Ekrandaki sayılar arayüz diline göre biçimlenir.
+- Excel çıktısında sayfa adları, sütun başlıkları, açıklamalar ve okunacak hücre değerleri seçilen dilde; makine
+  için yazılan her şey dilden bağımsız.
+- Türkçe ve İngilizce sonuç dosyaları birbirinin şablonu olarak okunur; v0.1.0–v0.3.1 dosyaları okunmaya devam eder.
+- Örnek tablo ve örnek dosya İngilizce (`equiset-sample.xlsx`; §2 istekleri).
+- Kullanım kılavuzu, `docs/kilavuz.md` ve katılımcı rehberi iki dilde.
+- B1–B3 ve ulaşılamayan eşiğin kanıtlanabilir durumu (kararlar 5–6).
+
+**Kapsam dışı.**
+- Atama yöntemi, tohum, M ve eşik a değişmez: aynı girdi + aynı tohum aynı atamayı verir (dil, atamayı etkilemez).
+- Ulaşılamayan eşiğin kanıtlanamayan durumları ve yöntem düzeyindeki çözüm (`docs/v040-istekler.md` §4.1, (b)).
+- Üçüncü bir dil. Düzen buna izin verir, ama v0.4.0'da yalnızca TR ve EN vardır.
+
+**Karşı hedefler** (çalışsa bile başarısızlık sayılır).
+- Atamanın dile göre değişmesi; Türkçe ve İngilizce arayüzde aynı ayarlarla farklı gruplar çıkması.
+- Eski bir sonuç dosyasının okunamaması.
+- Ekranda bir dilde metin kalması ya da iki dilin karışması (çekirdekten gelen Türkçe bir ayrıntı İngilizce
+  ekranda görünmesi dahil; §6).
+
+## 2. Metin düzeni (karar 1)
+
+### 2.1 Rust
+
+- `crates/core/src/metin/` altında dil başına bir yapı: `pub struct Metinler { … }` alanları `&'static str` ya da
+  `fn(...) -> String` (içinde sayı ya da ad geçenler). İki örnek: `pub const TR: Metinler`, `pub const EN: Metinler`.
+  Bir alan eksikse derleme durur.
+- `pub enum Dil { Tr, En }`; `Dil::metinler(self) -> &'static Metinler`. Dil, `config` içinde taşınır (§4.1).
+- APA'nın `_TR`/`_EN` çiftleri bu yapıya taşınır; `apa/metinler.rs` kalkar.
+- Biçimli metinler kalıp işlevidir, parça birleştirmesi değildir: `guven_araligi: fn(duzey: &str) -> String`
+  (TR `format!("%{duzey} güven aralığı")`, EN `format!("{duzey}% confidence interval")`). İngilizce tekil–çoğul
+  işlevin içinde çözülür (`1 person`, `2 people`).
+- v050 taşınırken `analiz::metinler::tr` ve `…_ONCE`/`…_SONRA` çiftleri aynı yapıya, kalıp işlevi olarak geçer
+  (§10).
+
+### 2.2 TypeScript
+
+- `web/src/metin/` altında `type Metinler = { … }` ve `export const tr: Metinler`, `export const en: Metinler`.
+  Değer `string` ya da `(…) => string`. Bir anahtar eksikse `tsc` durur.
+- Ekranlardaki satır içi Türkçe metinlerin hepsi buraya taşınır (bugün yaklaşık 500 satır: `hatalar.ts`,
+  `model/sonuc.ts`, beş ekran dosyası, `metinler-v031.ts`, `model/durum.ts`, `model/sayi-okunusu.ts` vb.).
+  `metinler-v031.ts` kalkar.
+- Etkin dil bir React bağlamından gelir (`useMetinler()`); seçim `localStorage`'da tutulur, yoksa tarayıcı diline
+  dönülür (§1 istekleri).
+
+### 2.3 Eksiksizlik denetimi
+
+- Derleyici: iki dilde aynı tip (Rust yapısı, TS tipi).
+- Test: iki dilde hiçbir metin boş değildir ve İngilizce metinlerde Türkçeye özgü harf (ç ğ ı ö ş ü İ) yoktur
+  (kullanıcı verisi dışındaki sabitler için).
+- Kalıntı testi: `web/src` ve `crates/core/src` altında metin modüllerinin dışında Türkçe harf içeren kullanıcıya
+  dönük dize kalmaz (yorumlar ve test dosyaları hariç; izin listesi açıkça yazılır).
+
+## 3. Sayılar ve biçim
+
+- Ekranda: `Intl.NumberFormat` dil koduyla (`tr-TR`, `en-US`). Bugünkü `toLocaleString('tr-TR')`,
+  `replace('.', ',')` ve `sayiBicim` çağrıları tek bir `sayiBiçimle(dil, …)` işlevine iner. Eksi işareti iki dilde
+  "−" (U+2212) kalır.
+- Ekran okuyucu metni (`model/sayi-okunusu.ts`) dile göre yazılır.
+- Excel'de: hücre değeri sayıdır (değişmez); gösterim biçimi dile göre. APA'nın biçimleri (`apa/bicim.rs`) zaten
+  iki dilde.
+- Denge raporundaki metin gösterimi (`sonuc.rs` `gosterim`, bugün yalnızca virgül) dile göre olur.
+
+## 4. Excel
+
+### 4.1 Dil ve biçim sürümü
+
+- `config`'e `dil: "tr" | "en"` alanı girer. Arayüzün o anki dili yazılır. Şablon okunurken dil alanı şablondan
+  alınmaz; yeni dosya o anki arayüz dilinde yazılır (bir Türkçe şablon İngilizce arayüzde İngilizce dosya verir).
+- **Öneri: `BICIM_SURUMU` 2 → 3.** Gerekçe: yeni zorunlu yapı (dil, sayfa eşlemesi, işaretli düzeyler; §4.3–4.4)
+  eski okuyucunun anlayamayacağı biçimdir. v0.3.1 bir v0.4.0 dosyasını "daha yeni sürüm" diye açıkça reddeder,
+  yanlış okumaz. Okuyucu 1, 2 ve 3'ü okur; 0 ve negatifler artık reddedilir (bugün 0 sürüm 2 gibi okunuyor).
+  `SABLON_SURUMU` de 2 → 3.
+- Altın dosyaların hepsi değişir (Parametreler'de yeni satırlar, sürüm 3). Yenileme proje sahibinin onayıyla, tek
+  seferde yapılır.
+
+### 4.2 Sayfaları bulma (karar 2)
+
+- Parametreler sayfası, A sütununda `bicim_surumu` geçen ilk sayfadır (bütün sürümlerde var; v0.1.0–v0.3.0
+  dosyalarında doğrulandı). Adına bakılmaz.
+- Sürüm 3 dosyalarda Parametreler'e `sayfalar` satırı ve JSON'a `sayfalar` alanı girer: görev → ad
+  (`atama`, `denge`, `parametreler`, `apa_tr`, `apa_en`; v0.5.0 analiz dosyasının görevleri v050 taşınırken
+  eklenir).
+- Bir görevin sayfası şu sırayla aranır: eşlemedeki ad → Türkçe varsayılan ad → İngilizce varsayılan ad. Hiçbiri
+  yoksa hata (§4.5).
+- Eski dosyalarda eşleme yoktur; doğrudan Türkçe ve İngilizce varsayılan adlar denenir.
+- Ürünün bugün adla bulduğu tek sayfa Parametreler'dir (`io/parametreler.rs:67`); testler (`tests/altin.rs`,
+  `tests/sonuc.rs`, `tests/apa_excel.rs` …) aynı bulma işlevini kullanacak biçimde değişir. v0.5.0'ın analiz
+  okuyucusu da bu işleve geçer (v050 Görev 13 önkoşulu).
+
+### 4.3 Makinenin okuduğu dile bağlı değerler (karar 7)
+
+Okuyucu her değerin iki dildeki biçimini de tanır; yazarken dosyanın dili kullanılır.
+
+| Değer (TR) | EN taslak | Nerede yazılır | Kim okur / karşılaştırır |
+|---|---|---|---|
+| `Parametreler` (sayfa) | `Parameters` | sonuc.rs:918 | şablon okuyucu (§4.2) |
+| `Atanmadı` (Grup hücresi) | `Not assigned` | sonuc.rs:170,175 | v0.5.0 analiz okuyucusu; ayrıca grup adı olarak yasak sözcük (config.rs:210, durum.ts:641,673) |
+| `Eksik veri` (Atanmama nedeni) | `Missing data` | sonuc.rs:170 | v0.5.0 analiz okuyucusu |
+| `Rastgele seçilmedi` | `Not randomly selected` | sonuc.rs:175 | v0.5.0 analiz okuyucusu |
+| Atama sütun başlıkları `Satır no`, `Grup`, `Tabaka`, `Atanmama nedeni` (ve " (atama N)" ekleri) | `Row no.`, `Group`, `Stratum`, `Reason not assigned` | sonuc.rs:19-22, 59-62 | v0.5.0 analiz okuyucusu (sütunları başlıkla bulur) |
+| `Tüm katılımcılar` (tabaka etiketi) | `All participants` | strata.rs:12 | arayüz `TABAKA_BIRLESTIRILDI` uyarısını metinden ayrıştırıyor (hatalar.ts:247-271) |
+| `Az kişili seçenekler`, `Az kişili seçenekler + X` | `Small categories`, `Small categories + X` | strata.rs:13 | aynı |
+| `Diğer` (birleştirme hedefi) | `Other` | levels.rs:12, JSON `merges[].to` | sıralama ve öneri (levels.rs:85,117), APA çevirisi (tablo.rs:87) |
+| `Eksik` (eksik düzeyi) | `Missing` | levels.rs:14 | levels.rs:86,113; tablo.rs:86,370 |
+| `Eksik: {başlık}` (gösterge satırı adı) | `Missing: {header}` | balance.rs:468 | arayüz `GOSTERGE_ONEKI` (Sonuc.tsx:45,111) |
+| Varsayılan grup adları `Deney`, `Kontrol` | `Treatment`, `Control` | config.rs:11, durum.ts:203 | geri okunur ama karşılaştırılmaz (serde) |
+
+**Önerilen düzen (uygulayıcının kararı, proje sahibinin görmesi için):** Metin karşılaştırması kalkar. Çekirdek,
+eşanlamlı metin yerine yapı taşır:
+- `Diğer` ve `Eksik` düzeyleri JSON'da işaretli düzey olarak yazılır (`{"ozel": "diger"}` / `{"ozel": "eksik"}`);
+  görünen ad dosyanın dilinden gelir. Böylece verideki gerçek bir "Eksik" değeri artık eksik düzeyiyle çakışmaz
+  (bugün çakışıyor). Eski dosyalarda (sürüm 1–2) metin olarak `Diğer`/`Eksik` görülürse işaretli düzeye çevrilir.
+- Tabaka etiketleri ve gösterge satırları için uyarı ve sonuç yapıları alan taşır (tabaka türü, sütun indeksi);
+  arayüz metni kendi dilinde kurar, çekirdeğin metnini ayrıştırmaz.
+- `Atanmadı` her iki dilde de grup adı olarak yasaktır (Türkçe arayüzde "Not assigned" de reddedilir).
+- Okuyucunun geri tanıdığı bütün metinler bir tabloda (`metin::TANINAN`) iki dilde tutulur; bir test, yazılan her
+  değerin okunduğunu iki dilde de gösterir.
+
+**Yalnızca yazılan, serbestçe çevrilen metinler:** öteki sayfa adları (`Atama`, `Denge raporu`, `APA Tablo`,
+`APA Table` — APA sayfalarının ikisi her dilde kalır), Denge raporu sayfasının tamamı, Parametreler'in açıklama
+sütunu ve tablo başlıkları, makine değerlerinin açıklamaları, APA metinleri.
+
+### 4.4 Parametreler anahtarları
+
+ASCII anahtarlar (`bicim_surumu`, `tohum`, `yapilandirma_json_N` …) ve JSON alan adları değişmez; iki dilde
+aynıdır. Yalnızca B sütunundaki açıklamalar ("Ayar") ve tablo başlıkları çevrilir.
+
+### 4.5 Hata iletilerindeki adlar (karar 3)
+
+- Sayfa ve sütun adı, dosyada nasıl geçiyorsa öyle yazılır (eşlemeden ya da bulunan sayfanın adından).
+- Bulunamazsa iki dildeki varsayılan ad birlikte yazılır: TR "“Atama” / “Assignment” sayfası yok", EN "Sheet
+  “Assignment” / “Atama” is missing" (arayüzün dili önce).
+
+## 5. Ulaşılamayan eşik: kanıtlanabilir durum (karar 6)
+
+### 5.1 Sınır
+
+- M = d′Ṽ⁺d ve tek bir koordinat için Cauchy–Schwarz: M ≥ d_j² / V_jj (V_jj > 0). Ölçekleme D sadeleşir.
+- **Koşul:** Eşik denetimi yalnızca kesilmiş sözde-tersin hiçbir özdeğeri atmadığı durumda uygulanır (r = K;
+  `kriter.rs:234-247`). Özdeğer atıldıysa eşitsizlik kesilmiş V için ayrıca kanıt ister; v0.4.0'da bu durumda
+  denetim yapılmaz (hiçbir atama yanlışlıkla reddedilmez).
+- Uygulandığı sütunlar: eksik göstergeleri ve iki seçenekli sütunun tek göstergesi (0/1 sütunlar). Tabakalama
+  sütunları (tabaka içinde sabit, V_jj = 0) dışarıda kalır.
+- Karar: d_j,min² / V_jj > a ise atama imkânsızdır. Eşitlikte imkânsız sayılmaz. Sayısal güvenlik için karşılaştırma
+  `> a · (1 + 1e-9)` ile yapılır.
+
+### 5.2 d_j,min
+
+- **Tabakasız** (tek tabaka "Tüm katılımcılar"): n₁ = n_t, n₂ = n_c, u = N − n₁ − n₂ atanmayan, k birlerin sayısı.
+  T'de a, C'de b bir: d = a/n₁ − b/n₂.
+  - u = 0: b = k − a; a ∈ [max(0, k − n₂), min(n₁, k)]; d_min = min |a·N − k·n₁| / (n₁·n₂), a = round(k·n₁/N)
+    sınırlara kıstırılarak.
+  - u > 0: a üzerinde döngü; her a için b, [max(0, k − u − a), min(n₂, k − a)] içinde a·n₂/n₁'e en yakın tam sayı.
+    O(n₁).
+  - V_jj = (1/n₁ + 1/n₂) · k(N − k) / (N(N − 1)), N bütün uygun kişiler (`kriter.rs:184-206` ile aynı tanım).
+- **Tabakalı** (öneri). Her tabakada n_t,s, n_c,s, üyeler ve ağırlık w_s sabittir; d_j = Σ_s w_s (a_s/n_t,s −
+  b_s/n_c,s).
+  - Uygulanır: sütun yalnızca **bir** tabakada değişkense (örneğin boş hücreler tek tabakada). O zaman d_j,min =
+    w_s × o tabakanın tek tabaka minimumu, tam.
+  - Uygulanmaz: birden çok tabakada değişkense. (Bütün değişken tabakalar tam atanmışsa kafes uzaklığıyla bir sınır
+    kanıtlanabilir; v0.4.0'a alınmaz, kapsam ölçümüyle birlikte ele alınır.)
+- Denetim `Allocator::new`'da (`rerand.rs:167-217`), `Kriter::kur`'dan sonra, çekilişten önce yapılır; `Kriter`
+  diag(V)'yi saklar.
+
+### 5.3 İleti
+
+- Yeni kod: `ESIK_ULASILAMAZ` (yönlendirme; §7). Ayrıntı alanları yapıdır: sütunun başlığı, gösterge türü (eksik ya da
+  seçenek), sınır değeri, a.
+- Metin: sütunu adıyla söyler ve üç çözümü verir (boş hücreyi doldurmak, «Gruplara alma», o bilgiyi kapatmak).
+  Kesin metni proje sahibi verir; taslak metin tablosunda.
+- Testler: tabakasız u = 0 ve u > 0 durumlarında d_min'in kaba kuvvetle (bütün a, b) aynı çıktığı; tek boş hücreli
+  sütunun reddedildiği; sınırın a'nın hemen altında olduğu durumda atamanın yapıldığı; özdeğer atılan durumda
+  denetimin uygulanmadığı; tabakalı tek-tabaka durumu ve iki tabakalı uygulanmayan durum.
+
+## 6. Çekirdekten arayüze giden metinler
+
+- Bugün çekirdeğin `ayrinti()` metinleri Türkçe ("satır:", "sütun:", "örnekler:" …) ve arayüz bunları düzenli
+  ifadelerle ayrıştırıyor (`hatalar.ts:74-99`; `Bilgiler.tsx:249-252` aynı metni kendisi kuruyor).
+- Öneri: `Hata` WASM'a yapı olarak geçer (kod + alanlar: satır, sütun, örnekler, n_t …). Arayüz metni kendi dilinde
+  kurar. "Ayrıntı" bölmesinde gösterilen serbest ayrıntı da dile göre seçilir; çekirdekte Türkçe kalan doğrulama
+  ayrıntıları (`config.rs`, `sablon/oku.rs:83-116`, `eski.rs`) metin yapısına taşınır.
+
+## 7. B3: hata ve yönlendirme kodları
+
+Bugün `HataKutusu.tsx:29-31` gri kod satırını her kutuda gösteriyor. v0.4.0'da:
+- **Hata** (kod "Hata kodu: …" / "Error code: …" etiketiyle görünür): `YAZILAMADI`, `SAYFA_YOK`,
+  `SUTUN_YAPILANDIRMASI_UYUMSUZ`, `BIRDEN_FAZLA_KIMLIK`, `KABUL_YOK`, `GECERSIZ_YAPILANDIRMA`, `IC_HATA`,
+  `GECERSIZ_DURUM`, `WORKER_ACILAMADI`, `WORKER_HATASI`, `BASLATMA_ZAMAN_ASIMI`, `ISTEMCI_KAPALI`,
+  `ILETI_GONDERILEMEDI`, `WASM_BASLATILAMADI`, `ANALIZ_YOK`, `BILINMEYEN`.
+- **Yönlendirme** (kod görünmez): `OKUNAMADI`, `BOS_DOSYA`, `BASLIK_SATIRI_GECERSIZ`, `GRUP_BUYUKLUGU_ASIMI`,
+  `GRUP_COK_KUCUK`, `AZAMI_CEKIM_ASILDI`, `ONDALIK_AYIRICI_CELISKI`, `ONDALIK_AYIRICI_BELIRSIZ`,
+  `DEGISKEN_SAYISI_COK_FAZLA`, `MATRIS_COK_BUYUK`, `HUCRE_COK_UZUN`, `BICIM_SURUMU_YENI`, `PARAMETRELER_OKUNAMADI`,
+  `SABLON_SURUMU_YENI`, `SABLON_OKUNAMADI`, `IS_SURUYOR`, `IPTAL_EDILDI`, `OKUMA_IPTAL_EDILDI`, yeni
+  `ESIK_ULASILAMAZ`.
+- Gerekçeli sınıflandırma ve kod başına üretildiği yer: proje sahibinin onayına sunulan liste (§12, soru 2–3).
+- Kodlar dilden bağımsızdır; sınıf, kod tablosunda bir alandır (`tur: "hata" | "yonlendirme"`); bir test her kodun
+  sınıflandırıldığını denetler.
+
+## 8. B1 ve B2
+
+- **B1.** Bugün liste `grid … items-start … min-[900px]:grid-cols-2` (`Bilgiler.tsx:654`) ve her kart kendi alt
+  çizgisini çiziyor (`border-b`, `Bilgiler.tsx:283`); kısa kartın çizgisi yanındaki uzun kartınkinden yukarıda
+  kalıyor ve altında boşluk oluyor. Karar 5'in uygulanması proje sahibinin görsel onayına bağlıdır; önce/sonra
+  ekran görüntüleri (900 px'in hemen altı ve üstü, 1280 px; Burs'un uyarı kutusunun olduğu satır) getirilir.
+  Uygulama biçimi §12, soru 1'de.
+- **B2.** (a) Tür değiştirildikten sonra seçenek sayısı 20'yi aşarsa, Bilgiler'deki çok seçenek uyarısı
+  (`COK_DUZEYLI`) aynı biçimde çıkar. (b) Sonuç'taki ayrıntılı grafikte 20'den fazla seçenekli bilgiler kapalı
+  başlar; kullanıcı açabilir. Eşik 20, mevcut uyarının eşiğiyle aynı sabittir.
+
+## 9. Kılavuz, katılımcı rehberi ve `docs/kilavuz.md`
+
+- Kullanım kılavuzu (Typst, `web/kilavuz/`) iki dilde derlenir: `equiset-kullanim-kilavuzu-v0.4.0.pdf` ve
+  `equiset-user-guide-v0.4.0.pdf`. Görseller her dilde o dilin arayüzünden alınır. Mevcut yerleşim denetimleri
+  (6 punto, kısa son sayfa, "…" kuralı) iki dilde de koşar.
+- `docs/kilavuz.md` İngilizceye çevrilir (`docs/guide.md`); "Faz 1'de doldurulacak" bölümleri de çevrilir
+  (`docs/v100-yol-haritasi.md`).
+- Katılımcı rehberi iki dilde.
+- Dosya adları dile göre: `equiset-v0.4.0.html` tek dosyadır (iki dil içinde); sonuç dosyasının adı arayüzün
+  dilinde kurulur (bugünkü kuralın İngilizce karşılığı metin tablosunda).
+
+## 10. v050'nin v040'ın üzerine taşınması (karar 8)
+
+- v0.4.0 main'e birleştikten sonra ayrı bir adım: v050 dalı v040'ı (main) içine alır.
+- Çakışacak yerler: `io/sonuc.rs`, `io/parametreler.rs`, metin modülleri, `tests/altin*.rs`, CI.
+- Taşımada: analiz metinleri `Metinler` yapısına (TR ve EN) geçer, `…_ONCE`/`…_SONRA` kalıp işlevi olur; analiz
+  okuyucusu §4.2'nin bulma işlevini ve §4.3'ün iki dilli değer tanımasını kullanır; analiz dosyasının sayfa
+  görevleri eşlemeye girer. Analiz altın dosyaları bu adımda proje sahibinin onayıyla yenilenir.
+
+## 11. Doğrulama ve kapı
+
+v1.0 yol haritasındaki v0.4.0 kapısı:
+- Her metin anahtarının iki dilde karşılığı var (derleyici + §2.3 testleri).
+- Ana akış ve kontrast denetimi iki dilde, üç tarayıcıda geçer (CI'da; yerelde Chromium ve WebKit).
+- Türkçe ve İngilizce sonuç dosyaları birbirinin şablonu olarak okunur (çapraz test, dört yön).
+- v0.1.0–v0.3.1 dosyaları okunmaya devam eder (`testdata/surumler/` + v0.3.1 dosyası eklenir).
+- Atama dilden bağımsızdır: aynı girdi ve tohumla TR ve EN dosyalarında Grup sütunu bayt bayt aynı.
+- Altın dosyalar proje sahibinin onayıyla yenilenmiştir.
+- `CLAUDE.md`'deki "Arayüz metinleri Türkçe" kuralı "Türkçe ve İngilizce" olur.
+
+## 12. Proje sahibine açık sorular
+
+(Bağımsız okuma sonrası tek mesajda getirilir; bu bölüm cevaplarla güncellenir.)
+
+## 13. Uygulayıcıya bırakılanlar
+
+- Metin modüllerinin dosya bölümlemesi, alan adları, React bağlamının biçimi.
+- `Intl` kullanımının ayrıntıları; eksi işareti dönüşümü.
+- Kalıntı testinin izin listesinin biçimi.

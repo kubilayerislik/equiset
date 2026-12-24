@@ -43,8 +43,10 @@ adim 6/14 "yerel = wasm32 (wasmtime)"
 if command -v wasmtime >/dev/null 2>&1; then
   rustup target add wasm32-wasip1
   CARGO_TARGET_WASM32_WASIP1_RUNNER=wasmtime \
-    cargo test -p equiset-core --target wasm32-wasip1 --locked --test tekrar_uretim --test altin \
-    --test altin_analiz
+    cargo test -p equiset-core --target wasm32-wasip1 --locked --test tekrar_uretim --test altin
+  # Altın analiz dosyalarının hepsi wasm'da; --include-ignored yalnızca bu test dosyasına.
+  CARGO_TARGET_WASM32_WASIP1_RUNNER=wasmtime \
+    cargo test -p equiset-core --target wasm32-wasip1 --locked --test altin_analiz -- --include-ignored
 else
   echo "wasmtime bulunamadı; wasm adımı atlandı (CI'da wasm-esitlik işi çalışır)."
 fi

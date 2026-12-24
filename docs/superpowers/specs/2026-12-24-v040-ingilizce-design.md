@@ -136,8 +136,14 @@ madde 2). Türkçe kullanıcı için hiçbir şey değişmez; yalnızca dil seç
 
 ### 4.2 Sayfaları bulma (karar 2)
 
-- Parametreler sayfası, A sütununda `bicim_surumu` geçen ilk sayfadır (bütün sürümlerde var; v0.1.0–v0.3.0
-  dosyalarında doğrulandı). Adına bakılmaz.
+- Parametreler sayfası içeriğinden tanınır: A sütununda hem `bicim_surumu` satırı hem de `yapilandirma_json_`
+  ile başlayan bir satır olan sayfadır (ikisi de bütün sürümlerde var; v0.1.0–v0.3.0 dosyalarında doğrulandı).
+  Önce "Parametreler", sonra "Parameters" adlı sayfa denenir; bu ölçütü sağlamazlarsa bütün sayfalar kitaptaki
+  sırayla taranır ve ölçütü sağlayan ilk sayfa alınır. (Görev 3'ün güvenlik sertleştirmesi, `897fe8a`: yalnızca
+  `bicim_surumu`'na bakmak, bu değeri taşıyan bir veri sayfasının Parametreler sanılmasına yol açıyordu.)
+- Bilinen sınır: Parametreler'in adı değiştirilmişse ve ondan önceki bir veri sayfasının A sütununda bu iki
+  değer de geçiyorsa, tarama veri sayfasını seçebilir. Birden çok sayfa ölçütü sağlarsa hata verilip
+  verilmeyeceği proje sahibinin kararını bekliyor; o zamana kadar ilk uyan sayfa alınır.
 - Sürüm 3 dosyalarda Parametreler'e `sayfalar` satırı ve JSON'a `sayfalar` alanı girer: görev → ad
   (`atama`, `denge`, `parametreler`, `apa_tr`, `apa_en`; v0.5.0 analiz dosyasının görevleri v050 taşınırken
   eklenir).

@@ -229,9 +229,11 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
     <>
       {(kalanHatasi || calismaHatasi || iptalEdildi) && (
         <div data-testid="ust-hatalar" className="mb-4 flex flex-col gap-2.5">
-          {iptalEdildi && <HataKutusu tur="bilgi" {...hataGosterimi(ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, '')} />}
-          {calismaHatasi && <HataKutusu tur="hata" {...hataGosterimi(calismaHatasi.kod, calismaHatasi.ayrinti)} />}
-          {kalanHatasi && <HataKutusu tur="hata" {...hataGosterimi(kalanHatasi.kod, kalanHatasi.ayrinti)} />}
+          {iptalEdildi && (
+            <HataKutusu tur="bilgi" {...hataGosterimi({ kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ayrinti: '' })} />
+          )}
+          {calismaHatasi && <HataKutusu tur="hata" {...hataGosterimi(calismaHatasi)} />}
+          {kalanHatasi && <HataKutusu tur="hata" {...hataGosterimi(kalanHatasi)} />}
         </div>
       )}
       <h1 className="mb-2 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-bold tracking-[-0.02em]">Gruplar</h1>
@@ -375,7 +377,7 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
             </button>
             {sablonHatasi && (
               <div data-testid="sablon-hatasi" className="mt-2.5">
-                <HataKutusu tur="hata" {...hataGosterimi(sablonHatasi.kod, sablonHatasi.ayrinti)} />
+                <HataKutusu tur="hata" {...hataGosterimi(sablonHatasi)} />
               </div>
             )}
           </div>

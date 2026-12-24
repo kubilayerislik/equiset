@@ -1,6 +1,7 @@
 // Ana sayfa <-> Worker mesaj protokolü (ayrılmış birleşim).
 import type { EksikSayisiView, InspectResult, SonucAlfaView } from './generated/wasm-pkg/equiset_wasm';
 import type { Alfa } from './tipler/cekirdek/Alfa';
+import type { WasmIstemciHatasi } from './wasm-istemci-cekirdek';
 
 export type Istek =
   | { tur: 'baslat'; wasm: ArrayBuffer }
@@ -37,7 +38,8 @@ export type Yanit =
       eksik_sayilari: EksikSayisiView[];
     }
   | { tur: 'iptalEdildi'; id: number }
-  | { tur: 'hata'; id: number | null; kod: string; ayrinti: string }
+  /** Tipli hata: çekirdeğin yapılı hatası ya da Worker'ın kendi hatası (`WasmIstemciHatasi`). */
+  | ({ tur: 'hata'; id: number | null } & WasmIstemciHatasi)
   /** WASM tuzağı ya da biçimsiz istisna: Worker kendini kapatır; istemci WORKER_HATASI ile çöker. */
   | { tur: 'isciBozuldu'; ayrinti: string }
   | { tur: 'cspIhlali'; yonerge: string; engellenen: string };

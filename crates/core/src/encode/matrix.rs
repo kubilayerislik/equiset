@@ -440,8 +440,8 @@ pub fn encode(
                     let mut from = Vec::with_capacity(m.from.len());
                     for f in &m.from {
                         if !col.iter().any(|k| k.as_deref() == Some(f.as_str())) {
-                            return Err(CoreError::GecersizYapilandirma(format!(
-                                "Birleştirilecek düzey veride yok: {f}"
+                            return Err(CoreError::GecersizYapilandirma(crate::error::ayrinti!(
+                                duzey_veride_yok(f)
                             )));
                         }
                         if keys.iter().any(|k| k.as_deref() == Some(f.as_str())) {

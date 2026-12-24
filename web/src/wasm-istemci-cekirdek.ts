@@ -4,13 +4,32 @@ import type { EksikSayisiView, InspectResult, SonucAlfaView, SonucView } from '.
 import type { Istek, Yanit } from './protocol';
 import type { Alfa } from './tipler/cekirdek/Alfa';
 import type { AllocationConfig } from './tipler/cekirdek/AllocationConfig';
+import type { HataAlanlari } from './tipler/cekirdek/HataAlanlari';
+import type { HataKodu } from './tipler/cekirdek/HataKodu';
 import type { KalanKisi } from './tipler/cekirdek/KalanKisi';
 import type { KalanKisiIstegi } from './tipler/cekirdek/KalanKisiIstegi';
 import type { Sablon } from './tipler/cekirdek/Sablon';
 import type { SablonEslesmesi } from './tipler/cekirdek/SablonEslesmesi';
 import type { SheetSchema } from './tipler/cekirdek/SheetSchema';
 
-export type WasmIstemciHatasi = { kod: string; ayrinti: string };
+/** Çekirdekte iki dilde kurulmuş teknik ayrıntı; arayüz kendi diline göre seçer. */
+export type HataAyrintisi = { tr: string; en: string };
+
+/**
+ * Çekirdeğin (WASM'ın) yapılı hatası (spec §6): kod, iletinin kurulduğu alanlar ve iki dilde
+ * ayrıntı. WASM `{ kod, alanlar, ayrinti_tr, ayrinti_en }` atar; `isciHataYaniti` bu biçime çevirir.
+ */
+export type CekirdekHatasi = { kod: HataKodu; alanlar: HataAlanlari; ayrinti: HataAyrintisi };
+
+/** Web tarafının ürettiği hata (Worker, istemci, ekranlar): tek metin ayrıntı. */
+export type IstemciHatasi = { kod: string; ayrinti: string };
+
+export type WasmIstemciHatasi = CekirdekHatasi | IstemciHatasi;
+
+/** Çekirdeğin yapılı hatası mı (ayrıntısı iki dilde). */
+export function cekirdekHatasiMi(h: WasmIstemciHatasi): h is CekirdekHatasi {
+  return typeof h.ayrinti === 'object';
+}
 
 /** İstemcinin kendisinin ürettiği hata kodları (wasm kodlarına ek olarak). */
 export const ISTEMCI_HATA_KODLARI = {
@@ -110,16 +129,29 @@ export function hataMetni(h: unknown): string {
 }
 
 /**
- * Worker'da yakalanan istisnanın yanıtı. Çekirdeğin tipli hatası (`{ kod: string, ayrinti }`)
- * olağan `hata` yanıtıdır. Başka her istisna (ör. WASM tuzağında `RuntimeError`) WASM
- * örneğinin bozulmuş olabileceği anlamına gelir: `isciBozuldu` döner ve Worker kapanır.
+ * Worker'da yakalanan istisnanın yanıtı. Tipli hata olağan `hata` yanıtıdır: WASM'ın yapılı
+ * hatası (`{ kod, alanlar, ayrinti_tr, ayrinti_en }`) `CekirdekHatasi`'na, Worker'ın kendi
+ * hatası (`{ kod, ayrinti }`, ör. ANALIZ_YOK) `IstemciHatasi`'na çevrilir. Başka her istisna
+ * (ör. WASM tuzağında `RuntimeError`) WASM örneğinin bozulmuş olabileceği anlamına gelir:
+ * `isciBozuldu` döner ve Worker kapanır.
  */
 export function isciHataYaniti(id: number | null, h: unknown): Yanit {
   if (h && typeof h === 'object' && 'kod' in h && typeof (h as { kod: unknown }).kod === 'string') {
+    if ('alanlar' in h) {
+      const w = h as { kod: HataKodu; alanlar: HataAlanlari; ayrinti_tr?: unknown; ayrinti_en?: unknown };
+      const ayrinti = { tr: String(w.ayrinti_tr ?? ''), en: String(w.ayrinti_en ?? '') };
+      return { tur: 'hata', id, kod: w.kod, alanlar: w.alanlar, ayrinti };
+    }
     const { kod, ayrinti } = h as { kod: string; ayrinti?: unknown };
     return { tur: 'hata', id, kod, ayrinti: String(ayrinti ?? '') };
   }
   return { tur: 'isciBozuldu', ayrinti: hataMetni(h) };
+}
+
+/** `hata` yanıtının hata nesnesi (yanıtın `tur` ve `id` alanları olmadan). */
+function yanittakiHata(y: Extract<Yanit, { tur: 'hata' }>): WasmIstemciHatasi {
+  const { tur: _tur, id: _id, ...hata } = y;
+  return hata;
 }
 
 /**
@@ -546,7 +578,10 @@ export class WasmIstemcisi {
   private istekGonder(kur: (id: number) => Istek, aktar: Transferable[], sec: IstekSecenekleri = {}): Promise<unknown> {
     if (this.kapanmaNedeni) {
       if (this.baslatmaNedeni) return Promise.reject(this.baslatmaNedeni);
-      const { kod, ayrinti } = this.kapanmaNedeni;
+      const neden = this.kapanmaNedeni;
+      const { kod } = neden;
+      // Kapanma nedeni çekirdeğin hatasıysa Türkçe ayrıntısı (bu ileti henüz yalnızca Türkçe).
+      const ayrinti = cekirdekHatasiMi(neden) ? neden.ayrinti.tr : neden.ayrinti;
       return Promise.reject({
         kod: ISTEMCI_HATA_KODLARI.ISTEMCI_KAPALI,
         ayrinti: `Worker kullanılamaz (${kod}): ${ayrinti}`,
@@ -665,12 +700,12 @@ export class WasmIstemcisi {
       }
       case 'hata': {
         if (y.id === null) {
-          if (this.durumDegeri === 'baslatiliyor') this.coktu({ kod: y.kod, ayrinti: y.ayrinti });
+          if (this.durumDegeri === 'baslatiliyor') this.coktu(yanittakiHata(y));
           return;
         }
         const b = this.bekleyenler.get(y.id);
         this.bekleyenler.delete(y.id);
-        b?.reddet({ kod: y.kod, ayrinti: y.ayrinti });
+        b?.reddet(yanittakiHata(y));
         return;
       }
       case 'isciBozuldu':

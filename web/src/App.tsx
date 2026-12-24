@@ -155,7 +155,7 @@ export function App() {
       gonder(
         e.kod === ISTEMCI_HATA_KODLARI.IPTAL_EDILDI
           ? { tur: 'calismaIptal' }
-          : { tur: 'calismaHata', kod: e.kod, ayrinti: e.ayrinti },
+          : { tur: 'calismaHata', ...e },
       );
       if (adimRef.current === 4) geri();
     };
@@ -218,7 +218,7 @@ export function App() {
 
   const ust = wasmHatasi && (
     <div className="mb-4">
-      <HataKutusu tur="hata" {...hataGosterimi(wasmHatasi.kod, wasmHatasi.ayrinti)} />
+      <HataKutusu tur="hata" {...hataGosterimi(wasmHatasi)} />
     </div>
   );
 

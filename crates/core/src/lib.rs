@@ -35,7 +35,7 @@ pub use encode::{
     DUZEY_DIGER, DUZEY_EKSIK, EncodedColumn, EncodedMatrix, LevelTable, VariableEncoding,
     build_levels, encode, level_key, rare_suggestion,
 };
-pub use error::{CoreError, HATA_KODLARI};
+pub use error::{Ayrinti, CoreError, HATA_KODLARI, HataAlanlari};
 pub use io::sonuc::{
     BICIM_SURUMU, JSON_HUCRE_SINIRI, SAYFA_DENGE, SAYFA_PARAMETRELER, sayi_metni, sonuc_yaz,
 };

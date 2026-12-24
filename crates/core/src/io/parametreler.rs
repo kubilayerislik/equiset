@@ -34,7 +34,7 @@ pub struct SonucParametreleri {
 }
 
 fn okunamadi(m: impl std::fmt::Display) -> CoreError {
-    CoreError::ParametrelerOkunamadi(m.to_string())
+    CoreError::ParametrelerOkunamadi(crate::error::Ayrinti::ham(m))
 }
 
 /// Parametreler sayfasında `yapilandirma_json_1`, `_2`, … parçalarını (C sütunu) sırayla,

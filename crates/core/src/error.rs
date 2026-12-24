@@ -1,4 +1,98 @@
 //! Çekirdeğin tipli hataları. Her varyantın kalıcı bir kodu vardır.
+//!
+//! Hata arayüze yapı olarak geçer (spec §6): kod, `HataAlanlari` (satır, sütun, örnekler, grup
+//! büyüklükleri …) ve iki dilde kurulmuş teknik ayrıntı. Arayüz iletiyi kendi dilinde kurar;
+//! ayrıntı metinleri `metin::AyrintiMetinleri`'ndedir.
+
+use serde::Serialize;
+
+use crate::metin::{Dil, EN, Metinler, TR};
+
+/// Hata ayrıntısı, iki dilde. Doğrulama ayrıntıları metin kümesinden kurulur (`ayrinti!`);
+/// alttaki kütüphanenin iletisi (serde, calamine) iki dilde aynı kalır (`Ayrinti::ham`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ayrinti {
+    /// Metnin geldiği `AyrintiMetinleri` alanının adı; ham iletide `None`.
+    pub anahtar: Option<&'static str>,
+    pub tr: String,
+    pub en: String,
+}
+
+impl Ayrinti {
+    /// Alttaki kütüphanenin iletisi: iki dilde aynı.
+    pub fn ham(m: impl std::fmt::Display) -> Self {
+        let m = m.to_string();
+        Ayrinti {
+            anahtar: None,
+            tr: m.clone(),
+            en: m,
+        }
+    }
+
+    /// Metin kümesinin `anahtar` alanından, her dilin kendi metniyle. `ayrinti!` makrosu alan
+    /// adını anahtar olarak kendisi yazar.
+    pub fn metinden(anahtar: &'static str, f: impl Fn(&Metinler) -> String) -> Self {
+        Ayrinti {
+            anahtar: Some(anahtar),
+            tr: f(&TR),
+            en: f(&EN),
+        }
+    }
+
+    /// Ayrıntının verilen dildeki metni.
+    pub fn dilde(&self, dil: Dil) -> &str {
+        match dil {
+            Dil::Tr => &self.tr,
+            Dil::En => &self.en,
+        }
+    }
+}
+
+/// `Display` Türkçe metindir (hata iletisinin `{0}`'ı; v0.3.1 ile aynı).
+impl std::fmt::Display for Ayrinti {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.tr)
+    }
+}
+
+/// `AyrintiMetinleri`'nin bir alanından `Ayrinti`: `ayrinti!(etiket_bos)` sabit metin,
+/// `ayrinti!(tohum_gecersiz(s))` kalıp işlevi. Anahtar alanın adıdır.
+macro_rules! ayrinti {
+    ($alan:ident) => {
+        $crate::error::Ayrinti::metinden(stringify!($alan), |m| m.ayrinti.$alan.to_string())
+    };
+    ($alan:ident ( $($arg:expr),* $(,)? )) => {
+        $crate::error::Ayrinti::metinden(stringify!($alan), |m| (m.ayrinti.$alan)($($arg),*))
+    };
+}
+pub(crate) use ayrinti;
+
+/// Hatanın arayüze giden alanları (spec §6). Alanı olmayan varyantta boş; ileti kurulurken
+/// arayüz kodla birlikte bu alanları kullanır, ayrıntı metnini ayrıştırmaz.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct HataAlanlari {
+    /// Excel satırı (1 tabanlı): `BASLIK_SATIRI_GECERSIZ` (seçilen satır), `HUCRE_COK_UZUN`.
+    pub satir: Option<u32>,
+    /// Sütun: `ONDALIK_AYIRICI_*` (başlık), `HUCRE_COK_UZUN` (Excel sütun harfi).
+    pub sutun: Option<String>,
+    /// `ONDALIK_AYIRICI_BELIRSIZ` örnekleri; `ONDALIK_AYIRICI_CELISKI`'de önce nokta, sonra
+    /// virgül örnekleri; `BIRDEN_FAZLA_KIMLIK`'te kimlik sütunlarının adları.
+    pub ornekler: Vec<String>,
+    /// Deney grubu büyüklüğü: `GRUP_BUYUKLUGU_ASIMI`, `GRUP_COK_KUCUK`.
+    pub n_t: Option<u32>,
+    /// Kontrol grubu büyüklüğü: `GRUP_BUYUKLUGU_ASIMI`, `GRUP_COK_KUCUK`.
+    pub n_c: Option<u32>,
+    /// Kişi sayısı: `GRUP_BUYUKLUGU_ASIMI` (gruplara alınabilecek), `AZAMI_CEKIM_ASILDI`,
+    /// `MATRIS_COK_BUYUK`.
+    pub n: Option<u32>,
+    /// Sayfa adı: `SAYFA_YOK`.
+    pub sayfa: Option<String>,
+    /// Denenen sayfa adları, denenme sırasıyla (spec §4.5); bugün hiçbir varyant doldurmaz.
+    pub denenen: Vec<String>,
+    /// Ayrıntı metin kümesinden geldiyse `AyrintiMetinleri` alanının adı.
+    pub ayrinti_anahtari: Option<String>,
+}
 
 /// `CoreError::kod()`'un bütün değerleri (sırası varyant sırasıyla). WASM'a özgü
 /// `GECERSIZ_DURUM` burada yoktur; TS `HataKodu` birleşimi bunun üzerine kurulur.
@@ -65,7 +159,7 @@ pub enum CoreError {
     KabulYok,
     /// Yapılandırma geçersiz.
     #[error("geçersiz yapılandırma: {0}")]
-    GecersizYapilandirma(String),
+    GecersizYapilandirma(Ayrinti),
     /// Sütunda hem nokta hem virgül ondalık ayırıcı kanıtı var.
     #[error("sütunda çelişkili ondalık ayırıcı: {sutun}")]
     OndalikAyiriciCeliski {
@@ -98,13 +192,13 @@ pub enum CoreError {
     BicimSurumuYeni { surum: u32, desteklenen: u32 },
     /// Parametreler sayfası ya da makine JSON'u okunamadı.
     #[error("parametreler okunamadı: {0}")]
-    ParametrelerOkunamadi(String),
+    ParametrelerOkunamadi(Ayrinti),
     /// Ayar şablonunun sürümü bu araçtan yeni.
     #[error("şablon sürümü yeni: {surum} (desteklenen {desteklenen})")]
     SablonSurumuYeni { surum: u32, desteklenen: u32 },
     /// Ayar şablonu okunamadı ya da geçersiz.
     #[error("şablon okunamadı: {0}")]
-    SablonOkunamadi(String),
+    SablonOkunamadi(Ayrinti),
     /// Beklenmeyen iç hata.
     #[error("iç hata: {0}")]
     IcHata(String),
@@ -139,64 +233,121 @@ impl CoreError {
         }
     }
 
-    /// Alttaki ayrıntı (ör. calamine iletisi) ya da yapılandırılmış alanların
-    /// kısa dökümü; ayrıntısı olmayan varyantta boş.
-    /// Arayüz kodu kendi Türkçe başlığıyla birlikte gösterdiği için `Display`
-    /// önekini ("dosya okunamadı: ") içermez; böylece metin yinelenmez.
+    /// Türkçe ayrıntı (`ayrinti_dilde(Dil::Tr)`; v0.3.1 ile aynı metin).
     pub fn ayrinti(&self) -> String {
+        self.ayrinti_dilde(Dil::Tr)
+    }
+
+    /// Alttaki ayrıntı (ör. calamine iletisi) ya da yapılandırılmış alanların kısa dökümü,
+    /// verilen dilde; ayrıntısı olmayan varyantta boş. Arayüz kodu kendi başlığıyla birlikte
+    /// gösterdiği için `Display` önekini ("dosya okunamadı: ") içermez; böylece metin
+    /// yinelenmez.
+    pub fn ayrinti_dilde(&self, dil: Dil) -> String {
+        let a = &dil.metinler().ayrinti;
         match self {
-            CoreError::Okunamadi(m)
-            | CoreError::Yazilamadi(m)
-            | CoreError::GecersizYapilandirma(m)
-            | CoreError::ParametrelerOkunamadi(m)
-            | CoreError::SablonOkunamadi(m)
-            | CoreError::IcHata(m) => m.clone(),
+            CoreError::Okunamadi(m) | CoreError::Yazilamadi(m) | CoreError::IcHata(m) => m.clone(),
+            CoreError::GecersizYapilandirma(d)
+            | CoreError::ParametrelerOkunamadi(d)
+            | CoreError::SablonOkunamadi(d) => d.dilde(dil).to_string(),
             CoreError::BosDosya | CoreError::KabulYok => String::new(),
-            CoreError::SayfaYok { sayfa } => format!("sayfa: {sayfa}"),
+            CoreError::SayfaYok { sayfa } => (a.sayfa)(sayfa),
             CoreError::BaslikSatiriGecersiz { satir, son_satir } => {
-                format!("satır: {satir}, son satır: {son_satir}")
+                (a.baslik_satiri)(*satir, *son_satir)
             }
             CoreError::SutunYapilandirmasiUyumsuz { ayrinti } => ayrinti.clone(),
-            CoreError::BirdenFazlaKimlik { sutunlar } => {
-                format!("sütunlar: {}", sutunlar.join(", "))
-            }
+            CoreError::BirdenFazlaKimlik { sutunlar } => (a.sutunlar)(&sutunlar.join(", ")),
             CoreError::GrupBuyukluguAsimi { n_t, n_c, n } => {
                 format!("n_t: {n_t}, n_c: {n_c}, n: {n}")
             }
             CoreError::GrupCokKucuk { n_t, n_c } => format!("n_t: {n_t}, n_c: {n_c}"),
             CoreError::BicimSurumuYeni { surum, desteklenen }
-            | CoreError::SablonSurumuYeni { surum, desteklenen } => {
-                format!("sürüm: {surum}, desteklenen: {desteklenen}")
+            | CoreError::SablonSurumuYeni { surum, desteklenen } => (a.surum)(*surum, *desteklenen),
+            CoreError::AzamiCekimAsildi { cekim, r, k, n } => (a.azami_cekim)(*cekim, *r, *k, *n),
+            CoreError::OndalikAyiriciCeliski {
+                sutun,
+                nokta,
+                virgul,
+            } => (a.ondalik_celiski)(sutun, &nokta.join(", "), &virgul.join(", ")),
+            CoreError::OndalikAyiriciBelirsiz { sutun, ornekler } => {
+                (a.ondalik_belirsiz)(sutun, &ornekler.join(", "))
             }
-            CoreError::AzamiCekimAsildi { cekim, r, k, n } => {
-                format!("çekim: {cekim}, r: {r}, K: {k}, N: {n}")
+            CoreError::DegiskenSayisiCokFazla { k, sinir } => (a.degisken_sayisi)(*k, *sinir),
+            CoreError::MatrisCokBuyuk { n, k } => (a.matris)(*n, *k),
+            CoreError::HucreCokUzun {
+                satir,
+                sutun,
+                uzunluk,
+            } => (a.hucre)(*satir, &crate::io::sutun_harfi(*sutun), *uzunluk),
+        }
+    }
+
+    /// Arayüzün iletiyi kurarken kullandığı alanlar (spec §6).
+    pub fn alanlar(&self) -> HataAlanlari {
+        let bos = HataAlanlari::default;
+        match self {
+            CoreError::Okunamadi(_)
+            | CoreError::BosDosya
+            | CoreError::Yazilamadi(_)
+            | CoreError::SutunYapilandirmasiUyumsuz { .. }
+            | CoreError::KabulYok
+            | CoreError::DegiskenSayisiCokFazla { .. }
+            | CoreError::BicimSurumuYeni { .. }
+            | CoreError::SablonSurumuYeni { .. }
+            | CoreError::IcHata(_) => bos(),
+            CoreError::GecersizYapilandirma(d)
+            | CoreError::ParametrelerOkunamadi(d)
+            | CoreError::SablonOkunamadi(d) => HataAlanlari {
+                ayrinti_anahtari: d.anahtar.map(str::to_string),
+                ..bos()
+            },
+            CoreError::SayfaYok { sayfa } => HataAlanlari {
+                sayfa: Some(sayfa.clone()),
+                ..bos()
+            },
+            CoreError::BaslikSatiriGecersiz { satir, .. } => HataAlanlari {
+                satir: Some(*satir),
+                ..bos()
+            },
+            CoreError::BirdenFazlaKimlik { sutunlar } => HataAlanlari {
+                ornekler: sutunlar.clone(),
+                ..bos()
+            },
+            CoreError::GrupBuyukluguAsimi { n_t, n_c, n } => HataAlanlari {
+                n_t: Some(*n_t),
+                n_c: Some(*n_c),
+                n: Some(*n),
+                ..bos()
+            },
+            CoreError::GrupCokKucuk { n_t, n_c } => HataAlanlari {
+                n_t: Some(*n_t),
+                n_c: Some(*n_c),
+                ..bos()
+            },
+            CoreError::AzamiCekimAsildi { n, .. } | CoreError::MatrisCokBuyuk { n, .. } => {
+                HataAlanlari {
+                    n: Some(*n),
+                    ..bos()
+                }
             }
             CoreError::OndalikAyiriciCeliski {
                 sutun,
                 nokta,
                 virgul,
-            } => format!(
-                "sütun: {sutun}; nokta örnekleri: {}; virgül örnekleri: {}",
-                nokta.join(", "),
-                virgul.join(", ")
-            ),
-            CoreError::OndalikAyiriciBelirsiz { sutun, ornekler } => {
-                format!("sütun: {sutun}; örnekler: {}", ornekler.join(", "))
-            }
-            CoreError::DegiskenSayisiCokFazla { k, sinir } => format!(
-                "kodlanmış değişken sayısı: {k}, sınır: {sinir}; çok düzeyli kategorik sütunlarda nadir düzeyleri birleştirin"
-            ),
-            CoreError::MatrisCokBuyuk { n, k } => {
-                format!("katılımcı: {n}, değişken: {k}; hücre sayısı en çok 10.000.000 olabilir")
-            }
-            CoreError::HucreCokUzun {
-                satir,
-                sutun,
-                uzunluk,
-            } => format!(
-                "satır: {satir}, sütun: {}, uzunluk: {uzunluk}",
-                crate::io::sutun_harfi(*sutun)
-            ),
+            } => HataAlanlari {
+                sutun: Some(sutun.clone()),
+                ornekler: nokta.iter().chain(virgul).cloned().collect(),
+                ..bos()
+            },
+            CoreError::OndalikAyiriciBelirsiz { sutun, ornekler } => HataAlanlari {
+                sutun: Some(sutun.clone()),
+                ornekler: ornekler.clone(),
+                ..bos()
+            },
+            CoreError::HucreCokUzun { satir, sutun, .. } => HataAlanlari {
+                satir: Some(*satir),
+                sutun: Some(crate::io::sutun_harfi(*sutun)),
+                ..bos()
+            },
         }
     }
 }
@@ -233,7 +384,7 @@ mod tests {
                 n: 40,
             },
             CoreError::KabulYok,
-            CoreError::GecersizYapilandirma(s()),
+            CoreError::GecersizYapilandirma(Ayrinti::ham("x")),
             CoreError::OndalikAyiriciCeliski {
                 sutun: s(),
                 nokta: vec![s()],
@@ -254,12 +405,12 @@ mod tests {
                 surum: 2,
                 desteklenen: 1,
             },
-            CoreError::ParametrelerOkunamadi(s()),
+            CoreError::ParametrelerOkunamadi(Ayrinti::ham("x")),
             CoreError::SablonSurumuYeni {
                 surum: 2,
                 desteklenen: 1,
             },
-            CoreError::SablonOkunamadi(s()),
+            CoreError::SablonOkunamadi(Ayrinti::ham("x")),
             CoreError::IcHata(s()),
         ];
         // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
@@ -386,7 +537,10 @@ mod tests {
             .ayrinti(),
             "sürüm: 2, desteklenen: 1"
         );
-        assert_eq!(CoreError::SablonOkunamadi("ham".into()).ayrinti(), "ham");
+        assert_eq!(
+            CoreError::SablonOkunamadi(Ayrinti::ham("ham")).ayrinti(),
+            "ham"
+        );
         assert_eq!(CoreError::BosDosya.ayrinti(), "");
         assert_eq!(CoreError::Okunamadi("ham".into()).ayrinti(), "ham");
     }

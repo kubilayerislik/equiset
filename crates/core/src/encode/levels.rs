@@ -49,8 +49,8 @@ pub fn build_levels(
     for m in merges {
         for f in &m.from {
             if !keys.iter().any(|k| k.as_deref() == Some(f.as_str())) {
-                return Err(CoreError::GecersizYapilandirma(format!(
-                    "Birleştirilecek düzey veride yok: {f}"
+                return Err(CoreError::GecersizYapilandirma(crate::error::ayrinti!(
+                    duzey_veride_yok(f)
                 )));
             }
             map.insert(f.as_str(), m.to.as_str());

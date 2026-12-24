@@ -16,6 +16,7 @@ import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { Tur } from "../tipler/cekirdek/Tur.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
+import type { WasmIstemciHatasi } from "../wasm-istemci-cekirdek.ts";
 import {
   COK_SECENEK_BILGISI,
   KIMLIK_BENZERI_NEDENI,
@@ -95,7 +96,8 @@ export type Calisma =
   | { tur: "bitti" }
   /** Kullanıcı iptal etti; Gruplar'da bildirim gösterilir. */
   | { tur: "iptal" }
-  | { tur: "hata"; kod: string; ayrinti: string };
+  /** Hata nesnesi (çekirdeğin yapılı hatası ya da web hatası) olduğu gibi taşınır. */
+  | ({ tur: "hata" } & WasmIstemciHatasi);
 
 /** Çekirdeğin ürettiği üç APA tablosu biçimi. */
 export type ApaUcBicim = { tr_virgul: ApaTablosu; tr_nokta: ApaTablosu; en: ApaTablosu };
@@ -193,7 +195,7 @@ export type Eylem =
       yapilandirma: AllocationConfig;
     }
   | { tur: "calismaIptal" }
-  | { tur: "calismaHata"; kod: string; ayrinti: string }
+  | ({ tur: "calismaHata" } & WasmIstemciHatasi)
   /** Sonuç ekranında α seçimi; gruplar yeniden oluşturulmaz. */
   | { tur: "alfaSec"; alfa: Alfa }
   /** Seçili α'nın dosyası indirildi. */
@@ -561,8 +563,10 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
     }
     case "calismaIptal":
       return { ...d, calisma: { tur: "iptal" } };
-    case "calismaHata":
-      return { ...d, calisma: { tur: "hata", kod: e.kod, ayrinti: e.ayrinti } };
+    case "calismaHata": {
+      const { tur: _tur, ...hata } = e;
+      return { ...d, calisma: { tur: "hata", ...hata } };
+    }
     case "alfaSec":
       return d.sonuc ? { ...d, sonAlfa: e.alfa, sonuc: { ...d.sonuc, alfa: e.alfa } } : d;
     case "indirildi": {

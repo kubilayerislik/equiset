@@ -1,9 +1,16 @@
 // Bütün hata ve uyarı metinleri (tasarım §8, yerleşim B). Arayüzde sabit metinle hata yazılmaz.
 // Metinler sorunu ve kullanıcının yapacağı şeyi söyler; istatistik terimi içermez.
+import type { HataAlanlari } from './tipler/cekirdek/HataAlanlari';
 import type { HataKodu } from './tipler/cekirdek/HataKodu';
 import type { MissingMethod } from './tipler/cekirdek/MissingMethod';
 import type { Uyari } from './tipler/cekirdek/Uyari';
-import type { ISTEMCI_HATA_KODLARI, WasmIstemciHatasi } from './wasm-istemci-cekirdek';
+import {
+  cekirdekHatasiMi,
+  type CekirdekHatasi,
+  type HataAyrintisi,
+  type ISTEMCI_HATA_KODLARI,
+  type WasmIstemciHatasi,
+} from './wasm-istemci-cekirdek.ts';
 
 /** Çekirdekte olmayan, yalnız web tarafının ürettiği kodlar. */
 export type WebKodu =
@@ -66,40 +73,47 @@ export const HATA_METINLERI: Record<HataKodu | WebKodu, string> = {
 
 const sayi = (n: number | string) => Number(n).toLocaleString('tr-TR');
 
-/** Ayrıntıdaki sayılarla ya da adlarla biçimlenen iletiler (çekirdek `ayrinti()` biçimleri). */
-function ozelMetin(kod: string, ayrinti: string): string | undefined {
+/** Boş hata alanları (alanı olmayan hata; arayüzün kendisinin kurduğu çekirdek hatası). */
+export function bosAlanlar(): HataAlanlari {
+  return {
+    satir: null,
+    sutun: null,
+    ornekler: [],
+    n_t: null,
+    n_c: null,
+    n: null,
+    sayfa: null,
+    denenen: [],
+    ayrinti_anahtari: null,
+  };
+}
+
+/**
+ * Çekirdeğin alanlarından (sayı, ad) biçimlenen iletiler (spec §6). Ayrıntı metni
+ * ayrıştırılmaz; gereken alan yoksa genel metin kullanılır.
+ */
+function ozelMetin(kod: string, a: HataAlanlari): string | undefined {
   switch (kod) {
     case 'HUCRE_COK_UZUN': {
-      // "satır: N, sütun: C, uzunluk: L"
-      const m = /satır: (\d+)(?:, sütun: ([A-Z]+))?/.exec(ayrinti);
-      if (!m) return undefined;
-      return m[2]
-        ? `${m[1]}. satırın ${m[2]} sütunundaki hücre ${HUCRE_SINIRI}`
-        : `${m[1]}. satırdaki bir hücre ${HUCRE_SINIRI}`;
+      if (a.satir === null) return undefined;
+      return a.sutun !== null
+        ? `${a.satir}. satırın ${a.sutun} sütunundaki hücre ${HUCRE_SINIRI}`
+        : `${a.satir}. satırdaki bir hücre ${HUCRE_SINIRI}`;
     }
-    case 'ONDALIK_AYIRICI_CELISKI': {
-      // "sütun: <ad>; nokta örnekleri: ...; virgül örnekleri: ..." (ad ";" içerebilir: açgözlü eşleşme)
-      const m = /^sütun: (.*); nokta örnekleri: /.exec(ayrinti);
-      if (!m) return undefined;
+    case 'ONDALIK_AYIRICI_CELISKI':
+      if (a.sutun === null) return undefined;
       // Tasarım §5.2: Devam nedeniyle ("… bu bilgiyi kapatın ya da dosyayı düzeltin.") aynı öneri.
-      return `“${m[1]}” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.`;
-    }
-    case 'ONDALIK_AYIRICI_BELIRSIZ': {
-      // "sütun: <ad>; örnekler: ..." (ad ";" içerebilir: açgözlü eşleşme)
-      const m = /^sütun: (.*); örnekler: /.exec(ayrinti);
-      if (!m) return undefined;
-      return `“${m[1]}” sütunundaki sayıların nasıl okunacağı belirsiz; Bilgiler ekranında bu sütun için bir seçim yapın.`;
-    }
-    case 'GRUP_COK_KUCUK': {
-      const m = /n_t: (\d+), n_c: (\d+)/.exec(ayrinti);
-      if (!m) return undefined;
-      return `Gruplar ${sayi(m[1]!)} ve ${sayi(m[2]!)} kişi olarak ayarlanmış; her grupta en az 2 kişi olmalı. Grup büyüklüklerini artırın.`;
-    }
+      return `“${a.sutun}” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.`;
+    case 'ONDALIK_AYIRICI_BELIRSIZ':
+      if (a.sutun === null) return undefined;
+      return `“${a.sutun}” sütunundaki sayıların nasıl okunacağı belirsiz; Bilgiler ekranında bu sütun için bir seçim yapın.`;
+    case 'GRUP_COK_KUCUK':
+      if (a.n_t === null || a.n_c === null) return undefined;
+      return `Gruplar ${sayi(a.n_t)} ve ${sayi(a.n_c)} kişi olarak ayarlanmış; her grupta en az 2 kişi olmalı. Grup büyüklüklerini artırın.`;
     case 'GRUP_BUYUKLUGU_ASIMI': {
-      const m = /n_t: (\d+), n_c: (\d+), n: (\d+)/.exec(ayrinti);
-      if (!m) return undefined;
-      const toplam = Number(m[1]) + Number(m[2]);
-      return `Gruplar ${sayi(m[1]!)} ve ${sayi(m[2]!)} kişi olarak ayarlanmış; toplam ${sayi(toplam)} kişi, gruplara alınabilecek ${sayi(m[3]!)} kişiyi aşıyor. Grup büyüklüklerini azaltın.`;
+      if (a.n_t === null || a.n_c === null || a.n === null) return undefined;
+      const toplam = a.n_t + a.n_c;
+      return `Gruplar ${sayi(a.n_t)} ve ${sayi(a.n_c)} kişi olarak ayarlanmış; toplam ${sayi(toplam)} kişi, gruplara alınabilecek ${sayi(a.n)} kişiyi aşıyor. Grup büyüklüklerini azaltın.`;
     }
     default:
       return undefined;
@@ -107,12 +121,21 @@ function ozelMetin(kod: string, ayrinti: string): string | undefined {
 }
 
 /**
- * İstemciden ya da çekirdekten gelen yakalanmış değeri `{ kod, ayrinti }`'ya çevirir; `kod`
- * taşımayan her değer (ör. beklenmeyen bir `Error`) `BILINMEYEN` olur.
+ * İstemciden ya da çekirdekten gelen yakalanmış değeri hata nesnesine çevirir: çekirdeğin
+ * yapılı hatası (alanlar, iki dilde ayrıntı) olduğu gibi kalır; başka tipli hata
+ * `{ kod, ayrinti }` olur; `kod` taşımayan her değer (ör. beklenmeyen bir `Error`) `BILINMEYEN` olur.
  */
 export function hataNesnesi(h: unknown): WasmIstemciHatasi {
   if (h && typeof h === 'object' && 'kod' in h) {
-    const { kod, ayrinti } = h as { kod: unknown; ayrinti?: unknown };
+    const { kod, ayrinti, alanlar } = h as { kod: unknown; ayrinti?: unknown; alanlar?: unknown };
+    if (alanlar && typeof alanlar === 'object' && ayrinti && typeof ayrinti === 'object') {
+      const { tr, en } = ayrinti as { tr?: unknown; en?: unknown };
+      return {
+        kod: String(kod) as HataKodu,
+        alanlar: alanlar as HataAlanlari,
+        ayrinti: { tr: String(tr ?? ''), en: String(en ?? '') },
+      } satisfies CekirdekHatasi;
+    }
     return { kod: String(kod), ayrinti: String(ayrinti ?? '') };
   }
   return { kod: 'BILINMEYEN', ayrinti: String(h) };
@@ -128,13 +151,18 @@ const TEKNIGI_GIZLI: ReadonlySet<string> = new Set(['AZAMI_CEKIM_ASILDI', 'DEGIS
 
 /**
  * Yerleşim B için hata gösterimi: Türkçe cümle, gri kod ve (varsa) gri "Ayrıntı" olarak
- * gösterilecek ham teknik ayrıntı (ör. `SABLON_OKUNAMADI`'nın İngilizce serde iletisi).
+ * gösterilecek teknik ayrıntı (ör. `SABLON_OKUNAMADI`'nın serde iletisi). Çekirdeğin hatasında
+ * cümle alanlardan kurulur ve ayrıntı `dil`e göre seçilir (spec §6); web tarafının hatasında
+ * tek ayrıntı vardır. Cümleler henüz yalnızca Türkçedir (İngilizceleri plan Görev 9'da).
  */
-export function hataGosterimi(kod: string, ayrinti: string): HataGosterimi {
+export function hataGosterimi(h: WasmIstemciHatasi, dil: keyof HataAyrintisi = 'tr'): HataGosterimi {
+  const { kod } = h;
   const metinler: Record<string, string> = HATA_METINLERI;
-  const ozel = ozelMetin(kod, ayrinti);
+  const cekirdek = cekirdekHatasiMi(h);
+  const ozel = cekirdek ? ozelMetin(kod, h.alanlar) : undefined;
+  const ayrinti = cekirdek ? h.ayrinti[dil] : h.ayrinti;
   const metin = ozel ?? metinler[kod] ?? HATA_METINLERI.BILINMEYEN;
-  // Özel biçim ayrıntıyı zaten cümleye çevirdiyse ayrıca gösterilmez.
+  // Özel biçim alanları zaten cümleye çevirdiyse ayrıntı ayrıca gösterilmez.
   const teknik = ozel !== undefined || TEKNIGI_GIZLI.has(kod) || !ayrinti ? null : ayrinti;
   return { metin, kod, teknik };
 }

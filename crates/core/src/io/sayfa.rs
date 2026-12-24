@@ -124,12 +124,14 @@ pub fn parametreler_sayfasi<R: Read + Seek>(kitap: &mut Xlsx<R>) -> Result<Strin
             return Ok(ad);
         }
     }
-    Err(CoreError::ParametrelerOkunamadi(format!(
-        "{} sayfası yok (A sütununda {BICIM_ANAHTARI} satırı olan sayfa yok)",
-        denenen
-            .iter()
-            .map(|a| format!("\"{a}\""))
-            .collect::<Vec<_>>()
-            .join(" / ")
-    )))
+    Err(CoreError::ParametrelerOkunamadi(
+        crate::error::Ayrinti::ham(format!(
+            "{} sayfası yok (A sütununda {BICIM_ANAHTARI} satırı olan sayfa yok)",
+            denenen
+                .iter()
+                .map(|a| format!("\"{a}\""))
+                .collect::<Vec<_>>()
+                .join(" / ")
+        )),
+    ))
 }

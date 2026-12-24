@@ -1,0 +1,349 @@
+//! Yapılı hata (spec §6; plan Görev 4): her kodun arayüze giden alanları ve iki dilde
+//! kurulan ayrıntısı. Türkçe ayrıntı v0.3.1'deki metinle aynıdır.
+
+use equiset_core::config::{birlestirmeleri_dogrula, etiketleri_dogrula};
+use equiset_core::error::Ayrinti;
+use equiset_core::{CoreError, Dil, HATA_KODLARI, HataAlanlari, LevelMerge, sablon_oku, tohum_coz};
+
+const TURKCE_HARFLER: [char; 12] = ['ç', 'ğ', 'ı', 'ö', 'ş', 'ü', 'Ç', 'Ğ', 'İ', 'Ö', 'Ş', 'Ü'];
+
+fn bos() -> HataAlanlari {
+    HataAlanlari::default()
+}
+
+fn s(m: &str) -> String {
+    m.to_string()
+}
+
+/// Her varyant için bir örnek ve beklenen alanlar (error.rs'teki örnek listesiyle aynı sıra).
+/// Veriler ASCII'dir: İngilizce ayrıntıda Türkçe harf yalnızca metinden gelebilir.
+fn ornekler() -> Vec<(CoreError, HataAlanlari)> {
+    let v = vec![
+        (CoreError::Okunamadi(s("x")), bos()),
+        (CoreError::BosDosya, bos()),
+        (CoreError::Yazilamadi(s("x")), bos()),
+        (
+            CoreError::SayfaYok { sayfa: s("Veri2") },
+            HataAlanlari {
+                sayfa: Some(s("Veri2")),
+                ..bos()
+            },
+        ),
+        (
+            CoreError::BaslikSatiriGecersiz {
+                satir: 5,
+                son_satir: 3,
+            },
+            HataAlanlari {
+                satir: Some(5),
+                ..bos()
+            },
+        ),
+        (
+            CoreError::SutunYapilandirmasiUyumsuz { ayrinti: s("x") },
+            bos(),
+        ),
+        (
+            CoreError::BirdenFazlaKimlik {
+                sutunlar: vec![s("No"), s("Kimlik")],
+            },
+            HataAlanlari {
+                ornekler: vec![s("No"), s("Kimlik")],
+                ..bos()
+            },
+        ),
+        (
+            CoreError::GrupBuyukluguAsimi {
+                n_t: 30,
+                n_c: 25,
+                n: 50,
+            },
+            HataAlanlari {
+                n_t: Some(30),
+                n_c: Some(25),
+                n: Some(50),
+                ..bos()
+            },
+        ),
+        (
+            CoreError::GrupCokKucuk { n_t: 1, n_c: 5 },
+            HataAlanlari {
+                n_t: Some(1),
+                n_c: Some(5),
+                ..bos()
+            },
+        ),
+        (
+            CoreError::AzamiCekimAsildi {
+                cekim: 10,
+                r: 2,
+                k: 3,
+                n: 40,
+            },
+            HataAlanlari {
+                n: Some(40),
+                ..bos()
+            },
+        ),
+        (CoreError::KabulYok, bos()),
+        (CoreError::GecersizYapilandirma(Ayrinti::ham("x")), bos()),
+        (
+            CoreError::OndalikAyiriciCeliski {
+                sutun: s("Maas; Ek"),
+                nokta: vec![s("12.5"), s("1.25")],
+                virgul: vec![s("3,5")],
+            },
+            HataAlanlari {
+                sutun: Some(s("Maas; Ek")),
+                ornekler: vec![s("12.5"), s("1.25"), s("3,5")],
+                ..bos()
+            },
+        ),
+        (
+            CoreError::OndalikAyiriciBelirsiz {
+                sutun: s("Maas"),
+                ornekler: vec![s("12.500"), s("9.800")],
+            },
+            HataAlanlari {
+                sutun: Some(s("Maas")),
+                ornekler: vec![s("12.500"), s("9.800")],
+                ..bos()
+            },
+        ),
+        (
+            CoreError::DegiskenSayisiCokFazla { k: 201, sinir: 200 },
+            bos(),
+        ),
+        (
+            CoreError::MatrisCokBuyuk { n: 50_001, k: 200 },
+            HataAlanlari {
+                n: Some(50_001),
+                ..bos()
+            },
+        ),
+        (
+            CoreError::HucreCokUzun {
+                satir: 3,
+                sutun: 1,
+                uzunluk: 32_768,
+            },
+            HataAlanlari {
+                satir: Some(3),
+                sutun: Some(s("B")),
+                ..bos()
+            },
+        ),
+        (
+            CoreError::BicimSurumuYeni {
+                surum: 4,
+                desteklenen: 3,
+            },
+            bos(),
+        ),
+        (CoreError::ParametrelerOkunamadi(Ayrinti::ham("x")), bos()),
+        (
+            CoreError::SablonSurumuYeni {
+                surum: 4,
+                desteklenen: 3,
+            },
+            bos(),
+        ),
+        (CoreError::SablonOkunamadi(Ayrinti::ham("x")), bos()),
+        (CoreError::IcHata(s("x")), bos()),
+    ];
+    let kodlar: Vec<&str> = v.iter().map(|(e, _)| e.kod()).collect();
+    assert_eq!(kodlar, HATA_KODLARI, "her kodun bir örneği olmalı");
+    v
+}
+
+#[test]
+fn her_kodun_alanlari() {
+    for (e, beklenen) in ornekler() {
+        assert_eq!(e.alanlar(), beklenen, "{}", e.kod());
+    }
+}
+
+#[test]
+fn alanlar_json_bicimi() {
+    let j = serde_json::to_value(
+        CoreError::HucreCokUzun {
+            satir: 3,
+            sutun: 1,
+            uzunluk: 32_768,
+        }
+        .alanlar(),
+    )
+    .unwrap();
+    assert_eq!(
+        j,
+        serde_json::json!({
+            "satir": 3,
+            "sutun": "B",
+            "ornekler": [],
+            "n_t": null,
+            "n_c": null,
+            "n": null,
+            "sayfa": null,
+            "denenen": [],
+            "ayrinti_anahtari": null,
+        })
+    );
+}
+
+/// Türkçe ayrıntı `ayrinti()` ile aynıdır; İngilizce ayrıntıda (ASCII veriyle) Türkçe harf yok.
+#[test]
+fn ayrinti_iki_dilde() {
+    for (e, _) in ornekler() {
+        assert_eq!(e.ayrinti_dilde(Dil::Tr), e.ayrinti(), "{}", e.kod());
+        let en = e.ayrinti_dilde(Dil::En);
+        assert!(
+            !en.chars().any(|c| TURKCE_HARFLER.contains(&c)),
+            "{}: {en}",
+            e.kod()
+        );
+    }
+    let e = CoreError::OndalikAyiriciBelirsiz {
+        sutun: s("Maas"),
+        ornekler: vec![s("12.500"), s("9.800")],
+    };
+    assert_eq!(
+        e.ayrinti_dilde(Dil::Tr),
+        "sütun: Maas; örnekler: 12.500, 9.800"
+    );
+    assert_eq!(
+        e.ayrinti_dilde(Dil::En),
+        "column: Maas; examples: 12.500, 9.800"
+    );
+    let e = CoreError::HucreCokUzun {
+        satir: 3,
+        sutun: 1,
+        uzunluk: 32_768,
+    };
+    assert_eq!(e.ayrinti_dilde(Dil::En), "row: 3, column: B, length: 32768");
+    // Alttaki kütüphanenin iletisi iki dilde aynı kalır.
+    let e = CoreError::SablonOkunamadi(Ayrinti::ham("missing field `x`"));
+    assert_eq!(e.ayrinti_dilde(Dil::Tr), "missing field `x`");
+    assert_eq!(e.ayrinti_dilde(Dil::En), "missing field `x`");
+}
+
+/// Doğrulama ayrıntısı metin kümesinden gelir: alan adı `ayrinti_anahtari`'dır, Türkçesi
+/// v0.3.1'deki metinle aynıdır.
+fn metinden(e: &CoreError, kod: &str, anahtar: &str, tr: &str, en: &str) {
+    assert_eq!(e.kod(), kod, "{e:?}");
+    assert_eq!(
+        e.alanlar().ayrinti_anahtari.as_deref(),
+        Some(anahtar),
+        "{e:?}"
+    );
+    assert_eq!(e.ayrinti(), tr);
+    assert_eq!(e.ayrinti_dilde(Dil::Tr), tr);
+    assert_eq!(e.ayrinti_dilde(Dil::En), en);
+}
+
+#[test]
+fn yapilandirma_ayrintilari_metin_kumesinden() {
+    let e = etiketleri_dogrula(&(s(" "), s("Kontrol"))).unwrap_err();
+    metinden(
+        &e,
+        "GECERSIZ_YAPILANDIRMA",
+        "etiket_bos",
+        "Grup etiketi boş olamaz",
+        "Group label cannot be empty",
+    );
+    let e = etiketleri_dogrula(&(s("A"), s("A"))).unwrap_err();
+    metinden(
+        &e,
+        "GECERSIZ_YAPILANDIRMA",
+        "etiketler_ayni",
+        "Grup etiketleri aynı olamaz",
+        "Group labels cannot be the same",
+    );
+    let e = etiketleri_dogrula(&(s("A"), "x".repeat(256))).unwrap_err();
+    metinden(
+        &e,
+        "GECERSIZ_YAPILANDIRMA",
+        "etiket_cok_uzun",
+        "Kontrol grubu etiketi çok uzun (256 karakter); en çok 255 karakter olabilir",
+        "Control group label is too long (256 characters); it can be at most 255 characters",
+    );
+    let zincir = [
+        LevelMerge {
+            from: vec![s("a")],
+            to: s("b"),
+        },
+        LevelMerge {
+            from: vec![s("b")],
+            to: s("c"),
+        },
+    ];
+    let e = birlestirmeleri_dogrula("Okul", &zincir).unwrap_err();
+    metinden(
+        &e,
+        "GECERSIZ_YAPILANDIRMA",
+        "zincirleme_birlestirme",
+        "Okul: zincirleme birleştirme; \"b\" hem hedef hem kaynak",
+        "Okul: chained merge; \"b\" is both a target and a source",
+    );
+    let e = tohum_coz("12a").unwrap_err();
+    metinden(
+        &e,
+        "GECERSIZ_YAPILANDIRMA",
+        "tohum_gecersiz",
+        "tohum geçersiz: 12a",
+        "invalid seed: 12a",
+    );
+}
+
+fn v030_sablonu() -> serde_json::Value {
+    let yol = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../testdata/surumler/v0.3.0-sablon.json"
+    );
+    serde_json::from_slice(&std::fs::read(yol).unwrap()).unwrap()
+}
+
+#[test]
+fn sablon_ayrintilari_metin_kumesinden() {
+    // Sürüm 1 şablonunda iki kimlik (io/eski.rs).
+    let mut v = v030_sablonu();
+    v["sutunlar"][1]["rol"] = "id".into();
+    let e = sablon_oku(&serde_json::to_vec(&v).unwrap()).unwrap_err();
+    metinden(
+        &e,
+        "SABLON_OKUNAMADI",
+        "sablonda_birden_fazla_kimlik",
+        "Şablonda birden fazla kimlik sütunu var: Kimlik, Yaş",
+        "The template has more than one ID column: Kimlik, Yaş",
+    );
+    // Yinelenen başlık (sablon/oku.rs).
+    let mut v = v030_sablonu();
+    v["sutunlar"][2]["baslik"] = "Yaş".into();
+    let e = sablon_oku(&serde_json::to_vec(&v).unwrap()).unwrap_err();
+    metinden(
+        &e,
+        "SABLON_OKUNAMADI",
+        "baslik_yinelenmis",
+        "başlık yinelenmiş: Yaş",
+        "duplicate header: Yaş",
+    );
+    // Yapılandırma kuralından gelen ayrıntı şablon hatasına çevrilirken anahtarını korur.
+    let mut v = v030_sablonu();
+    v["grup_etiketleri"] = serde_json::json!(["Deney", "Deney"]);
+    let e = sablon_oku(&serde_json::to_vec(&v).unwrap()).unwrap_err();
+    metinden(
+        &e,
+        "SABLON_OKUNAMADI",
+        "etiketler_ayni",
+        "Grup etiketleri aynı olamaz",
+        "Group labels cannot be the same",
+    );
+    // Sürüm alanı yok.
+    let e = sablon_oku(b"{}").unwrap_err();
+    metinden(
+        &e,
+        "SABLON_OKUNAMADI",
+        "sablon_surumu_yok",
+        "sablon_surumu yok ya da sayı değil",
+        "sablon_surumu is missing or not a number",
+    );
+}

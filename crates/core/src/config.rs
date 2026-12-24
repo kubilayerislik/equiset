@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::CoreError;
+use crate::error::{Ayrinti, CoreError, ayrinti};
 use crate::io::sonuc::GRUP_ATANMADI;
 
 /// Varsayılan grup etiketleri (deney, kontrol).
@@ -149,39 +149,30 @@ impl AllocationConfig {
     /// birleştirmeler.
     pub fn dogrula(&self) -> Result<(), CoreError> {
         etiketleri_dogrula(&self.group_labels)?;
-        let gecersiz = |m: String| Err(CoreError::GecersizYapilandirma(m));
+        let gecersiz = |a: Ayrinti| Err(CoreError::GecersizYapilandirma(a));
         if !CREATED_AT_ARALIGI.contains(&self.created_at_unix_ms) {
-            return gecersiz("Oluşturulma zamanı geçerli aralıkta değil (1900–9999)".to_string());
+            return gecersiz(ayrinti!(olusturma_zamani));
         }
         if let Some(k) = self.kimlik_sutunu {
             let Some(c) = self.columns.iter().find(|c| c.index == k) else {
-                return gecersiz(format!("Kişileri tanıtan sütun ({k}) sütun listesinde yok"));
+                return gecersiz(ayrinti!(kimlik_listede_yok(&k.to_string())));
             };
             if c.dengelensin {
-                return gecersiz(format!("{}: kişileri tanıtan sütun dengelenemez", c.header));
+                return gecersiz(ayrinti!(kimlik_dengelenemez(&c.header)));
             }
             if c.esit_dagit {
-                return gecersiz(format!(
-                    "{}: kişileri tanıtan sütun orantılı dağıtılamaz",
-                    c.header
-                ));
+                return gecersiz(ayrinti!(kimlik_orantili_dagitilamaz(&c.header)));
             }
         }
         for c in &self.columns {
             if c.esit_dagit && c.tur != Tur::Secenek {
-                return gecersiz(format!(
-                    "{}: orantılı dağıtılan bilgi seçenekli olmalı",
-                    c.header
-                ));
+                return gecersiz(ayrinti!(orantili_secenekli_olmali(&c.header)));
             }
             if c.esit_dagit && !c.dengelensin {
-                return gecersiz(format!(
-                    "{}: orantılı dağıtılan bilgi dengelenmeli",
-                    c.header
-                ));
+                return gecersiz(ayrinti!(orantili_dengelenmeli(&c.header)));
             }
             if c.tur == Tur::Kullanilamaz && c.dengelensin {
-                return gecersiz(format!("{}: kullanılamaz bilgi dengelenemez", c.header));
+                return gecersiz(ayrinti!(kullanilamaz_dengelenemez(&c.header)));
             }
             birlestirmeleri_dogrula(&c.header, &c.merges)?;
         }
@@ -191,26 +182,22 @@ impl AllocationConfig {
 
 /// Grup etiketi kuralları (yapılandırma ve ayar şablonu ortak kullanır).
 pub fn etiketleri_dogrula(etiketler: &(String, String)) -> Result<(), CoreError> {
-    let gecersiz = |m: String| Err(CoreError::GecersizYapilandirma(m));
+    let gecersiz = |a: Ayrinti| Err(CoreError::GecersizYapilandirma(a));
     let (l_t, l_c) = (etiketler.0.trim(), etiketler.1.trim());
     if l_t.is_empty() || l_c.is_empty() {
-        return gecersiz("Grup etiketi boş olamaz".to_string());
+        return gecersiz(ayrinti!(etiket_bos));
     }
     if l_t == l_c {
-        return gecersiz("Grup etiketleri aynı olamaz".to_string());
+        return gecersiz(ayrinti!(etiketler_ayni));
     }
-    for (ad, etiket) in [("Deney", &etiketler.0), ("Kontrol", &etiketler.1)] {
+    for (deney, etiket) in [(true, &etiketler.0), (false, &etiketler.1)] {
         let birim = etiket.encode_utf16().count();
         if birim > GRUP_ETIKETI_SINIRI {
-            return gecersiz(format!(
-                "{ad} grubu etiketi çok uzun ({birim} karakter); en çok {GRUP_ETIKETI_SINIRI} karakter olabilir"
-            ));
+            return gecersiz(ayrinti!(etiket_cok_uzun(deney, birim, GRUP_ETIKETI_SINIRI)));
         }
     }
     if l_t == GRUP_ATANMADI || l_c == GRUP_ATANMADI {
-        return gecersiz(format!(
-            "Grup etiketi \"{GRUP_ATANMADI}\" olamaz (atanmayan katılımcılar için ayrılmıştır)"
-        ));
+        return gecersiz(ayrinti!(etiket_ayrilmis(GRUP_ATANMADI)));
     }
     Ok(())
 }
@@ -225,9 +212,8 @@ pub fn birlestirmeleri_dogrula(sutun: &str, merges: &[LevelMerge]) -> Result<(),
             if let Some(onceki) = hedefler.insert(f.as_str(), m.to.as_str())
                 && onceki != m.to
             {
-                return Err(CoreError::GecersizYapilandirma(format!(
-                    "{sutun}: \"{f}\" düzeyi birden fazla birleştirmede ({onceki}, {})",
-                    m.to
+                return Err(CoreError::GecersizYapilandirma(ayrinti!(
+                    duzey_cok_birlestirmede(sutun, f, onceki, &m.to)
                 )));
             }
         }
@@ -239,9 +225,8 @@ pub fn birlestirmeleri_dogrula(sutun: &str, merges: &[LevelMerge]) -> Result<(),
         .collect();
     for m in merges {
         if kaynaklar.contains(m.to.as_str()) {
-            return Err(CoreError::GecersizYapilandirma(format!(
-                "{sutun}: zincirleme birleştirme; \"{}\" hem hedef hem kaynak",
-                m.to
+            return Err(CoreError::GecersizYapilandirma(ayrinti!(
+                zincirleme_birlestirme(sutun, &m.to)
             )));
         }
     }

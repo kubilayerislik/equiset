@@ -105,11 +105,16 @@ impl From<equiset_core::Progress> for IlerlemeView {
     }
 }
 
-/// JS'e atılan hata nesnesi.
-#[derive(Debug, Clone, PartialEq, Tsify, Serialize, Deserialize)]
+/// JS'e atılan hata nesnesi (spec §6): kod, arayüzün iletiyi kurduğu alanlar ve iki dilde
+/// teknik ayrıntı; arayüz ayrıntıyı kendi diline göre seçer. Yalnızca atılır (`Ts<T>` ile
+/// dönmez); TS tarafı `wasm-istemci-cekirdek.ts`'teki `isciHataYaniti` ile çözer.
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct WasmHata {
     pub kod: String,
-    pub ayrinti: String,
+    /// Kutulu: `Result<_, WasmHata>` dönüşleri küçük kalsın (clippy `result_large_err`).
+    pub alanlar: Box<equiset_core::HataAlanlari>,
+    pub ayrinti_tr: String,
+    pub ayrinti_en: String,
 }
 
 impl From<equiset_core::Cell> for CellView {
@@ -153,11 +158,16 @@ impl From<equiset_core::WorkbookInfo> for InspectResult {
 }
 
 impl WasmHata {
-    /// Yeni hata nesnesi.
-    pub fn yeni(kod: &str, ayrinti: impl Into<String>) -> Self {
+    /// Çekirdekte karşılığı olmayan hata (ör. `GECERSIZ_DURUM`); alanları boş.
+    pub fn yeni(kod: &str, ayrinti: equiset_core::Ayrinti) -> Self {
         WasmHata {
             kod: kod.into(),
-            ayrinti: ayrinti.into(),
+            alanlar: Box::new(equiset_core::HataAlanlari {
+                ayrinti_anahtari: ayrinti.anahtar.map(str::to_string),
+                ..Default::default()
+            }),
+            ayrinti_tr: ayrinti.tr,
+            ayrinti_en: ayrinti.en,
         }
     }
 }
@@ -170,9 +180,12 @@ impl From<equiset_core::CoreError> for WasmHata {
 
 impl From<&equiset_core::CoreError> for WasmHata {
     fn from(e: &equiset_core::CoreError) -> Self {
+        use equiset_core::Dil;
         WasmHata {
             kod: e.kod().into(),
-            ayrinti: e.ayrinti(),
+            alanlar: Box::new(e.alanlar()),
+            ayrinti_tr: e.ayrinti_dilde(Dil::Tr),
+            ayrinti_en: e.ayrinti_dilde(Dil::En),
         }
     }
 }
@@ -258,12 +271,32 @@ mod tests {
     fn hata_donusumu_kod_ve_ayrinti() {
         let h = WasmHata::from(&CoreError::BosDosya);
         assert_eq!(h.kod, "BOS_DOSYA");
-        assert_eq!(h.ayrinti, "");
+        assert_eq!((h.ayrinti_tr.as_str(), h.ayrinti_en.as_str()), ("", ""));
         let h = WasmHata::from(&CoreError::Okunamadi("x".into()));
         assert_eq!(h.kod, "OKUNAMADI");
-        assert_eq!(h.ayrinti, "x");
+        assert_eq!((h.ayrinti_tr.as_str(), h.ayrinti_en.as_str()), ("x", "x"));
         let h = WasmHata::from(&CoreError::Yazilamadi("y".into()));
         assert_eq!(h.kod, "YAZILAMADI");
-        assert_eq!(h.ayrinti, "y");
+        assert_eq!(h.ayrinti_tr, "y");
+    }
+
+    /// Yapılı hata: alanlar çekirdeğinkidir, ayrıntı iki dilde kurulur (spec §6).
+    #[test]
+    fn hata_donusumu_alanlar_ve_iki_dil() {
+        let e = CoreError::HucreCokUzun {
+            satir: 12,
+            sutun: 2,
+            uzunluk: 40_000,
+        };
+        let h = WasmHata::from(&e);
+        assert_eq!(*h.alanlar, e.alanlar());
+        assert_eq!(h.ayrinti_tr, "satır: 12, sütun: C, uzunluk: 40000");
+        assert_eq!(h.ayrinti_en, "row: 12, column: C, length: 40000");
+        let j = serde_json::to_value(&h).unwrap();
+        let mut anahtarlar: Vec<&String> = j.as_object().unwrap().keys().collect();
+        anahtarlar.sort();
+        assert_eq!(anahtarlar, ["alanlar", "ayrinti_en", "ayrinti_tr", "kod"]);
+        assert_eq!(j["alanlar"]["satir"], 12);
+        assert_eq!(j["alanlar"]["sutun"], "C");
     }
 }

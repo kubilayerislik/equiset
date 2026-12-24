@@ -95,6 +95,82 @@ metin_yapilari! {
         grup apa: ApaMetinleri;
         /// Sonuç dosyasının varsayılan sayfa adları (spec §4.2).
         grup sayfa: SayfaAdlari;
+        /// Hata ayrıntıları (spec §6): arayüzün "Ayrıntı" bölmesinde gösterilen metin.
+        grup ayrinti: AyrintiMetinleri;
+    }
+
+    /// Çekirdek hatalarının ayrıntı metinleri (spec §6; `CoreError::ayrinti_dilde`). Arayüz
+    /// iletinin kendisini kendi metinleriyle kurar; buradaki metin, kodun yanında gösterilen
+    /// teknik ayrıntıdır. Yapılandırma ve şablon doğrulamasının ayrıntıları `error::Ayrinti`
+    /// ile kurulur; alanın adı arayüze `HataAlanlari::ayrinti_anahtari` olarak gider.
+    /// İngilizce metinler taslaktır (kesin metinleri proje sahibi verir; plan Görev 12).
+    pub struct AyrintiMetinleri {
+        /// `SAYFA_YOK`: sayfanın adı.
+        kalip sayfa: fn(&str) -> String => ("S");
+        /// `BASLIK_SATIRI_GECERSIZ`: seçilen satır ve sayfanın son satırı.
+        kalip baslik_satiri: fn(u32, u32) -> String => (5, 3);
+        /// `BIRDEN_FAZLA_KIMLIK`: virgülle ayrılmış sütun adları.
+        kalip sutunlar: fn(&str) -> String => ("A, B");
+        /// `BICIM_SURUMU_YENI`, `SABLON_SURUMU_YENI`: dosyanın sürümü ve desteklenen sürüm.
+        kalip surum: fn(u32, u32) -> String => (4, 3);
+        /// `AZAMI_CEKIM_ASILDI`: çekim sayısı, r, K, N.
+        kalip azami_cekim: fn(u64, u32, u32, u32) -> String => (10, 2, 3, 40);
+        /// `ONDALIK_AYIRICI_CELISKI`: sütun, nokta örnekleri, virgül örnekleri.
+        kalip ondalik_celiski: fn(&str, &str, &str) -> String => ("S", "1.5", "2,5");
+        /// `ONDALIK_AYIRICI_BELIRSIZ`: sütun ve örnekler.
+        kalip ondalik_belirsiz: fn(&str, &str) -> String => ("S", "1.500");
+        /// `DEGISKEN_SAYISI_COK_FAZLA`: kodlanmış değişken sayısı ve sınır.
+        kalip degisken_sayisi: fn(u32, u32) -> String => (201, 200);
+        /// `MATRIS_COK_BUYUK`: katılımcı ve değişken sayısı.
+        kalip matris: fn(u32, u32) -> String => (50_001, 200);
+        /// `HUCRE_COK_UZUN`: Excel satırı, sütun harfi, UTF-16 uzunluğu.
+        kalip hucre: fn(u32, &str, u32) -> String => (3, "B", 32_768);
+        /// Oluşturulma zamanı aralık dışında.
+        metin olusturma_zamani: &'static str;
+        /// Kimlik sütunu (dizini ya da başlığı) sütun listesinde yok.
+        kalip kimlik_listede_yok: fn(&str) -> String => ("No");
+        /// Kimlik sütunu dengelensin işaretli (sütun başlığı).
+        kalip kimlik_dengelenemez: fn(&str) -> String => ("No");
+        /// Kimlik sütunu orantılı dağıtılsın işaretli.
+        kalip kimlik_orantili_dagitilamaz: fn(&str) -> String => ("No");
+        /// Orantılı dağıtılan sütun seçenekli değil.
+        kalip orantili_secenekli_olmali: fn(&str) -> String => ("S");
+        /// Orantılı dağıtılan sütun dengelenmiyor.
+        kalip orantili_dengelenmeli: fn(&str) -> String => ("S");
+        /// Kullanılamaz sütun dengelensin işaretli.
+        kalip kullanilamaz_dengelenemez: fn(&str) -> String => ("S");
+        /// Şablonda türü bilinmeyen ya da kullanılamaz sütun dengelensin işaretli.
+        kalip turu_bilinmeyen_dengelenemez: fn(&str) -> String => ("S");
+        /// Grup etiketi boş.
+        metin etiket_bos: &'static str;
+        /// İki grup etiketi aynı.
+        metin etiketler_ayni: &'static str;
+        /// Grup etiketi çok uzun: deney grubu mu (değilse kontrol), uzunluk, sınır.
+        kalip etiket_cok_uzun: fn(bool, usize, usize) -> String => (true, 256, 255);
+        /// Grup etiketi atanmayanlara ayrılmış değer (değer argümandır).
+        kalip etiket_ayrilmis: fn(&str) -> String => ("X");
+        /// Bir düzey birden fazla birleştirmede: sütun, düzey, önceki hedef, yeni hedef.
+        kalip duzey_cok_birlestirmede: fn(&str, &str, &str, &str) -> String => ("S", "a", "b", "c");
+        /// Zincirleme birleştirme: sütun ve hem hedef hem kaynak olan düzey.
+        kalip zincirleme_birlestirme: fn(&str, &str) -> String => ("S", "b");
+        /// Birleştirilecek düzey veride yok.
+        kalip duzey_veride_yok: fn(&str) -> String => ("a");
+        /// Tohum metni geçersiz.
+        kalip tohum_gecersiz: fn(&str) -> String => ("12a");
+        /// Şablonda yinelenen başlık.
+        kalip baslik_yinelenmis: fn(&str) -> String => ("S");
+        /// Sürüm 1 sonuç dosyasında birden fazla kimlik sütunu (virgülle ayrılmış adlar).
+        kalip birden_fazla_kimlik: fn(&str) -> String => ("A, B");
+        /// Sürüm 1 şablonunda birden fazla kimlik sütunu (virgülle ayrılmış adlar).
+        kalip sablonda_birden_fazla_kimlik: fn(&str) -> String => ("A, B");
+        /// Sonuç dosyasının makine JSON'unda `config` yok.
+        metin config_yok: &'static str;
+        /// Şablon JSON'unda `sablon_surumu` yok ya da sayı değil.
+        metin sablon_surumu_yok: &'static str;
+        /// Şablon JSON'unda desteklenmeyen `sablon_surumu`.
+        kalip gecersiz_sablon_surumu: fn(u64) -> String => (0);
+        /// WASM atayıcısı `finish`ten sonra kullanıldı (`GECERSIZ_DURUM`).
+        metin gecersiz_durum: &'static str;
     }
 
     /// Sonuç dosyasının varsayılan sayfa adları, sayfa görevi başına (spec §4.2, §4.3).
@@ -131,7 +207,7 @@ metin_yapilari! {
     }
 }
 
-alan_sayici!(Metinler, ApaMetinleri, SayfaAdlari);
+alan_sayici!(Metinler, ApaMetinleri, SayfaAdlari, AyrintiMetinleri);
 
 /// Bir metin kümesinin bütün alanları, tanım sırasıyla: (`Yapı.alan`, metin). Kalıp işlevleri
 /// örnek argümanlarıyla çağrılır. Eksiksizlik testleri içindir.

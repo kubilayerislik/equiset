@@ -5,6 +5,7 @@ import type { EkranOzellikleri } from '../App';
 import {
   BOS_SUTUN_ACIKLAMASI,
   SABIT_SUTUN_ACIKLAMASI,
+  bosAlanlar,
   hataGosterimi,
   kapaliCeliskiMetni,
   uyariMetni,
@@ -246,10 +247,13 @@ function BilgiSatiri({
       <HataKutusu
         key="celiski"
         tur="hata"
-        {...hataGosterimi(
-          'ONDALIK_AYIRICI_CELISKI',
-          `sütun: ${b.baslik}; nokta örnekleri: ${celiski.nokta.join(', ')}; virgül örnekleri: ${celiski.virgul.join(', ')}`,
-        )}
+        {...hataGosterimi({
+          kod: 'ONDALIK_AYIRICI_CELISKI',
+          // Çekirdeğin bu hatadaki alanları (spec §6): sütun ve önce nokta, sonra virgül örnekleri.
+          alanlar: { ...bosAlanlar(), sutun: b.baslik, ornekler: [...celiski.nokta, ...celiski.virgul] },
+          // İleti alanlardan kurulur; ayrıntı ayrıca gösterilmez.
+          ayrinti: { tr: '', en: '' },
+        })}
       />
     ),
     b.acik && kategorik && <DigerOnerisi key="diger" durum={durum} b={b} gonder={gonder} />,

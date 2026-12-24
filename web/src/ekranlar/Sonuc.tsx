@@ -244,7 +244,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
         </button>
         {sablonHatasi && (
           <div data-testid="sablon-hatasi" className="mt-2.5 w-full text-left">
-            <HataKutusu tur="hata" {...hataGosterimi(sablonHatasi.kod, sablonHatasi.ayrinti)} />
+            <HataKutusu tur="hata" {...hataGosterimi(sablonHatasi)} />
           </div>
         )}
       </div>

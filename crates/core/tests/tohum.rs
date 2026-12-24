@@ -72,7 +72,7 @@ fn tohum_coz_ve_metni() {
     assert_eq!(tohum_coz("18446744073709551615").unwrap(), u64::MAX);
     let e = tohum_coz("12a").unwrap_err();
     assert_eq!(e.kod(), "GECERSIZ_YAPILANDIRMA");
-    assert!(matches!(&e, CoreError::GecersizYapilandirma(m) if m == "tohum geçersiz: 12a"));
+    assert!(matches!(&e, CoreError::GecersizYapilandirma(m) if m.tr == "tohum geçersiz: 12a"));
 }
 
 #[test]

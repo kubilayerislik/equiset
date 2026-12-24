@@ -151,6 +151,30 @@ test('sablonYapilandirmadan -> sablonYaz -> sablonOku gidiş-dönüşü; sablonE
   // Şablona parametre olarak verilen α yazılır; geçersiz α GECERSIZ_YAPILANDIRMA atar.
   assert.equal(JSON.parse(sablonYapilandirmadan(YAPILANDIRMA, '0.001')).alfa, '0.001');
   assert.throws(() => sablonYapilandirmadan(YAPILANDIRMA, '0.02'), { kod: 'GECERSIZ_YAPILANDIRMA' });
+  // Atılan hata yapıdır: kod, alanlar (boş alan `null`) ve iki dilde ayrıntı (spec §6).
+  const ayniEtiket = JSON.stringify({ ...JSON.parse(sablon), grup_etiketleri: ['A', 'A'] });
+  let atilan: unknown;
+  try {
+    sablonYaz(ayniEtiket);
+  } catch (h) {
+    atilan = h;
+  }
+  assert.deepEqual(atilan, {
+    kod: 'SABLON_OKUNAMADI',
+    alanlar: {
+      satir: null,
+      sutun: null,
+      ornekler: [],
+      n_t: null,
+      n_c: null,
+      n: null,
+      sayfa: null,
+      denenen: [],
+      ayrinti_anahtari: 'etiketler_ayni',
+    },
+    ayrinti_tr: 'Grup etiketleri aynı olamaz',
+    ayrinti_en: 'Group labels cannot be the same',
+  });
   const s = new SayfaAnalizi(new Uint8Array(readFileSync(KUCUK)), 'Katılımcılar', 1);
   try {
     const e = JSON.parse(s.sablonEslestir(sablon));

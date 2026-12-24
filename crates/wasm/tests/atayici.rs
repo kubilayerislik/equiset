@@ -215,7 +215,15 @@ fn finish_sonrasi_gecersiz_durum() {
     );
     assert_eq!(a.finish().unwrap_err().kod, "GECERSIZ_DURUM");
     assert_eq!(a.step(1).unwrap_err().kod, "GECERSIZ_DURUM");
-    assert_eq!(a.kriter().unwrap_err().kod, "GECERSIZ_DURUM");
+    let h = a.kriter().unwrap_err();
+    assert_eq!(h.kod, "GECERSIZ_DURUM");
+    // Ayrıntı metin kümesinden, iki dilde; anahtar alanın adıdır.
+    assert_eq!(
+        h.alanlar.ayrinti_anahtari.as_deref(),
+        Some("gecersiz_durum")
+    );
+    assert_eq!(h.ayrinti_tr, equiset_core::metin::TR.ayrinti.gecersiz_durum);
+    assert_eq!(h.ayrinti_en, equiset_core::metin::EN.ayrinti.gecersiz_durum);
 }
 
 #[test]
@@ -252,7 +260,12 @@ fn cekirdek_hatasi_kodu_gecer() {
         Ok(_) => panic!("hata bekleniyordu"),
         Err(h) => {
             assert_eq!(h.kod, "GECERSIZ_YAPILANDIRMA");
-            assert!(h.ayrinti.contains("Atanmadı"));
+            assert!(h.ayrinti_tr.contains("Atanmadı"));
+            assert!(h.ayrinti_en.contains("Atanmadı"));
+            assert_eq!(
+                h.alanlar.ayrinti_anahtari.as_deref(),
+                Some("etiket_ayrilmis")
+            );
         }
     }
     match atayici_yeni(b"", &kanonik()) {

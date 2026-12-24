@@ -8,7 +8,7 @@ use crate::config::{
     AcceptanceProb, Alfa, AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici,
     Tur,
 };
-use crate::error::CoreError;
+use crate::error::{Ayrinti, CoreError, ayrinti};
 use crate::sablon::{SABLON_SURUMU, Sablon, SablonSutunu};
 
 /// Sürüm 1'in sütun rolü (`ColumnSpec.role`).
@@ -83,8 +83,9 @@ struct YapilandirmaV1 {
 /// türü bilinmeyen sütun (`unused`, kimlik) `kullanilamaz` olur; α = 0,05. Birden fazla `id`
 /// `ParametrelerOkunamadi` ile reddedilir.
 pub(crate) fn v1_yapilandirma(deger: serde_json::Value) -> Result<AllocationConfig, CoreError> {
-    let okunamadi = |m: String| CoreError::ParametrelerOkunamadi(m);
-    let v: YapilandirmaV1 = serde_json::from_value(deger).map_err(|e| okunamadi(e.to_string()))?;
+    let okunamadi = CoreError::ParametrelerOkunamadi;
+    let v: YapilandirmaV1 =
+        serde_json::from_value(deger).map_err(|e| okunamadi(Ayrinti::ham(e)))?;
     let mut kimlikler: Vec<&SutunV1> = Vec::new();
     let mut columns = Vec::with_capacity(v.columns.len());
     for s in &v.columns {
@@ -106,10 +107,7 @@ pub(crate) fn v1_yapilandirma(deger: serde_json::Value) -> Result<AllocationConf
     }
     if kimlikler.len() > 1 {
         let adlar: Vec<&str> = kimlikler.iter().map(|s| s.header.as_str()).collect();
-        return Err(okunamadi(format!(
-            "birden fazla kimlik sütunu: {}",
-            adlar.join(", ")
-        )));
+        return Err(okunamadi(ayrinti!(birden_fazla_kimlik(&adlar.join(", ")))));
     }
     Ok(AllocationConfig {
         input_name: v.input_name,
@@ -151,7 +149,7 @@ struct SablonV1 {
 }
 
 fn sablon_okunamadi(m: impl std::fmt::Display) -> CoreError {
-    CoreError::SablonOkunamadi(m.to_string())
+    CoreError::SablonOkunamadi(Ayrinti::ham(m))
 }
 
 /// Sürüm 1 sütunlarından şablon: tür bilinmeyen (`unused`, kimlik) `None` kalır ve eşleştirmede
@@ -168,9 +166,8 @@ fn v1_sablon_kur(
         .map(|s| s.baslik.as_str())
         .collect();
     if kimlikler.len() > 1 {
-        return Err(sablon_okunamadi(format!(
-            "Şablonda birden fazla kimlik sütunu var: {}",
-            kimlikler.join(", ")
+        return Err(CoreError::SablonOkunamadi(ayrinti!(
+            sablonda_birden_fazla_kimlik(&kimlikler.join(", "))
         )));
     }
     let kimlik_sutunu = kimlikler.first().map(|s| s.to_string());

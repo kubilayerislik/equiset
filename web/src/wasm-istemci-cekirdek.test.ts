@@ -83,6 +83,27 @@ test('sonuç ve hata yanıtları kimliğe göre eşlenir', { timeout: 2000 }, as
   assert.deepEqual(await reddedilir(s2), { kod: 'OKUNAMADI', ayrinti: 'bozuk' });
 });
 
+test('çekirdeğin yapılı hatası alanları ve iki dildeki ayrıntısıyla reddedilir', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s = i.incele(new ArrayBuffer(1));
+  const { id } = k.gonderilenler[1] as { id: number };
+  const alanlar = {
+    satir: 12,
+    sutun: 'C',
+    ornekler: [],
+    n_t: null,
+    n_c: null,
+    n: null,
+    sayfa: null,
+    denenen: [],
+    ayrinti_anahtari: null,
+  };
+  const ayrinti = { tr: 'satır: 12, sütun: C, uzunluk: 40000', en: 'row: 12, column: C, length: 40000' };
+  k.ilet({ tur: 'hata', id, kod: 'HUCRE_COK_UZUN', alanlar, ayrinti });
+  assert.deepEqual(await reddedilir(s), { kod: 'HUCRE_COK_UZUN', alanlar, ayrinti });
+});
+
 test('postMessage istisnası biçimli retle sonuçlanır, bekleyen kayıt sızmaz', { timeout: 2000 }, async () => {
   const k = new SahteKanal();
   const i = await WasmIstemcisi.baslat(ac(k));
@@ -400,13 +421,29 @@ test('isci_bozuldu_istemciyi_kapatir', { timeout: 2000 }, async () => {
 });
 
 test('isci_hata_yaniti_tipli_ve_olumcul', () => {
-  // Çekirdeğin tipli hatası: olağan hata yanıtı.
+  // Web tarafının tipli hatası (ör. ANALIZ_YOK): olağan hata yanıtı.
   assert.deepEqual(isciHataYaniti(3, { kod: 'KABUL_YOK', ayrinti: 'a' }), {
     tur: 'hata',
     id: 3,
     kod: 'KABUL_YOK',
     ayrinti: 'a',
   });
+  // WASM'ın attığı yapılı hata `{ kod, alanlar, ayrinti_tr, ayrinti_en }`: ayrıntı iki dilde taşınır.
+  const alanlar = {
+    satir: null,
+    sutun: null,
+    ornekler: [],
+    n_t: 1,
+    n_c: 5,
+    n: null,
+    sayfa: null,
+    denenen: [],
+    ayrinti_anahtari: null,
+  };
+  assert.deepEqual(
+    isciHataYaniti(4, { kod: 'GRUP_COK_KUCUK', alanlar, ayrinti_tr: 'n_t: 1, n_c: 5', ayrinti_en: 'n_t: 1, n_c: 5 (en)' }),
+    { tur: 'hata', id: 4, kod: 'GRUP_COK_KUCUK', alanlar, ayrinti: { tr: 'n_t: 1, n_c: 5', en: 'n_t: 1, n_c: 5 (en)' } },
+  );
   // WASM tuzağı ve diğer biçimsiz istisnalar: Worker bozuk sayılır.
   const tuzak = new Error('unreachable');
   tuzak.name = 'RuntimeError';

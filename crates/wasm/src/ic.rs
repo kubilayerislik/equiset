@@ -3,9 +3,9 @@
 
 use equiset_core::apa::{ApaBicimi, ApaTablosu, apa_tablosu, grafik_degerleri};
 use equiset_core::{
-    Alfa, AllocationConfig, AllocationResult, Allocator, CoreError, KalanKisiIstegi, MissingMethod,
-    ParsedSheet, Sablon, SheetSchema, alfa_ile, kalan_kisi, sablon_eslestir, sablon_oku,
-    sablon_yaz, sonlu_denetle, sonuc_yaz,
+    Alfa, AllocationConfig, AllocationResult, Allocator, Ayrinti, CoreError, KalanKisiIstegi,
+    MissingMethod, ParsedSheet, Sablon, SheetSchema, alfa_ile, kalan_kisi, sablon_eslestir,
+    sablon_oku, sablon_yaz, sonlu_denetle, sonuc_yaz,
 };
 use serde::Serialize;
 
@@ -31,8 +31,13 @@ fn json<T: Serialize + ?Sized>(t: &T) -> Result<String, WasmHata> {
 fn gecersiz_durum() -> WasmHata {
     WasmHata::yeni(
         GECERSIZ_DURUM,
-        "atama tamamlandı; yeni atama için yeni bir Atayici oluşturun",
+        Ayrinti::metinden("gecersiz_durum", |m| m.ayrinti.gecersiz_durum.into()),
     )
+}
+
+/// serde çözümleme iletisiyle `GECERSIZ_YAPILANDIRMA`.
+fn gecersiz_yapilandirma(e: impl std::fmt::Display) -> WasmHata {
+    WasmHata::from(CoreError::GecersizYapilandirma(Ayrinti::ham(e)))
 }
 
 /// Şema analizi: `SheetSchema`'nın `serde_json` metni.
@@ -62,8 +67,8 @@ impl IcSayfaAnalizi {
     /// `KalanKisiIstegi` JSON'undan `KalanKisi` JSON'u. Çözümleme hatası
     /// `GECERSIZ_YAPILANDIRMA` olur.
     pub fn kalan_kisi(&self, istek_json: &str) -> Result<String, WasmHata> {
-        let istek: KalanKisiIstegi = serde_json::from_str(istek_json)
-            .map_err(|e| WasmHata::from(CoreError::GecersizYapilandirma(e.to_string())))?;
+        let istek: KalanKisiIstegi =
+            serde_json::from_str(istek_json).map_err(gecersiz_yapilandirma)?;
         json(&kalan_kisi(&self.sayfa, &istek.columns, istek.missing)?)
     }
 
@@ -103,8 +108,7 @@ pub fn sablon_yapilandirmadan_json(config_json: &str, alfa: &str) -> Result<Stri
 /// Yapılandırma JSON metnini çekirdeğin serde biçimiyle çözer. Çözümleme hatası (bozuk
 /// JSON, sayı tohum, bilinmeyen alan/enum) `GECERSIZ_YAPILANDIRMA` olur.
 pub fn yapilandirma_coz(config_json: &str) -> Result<AllocationConfig, WasmHata> {
-    serde_json::from_str(config_json)
-        .map_err(|e| WasmHata::from(CoreError::GecersizYapilandirma(e.to_string())))
+    serde_json::from_str(config_json).map_err(gecersiz_yapilandirma)
 }
 
 /// Adım adım atayıcı. Sonuç dosyasına tarayıcının metni değil, çözülmüş yapılandırmanın
@@ -209,5 +213,5 @@ fn alfa_metni(alfa: Alfa) -> String {
 /// `"0.05" | "0.01" | "0.001"` metnini çözer; başka her metin `GECERSIZ_YAPILANDIRMA` olur.
 fn alfa_coz(alfa: &str) -> Result<Alfa, WasmHata> {
     serde_json::from_value(serde_json::Value::String(alfa.into()))
-        .map_err(|e| WasmHata::from(CoreError::GecersizYapilandirma(format!("alfa: {e}"))))
+        .map_err(|e| gecersiz_yapilandirma(format!("alfa: {e}")))
 }

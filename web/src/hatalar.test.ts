@@ -7,12 +7,25 @@ import {
   TABAKALAMA_KAPALI_METNI,
   tabakalamaKapaliMetni,
   birlestirmeMetni,
+  bosAlanlar,
   hataGosterimi,
   hataNesnesi,
   uyariMetni,
 } from './hatalar.ts';
-import { ISTEMCI_HATA_KODLARI } from './wasm-istemci-cekirdek.ts';
+import { ISTEMCI_HATA_KODLARI, type CekirdekHatasi, type IstemciHatasi } from './wasm-istemci-cekirdek.ts';
+import type { HataAlanlari } from './tipler/cekirdek/HataAlanlari';
+import type { HataKodu } from './tipler/cekirdek/HataKodu';
 import type { Uyari } from './tipler/cekirdek/Uyari';
+
+/** Çekirdeğin yapılı hatası: alanlar ve iki dilde ayrıntı (spec §6). */
+const ch = (kod: HataKodu, alanlar: Partial<HataAlanlari> = {}, tr = '', en = tr): CekirdekHatasi => ({
+  kod,
+  alanlar: { ...bosAlanlar(), ...alanlar },
+  ayrinti: { tr, en },
+});
+
+/** Web tarafının ürettiği hata: tek metin ayrıntı. */
+const ih = (kod: string, ayrinti = ''): IstemciHatasi => ({ kod, ayrinti });
 
 /** Üretilen TS dosyasındaki dize değişmezleri (kod listesi). */
 function uretilenKodlar(dosya: string, desen: RegExp): string[] {
@@ -71,16 +84,16 @@ test('HataKodu.ts\'teki ve ISTEMCI_HATA_KODLARI\'ndaki her kodun boş olmayan me
     assert.ok(metinler[kod]?.trim(), `${kod} metni yok`);
     yasakYok(metinler[kod]!, kod);
     // Bilinen her kod kendi metnini gösterir (BILINMEYEN'e düşmez).
-    if (kod !== 'BILINMEYEN') assert.notEqual(hataGosterimi(kod, '').metin, HATA_METINLERI.BILINMEYEN, kod);
+    if (kod !== 'BILINMEYEN') assert.notEqual(hataGosterimi(ih(kod)).metin, HATA_METINLERI.BILINMEYEN, kod);
   }
   // Fazladan (artık var olmayan) kod yok.
   assert.deepEqual(Object.keys(metinler).sort(), [...new Set([...cekirdek, ...web])].sort());
 });
 
 test('okuma iptali ve atama iptali ayrı metinler', () => {
-  assert.equal(hataGosterimi('OKUMA_IPTAL_EDILDI', '').metin, 'İptal edildi.');
+  assert.equal(hataGosterimi(ih('OKUMA_IPTAL_EDILDI')).metin, 'İptal edildi.');
   assert.equal(
-    hataGosterimi('IPTAL_EDILDI', '').metin,
+    hataGosterimi(ih('IPTAL_EDILDI')).metin,
     'İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz.',
   );
 });
@@ -115,47 +128,80 @@ test('yeni hata kodlarının metinleri birebir', () => {
 
 test('SABLON_OKUNAMADI teknik ayrıntıyı ayrı döndürür', () => {
   const ayrinti = 'missing field `sablon_surumu` at line 1 column 2';
-  assert.deepEqual(hataGosterimi('SABLON_OKUNAMADI', ayrinti), {
+  assert.deepEqual(hataGosterimi(ch('SABLON_OKUNAMADI', {}, ayrinti)), {
     metin: 'Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.',
     kod: 'SABLON_OKUNAMADI',
     teknik: ayrinti,
   });
 });
 
+test('teknik ayrıntı arayüzün diline göre seçilir (aynı girdi, iki dil)', () => {
+  const h = ch('SABLON_OKUNAMADI', { ayrinti_anahtari: 'baslik_yinelenmis' }, 'başlık yinelenmiş: Yaş', 'duplicate header: Yaş');
+  assert.equal(hataGosterimi(h).teknik, 'başlık yinelenmiş: Yaş', 'varsayılan dil Türkçe');
+  assert.equal(hataGosterimi(h, 'tr').teknik, 'başlık yinelenmiş: Yaş');
+  assert.equal(hataGosterimi(h, 'en').teknik, 'duplicate header: Yaş');
+  assert.equal(hataGosterimi(h, 'en').kod, 'SABLON_OKUNAMADI');
+  // Web tarafının hatasında tek ayrıntı vardır; iki dilde aynıdır.
+  assert.equal(hataGosterimi(ih('WORKER_HATASI', 'RuntimeError: x'), 'en').teknik, 'RuntimeError: x');
+  // Biçimli iletide sayılar ve adlar iki dilde de alanlardan gelir.
+  const k = ch('GRUP_COK_KUCUK', { n_t: 1, n_c: 5 }, 'n_t: 1, n_c: 5');
+  for (const dil of ['tr', 'en'] as const) {
+    const g = hataGosterimi(k, dil);
+    assert.ok(g.metin.includes('1') && g.metin.includes('5'), g.metin);
+    assert.equal(g.teknik, null);
+  }
+});
+
 test('boş ayrıntıda teknik null; bilinmeyen kod BILINMEYEN metnini alır ama kendi kodunu korur', () => {
-  assert.equal(hataGosterimi('BOS_DOSYA', '').teknik, null);
-  const g = hataGosterimi('YOK_BOYLE', 'x');
+  assert.equal(hataGosterimi(ih('BOS_DOSYA')).teknik, null);
+  assert.equal(hataGosterimi(ch('BOS_DOSYA')).teknik, null);
+  const g = hataGosterimi(ih('YOK_BOYLE', 'x'));
   assert.equal(g.metin, HATA_METINLERI.BILINMEYEN);
   assert.equal(g.kod, 'YOK_BOYLE');
   assert.equal(g.teknik, 'x');
 });
 
-test('HUCRE_COK_UZUN satır numarasını ayrıntıdan alır; yoksa genel metin', () => {
-  const g = hataGosterimi('HUCRE_COK_UZUN', 'satır: 12, sütun: C, uzunluk: 40000');
+test('HUCRE_COK_UZUN satır ve sütunu alanlardan alır; yoksa genel metin', () => {
+  const g = hataGosterimi(ch('HUCRE_COK_UZUN', { satir: 12, sutun: 'C' }, 'satır: 12, sütun: C, uzunluk: 40000'));
   assert.match(g.metin, /^12\. satırın C sütunundaki hücre /);
-  assert.match(hataGosterimi('HUCRE_COK_UZUN', 'satır: 7').metin, /^7\. satırdaki bir hücre /);
+  assert.match(hataGosterimi(ch('HUCRE_COK_UZUN', { satir: 7 })).metin, /^7\. satırdaki bir hücre /);
   assert.equal(g.teknik, null, 'cümleye çevrilen ayrıntı ayrıca gösterilmez');
-  assert.equal(hataGosterimi('HUCRE_COK_UZUN', '').metin, HATA_METINLERI.HUCRE_COK_UZUN);
+  assert.equal(hataGosterimi(ch('HUCRE_COK_UZUN')).metin, HATA_METINLERI.HUCRE_COK_UZUN);
+  // Ayrıntı metni ayrıştırılmaz (düzenli ifade yok): alan yoksa genel metin.
+  const metinden = hataGosterimi(ch('HUCRE_COK_UZUN', {}, 'satır: 12, sütun: C, uzunluk: 40000'));
+  assert.equal(metinden.metin, HATA_METINLERI.HUCRE_COK_UZUN);
 });
 
-test('ONDALIK_AYIRICI_CELISKI sütun adını gösterir (adda “;” olsa da)', () => {
-  const g = hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'sütun: Maaş; Ek; nokta örnekleri: 12.5; virgül örnekleri: 3,5');
+test('ONDALIK_AYIRICI_CELISKI sütun adını alanlardan alır (adda “;” olsa da)', () => {
+  const g = hataGosterimi(
+    ch(
+      'ONDALIK_AYIRICI_CELISKI',
+      { sutun: 'Maaş; Ek', ornekler: ['12.5', '3,5'] },
+      'sütun: Maaş; Ek; nokta örnekleri: 12.5; virgül örnekleri: 3,5',
+    ),
+  );
   assert.match(g.metin, /^“Maaş; Ek” sütununda /);
   // Tasarım §5.2: kutu da Devam nedeni gibi bilgiyi kapatmayı önerir.
   assert.match(g.metin, /; bu bilgiyi kapatın ya da dosyayı düzeltin\.$/);
   assert.match(HATA_METINLERI.ONDALIK_AYIRICI_CELISKI, /; bu bilgiyi kapatın ya da dosyayı düzeltin\.$/);
   assert.equal(g.teknik, null);
-  assert.equal(hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'bozuk').teknik, 'bozuk');
-  assert.equal(hataGosterimi('ONDALIK_AYIRICI_CELISKI', 'bozuk').metin, HATA_METINLERI.ONDALIK_AYIRICI_CELISKI);
+  // Ad ayrıntı metninden değil alanlardan gelir.
+  const alandan = hataGosterimi(ch('ONDALIK_AYIRICI_CELISKI', { sutun: 'Boy' }, 'sütun: Maaş; nokta örnekleri: 1.5; virgül örnekleri: 2,5'));
+  assert.match(alandan.metin, /^“Boy” sütununda /);
+  const bozuk = hataGosterimi(ch('ONDALIK_AYIRICI_CELISKI', {}, 'bozuk'));
+  assert.equal(bozuk.teknik, 'bozuk');
+  assert.equal(bozuk.metin, HATA_METINLERI.ONDALIK_AYIRICI_CELISKI);
 });
 
-test('GRUP_COK_KUCUK ve GRUP_BUYUKLUGU_ASIMI sayıları gösterir', () => {
-  const k = hataGosterimi('GRUP_COK_KUCUK', 'n_t: 1, n_c: 5').metin;
+test('GRUP_COK_KUCUK ve GRUP_BUYUKLUGU_ASIMI sayıları alanlardan gösterir', () => {
+  const k = hataGosterimi(ch('GRUP_COK_KUCUK', { n_t: 1, n_c: 5 })).metin;
   assert.ok(k.includes('1') && k.includes('5') && k.includes('en az 2'), k);
-  const a = hataGosterimi('GRUP_BUYUKLUGU_ASIMI', 'n_t: 30, n_c: 25, n: 50').metin;
+  const a = hataGosterimi(ch('GRUP_BUYUKLUGU_ASIMI', { n_t: 30, n_c: 25, n: 50 })).metin;
   assert.ok(a.includes('30') && a.includes('25') && a.includes('55') && a.includes('50'), a);
   for (const m of [k, a]) yasakYok(m, 'grup');
-  assert.equal(hataGosterimi('GRUP_COK_KUCUK', '').metin, HATA_METINLERI.GRUP_COK_KUCUK);
+  assert.equal(hataGosterimi(ch('GRUP_COK_KUCUK')).metin, HATA_METINLERI.GRUP_COK_KUCUK);
+  // Ayrıntı metni ayrıştırılmaz.
+  assert.equal(hataGosterimi(ch('GRUP_COK_KUCUK', {}, 'n_t: 1, n_c: 5')).metin, HATA_METINLERI.GRUP_COK_KUCUK);
 });
 
 test('uyarı örnek metinleri', () => {
@@ -184,13 +230,19 @@ test('uzun satır listeleri kısaltılır', () => {
 });
 
 test('ONDALIK_AYIRICI_BELIRSIZ sütun adını gösterir; biçim tutmazsa genel metin', () => {
-  const g = hataGosterimi('ONDALIK_AYIRICI_BELIRSIZ', 'sütun: Maaş; örnekler: 12.500, 9.800');
+  const g = hataGosterimi(
+    ch(
+      'ONDALIK_AYIRICI_BELIRSIZ',
+      { sutun: 'Maaş', ornekler: ['12.500', '9.800'] },
+      'sütun: Maaş; örnekler: 12.500, 9.800',
+    ),
+  );
   assert.equal(
     g.metin,
     '“Maaş” sütunundaki sayıların nasıl okunacağı belirsiz; Bilgiler ekranında bu sütun için bir seçim yapın.',
   );
   assert.equal(g.teknik, null);
-  assert.equal(hataGosterimi('ONDALIK_AYIRICI_BELIRSIZ', 'x').metin, HATA_METINLERI.ONDALIK_AYIRICI_BELIRSIZ);
+  assert.equal(hataGosterimi(ch('ONDALIK_AYIRICI_BELIRSIZ', {}, 'x')).metin, HATA_METINLERI.ONDALIK_AYIRICI_BELIRSIZ);
 });
 
 test('denge hassasiyeti önerisi seçeneğin sayısal adıyla (“0,05”) yazılır (proje sahibi)', () => {
@@ -201,13 +253,16 @@ test('denge hassasiyeti önerisi seçeneğin sayısal adıyla (“0,05”) yazı
 });
 
 test('grup sayıları cümleye çevrilince teknik null; AZAMI_CEKIM_ASILDI ayrıntısı hiç gösterilmez', () => {
-  assert.equal(hataGosterimi('GRUP_COK_KUCUK', 'n_t: 1, n_c: 5').teknik, null);
-  assert.equal(hataGosterimi('GRUP_BUYUKLUGU_ASIMI', 'n_t: 30, n_c: 25, n: 50').teknik, null);
-  const a = hataGosterimi('AZAMI_CEKIM_ASILDI', 'çekim: 1000000, r: 3, K: 4, N: 200');
+  assert.equal(hataGosterimi(ch('GRUP_COK_KUCUK', { n_t: 1, n_c: 5 }, 'n_t: 1, n_c: 5')).teknik, null);
+  assert.equal(
+    hataGosterimi(ch('GRUP_BUYUKLUGU_ASIMI', { n_t: 30, n_c: 25, n: 50 }, 'n_t: 30, n_c: 25, n: 50')).teknik,
+    null,
+  );
+  const a = hataGosterimi(ch('AZAMI_CEKIM_ASILDI', { n: 200 }, 'çekim: 1000000, r: 3, K: 4, N: 200'));
   assert.equal(a.teknik, null);
   assert.equal(a.metin, HATA_METINLERI.AZAMI_CEKIM_ASILDI);
   // Biçimlenmemiş kodlar ayrıntıyı korur.
-  assert.equal(hataGosterimi('OKUNAMADI', 'zip hatası').teknik, 'zip hatası');
+  assert.equal(hataGosterimi(ch('OKUNAMADI', {}, 'zip hatası')).teknik, 'zip hatası');
 });
 
 const TK_SON =
@@ -338,7 +393,7 @@ test('TABAKA_BIRLESTIRILDI: çekirdeğin her etiket biçiminde düz Türkçe, �
 });
 
 test('DEGISKEN_SAYISI_COK_FAZLA ayrıntısı (çekirdeğin sayıları) ekranda gösterilmez', () => {
-  const g = hataGosterimi('DEGISKEN_SAYISI_COK_FAZLA', 'K: 120, N: 80');
+  const g = hataGosterimi(ch('DEGISKEN_SAYISI_COK_FAZLA', {}, 'K: 120, N: 80'));
   assert.equal(g.metin, HATA_METINLERI.DEGISKEN_SAYISI_COK_FAZLA);
   assert.equal(g.teknik, null);
 });
@@ -349,6 +404,9 @@ test('hataNesnesi: tipli hata korunur; başka değerler BILINMEYEN olur', () => 
   assert.deepEqual(hataNesnesi({ kod: 7, ayrinti: 3 }), { kod: '7', ayrinti: '3' });
   assert.deepEqual(hataNesnesi(new Error('bozuk')), { kod: 'BILINMEYEN', ayrinti: 'Error: bozuk' });
   assert.deepEqual(hataNesnesi(null), { kod: 'BILINMEYEN', ayrinti: 'null' });
+  // Çekirdeğin yapılı hatası alanları ve iki dildeki ayrıntısıyla korunur.
+  const c = ch('GRUP_COK_KUCUK', { n_t: 1, n_c: 5 }, 'n_t: 1, n_c: 5');
+  assert.deepEqual(hataNesnesi(c), c);
 });
 
 test('SAYI_OLMAYAN_DEGER: okuma ayrıntısı varsa tasarım cümlesi, yoksa satır listesi', () => {

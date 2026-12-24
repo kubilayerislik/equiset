@@ -433,7 +433,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
     <>
       {iptalBildirimi && (
         <div data-testid="bildirim" className="mb-4">
-          <HataKutusu tur="bilgi" {...hataGosterimi('OKUMA_IPTAL_EDILDI', '')} />
+          <HataKutusu tur="bilgi" {...hataGosterimi({ kod: 'OKUMA_IPTAL_EDILDI', ayrinti: '' })} />
         </div>
       )}
       <h1 className="mb-2 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-bold tracking-[-0.02em]">
@@ -453,7 +453,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
       <p className="mt-2.5 text-sm text-ink-2">Dosya bilgisayarınızdan çıkmaz.</p>
       {hata && (
         <div data-testid="dosya-hatasi" className="mt-2.5">
-          <HataKutusu tur="hata" {...hataGosterimi(hata.kod, hata.ayrinti)} />
+          <HataKutusu tur="hata" {...hataGosterimi(hata)} />
         </div>
       )}
       {!okunuyor && !kaynak && <OrnekKarti className="mt-5" />}
@@ -487,7 +487,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
         )}
         {sablonHatasi && (
           <div data-testid="sablon-hatasi" className="mt-2.5">
-            <HataKutusu tur="hata" {...hataGosterimi(sablonHatasi.kod, sablonHatasi.ayrinti)} />
+            <HataKutusu tur="hata" {...hataGosterimi(sablonHatasi)} />
           </div>
         )}
       </div>

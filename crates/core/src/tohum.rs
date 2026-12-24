@@ -13,7 +13,7 @@ pub fn tohum_metni(t: u64) -> String {
 /// Ondalık metni tohuma çevirir. Yalnızca ASCII rakamlar; `"0"` dışında baştaki
 /// sıfır, boşluk, işaret ve `u64` aralığı dışı reddedilir.
 pub fn tohum_coz(s: &str) -> Result<u64, CoreError> {
-    let gecersiz = || CoreError::GecersizYapilandirma(format!("tohum geçersiz: {s}"));
+    let gecersiz = || CoreError::GecersizYapilandirma(crate::error::ayrinti!(tohum_gecersiz(s)));
     if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) || (s.len() > 1 && s.starts_with('0'))
     {
         return Err(gecersiz());

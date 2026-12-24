@@ -23,9 +23,7 @@ mod analiz_senaryolar;
 
 use std::io::Cursor;
 
-use analiz_senaryolar::{
-    G, gurultu, istek, kitap_oku, kitap_yaz, ornek_kucuk, senaryolar, sonuc_ekle,
-};
+use analiz_senaryolar::{G, gurultu, istek, kitap_oku, kitap_yaz, ornek_kucuk, sonuc_ekle};
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::analiz::{
     Analiz, AnalizIstegi, BlokSonucu, CalismaOlcumleri, OnCekimOzeti, analiz_yaz,
@@ -235,9 +233,7 @@ altin!(v030_ornek_kucuk, (v030(), istek()));
 altin!(
     v020_ornek_kucuk,
     (
-        ornek_kucuk_sonuclu(&senaryolar::testdata(
-            "surumler/v0.2.0-ornek-kucuk-sonuc.xlsx"
-        )),
+        ornek_kucuk_sonuclu(analiz_senaryolar::ORNEK_KUCUK_V020),
         istek()
     )
 );

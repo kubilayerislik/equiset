@@ -55,8 +55,20 @@ pub enum G {
     Atanmadi,
 }
 
+// Girdi dosyaları teste gömülür (`tests/altin.rs` gibi): wasm32-wasip1'de (wasmtime) dosya sistemi
+// yoktur; altın analiz dosyaları wasm'da da doğrulanır (proje sahibi, 24 Aralık 2026).
+
+/// `testdata/surumler/v0.3.0-ornek-kucuk-sonuc.xlsx`.
+pub const ORNEK_KUCUK_V030: &[u8] =
+    include_bytes!("../../../../testdata/surumler/v0.3.0-ornek-kucuk-sonuc.xlsx");
+/// `testdata/surumler/v0.2.0-ornek-kucuk-sonuc.xlsx`.
+pub const ORNEK_KUCUK_V020: &[u8] =
+    include_bytes!("../../../../testdata/surumler/v0.2.0-ornek-kucuk-sonuc.xlsx");
+/// `testdata/tabakali-600.xlsx`.
+pub const TABAKALI_600: &[u8] = include_bytes!("../../../../testdata/tabakali-600.xlsx");
+
 pub fn ornek_kucuk() -> Vec<u8> {
-    senaryolar::testdata("surumler/v0.3.0-ornek-kucuk-sonuc.xlsx")
+    ORNEK_KUCUK_V030.to_vec()
 }
 
 /// `tabakali-600`, R doğrulamasındaki "tabakali" senaryosunun rolleriyle ve 30/30 ile atanır.
@@ -67,7 +79,7 @@ pub fn tabakali_60() -> Vec<u8> {
 }
 
 fn tabakali_60_ata() -> Vec<u8> {
-    let b = senaryolar::testdata("tabakali-600.xlsx");
+    let b = TABAKALI_600.to_vec();
     let roller = [
         Id,
         Numeric,
@@ -427,7 +439,7 @@ pub const GRUP_ADLARI: (&str, &str) = ("Müdahale", "Karşılaştırma");
 
 /// Kullanıcının grup adları: tabakali-600, 30/30, grup adları [`GRUP_ADLARI`]; %10 ayrılma.
 pub fn grup_adli() -> Vec<u8> {
-    let b = senaryolar::testdata("tabakali-600.xlsx");
+    let b = TABAKALI_600.to_vec();
     let roller = [
         Id,
         Numeric,

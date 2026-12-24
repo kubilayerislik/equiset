@@ -11,6 +11,7 @@ pub mod kalan;
 pub mod kriter;
 pub mod linalg;
 pub mod math;
+pub mod metin;
 pub mod ozet;
 pub mod rerand;
 mod rng;
@@ -44,6 +45,7 @@ pub use io::{
 };
 pub use kalan::{KalanKisi, KalanKisiIstegi, kalan_kisi};
 pub use kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE, Grup, Kriter, KriterOzeti};
+pub use metin::{Dil, Metinler};
 pub use ozet::{SutunOzeti, VeriOzetleri, girdi_ozeti, veri_ozetleri};
 pub use rerand::{AZAMI_CEKIM, Allocation, AllocationResult, Allocator, Progress, alfa_ile};
 pub use sablon::{

@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::config::Alfa;
+use crate::metin::Dil;
 
 /// Tablonun sayı ve ayırıcı biçimi.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -14,6 +15,16 @@ pub enum ApaBicimi {
     TrNokta,
     /// Ondalık nokta, binlik virgül (İngilizce metin).
     En,
+}
+
+impl ApaBicimi {
+    /// Tablonun metin dili: `En` İngilizce, ikisi de Türkçe (ayırıcıları farklı).
+    pub fn dil(self) -> Dil {
+        match self {
+            ApaBicimi::En => Dil::En,
+            ApaBicimi::TrVirgul | ApaBicimi::TrNokta => Dil::Tr,
+        }
+    }
 }
 
 const EKSI: char = '\u{2212}';

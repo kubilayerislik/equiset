@@ -4,16 +4,12 @@
 //! düşmeyen hücre; "—": değer düşmesi gerekirken tanımsız.
 
 use super::bicim::{ApaBicimi, alfa_metni, p_degeri, p_degeri_alfa, sayi, yuzde};
-use super::metinler::{
-    DIPNOT_KAPALI_EN, DIPNOT_KAPALI_TR, KARAR_ANLAMLI_EN, KARAR_ANLAMLI_TR, KARAR_ANLAMSIZ_EN,
-    KARAR_ANLAMSIZ_TR, KARAR_BASLIK_EN, KARAR_BASLIK_TR, NOT_EKSIK_EN, NOT_EKSIK_TR, NOT_P_EN,
-    NOT_P_TR, SAYI_SATIRI_EN, SAYI_SATIRI_TR,
-};
 use super::{ApaSatiri, ApaTablosu, GrafikDegeri, Hucre, Parca};
 use crate::balance::{Ozet, RaporSatiri, SatirTuru, TestSonucu, TestTuru};
 use crate::config::{Alfa, Role};
 use crate::encode::{DUZEY_DIGER, DUZEY_EKSIK};
 use crate::kriter::Grup;
+use crate::metin::{Dil, Metinler};
 use crate::rerand::AllocationResult;
 use crate::uyari::Uyari;
 
@@ -69,12 +65,26 @@ fn duz(metin: &str) -> Hucre {
     Kurucu::default().duz(metin).bitir()
 }
 
-/// Dile göre sabit metinler.
-struct Dil {
+/// Tablonun dili: metin kümesi (`metinler()`) ve henüz metin kümesine taşınmamış satır içi
+/// metinlerin seçimi (`sec`).
+struct TabloDili {
+    dil: Dil,
     en: bool,
 }
 
-impl Dil {
+impl TabloDili {
+    fn new(bicim: ApaBicimi) -> Self {
+        let dil = bicim.dil();
+        Self {
+            dil,
+            en: dil == Dil::En,
+        }
+    }
+
+    fn metinler(&self) -> &'static Metinler {
+        self.dil.metinler()
+    }
+
     fn sec(&self, tr: &'static str, en: &'static str) -> &'static str {
         if self.en { en } else { tr }
     }
@@ -111,7 +121,7 @@ fn ozet_n(o: &Ozet) -> u32 {
 }
 
 /// Test hücresi; `n_toplam` ki-karenin *N*'si.
-fn test_hucresi(t: Option<&TestSonucu>, n_toplam: u32, b: ApaBicimi, dil: &Dil) -> Hucre {
+fn test_hucresi(t: Option<&TestSonucu>, n_toplam: u32, b: ApaBicimi, dil: &TabloDili) -> Hucre {
     let Some(t) = t else {
         return duz(TANIMSIZ);
     };
@@ -151,11 +161,12 @@ fn p_hucresi(t: Option<&TestSonucu>, alfa: Alfa, b: ApaBicimi) -> Hucre {
 
 /// Karar hücresi (§6.2): ham *p* < α → anlamlı, aksi anlamlı değil; *p* tanımsızsa "—".
 /// Yalnızca testli satırlarda çağrılır.
-fn karar_hucresi(t: Option<&TestSonucu>, alfa: Alfa, dil: &Dil) -> Hucre {
+fn karar_hucresi(t: Option<&TestSonucu>, alfa: Alfa, dil: &TabloDili) -> Hucre {
+    let m = &dil.metinler().apa;
     match t.and_then(|t| t.p).filter(|p| p.is_finite() && *p >= 0.0) {
         None => duz(TANIMSIZ),
-        Some(p) if p < alfa.value() => duz(dil.sec(KARAR_ANLAMLI_TR, KARAR_ANLAMLI_EN)),
-        Some(_) => duz(dil.sec(KARAR_ANLAMSIZ_TR, KARAR_ANLAMSIZ_EN)),
+        Some(p) if p < alfa.value() => duz(m.karar_anlamli),
+        Some(_) => duz(m.karar_anlamsiz),
     }
 }
 
@@ -271,9 +282,8 @@ fn tablo_bloklari(r: &AllocationResult) -> Vec<(&[RaporSatiri], bool)> {
 /// Denge raporundan ve kapalı bilgilerin satırlarından APA 7 tablosu; α `config.alfa`'dan.
 pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
     let b = bicim;
-    let dil = Dil {
-        en: bicim == ApaBicimi::En,
-    };
+    let dil = TabloDili::new(bicim);
+    let m = &dil.metinler().apa;
     let (deney, kontrol) = (
         r.config.group_labels.0.as_str(),
         r.config.group_labels.1.as_str(),
@@ -310,7 +320,7 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
         n_hucresi(r.rapor.genel.n_c),
         duz("Test"),
         Kurucu::default()
-            .duz(dil.sec(KARAR_BASLIK_TR, KARAR_BASLIK_EN))
+            .duz(m.karar_baslik)
             .duz(" (")
             .italik("α")
             .duz(&format!(" = {})", alfa_metni(alfa, b)))
@@ -337,7 +347,7 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
                     satirlar.push(ApaSatiri {
                         girinti: false,
                         hucreler: [
-                            ad.isaretli(dil.sec(SAYI_SATIRI_TR, SAYI_SATIRI_EN)).bitir(),
+                            ad.isaretli(m.sayi_satiri).bitir(),
                             ozet_hucresi(&s.deney, b),
                             ozet_hucresi(&s.kontrol, b),
                             test_hucresi(t, 0, b, &dil),
@@ -460,9 +470,9 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
         };
     }
     // Birleşik Not cümlesi (§7.5, §10/4) ve eksik cümlesi (§7.3).
-    not = not.duz(" ").isaretli(dil.sec(NOT_P_TR, NOT_P_EN));
+    not = not.duz(" ").isaretli(m.not_p);
     if eksik_var {
-        not = not.duz(" ").duz(dil.sec(NOT_EKSIK_TR, NOT_EKSIK_EN));
+        not = not.duz(" ").duz(m.not_eksik);
     }
     if tabaka_cokmus {
         not = not.duz(dil.sec(
@@ -496,7 +506,7 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
                     "Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir).",
                     "These variables were used for stratification; within each stratum, participants were allocated in proportion to group sizes (allowing a difference of at most one participant due to rounding).",
                 )),
-                Dipnot::Kapali => k.duz(dil.sec(DIPNOT_KAPALI_TR, DIPNOT_KAPALI_EN)),
+                Dipnot::Kapali => k.duz(m.dipnot_kapali),
             }
             .bitir()
         })

@@ -5,15 +5,12 @@ mod senaryolar;
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::apa::ApaBicimi::{En, TrNokta, TrVirgul};
-use equiset_core::apa::metinler::{
-    DIPNOT_KAPALI_EN, DIPNOT_KAPALI_TR, KARAR_ANLAMLI_EN, KARAR_ANLAMLI_TR, KARAR_ANLAMSIZ_EN,
-    KARAR_ANLAMSIZ_TR, NOT_EKSIK_EN, NOT_EKSIK_TR, NOT_P_EN, NOT_P_TR,
-};
 use equiset_core::apa::{
     ApaBicimi, ApaTablosu, Hucre, Parca, apa_tablosu, grafik_degerleri, p_degeri, p_degeri_alfa,
     sayi, yuzde,
 };
 use equiset_core::io::sonuc::{GRUP_ATANMADI, SAYFA_ATAMA, sonuc_yaz};
+use equiset_core::metin::{EN, TR};
 use equiset_core::{
     AcceptanceProb, Alfa, AllocationResult, DUZEY_DIGER, DUZEY_EKSIK, Grup, LevelMerge,
     MissingMethod, Ozet, Role, SatirTuru, TestTuru, Uyari, alfa_ile,
@@ -23,6 +20,18 @@ use senaryolar::{KapaliSecenek, atayici, kapali_senaryo, testdata, yapilandirma}
 use std::io::Cursor;
 
 const BICIMLER: [ApaBicimi; 3] = [TrVirgul, TrNokta, En];
+
+// APA metinleri (crate::metin).
+const KARAR_ANLAMLI_TR: &str = TR.apa.karar_anlamli;
+const KARAR_ANLAMSIZ_TR: &str = TR.apa.karar_anlamsiz;
+const KARAR_ANLAMLI_EN: &str = EN.apa.karar_anlamli;
+const KARAR_ANLAMSIZ_EN: &str = EN.apa.karar_anlamsiz;
+const NOT_EKSIK_TR: &str = TR.apa.not_eksik;
+const NOT_EKSIK_EN: &str = EN.apa.not_eksik;
+const DIPNOT_KAPALI_TR: &str = TR.apa.dipnot_kapali;
+const DIPNOT_KAPALI_EN: &str = EN.apa.dipnot_kapali;
+const NOT_P_TR: &str = TR.apa.not_p;
+const NOT_P_EN: &str = EN.apa.not_p;
 
 /// Sütun dizinleri (tasarım §6.2): Değişken, deney, kontrol, Test, Karar, p, SMD.
 const TEST: usize = 3;

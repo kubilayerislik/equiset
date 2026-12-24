@@ -2,7 +2,6 @@
 //! olduğu gibi çizer; sayıları kendileri biçimlemez.
 
 mod bicim;
-pub mod metinler;
 mod tablo;
 
 use serde::Serialize;

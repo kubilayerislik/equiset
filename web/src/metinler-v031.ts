@@ -1,6 +1,6 @@
 // v0.3.1'in pilot sonrası kesinleşen arayüz metinleri (tasarım §10; metin tablosu
 // 2026-12-20-v031-metin-tablosu.md, "Kararlar", proje sahibi 20 Aralık 2026). Çekirdek tarafındaki
-// karşılığı crates/core/src/apa/metinler.rs.
+// karşılığı crates/core/src/metin/ (Metinler::apa).
 import type { Alfa } from './tipler/cekirdek/Alfa.ts';
 
 /** Bilgiler adımında başlığın altındaki satır (metin tablosu a). */

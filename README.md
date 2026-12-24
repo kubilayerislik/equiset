@@ -56,10 +56,10 @@ cargo test --workspace
 - `pnpm ci:yerel`: CI adımlarının tümünü yerelde sırayla çalıştırır, ilk hatada durur
 - `cargo run -p equiset-testdata-gen`: sentetik test verisi üretir
 
-`pnpm ci:yerel` varsayılan olarak üç tarayıcıyı da çalıştırır. Yerelde bir tarayıcı kurulamıyorsa projeler daraltılabilir:
+`pnpm ci:yerel` varsayılan olarak Chromium ve WebKit'i çalıştırır; Firefox yalnızca CI'da koşar. Firefox'u yerelde de katmak için:
 
 ```sh
-E2E_PROJECTS="chromium webkit" pnpm ci:yerel
+E2E_PROJECTS="chromium firefox webkit" pnpm ci:yerel
 ```
 
 ## Doğrulama

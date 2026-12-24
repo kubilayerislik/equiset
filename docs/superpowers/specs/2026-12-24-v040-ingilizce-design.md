@@ -1,7 +1,7 @@
 # v0.4.0 — Türkçe ve İngilizce arayüz: tasarım
 
-Kayıt tarihi: 24 Aralık 2026 · Durum: **taslak; kararlar bölümü proje sahibinin onayıyla yazıldı, geri kalanı
-yazılıyor.**
+Kayıt tarihi: 24 Aralık 2026 · Durum: **onaylandı (proje sahibi, 24 Aralık 2026; §12'deki cevaplarla).** Açık
+kalan tek madde: katılımcı rehberi (§12, 6).
 
 Kaynaklar: `docs/v040-istekler.md` (§1–4 ve "Tasarım sırasında dikkat"), `docs/v100-yol-haritasi.md` (v0.4.0
 kapsamı ve kapısı), v050 dalındaki `docs/superpowers/specs/2026-12-21-v050-analiz-metinleri.md` (terim sözlüğü,
@@ -252,15 +252,25 @@ aynıdır. Yalnızca B sütunundaki açıklamalar ("Ayar") ve tablo başlıklar�
 
 Bugün `HataKutusu.tsx:29-31` gri kod satırını her kutuda gösteriyor. v0.4.0'da:
 - **Hata** (kod "Hata kodu: …" / "Error code: …" etiketiyle görünür): `YAZILAMADI`, `SAYFA_YOK`,
-  `SUTUN_YAPILANDIRMASI_UYUMSUZ`, `BIRDEN_FAZLA_KIMLIK`, `KABUL_YOK`, `GECERSIZ_YAPILANDIRMA`, `IC_HATA`,
-  `GECERSIZ_DURUM`, `WORKER_ACILAMADI`, `WORKER_HATASI`, `BASLATMA_ZAMAN_ASIMI`, `ISTEMCI_KAPALI`,
-  `ILETI_GONDERILEMEDI`, `WASM_BASLATILAMADI`, `ANALIZ_YOK`, `BILINMEYEN`.
+  `SUTUN_YAPILANDIRMASI_UYUMSUZ`, `BIRDEN_FAZLA_KIMLIK`, `KABUL_YOK`, `GECERSIZ_YAPILANDIRMA`, `BICIM_SURUMU_YENI`,
+  `PARAMETRELER_OKUNAMADI`, `IC_HATA`, `GECERSIZ_DURUM`, `WORKER_ACILAMADI`, `WORKER_HATASI`,
+  `BASLATMA_ZAMAN_ASIMI`, `ISTEMCI_KAPALI`, `ILETI_GONDERILEMEDI`, `WASM_BASLATILAMADI`, `ANALIZ_YOK`, `BILINMEYEN`.
 - **Yönlendirme** (kod görünmez): `OKUNAMADI`, `BOS_DOSYA`, `BASLIK_SATIRI_GECERSIZ`, `GRUP_BUYUKLUGU_ASIMI`,
   `GRUP_COK_KUCUK`, `AZAMI_CEKIM_ASILDI`, `ONDALIK_AYIRICI_CELISKI`, `ONDALIK_AYIRICI_BELIRSIZ`,
-  `DEGISKEN_SAYISI_COK_FAZLA`, `MATRIS_COK_BUYUK`, `HUCRE_COK_UZUN`, `BICIM_SURUMU_YENI`, `PARAMETRELER_OKUNAMADI`,
-  `SABLON_SURUMU_YENI`, `SABLON_OKUNAMADI`, `IS_SURUYOR`, `IPTAL_EDILDI`, `OKUMA_IPTAL_EDILDI`, yeni
-  `ESIK_ULASILAMAZ`.
-- Gerekçeli sınıflandırma ve kod başına üretildiği yer: proje sahibinin onayına sunulan liste (§12, soru 2–3).
+  `DEGISKEN_SAYISI_COK_FAZLA`, `MATRIS_COK_BUYUK`, `HUCRE_COK_UZUN`, `SABLON_SURUMU_YENI`, `SABLON_OKUNAMADI`,
+  `IS_SURUYOR`, `IPTAL_EDILDI`, `OKUMA_IPTAL_EDILDI`, yeni `ESIK_ULASILAMAZ`.
+- **Ölçüt (proje sahibi, 24 Aralık 2026):** kullanıcının kendi dosyası ya da seçimiyle düzeltebileceği her durum
+  yönlendirmedir; kullanıcının düzeltemeyeceği ya da hiç ulaşamayacağı durumlar hatadır.
+- **Bu ölçütle gözden geçirme (24 Aralık 2026):**
+  - `SAYFA_YOK` hata kalır: sayfa adı arayüzün `inspect` ile o dosyadan okuduğu adlardan seçilir; şablon sayfa adı
+    taşımaz (`sablon/mod.rs:61`), bayt dizisi bellekte tutulur. Kullanıcının dosyasından ya da şablonundan doğamaz.
+  - `SUTUN_YAPILANDIRMASI_UYUMSUZ` hata kalır: sütun listesi arayüzde o dosyanın başlıklarından kurulur, şablon
+    sütunları başlıkla eşlenir; denetim (`encode/matrix.rs:129-145`) yalnızca arayüz ile çekirdek arasındaki
+    tutarsızlığı yakalar.
+  - **Değişen satırlar:** `BICIM_SURUMU_YENI` ve `PARAMETRELER_OKUNAMADI` yönlendirmeden hataya geçti. İkisine de
+    arayüzde ulaşılamaz: şablon okuyucu bunları `SABLON_SURUMU_YENI` ve `SABLON_OKUNAMADI`'ya çevirir
+    (`sablon/oku.rs:20-23`); kullanıcının gördüğü bu ikisidir ve onlar yönlendirmedir. `KABUL_YOK` ve
+    `GECERSIZ_YAPILANDIRMA` proje sahibinin kararıyla hatadır.
 - Kodlar dilden bağımsızdır; sınıf, kod tablosunda bir alandır (`tur: "hata" | "yonlendirme"`); bir test her kodun
   sınıflandırıldığını denetler.
 
@@ -312,7 +322,29 @@ v1.0 yol haritasındaki v0.4.0 kapısı:
 
 ## 12. Proje sahibine açık sorular
 
-Bağımsız okumadan sonra (24 Aralık 2026) proje sahibine tek mesajda sunuldu; bu bölüm cevaplarla güncellenir.
+Bağımsız okumadan sonra (24 Aralık 2026) proje sahibine tek mesajda sunuldu.
+
+**Cevaplar (proje sahibi, 24 Aralık 2026). Bu cevaplarla belge onaylanmıştır.**
+1. B1: (a). Uygulamadan önce önce/sonra ekran görüntüleri gelir; son kararı proje sahibi görüntülere bakarak verir.
+2–3. `KABUL_YOK` ve `GECERSIZ_YAPILANDIRMA` hata. §7'nin listesi ölçütle yeniden gözden geçirildi (§7, "Bu ölçütle
+   gözden geçirme"; değişen satırlar `BICIM_SURUMU_YENI` ve `PARAMETRELER_OKUNAMADI`).
+4. Öneri onaylandı, bir ekle: adlar bir dildeki varsayılan çifte ("Deney"/"Kontrol" ya da İngilizce karşılığı)
+   birebir eşitse varsayılan sayılır ve arayüzün diline uyar; şablondan gelen adlar için de geçerlidir. Öteki adlar
+   olduğu gibi kalır. İngilizce varsayılan adların kesin metnini proje sahibi verir.
+5. `DOĞRU`/`YANLIŞ`: öneri onaylandı.
+6. Katılımcı rehberi: **açık** — proje sahibi yazacak (cevap henüz verilmedi). Plan bu maddeyi bekleyen bir görev
+   olarak taşır.
+7. Kimlik sözcükleri: İngilizce sözcükler ancak kimlik önerisi aynı zamanda sütundaki bütün değerlerin birbirinden
+   farklı olmasını şart koşuyorsa eklenir. **Durum:** bugün bu şart yok. `suggest.rs:258`: `id_adayi = id_turu &&
+   (baslik_kimlik_mi(header) || (j == 0 && d == n))`; sözcük eşleşmesi yolunda bütün değerlerin farklı olması
+   aranmıyor (yalnızca ilk sütunun sözcüksüz yolunda aranıyor). Bu yüzden liste değişmez.
+8. Öneri durumundaki maddeler onaylandı: `BICIM_SURUMU` ve `SABLON_SURUMU` 3, işaretli düzeyler ve yapılı uyarılar,
+   hatanın WASM'a yapı olarak geçmesi, §7'nin gözden geçirilmiş listesi, §5'in kararları. **Koşul doğrulandı:**
+   `testdata/surumler/` dosyalarının hepsi (v0.1.0, v0.2.0, v0.3.0) `bicim_surumu = 1` yazıyor; v0.3.1
+   `BICIM_SURUMU = 2` yazıyor (`sonuc.rs:34`). Yayımlanmış hiçbir sürüm 0 yazmadı; 0 reddedilir. Plan
+   `testdata/surumler/`'e bir v0.3.1 dosyası ekler.
+
+**Sorular (24 Aralık 2026):**
 
 1. **B1'in biçimi.** Onaylanan "ayırıcı içeriğin hemen altında" bugünkü durumdur ve boşluğun nedenidir. Seçenekler:
    (a) kartlar satırın yüksekliğine uzar, alt çizgiler satırın altında hizalanır (boşluk kartın içinde kalır);

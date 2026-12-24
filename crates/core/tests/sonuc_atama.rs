@@ -2,11 +2,14 @@
 
 mod ortak;
 
+use calamine::{Xlsx, open_workbook_from_rs};
 use equiset_core::MissingMethod::{ExcludeRows, MeanIndicator};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
+use equiset_core::io::ParsedSheet;
+use equiset_core::io::sayfa::{SayfaGorevi, sayfa_bul};
 use equiset_core::io::sonuc::{
-    GRUP_ATANMADI, NEDEN_EKSIK, NEDEN_SECILMEDI, SAYFA_ATAMA, SUTUN_GRUP, SUTUN_NEDEN,
-    SUTUN_SATIR_NO, SUTUN_TABAKA, atama_sayfasi_bayt,
+    GRUP_ATANMADI, NEDEN_EKSIK, NEDEN_SECILMEDI, SUTUN_GRUP, SUTUN_NEDEN, SUTUN_SATIR_NO,
+    SUTUN_TABAKA, atama_sayfasi_bayt,
 };
 use equiset_core::{
     AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, Cell, ColumnSpec,
@@ -70,10 +73,17 @@ fn calistir(bayt: &[u8], c: AllocationConfig) -> AllocationResult {
     a.finish().unwrap()
 }
 
+/// Atama sayfasını okur; sayfa ürünün bulma işleviyle bulunur (spec §4.2).
+fn atama_oku(bayt: &[u8]) -> ParsedSheet {
+    let wb: Xlsx<_> = open_workbook_from_rs(std::io::Cursor::new(bayt.to_vec())).unwrap();
+    let ad = sayfa_bul(&wb, SayfaGorevi::Atama, None).unwrap();
+    parse_sheet(bayt, &ad, 1).unwrap()
+}
+
 /// Gidiş-dönüş sözünün her parçasını denetler; ham tür farklarını döner.
 fn gidis_donus(ad: &str, r: &AllocationResult) -> Vec<(String, String)> {
     let bayt = atama_sayfasi_bayt(r).unwrap();
-    let p2 = parse_sheet(&bayt, SAYFA_ATAMA, 1).unwrap();
+    let p2 = atama_oku(&bayt);
     let n = r.sayfa.headers.len();
     assert_eq!(&p2.headers[..n], &r.sayfa.headers[..], "{ad}: başlıklar");
     assert_eq!(p2.rows.len(), r.sayfa.rows.len(), "{ad}: satır sayısı");
@@ -286,7 +296,7 @@ fn esittir_ile_baslayan_metin_metin_kalir() {
         .map(|(i, m)| (*m, i as f64))
         .collect();
     let r = kucuk_sonuc(&["Ad", "X"], &satirlar);
-    let p = parse_sheet(&atama_sayfasi_bayt(&r).unwrap(), SAYFA_ATAMA, 1).unwrap();
+    let p = atama_oku(&atama_sayfasi_bayt(&r).unwrap());
     for (i, m) in metinler.iter().enumerate() {
         assert_eq!(p.rows[i].cells[0], Cell::String((*m).to_string()));
     }
@@ -306,7 +316,7 @@ fn tarih_hucreleri_tarih_kalir() {
         10,
     );
     let r = calistir(&b, c);
-    let p = parse_sheet(&atama_sayfasi_bayt(&r).unwrap(), SAYFA_ATAMA, 1).unwrap();
+    let p = atama_oku(&atama_sayfasi_bayt(&r).unwrap());
     let j = 5;
     let mut sayac = 0;
     for (a, b) in r.sayfa.rows.iter().zip(&p.rows) {
@@ -325,7 +335,7 @@ fn hata_hucresi_eksik_kalir() {
         &[("a", 1.0), ("b", 2.0), ("c", 3.0), ("d", 4.0)],
     );
     r.sayfa.rows[1].cells[1] = Cell::Error("#DIV/0!".into());
-    let p = parse_sheet(&atama_sayfasi_bayt(&r).unwrap(), SAYFA_ATAMA, 1).unwrap();
+    let p = atama_oku(&atama_sayfasi_bayt(&r).unwrap());
     assert_eq!(p.rows[1].cells[1], Cell::Empty);
 }
 
@@ -387,7 +397,7 @@ fn grup_tabaka_neden_sutunlari() {
         4,
     );
     let r = calistir(&b, c);
-    let p = parse_sheet(&atama_sayfasi_bayt(&r).unwrap(), SAYFA_ATAMA, 1).unwrap();
+    let p = atama_oku(&atama_sayfasi_bayt(&r).unwrap());
     assert_eq!(
         p.headers[3..],
         [SUTUN_SATIR_NO, SUTUN_GRUP, SUTUN_TABAKA, SUTUN_NEDEN]
@@ -439,7 +449,7 @@ fn ek_sutun_ad_cakismasi_sonek_alir() {
         &["Grup", "Satır no"],
         &[("a", 1.0), ("b", 2.0), ("c", 3.0), ("d", 4.0)],
     );
-    let p = parse_sheet(&atama_sayfasi_bayt(&r).unwrap(), SAYFA_ATAMA, 1).unwrap();
+    let p = atama_oku(&atama_sayfasi_bayt(&r).unwrap());
     assert_eq!(
         p.headers,
         [
@@ -477,7 +487,7 @@ fn ek_sutun_ad_cakismasi_sonek_alir() {
         2,
     );
     let r = calistir(&b, c);
-    let p = parse_sheet(&atama_sayfasi_bayt(&r).unwrap(), SAYFA_ATAMA, 1).unwrap();
+    let p = atama_oku(&atama_sayfasi_bayt(&r).unwrap());
     assert_eq!(
         p.headers[3..],
         [SUTUN_SATIR_NO, "Grup (atama 2)", SUTUN_TABAKA, SUTUN_NEDEN]

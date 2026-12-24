@@ -18,6 +18,7 @@ mod ortak;
 
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
+use equiset_core::io::sayfa::{SayfaGorevi, sayfa_bul};
 use equiset_core::io::sonuc::{
     SAYFA_APA_EN, SAYFA_APA_TR, SAYFA_ATAMA, SAYFA_DENGE, SAYFA_PARAMETRELER, sonuc_yaz,
 };
@@ -64,9 +65,11 @@ fn hucre(d: &Data) -> String {
     }
 }
 
-fn dokum(xlsx: &[u8], sayfa: &str) -> Vec<Vec<String>> {
+/// Görevin sayfasının dökümü; sayfa ürünün bulma işleviyle bulunur (spec §4.2).
+fn dokum(xlsx: &[u8], gorev: SayfaGorevi) -> Vec<Vec<String>> {
     let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx.to_vec())).unwrap();
-    let r = wb.worksheet_range(sayfa).unwrap();
+    let ad = sayfa_bul(&wb, gorev, None).unwrap();
+    let r = wb.worksheet_range(&ad).unwrap();
     r.rows().map(|s| s.iter().map(hucre).collect()).collect()
 }
 
@@ -149,19 +152,19 @@ fn ata(ad: &str, bayt: &[u8], c: AllocationConfig) -> AllocationResult {
 fn uret(ad: &str, bayt: &[u8], c: AllocationConfig) -> Value {
     let sonuc = ata(ad, bayt, c);
     let xlsx = sonuc_yaz(&sonuc).unwrap();
-    let atama = dokum(&xlsx, SAYFA_ATAMA);
+    let atama = dokum(&xlsx, SayfaGorevi::Atama);
     let mut sayfalar = Map::new();
     sayfalar.insert(
         SAYFA_ATAMA.into(),
         json!(sha(serde_json::to_string(&atama).unwrap().as_bytes())),
     );
-    sayfalar.insert(SAYFA_DENGE.into(), json!(dokum(&xlsx, SAYFA_DENGE)));
+    sayfalar.insert(SAYFA_DENGE.into(), json!(dokum(&xlsx, SayfaGorevi::Denge)));
     sayfalar.insert(
         SAYFA_PARAMETRELER.into(),
-        json!(dokum(&xlsx, SAYFA_PARAMETRELER)),
+        json!(dokum(&xlsx, SayfaGorevi::Parametreler)),
     );
-    sayfalar.insert(SAYFA_APA_TR.into(), json!(dokum(&xlsx, SAYFA_APA_TR)));
-    sayfalar.insert(SAYFA_APA_EN.into(), json!(dokum(&xlsx, SAYFA_APA_EN)));
+    sayfalar.insert(SAYFA_APA_TR.into(), json!(dokum(&xlsx, SayfaGorevi::ApaTr)));
+    sayfalar.insert(SAYFA_APA_EN.into(), json!(dokum(&xlsx, SayfaGorevi::ApaEn)));
     json!({ "xlsx_sha256": sha(&xlsx), "sayfalar": Value::Object(sayfalar) })
 }
 
@@ -545,8 +548,8 @@ fn kapali_bilgiler_atamayi_degistirmez() {
     assert_eq!(tam.kodlama.persons.len() as u32, KAPALI_N);
     assert!(tam.atama.gruplar.iter().all(|g| *g != Grup::Atanmadi));
     let tam_xlsx = sonuc_yaz(&tam).unwrap();
-    let tam_atama = dokum(&tam_xlsx, SAYFA_ATAMA);
-    let tam_denge = dokum(&tam_xlsx, SAYFA_DENGE);
+    let tam_atama = dokum(&tam_xlsx, SayfaGorevi::Atama);
+    let tam_denge = dokum(&tam_xlsx, SayfaGorevi::Denge);
 
     // Donmuş dosyanın "Kaygı puanı" bu atamanın gruplarına bağlı.
     let gruplar = satir_gruplari(&tam);
@@ -583,8 +586,8 @@ fn kapali_bilgiler_atamayi_degistirmez() {
             s
         })
         .collect();
-    assert_eq!(tam_atama_st_siz, dokum(&sutunsuz_xlsx, SAYFA_ATAMA));
-    assert_eq!(tam_denge, dokum(&sutunsuz_xlsx, SAYFA_DENGE));
+    assert_eq!(tam_atama_st_siz, dokum(&sutunsuz_xlsx, SayfaGorevi::Atama));
+    assert_eq!(tam_denge, dokum(&sutunsuz_xlsx, SayfaGorevi::Denge));
 
     // (2) Aynı dosya, bütün kapalı bilgiler kullanılamaz: Atama sayfası bayt dökümüyle aynı.
     let mut c = kapali_yapilandirma(KAPALI);
@@ -601,11 +604,13 @@ fn kapali_bilgiler_atamayi_degistirmez() {
     let kapalisiz_xlsx = sonuc_yaz(&kapalisiz).unwrap();
     assert_eq!(
         sha(serde_json::to_string(&tam_atama).unwrap().as_bytes()),
-        sha(serde_json::to_string(&dokum(&kapalisiz_xlsx, SAYFA_ATAMA))
-            .unwrap()
-            .as_bytes())
+        sha(
+            serde_json::to_string(&dokum(&kapalisiz_xlsx, SayfaGorevi::Atama))
+                .unwrap()
+                .as_bytes()
+        )
     );
-    assert_eq!(tam_denge, dokum(&kapalisiz_xlsx, SAYFA_DENGE));
+    assert_eq!(tam_denge, dokum(&kapalisiz_xlsx, SayfaGorevi::Denge));
 }
 
 #[test]

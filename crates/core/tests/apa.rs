@@ -9,7 +9,8 @@ use equiset_core::apa::{
     ApaBicimi, ApaTablosu, Hucre, Parca, apa_tablosu, grafik_degerleri, p_degeri, p_degeri_alfa,
     sayi, yuzde,
 };
-use equiset_core::io::sonuc::{GRUP_ATANMADI, SAYFA_ATAMA, sonuc_yaz};
+use equiset_core::io::sayfa::{SayfaGorevi, sayfa_bul};
+use equiset_core::io::sonuc::{GRUP_ATANMADI, sonuc_yaz};
 use equiset_core::metin::{EN, TR};
 use equiset_core::{
     AcceptanceProb, Alfa, AllocationResult, DUZEY_DIGER, DUZEY_EKSIK, Grup, LevelMerge,
@@ -395,7 +396,8 @@ fn eksik_veri_disarida() {
     let k = 24;
     let xlsx = sonuc_yaz(&r).unwrap();
     let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx)).unwrap();
-    let atama = wb.worksheet_range(SAYFA_ATAMA).unwrap();
+    let ad = sayfa_bul(&wb, SayfaGorevi::Atama, None).unwrap();
+    let atama = wb.worksheet_range(&ad).unwrap();
     let atanmadi = atama
         .rows()
         .filter(|s| {

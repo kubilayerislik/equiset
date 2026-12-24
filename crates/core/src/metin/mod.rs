@@ -93,6 +93,20 @@ metin_yapilari! {
     pub struct Metinler {
         /// APA tablosunun metinleri.
         grup apa: ApaMetinleri;
+        /// Sonuç dosyasının varsayılan sayfa adları (spec §4.2).
+        grup sayfa: SayfaAdlari;
+    }
+
+    /// Sonuç dosyasının varsayılan sayfa adları, sayfa görevi başına (spec §4.2, §4.3).
+    /// Okuyucu bir görevin sayfasını eşlemedeki ad, Türkçe ad, İngilizce ad sırasıyla arar
+    /// (`io::sayfa::sayfa_bul`). APA sayfalarının ikisi her dilde dosyada kalır; adları her
+    /// dilde aynıdır.
+    pub struct SayfaAdlari {
+        metin atama: &'static str;
+        metin denge: &'static str;
+        metin parametreler: &'static str;
+        metin apa_tr: &'static str;
+        metin apa_en: &'static str;
     }
 
     /// APA tablosunun pilot sonrası kesinleşen metinleri (v0.3.1 tasarım §10). Kesin metinler
@@ -117,7 +131,7 @@ metin_yapilari! {
     }
 }
 
-alan_sayici!(Metinler, ApaMetinleri);
+alan_sayici!(Metinler, ApaMetinleri, SayfaAdlari);
 
 /// Bir metin kümesinin bütün alanları, tanım sırasıyla: (`Yapı.alan`, metin). Kalıp işlevleri
 /// örnek argümanlarıyla çağrılır. Eksiksizlik testleri içindir.

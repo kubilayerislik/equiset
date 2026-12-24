@@ -5,6 +5,7 @@ mod ortak;
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::MissingMethod::{self, MeanIndicator};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
+use equiset_core::io::sayfa::{SayfaGorevi, sayfa_bul};
 use equiset_core::io::sonuc::{
     BICIM_SURUMU, JSON_HUCRE_SINIRI, SAYFA_APA_EN, SAYFA_APA_TR, SAYFA_ATAMA, SAYFA_DENGE,
     SAYFA_PARAMETRELER, sayi_metni, sonuc_yaz,
@@ -69,9 +70,16 @@ fn kucuk(tohum: u64) -> AllocationResult {
     calistir(&b, c)
 }
 
-fn satirlar(bayt: &[u8], sayfa: &str) -> Vec<Vec<Data>> {
+/// Görevin sayfasının dosyadaki adı (ürünün bulma işleviyle; spec §4.2).
+fn sayfa_adi(bayt: &[u8], gorev: SayfaGorevi) -> String {
+    let wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(bayt.to_vec())).unwrap();
+    sayfa_bul(&wb, gorev, None).unwrap()
+}
+
+fn satirlar(bayt: &[u8], gorev: SayfaGorevi) -> Vec<Vec<Data>> {
     let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(bayt.to_vec())).unwrap();
-    let r = wb.worksheet_range(sayfa).unwrap();
+    let ad = sayfa_bul(&wb, gorev, None).unwrap();
+    let r = wb.worksheet_range(&ad).unwrap();
     r.rows().map(|s| s.to_vec()).collect()
 }
 
@@ -86,7 +94,7 @@ fn metin(h: &Data) -> String {
 /// Parametreler: anahtar-değer bloğu (ilk boş satıra dek) ve ardından gelen bloklar.
 fn bloklar(bayt: &[u8]) -> Vec<Vec<Vec<Data>>> {
     let mut sonuc: Vec<Vec<Vec<Data>>> = vec![vec![]];
-    for s in satirlar(bayt, SAYFA_PARAMETRELER) {
+    for s in satirlar(bayt, SayfaGorevi::Parametreler) {
         if s.iter().all(|h| matches!(h, Data::Empty)) {
             sonuc.push(vec![]);
         } else {
@@ -267,7 +275,7 @@ fn p_a_nominal_notu() {
         .map(|s| metin(&s[1]))
         .collect();
     assert!(ayar[0].contains("nominal"));
-    let denge = satirlar(&bayt, SAYFA_DENGE);
+    let denge = satirlar(&bayt, SayfaGorevi::Denge);
     assert!(denge.iter().any(|s| {
         matches!(&s[0], Data::String(a) if a == "p_a")
             && s.iter()
@@ -395,7 +403,7 @@ fn uzun_json_hucrelere_bolunur() {
 fn denge_sayfasi_satirlari_rapora_uyar() {
     let r = kucuk(7);
     let bayt = sonuc_yaz(&r).unwrap();
-    let s = satirlar(&bayt, SAYFA_DENGE);
+    let s = satirlar(&bayt, SayfaGorevi::Denge);
     let genel: Vec<(String, String)> = s
         .iter()
         .take_while(|x| !matches!(&x[0], Data::Empty))
@@ -477,7 +485,7 @@ fn cok_uzun_tabaka_etiketi_kisaltilir_json_tam_kalir() {
     let x = sonuc_yaz(&r).unwrap();
     let ek = "(kısaltıldı; tam değer yapılandırma JSON'unda)";
     // Atama: Tabaka sütunu (özgün 4 sütun + Satır no, Grup -> dizin 6).
-    let atama = satirlar(&x, SAYFA_ATAMA);
+    let atama = satirlar(&x, SayfaGorevi::Atama);
     assert_eq!(metin(&atama[0][6]), "Tabaka");
     let mut dolu = 0;
     for s in &atama[1..] {
@@ -490,7 +498,7 @@ fn cok_uzun_tabaka_etiketi_kisaltilir_json_tam_kalir() {
     }
     assert_eq!(dolu, 40);
     // Parametreler: tabaka bloğu etiketleri kısaltılmış.
-    for s in satirlar(&x, SAYFA_PARAMETRELER) {
+    for s in satirlar(&x, SayfaGorevi::Parametreler) {
         for h in &s {
             if let Data::String(t) = h {
                 assert!(t.encode_utf16().count() <= 32_767);
@@ -553,7 +561,8 @@ fn sonlu_olmayan_kullanilmayan_hucre_metin_olarak_yazilir() {
     }));
     let sonuc = sonuc_yaz(&r).expect("sonuç yazılmalı");
     parametreler_oku(&sonuc).expect("Parametreler okunmalı");
-    let atama = parse_sheet(&sonuc, SAYFA_ATAMA, 1).expect("Atama sayfası okunmalı");
+    let atama = parse_sheet(&sonuc, &sayfa_adi(&sonuc, SayfaGorevi::Atama), 1)
+        .expect("Atama sayfası okunmalı");
     let j = atama.headers.iter().position(|h| h == "Not").unwrap();
     assert_eq!(atama.rows[2].cells[j], Cell::String("inf".into()));
 }
@@ -582,7 +591,7 @@ fn kullanilan_sutunun_okuma_uyarisi_sonucta() {
         r.uyarilar
     );
     let bayt = sonuc_yaz(&r).unwrap();
-    let uyari_satiri = satirlar(&bayt, SAYFA_PARAMETRELER)
+    let uyari_satiri = satirlar(&bayt, SayfaGorevi::Parametreler)
         .into_iter()
         .any(|s| matches!(&s[0], Data::String(a) if a == "HATALI_HUCRE"));
     assert!(

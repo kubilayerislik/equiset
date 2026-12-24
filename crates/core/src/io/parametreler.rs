@@ -7,7 +7,8 @@ use std::collections::BTreeMap;
 use std::io::Cursor;
 
 use crate::io::eski::v1_yapilandirma;
-use crate::io::sonuc::{AtamaSutunlari, BICIM_SURUMU, SAYFA_PARAMETRELER};
+use crate::io::sayfa::parametreler_sayfasi;
+use crate::io::sonuc::{AtamaSutunlari, BICIM_SURUMU};
 use crate::{
     Allocation, AllocationConfig, CoreError, KriterOzeti, StrataPlan, Uyari, VariableEncoding,
     VeriOzetleri,
@@ -59,13 +60,15 @@ pub(crate) fn parametreler_coz(deger: serde_json::Value) -> Result<SonucParametr
 }
 
 /// Parametreler sayfasının makine JSON'u ve `bicim_surumu`'su, sürüme göre çevrilmeden.
+/// Sayfa adıyla değil içeriğiyle bulunur (`parametreler_sayfasi`; spec §4.2).
 /// Desteklenenden yeni sürüm `BicimSurumuYeni` döner.
 pub(crate) fn parametreler_ham(xlsx: &[u8]) -> Result<(u32, serde_json::Value), CoreError> {
     let mut kitap: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx))
         .map_err(|e| okunamadi(format!("dosya açılamadı: {e}")))?;
+    let ad = parametreler_sayfasi(&mut kitap)?;
     let aralik = kitap
-        .worksheet_range(SAYFA_PARAMETRELER)
-        .map_err(|_| okunamadi(format!("\"{SAYFA_PARAMETRELER}\" sayfası yok")))?;
+        .worksheet_range(&ad)
+        .map_err(|e| okunamadi(format!("\"{ad}\" sayfası okunamadı: {e}")))?;
 
     let mut parcalar: BTreeMap<u32, String> = BTreeMap::new();
     if let (Some((ilk, _)), Some((son, _))) = (aralik.start(), aralik.end()) {

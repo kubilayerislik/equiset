@@ -4,6 +4,7 @@
 mod senaryolar;
 
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
+use equiset_core::io::sayfa::parametreler_sayfasi;
 use equiset_core::io::sonuc::{SAYFA_PARAMETRELER, sonuc_yaz};
 use equiset_core::{
     AcceptanceProb, Alfa, AllocationConfig, CoreError, LevelMerge, MissingMethod, OndalikAyirici,
@@ -406,6 +407,8 @@ fn yeni_bicim_surumu() {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
     ws.set_name(SAYFA_PARAMETRELER).unwrap();
+    // Sayfa içeriğinden tanınır: A sütununda `bicim_surumu` (spec §4.2).
+    ws.write_string(0, 0, "bicim_surumu").unwrap();
     ws.write_string(1, 0, "yapilandirma_json_1").unwrap();
     ws.write_string(1, 2, "{\"bicim_surumu\":3}").unwrap();
     let b = wb.save_to_buffer().unwrap();
@@ -424,7 +427,8 @@ fn parametreleri_degistir(f: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
 fn parametreleri_degistir_kaynak(bayt: Vec<u8>, f: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
     use calamine::{Reader, Xlsx, open_workbook_from_rs};
     let mut kaynak: Xlsx<_> = open_workbook_from_rs(std::io::Cursor::new(bayt)).unwrap();
-    let a = kaynak.worksheet_range(SAYFA_PARAMETRELER).unwrap();
+    let ad = parametreler_sayfasi(&mut kaynak).unwrap();
+    let a = kaynak.worksheet_range(&ad).unwrap();
     let mut parcalar: Vec<(u32, String)> = a
         .rows()
         .filter_map(|s| {
@@ -446,9 +450,12 @@ fn parametreleri_degistir_kaynak(bayt: Vec<u8>, f: impl FnOnce(&mut serde_json::
     let ws = wb.add_worksheet();
     ws.set_name(SAYFA_PARAMETRELER).unwrap();
     ws.write_string(0, 0, "Anahtar").unwrap();
+    // Sayfa içeriğinden tanınır: A sütununda `bicim_surumu` (spec §4.2).
+    ws.write_string(1, 0, "bicim_surumu").unwrap();
     for (i, parca) in karakterler.chunks(30_000).enumerate() {
-        let satir = i as u32 + 1;
-        ws.write_string(satir, 0, format!("yapilandirma_json_{satir}"))
+        let no = i as u32 + 1;
+        let satir = no + 1;
+        ws.write_string(satir, 0, format!("yapilandirma_json_{no}"))
             .unwrap();
         ws.write_string(satir, 2, parca.iter().collect::<String>())
             .unwrap();

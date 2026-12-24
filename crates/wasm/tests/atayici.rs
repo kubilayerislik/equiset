@@ -6,6 +6,7 @@ mod ortak;
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
 use equiset_core::apa::{ApaBicimi, apa_tablosu};
+use equiset_core::io::sayfa::{SayfaGorevi, parametreler_sayfasi, sayfa_bul};
 use equiset_core::{
     AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, MissingMethod,
     SheetSchema, alfa_ile, analyze_sheet, parametreler_oku, parse_sheet, sonuc_yaz,
@@ -78,9 +79,10 @@ fn dogrudan() -> Vec<u8> {
 }
 
 /// Bir sayfanın bütün hücreleri, satır satır (`Data`'nın `Debug` yazımı).
-fn sayfa_dokumu(xlsx: &[u8], sayfa: &str) -> Vec<Vec<String>> {
+fn sayfa_dokumu(xlsx: &[u8], gorev: SayfaGorevi) -> Vec<Vec<String>> {
     let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx)).unwrap();
-    let r = wb.worksheet_range(sayfa).unwrap();
+    let ad = sayfa_bul(&wb, gorev, None).unwrap();
+    let r = wb.worksheet_range(&ad).unwrap();
     r.rows()
         .map(|s| s.iter().map(|d| format!("{d:?}")).collect())
         .collect()
@@ -115,11 +117,11 @@ fn finish_uc_alfa_doner() {
     assert_ne!(x05, x01);
     assert_ne!(x05, x001);
     assert_ne!(x01, x001);
-    for sayfa in ["Atama", "Denge raporu"] {
+    for sayfa in [SayfaGorevi::Atama, SayfaGorevi::Denge] {
         let d = sayfa_dokumu(x05, sayfa);
         assert!(!d.is_empty());
-        assert_eq!(d, sayfa_dokumu(x01, sayfa), "{sayfa}");
-        assert_eq!(d, sayfa_dokumu(x001, sayfa), "{sayfa}");
+        assert_eq!(d, sayfa_dokumu(x01, sayfa), "{sayfa:?}");
+        assert_eq!(d, sayfa_dokumu(x001, sayfa), "{sayfa:?}");
     }
     // Parametreler'de fark yalnızca `alfa` alanında.
     let p05 = parametreler_oku(x05).unwrap();
@@ -150,7 +152,8 @@ fn dilim_boyundan_bagimsiz() {
 /// Parametreler sayfasındaki `yapilandirma_json_*` parçalarının birleşimi.
 fn yapilandirma_json(xlsx: &[u8]) -> String {
     let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx)).unwrap();
-    let r = wb.worksheet_range("Parametreler").unwrap();
+    let ad = parametreler_sayfasi(&mut wb).unwrap();
+    let r = wb.worksheet_range(&ad).unwrap();
     let mut parcalar = String::new();
     for satir in r.rows() {
         if let Some(Data::String(k)) = satir.first()

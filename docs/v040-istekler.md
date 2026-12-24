@@ -31,6 +31,44 @@ v0.3.0'da eklenen Dosya adımındaki örnek tablo ve "Örnek dosyayı indir" met
 
 Arayüzdeki "birebir eşit dağıt" ifadeleri (Bilgiler ekranındaki anahtar, `TABAKALAMA_KAPALI` metni, "Birebir eşit dağıtılan bilgiler" grubu, APA Not'undaki "Birebir eşit dağıtım yapılamadı." vb.) grup büyüklükleri farklıyken doğru değil: çekirdek her tabakayı grup büyüklükleriyle orantılı böler. Çeviri sırasında "Bu bilgiye göre gruplara aynı oranda dağıt" gibi bir ifadeyle birlikte gözden geçirilsin. (v0.3.0'da APA dipnotu bu doğru ifadeye geçirildi.)
 
+## 4. v0.3.1 yayımından kalanlar (proje sahibi, 22–23 Aralık 2026)
+
+v0.3.1 planının (`docs/superpowers/plans/2026-12-16-v031-tur-dengelensin-alfa.md`) "Yayım sonrası" bölümünden
+taşındı (24 Aralık 2026). v0.3.1'de kod değişikliği yok.
+
+### 4.1 Ulaşılamayan denge eşiği (proje sahibi, 22 Aralık 2026)
+
+Karar proje sahibinde. Seçenekler:
+- (a) Atamadan önce eşiğin ulaşılamaz olduğunu saptayıp sütunu adıyla söyleyen ileti. Mevcut atamaları değiştirmez.
+- (b) Yöntem düzeyinde çözüm: küçük göstergeleri orantılı dağıtmak ya da eşiği randomizasyon dağılımından kalibre
+  etmek. Atamaları ve altın dosyaları değiştirir.
+- Kapsam ölçülecek: tek sayıda kişisi olan iki değerli seçenekler (örneğin 31/29), M'deyken ve az bilgi
+  dengelenirken aynı etkiyi gösterebilir. v050'deki §5.6 notu (ön çekimde "hiç kabul çıkmadı") bu ölçümle
+  birlikte ele alınır.
+- Birlikte ele alınır (proje sahibi, 23 Aralık 2026): v0.5.0 analizinde küçük tabakaları analizden önce
+  birleştirmek (v050 planı, "Gizleme kuralları en iyi çabadır", seçenek C).
+- Örnek (elle denetim, 23 Aralık 2026; B2): "türü değiştir" ile 34 seçenekli olan Yaş açıkken kabul 52.552
+  çekişte geldi (p_a = 0,01).
+- Bilinen sorun olarak v0.3.1 sürüm notlarında: sayı sütununda boş hücre varken ve «Gruplara al» seçiliyken
+  "Yeterince dengeli gruplar bulunamadı." iletisi çıkabilir (v0.3.1 planı, 4(c)).
+
+### 4.2 Elle denetim bulguları (proje sahibi, 23 Aralık 2026)
+
+- **B1. Bilgiler'deki iki sütunlu ızgara.** Kısa bir kartın altında, yanındaki uzun kartın (ör. Burs'un uyarı
+  kutusu) yüksekliği kadar boşluk kalıyor. v0.3.0'dan beri var. Seçenekler:
+  - kartları sütun sütun dizmek (okuma ve klavye sırası değişir);
+  - ayırıcıyı içeriğin hemen altına almak;
+  - tek sütun.
+- **B2. Çok seçenekli bilgi.** "türü değiştir" ile seçeneğe çevrilen Yaş 34 seçenekli oldu, hiçbir uyarı
+  çıkmadı. Sonuç'taki grafik ve iki tablo onlarca satıra uzadı.
+  - (a) "türü değiştir" sonrası 20'den fazla seçenekli olan sütunda da mevcut çok seçenek uyarısı çıksın;
+  - (b) ayrıntılı grafikte çok seçenekli bilgiler kapalı başlasın.
+  - Bu ayarla kabul 52.552 çekişte geldi (p_a = 0,01); 4.1'in kapsam ölçümüne örnek.
+- **B3. Hata iletisinin altındaki gri `AZAMI_CEKIM_ASILDI` kodu.** v0.3.0'dan beri bilinçli, ama kullanıcıya
+  anlamsız görünüyor. 4.1'deki yeni iletiyle birlikte ele alınır. Seçenekler:
+  - kodu "Hata kodu: …" etiketiyle göstermek;
+  - hata olmayan yönlendirme iletilerinde hiç göstermemek.
+
 ## Tasarım sırasında dikkat
 
 - Parametreler'e dil alanı girmesi altın dosyaların Parametreler dökümünü değiştirir; bu, bilinçli yenileme ve proje sahibinin onayı gerektirir (v0.3.0'daki "mevcut sayfalar değişmez" kuralı orada geçerliydi).

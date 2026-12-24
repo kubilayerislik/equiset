@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # CI ile aynı adımları aynı sırayla çalıştırır; ilk hatada durur.
-# E2E_PROJECTS="chromium webkit" ile e2e projeleri daraltılabilir (varsayılan: üçü de).
+# E2E_PROJECTS ile e2e projeleri seçilir (varsayılan: chromium ve webkit; Firefox yalnızca CI'da).
 # Yalnız CI: EQUISET_CI_ISTATISTIK_AYRI=1 ve EQUISET_CI_E2E_AYRI=1 ilgili adımı ayrı işe bırakır.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-E2E_PROJECTS="${E2E_PROJECTS:-chromium firefox webkit}"
+E2E_PROJECTS="${E2E_PROJECTS:-chromium webkit}"
 
 adim() {
   echo

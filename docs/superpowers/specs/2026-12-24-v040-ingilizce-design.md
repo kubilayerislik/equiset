@@ -128,8 +128,9 @@ madde 2). Türkçe kullanıcı için hiçbir şey değişmez; yalnızca dil seç
 - `config`'e `dil: "tr" | "en"` alanı girer. Arayüzün o anki dili yazılır. Şablon okunurken dil alanı şablondan
   alınmaz; yeni dosya o anki arayüz dilinde yazılır (bir Türkçe şablon İngilizce arayüzde İngilizce dosya verir).
 - **Öneri: `BICIM_SURUMU` 2 → 3.** Gerekçe: yeni zorunlu yapı (dil, sayfa eşlemesi, işaretli düzeyler; §4.3–4.4)
-  eski okuyucunun anlayamayacağı biçimdir. v0.3.1 bir v0.4.0 dosyasını "daha yeni sürüm" diye açıkça reddeder,
-  yanlış okumaz. Okuyucu 1, 2 ve 3'ü okur; 0 ve negatifler artık reddedilir (bugün 0 sürüm 2 gibi okunuyor).
+  eski okuyucunun anlayamayacağı biçimdir. v0.3.1 bir Türkçe v0.4.0 dosyasını "daha yeni sürüm" diye açıkça
+  reddeder; İngilizce bir v0.4.0 dosyasında ise sürüme bakmadan önce "“Parametreler” sayfası yok" der
+  (`io/parametreler.rs:66-68`). İki durumda da dosyayı yanlış okumaz. Okuyucu 1, 2 ve 3'ü okur; 0 ve negatifler artık reddedilir (bugün 0 sürüm 2 gibi okunuyor).
   `SABLON_SURUMU` de 2 → 3.
 - Altın dosyaların hepsi değişir (Parametreler'de yeni satırlar, sürüm 3). Yenileme proje sahibinin onayıyla, tek
   seferde yapılır.
@@ -165,6 +166,7 @@ Okuyucu her değerin iki dildeki biçimini de tanır; yazarken dosyanın dili ku
 | `Eksik` (eksik düzeyi) | `Missing` | levels.rs:14 | levels.rs:86,113; tablo.rs:86,370 |
 | `Eksik: {başlık}` (gösterge satırı adı) | `Missing: {header}` | balance.rs:468 | arayüz `GOSTERGE_ONEKI` (Sonuc.tsx:45,111) |
 | Varsayılan grup adları `Deney`, `Kontrol` | `Treatment`, `Control` | config.rs:11, durum.ts:203 | geri okunur ama karşılaştırılmaz (serde) |
+| Mantıksal hücre metni `DOĞRU`, `YANLIŞ` | `TRUE`, `FALSE` | levels.rs:23-24 (seçenek anahtarı), parse.rs:84-85 ve suggest.rs:85-86 (başlık metni) | birleştirmelerin `from` değerleri, şablon, tabaka etiketleri; şablon sütunları başlıkla eşler (§12, soru 5) |
 
 **Önerilen düzen (uygulayıcının kararı, proje sahibinin görmesi için):** Metin karşılaştırması kalkar. Çekirdek,
 eşanlamlı metin yerine yapı taşır:
@@ -197,11 +199,16 @@ aynıdır. Yalnızca B sütunundaki açıklamalar ("Ayar") ve tablo başlıklar�
 ### 5.1 Sınır
 
 - M = d′Ṽ⁺d ve tek bir koordinat için Cauchy–Schwarz: M ≥ d_j² / V_jj (V_jj > 0). Ölçekleme D sadeleşir.
-- **Koşul:** Eşik denetimi yalnızca kesilmiş sözde-tersin hiçbir özdeğeri atmadığı durumda uygulanır (r = K;
-  `kriter.rs:234-247`). Özdeğer atıldıysa eşitsizlik kesilmiş V için ayrıca kanıt ister; v0.4.0'da bu durumda
-  denetim yapılmaz (hiçbir atama yanlışlıkla reddedilmez).
-- Uygulandığı sütunlar: eksik göstergeleri ve iki seçenekli sütunun tek göstergesi (0/1 sütunlar). Tabakalama
-  sütunları (tabaka içinde sabit, V_jj = 0) dışarıda kalır.
+- **Koşul (uygulayıcının kararı; bağımsız okumanın bulgusuyla düzeltildi).** Kesilmiş sözde-ters
+  (`kriter.rs:234-247`) yalnızca **tam sıfır** satırlara karşılık gelen yönleri attıysa denetim uygulanır: V_jj = 0
+  olan sütunlar (tabakalama göstergeleri tabaka içinde sabittir, `kriter.rs:158-170`; herkeste aynı sütunlar)
+  çıkarıldıktan sonra kalan alt matrisin rankı, tutulan özdeğer sayısı r'ye eşittir. Bu sütunlarda d de sıfırdır,
+  bu yüzden eşitsizlik bozulmaz. Bunun dışında bir yön atıldıysa (yakın doğrusal bağımlılık) denetim yapılmaz;
+  hiçbir atama yanlışlıkla reddedilmez. ("r = K" koşulu tabakalı tasarımda hiç sağlanmadığı için kullanılmaz.)
+- Uygulandığı sütunlar (uygulayıcının kararı): kodlanmış matristeki bütün 0/1 sütunlar, yani eksik göstergeleri
+  (`MissingIndicator`) ve seçenekli sütunların göstergeleri (`Dummy`; «Gruplara al»daki "Eksik" seçeneğinin
+  göstergesi dahil, `levels.rs:67`, `matrix.rs:458-470`). Sınır her 0/1 sütun için aynı biçimde kanıtlanır. İleti,
+  göstergenin geldiği özgün sütunu adıyla söyler. Tabakalama sütunları (V_jj = 0) dışarıda kalır.
 - Karar: d_j,min² / V_jj > a ise atama imkânsızdır. Eşitlikte imkânsız sayılmaz. Sayısal güvenlik için karşılaştırma
   `> a · (1 + 1e-9)` ile yapılır.
 
@@ -264,13 +271,17 @@ Bugün `HataKutusu.tsx:29-31` gri kod satırını her kutuda gösteriyor. v0.4.0
   kalıyor ve altında boşluk oluyor. Karar 5'in uygulanması proje sahibinin görsel onayına bağlıdır; önce/sonra
   ekran görüntüleri (900 px'in hemen altı ve üstü, 1280 px; Burs'un uyarı kutusunun olduğu satır) getirilir.
   Uygulama biçimi §12, soru 1'de.
-- **B2.** (a) Tür değiştirildikten sonra seçenek sayısı 20'yi aşarsa, Bilgiler'deki çok seçenek uyarısı
-  (`COK_DUZEYLI`) aynı biçimde çıkar. (b) Sonuç'taki ayrıntılı grafikte 20'den fazla seçenekli bilgiler kapalı
-  başlar; kullanıcı açabilir. Eşik 20, mevcut uyarının eşiğiyle aynı sabittir.
+- **B2.** (a) Tür değiştirildikten sonra seçenek sayısı 20'yi aşarsa, Bilgiler'de çok seçenek uyarısı
+  (`COK_DUZEYLI`) aynı metinle çıkar. Bugün bu uyarı yalnızca öneri aşamasında, kendiliğinden kapatılan metin
+  sütunları için üretiliyor (`schema/suggest.rs:336-344`); tür değişikliğinden sonra yeni bir tetik gerekir.
+  (b) Sonuç'taki ayrıntılı grafikte 20'den fazla seçenekli bilgiler kapalı başlar; kullanıcı açabilir. Eşik 20,
+  bugün `suggest.rs:336`'da sabit bir sayı; adlı bir sabite alınır ve iki yerde de o kullanılır.
 
 ## 9. Kılavuz, katılımcı rehberi ve `docs/kilavuz.md`
 
-- Kullanım kılavuzu (Typst, `web/kilavuz/`) iki dilde derlenir: `equiset-kullanim-kilavuzu-v0.4.0.pdf` ve
+- Kullanım kılavuzu iki dilde derlenir. Kaynak `docs/kullanim-kilavuzu.md` (görseller ve `metinler.json`
+  `docs/kullanim-kilavuzu/` altında); Typst şablonu `web/kilavuz/sablon/kilavuz.typ`. Çevrilen, Markdown
+  kaynağıdır (İngilizcesi `docs/user-guide.md`). Çıktılar: `equiset-kullanim-kilavuzu-v0.4.0.pdf` ve
   `equiset-user-guide-v0.4.0.pdf`. Görseller her dilde o dilin arayüzünden alınır. Mevcut yerleşim denetimleri
   (6 punto, kısa son sayfa, "…" kuralı) iki dilde de koşar.
 - `docs/kilavuz.md` İngilizceye çevrilir (`docs/guide.md`); "Faz 1'de doldurulacak" bölümleri de çevrilir
@@ -294,13 +305,33 @@ v1.0 yol haritasındaki v0.4.0 kapısı:
 - Ana akış ve kontrast denetimi iki dilde, üç tarayıcıda geçer (CI'da; yerelde Chromium ve WebKit).
 - Türkçe ve İngilizce sonuç dosyaları birbirinin şablonu olarak okunur (çapraz test, dört yön).
 - v0.1.0–v0.3.1 dosyaları okunmaya devam eder (`testdata/surumler/` + v0.3.1 dosyası eklenir).
-- Atama dilden bağımsızdır: aynı girdi ve tohumla TR ve EN dosyalarında Grup sütunu bayt bayt aynı.
+- Atama dilden bağımsızdır: aynı girdi, ayar ve tohumla TR ve EN dosyalarında JSON'daki `atama` (kişi başına grup
+  indeksi) bayt bayt aynıdır. Grup hücresindeki metin grup adlarına ve "Atanmadı"/"Not assigned"a göre değişebilir.
 - Altın dosyalar proje sahibinin onayıyla yenilenmiştir.
 - `CLAUDE.md`'deki "Arayüz metinleri Türkçe" kuralı "Türkçe ve İngilizce" olur.
 
 ## 12. Proje sahibine açık sorular
 
-(Bağımsız okuma sonrası tek mesajda getirilir; bu bölüm cevaplarla güncellenir.)
+Bağımsız okumadan sonra (24 Aralık 2026) proje sahibine tek mesajda sunuldu; bu bölüm cevaplarla güncellenir.
+
+1. **B1'in biçimi.** Onaylanan "ayırıcı içeriğin hemen altında" bugünkü durumdur ve boşluğun nedenidir. Seçenekler:
+   (a) kartlar satırın yüksekliğine uzar, alt çizgiler satırın altında hizalanır (boşluk kartın içinde kalır);
+   (b) kartlar sütun sütun dizilir (okuma ve klavye sırası değişir). Öneri (a); önce/sonra ekran görüntüleriyle.
+2. **`KABUL_YOK`.** Kullanıcı bu koda ulaşamaz (`atama-dongusu.ts:43`); öneri "hata".
+3. **`GECERSIZ_YAPILANDIRMA`.** Tohum arayüzde önceden denetlendiği için kalan kaynakların hepsi iç tutarsızlık;
+   öneri "hata".
+4. **Dosyanın dili ne zaman sabitlenir; varsayılan grup adları.** Öneri: dosya indirme anındaki arayüz dilinde
+   yazılır (Sonuç'ta dil değişirse dosya yeniden kurulur, atama aynı kalır). Varsayılan grup adları kullanıcı
+   değiştirmediyse dile uyar; şablondan ya da kullanıcıdan gelen adlar olduğu gibi kalır.
+5. **`DOĞRU`/`YANLIŞ`.** Öneri: işaretli değer (makine için `true`/`false`), görünen metin dosyanın dilinde; eski
+   dosyalarda metin olarak görülürse çevrilir.
+6. **Katılımcı rehberi.** Depoda bu adla bir belge yok. Nedir, kim yazar, hangi biçimde?
+7. **Kimlik sütunu sözcükleri.** `suggest.rs:68` yalnızca Türkçe ve kısa sözcükleri tanıyor
+   (`kimlik`, `id`, `no`, `numara`, `sicil`). Öneri: İngilizce sözcükler (`participant`, `subject`, `code`)
+   iki dilde birlikte eklenir; Türkçe kullanıcının önerileri de değişebilir.
+8. **Öneri durumundaki tasarım maddeleri** (bu belgenin onayıyla kabul edilmiş sayılır): `BICIM_SURUMU` ve
+   `SABLON_SURUMU` 3 (§4.1); işaretli düzeyler ve yapılı uyarılar (§4.3); hatanın WASM'a yapı olarak geçmesi (§6);
+   §7'nin listesi; §5'in uygulayıcı kararları.
 
 ## 13. Uygulayıcıya bırakılanlar
 

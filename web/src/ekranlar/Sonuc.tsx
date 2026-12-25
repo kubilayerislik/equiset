@@ -9,6 +9,7 @@ import type { EkranOzellikleri } from '../App';
 import { tabakalamaKapaliMetni, hataGosterimi, hataNesnesi, uyariMetni } from '../hatalar';
 import { indir } from '../indir';
 import { useDil, useMetinler } from '../metin/baglam';
+import { sayiBicimle } from '../metin/sayi';
 import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
 import { duzeyAdi } from '../model/duzey';
 import { indirilmemisSonucVar, seciliIndirildi, tekrarUyarisiMetni, yeniDosyaSorusu } from '../model/durum';
@@ -280,9 +281,9 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
           </p>
           <h2 className="m-0 mt-2 text-base font-semibold">{m.teknikOzet}</h2>
           <p data-testid="teknik-ozet" className={`m-0 ${KUCUK} tabular-nums`}>
-            {m.teknikOzetBas(sayiBicim(mOlcut, 2), sayiBicim(a, 2), r)}
+            {m.teknikOzetBas(sayiBicim(mOlcut, 2, dil), sayiBicim(a, 2, dil), r)}
             <sub>a</sub>
-            {m.teknikOzetSon(yapilandirma.p_a.replace('.', ','), cekim)}
+            {m.teknikOzetSon(sayiBicimle(dil, Number(yapilandirma.p_a)), cekim)}
             <span className="font-mono select-text">{yapilandirma.seed}</span>
           </p>
           {gosterilenUyarilar.length > 0 && (

@@ -4,7 +4,7 @@ import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent, type M
 import type { EkranOzellikleri } from '../App';
 import { bosAlanlar, hataGosterimi, uyariMetni, veListesi } from '../hatalar';
 import { useDil, useMetinler } from '../metin/baglam';
-import type { Metinler, Parca } from '../metin/tipler';
+import type { Dil, Metinler, Parca } from '../metin/tipler';
 import {
   apaKutusuVar,
   cokSecenekBilgisi,
@@ -17,7 +17,7 @@ import {
   type Durum,
   type Eylem,
 } from '../model/durum';
-import { baslikSoruEki, ondalikSorusu, sayiOkunusu } from '../model/sayi-okunusu';
+import { baslikSoruEki, ondalikOkunuslari, ondalikSorusu } from '../model/sayi-okunusu';
 import { sayiOlmayanUyarisi } from '../model/sayi-olmayan';
 import { duzeyAdi } from '../model/duzey';
 import { digerBirlestirmeleri, sutunTuru } from '../model/yapilandirma';
@@ -76,23 +76,19 @@ function ayiriciSorusu(
   baslik: string,
   ornek: string | undefined,
   m: Metinler,
+  dil: Dil,
 ): { metin: string; secenekler: Secenek[] } {
   if (ornek !== undefined) {
-    try {
-      const metin = ondalikSorusu(baslik, ornek, m);
+    const o = ondalikOkunuslari(ornek, dil);
+    if (o) {
       const noktali = ornek.includes('.');
-      const binlik = sayiOkunusu(ornek, noktali ? 'virgul' : 'nokta');
-      const ondalik = sayiOkunusu(ornek, noktali ? 'nokta' : 'virgul');
-      if (binlik && ondalik)
-        return {
-          metin,
-          secenekler: [
-            { ayirici: noktali ? 'virgul' : 'nokta', metin: binlik.okunus },
-            { ayirici: noktali ? 'nokta' : 'virgul', metin: ondalik.okunus },
-          ],
-        };
-    } catch {
-      // Aşağıdaki genel soruya düşülür.
+      return {
+        metin: ondalikSorusu(baslik, ornek, m, dil),
+        secenekler: [
+          { ayirici: noktali ? 'virgul' : 'nokta', metin: o.binlik.okunus },
+          { ayirici: noktali ? 'nokta' : 'virgul', metin: o.ondalik.okunus },
+        ],
+      };
     }
   }
   return {
@@ -105,7 +101,8 @@ function ayiriciSorusu(
 }
 
 function AyiriciSorusu({ b, ornek, gonder }: { b: BilgiAyari; ornek: string | undefined; gonder: Gonder }) {
-  const { metin, secenekler } = ayiriciSorusu(b.baslik, ornek, useMetinler());
+  const [dil] = useDil();
+  const { metin, secenekler } = ayiriciSorusu(b.baslik, ornek, useMetinler(), dil);
   return (
     <div data-testid="ayirici-sorusu" className="rounded-[14px] bg-warning-bg px-4 py-3.5 text-[15px] text-warning">
       <p className="m-0">{metin}</p>

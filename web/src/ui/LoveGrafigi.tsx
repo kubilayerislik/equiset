@@ -14,10 +14,10 @@
 // ızgara öğesinde `auto` çizgi kenar demektir; bu yüzden sütun iki ucuyla verilir (`2 / 3`). Şablonda
 // içeriğe bağlı (auto) iz yok; her satır ızgarası aynı genişlikte aynı sütunları kurar.
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { useMetinler } from '../metin/baglam';
+import { useDil, useMetinler } from '../metin/baglam';
 import {
   eksenEtiketleri,
-  eksenEtiketMetni,
+  eksenEtiketi,
   eksenSiniri,
   farkMutlak,
   grafikOkunan,
@@ -243,6 +243,7 @@ export function LoveGrafigi({
 }) {
   const baslikKimligi = useId();
   const M = useMetinler().grafik;
+  const [dil] = useDil();
   const [acik, setAcik] = useState<Record<string, boolean>>({});
   const r = eksenSiniri(gruplar);
   const o: Ortak = { r, grafik, adlar };
@@ -337,7 +338,7 @@ export function LoveGrafigi({
                 className="absolute top-0 tabular-nums"
                 style={{ left: konum(v, r), transform: 'translateX(-50%)' }}
               >
-                {eksenEtiketMetni(v)}
+                {eksenEtiketi(v, dil)}
               </span>
             ))}
           </div>

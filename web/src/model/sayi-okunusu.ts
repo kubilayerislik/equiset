@@ -1,6 +1,6 @@
-// Türkçe sayı okunuşu ve soru eki (ünlü uyumu). Sözcükler Türkçe dilbilgisinin verisidir; yalnız
-// Türkçe kalıplara ek üretir (İngilizce kalıplar eki kullanmaz). Dile göre okunuş Görev 8'de.
-import type { Metinler } from "../metin/tipler.ts";
+// Dile göre sayı okunuşu ve Türkçe soru eki (ünlü uyumu). Türkçe sözcükler Türkçe dilbilgisinin
+// verisidir; yalnız Türkçe kalıplara ek üretir (İngilizce kalıplar eki kullanmaz).
+import type { Dil, Metinler } from "../metin/tipler.ts";
 import { tr } from "../metin/tr.ts";
 
 const ONLUK_SOZCUK: Record<string, string> = {
@@ -56,11 +56,67 @@ function grupSonSozcuk(g: number): string {
   return "yüz";
 }
 
+const EN_BIRLER = [
+  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+  "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+];
+const EN_ONLAR = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const EN_OLCEKLER = ["", "thousand", "million", "billion", "trillion"];
+
+/** 1–999 arası grubun İngilizce okunuşu. */
+function enGrup(g: number): string {
+  const yuz = Math.floor(g / 100);
+  const kalan = g % 100;
+  const parcalar = yuz > 0 ? [`${EN_BIRLER[yuz]} hundred`] : [];
+  if (kalan >= 20) parcalar.push(EN_ONLAR[Math.floor(kalan / 10)] + (kalan % 10 ? `-${EN_BIRLER[kalan % 10]}` : ""));
+  else if (kalan > 0) parcalar.push(EN_BIRLER[kalan]);
+  return parcalar.join(" ");
+}
+
+/** Rakam dizisinin İngilizce okunuşu; trilyonlardan büyükse gruplu rakamlar. */
+function enTam(rakamlar: string): string {
+  if (rakamlar.length > EN_OLCEKLER.length * 3) return rakamlar.replace(/\B(?=(\d{3})+$)/g, ",");
+  const parcalar: string[] = [];
+  for (let i = rakamlar.length, olcek = 0; i > 0; i -= 3, olcek++) {
+    const g = Number(rakamlar.slice(Math.max(0, i - 3), i));
+    if (g > 0) parcalar.unshift(olcek ? `${enGrup(g)} ${EN_OLCEKLER[olcek]}` : enGrup(g));
+  }
+  return parcalar.length ? parcalar.join(" ") : EN_BIRLER[0];
+}
+
+/** Sayının okunuşu: Türkçede bugünkü biçim ("12 bin 500", "12,5"), İngilizcede sözcüklerle. */
+function sayidanOkunus(dil: Dil, x: number): string {
+  if (!Number.isFinite(x)) return "—";
+  // Üstel yazımsız, gruplamasız rakamlar.
+  const [tam, kesir] = Math.abs(x)
+    .toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 })
+    .split(".");
+  if (dil === "tr") {
+    const okunus = metinOkunusu(kesir ? `${tam},${kesir}` : tam, "virgul")!.okunus;
+    return x < 0 ? `eksi ${okunus}` : okunus;
+  }
+  const nokta = kesir ? ` point ${[...kesir].map((r) => EN_BIRLER[Number(r)]).join(" ")}` : "";
+  return `${x < 0 ? "minus " : ""}${enTam(tam)}${nokta}`;
+}
+
+/**
+ * İki biçim: `(metin, ayirici)` dosyadaki yazımı okur (Türkçe okunuş ve soru eki); `(dil, x)`
+ * sayının `dil` dilindeki okunuşudur.
+ */
+export function sayiOkunusu(metin: string, ayirici: "nokta" | "virgul"): { okunus: string; ek: string } | null;
+export function sayiOkunusu(dil: Dil, x: number): string;
+export function sayiOkunusu(
+  a: string,
+  b: "nokta" | "virgul" | number,
+): { okunus: string; ek: string } | string | null {
+  return typeof b === "number" ? sayidanOkunus(a as Dil, b) : metinOkunusu(a, b);
+}
+
 /**
  * `ayirici` ondalık ayırıcıdır; öbür karakter binlik ayırıcı sayılır (yalnızca 3 haneli
  * gruplarda geçerli). Geçerli sayı değilse null.
  */
-export function sayiOkunusu(
+function metinOkunusu(
   metin: string,
   ayirici: "nokta" | "virgul",
 ): { okunus: string; ek: string } | null {
@@ -132,14 +188,30 @@ function sondakiOlcek(rakamlar: string): string {
   return grup >= OLCEKLER.length ? "trilyon" : OLCEKLER[grup];
 }
 
-/** Belirsiz ayırıcı sorusu (metin kümesinin `bilgiler.ondalikSorusu` kalıbıyla; verilmezse Türkçe). */
-export function ondalikSorusu(sutun: string, ornek: string, m: Metinler = tr): string {
+/**
+ * Belirsiz örneğin iki okunuşu (binlik ve ondalık), `dil` dilinde; belirsiz sayı değilse `null`.
+ * Soru eki yalnız Türkçededir.
+ */
+export function ondalikOkunuslari(
+  ornek: string,
+  dil: Dil = "tr",
+): { binlik: { okunus: string; ek: string }; ondalik: { okunus: string; ek: string } } | null {
   const noktali = ornek.includes(".");
   const binlik = sayiOkunusu(ornek, noktali ? "virgul" : "nokta");
   const ondalik = sayiOkunusu(ornek, noktali ? "nokta" : "virgul");
-  if (!binlik || !ondalik)
-    throw new RangeError(`belirsiz sayı değil: ${ornek}`);
-  return m.bilgiler.ondalikSorusu(sutun, ornek, binlik.okunus, binlik.ek, ondalik.okunus, ondalik.ek);
+  if (!binlik || !ondalik) return null;
+  if (dil === "tr") return { binlik, ondalik };
+  return {
+    binlik: { okunus: sayiOkunusu(dil, Number(ornek.replace(/[.,]/g, ""))), ek: "" },
+    ondalik: { okunus: sayiOkunusu(dil, Number(ornek.replace(",", "."))), ek: "" },
+  };
+}
+
+/** Belirsiz ayırıcı sorusu (metin kümesinin `bilgiler.ondalikSorusu` kalıbıyla; verilmezse Türkçe). */
+export function ondalikSorusu(sutun: string, ornek: string, m: Metinler = tr, dil: Dil = "tr"): string {
+  const o = ondalikOkunuslari(ornek, dil);
+  if (!o) throw new RangeError(`belirsiz sayı değil: ${ornek}`);
+  return m.bilgiler.ondalikSorusu(sutun, ornek, o.binlik.okunus, o.binlik.ek, o.ondalik.okunus, o.ondalik.ek);
 }
 
 /**

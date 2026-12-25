@@ -3,10 +3,8 @@
 // ve İptal. Bitince Sonuç bu ekranın yerini alır; iptal ve hata Gruplar'a döner (App).
 import { useEffect, useState } from 'react';
 import type { EkranOzellikleri } from '../App';
-import { useMetinler } from '../metin/baglam';
+import { useDil, useMetinler } from '../metin/baglam';
 import { sayiBicim } from '../model/sonuc';
-
-const sayi = (n: number) => n.toLocaleString('tr-TR');
 
 /** Ekran açıldığından beri geçen tam saniye. */
 function useGecenSaniye(): number {
@@ -21,6 +19,7 @@ function useGecenSaniye(): number {
 
 export function Olusturuluyor({ durum, atamaIptal }: EkranOzellikleri) {
   const m = useMetinler();
+  const [dil] = useDil();
   const saniye = useGecenSaniye();
   const c = durum.calisma;
   const cekimde = c.tur === 'cekim';
@@ -43,7 +42,7 @@ export function Olusturuluyor({ durum, atamaIptal }: EkranOzellikleri) {
         {asama}
       </h1>
       <p data-testid="gecen-sure" className="m-0 mb-6 text-[17px] text-ink-2 tabular-nums">
-        {m.ortak.saniye(sayi(saniye))}
+        {m.ortak.saniye(m.ortak.sayi(saniye))}
       </p>
       <button
         type="button"
@@ -63,7 +62,7 @@ export function Olusturuluyor({ durum, atamaIptal }: EkranOzellikleri) {
           {m.olusturuluyor.ayrintilar}
         </summary>
         <p data-testid="ayrintilar" className="m-0 mt-2 tabular-nums">
-          {m.olusturuluyor.denemeler(cekim, sayiBicim(enIyi, 2))}
+          {m.olusturuluyor.denemeler(cekim, sayiBicim(enIyi, 2, dil))}
         </p>
       </details>
     </div>

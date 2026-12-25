@@ -2,7 +2,7 @@
 // bir anahtar eksikse ya da fazlaysa `tsc` durur. İçinde sayı ya da ad geçen metinler kalıp
 // işlevidir: her dil kendi kalıbını kendi yazar (parça birleştirmesi yok). Sayı alan işlevler
 // sayıyı tekil–çoğul için alır ve kendi dilinde biçimler; yalnızca yazılan sayılar (tekil–çoğul
-// gerekmeyen) biçimlenmiş metin olarak gelir. Sayı biçimi Görev 8'de dile bağlanır.
+// gerekmeyen) biçimlenmiş metin olarak gelir. Sayı biçimi `sayi.ts`'tedir (`sayiBicimle`).
 //
 // Görev 7a kabuğu, küçük arayüz parçalarını ve Dosya, Gruplar, Oluşturuluyor ekranlarını; Görev
 // 7b öteki ekranları, hata ve uyarı metinlerini ve modüllerdeki metinleri buraya taşıdı.
@@ -53,6 +53,8 @@ export type Metinler = {
     devam: string;
     /** Geçen süre; `n` biçimlenmiş sayı. */
     saniye: (n: string) => string;
+    /** Tam sayının bu dildeki yazımı (metin kümesi dışındaki kalıplar için). */
+    sayi: (n: number) => string;
   };
   kabuk: {
     /** Adım göstergesinin noktalarındaki adlar (sırayla 1–5). */

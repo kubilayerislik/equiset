@@ -1,12 +1,13 @@
 // Türkçe arayüz metinleri. v0.3.1'deki metinlerle harfiyen aynıdır (Türkçe e2e testleri değişmeden
 // geçer); yalnızca ekranlardan buraya taşındı.
 import type { Alfa } from '../tipler/cekirdek/Alfa.ts';
+import { sayiBicimle } from './sayi.ts';
 import type { Metinler } from './tipler.ts';
 
-const sayi = (n: number) => n.toLocaleString('tr-TR');
+const sayi = (n: number) => sayiBicimle('tr', n);
 const tirnak = (s: string) => `“${s}”`;
-/** α'nın ekrandaki yazımı: "0,01" (sayı biçimi Görev 8'de dile bağlanır). */
-const alfaMetni = (alfa: Alfa) => `${alfa}`.replace('.', ',');
+/** α'nın ekrandaki yazımı: "0,01". */
+const alfaMetni = (alfa: Alfa) => sayiBicimle('tr', Number(alfa));
 const AZ_KISILI = 'Az kişili seçenekler';
 const RUST_STD = 'Rust standart kitaplığı';
 const HUCRE_SINIRI = "Excel'in hücre sınırını (32.767 karakter) aşıyor. Hücreyi kısaltıp dosyayı yeniden seçin.";
@@ -19,6 +20,7 @@ export const tr: Metinler = {
     geri: 'Geri',
     devam: 'Devam',
     saniye: (n) => `${n} sn`,
+    sayi,
   },
   kabuk: {
     adimAdlari: ['Dosya', 'Bilgiler', 'Gruplar', 'Oluşturuluyor', 'Sonuç'],

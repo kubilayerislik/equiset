@@ -275,26 +275,33 @@ fn etiket<T: Serialize>(x: &T) -> Result<String, CoreError> {
     }
 }
 
-/// Virgüllü, sabit basamaklı gösterim metni (yalnızca ekranda okunmak için).
-fn gosterim(x: f64, basamak: usize) -> String {
-    if x.is_finite() {
-        format!("{x:.basamak$}").replace('.', ",")
-    } else {
-        YOK.to_string()
+/// Sabit basamaklı gösterim metni (yalnızca ekranda okunmak için); ondalık ayırıcı dile göre.
+fn gosterim(x: f64, basamak: usize, dil: Dil) -> String {
+    if !x.is_finite() {
+        return YOK.to_string();
+    }
+    let s = format!("{x:.basamak$}");
+    match dil {
+        Dil::Tr => s.replace('.', ","),
+        Dil::En => s,
     }
 }
 
-fn ozet_metni(o: &Ozet) -> String {
+fn ozet_metni(o: &Ozet, dil: Dil) -> String {
+    let g = |x, basamak| gosterim(x, basamak, dil);
     match o {
         Ozet::Sayisal { ortalama, ss, .. } => match ortalama {
             None => YOK.to_string(),
             Some(m) => match ss {
-                Some(s) => format!("{} ({})", gosterim(*m, 3), gosterim(*s, 3)),
-                None => format!("{} ({YOK})", gosterim(*m, 3)),
+                Some(s) => format!("{} ({})", g(*m, 3), g(*s, 3)),
+                None => format!("{} ({YOK})", g(*m, 3)),
             },
         },
         Ozet::Oran { oran, .. } => match oran {
-            Some(p) => format!("{} %", gosterim(p * 100.0, 1)),
+            Some(p) => match dil {
+                Dil::Tr => format!("{} %", g(p * 100.0, 1)),
+                Dil::En => format!("{}%", g(p * 100.0, 1)),
+            },
             None => YOK.to_string(),
         },
     }
@@ -393,9 +400,9 @@ fn denge_sayfasi_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<()
         if let Some(d) = &s.duzey {
             ws.write_kisa(r, 1, d.goster(dil)).map_err(yazilamadi)?;
         }
-        ws.write_kisa(r, 2, ozet_metni(&s.deney))
+        ws.write_kisa(r, 2, ozet_metni(&s.deney, dil))
             .map_err(yazilamadi)?;
-        ws.write_kisa(r, 3, ozet_metni(&s.kontrol))
+        ws.write_kisa(r, 3, ozet_metni(&s.kontrol, dil))
             .map_err(yazilamadi)?;
         sayi_ya_da_yok(ws, r, 4, s.smd)?;
         if s.smd_isareti {
@@ -989,4 +996,28 @@ pub fn atama_sayfasi_bayt(result: &AllocationResult) -> Result<Vec<u8>, CoreErro
     ws.set_name(SAYFA_ATAMA).map_err(yazilamadi)?;
     atama_sayfasi_yaz(ws, result)?;
     wb.save_to_buffer().map_err(yazilamadi)
+}
+
+#[cfg(test)]
+mod testler {
+    use super::*;
+
+    #[test]
+    fn ozet_gosterimi_dile_gore() {
+        let sayisal = Ozet::Sayisal {
+            n: 3,
+            ortalama: Some(-1234.5),
+            ss: Some(0.25),
+        };
+        let oran = Ozet::Oran {
+            n: 8,
+            sayi: 1,
+            oran: Some(0.125),
+        };
+        // Türkçe çıktı v0.3.1 ile aynıdır (eksi ASCII, "%" boşlukla sonda).
+        assert_eq!(ozet_metni(&sayisal, Dil::Tr), "-1234,500 (0,250)");
+        assert_eq!(ozet_metni(&oran, Dil::Tr), "12,5 %");
+        assert_eq!(ozet_metni(&sayisal, Dil::En), "-1234.500 (0.250)");
+        assert_eq!(ozet_metni(&oran, Dil::En), "12.5%");
+    }
 }

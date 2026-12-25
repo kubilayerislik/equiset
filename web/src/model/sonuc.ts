@@ -7,7 +7,8 @@ import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import { birlestirmeMetni } from "../hatalar.ts";
-import type { Metinler } from "../metin/tipler.ts";
+import { sayiBicimle } from "../metin/sayi.ts";
+import type { Dil, Metinler } from "../metin/tipler.ts";
 import { tr, yuzdeEki } from "../metin/tr.ts";
 import { duzeyAdi } from "./duzey.ts";
 
@@ -53,9 +54,6 @@ export type EksikSayisi = { bilgi: string; sayi: number };
 /** Dökümde yazılan en çok sütun sayısı; kalanlar "ve N bilgi daha" olur. */
 const EKSIK_DOKUM_SINIRI = 5;
 
-/** Dökümdeki sütun sayıları (sayı biçimi Görev 8'de dile bağlanır). */
-const trSayi = (n: number) => n.toLocaleString("tr-TR");
-
 /**
  * `pay / payda` yüzdesi, tam sayıya yuvarlanıp ekiyle: "%43'ü". Sıfıra yuvarlanan sıfırdan büyük
  * oran "%1'inden azı", 100'e yuvarlanan ama herkesi kapsamayan oran "%99'undan fazlası" yazılır.
@@ -91,7 +89,7 @@ export function eksikDokumu(g: {
   if (kisi === 0 || g.eksikSayilari.length === 0) return null;
   // `sort` kararlıdır: eşit sayılar dosya sırasını korur.
   const sirali = [...g.eksikSayilari].sort((x, y) => y.sayi - x.sayi);
-  const yazilan = sirali.slice(0, EKSIK_DOKUM_SINIRI).map((e) => `${e.bilgi} ${trSayi(e.sayi)}`);
+  const yazilan = sirali.slice(0, EKSIK_DOKUM_SINIRI).map((e) => `${e.bilgi} ${m.ortak.sayi(e.sayi)}`);
   const kalan = sirali.length - EKSIK_DOKUM_SINIRI;
   const liste = kalan > 0 ? `${yazilan.join(", ")} ${s.eksikDokumuKalan(kalan)}` : yazilan.join(", ");
   const parcalar = [s.eksikDokumu(kisi, yuzdeMetni(kisi, g.toplam, m), liste)];
@@ -422,15 +420,9 @@ export function grafikOzeti(gruplar: LoveGrup[], rapor: BalanceReport, m: Metinl
   };
 }
 
-/** Türkçe sayı: ondalık virgül, binlik nokta, eksi "−"; `null` ya da sonlu değilse "—". */
-export function sayiBicim(x: number | null, basamak: number): string {
-  if (x === null || !Number.isFinite(x)) return "—";
-  const metin = Math.abs(x).toFixed(basamak);
-  const [tam, ondalik] = metin.split(".");
-  const gruplu = tam.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  const govde = ondalik === undefined ? gruplu : `${gruplu},${ondalik}`;
-  const sifir = /^[0.,]*$/.test(govde);
-  return x < 0 && !sifir ? "−" + govde : govde;
+/** Sabit basamaklı sayı (`sayiBicimle`); `null` ya da sonlu değilse "—". */
+export function sayiBicim(x: number | null, basamak: number, dil: Dil = "tr"): string {
+  return x === null ? "—" : sayiBicimle(dil, x, { ondalik: basamak });
 }
 
 /** Love grafiği ekseninin yarı genişliği (tasarım §5.5.1): en az 0,2; daha büyük |SMD| varsa 0,05'in katına yuvarlanarak genişler. */
@@ -445,12 +437,15 @@ export function eksenSiniri(gruplar: LoveGrup[]): number {
  * Eksen etiketi metni, işaretsiz (grafik aynalı, Görev 27: iki yanda da sıfırdan uzaklık): |v|;
  * 0,1'in katıysa 1, değilse 2 ondalık (ör. "0,45"); 0 için "0".
  */
-export function eksenEtiketMetni(v: number): string {
+export function eksenEtiketi(v: number, dil: Dil): string {
   if (v === 0) return "0";
   const m = Math.abs(v);
   const onda = Math.abs(m * 10 - Math.round(m * 10)) < 1e-9 ? 1 : 2;
-  return sayiBicim(m, onda);
+  return sayiBicim(m, onda, dil);
 }
+
+/** `eksenEtiketi`nin Türkçesi (tek bağımsız değişkenli: `map`'e doğrudan verilir). */
+export const eksenEtiketMetni = (v: number): string => eksenEtiketi(v, "tr");
 
 /**
  * Grafiğin yanındaki Fark sütunu için çekirdeğin SMD metninin mutlak değeri (Görev 27): baştaki

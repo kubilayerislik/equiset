@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { baslikSoruEki, sayiOkunusu, ondalikSorusu, soruEki } from "./sayi-okunusu.ts";
+import { en } from "../metin/en.ts";
 
 test('12.500: binlik → "12 bin 500" ek "mü"; ondalık → "12,5" ek "mi"', () => {
   assert.deepEqual(sayiOkunusu("12.500", "virgul"), {
@@ -116,4 +117,31 @@ test("baslikSoruEki: NFC, sondaki sayı okunuşuyla, ayraçlar atlanır", () => 
   assert.equal(baslikSoruEki("Yaş (yıl)"), "mı");
   assert.equal(baslikSoruEki("1000"), "mi");
   assert.equal(baslikSoruEki(""), "mi");
+});
+
+test("en: sayı sözcüklerle okunur", () => {
+  assert.equal(sayiOkunusu("en", -0.25), "minus zero point two five");
+  assert.equal(sayiOkunusu("en", 0), "zero");
+  assert.equal(sayiOkunusu("en", 12.5), "twelve point five");
+  assert.equal(sayiOkunusu("en", 12500), "twelve thousand five hundred");
+  assert.equal(sayiOkunusu("en", 1000050), "one million fifty");
+  assert.equal(sayiOkunusu("en", 215), "two hundred fifteen");
+  assert.equal(sayiOkunusu("en", 0.075), "zero point zero seven five");
+  assert.equal(sayiOkunusu("en", 2000000000000), "two trillion");
+  assert.equal(sayiOkunusu("en", 1e15), "1,000,000,000,000,000");
+  assert.equal(sayiOkunusu("en", NaN), "\u2014");
+});
+
+test("tr: sayıdan okunuş bugünkü okunuşla aynı", () => {
+  assert.equal(sayiOkunusu("tr", 12500), "12 bin 500");
+  assert.equal(sayiOkunusu("tr", 12.5), "12,5");
+  assert.equal(sayiOkunusu("tr", -0.25), "eksi 0,25");
+});
+
+test("ondalikSorusu İngilizcede İngilizce okunuşla", () => {
+  for (const ornek of ["12.500", "12,500"])
+    assert.equal(
+      ondalikSorusu("Salary", ornek, en, "en"),
+      `The Salary column contains ${ornek}. Is this twelve thousand five hundred or twelve point five?`,
+    );
 });

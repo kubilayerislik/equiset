@@ -1,10 +1,9 @@
 // İngilizce arayüz metinleri. Taslak / draft: buradaki bütün metinler taslaktır; kesin metinleri
 // proje sahibi verir (plan Görev 12). Tekil–çoğul her kalıp işlevinin içinde çözülür.
+import { sayiBicimle } from './sayi.ts';
 import type { Metinler } from './tipler.ts';
 
-// Sayı biçimi Görev 8'de dile bağlanır (`sayiBicimle`); o zamana kadar tam sayılar İngilizce
-// basamak ayırıcısıyla yazılır.
-const sayi = (n: number) => n.toLocaleString('en-US');
+const sayi = (n: number) => sayiBicimle('en', n);
 const kisi = (n: number) => `${sayi(n)} ${n === 1 ? 'person' : 'people'}`;
 const tirnak = (s: string) => `“${s}”`;
 const AZ_KISILI = 'Small categories';
@@ -18,6 +17,7 @@ export const en: Metinler = {
     geri: 'Back',
     devam: 'Continue',
     saniye: (n) => `${n} s`,
+    sayi,
   },
   kabuk: {
     adimAdlari: ['File', 'Variables', 'Groups', 'Creating', 'Result'],
@@ -449,7 +449,7 @@ export const en: Metinler = {
     yuzdeBirdenAz: 'less than 1%',
     yuzdeDoksanDokuzdanFazla: 'more than 99%',
     alfaEtiketi: 'Significance level (α)',
-    alfa: (alfa) => `${alfa}`,
+    alfa: (alfa) => sayiBicimle('en', Number(alfa)),
     alfaIndirmeNotu: (alfa) => `The APA sheets are written with α = ${alfa}.`,
     tekrarUyarisi:
       'You have already created groups for this file in this session. Use a single result per study; picking the one you like can make the results misleading.',

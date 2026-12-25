@@ -18,6 +18,7 @@ use equiset_core::{
 };
 use rust_xlsxwriter::Workbook;
 use senaryolar::{atayici, testdata, yapilandirma};
+use sha2::{Digest, Sha256};
 use std::io::Cursor;
 
 fn kod<T>(r: Result<T, CoreError>) -> &'static str {
@@ -29,11 +30,17 @@ fn kod<T>(r: Result<T, CoreError>) -> &'static str {
 
 /// `ornek-kucuk` sonucunun baytları (altın senaryosuyla aynı ayarlar).
 fn ornek_kucuk_xlsx() -> Vec<u8> {
+    ornek_kucuk_adli("dogrulama.xlsx")
+}
+
+/// Aynı sonuç, verilen girdi adıyla; altın dosyanın baytları `altin.xlsx` adıyla üretilir.
+fn ornek_kucuk_adli(girdi_adi: &str) -> Vec<u8> {
     let b = testdata("ornek-kucuk.xlsx");
     let roller = [Id, Numeric, Categorical, Unused, Unused, Unused];
     let mut c = yapilandirma(&b, "Katılımcılar", &roller, 10, 10, 1);
     c.p_a = AcceptanceProb::P05;
     c.created_at_unix_ms = 1_700_000_000_000;
+    c.input_name = girdi_adi.into();
     sonuc_yaz(&atayici(&b, c).0).unwrap()
 }
 
@@ -589,10 +596,17 @@ fn gosterge_satiri_yapisi() {
 /// Sürüm 3 dosyasının Excel'de açılıp kaydedilmiş kopyası (sentetik `ornek-kucuk` sonucu) şablon
 /// ve Parametreler olarak okunur; sayfa eşlemesi ve işaretli düzeyler korunur.
 #[test]
-#[ignore = "Excel'de kaydedilmiş kopya bekleniyor"]
 fn excel_kaydedilmis_okunur() {
     let kopya = testdata("surumler/bicim3-excel-kaydedilmis-ornek-kucuk-sonuc.xlsx");
-    let ozgun = ornek_kucuk_xlsx();
+    // Excel'e verilen dosya altın `ornek_kucuk` çıktısıdır.
+    let ozgun = ornek_kucuk_adli("altin.xlsx");
+    let altin: serde_json::Value =
+        serde_json::from_str(include_str!("../../../testdata/altin/1c-ornek_kucuk.json")).unwrap();
+    let ozet: String = Sha256::digest(&ozgun)
+        .iter()
+        .map(|x| format!("{x:02x}"))
+        .collect();
+    assert_eq!(altin["xlsx_sha256"], ozet);
     assert_eq!(sablon_oku(&kopya).unwrap(), sablon_oku(&ozgun).unwrap());
     let p = parametreler_oku(&kopya).unwrap();
     let o = parametreler_oku(&ozgun).unwrap();
@@ -601,9 +615,17 @@ fn excel_kaydedilmis_okunur() {
     assert_eq!(p.config, o.config);
     assert_eq!(p.degiskenler, o.degiskenler);
     assert_eq!(p.plan, o.plan);
-    let kitap: Xlsx<_> = open_workbook_from_rs(Cursor::new(kopya.clone())).unwrap();
+    let mut kitap: Xlsx<_> = open_workbook_from_rs(Cursor::new(kopya.clone())).unwrap();
+    let mut ozgun_kitap: Xlsx<_> = open_workbook_from_rs(Cursor::new(ozgun)).unwrap();
+    assert_eq!(p.sayfalar.len(), 5);
+    assert_eq!(kitap.sheet_names(), ozgun_kitap.sheet_names());
     for (g, ad) in &p.sayfalar {
         assert_eq!(&sayfa_bul(&kitap, *g, Some(&p.sayfalar)).unwrap(), ad);
+        assert_eq!(
+            kitap.worksheet_range(ad).unwrap(),
+            ozgun_kitap.worksheet_range(ad).unwrap(),
+            "{ad}"
+        );
     }
 }
 

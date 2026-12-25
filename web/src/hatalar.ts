@@ -55,6 +55,10 @@ export const HATA_METINLERI: Record<HataKodu | WebKodu, string> = {
   SABLON_SURUMU_YENI:
     "Bu ayar dosyası Equiset'in daha yeni bir sürümüyle oluşturulmuş. Equiset'in güncel sürümünü kullanın.",
   SABLON_OKUNAMADI: 'Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.',
+  // Taslak (Görev 6; kesin metni proje sahibi verir, Görev 12). Sütun adlı biçim `ozelMetin`'de;
+  // metin çekirdeğin `Metinler::hata::esik_ulasilamaz` taslağıyla aynıdır.
+  ESIK_ULASILAMAZ:
+    'Bir bilgi yüzünden hiçbir atama istenen dengeye ulaşamaz: bu bilgide çok az kişide bulunan bir değer (örneğin boş hücreler) iki gruba eşit bölünemiyor. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın.',
   IC_HATA: 'Beklenmeyen bir iç hata oluştu. Sayfayı yenileyip yeniden deneyin; sorun sürerse alttaki kodla bildirin.',
   GECERSIZ_DURUM: 'Gruplar oluşturulurken bir sorun çıktı. Gruplar oluşturmayı yeniden başlatın.',
   // Web kodları
@@ -87,6 +91,9 @@ export function bosAlanlar(): HataAlanlari {
     sayfa: null,
     denenen: [],
     ayrinti_anahtari: null,
+    gosterge: null,
+    sinir: null,
+    a: null,
   };
 }
 
@@ -112,6 +119,10 @@ function ozelMetin(kod: string, a: HataAlanlari): string | undefined {
     case 'GRUP_COK_KUCUK':
       if (a.n_t === null || a.n_c === null) return undefined;
       return `Gruplar ${sayi(a.n_t)} ve ${sayi(a.n_c)} kişi olarak ayarlanmış; her grupta en az 2 kişi olmalı. Grup büyüklüklerini artırın.`;
+    case 'ESIK_ULASILAMAZ':
+      // Taslak (Görev 6; kesin metin Görev 12): çekirdeğin `Metinler::hata::esik_ulasilamaz`'ı.
+      if (a.sutun === null) return undefined;
+      return `“${a.sutun}” bilgisi yüzünden hiçbir atama istenen dengeye ulaşamaz: bu bilgide çok az kişide bulunan bir değer (örneğin boş hücreler) iki gruba eşit bölünemiyor. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın.`;
     case 'GRUP_BUYUKLUGU_ASIMI': {
       if (a.n_t === null || a.n_c === null || a.n === null) return undefined;
       const toplam = a.n_t + a.n_c;
@@ -146,10 +157,14 @@ export function hataNesnesi(h: unknown): WasmIstemciHatasi {
 export type HataGosterimi = { metin: string; kod: string; teknik: string | null };
 
 /**
- * Ayrıntısı ekranda gösterilmeyen kodlar: istatistik simgeleri (r/K/N) ya da iç sayılar taşır
- * (`AZAMI_CEKIM_ASILDI`, `DEGISKEN_SAYISI_COK_FAZLA`).
+ * Ayrıntısı ekranda gösterilmeyen kodlar: istatistik simgeleri (r/K/N, sınır ve a) ya da iç
+ * sayılar taşır (`AZAMI_CEKIM_ASILDI`, `DEGISKEN_SAYISI_COK_FAZLA`, `ESIK_ULASILAMAZ`).
  */
-const TEKNIGI_GIZLI: ReadonlySet<string> = new Set(['AZAMI_CEKIM_ASILDI', 'DEGISKEN_SAYISI_COK_FAZLA']);
+const TEKNIGI_GIZLI: ReadonlySet<string> = new Set([
+  'AZAMI_CEKIM_ASILDI',
+  'DEGISKEN_SAYISI_COK_FAZLA',
+  'ESIK_ULASILAMAZ',
+]);
 
 /**
  * Yerleşim B için hata gösterimi: Türkçe cümle, gri kod ve (varsa) gri "Ayrıntı" olarak

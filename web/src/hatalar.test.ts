@@ -254,6 +254,27 @@ test('denge hassasiyeti önerisi seçeneğin sayısal adıyla (“0,05”) yazı
   }
 });
 
+test('ESIK_ULASILAMAZ sütunu adıyla söyler, üç çözümü verir; sınır ve a gösterilmez (taslak, Görev 6)', () => {
+  const g = hataGosterimi(
+    ch(
+      'ESIK_ULASILAMAZ',
+      { sutun: 'Yaş', gosterge: 'eksik', sinir: 0.345, a: 0.0243 },
+      'sütun: Yaş; eksik göstergesi; sınır: 0,3450; a: 0,0243',
+      'column: Yaş; missing indicator; bound: 0.3450; a: 0.0243',
+    ),
+  );
+  assert.ok(g.metin.startsWith('“Yaş” bilgisi'), g.metin);
+  for (const cozum of ['Boş hücreleri doldurun', '«Gruplara alma»', 'bu bilgiyi kapatın']) {
+    assert.ok(g.metin.includes(cozum), cozum);
+  }
+  assert.equal(g.teknik, null);
+  assert.equal(g.kod, 'ESIK_ULASILAMAZ');
+  // Sütunsuz: genel metin; ayrıntı yine gösterilmez.
+  const h = hataGosterimi(ch('ESIK_ULASILAMAZ', {}, 'sınır: 1'));
+  assert.equal(h.metin, HATA_METINLERI.ESIK_ULASILAMAZ);
+  assert.equal(h.teknik, null);
+});
+
 test('grup sayıları cümleye çevrilince teknik null; AZAMI_CEKIM_ASILDI ayrıntısı hiç gösterilmez', () => {
   assert.equal(hataGosterimi(ch('GRUP_COK_KUCUK', { n_t: 1, n_c: 5 }, 'n_t: 1, n_c: 5')).teknik, null);
   assert.equal(

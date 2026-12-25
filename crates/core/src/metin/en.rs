@@ -1,6 +1,6 @@
 //! İngilizce metinler.
 
-use super::{ApaMetinleri, AyrintiMetinleri, DegerMetinleri, Metinler, SayfaAdlari};
+use super::{ApaMetinleri, AyrintiMetinleri, DegerMetinleri, HataMetinleri, Metinler, SayfaAdlari};
 
 /// İngilizce metin kümesi.
 pub const EN: Metinler = Metinler {
@@ -58,6 +58,7 @@ pub const EN: Metinler = Metinler {
         gecersiz_sablon_surumu: ayrinti::gecersiz_sablon_surumu,
         gecersiz_bicim_surumu: ayrinti::gecersiz_bicim_surumu,
         gecersiz_durum: "assignment finished; create a new Atayici for a new assignment",
+        esik_ulasilamaz: ayrinti::esik_ulasilamaz,
     },
     // Değerler taslaktır (spec §4.3 "EN taslak" sütunu; kesin metinleri proje sahibi verir,
     // plan Görev 12).
@@ -74,7 +75,20 @@ pub const EN: Metinler = Metinler {
         yanlis: "FALSE",
         gosterge: deger::gosterge,
     },
+    // Taslak / draft (Görev 6; kesin metinleri proje sahibi verir, plan Görev 12).
+    hata: HataMetinleri {
+        esik_ulasilamaz: hata::esik_ulasilamaz,
+    },
 };
+
+/// Hata ve yönlendirme iletisi kalıpları. Taslak.
+mod hata {
+    pub fn esik_ulasilamaz(sutun: &str) -> String {
+        format!(
+            "No assignment can reach the required balance because of “{sutun}”: a value that only a few people have (for example empty cells) cannot be split evenly between the two groups. Fill in the empty cells, choose «Do not assign» for «People with missing information», or turn this variable off."
+        )
+    }
+}
 
 /// Değer kalıpları.
 mod deger {
@@ -204,5 +218,12 @@ mod ayrinti {
 
     pub fn gecersiz_bicim_surumu(surum: i64) -> String {
         format!("invalid bicim_surumu: {surum}")
+    }
+
+    pub fn esik_ulasilamaz(sutun: &str, secenek: Option<&str>, sinir: f64, a: f64) -> String {
+        match secenek {
+            Some(s) => format!("column: {sutun}; option: {s}; bound: {sinir:.4}; a: {a:.4}"),
+            None => format!("column: {sutun}; missing indicator; bound: {sinir:.4}; a: {a:.4}"),
+        }
     }
 }

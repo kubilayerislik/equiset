@@ -44,6 +44,38 @@ pub struct KriterOzeti {
     pub p_a: f64,
 }
 
+/// Ulaşılamayan eşik denetiminin ön koşulu (spec §5.1).
+///
+/// M = d̃′Ṽ_r⁺d̃ (Ṽ = DVD, d̃ = Dd, Ṽ_r kesilmiş). Tek koordinat için Cauchy–Schwarz,
+/// M ≥ d̃_j² / Ṽ_jj = d_j² / V_jj, d̃ Ṽ_r'nin değer uzayındaysa ve Ṽ_r = Ṽ ise kanıtlıdır. Bu
+/// ikisi şu durumda sağlanır: atılan yönlerin hepsi Ṽ'nin tam sıfır satırlarına (V_jj = 0;
+/// tabaka içinde sabit sütunlar) karşılık gelir. O sütunlarda d de sıfırdır. Döngüsel Jacobi
+/// tam sıfır satırları sıfır bırakır (sıfır öğeli dönüşler atlanır), bu yüzden özdeğerlerin
+/// K − (sıfır olmayan satır sayısı) tanesi tam sıfırdır ve koşul r = sıfır olmayan satır
+/// sayısıdır.
+///
+/// Ek koşul (uygulayıcının kararı, Görev 6): tutulan en küçük özdeğerin en büyüğe oranı
+/// `esik::KOSUL_SINIRI`'nden küçük değilse. M'nin kayan noktalı hesabındaki göreli hata
+/// yaklaşık K·ε·κ'dır; bu oranla κ ≤ 10⁴ ve hata 10⁻⁹'luk paydan küçük kalır. Kötü koşullu
+/// matriste denetim yapılmaz; hiçbir atama yanlışlıkla reddedilmez.
+fn esik_kosulu(vt: &[f64], v_kosegen: &[f64], k: usize, r: usize, kosul_orani: f64) -> bool {
+    if r == 0 {
+        return false;
+    }
+    let mut sifir_disi = 0usize;
+    for j in 0..k {
+        let sifir = vt[j * k..(j + 1) * k].iter().all(|&x| x == 0.0);
+        // Sıfır satır ile V_jj = 0 aynı sütunları göstermeli.
+        if sifir == (v_kosegen[j] > 0.0) {
+            return false;
+        }
+        if !sifir {
+            sifir_disi += 1;
+        }
+    }
+    r == sifir_disi && kosul_orani >= crate::esik::KOSUL_SINIRI
+}
+
 /// Hazırlanmış ölçüt: beyazlatma matrisi ve tabaka bilgileri.
 #[derive(Debug, Clone)]
 pub struct Kriter {
@@ -59,6 +91,12 @@ pub struct Kriter {
     n_c: Vec<f64>,
     /// Tabaka başına üye konumları (matris satırları).
     uyeler: Vec<Vec<u32>>,
+    /// diag(V), ölçeklenmemiş (ulaşılamayan eşik denetimi, spec §5).
+    v_kosegen: Vec<f64>,
+    /// Kabul eşiği a; r = 0 ise `None`.
+    a: Option<f64>,
+    /// Ulaşılamayan eşik denetiminin ön koşulu (spec §5.1; `esik_kosulu`).
+    esik_kosulu: bool,
 }
 
 impl Kriter {
@@ -231,6 +269,7 @@ impl Kriter {
         // 5. Özayrışım, rank, W.
         let mut r = 0usize;
         let mut w = Vec::new();
+        let mut kosul_orani = 0.0f64;
         if k > 0 {
             let oz = simetrik_ozayrisim(&vt, k)?;
             let lmax = oz.degerler[0];
@@ -244,8 +283,11 @@ impl Kriter {
                         w[i * k + j] = c * oz.vektorler[j * k + i] * d[j];
                     }
                 }
+                kosul_orani = oz.degerler[r - 1] / lmax;
             }
         }
+        let v_kosegen: Vec<f64> = (0..k).map(|j| v[j * k + j]).collect();
+        let esik_kosulu = esik_kosulu(&vt, &v_kosegen, k, r, kosul_orani);
 
         // Denge sütunlarına kısıtlı rank (tabaka dummy'lerinin birleşmeden doğan bağımlılığı sayılmaz).
         let mut r_denge = 0usize;
@@ -298,8 +340,41 @@ impl Kriter {
             n_t,
             n_c,
             uyeler,
+            v_kosegen,
+            a,
+            esik_kosulu,
         };
         Ok((kriter, ozet, uyarilar))
+    }
+
+    /// Kodlanmış sütun sayısı K.
+    pub fn k(&self) -> usize {
+        self.k
+    }
+
+    /// Kabul eşiği a; r = 0 ise `None` (her çekim kabul edilir).
+    pub fn a(&self) -> Option<f64> {
+        self.a
+    }
+
+    /// diag(V), ölçeklenmemiş: V = Σ_s w_s² (1/n_t,s + 1/n_c,s) S_s (`kur`, adım 3–4).
+    pub fn v_kosegen(&self) -> &[f64] {
+        &self.v_kosegen
+    }
+
+    /// Ulaşılamayan eşik denetimi uygulanabilir mi (spec §5.1; `esik_kosulu`).
+    pub fn esik_denetlenebilir(&self) -> bool {
+        self.esik_kosulu
+    }
+
+    /// Tabaka sırasıyla deney ve kontrol büyüklükleri ile üyeler.
+    pub(crate) fn tabaka(&self, s: usize) -> (f64, f64, &[u32]) {
+        (self.n_t[s], self.n_c[s], &self.uyeler[s])
+    }
+
+    /// Tabaka sayısı.
+    pub(crate) fn tabaka_sayisi(&self) -> usize {
+        self.uyeler.len()
     }
 
     /// Kodlanmış matris (N×K, satır öncelikli).

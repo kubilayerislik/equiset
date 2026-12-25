@@ -1,6 +1,6 @@
 //! Türkçe metinler.
 
-use super::{ApaMetinleri, AyrintiMetinleri, DegerMetinleri, Metinler, SayfaAdlari};
+use super::{ApaMetinleri, AyrintiMetinleri, DegerMetinleri, HataMetinleri, Metinler, SayfaAdlari};
 
 /// Türkçe metin kümesi.
 pub const TR: Metinler = Metinler {
@@ -56,6 +56,8 @@ pub const TR: Metinler = Metinler {
         gecersiz_sablon_surumu: ayrinti::gecersiz_sablon_surumu,
         gecersiz_bicim_surumu: ayrinti::gecersiz_bicim_surumu,
         gecersiz_durum: "atama tamamlandı; yeni atama için yeni bir Atayici oluşturun",
+        // Taslak (Görev 6; kesin metin Görev 12).
+        esik_ulasilamaz: ayrinti::esik_ulasilamaz,
     },
     // v0.3.1'deki değerlerle aynıdır (sonuc.rs, strata.rs, levels.rs, balance.rs'ten taşındı).
     deger: DegerMetinleri {
@@ -71,7 +73,25 @@ pub const TR: Metinler = Metinler {
         yanlis: "YANLIŞ",
         gosterge: deger::gosterge,
     },
+    // Taslak (Görev 6; kesin metinleri proje sahibi verir, plan Görev 12).
+    hata: HataMetinleri {
+        esik_ulasilamaz: hata::esik_ulasilamaz,
+    },
 };
+
+/// Hata ve yönlendirme iletisi kalıpları. Taslak.
+mod hata {
+    pub fn esik_ulasilamaz(sutun: &str) -> String {
+        format!(
+            "“{sutun}” bilgisi yüzünden hiçbir atama istenen dengeye ulaşamaz: bu bilgide çok az kişide bulunan bir değer (örneğin boş hücreler) iki gruba eşit bölünemiyor. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın."
+        )
+    }
+}
+
+/// Ayrıntıdaki ondalık sayı: dört basamak, ondalık virgül.
+fn ondalik(x: f64) -> String {
+    format!("{x:.4}").replace('.', ",")
+}
 
 /// Değer kalıpları.
 mod deger {
@@ -199,5 +219,13 @@ mod ayrinti {
 
     pub fn gecersiz_bicim_surumu(surum: i64) -> String {
         format!("geçersiz bicim_surumu: {surum}")
+    }
+
+    pub fn esik_ulasilamaz(sutun: &str, secenek: Option<&str>, sinir: f64, a: f64) -> String {
+        let (sinir, a) = (super::ondalik(sinir), super::ondalik(a));
+        match secenek {
+            Some(s) => format!("sütun: {sutun}; seçenek: {s}; sınır: {sinir}; a: {a}"),
+            None => format!("sütun: {sutun}; eksik göstergesi; sınır: {sinir}; a: {a}"),
+        }
     }
 }

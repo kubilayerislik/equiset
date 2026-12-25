@@ -118,6 +118,7 @@ fn tipler_uretilir() {
         "GrafikDegeri",
         "HataKodu",
         "HataAlanlari",
+        "GostergeTuru",
     ] {
         assert!(!oku(&format!("{ad}.ts")).is_empty(), "{ad}");
     }
@@ -156,8 +157,15 @@ fn hata_alanlari_bicimi() {
         "sayfa: string | null",
         "denenen: Array<string>",
         "ayrinti_anahtari: string | null",
+        "gosterge: GostergeTuru | null",
+        "sinir: number | null",
+        "a: number | null",
     ] {
         assert!(t.contains(alan), "{alan}: {t}");
+    }
+    let g = oku("GostergeTuru.ts");
+    for alan in ["\"eksik\"", "{ \"secenek\": Duzey }"] {
+        assert!(g.contains(alan), "{alan}: {g}");
     }
 }
 

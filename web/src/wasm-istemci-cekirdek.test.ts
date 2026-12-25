@@ -98,6 +98,9 @@ test('çekirdeğin yapılı hatası alanları ve iki dildeki ayrıntısıyla red
     sayfa: null,
     denenen: [],
     ayrinti_anahtari: null,
+    gosterge: null,
+    sinir: null,
+    a: null,
   };
   const ayrinti = { tr: 'satır: 12, sütun: C, uzunluk: 40000', en: 'row: 12, column: C, length: 40000' };
   k.ilet({ tur: 'hata', id, kod: 'HUCRE_COK_UZUN', alanlar, ayrinti });
@@ -439,6 +442,9 @@ test('isci_hata_yaniti_tipli_ve_olumcul', () => {
     sayfa: null,
     denenen: [],
     ayrinti_anahtari: null,
+    gosterge: null,
+    sinir: null,
+    a: null,
   };
   assert.deepEqual(
     isciHataYaniti(4, { kod: 'GRUP_COK_KUCUK', alanlar, ayrinti_tr: 'n_t: 1, n_c: 5', ayrinti_en: 'n_t: 1, n_c: 5 (en)' }),

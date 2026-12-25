@@ -3,7 +3,10 @@
 
 use equiset_core::config::{birlestirmeleri_dogrula, etiketleri_dogrula};
 use equiset_core::error::Ayrinti;
-use equiset_core::{CoreError, Dil, HATA_KODLARI, HataAlanlari, LevelMerge, sablon_oku, tohum_coz};
+use equiset_core::{
+    CoreError, Dil, Duzey, GostergeTuru, HATA_KODLARI, HataAlanlari, LevelMerge, sablon_oku,
+    tohum_coz,
+};
 
 const TURKCE_HARFLER: [char; 12] = ['ç', 'ğ', 'ı', 'ö', 'ş', 'ü', 'Ç', 'Ğ', 'İ', 'Ö', 'Ş', 'Ü'];
 
@@ -149,6 +152,21 @@ fn ornekler() -> Vec<(CoreError, HataAlanlari)> {
             bos(),
         ),
         (CoreError::SablonOkunamadi(Ayrinti::ham("x")), bos()),
+        (
+            CoreError::EsikUlasilamaz {
+                sutun: s("Yas"),
+                gosterge: GostergeTuru::Eksik,
+                sinir: 0.345,
+                a: 0.024,
+            },
+            HataAlanlari {
+                sutun: Some(s("Yas")),
+                gosterge: Some(GostergeTuru::Eksik),
+                sinir: Some(0.345),
+                a: Some(0.024),
+                ..bos()
+            },
+        ),
         (CoreError::IcHata(s("x")), bos()),
     ];
     let kodlar: Vec<&str> = v.iter().map(|(e, _)| e.kod()).collect();
@@ -186,8 +204,51 @@ fn alanlar_json_bicimi() {
             "sayfa": null,
             "denenen": [],
             "ayrinti_anahtari": null,
+            "gosterge": null,
+            "sinir": null,
+            "a": null,
         })
     );
+}
+
+/// `ESIK_ULASILAMAZ` (spec §5.3): sütun, gösterge, sınır ve a yapı olarak; ayrıntı iki dilde.
+#[test]
+fn esik_ulasilamaz_ayrintisi() {
+    let e = CoreError::EsikUlasilamaz {
+        sutun: s("Yas"),
+        gosterge: GostergeTuru::Eksik,
+        sinir: 0.344632768,
+        a: 0.0242986,
+    };
+    assert_eq!(
+        e.ayrinti_dilde(Dil::Tr),
+        "sütun: Yas; eksik göstergesi; sınır: 0,3446; a: 0,0243"
+    );
+    assert_eq!(
+        e.ayrinti_dilde(Dil::En),
+        "column: Yas; missing indicator; bound: 0.3446; a: 0.0243"
+    );
+    let e = CoreError::EsikUlasilamaz {
+        sutun: s("Durum"),
+        gosterge: GostergeTuru::Secenek(Duzey::Eksik),
+        sinir: 1.0,
+        a: 0.0020010,
+    };
+    assert_eq!(
+        e.ayrinti_dilde(Dil::Tr),
+        "sütun: Durum; seçenek: Eksik; sınır: 1,0000; a: 0,0020"
+    );
+    assert_eq!(
+        e.ayrinti_dilde(Dil::En),
+        "column: Durum; option: Missing; bound: 1.0000; a: 0.0020"
+    );
+    let j = serde_json::to_value(e.alanlar()).unwrap();
+    assert_eq!(j["sutun"], serde_json::json!("Durum"));
+    assert_eq!(
+        j["gosterge"],
+        serde_json::json!({"secenek": {"ozel": "eksik"}})
+    );
+    assert_eq!(j["sinir"], serde_json::json!(1.0));
 }
 
 /// Türkçe ayrıntı `ayrinti()` ile aynıdır; İngilizce ayrıntıda (ASCII veriyle) Türkçe harf yok.

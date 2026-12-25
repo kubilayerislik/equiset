@@ -6,6 +6,7 @@ pub mod cell;
 pub mod config;
 pub mod encode;
 pub mod error;
+pub mod esik;
 pub mod io;
 pub mod kalan;
 pub mod kriter;
@@ -37,6 +38,7 @@ pub use encode::{
     encode_surumle, level_key, level_key_surumle, rare_suggestion,
 };
 pub use error::{Ayrinti, CoreError, HATA_KODLARI, HataAlanlari};
+pub use esik::GostergeTuru;
 pub use io::sonuc::{
     BICIM_SURUMU, JSON_HUCRE_SINIRI, SAYFA_DENGE, SAYFA_PARAMETRELER, sayi_metni, sonuc_yaz,
 };

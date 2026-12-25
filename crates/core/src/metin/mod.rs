@@ -100,6 +100,17 @@ metin_yapilari! {
         grup ayrinti: AyrintiMetinleri;
         /// Dosyaya yazılan ve makinenin geri tanıdığı değerlerin görünen adları (spec §4.3).
         grup deger: DegerMetinleri;
+        /// Hata ve yönlendirme iletileri (spec §5.3, §7).
+        grup hata: HataMetinleri;
+    }
+
+    /// Hata ve yönlendirme iletilerinin kendisi (kodun yanındaki teknik ayrıntı değil;
+    /// o `AyrintiMetinleri`'ndedir). **Taslak:** TR ve EN metinler taslaktır; kesin metinleri
+    /// proje sahibi verir (plan Görev 12).
+    pub struct HataMetinleri {
+        /// `ESIK_ULASILAMAZ` (yönlendirme; spec §5.3): sütunun adı ve üç çözüm (boş hücreyi
+        /// doldurmak, «Gruplara alma», o bilgiyi kapatmak). Taslak.
+        kalip esik_ulasilamaz: fn(&str) -> String => ("A");
     }
 
     /// Makinenin okuduğu dile bağlı değerlerin görünen adları (spec §4.3, karar 7). Dosyada
@@ -207,6 +218,9 @@ metin_yapilari! {
         kalip gecersiz_bicim_surumu: fn(i64) -> String => (0);
         /// WASM atayıcısı `finish`ten sonra kullanıldı (`GECERSIZ_DURUM`).
         metin gecersiz_durum: &'static str;
+        /// `ESIK_ULASILAMAZ`: sütun, seçenek (seçenek göstergesiyse görünen adı; eksik
+        /// göstergesinde yok), sınır d_j,min² / V_jj ve eşik a. Taslak (Görev 12).
+        kalip esik_ulasilamaz: fn(&str, Option<&str>, f64, f64) -> String => ("A", Some("B"), 1.0, 0.5);
     }
 
     /// Sonuç dosyasının varsayılan sayfa adları, sayfa görevi başına (spec §4.2, §4.3).
@@ -248,7 +262,8 @@ alan_sayici!(
     ApaMetinleri,
     SayfaAdlari,
     AyrintiMetinleri,
-    DegerMetinleri
+    DegerMetinleri,
+    HataMetinleri
 );
 
 /// Bir metnin iki dildeki biçimi (`TANINAN` satırı).

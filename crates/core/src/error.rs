@@ -6,6 +6,7 @@
 
 use serde::Serialize;
 
+use crate::esik::GostergeTuru;
 use crate::metin::{Dil, EN, Metinler, TR};
 
 /// Hata ayrıntısı, iki dilde. Doğrulama ayrıntıları metin kümesinden kurulur (`ayrinti!`);
@@ -69,12 +70,13 @@ pub(crate) use ayrinti;
 
 /// Hatanın arayüze giden alanları (spec §6). Alanı olmayan varyantta boş; ileti kurulurken
 /// arayüz kodla birlikte bu alanları kullanır, ayrıntı metnini ayrıştırmaz.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct HataAlanlari {
     /// Excel satırı (1 tabanlı): `BASLIK_SATIRI_GECERSIZ` (seçilen satır), `HUCRE_COK_UZUN`.
     pub satir: Option<u32>,
-    /// Sütun: `ONDALIK_AYIRICI_*` (başlık), `HUCRE_COK_UZUN` (Excel sütun harfi).
+    /// Sütun: `ONDALIK_AYIRICI_*` ve `ESIK_ULASILAMAZ` (başlık), `HUCRE_COK_UZUN` (Excel sütun
+    /// harfi).
     pub sutun: Option<String>,
     /// `ONDALIK_AYIRICI_BELIRSIZ` örnekleri; `ONDALIK_AYIRICI_CELISKI`'de önce nokta, sonra
     /// virgül örnekleri; `BIRDEN_FAZLA_KIMLIK`'te kimlik sütunlarının adları.
@@ -92,6 +94,12 @@ pub struct HataAlanlari {
     pub denenen: Vec<String>,
     /// Ayrıntı metin kümesinden geldiyse `AyrintiMetinleri` alanının adı.
     pub ayrinti_anahtari: Option<String>,
+    /// `ESIK_ULASILAMAZ`: sınırı aşan gösterge (sütunun eksik göstergesi ya da bir seçeneği).
+    pub gosterge: Option<GostergeTuru>,
+    /// `ESIK_ULASILAMAZ`: göstergenin M'ye koyduğu alt sınır, d_j,min² / V_jj (spec §5).
+    pub sinir: Option<f64>,
+    /// `ESIK_ULASILAMAZ`: kabul eşiği a.
+    pub a: Option<f64>,
 }
 
 /// `CoreError::kod()`'un bütün değerleri (sırası varyant sırasıyla). WASM'a özgü
@@ -118,6 +126,7 @@ pub const HATA_KODLARI: &[&str] = &[
     "PARAMETRELER_OKUNAMADI",
     "SABLON_SURUMU_YENI",
     "SABLON_OKUNAMADI",
+    "ESIK_ULASILAMAZ",
     "IC_HATA",
 ];
 
@@ -199,6 +208,17 @@ pub enum CoreError {
     /// Ayar şablonu okunamadı ya da geçersiz.
     #[error("şablon okunamadı: {0}")]
     SablonOkunamadi(Ayrinti),
+    /// Tek bir 0/1 göstergenin M'ye koyduğu alt sınır kabul eşiğini aşıyor: hiçbir atama kabul
+    /// edilemez (spec §5, karar 6). Çekilişten önce saptanır.
+    #[error("eşik ulaşılamaz: {sutun} (sınır {sinir}, a {a})")]
+    EsikUlasilamaz {
+        /// Göstergenin geldiği özgün sütunun başlığı.
+        sutun: String,
+        gosterge: GostergeTuru,
+        /// d_j,min² / V_jj.
+        sinir: f64,
+        a: f64,
+    },
     /// Beklenmeyen iç hata.
     #[error("iç hata: {0}")]
     IcHata(String),
@@ -229,6 +249,7 @@ impl CoreError {
             CoreError::ParametrelerOkunamadi(_) => "PARAMETRELER_OKUNAMADI",
             CoreError::SablonSurumuYeni { .. } => "SABLON_SURUMU_YENI",
             CoreError::SablonOkunamadi(_) => "SABLON_OKUNAMADI",
+            CoreError::EsikUlasilamaz { .. } => "ESIK_ULASILAMAZ",
             CoreError::IcHata(_) => "IC_HATA",
         }
     }
@@ -278,6 +299,18 @@ impl CoreError {
                 sutun,
                 uzunluk,
             } => (a.hucre)(*satir, &crate::io::sutun_harfi(*sutun), *uzunluk),
+            CoreError::EsikUlasilamaz {
+                sutun,
+                gosterge,
+                sinir,
+                a: esik,
+            } => {
+                let secenek = match gosterge {
+                    GostergeTuru::Eksik => None,
+                    GostergeTuru::Secenek(d) => Some(d.goster(dil)),
+                };
+                (a.esik_ulasilamaz)(sutun, secenek.as_deref(), *sinir, *esik)
+            }
         }
     }
 
@@ -348,6 +381,18 @@ impl CoreError {
                 sutun: Some(crate::io::sutun_harfi(*sutun)),
                 ..bos()
             },
+            CoreError::EsikUlasilamaz {
+                sutun,
+                gosterge,
+                sinir,
+                a,
+            } => HataAlanlari {
+                sutun: Some(sutun.clone()),
+                gosterge: Some(gosterge.clone()),
+                sinir: Some(*sinir),
+                a: Some(*a),
+                ..bos()
+            },
         }
     }
 }
@@ -411,6 +456,12 @@ mod tests {
                 desteklenen: 1,
             },
             CoreError::SablonOkunamadi(Ayrinti::ham("x")),
+            CoreError::EsikUlasilamaz {
+                sutun: s(),
+                gosterge: GostergeTuru::Eksik,
+                sinir: 1.0,
+                a: 0.5,
+            },
             CoreError::IcHata(s()),
         ];
         // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
@@ -437,10 +488,11 @@ mod tests {
                 | CoreError::ParametrelerOkunamadi(_)
                 | CoreError::SablonSurumuYeni { .. }
                 | CoreError::SablonOkunamadi(_)
+                | CoreError::EsikUlasilamaz { .. }
                 | CoreError::IcHata(_) => {}
             }
         }
-        assert_eq!(ornekler.len(), 22);
+        assert_eq!(ornekler.len(), 23);
         ornekler
     }
 
@@ -488,6 +540,7 @@ mod tests {
             "PARAMETRELER_OKUNAMADI",
             "SABLON_SURUMU_YENI",
             "SABLON_OKUNAMADI",
+            "ESIK_ULASILAMAZ",
             "IC_HATA",
         ];
         let gercek: Vec<&str> = ornek_hatalar().iter().map(|e| e.kod()).collect();

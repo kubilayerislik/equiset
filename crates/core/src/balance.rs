@@ -632,8 +632,10 @@ pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreErro
 /// `kapali_uretec(tohum, spec.index)`. Bir kapalı sütunu gizlemek, göstermek ya da tablodaki
 /// yerini değiştirmek başka hiçbir satırın *p* değerini değiştirmez; dengelenenlerin akışına
 /// (`Akis::Permutasyon`) dokunulmaz. Satırlar `satirlari_temizle`'den geçirilmelidir.
+/// `bicim_surumu`: düzey anahtarlarının kuralı (`level_key_surumle`), atamayla aynı.
 pub(crate) fn kapali_raporu(
     result: &AllocationResult,
+    bicim_surumu: u32,
 ) -> Result<(Vec<RaporSatiri>, Vec<Uyari>), CoreError> {
     let kod = &result.kodlama;
     let (secili, etiket) = deney_kontrol(result)?;
@@ -651,7 +653,7 @@ pub(crate) fn kapali_raporu(
             Some(KapaliOkuma::Oku { rol, ayirici }) => (rol, ayirici),
         };
         let rng = &mut kapali_uretec(result.config.seed, spec.index);
-        let (ham, uyari) = ham_sutun(&result.sayfa, spec, ci, rol, ayirici);
+        let (ham, uyari) = ham_sutun(&result.sayfa, spec, ci, rol, ayirici, bicim_surumu);
         uyarilar.extend(uyari);
         match ham {
             RawColumn::Numeric(col) => {

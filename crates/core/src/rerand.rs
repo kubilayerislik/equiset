@@ -13,7 +13,7 @@ use crate::balance::{
 };
 use crate::config::{Alfa, AllocationConfig, Role};
 use crate::encode::matrix::kullanilan_sutun;
-use crate::encode::{EncodedColumn, EncodedMatrix, encode};
+use crate::encode::{EncodedColumn, EncodedMatrix, encode_surumle};
 use crate::error::CoreError;
 use crate::io::{ParsedSheet, parse_sheet};
 use crate::kriter::{Grup, Kriter, KriterOzeti};
@@ -158,16 +158,31 @@ pub struct Allocator {
     d: Vec<f64>,
     st: Vec<f64>,
     sc: Vec<f64>,
+    /// Düzey anahtarlarının kuralı (`level_key_surumle`); kapalı bilgiler de bununla okunur.
+    bicim_surumu: u32,
 }
 
 impl Allocator {
-    /// Dosyayı okur, kodlar, tabakaları ve ölçütü kurar.
+    /// Dosyayı okur, kodlar, tabakaları ve ölçütü kurar; bugünkü biçim sürümünün
+    /// (`BICIM_SURUMU`) kuralıyla. Yeni atamalar bunu kullanır.
     /// Yapılandırma denetimleri dosya okunmadan önce, hücre uzunluğu denetimi ayrıştırmada
     /// (kodlamadan önce) yapılır.
     pub fn new(bytes: &[u8], config: AllocationConfig) -> Result<Allocator, CoreError> {
+        Allocator::surumle(bytes, config, crate::io::sonuc::BICIM_SURUMU)
+    }
+
+    /// `new`, verilen `bicim_surumu`'nun kuralıyla (`encode_surumle`). Eski sürüm bir sonuç
+    /// dosyasının atamasını yeniden üretmek için dosyadaki yapılandırma ve dosyanın
+    /// `bicim_surumu`'su verilir (spec §4.3, genel ilke: atamayı etkileyen hiçbir değişiklik
+    /// eski sürüm dosyalarının yeniden üretimini değiştiremez).
+    pub fn surumle(
+        bytes: &[u8],
+        config: AllocationConfig,
+        bicim_surumu: u32,
+    ) -> Result<Allocator, CoreError> {
         config.dogrula()?;
         let sayfa = parse_sheet(bytes, &config.sheet, config.header_row)?;
-        let (mut kodlama, mut uyarilar) = encode(&sayfa, &config)?;
+        let (mut kodlama, mut uyarilar) = encode_surumle(&sayfa, &config, bicim_surumu)?;
         let girdi_sha256 = girdi_ozeti(bytes);
         let veri_ozetleri = veri_ozetleri(&sayfa, &config)?;
         let (plan, u2) = tabakalari_kur(&kodlama, config.n_t, config.n_c, config.seed)?;
@@ -213,6 +228,7 @@ impl Allocator {
             d: vec![0.0; k],
             st: vec![0.0; k],
             sc: vec![0.0; k],
+            bicim_surumu,
         })
     }
 
@@ -289,7 +305,7 @@ impl Allocator {
         // Dengelenenler `Akis::Permutasyon`'dan, her kapalı sütun kendi akışından çeker (§7.2).
         sonuc.rapor = denge_raporu(&sonuc)?;
         betimleyicileri_temizle(&mut sonuc.rapor, &mut sonuc.uyarilar)?;
-        let (mut kapali, kapali_uyarilari) = kapali_raporu(&sonuc)?;
+        let (mut kapali, kapali_uyarilari) = kapali_raporu(&sonuc, self.bicim_surumu)?;
         sonuc.uyarilar.extend(kapali_uyarilari);
         satirlari_temizle(&mut kapali, &mut sonuc.uyarilar)?;
         sonuc.kapali_satirlar = kapali;

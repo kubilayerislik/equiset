@@ -104,7 +104,9 @@ fn yeniden_uret(girdi: &[u8], tarayici: &[u8], p: &SonucParametreleri) -> Result
             girdi: ozet,
         });
     }
-    let mut a = Allocator::new(girdi, p.config.clone())?;
+    // Dosyanın sürümünün düzey kuralıyla (spec §4.3); eski sürüm dosyalarında baytlar biçim
+    // farkı yüzünden yine de ayrışır, atama aynı kalır.
+    let mut a = Allocator::surumle(girdi, p.config.clone(), p.bicim_surumu)?;
     while !a.step(ADIM)?.accepted {}
     let yerel = sonuc_yaz(&a.finish()?)?;
     Ok(karsilastir(tarayici, &yerel))

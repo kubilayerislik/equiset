@@ -34,7 +34,7 @@ pub use config::{
 };
 pub use encode::{
     Duzey, EncodedColumn, EncodedMatrix, LevelTable, VariableEncoding, build_levels, encode,
-    level_key, rare_suggestion,
+    encode_surumle, level_key, level_key_surumle, rare_suggestion,
 };
 pub use error::{Ayrinti, CoreError, HATA_KODLARI, HataAlanlari};
 pub use io::sonuc::{

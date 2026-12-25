@@ -11,9 +11,10 @@ use equiset_core::Role::{Categorical, Id, Numeric, Unused};
 use equiset_core::io::sayfa::{SayfaGorevi, parametreler_sayfasi, sayfa_bul};
 use equiset_core::io::sonuc::{BICIM_SURUMU, SAYFA_PARAMETRELER, sonuc_yaz};
 use equiset_core::{
-    AcceptanceProb, CoreError, Dil, Duzey, GostergeSatiri, LevelMerge, MissingMethod,
-    SABLON_SURUMU, SatirTuru, TabakaEtiketi, YASAK_GRUP_ADLARI, build_levels, etiketleri_dogrula,
-    level_key, parametreler_oku, sablon_oku, sablon_yaz,
+    AcceptanceProb, AllocationResult, Allocator, CoreError, Dil, Duzey, GostergeSatiri, LevelMerge,
+    MissingMethod, SABLON_SURUMU, SatirTuru, SonucParametreleri, TabakaEtiketi, YASAK_GRUP_ADLARI,
+    build_levels, encode_surumle, etiketleri_dogrula, girdi_ozeti, level_key, parametreler_oku,
+    parse_sheet, sablon_oku, sablon_yaz,
 };
 use rust_xlsxwriter::Workbook;
 use senaryolar::{atayici, testdata, yapilandirma};
@@ -343,35 +344,40 @@ fn sablon_json_eski_metinler() {
     );
 }
 
-/// Verideki gerçek "Eksik" değeri, boş hücrelerin "Eksik" düzeyiyle çakışmaz: iki ayrı düzey.
+/// Verideki gerçek "Eksik" değeri eksik düzeyine katılır (spec §4.3, Görev 5b; v0.3.1'in
+/// davranışı): boş hücrelerle tek düzey, tek rapor satırı. Görev 5'te `gercek_eksik_degeri_cakismaz`
+/// idi (iki ayrı düzey); proje sahibinin 25 Aralık kararıyla değişti.
 #[test]
-fn gercek_eksik_degeri_cakismaz() {
-    use equiset_core::{Value, interpret};
+fn gercek_eksik_degeri_eksik_duzeyine_katilir() {
+    use equiset_core::interpret;
     let hucreler = [
         equiset_core::Cell::String("Eksik".into()),
         equiset_core::Cell::Empty,
         equiset_core::Cell::String("A".into()),
         equiset_core::Cell::String("Eksik".into()),
         equiset_core::Cell::Bool(true),
+        equiset_core::Cell::String("DOĞRU".into()),
     ];
     let anahtarlar: Vec<Option<Duzey>> =
         hucreler.iter().map(|c| level_key(&interpret(c))).collect();
+    assert_eq!(anahtarlar[0], Some(Duzey::Eksik));
     assert_eq!(anahtarlar[1], None);
     assert_eq!(anahtarlar[4], Some(Duzey::Dogru));
+    assert_eq!(anahtarlar[5], Some(Duzey::Dogru));
     let t = build_levels(&anahtarlar, &[], true).unwrap();
     assert_eq!(
         t.order,
-        [
-            Duzey::Deger("Eksik".into()),
-            Duzey::Deger("A".into()),
-            Duzey::Dogru,
-            Duzey::Eksik
-        ]
+        [Duzey::Dogru, Duzey::Deger("A".into()), Duzey::Eksik]
     );
-    assert_eq!(t.counts, [2, 1, 1, 1]);
-    let _ = Value::Missing;
+    assert_eq!(t.counts, [2, 1, 3]);
+    // Eksik düzey değilse (satırları dışarıda bırakma) boş hücre atanmaz; metin "Eksik" yine
+    // eksik düzeyidir (v0.3.1'de de "Eksik" adlı düzeydi).
+    let t = build_levels(&anahtarlar, &[], false).unwrap();
+    assert_eq!(t.assignment[1], None);
+    assert_eq!(t.order.last(), Some(&Duzey::Eksik));
+    assert_eq!(t.counts.last(), Some(&2));
 
-    // Uçtan uca: seçenekli sütunda iki ayrı düzey, iki ayrı rapor satırı.
+    // Uçtan uca: seçenekli sütunda tek eksik düzeyi, tek rapor satırı.
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
     ws.set_name("Veri").unwrap();
@@ -403,9 +409,14 @@ fn gercek_eksik_degeri_cakismaz() {
         .iter()
         .find(|v| v.header == "Durum")
         .unwrap();
-    assert!(durum.levels.contains(&Duzey::Deger("Eksik".into())));
-    assert!(durum.levels.contains(&Duzey::Eksik));
-    assert_eq!(durum.levels.len(), 4);
+    assert_eq!(
+        durum.levels,
+        [
+            Duzey::Deger("A".into()),
+            Duzey::Deger("B".into()),
+            Duzey::Eksik
+        ]
+    );
     let satirlar: Vec<_> = r
         .rapor
         .satirlar
@@ -413,8 +424,14 @@ fn gercek_eksik_degeri_cakismaz() {
         .filter(|s| s.degisken == "Durum")
         .map(|s| s.duzey.clone())
         .collect();
-    assert!(satirlar.contains(&Some(Duzey::Deger("Eksik".into()))));
-    assert!(satirlar.contains(&Some(Duzey::Eksik)));
+    assert!(!satirlar.contains(&Some(Duzey::Deger("Eksik".into()))));
+    assert_eq!(
+        satirlar
+            .iter()
+            .filter(|s| **s == Some(Duzey::Eksik))
+            .count(),
+        1
+    );
 }
 
 /// "Atanmadı" ve İngilizce karşılığı her iki dilde grup adı olarak yasaktır.
@@ -587,5 +604,195 @@ fn excel_kaydedilmis_okunur() {
     let kitap: Xlsx<_> = open_workbook_from_rs(Cursor::new(kopya.clone())).unwrap();
     for (g, ad) in &p.sayfalar {
         assert_eq!(&sayfa_bul(&kitap, *g, Some(&p.sayfalar)).unwrap(), ad);
+    }
+}
+
+/// Eski sürümlerin sonuç dosyaları ve girdileri (sentetik).
+const ESKI_SONUCLAR: [(&str, &str); 5] = [
+    ("surumler/v0.1.0-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),
+    ("surumler/v0.2.0-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),
+    ("surumler/v0.3.0-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),
+    ("surumler/v0.3.1-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),
+    (
+        "surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx",
+        "ozel-duzeyler.xlsx",
+    ),
+];
+
+/// Dosyadaki yapılandırmayla atamayı bugünkü çekirdekte, dosyanın `bicim_surumu`'nun kuralıyla
+/// yeniden üretir.
+fn yeniden_uret(girdi: &[u8], p: &SonucParametreleri) -> AllocationResult {
+    let mut a = Allocator::surumle(girdi, p.config.clone(), p.bicim_surumu).unwrap();
+    while !a.step(100_000).unwrap().accepted {}
+    a.finish().unwrap()
+}
+
+/// Atama bit düzeyinde aynı: gruplar, kabul edilen çekim ve M'nin bitleri.
+fn atama_ayni(ad: &str, r: &AllocationResult, p: &SonucParametreleri) {
+    assert_eq!(r.atama.gruplar, p.atama.gruplar, "{ad}");
+    assert_eq!(r.atama.cekim, p.atama.cekim, "{ad}");
+    assert_eq!(r.atama.m.to_bits(), p.atama.m.to_bits(), "{ad}");
+}
+
+/// Genel ilke (spec §4.3): atamayı etkileyen hiçbir değişiklik eski sürüm dosyalarının yeniden
+/// üretimini değiştiremez. `testdata/surumler/`'deki her sonuç dosyasının yapılandırması bugünkü
+/// çekirdekte aynı atamayı verir.
+#[test]
+fn eski_surum_atamalari_ayni_uretilir() {
+    for (ad, girdi_adi) in ESKI_SONUCLAR {
+        let girdi = testdata(girdi_adi);
+        let p = parametreler_oku(&testdata(ad)).unwrap_or_else(|e| panic!("{ad}: {e}"));
+        assert_eq!(p.girdi_sha256, girdi_ozeti(&girdi), "{ad}");
+        let r = yeniden_uret(&girdi, &p);
+        atama_ayni(ad, &r, &p);
+        assert_eq!(r.plan, p.plan, "{ad}");
+        assert_eq!(r.kodlama.variables, p.degiskenler, "{ad}");
+    }
+}
+
+/// v0.3.1 dosyası (sürüm 2): dengelenen seçenekli sütunda gerçek "Eksik" ve "Diğer" değerleri,
+/// boş hücreler; tabaka sütununda metin "DOĞRU"/"YANLIŞ". Veride işaretli düzeyin adıyla birebir
+/// (kırpıldıktan sonra, büyük/küçük harfe duyarlı) aynı yazılmış metin o düzeye katılır; v0.4.0
+/// atamayı bit düzeyinde aynı üretir.
+#[test]
+fn v031_ozel_duzeyler_ayni_uretilir() {
+    let ad = "surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx";
+    let girdi = testdata("ozel-duzeyler.xlsx");
+    let p = parametreler_oku(&testdata(ad)).unwrap();
+    assert_eq!(p.bicim_surumu, 2);
+    let d = |s: &str| Duzey::Deger(s.into());
+    let durum = p.degiskenler.iter().find(|v| v.header == "Durum").unwrap();
+    // "Eksik", " Eksik " ve boş hücreler tek düzey; "eksik" ayrı; "Diğer" birleştirme hedefine
+    // katılır; İngilizce adlar sürüm 2'de değerdir.
+    assert_eq!(
+        durum.levels,
+        [
+            d("Evet"),
+            d("Hayır"),
+            d("Missing"),
+            d("Other"),
+            d("eksik"),
+            Duzey::Diger,
+            Duzey::Eksik
+        ]
+    );
+    let yanit = p.degiskenler.iter().find(|v| v.header == "Yanıt").unwrap();
+    assert_eq!(
+        yanit.levels,
+        [
+            Duzey::Dogru,
+            Duzey::Yanlis,
+            d("TRUE"),
+            d("FALSE"),
+            Duzey::Eksik
+        ]
+    );
+    let r = yeniden_uret(&girdi, &p);
+    atama_ayni(ad, &r, &p);
+    assert_eq!(r.plan, p.plan);
+    assert_eq!(r.kodlama.variables, p.degiskenler);
+}
+
+/// Aynı veri ve yapılandırma: sürüm 3'te İngilizce adlar ("Missing", "Other", "TRUE", "FALSE")
+/// da ilgili işaretli düzeye katılır; sürüm 2'de katılmaz (değerdir). Kural arayüzün diline
+/// bağlı değildir.
+#[test]
+fn surum3_ingilizce_adlar_katilir() {
+    let girdi = testdata("ozel-duzeyler.xlsx");
+    let p = parametreler_oku(&testdata("surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx")).unwrap();
+    let sayfa = parse_sheet(&girdi, &p.config.sheet, p.config.header_row).unwrap();
+    let d = |s: &str| Duzey::Deger(s.into());
+    let duzeyler = |surum: u32, dil: Dil| {
+        let mut c = p.config.clone();
+        c.dil = dil;
+        let (m, _) = encode_surumle(&sayfa, &c, surum).unwrap();
+        let bul = |b: &str| {
+            let v = m.variables.iter().find(|v| v.header == b).unwrap();
+            v.levels.clone()
+        };
+        (bul("Durum"), bul("Yanıt"))
+    };
+    for dil in [Dil::Tr, Dil::En] {
+        let (durum, yanit) = duzeyler(2, dil);
+        assert_eq!(
+            durum,
+            [
+                d("Evet"),
+                d("Hayır"),
+                d("Missing"),
+                d("Other"),
+                d("eksik"),
+                Duzey::Diger,
+                Duzey::Eksik
+            ],
+            "{dil:?}"
+        );
+        assert_eq!(
+            yanit,
+            [
+                Duzey::Dogru,
+                Duzey::Yanlis,
+                d("TRUE"),
+                d("FALSE"),
+                Duzey::Eksik
+            ],
+            "{dil:?}"
+        );
+        let (durum, yanit) = duzeyler(3, dil);
+        assert_eq!(
+            durum,
+            [
+                d("Evet"),
+                d("Hayır"),
+                d("eksik"),
+                Duzey::Diger,
+                Duzey::Eksik
+            ],
+            "{dil:?}"
+        );
+        assert_eq!(
+            yanit,
+            [Duzey::Dogru, Duzey::Yanlis, Duzey::Eksik],
+            "{dil:?}"
+        );
+    }
+    // Sayılar (sürüm 3): Eksik = 5 boş + 4 "Eksik" + 5 " Eksik " + 5 "Missing"; Diğer = 4
+    // "Diğer" + 5 "Other" + "Belki" + "Bilmiyorum".
+    let (m, _) = encode_surumle(&sayfa, &p.config, 3).unwrap();
+    let durum = m.variables.iter().find(|v| v.header == "Durum").unwrap();
+    let k = durum.source as usize;
+    let anahtarlar: Vec<Option<Duzey>> = sayfa
+        .rows
+        .iter()
+        .map(|r| equiset_core::level_key(&equiset_core::interpret(&r.cells[k])))
+        .collect();
+    let t = build_levels(&anahtarlar, &p.config.columns[k].merges, true).unwrap();
+    assert_eq!(t.order, durum.levels);
+    assert_eq!(t.counts, [15, 10, 5, 11, 19]);
+}
+
+/// `metin::TANINAN`'ın işaretli düzey satırları: yazılan her ad iki dilde de geri okunur
+/// (sürüm 3); sürüm 1–2'de yalnızca Türkçe ad.
+#[test]
+fn isaretli_duzey_adlari_geri_okunur() {
+    use equiset_core::{Value, level_key_surumle};
+    for duzey in [Duzey::Diger, Duzey::Eksik, Duzey::Dogru, Duzey::Yanlis] {
+        for dil in [Dil::Tr, Dil::En] {
+            let metin = Value::Text(duzey.goster(dil).into_owned());
+            assert_eq!(level_key_surumle(&metin, 3), Some(duzey.clone()), "{dil:?}");
+            assert_eq!(level_key(&metin), Some(duzey.clone()), "{dil:?}");
+            let eski = if dil == Dil::Tr {
+                duzey.clone()
+            } else {
+                Duzey::Deger(duzey.goster(dil).into_owned())
+            };
+            for surum in [1, 2] {
+                assert_eq!(
+                    level_key_surumle(&metin, surum),
+                    Some(eski.clone()),
+                    "{dil:?}"
+                );
+            }
+        }
     }
 }

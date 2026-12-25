@@ -140,10 +140,24 @@ fn v031_fikstur_okunur() {
     p.config.dogrula().unwrap();
 }
 
-/// Fikstürlerin baytları donmuştur (her etiketteki altın `xlsx_sha256`).
+/// v0.3.1 çekirdeğiyle üretilmiş işaretli düzey adları fikstürü (Görev 5b; üretimi
+/// `testdata/surumler/README.md`'de) ve girdisi.
+const V031_OZEL: [(&str, &str); 2] = [
+    (
+        "surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx",
+        "e6fea3c77f8a23add9a9527e3f81f23e990aab33ef71d18282f3eb3ad55c9acd",
+    ),
+    (
+        "ozel-duzeyler.xlsx",
+        "7bd51f3662114ec3e55c0b07bf7d9fb1d057056e0ad02e9940264856c610f037",
+    ),
+];
+
+/// Fikstürlerin baytları donmuştur (her etiketteki altın `xlsx_sha256`; Görev 5b fikstürü
+/// üretildiği andaki değer).
 #[test]
 fn fiksturler_donmus() {
-    for (ad, beklenen) in FIKSTURLER.into_iter().chain([V031]) {
+    for (ad, beklenen) in FIKSTURLER.into_iter().chain([V031]).chain(V031_OZEL) {
         let ozet: String = Sha256::digest(testdata(ad))
             .iter()
             .map(|x| format!("{x:02x}"))

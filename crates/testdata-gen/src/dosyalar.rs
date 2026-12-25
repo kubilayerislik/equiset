@@ -1,4 +1,4 @@
-//! 15 test dosyasının tanımları ve yazıcıları.
+//! 16 test dosyasının tanımları ve yazıcıları.
 
 use std::error::Error;
 use std::path::Path;
@@ -176,8 +176,16 @@ pub fn tanimlar() -> Vec<Tanim> {
             vec!["Kimlik", "Yaş", "Burs", "Puan", "Dönem", "Meslek"],
             el_denetimi,
         ),
+        t(
+            "ozel-duzeyler.xlsx",
+            OZEL_DUZEYLER_DURUM,
+            vec!["Kimlik", "Yaş", "Durum", "Yanıt"],
+            ozel_duzeyler,
+        ),
     ]
 }
+
+const OZEL_DUZEYLER_DURUM: &str = "Verideki işaretli düzey adları (spec §4.3, Görev 5b; `testdata/surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx`'in girdisi): 60 veri satırı, sayfa `Katılımcılar`, `Kimlik` K001–K060, `Yaş` sayısal. `Durum` sıra no mod 12'ye göre: 0 boş, 1 `Eksik`, 2 `Diğer`, 3 `Missing`, 4 `Other`, 5 ` Eksik ` (baş ve sonda boşluk), 6 `eksik`, 7–9 `Evet`, 10–11 `Hayır`; 13. satır `Belki`, 26. satır `Bilmiyorum`. `Yanıt` sıra no mod 10'a göre: 0–2 mantıksal DOĞRU, 3–4 mantıksal YANLIŞ, 5 metin `DOĞRU`, 6 metin `YANLIŞ`, 7 `TRUE`, 8 `FALSE` (metin), 9 boş.";
 
 const EL_DENETIMI_DURUM: &str = "Sürüm öncesi el ile kontrol listesinin (Sonuç satırı ve Bilgiler adımı maddeleri) deneme dosyası: 60 veri satırı, sayfa `Katılımcılar`, `Kimlik` K001–K060. `Burs` yalnızca `Evet` ve boş (24 boş: sıra no mod 5 = 1 ya da 3); `Yaş` sayısal (3 boş: 7., 29., 41. veri satırı; 41. satırda `Burs` da boş); `Puan` 2–10 arası sayılar, 10., 30., 50. satırda `yok`, 20., 40., 60. satırda `-`; `Dönem` herkeste `2026 Güz`; `Meslek` 25 seçenekli (`Meslek 01`–`Meslek 25`).";
 
@@ -496,6 +504,48 @@ fn el_denetimi(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
         };
         ws.write_string(r, 4, "2026 Güz")?;
         ws.write_string(r, 5, format!("Meslek {:02}", (i - 1) % 25 + 1))?;
+    }
+    Ok(())
+}
+
+/// Verideki işaretli düzey adları (Görev 5b). Yerler sabittir; yalnız `Yaş` tohumdan gelir.
+fn ozel_duzeyler(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    ws.set_name("Katılımcılar")?;
+    baslik(ws, 0, b)?;
+    for i in 1..=60usize {
+        let r = i as u32;
+        ws.write_string(r, 0, kimlik(i))?;
+        ws.write_number(r, 1, (18 + sec(rng, 48)) as f64)?;
+        let durum = match (i, i % 12) {
+            (13, _) => Some("Belki"),
+            (26, _) => Some("Bilmiyorum"),
+            (_, 0) => None,
+            (_, 1) => Some("Eksik"),
+            (_, 2) => Some("Diğer"),
+            (_, 3) => Some("Missing"),
+            (_, 4) => Some("Other"),
+            (_, 5) => Some(" Eksik "),
+            (_, 6) => Some("eksik"),
+            (_, 7..=9) => Some("Evet"),
+            _ => Some("Hayır"),
+        };
+        if let Some(d) = durum {
+            ws.write_string(r, 2, d)?;
+        }
+        match i % 10 {
+            0..=2 => {
+                ws.write_boolean(r, 3, true)?;
+            }
+            3 | 4 => {
+                ws.write_boolean(r, 3, false)?;
+            }
+            9 => {}
+            k => {
+                let metin = ["DOĞRU", "YANLIŞ", "TRUE", "FALSE"][k - 5];
+                ws.write_string(r, 3, metin)?;
+            }
+        }
     }
     Ok(())
 }

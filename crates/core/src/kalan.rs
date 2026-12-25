@@ -36,7 +36,8 @@ pub fn kalan_kisi(
     missing: MissingMethod,
 ) -> Result<KalanKisi, CoreError> {
     sutunlari_denetle(sheet, columns)?;
-    let ham = ham_sutunlar(sheet, columns, None)?;
+    // Sayım yalnızca eksik olup olmamaya bakar; düzey kuralı sonucu değiştirmez.
+    let ham = ham_sutunlar(sheet, columns, None, crate::io::sonuc::BICIM_SURUMU)?;
     let (kisiler, disarida) = kisileri_ayir(&ham.raws, sheet.rows.len(), missing);
     Ok(KalanKisi {
         kalan: kisiler.len() as u32,

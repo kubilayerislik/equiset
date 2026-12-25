@@ -3,8 +3,9 @@
 
 /**
  * Bir seçenekli sütunun düzeyi (spec §4.3). Verideki değer düz metindir; çekirdeğin ayırdığı
- * düzeyler işaretlidir, görünen adları dosyanın ya da arayüzün dilinden gelir. Böylece verideki
- * gerçek bir "Eksik" ya da "Diğer" değeri bu düzeylerle çakışmaz.
+ * düzeyler işaretlidir, görünen adları dosyanın ya da arayüzün dilinden gelir. Veride işaretli
+ * bir düzeyin adıyla birebir aynı yazılmış metin (ör. "Eksik") o düzeye katılır
+ * (`level_key_surumle`, Görev 5b; v0.3.1'in davranışı).
  *
  * JSON: `Deger(x)` düz metin `"x"`; ötekiler `{"ozel": "diger" | "eksik" | "dogru" | "yanlis"}`.
  */

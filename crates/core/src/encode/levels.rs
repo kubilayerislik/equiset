@@ -11,8 +11,9 @@ use crate::metin::{Dil, Metinler};
 use crate::schema::Value;
 
 /// Bir seçenekli sütunun düzeyi (spec §4.3). Verideki değer düz metindir; çekirdeğin ayırdığı
-/// düzeyler işaretlidir, görünen adları dosyanın ya da arayüzün dilinden gelir. Böylece verideki
-/// gerçek bir "Eksik" ya da "Diğer" değeri bu düzeylerle çakışmaz.
+/// düzeyler işaretlidir, görünen adları dosyanın ya da arayüzün dilinden gelir. Veride işaretli
+/// bir düzeyin adıyla birebir aynı yazılmış metin (ör. "Eksik") o düzeye katılır
+/// (`level_key_surumle`, Görev 5b; v0.3.1'in davranışı).
 ///
 /// JSON: `Deger(x)` düz metin `"x"`; ötekiler `{"ozel": "diger" | "eksik" | "dogru" | "yanlis"}`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -67,15 +68,27 @@ impl Duzey {
     /// Sürüm 1–2 dosyalarındaki metin: çekirdeğin Türkçe yazdığı dört ad işaretli düzeye
     /// çevrilir, öteki metinler değerdir (spec §4.3).
     pub(crate) fn eski_metinden(s: &str) -> Duzey {
-        let tr = &crate::metin::TR.deger;
-        match s {
-            x if x == tr.diger => Duzey::Diger,
-            x if x == tr.eksik => Duzey::Eksik,
-            x if x == tr.dogru => Duzey::Dogru,
-            x if x == tr.yanlis => Duzey::Yanlis,
-            x => Duzey::Deger(x.to_string()),
-        }
+        isaretli_duzey_adi(s, 2).unwrap_or_else(|| Duzey::Deger(s.to_string()))
     }
+}
+
+/// Metin işaretli bir düzeyin adıyla birebir aynıysa o düzey (spec §4.3, Görev 5b). Adlar
+/// `metin::TANINAN`'dan gelir; karşılaştırma v0.3.1'deki gibi tam eşitliktir (büyük/küçük harfe
+/// duyarlı; hücre metni önceden `interpret`'te baştan ve sondan kırpılır). Arayüzün diline bağlı
+/// değildir: `bicim_surumu` 1–2'de yalnızca Türkçe adlar, 3 ve sonrasında Türkçe ve İngilizce
+/// adlar tanınır.
+fn isaretli_duzey_adi(t: &str, bicim_surumu: u32) -> Option<Duzey> {
+    let a = &crate::metin::TANINAN.isaretli_duzey;
+    let iki_dil = bicim_surumu >= 3;
+    [
+        (a.diger, Duzey::Diger),
+        (a.eksik, Duzey::Eksik),
+        (a.dogru, Duzey::Dogru),
+        (a.yanlis, Duzey::Yanlis),
+    ]
+    .into_iter()
+    .find(|(ad, _)| t == ad.tr || (iki_dil && t == ad.en))
+    .map(|(_, d)| d)
 }
 
 impl From<&str> for Duzey {
@@ -160,11 +173,23 @@ impl<'de> Deserialize<'de> for Duzey {
     }
 }
 
-/// Yorumlanmış değerin düzey anahtarı; eksik değer için `None`.
+/// Yorumlanmış değerin düzey anahtarı, bugünkü biçim sürümünün (`BICIM_SURUMU`) kuralıyla;
+/// eksik değer için `None`. Yeni atamalar bunu kullanır.
 pub fn level_key(v: &Value) -> Option<Duzey> {
+    level_key_surumle(v, crate::io::sonuc::BICIM_SURUMU)
+}
+
+/// Yorumlanmış değerin düzey anahtarı, verilen `bicim_surumu`'nun kuralıyla; eksik değer için
+/// `None`. Veride işaretli bir düzeyin adıyla birebir aynı yazılmış metin o düzeye katılır
+/// (`isaretli_duzey_adi`); eski sürüm dosyaları kendi sürümlerinin kuralıyla yeniden üretilir
+/// (spec §4.3, genel ilke). Boş hücre (`Value::Missing`) burada düzeye çevrilmez: eksik düzeyi
+/// `build_levels`'te, `missing_as_level` iken kurulur.
+pub fn level_key_surumle(v: &Value, bicim_surumu: u32) -> Option<Duzey> {
     match v {
         Value::Missing => None,
-        Value::Text(t) => Some(Duzey::Deger(t.clone())),
+        Value::Text(t) => {
+            Some(isaretli_duzey_adi(t, bicim_surumu).unwrap_or_else(|| Duzey::Deger(t.clone())))
+        }
         // `+ 0.0`: -0.0 → 0.0, böylece "0" ve "-0" tek düzey olur.
         Value::Number { value, .. } => Some(Duzey::Deger(format!("{}", value + 0.0))),
         Value::Bool(true) => Some(Duzey::Dogru),
@@ -323,26 +348,59 @@ mod tests {
         assert_eq!(t.order, [Duzey::from("A"), Duzey::Diger, Duzey::Eksik]);
     }
 
-    /// Verideki "Diğer" ve "Eksik" metinleri değerdir: işaretli düzeylerle çakışmaz ve sona
-    /// atılmaz.
+    /// Verideki işaretli düzey adları o düzeye katılır (Görev 5b): sürüm 1–2'de yalnızca Türkçe,
+    /// 3'te iki dil; büyük/küçük harfe duyarlı. Boş hücre düzey anahtarı almaz.
     #[test]
-    fn veri_metni_isaretli_duzeyle_cakismaz() {
+    fn veri_metni_isaretli_duzeye_katilir() {
+        let metin = |s: &str| Value::Text(s.into());
+        for surum in [1, 2, 3] {
+            assert_eq!(
+                level_key_surumle(&metin("Eksik"), surum),
+                Some(Duzey::Eksik)
+            );
+            assert_eq!(
+                level_key_surumle(&metin("Diğer"), surum),
+                Some(Duzey::Diger)
+            );
+            assert_eq!(
+                level_key_surumle(&metin("DOĞRU"), surum),
+                Some(Duzey::Dogru)
+            );
+            assert_eq!(
+                level_key_surumle(&metin("YANLIŞ"), surum),
+                Some(Duzey::Yanlis)
+            );
+            assert_eq!(
+                level_key_surumle(&metin("eksik"), surum),
+                Some(Duzey::from("eksik"))
+            );
+            assert_eq!(level_key_surumle(&Value::Missing, surum), None);
+            let en = |s: &str, d: Duzey| {
+                let beklenen = if surum >= 3 { d } else { Duzey::from(s) };
+                assert_eq!(
+                    level_key_surumle(&metin(s), surum),
+                    Some(beklenen),
+                    "{s} {surum}"
+                );
+            };
+            en("Missing", Duzey::Eksik);
+            en("Other", Duzey::Diger);
+            en("TRUE", Duzey::Dogru);
+            en("FALSE", Duzey::Yanlis);
+        }
         let t = build_levels(
-            &k(&[
-                Some("Eksik"),
+            &[
+                level_key(&metin("Eksik")),
                 None,
-                Some("Diğer"),
-                Some("Eksik"),
-                Some("Diğer"),
-            ]),
+                level_key(&metin("Diğer")),
+                level_key(&metin("A")),
+            ],
             &[],
             true,
         )
         .unwrap();
-        assert_eq!(
-            t.order,
-            [Duzey::from("Eksik"), Duzey::from("Diğer"), Duzey::Eksik]
-        );
+        assert_eq!(t.order, [Duzey::from("A"), Duzey::Diger, Duzey::Eksik]);
+        assert_eq!(t.counts, [1, 1, 2]);
     }
 
     #[test]

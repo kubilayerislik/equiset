@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::levels::{Duzey, build_levels, duzey_veride_yok, level_key};
+use super::levels::{Duzey, build_levels, duzey_veride_yok, level_key_surumle};
 use crate::config::{
     AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role, Tur,
 };
@@ -157,13 +157,15 @@ pub(crate) fn sutunlari_denetle(
 
 /// Tek sütunun bütün satırlardaki ham (yorumlanmış) değerleri. `rol == Numeric` ise sayı olmayan
 /// (metin, DOĞRU/YANLIŞ) hücreler eksik sayılır ve `SayiOlmayanDeger` uyarısı döner; değilse
-/// değerler düzey anahtarıdır. Dengelenen ve kapalı sütunlar ortak kullanır.
+/// değerler düzey anahtarıdır (`bicim_surumu`'nun kuralıyla, `level_key_surumle`). Dengelenen ve
+/// kapalı sütunlar ortak kullanır.
 pub(crate) fn ham_sutun(
     sheet: &ParsedSheet,
     spec: &ColumnSpec,
     ci: usize,
     rol: Role,
     ayirici: Option<Ayirici>,
+    bicim_surumu: u32,
 ) -> (RawColumn, Option<Uyari>) {
     let values = sheet.rows.iter().map(|r| {
         r.cells
@@ -172,7 +174,11 @@ pub(crate) fn ham_sutun(
     });
     if rol != Role::Numeric {
         return (
-            RawColumn::Categorical(values.map(|v| level_key(&v)).collect()),
+            RawColumn::Categorical(
+                values
+                    .map(|v| level_key_surumle(&v, bicim_surumu))
+                    .collect(),
+            ),
             None,
         );
     }
@@ -262,11 +268,13 @@ pub(crate) struct HamSutunlar {
 
 /// Kodlama rolü sayısal, kategorik ya da tabaka olan (dengelenen) sütunların ham değerlerini
 /// çıkarır (ondalık ayırıcı denetimi dahil; `encode` ve `kalan_kisi` ortak kullanır).
-/// `kimlik`: yapılandırmanın kimlik sütunu.
+/// `kimlik`: yapılandırmanın kimlik sütunu; `bicim_surumu`: düzey anahtarlarının kuralı
+/// (`level_key_surumle`).
 pub(crate) fn ham_sutunlar(
     sheet: &ParsedSheet,
     columns: &[ColumnSpec],
     kimlik: Option<u32>,
+    bicim_surumu: u32,
 ) -> Result<HamSutunlar, CoreError> {
     let mut warnings: Vec<Uyari> = Vec::new();
     let roller: Vec<Role> = columns.iter().map(|c| c.rol(kimlik)).collect();
@@ -286,7 +294,14 @@ pub(crate) fn ham_sutunlar(
     // Ham sütunlar.
     let mut raws: Vec<RawColumn> = Vec::with_capacity(balance.len());
     for (b, &ci) in balance.iter().enumerate() {
-        let (ham, uyari) = ham_sutun(sheet, &columns[ci], ci, roller[ci], ayiricilar[b]);
+        let (ham, uyari) = ham_sutun(
+            sheet,
+            &columns[ci],
+            ci,
+            roller[ci],
+            ayiricilar[b],
+            bicim_surumu,
+        );
         warnings.extend(uyari);
         raws.push(ham);
     }
@@ -318,10 +333,21 @@ pub(crate) fn kisileri_ayir(
     (persons, excluded)
 }
 
-/// Kodlama: doğrulama, eksik veri işleme, kukla değişkenler.
+/// Kodlama: doğrulama, eksik veri işleme, kukla değişkenler; bugünkü biçim sürümünün
+/// (`BICIM_SURUMU`) kuralıyla. Yeni atamalar bunu kullanır.
 pub fn encode(
     sheet: &ParsedSheet,
     config: &AllocationConfig,
+) -> Result<(EncodedMatrix, Vec<Uyari>), CoreError> {
+    encode_surumle(sheet, config, crate::io::sonuc::BICIM_SURUMU)
+}
+
+/// `encode`, verilen `bicim_surumu`'nun düzey kuralıyla (`level_key_surumle`): eski sürüm bir
+/// sonuç dosyasının atamasını yeniden üretmek için dosyanın sürümü verilir (spec §4.3).
+pub fn encode_surumle(
+    sheet: &ParsedSheet,
+    config: &AllocationConfig,
+    bicim_surumu: u32,
 ) -> Result<(EncodedMatrix, Vec<Uyari>), CoreError> {
     // 1-2. Sütun eşleşmesi ve kimlik.
     sutunlari_denetle(sheet, &config.columns)?;
@@ -333,7 +359,7 @@ pub fn encode(
         raws,
         denge: balance,
         uyarilar: mut warnings,
-    } = ham_sutunlar(sheet, &config.columns, config.kimlik_sutunu)?;
+    } = ham_sutunlar(sheet, &config.columns, config.kimlik_sutunu, bicim_surumu)?;
 
     // Eksik sayıları (çıkarmadan önce) ve dışarıda bırakma.
     let missing_counts: Vec<u32> = raws

@@ -251,6 +251,55 @@ alan_sayici!(
     DegerMetinleri
 );
 
+/// Bir metnin iki dildeki biçimi (`TANINAN` satırı).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IkiDilde {
+    pub tr: &'static str,
+    pub en: &'static str,
+}
+
+/// Verideki metnin katıldığı işaretli düzeylerin adları (spec §4.3, Görev 5b).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IsaretliDuzeyAdlari {
+    pub diger: IkiDilde,
+    pub eksik: IkiDilde,
+    pub dogru: IkiDilde,
+    pub yanlis: IkiDilde,
+}
+
+/// Okuyucunun geri tanıdığı metinler, iki dilde (spec §4.3, `metin::TANINAN`). Her metin `TR` ve
+/// `EN` kümelerinden alınır; burada yeni metin yazılmaz. Şimdilik yalnızca verideki işaretli
+/// düzey adları vardır (Görev 5b); öteki satırlar (sayfa adları, Grup hücresi, atama başlıkları
+/// …) okuyucuları geldikçe eklenir.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Taninan {
+    /// Veride bu adlarla birebir yazılmış metin ilgili işaretli düzeye katılır
+    /// (`encode::level_key_surumle`): `bicim_surumu` 1–2'de yalnızca Türkçe ad, 3'te iki dil.
+    pub isaretli_duzey: IsaretliDuzeyAdlari,
+}
+
+/// Okuyucunun geri tanıdığı metinlerin tablosu (spec §4.3).
+pub const TANINAN: Taninan = Taninan {
+    isaretli_duzey: IsaretliDuzeyAdlari {
+        diger: IkiDilde {
+            tr: TR.deger.diger,
+            en: EN.deger.diger,
+        },
+        eksik: IkiDilde {
+            tr: TR.deger.eksik,
+            en: EN.deger.eksik,
+        },
+        dogru: IkiDilde {
+            tr: TR.deger.dogru,
+            en: EN.deger.dogru,
+        },
+        yanlis: IkiDilde {
+            tr: TR.deger.yanlis,
+            en: EN.deger.yanlis,
+        },
+    },
+};
+
 /// Bir metin kümesinin bütün alanları, tanım sırasıyla: (`Yapı.alan`, metin). Kalıp işlevleri
 /// örnek argümanlarıyla çağrılır. Eksiksizlik testleri içindir.
 pub fn alanlar(m: &Metinler) -> Vec<(&'static str, String)> {

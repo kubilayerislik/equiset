@@ -1,11 +1,13 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import LISANS_METNI from 'virtual:ucuncu-taraf-lisanslari';
+import { useMetinler } from '../metin/baglam';
 
 /**
  * Her ekranın altındaki "Lisanslar" bağlantısı ve penceresi (tasarım §12). Pencere ekranın üstünde
  * açılır; adım ve seçimler olduğu gibi kalır.
  */
 export function Lisanslar() {
+  const m = useMetinler().lisanslar;
   const [acik, setAcik] = useState(false);
   const baglanti = useRef<HTMLButtonElement>(null);
   const kapandi = () => {
@@ -22,7 +24,7 @@ export function Lisanslar() {
         className="border-0 bg-transparent p-0 text-[13px] text-link underline-offset-2 hover:underline"
         onClick={() => setAcik(true)}
       >
-        Lisanslar
+        {m.baglanti}
       </button>
       {acik && <LisansPenceresi onKapandi={kapandi} />}
     </>
@@ -30,6 +32,7 @@ export function Lisanslar() {
 }
 
 function LisansPenceresi({ onKapandi }: { onKapandi: () => void }) {
+  const m = useMetinler().lisanslar;
   const pencere = useRef<HTMLDialogElement>(null);
   const baslik = useId();
   const aciklama = useId();
@@ -45,18 +48,17 @@ function LisansPenceresi({ onKapandi }: { onKapandi: () => void }) {
       className="m-auto flex max-h-[85vh] w-[min(860px,calc(100vw-32px))] max-w-none flex-col rounded-[18px] border-0 bg-surface p-[clamp(16px,4vw,28px)] text-ink backdrop:bg-black/50"
     >
       <h2 id={baslik} className="m-0 text-xl font-semibold">
-        Üçüncü taraf lisansları
+        {m.baslik}
       </h2>
       <p id={aciklama} className="mt-2 mb-4 text-[15px] text-ink-2">
-        Equiset’in içinde yer alan üçüncü taraf yazılımların telif bildirimleri ve lisans metinleri. Lisans metinleri
-        özgün dilindedir.
+        {m.aciklama}
       </p>
       {/* Tek metin düğümü: içindeki adresler bağlantıya, etiketler öğeye dönüşmez. Pencere açılınca
           tarayıcı odağı buraya, ilk odaklanabilir öğeye verir; metin klavyeyle hemen kaydırılır. */}
       <pre
         data-testid="lisans-metni"
         role="region"
-        aria-label="Lisans metinleri"
+        aria-label={m.bolge}
         tabIndex={0}
         className="m-0 min-h-0 flex-1 overflow-auto rounded-[10px] bg-bg p-3 font-mono text-xs break-words whitespace-pre-wrap"
       >
@@ -68,7 +70,7 @@ function LisansPenceresi({ onKapandi }: { onKapandi: () => void }) {
           className="rounded-full bg-surface-2 px-[22px] py-[11px] font-medium text-ink"
           onClick={() => pencere.current?.close()}
         >
-          Kapat
+          {m.kapat}
         </button>
       </div>
     </dialog>

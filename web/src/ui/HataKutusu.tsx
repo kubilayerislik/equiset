@@ -1,3 +1,5 @@
+import { useMetinler } from '../metin/baglam';
+
 export type HataTuru = 'hata' | 'uyari' | 'bilgi';
 
 const RENKLER: Record<HataTuru, string> = {
@@ -23,6 +25,7 @@ export function HataKutusu({
   /** Ham teknik ayrıntı (ör. İngilizce serde iletisi); varsa katlı "Ayrıntı" bölümü. */
   teknik?: string | null;
 }) {
+  const m = useMetinler().hataKutusu;
   return (
     <div
       role={tur === 'hata' ? 'alert' : 'status'}
@@ -35,7 +38,7 @@ export function HataKutusu({
       </code>
       {teknik && (
         <details data-testid="hata-ayrinti" className="mt-2 text-xs">
-          <summary className="cursor-pointer">Ayrıntı</summary>
+          <summary className="cursor-pointer">{m.ayrinti}</summary>
           <p data-testid="hata-teknik" className="m-0 mt-1 select-text break-words">
             {teknik}
           </p>

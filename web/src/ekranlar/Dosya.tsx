@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { EkranOzellikleri } from '../App';
 import { hataGosterimi, hataNesnesi } from '../hatalar';
+import { useMetinler } from '../metin/baglam';
 import { devamNedeni, indirilmemisSonucVar, yeniDosyaSorusu } from '../model/durum';
 import { yeniTohum } from '../model/tohum';
 import type { Sablon } from '../tipler/cekirdek/Sablon';
@@ -24,11 +25,11 @@ const veriSayfalari = new WeakMap<ArrayBuffer, string[]>();
 /** En son başlatılan okumanın numarası; eski (iptal edilmiş ya da yerine yenisi seçilmiş) okumalar sonucunu atar. */
 let okumaNo = 0;
 
-const sayi = (n: number) => n.toLocaleString('tr-TR');
-
 const BAG = 'cursor-pointer border-0 bg-transparent p-0 text-link hover:underline';
 
 export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
+  const mt = useMetinler();
+  const m = mt.dosya;
   const durumRef = useRef(durum);
   durumRef.current = durum;
   const dosyaGirdisi = useRef<HTMLInputElement>(null);
@@ -283,7 +284,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
 
   const dosya = durum.dosya;
   const okunuyor = durum.okunuyor;
-  const neden = devamNedeni(durum, 1) ?? (yenidenBaslatiliyor ? 'Dosya okunuyor…' : null);
+  const neden = devamNedeni(durum, 1) ?? (yenidenBaslatiliyor ? m.okunuyor : null);
   const sablon = durum.sablon;
 
   let alan;
@@ -292,14 +293,14 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
       <div data-testid="okuma-karti" className="flex items-center gap-4 rounded-[18px] bg-surface px-[22px] py-5">
         <span
           role="progressbar"
-          aria-label="Dosya okunuyor"
+          aria-label={m.okunuyorEtiketi}
           className="inline-block size-7 shrink-0 animate-spin rounded-full border-[3px] border-line-strong border-t-accent"
         />
         <div className="min-w-0 flex-1">
           <div className="font-semibold break-words">{okunanAd ?? kaynak?.ad ?? dosya?.ad}</div>
           {/* Yalnız aşama metni duyurulur; her saniye değişen sayaç canlı bölgenin dışında. */}
           <div className="text-sm text-ink-2">
-            <span aria-live="polite">Dosya okunuyor…</span> <span className="tabular-nums">{gecen} sn</span>
+            <span aria-live="polite">{m.okunuyor}</span> <span className="tabular-nums">{mt.ortak.saniye(String(gecen))}</span>
           </div>
         </div>
         <button
@@ -307,7 +308,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
           onClick={iptalEt}
           className="rounded-full bg-surface-2 px-[18px] py-2 font-medium text-ink"
         >
-          İptal
+          {mt.ortak.iptal}
         </button>
       </div>
     );
@@ -325,23 +326,21 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
         <div className="min-w-0 flex-1 text-sm text-ink-2">
           <div className="text-base font-semibold break-words text-ink">{kaynak.ad}</div>
           {dosya && (
-            <div>
-              {sayi(dosya.sema.n_rows)} kişi · {sayi(dosya.sema.columns.length)} bilgi
-            </div>
+            <div>{m.ozet(dosya.sema.n_rows, dosya.sema.columns.length)}</div>
           )}
           <div>
-            Sayfa: {secim.sayfa}
+            {m.sayfa(secim.sayfa)}
             {kaynak.sayfalar.length > 1 && (
               <>
                 {' · '}
                 <button
                   ref={sayfaDugmesi}
                   type="button"
-                  aria-label="Sayfa değiştir"
+                  aria-label={m.sayfaDegistir}
                   className={BAG}
                   onClick={() => setSayfaAcik((a) => !a)}
                 >
-                  değiştir
+                  {m.degistir}
                 </button>
               </>
             )}
@@ -349,7 +348,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
           {sayfaAcik && kaynak.sayfalar.length > 1 && (
             <select
               data-testid="sayfa-secimi"
-              aria-label="Sayfa"
+              aria-label={m.sayfaSecimi}
               value={secim.sayfa}
               onChange={(e) => {
                 const sayfa = e.currentTarget.value;
@@ -366,16 +365,16 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
             </select>
           )}
           <div>
-            Başlık satırı: {secim.satir}
+            {m.baslikSatiri(secim.satir)}
             {' · '}
             <button
               ref={satirDugmesi}
               type="button"
-              aria-label="Başlık satırı değiştir"
+              aria-label={m.baslikSatiriDegistir}
               className={BAG}
               onClick={() => setSatirAcik((a) => !a)}
             >
-              değiştir
+              {m.degistir}
             </button>
           </div>
           {satirAcik && (
@@ -384,7 +383,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
               type="number"
               min={1}
               step={1}
-              aria-label="Başlık satırı"
+              aria-label={m.baslikSatiriGirdisi}
               defaultValue={secim.satir}
               autoFocus
               onKeyDown={satirTusu}
@@ -399,7 +398,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
           className={`${BAG} text-[15px]`}
           onClick={(e) => sonucuSilerek(() => dosyaGirdisi.current?.click(), e.currentTarget)}
         >
-          Başka dosya
+          {m.baskaDosya}
         </button>
       </div>
     );
@@ -423,8 +422,8 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
         <div aria-hidden="true" className="mb-2.5 text-[40px] leading-none">
           ⬆︎
         </div>
-        <b className="text-[19px] font-semibold">Dosyayı buraya bırakın</b>
-        <div className="mt-1.5 text-sm text-ink-2">ya da tıklayıp seçin</div>
+        <b className="text-[19px] font-semibold">{m.birak}</b>
+        <div className="mt-1.5 text-sm text-ink-2">{m.birakAlt}</div>
       </button>
     );
   }
@@ -437,9 +436,9 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
         </div>
       )}
       <h1 className="mb-2 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-bold tracking-[-0.02em]">
-        Katılımcı listenizi seçin
+        {m.baslik}
       </h1>
-      <p className="mb-7 text-[17px] text-ink-2">Excel dosyası (xlsx, xls, xlsb, ods).</p>
+      <p className="mb-7 text-[17px] text-ink-2">{m.altBaslik}</p>
       <input
         ref={dosyaGirdisi}
         data-testid="dosya-girdi"
@@ -450,7 +449,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
       />
       {alan}
       {bekleyen && <YeniDosyaOnayi className="mt-4" soru={yeniDosyaSorusu(durum)} onVazgec={onayVazgec} onGec={onayGec} />}
-      <p className="mt-2.5 text-sm text-ink-2">Dosya bilgisayarınızdan çıkmaz.</p>
+      <p className="mt-2.5 text-sm text-ink-2">{m.yerelKalir}</p>
       {hata && (
         <div data-testid="dosya-hatasi" className="mt-2.5">
           <HataKutusu tur="hata" {...hataGosterimi(hata)} />
@@ -468,7 +467,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
       <div className="mt-5 text-[15px]">
         {sablon ? (
           <p data-testid="sablon-durumu" className="m-0">
-            <span className="text-sm text-ink-2">✓ Önceki çalışmanın ayarları kullanılacak ({sablon.ad}).</span>{' '}
+            <span className="text-sm text-ink-2">{m.sablonKullanilacak(sablon.ad)}</span>{' '}
             <button
               type="button"
               className={BAG}
@@ -477,12 +476,12 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
                 gonder({ tur: 'sablonKaldir' });
               }}
             >
-              Vazgeç
+              {mt.ortak.vazgec}
             </button>
           </p>
         ) : (
           <button type="button" className={BAG} onClick={() => sablonGirdisi.current?.click()}>
-            Önceki bir çalışmanın ayarlarını kullan
+            {m.sablonKullan}
           </button>
         )}
         {sablonHatasi && (
@@ -491,7 +490,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
           </div>
         )}
       </div>
-      <AltCubuk devamMetni="Devam" devamNedeni={neden} onDevam={() => git(2)} />
+      <AltCubuk devamMetni={mt.ortak.devam} devamNedeni={neden} onDevam={() => git(2)} />
     </>
   );
 }

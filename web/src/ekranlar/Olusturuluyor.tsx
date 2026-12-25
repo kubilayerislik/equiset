@@ -3,6 +3,7 @@
 // ve İptal. Bitince Sonuç bu ekranın yerini alır; iptal ve hata Gruplar'a döner (App).
 import { useEffect, useState } from 'react';
 import type { EkranOzellikleri } from '../App';
+import { useMetinler } from '../metin/baglam';
 import { sayiBicim } from '../model/sonuc';
 
 const sayi = (n: number) => n.toLocaleString('tr-TR');
@@ -19,10 +20,11 @@ function useGecenSaniye(): number {
 }
 
 export function Olusturuluyor({ durum, atamaIptal }: EkranOzellikleri) {
+  const m = useMetinler();
   const saniye = useGecenSaniye();
   const c = durum.calisma;
   const cekimde = c.tur === 'cekim';
-  const asama = cekimde ? 'Dengeli gruplar oluşturuluyor…' : 'Dosya hazırlanıyor…';
+  const asama = cekimde ? m.olusturuluyor.olusturuluyor : m.olusturuluyor.hazirlaniyor;
   const cekim = cekimde ? c.cekim : 0;
   const enIyi = cekimde ? c.enIyiM : null;
 
@@ -41,14 +43,14 @@ export function Olusturuluyor({ durum, atamaIptal }: EkranOzellikleri) {
         {asama}
       </h1>
       <p data-testid="gecen-sure" className="m-0 mb-6 text-[17px] text-ink-2 tabular-nums">
-        {sayi(saniye)} sn
+        {m.ortak.saniye(sayi(saniye))}
       </p>
       <button
         type="button"
         onClick={atamaIptal}
         className="rounded-full bg-surface-2 px-[22px] py-[11px] font-medium text-ink"
       >
-        İptal
+        {m.ortak.iptal}
       </button>
       <details className="group mt-8 text-sm text-ink-2">
         <summary className="cursor-pointer list-none text-link [&::-webkit-details-marker]:hidden">
@@ -58,10 +60,10 @@ export function Olusturuluyor({ durum, atamaIptal }: EkranOzellikleri) {
           >
             ›
           </span>
-          Ayrıntılar
+          {m.olusturuluyor.ayrintilar}
         </summary>
         <p data-testid="ayrintilar" className="m-0 mt-2 tabular-nums">
-          {sayi(cekim)} deneme yapıldı · en iyi değer {sayiBicim(enIyi, 2)}
+          {m.olusturuluyor.denemeler(cekim, sayiBicim(enIyi, 2))}
         </p>
       </details>
     </div>

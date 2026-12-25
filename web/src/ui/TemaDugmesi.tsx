@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useMetinler } from '../metin/baglam';
 import { sistemKoyuMu, tarayiciDeposu, temaOku, temaUygula, temaYaz, type Tema } from '../tema';
 import { Bolumlu } from './Bolumlu';
 
@@ -28,6 +29,7 @@ function ilkTema(): Tema {
 
 /** Güneş/ay simgeli iki parçalı tema düğmesi ("Otomatik" yok). */
 export function TemaDugmesi() {
+  const m = useMetinler().kabuk;
   const [tema, setTema] = useState<Tema>(ilkTema);
   function sec(t: Tema) {
     temaUygula(t);
@@ -36,13 +38,13 @@ export function TemaDugmesi() {
   }
   return (
     <Bolumlu
-      etiket="Görünüm"
+      etiket={m.gorunum}
       kucuk
       deger={tema}
       onSec={sec}
       secenekler={[
-        { deger: 'acik', icerik: <GunesSimgesi />, ad: 'Açık tema' },
-        { deger: 'koyu', icerik: <AySimgesi />, ad: 'Koyu tema' },
+        { deger: 'acik', icerik: <GunesSimgesi />, ad: m.acikTema },
+        { deger: 'koyu', icerik: <AySimgesi />, ad: m.koyuTema },
       ]}
     />
   );

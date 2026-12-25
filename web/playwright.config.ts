@@ -13,6 +13,9 @@ export default defineConfig({
   use: {
     trace: 'retain-on-failure',
     acceptDownloads: true,
+    // Arayüz ilk açılışta tarayıcı dilini seçer (v0.4.0): Türkçe testler Türkçe tarayıcıda koşar.
+    // İngilizce ve öteki diller kendi testlerinde `test.use({ locale })` ile seçilir (dil.spec.ts).
+    locale: 'tr-TR',
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },

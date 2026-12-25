@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { EkranOzellikleri } from '../App';
 import { hataGosterimi, hataNesnesi } from '../hatalar';
 import { indir } from '../indir';
+import { useMetinler } from '../metin/baglam';
 import { calismaSuruyor, devamNedeni, grupHatalari, tekrarUyarisiMetni } from '../model/durum';
 import { sablonDosyaAdi } from '../model/dosya-adi';
 import { yeniTohum } from '../model/tohum';
@@ -19,29 +20,9 @@ import { ISTEMCI_HATA_KODLARI, type WasmIstemciHatasi } from '../wasm-client';
 /** Canlı sayım isteği, son değişiklikten bu kadar sonra gönderilir (ms). */
 const SAYIM_GECIKMESI_MS = 150;
 
-const HASSASIYETLER: { deger: AcceptanceProb; ad: string; aciklama: string }[] = [
-  // Proje sahibi, 14 Aralık 2026: seçenek adı yalnızca sayısal değer (ondalık virgüllü);
-  // açıklama seçilen değere göre.
-  { deger: '0.05', ad: '0,05', aciklama: "Rastgele atamaların en dengeli %5'i kadar dengeli bir atama aranır." },
-  { deger: '0.01', ad: '0,01', aciklama: "Rastgele atamaların en dengeli %1'i kadar dengeli bir atama aranır." },
-  { deger: '0.001', ad: '0,001', aciklama: "Rastgele atamaların en dengeli %0,1'i kadar dengeli bir atama aranır." },
-];
-
-const EKSIK_YONTEMLERI: { deger: MissingMethod; ad: string; aciklama: string }[] = [
-  {
-    deger: 'mean_indicator',
-    ad: 'Gruplara al',
-    aciklama: 'Eksik sayılar ortalamayla tamamlanır; eksik seçenekler “Eksik” olarak ayrı tutulur. Herkes gruplara alınabilir.',
-  },
-  {
-    deger: 'exclude_rows',
-    ad: 'Gruplara alma',
-    aciklama: 'Bilgisi eksik kişiler gruplara alınmaz; Excel\'de “Atanmadı” olarak işaretlenir.',
-  },
-];
-
-const TOHUM_ACIKLAMASI =
-  'Aynı dosya, aynı ayarlar ve aynı sayı her zaman aynı grupları verir. Bu sayı Excel dosyasına yazılır.';
+/** Seçeneklerin sırası (metinler `Metinler.gruplar`'da). */
+const HASSASIYETLER: AcceptanceProb[] = ['0.05', '0.01', '0.001'];
+const EKSIK_YONTEMLERI: MissingMethod[] = ['mean_indicator', 'exclude_rows'];
 
 const BAG = 'cursor-pointer border-0 bg-transparent p-0 text-link hover:underline';
 const IKINCIL_DUGME = 'rounded-full bg-surface-2 px-4 py-[7px] text-[15px] font-medium text-ink';
@@ -49,8 +30,6 @@ const GIRDI = 'rounded-lg border bg-surface px-2 py-1 text-ink';
 const HATA_METNI = 'm-0 mt-2 rounded-[10px] bg-danger-bg px-3 py-2 text-sm text-danger';
 const KART = 'rounded-[18px] bg-surface px-[22px] py-5';
 const ACIKLAMA = 'm-0 mt-1.5 text-sm text-ink-2';
-
-const sayi = (n: number) => n.toLocaleString('tr-TR');
 
 /** Sayı alanının metni → kişi sayısı; boş ya da sayı olmayan metin `NaN` (doğrulama yakalar). */
 function sayiOku(metin: string): number {
@@ -76,12 +55,12 @@ function GrupKarti({
   onAd: (ad: string) => void;
   onSayi: (n: number) => void;
 }) {
-  const ek = sira === 0 ? 'Birinci' : 'İkinci';
+  const m = useMetinler().gruplar;
   return (
     <div data-testid="grup-karti" className={`${KART} flex flex-col gap-2`}>
       <input
         type="text"
-        aria-label={`${ek} grubun adı`}
+        aria-label={m.grupAdiEtiketi(sira)}
         aria-invalid={hataliAd}
         aria-describedby={hataKimlikleri.ad}
         value={ad}
@@ -93,7 +72,7 @@ function GrupKarti({
         min={2}
         step={1}
         inputMode="numeric"
-        aria-label={`${ek} grubun kişi sayısı`}
+        aria-label={m.grupSayisiEtiketi(sira)}
         aria-invalid={hataliSayi}
         aria-describedby={hataKimlikleri.sayi}
         value={Number.isFinite(kisi) ? kisi : ''}
@@ -105,6 +84,7 @@ function GrupKarti({
 }
 
 export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzellikleri) {
+  const m = useMetinler().gruplar;
   const [kalanHatasi, setKalanHatasi] = useState<WasmIstemciHatasi | null>(null);
   const [yenidenBaslatiliyor, setYenidenBaslatiliyor] = useState(istemci.yenidenBaslatiliyor);
   const [yenidenIste, setYenidenIste] = useState(0);
@@ -164,30 +144,27 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
   const hatalar = grupHatalari(durum);
   const { adlar, n_t, n_c } = durum.gruplar;
   const kalan = durum.kalan;
-  const hassasiyet = HASSASIYETLER.find((h) => h.deger === durum.gelismis.p_a) ?? HASSASIYETLER[1];
-  const eksik = EKSIK_YONTEMLERI.find((y) => y.deger === durum.gelismis.eksik) ?? EKSIK_YONTEMLERI[0];
+  const hassasiyet = HASSASIYETLER.find((h) => h === durum.gelismis.p_a) ?? HASSASIYETLER[1];
+  const eksik = EKSIK_YONTEMLERI.find((y) => y === durum.gelismis.eksik) ?? EKSIK_YONTEMLERI[0];
   const tekrarUyarisi = tekrarUyarisiMetni(durum);
 
-  let kisiMetni = 'Kişi sayısı hesaplanıyor…';
-  if (kalanHatasi) kisiMetni = 'Kişi sayısı hesaplanamadı.';
-  else if (kalan) {
-    kisiMetni = `${sayi(kalan.kalan)} kişi gruplara ayrılabilir.`;
-    if (durum.gelismis.eksik === 'exclude_rows')
-      kisiMetni += ` (Bilgisi eksik ${sayi(kalan.eksik_nedeniyle)} kişi gruplara alınmayacak.)`;
-  }
+  let kisiMetni = m.kisiHesaplaniyor;
+  if (kalanHatasi) kisiMetni = m.kisiHesaplanamadi;
+  else if (kalan)
+    kisiMetni = m.kisiSayisi(kalan.kalan, durum.gelismis.eksik === 'exclude_rows' ? kalan.eksik_nedeniyle : null);
 
   let kalanCumlesi: string | null = null;
   if (kalan && Number.isFinite(n_t) && Number.isFinite(n_c)) {
     const bos = kalan.kalan - n_t - n_c;
-    if (bos > 0) kalanCumlesi = `${sayi(bos)} kişi hiçbir gruba alınmayacak (kim olacağı rastgele belirlenir).`;
-    else if (bos === 0) kalanCumlesi = 'Herkes bir gruba alınacak.';
+    if (bos > 0) kalanCumlesi = m.kalanKisi(bos);
+    else if (bos === 0) kalanCumlesi = m.herkesAlinacak;
   }
 
   // İptal edilen iş Worker'da durana kadar (çekimde bir dilim sınırı) yeni atama başlatılmaz.
   const durduruluyor = calismaSuruyor(durum);
   const neden = kalanHatasi
-    ? 'Kişi sayısı hesaplanamadı.'
-    : (devamNedeni(durum, 3) ?? (yenidenBaslatiliyor || durduruluyor ? 'Hazırlanıyor…' : null));
+    ? m.kisiHesaplanamadi
+    : (devamNedeni(durum, 3) ?? (yenidenBaslatiliyor || durduruluyor ? m.hazirlaniyor : null));
 
   async function kopyala() {
     const metin = durum.gelismis.tohum;
@@ -236,7 +213,7 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
           {kalanHatasi && <HataKutusu tur="hata" {...hataGosterimi(kalanHatasi)} />}
         </div>
       )}
-      <h1 className="mb-2 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-bold tracking-[-0.02em]">Gruplar</h1>
+      <h1 className="mb-2 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-bold tracking-[-0.02em]">{m.baslik}</h1>
       <p data-testid="kisi-sayisi" className="mb-7 text-[17px] text-ink-2" aria-live="polite">
         {kisiMetni}
       </p>
@@ -271,7 +248,7 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
       )}
       <div className="mt-3.5 flex flex-wrap items-center gap-3">
         <button type="button" className={IKINCIL_DUGME} onClick={() => gonder({ tur: 'esitBol' })}>
-          Eşit böl
+          {m.esitBol}
         </button>
         {kalanCumlesi && (
           <span data-testid="kalan-cumlesi" className="text-sm text-ink-2">
@@ -292,40 +269,40 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
           >
             ›
           </span>
-          Gelişmiş
+          {m.gelismis}
         </summary>
 
         <div className="mt-3 flex flex-col gap-5">
           <div>
             <div data-testid="hassasiyet-basligi" className="mb-2 font-medium">
-              Denge hassasiyeti (p{'ₐ'})
+              {m.hassasiyetBasligi}
             </div>
             <Bolumlu
-              etiket="Denge hassasiyeti"
-              secenekler={HASSASIYETLER.map((h) => ({ deger: h.deger, icerik: h.ad }))}
-              deger={hassasiyet.deger}
+              etiket={m.hassasiyetEtiketi}
+              secenekler={HASSASIYETLER.map((h) => ({ deger: h, icerik: m.hassasiyetler[h].ad }))}
+              deger={hassasiyet}
               onSec={(p_a) => gonder({ tur: 'hassasiyet', p_a })}
             />
             <p data-testid="hassasiyet-aciklamasi" className={ACIKLAMA}>
-              {hassasiyet.aciklama}
+              {m.hassasiyetler[hassasiyet].aciklama}
             </p>
           </div>
 
           <div>
-            <div className="mb-2 font-medium">Bilgisi eksik kişiler</div>
+            <div className="mb-2 font-medium">{m.eksikBasligi}</div>
             <Bolumlu
-              etiket="Bilgisi eksik kişiler"
-              secenekler={EKSIK_YONTEMLERI.map((y) => ({ deger: y.deger, icerik: y.ad }))}
-              deger={eksik.deger}
+              etiket={m.eksikBasligi}
+              secenekler={EKSIK_YONTEMLERI.map((y) => ({ deger: y, icerik: m.eksikYontemleri[y].ad }))}
+              deger={eksik}
               onSec={(e) => gonder({ tur: 'eksikYontemi', eksik: e })}
             />
             <p data-testid="eksik-aciklamasi" className={ACIKLAMA}>
-              {eksik.aciklama}
+              {m.eksikYontemleri[eksik].aciklama}
             </p>
           </div>
 
           <div>
-            <div className="mb-2 font-medium">Başlangıç sayısı</div>
+            <div className="mb-2 font-medium">{m.tohumBasligi}</div>
             <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
               <input
                 ref={tohumRef}
@@ -333,7 +310,7 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
                 inputMode="numeric"
                 spellCheck={false}
                 autoComplete="off"
-                aria-label="Başlangıç sayısı"
+                aria-label={m.tohumBasligi}
                 aria-invalid={hatalar.tohum !== null}
                 aria-describedby={tohumHataKimligi}
                 value={durum.gelismis.tohum}
@@ -341,17 +318,17 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
                 className={`${GIRDI} w-[min(100%,250px)] font-mono text-[15px] ${hatalar.tohum ? 'border-danger' : 'border-line-strong'}`}
               />
               <button type="button" className={`${BAG} text-[15px]`} onClick={() => void kopyala()}>
-                Kopyala
+                {m.kopyala}
               </button>
               <button
                 type="button"
                 className={`${BAG} text-[15px]`}
                 onClick={() => gonder({ tur: 'yeniTohum', tohum: yeniTohum() })}
               >
-                Yeni sayı
+                {m.yeniSayi}
               </button>
               <span className="text-sm text-ink-2" aria-live="polite">
-                {kopyalanan !== null && kopyalanan === durum.gelismis.tohum ? 'Kopyalandı.' : ''}
+                {kopyalanan !== null && kopyalanan === durum.gelismis.tohum ? m.kopyalandi : ''}
               </span>
             </div>
             {hatalar.tohum && (
@@ -368,12 +345,12 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
                 {tekrarUyarisi}
               </p>
             )}
-            <p className={ACIKLAMA}>{TOHUM_ACIKLAMASI}</p>
+            <p className={ACIKLAMA}>{m.tohumAciklamasi}</p>
           </div>
 
           <div>
             <button type="button" className={`${BAG} text-[15px]`} onClick={() => void sablonKaydet()}>
-              Ayarları şablon olarak kaydet
+              {m.sablonKaydet}
             </button>
             {sablonHatasi && (
               <div data-testid="sablon-hatasi" className="mt-2.5">
@@ -384,7 +361,7 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
         </div>
       </details>
 
-      <AltCubuk geri={geri} devamMetni="Grupları oluştur" devamNedeni={neden} onDevam={atamaBaslat} />
+      <AltCubuk geri={geri} devamMetni={m.olustur} devamNedeni={neden} onDevam={atamaBaslat} />
     </>
   );
 }

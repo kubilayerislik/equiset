@@ -6,6 +6,8 @@ export type BolumluSecenek<T extends string> = {
   icerik: ReactNode;
   /** İçerik yalnız simgeyse erişilebilir ad. */
   ad?: string;
+  /** İçerik sayfanın dilinden başka bir dildeyse (ör. dil düğmesindeki "English") `lang`. */
+  dil?: string;
 };
 
 type Ozellikler<T extends string> = {
@@ -31,6 +33,7 @@ export function Bolumlu<T extends string>({ etiket, secenekler, deger, onSec, ku
             aria-pressed={secili}
             aria-label={s.ad}
             title={s.ad}
+            lang={s.dil}
             disabled={disabled}
             onClick={() => onSec(s.deger)}
             className={[

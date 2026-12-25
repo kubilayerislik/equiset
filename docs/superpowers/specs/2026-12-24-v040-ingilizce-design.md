@@ -141,9 +141,11 @@ madde 2). Türkçe kullanıcı için hiçbir şey değişmez; yalnızca dil seç
   Önce "Parametreler", sonra "Parameters" adlı sayfa denenir; bu ölçütü sağlamazlarsa bütün sayfalar kitaptaki
   sırayla taranır ve ölçütü sağlayan ilk sayfa alınır. (Görev 3'ün güvenlik sertleştirmesi, `897fe8a`: yalnızca
   `bicim_surumu`'na bakmak, bu değeri taşıyan bir veri sayfasının Parametreler sanılmasına yol açıyordu.)
-- Bilinen sınır: Parametreler'in adı değiştirilmişse ve ondan önceki bir veri sayfasının A sütununda bu iki
-  değer de geçiyorsa, tarama veri sayfasını seçebilir. Birden çok sayfa ölçütü sağlarsa hata verilip
-  verilmeyeceği proje sahibinin kararını bekliyor; o zamana kadar ilk uyan sayfa alınır.
+- **Birden çok uyan sayfa (proje sahibi, 25 Aralık 2026):** Tarama ölçütü sağlayan birden çok sayfa bulursa
+  dosya reddedilir; ilk uyan sayfa seçilmez. İleti yönlendirme sınıfındadır (§7), iki sayfanın adını söyler ve
+  birini silmeyi önerir. Metni proje sahibi Görev 12'de verir. Böylece adı değiştirilmiş Parametreler'in önünde bu
+  iki değeri taşıyan bir veri sayfası olduğunda da yanlış sayfa okunmaz. (Varsayılan adlı bir sayfa ölçütü
+  sağlıyorsa tarama yapılmaz.)
 - Sürüm 3 dosyalarda Parametreler'e `sayfalar` satırı ve JSON'a `sayfalar` alanı girer: görev → ad
   (`atama`, `denge`, `parametreler`, `apa_tr`, `apa_en`; v0.5.0 analiz dosyasının görevleri v050 taşınırken
   eklenir).
@@ -176,8 +178,22 @@ Okuyucu her değerin iki dildeki biçimini de tanır; yazarken dosyanın dili ku
 **Önerilen düzen (uygulayıcının kararı, proje sahibinin görmesi için):** Metin karşılaştırması kalkar. Çekirdek,
 eşanlamlı metin yerine yapı taşır:
 - `Diğer` ve `Eksik` düzeyleri JSON'da işaretli düzey olarak yazılır (`{"ozel": "diger"}` / `{"ozel": "eksik"}`);
-  görünen ad dosyanın dilinden gelir. Böylece verideki gerçek bir "Eksik" değeri artık eksik düzeyiyle çakışmaz
-  (bugün çakışıyor). Eski dosyalarda (sürüm 1–2) metin olarak `Diğer`/`Eksik` görülürse işaretli düzeye çevrilir.
+  görünen ad dosyanın dilinden gelir. Eski dosyalarda (sürüm 1–2) metin olarak `Diğer`/`Eksik` görülürse işaretli
+  düzeye çevrilir.
+- **Verideki işaretli düzey adları (proje sahibi, 25 Aralık 2026; Görev 5b).** Veride işaretli bir düzeyin adıyla
+  birebir aynı yazılmış metin o düzeye katılır; bu v0.3.1'in davranışıdır. "Eksik" eksik düzeyine, "Diğer"
+  Diğer'e, metin olarak yazılmış "DOĞRU"/"YANLIŞ" mantıksal değerlere katılır. Kural arayüzün diline bağlı
+  değildir:
+  - `bicim_surumu` 1–2 dosyalarında yalnızca Türkçe adlar katılır; yeniden üretim v0.3.1 ile bit düzeyinde aynı
+    kalır;
+  - sürüm 3 dosyalarında Türkçe ve İngilizce adlar ("Missing", "Other", "TRUE", "FALSE") birlikte katılır.
+
+  Büyük/küçük harf ve boşluk eşleşmesi v0.3.1'deki gibidir. Gerekçe: v0.5.0'ın analizi atamayı bugünkü çekirdekle
+  yeniden üretir ve v0.2.0'dan beri bütün sonuç dosyalarını destekler; ayrı düzey sayılsaydı böyle verisi olan bir
+  v0.3.1 dosyası analizde reddedilir, Türkçe ekranda da aynı adlı iki satır çıkardı. (Görev 5'in ilk uygulaması
+  bunları ayrı düzey sayıyordu; bu karar onun yerini alır.)
+- **Genel ilke (proje sahibi, 25 Aralık 2026):** Atamayı etkileyen hiçbir değişiklik eski sürüm dosyalarının
+  yeniden üretimini değiştiremez; gerekiyorsa davranış `bicim_surumu`'na bağlanır.
 - Tabaka etiketleri ve gösterge satırları için uyarı ve sonuç yapıları alan taşır (tabaka türü, sütun indeksi);
   arayüz metni kendi dilinde kurar, çekirdeğin metnini ayrıştırmaz.
 - `Atanmadı` her iki dilde de grup adı olarak yasaktır (Türkçe arayüzde "Not assigned" de reddedilir).

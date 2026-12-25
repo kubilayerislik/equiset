@@ -35,7 +35,21 @@ export type ElleKayit = {
   kaynak: { paket: string; surum: string; dosya: string; bas?: string; son?: string };
 };
 
-type GrupBileseni = { ad: string; etiket: string; telif: string[]; ekler: Dosya[] };
+/** `etiket` metne yazılır (çerçevenin dilinde); `sira` sıralama anahtarıdır (Türkçe etiket; dilden bağımsız sıra). */
+type GrupBileseni = { ad: string; etiket: string; sira: string; telif: string[]; ekler: Dosya[] };
+
+/**
+ * Bileşen adının çerçevenin dilindeki biçimi: Equiset'in kendi verdiği Türkçe kimlik adları
+ * (Rust standart kitaplığı ve bölümleri) çevrilir; paket adları olduğu gibi kalır.
+ */
+function gorunenAd(ad: string, cerceve: LisansCercevesi): string {
+  const k = tr.lisansCercevesi;
+  if (ad === k.rustStd) return cerceve.rustStd;
+  const onek = k.rustStdBolum('');
+  if (!ad.startsWith(onek)) return ad;
+  const yol = ad.slice(onek.length);
+  return cerceve.rustStdBolum(yol === k.yolsuzBolum ? cerceve.yolsuzBolum : yol);
+}
 export type Grup = { lisans: string; govde: string; bilesenler: GrupBileseni[] };
 
 /** Metin, boşlukları teke indirilince parçaların hepsini (`yok` dışında) taşıyorsa o lisanstır. */
@@ -237,7 +251,8 @@ export function bildirimUret(
     metinler.forEach(({ lisans, ham }, i) =>
       ekle(lisans, ham, {
         ad: b.ad,
-        etiket: `${kimlik(b)} [${b.kaynak}; ${b.beyan}]`,
+        etiket: `${kimlik({ ad: gorunenAd(b.ad, cerceve), surum: b.surum })} [${b.kaynak}; ${b.beyan}]`,
+        sira: `${kimlik(b)} [${b.kaynak}; ${b.beyan}]`,
         telif: b.telif ?? [],
         ekler: i === 0 ? ekler : [],
       }),
@@ -253,7 +268,13 @@ export function bildirimUret(
     dene(kimlik(k), () =>
       ekle(k.lisans, elleMetin(k, sirali), {
         ad: k.ad,
-        etiket: cerceve.gomuluEtiket(kimlik(k), k.kaynak.paket, k.kaynak.surum, k.lisans),
+        etiket: cerceve.gomuluEtiket(
+          kimlik({ ad: gorunenAd(k.ad, cerceve), surum: k.surum }),
+          gorunenAd(k.kaynak.paket, cerceve),
+          k.kaynak.surum,
+          k.lisans,
+        ),
+        sira: tr.lisansCercevesi.gomuluEtiket(kimlik(k), k.kaynak.paket, k.kaynak.surum, k.lisans),
         telif: [],
         ekler: [],
       }),
@@ -265,8 +286,8 @@ export function bildirimUret(
   }
 
   const liste = [...gruplar.values()];
-  for (const g of liste) g.bilesenler.sort((a, b) => karsilastir(a.etiket, b.etiket));
-  liste.sort((a, b) => karsilastir(a.lisans, b.lisans) || karsilastir(a.bilesenler[0].etiket, b.bilesenler[0].etiket));
+  for (const g of liste) g.bilesenler.sort((a, b) => karsilastir(a.sira, b.sira));
+  liste.sort((a, b) => karsilastir(a.lisans, b.lisans) || karsilastir(a.bilesenler[0].sira, b.bilesenler[0].sira));
   const bilesenSayisi = sirali.length + gomulu.length;
   return { metin: yaz(liste, bilesenSayisi, surum, cerceve), gruplar: liste, bilesenSayisi };
 }

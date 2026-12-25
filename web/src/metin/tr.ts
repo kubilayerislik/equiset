@@ -8,6 +8,7 @@ const tirnak = (s: string) => `“${s}”`;
 /** α'nın ekrandaki yazımı: "0,01" (sayı biçimi Görev 8'de dile bağlanır). */
 const alfaMetni = (alfa: Alfa) => `${alfa}`.replace('.', ',');
 const AZ_KISILI = 'Az kişili seçenekler';
+const RUST_STD = 'Rust standart kitaplığı';
 const HUCRE_SINIRI = "Excel'in hücre sınırını (32.767 karakter) aşıyor. Hücreyi kısaltıp dosyayı yeniden seçin.";
 const DENGE_BULUNAMADI = 'Yeterince dengeli gruplar bulunamadı.';
 
@@ -479,6 +480,9 @@ kullanan bileşenler, her birinin kendi telif satırlarıyla listelenir. Köşel
 ayraçta bileşenin kaynağı ve beyan ettiği lisans vardır; seçenekli lisanslarda
 bölüm başlığındaki seçilmiştir. wasm-bindgen'in ürettiği JavaScript,
 wasm-bindgen'in bildirimi kapsamındadır.`,
+    rustStd: RUST_STD,
+    rustStdBolum: (yol) => `${RUST_STD}, ${yol}`,
+    yolsuzBolum: 'belgede yolu yazılmamış bölüm',
   },
 };
 

@@ -28,6 +28,14 @@ export type LisansCercevesi = {
   lisansMetni: string;
   /** Baştaki paragraf: sürüm ve bileşen sayısı. */
   giris: (surum: string, bilesen: number) => string;
+  /**
+   * Equiset'in kendi verdiği bileşen adları: Rust standart kitaplığı ve onun bir bölümü (yolu
+   * belgede yazılmamışsa `yolsuzBolum`). Türkçe adlar bileşenin kimliğidir (elle kayıtlar ve
+   * sıralama onlarla eşleşir); metne pencerenin dilindeki ad yazılır.
+   */
+  rustStd: string;
+  rustStdBolum: (yol: string) => string;
+  yolsuzBolum: string;
 };
 
 /** Arayüzün dili; çekirdeğin `Dil` tipiyle aynı değerler (`tipler/cekirdek/Dil.ts`). */

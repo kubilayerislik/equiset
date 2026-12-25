@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { betikDizesi, bildirimUret, lisansSec, type Bilesen, type ElleKayit } from './bildirim.ts';
+import { en } from '../src/metin/en.ts';
+import { tr } from '../src/metin/tr.ts';
 
 const MIT_GOVDE = `Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software, to deal in the Software without restriction.
@@ -227,6 +229,39 @@ test('üretim belirlenimcidir: girdi sırası metni değiştirmez', () => {
   assert.equal(uret(p).metin, bir);
   assert.equal(uret([...p].reverse()).metin, bir);
   assert.ok(bir.includes('9.9.9') && bir.endsWith('\n'));
+});
+
+test("İngilizce çerçeve: Equiset'in verdiği adlar çevrilir, sıra ve lisans metinleri aynı kalır (Görev 7b)", () => {
+  const std = tr.lisansCercevesi;
+  const kitaplik = paket(std.rustStd, {
+    kaynak: 'Rust',
+    dosyalar: [
+      { ad: 'LICENSE', metin: mit('Copyright (c) 2020 Rust') },
+      { ad: 'EK.txt', metin: mit('Copyright (c) 2001 Ek') },
+    ],
+  });
+  const bolumsuz = paket(std.rustStdBolum(std.yolsuzBolum), { kaynak: 'Rust', dosyalar: [{ ad: 'LICENSE', metin: mit('Copyright (c) 2021 R') }] });
+  const gomulu = kayit({
+    tur: 'gomulu',
+    ad: std.rustStdBolum('library/x'),
+    surum: '1.0.0',
+    kaynak: { paket: std.rustStd, surum: '1.0.0', dosya: 'EK.txt', bas: 'MIT License' },
+  });
+  const girdi = [kitaplik, bolumsuz, paket('Çakıl'), paket('zeta')];
+  const t = bildirimUret(girdi, [gomulu], '9.9.9');
+  const e = bildirimUret(girdi, [gomulu], '9.9.9', en.lisansCercevesi);
+  assert.equal(t.metin, bildirimUret(girdi, [gomulu], '9.9.9', tr.lisansCercevesi).metin);
+  assert.ok(t.metin.includes(`- ${std.rustStd} 1.0.0 [Rust; MIT]`));
+  assert.ok(e.metin.includes('- Rust standard library 1.0.0 [Rust; MIT]'));
+  assert.ok(e.metin.includes('- Rust standard library, section without a path in the document 1.0.0 [Rust; MIT]'));
+  assert.ok(e.metin.includes('- Rust standard library, library/x 1.0.0 [in Rust standard library 1.0.0; MIT]'));
+  // Equiset'in yazdığı hiçbir şeyde Türkçe harf yok; paket adları ve lisans metinleri olduğu gibi.
+  const kendi = e.metin.split('\n').filter((s) => s.startsWith('- ') && !s.includes('Çakıl'));
+  for (const s of kendi) assert.doesNotMatch(s, /[çğıöşüÇĞİÖŞÜ]/u, s);
+  assert.ok(e.metin.includes('- Çakıl 1.0.0 [npm; MIT]'));
+  // Sıra dilden bağımsız.
+  const sira = (g: typeof t.gruplar) => g.map((x) => x.bilesenler.map((b) => b.ad));
+  assert.deepEqual(sira(e.gruplar), sira(t.gruplar));
 });
 
 test('betik dizesi HTML etiketi içermez ve metni aynen geri verir', () => {

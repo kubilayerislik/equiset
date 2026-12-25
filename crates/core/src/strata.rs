@@ -4,13 +4,76 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::encode::EncodedMatrix;
+use crate::encode::{Duzey, EncodedMatrix};
 use crate::error::CoreError;
+use crate::metin::{Dil, Metinler};
 use crate::rng::{Akis, aralikli, uretec};
 use crate::uyari::Uyari;
 
-const ETIKET_KUCUK: &str = "Az kişili seçenekler";
-const ETIKET_TUMU: &str = "Tüm katılımcılar";
+/// Çok sütunlu tabaka etiketinde düzeylerin ayırıcısı (iki dilde aynı).
+pub const ETIKET_AYIRICI: &str = " × ";
+
+/// Bir tabakanın etiketi (spec §4.3): yapı taşır, metni yazan ya da gösteren dil kurar.
+///
+/// JSON: `"tum"`, `"kucuk"`, `{"kucuk_arti": [düzeyler]}`, `{"degerler": [düzeyler]}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum TabakaEtiketi {
+    /// Tek tabaka: bütün katılımcılar.
+    Tum,
+    /// Az kişili seçeneklerin kendi aralarında birleştiği tabaka.
+    Kucuk,
+    /// Az kişili seçeneklerin katıldığı tabaka; katılınan tabakanın düzeyleri (tabaka
+    /// sütunlarının sırasıyla).
+    KucukArti(Vec<Duzey>),
+    /// Özgün tabaka: tabaka sütunlarının sırasıyla düzeyleri.
+    Degerler(Vec<Duzey>),
+}
+
+impl TabakaEtiketi {
+    /// Etiketin verilen dildeki metni.
+    pub fn goster(&self, dil: Dil) -> String {
+        self.metinle(dil.metinler())
+    }
+
+    /// Etiketin verilen metin kümesindeki metni.
+    pub fn metinle(&self, m: &Metinler) -> String {
+        let birlestir = |v: &[Duzey]| {
+            v.iter()
+                .map(|d| d.metinle(m))
+                .collect::<Vec<_>>()
+                .join(ETIKET_AYIRICI)
+        };
+        match self {
+            TabakaEtiketi::Tum => m.deger.tum_katilimcilar.to_string(),
+            TabakaEtiketi::Kucuk => m.deger.az_kisili.to_string(),
+            TabakaEtiketi::KucukArti(v) => (m.deger.az_kisili_arti)(&birlestir(v)),
+            TabakaEtiketi::Degerler(v) => birlestir(v),
+        }
+    }
+
+    /// Sürüm 1–2 dosyalarındaki etiket metni (Türkçe). Bölme `ETIKET_AYIRICI` ile yapılır;
+    /// düzeyin kendisinde ayırıcı geçiyorsa parçalara ayrılır (görünen metin aynı kalır).
+    pub(crate) fn eski_metinden(s: &str) -> TabakaEtiketi {
+        let tr = &crate::metin::TR.deger;
+        let duzeyler = |s: &str| {
+            s.split(ETIKET_AYIRICI)
+                .map(Duzey::eski_metinden)
+                .collect::<Vec<_>>()
+        };
+        let arti = (tr.az_kisili_arti)("");
+        if s == tr.tum_katilimcilar {
+            TabakaEtiketi::Tum
+        } else if s == tr.az_kisili {
+            TabakaEtiketi::Kucuk
+        } else if let Some(kalan) = s.strip_prefix(arti.as_str()) {
+            TabakaEtiketi::KucukArti(duzeyler(kalan))
+        } else {
+            TabakaEtiketi::Degerler(duzeyler(s))
+        }
+    }
+}
 
 /// Tabaka kontenjan planı.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -27,7 +90,7 @@ pub struct StrataPlan {
 /// Bir tabaka ve kontenjanları.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Tabaka {
-    pub etiket: String,
+    pub etiket: TabakaEtiketi,
     /// İçerdiği özgün düzey bileşimleri (`strata_keys` biçiminde), özgün sırayla.
     pub ozgun: Vec<Vec<u32>>,
     /// `EncodedMatrix::persons` içindeki konumlar, dosya sırasıyla.
@@ -46,15 +109,15 @@ pub struct Birlesme {
     /// Hedef tabakanın `StrataPlan::tabakalar` içindeki sıra numarası (son plan).
     pub hedef: u32,
     /// Yalnızca görüntü için.
-    pub kaynak_etiketler: Vec<String>,
+    pub kaynak_etiketler: Vec<TabakaEtiketi>,
     /// Yalnızca görüntü için (son plandaki etiket).
-    pub hedef_etiket: String,
+    pub hedef_etiket: TabakaEtiketi,
 }
 
 /// Çalışma sırasında bir (özgün ya da birleşik) tabaka.
 struct Grup {
     ozgun: Vec<usize>,
-    etiket: String,
+    etiket: TabakaEtiketi,
     n_s: u64,
     oncelik: usize,
 }
@@ -110,7 +173,7 @@ pub fn tabakalari_kur(
     if m.strata_columns.is_empty() {
         let plan = StrataPlan {
             tabakalar: vec![Tabaka {
-                etiket: ETIKET_TUMU.into(),
+                etiket: TabakaEtiketi::Tum,
                 ozgun: vec![vec![]],
                 uyeler: (0..n32).collect(),
                 n_s: n32,
@@ -138,9 +201,9 @@ pub fn tabakalari_kur(
     let l = anahtarlar.len();
 
     // Etiketler.
-    let mut etiketler: Vec<String> = Vec::with_capacity(l);
+    let mut etiketler: Vec<TabakaEtiketi> = Vec::with_capacity(l);
     for a in &anahtarlar {
-        let mut parcalar: Vec<&str> = Vec::with_capacity(a.len());
+        let mut parcalar: Vec<Duzey> = Vec::with_capacity(a.len());
         for (j, &d) in a.iter().enumerate() {
             let kaynak = *m
                 .strata_columns
@@ -155,9 +218,9 @@ pub fn tabakalari_kur(
                 .levels
                 .get(d as usize)
                 .ok_or_else(|| CoreError::IcHata("tabakalama: düzey dizini aralık dışı".into()))?;
-            parcalar.push(metin.as_str());
+            parcalar.push(metin.clone());
         }
-        etiketler.push(parcalar.join(" × "));
+        etiketler.push(TabakaEtiketi::Degerler(parcalar));
     }
 
     // Eşitlik önceliği: akış 1, bir kez Fisher–Yates.
@@ -199,7 +262,8 @@ pub fn tabakalari_kur(
         if !havuz.is_empty() {
             let h_n: u64 = havuz.iter().map(|&o| n_o[o]).sum();
             let h_oncelik = havuz.iter().map(|&o| oncelik_o[o]).min().unwrap_or(0);
-            let mut h_kaynak: Vec<String> = havuz.iter().map(|&o| etiketler[o].clone()).collect();
+            let mut h_kaynak: Vec<TabakaEtiketi> =
+                havuz.iter().map(|&o| etiketler[o].clone()).collect();
             let mut h_demet: Vec<Vec<u32>> = havuz.iter().map(|&o| anahtarlar[o].clone()).collect();
             let havuz_kucuk = zorla || u128::from(h_n) * en_az < n_toplam;
             if havuz_kucuk && !gruplar.is_empty() {
@@ -211,7 +275,13 @@ pub fn tabakalari_kur(
                     }
                 }
                 let g = &mut gruplar[en_kucuk];
-                let hedef = format!("{ETIKET_KUCUK} + {}", g.etiket);
+                // Havuz dışındaki gruplar bu turda özgün tabakalardır (etiketleri düzeylerdir).
+                let TabakaEtiketi::Degerler(katilinan) = &g.etiket else {
+                    return Err(CoreError::IcHata(
+                        "tabakalama: katılınan tabaka özgün değil".into(),
+                    ));
+                };
+                let hedef = TabakaEtiketi::KucukArti(katilinan.clone());
                 h_kaynak.push(g.etiket.clone());
                 for &o in &g.ozgun {
                     h_demet.push(anahtarlar[o].clone());
@@ -234,11 +304,11 @@ pub fn tabakalari_kur(
                     hedef: u32::try_from(gruplar.len())
                         .map_err(|_| CoreError::IcHata("tabakalama: tabaka sayısı taştı".into()))?,
                     kaynak_etiketler: h_kaynak,
-                    hedef_etiket: ETIKET_KUCUK.into(),
+                    hedef_etiket: TabakaEtiketi::Kucuk,
                 });
                 gruplar.push(Grup {
                     ozgun: havuz.clone(),
-                    etiket: ETIKET_KUCUK.into(),
+                    etiket: TabakaEtiketi::Kucuk,
                     n_s: h_n,
                     oncelik: h_oncelik,
                 });
@@ -276,10 +346,10 @@ pub fn tabakalari_kur(
             // Çökme: tek tabaka her durumda "Tüm katılımcılar"; birleştirme kayıtları son plana göre.
             for b in &mut birlesmeler {
                 b.hedef = 0;
-                b.hedef_etiket = ETIKET_TUMU.into();
+                b.hedef_etiket = TabakaEtiketi::Tum;
             }
             for g in &mut gruplar {
-                g.etiket = ETIKET_TUMU.into();
+                g.etiket = TabakaEtiketi::Tum;
             }
             let mut u = uyarilar(&birlesmeler);
             u.push(Uyari::TabakalamaKapali);

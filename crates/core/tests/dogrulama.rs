@@ -126,7 +126,9 @@ fn senaryo_oku(ad: &str) -> Senaryo {
     let tabaka_say = tab.iter().max().unwrap() + 1;
     let mut tabakalar: Vec<Tabaka> = (0..tabaka_say)
         .map(|s| Tabaka {
-            etiket: format!("t{s}"),
+            etiket: equiset_core::TabakaEtiketi::Degerler(vec![equiset_core::Duzey::Deger(
+                format!("t{s}"),
+            )]),
             ozgun: vec![],
             uyeler: vec![],
             n_s: 0,

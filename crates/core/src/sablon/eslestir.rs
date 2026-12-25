@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Sablon, SablonSutunu};
 use crate::schema::{ColumnSchema, OndalikCikarim, SheetSchema};
-use crate::{AcceptanceProb, Alfa, LevelMerge, MissingMethod, OndalikAyirici, Tur};
+use crate::{AcceptanceProb, Alfa, Duzey, LevelMerge, MissingMethod, OndalikAyirici, Tur};
 
 /// Bir dosya sütununun şablonla eşleşme durumu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,7 +43,7 @@ pub struct EslesenSutun {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BulunamayanDuzey {
     pub sutun: String,
-    pub duzeyler: Vec<String>,
+    pub duzeyler: Vec<Duzey>,
 }
 
 /// Şablondaki kimlik sütunu ile dosyada yeni önerilen kimlik sütunu arasındaki çakışma.
@@ -194,7 +194,7 @@ fn eslesen(
     baslik: &str,
     sc: &SablonSutunu,
     kimlik: bool,
-) -> (EslesenSutun, Vec<String>) {
+) -> (EslesenSutun, Vec<Duzey>) {
     let (tur, dengelensin, esit_dagit, durum) = tur_coz(cs, sc, kimlik);
 
     let mut eksik = Vec::new();

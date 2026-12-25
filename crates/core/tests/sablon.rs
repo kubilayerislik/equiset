@@ -189,7 +189,7 @@ fn v2_dogrulama_kurallari() {
 fn v2_json_alanlari() {
     let t = sablon_yaz(&ornek()).unwrap();
     let v: serde_json::Value = serde_json::from_str(&t).unwrap();
-    assert_eq!(v["sablon_surumu"], 2);
+    assert_eq!(v["sablon_surumu"], 3);
     assert_eq!(v["kimlik_sutunu"], "No");
     assert_eq!(v["alfa"], "0.01");
     assert_eq!(v["sutunlar"][0]["tur"], "kullanilamaz");
@@ -220,11 +220,11 @@ fn gecersiz_birlestirme_reddedilir() {
 }
 
 #[test]
-fn sablon_surumu_3_reddedilir() {
-    let b = json_degistir(|v| v["sablon_surumu"] = 3.into());
+fn sablon_surumu_4_reddedilir() {
+    let b = json_degistir(|v| v["sablon_surumu"] = 4.into());
     match sablon_oku(&b).unwrap_err() {
         CoreError::SablonSurumuYeni { surum, desteklenen } => {
-            assert_eq!((surum, desteklenen), (3, 2))
+            assert_eq!((surum, desteklenen), (4, 3))
         }
         e => panic!("beklenmeyen hata: {e:?}"),
     }
@@ -299,7 +299,7 @@ fn yapilandirmadan_alanlar() {
     let mut c = kucuk_config();
     c.columns[2].esit_dagit = true;
     let s = Sablon::yapilandirmadan(&c, Alfa::A05);
-    assert_eq!(s.sablon_surumu, 2);
+    assert_eq!(s.sablon_surumu, 3);
     assert_eq!(s.kimlik_sutunu.as_deref(), Some("Kimlik"));
     let alanlar: Vec<(Option<Tur>, bool, bool)> = s
         .sutunlar
@@ -410,7 +410,7 @@ fn yeni_bicim_surumu() {
     // Sayfa içeriğinden tanınır: A sütununda `bicim_surumu` (spec §4.2).
     ws.write_string(0, 0, "bicim_surumu").unwrap();
     ws.write_string(1, 0, "yapilandirma_json_1").unwrap();
-    ws.write_string(1, 2, "{\"bicim_surumu\":3}").unwrap();
+    ws.write_string(1, 2, "{\"bicim_surumu\":4}").unwrap();
     let b = wb.save_to_buffer().unwrap();
     assert_eq!(kod(sablon_oku(&b)), "SABLON_SURUMU_YENI");
 }

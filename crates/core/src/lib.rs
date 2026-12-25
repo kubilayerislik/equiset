@@ -23,17 +23,18 @@ pub mod tohum;
 pub mod uyari;
 
 pub use balance::{
-    BalanceReport, GenelSatir, Ozet, PERMUTASYON_SAYISI, RaporSatiri, SMD_ESIGI, SatirTuru,
-    TestSonucu, TestTuru, denge_raporu, smd_isaretli,
+    BalanceReport, GenelSatir, GostergeSatiri, Ozet, PERMUTASYON_SAYISI, RaporSatiri, SMD_ESIGI,
+    SatirTuru, TestSonucu, TestTuru, denge_raporu, smd_isaretli,
 };
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
 pub use config::{
     AcceptanceProb, Alfa, AllocationConfig, CREATED_AT_ARALIGI, ColumnSpec, GRUP_ETIKETI_SINIRI,
-    LevelMerge, MissingMethod, OndalikAyirici, Role, Tur, VARSAYILAN_ETIKETLER, etiketleri_dogrula,
+    LevelMerge, MissingMethod, OndalikAyirici, Role, Tur, VARSAYILAN_ETIKETLER, YASAK_GRUP_ADLARI,
+    etiketleri_dogrula,
 };
 pub use encode::{
-    DUZEY_DIGER, DUZEY_EKSIK, EncodedColumn, EncodedMatrix, LevelTable, VariableEncoding,
-    build_levels, encode, level_key, rare_suggestion,
+    Duzey, EncodedColumn, EncodedMatrix, LevelTable, VariableEncoding, build_levels, encode,
+    level_key, rare_suggestion,
 };
 pub use error::{Ayrinti, CoreError, HATA_KODLARI, HataAlanlari};
 pub use io::sonuc::{
@@ -57,7 +58,7 @@ pub use schema::{
     interpret, interpret_with, iso_to_serial, ondalik_cikar, sayi_bicimi, sayi_metni_coz, suggest,
 };
 pub use sonlu::sonlu_denetle;
-pub use strata::{Birlesme, StrataPlan, Tabaka, tabakalari_kur};
+pub use strata::{Birlesme, StrataPlan, Tabaka, TabakaEtiketi, tabakalari_kur};
 pub use tohum::{tohum_coz, tohum_metni};
 pub use uyari::{Uyari, YinelenenDeger};
 

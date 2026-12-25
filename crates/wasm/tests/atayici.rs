@@ -38,6 +38,7 @@ fn ornek_kucuk() -> AllocationConfig {
         missing: MissingMethod::MeanIndicator,
         seed: 1,
         created_at_unix_ms: 1_700_000_000_000,
+        dil: equiset_core::Dil::Tr,
     }
 }
 

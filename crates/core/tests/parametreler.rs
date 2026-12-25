@@ -33,7 +33,7 @@ fn eksik_veri(missing: MissingMethod) -> AllocationResult {
 }
 
 fn esit(ad: &str, r: &AllocationResult, p: &SonucParametreleri) {
-    assert_eq!(p.bicim_surumu, 2, "{ad}");
+    assert_eq!(p.bicim_surumu, 3, "{ad}");
     assert_eq!(p.config, r.config, "{ad}: config");
     assert_eq!(p.kriter, r.kriter, "{ad}: kriter");
     assert_eq!(p.atama, r.atama, "{ad}: atama");
@@ -121,10 +121,29 @@ fn v010_v020_v030_fikstur_okunur() {
     }
 }
 
+/// v0.3.1'in sonuç dosyası (`bicim_surumu` 2).
+const V031: (&str, &str) = (
+    "surumler/v0.3.1-ornek-kucuk-sonuc.xlsx",
+    "19c75d6067a1f99b6000428cd2523778d7497d9da93087986d8c005588d52370",
+);
+
+/// Sürüm 2 (v0.3.1) dosyası: alanlar olduğu gibi okunur; dil Türkçe, sayfa eşlemesi yok.
+#[test]
+fn v031_fikstur_okunur() {
+    let mut beklenen = ornek_kucuk().config;
+    beklenen.input_name = "altin.xlsx".into();
+    let p = parametreler_oku(&testdata(V031.0)).unwrap();
+    assert_eq!(p.bicim_surumu, 2);
+    assert_eq!(p.config, beklenen);
+    assert!(p.sayfalar.is_empty());
+    assert_eq!(p.degiskenler.len(), 2);
+    p.config.dogrula().unwrap();
+}
+
 /// Fikstürlerin baytları donmuştur (her etiketteki altın `xlsx_sha256`).
 #[test]
 fn fiksturler_donmus() {
-    for (ad, beklenen) in FIKSTURLER {
+    for (ad, beklenen) in FIKSTURLER.into_iter().chain([V031]) {
         let ozet: String = Sha256::digest(testdata(ad))
             .iter()
             .map(|x| format!("{x:02x}"))
@@ -248,12 +267,12 @@ fn parca_yok_ve_bozuk_json() {
 #[test]
 fn yeni_bicim_surumu() {
     let b = kitap(&[
-        ("yapilandirma_json_1", "{\"bicim_surumu\":3,"),
+        ("yapilandirma_json_1", "{\"bicim_surumu\":4,"),
         ("yapilandirma_json_2", "\"gelecek\":true}"),
     ]);
     match parametreler_oku(&b).unwrap_err() {
         CoreError::BicimSurumuYeni { surum, desteklenen } => {
-            assert_eq!((surum, desteklenen), (3, 2));
+            assert_eq!((surum, desteklenen), (4, 3));
         }
         e => panic!("beklenmeyen hata: {e:?}"),
     }

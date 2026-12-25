@@ -8,8 +8,10 @@ use crate::config::{
     AcceptanceProb, Alfa, AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici,
     Tur,
 };
+use crate::encode::Duzey;
 use crate::error::{Ayrinti, CoreError, ayrinti};
 use crate::sablon::{SABLON_SURUMU, Sablon, SablonSutunu};
+use crate::strata::TabakaEtiketi;
 
 /// Sürüm 1'in sütun rolü (`ColumnSpec.role`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -123,6 +125,7 @@ pub(crate) fn v1_yapilandirma(deger: serde_json::Value) -> Result<AllocationConf
         missing: v.missing,
         seed: v.seed,
         created_at_unix_ms: v.created_at_unix_ms,
+        dil: crate::metin::Dil::Tr,
     })
 }
 
@@ -219,6 +222,94 @@ pub(crate) fn v1_sablon(deger: serde_json::Value) -> Result<Sablon, CoreError> {
         })
         .collect();
     v1_sablon_kur(sutunlar, v.p_a, v.missing, v.group_labels)
+}
+
+/// Metin hücresini (`"Diğer"`, …) sürüm 3'ün düzey JSON'una çevirir; metin değilse dokunmaz.
+fn duzey_cevir(v: &mut serde_json::Value) {
+    if let serde_json::Value::String(s) = v
+        && let Ok(yeni) = serde_json::to_value(Duzey::eski_metinden(s))
+    {
+        *v = yeni;
+    }
+}
+
+/// Tabaka etiketi metnini sürüm 3'ün yapısına çevirir; metin değilse dokunmaz.
+fn etiket_cevir(v: &mut serde_json::Value) {
+    if let serde_json::Value::String(s) = v
+        && let Ok(yeni) = serde_json::to_value(TabakaEtiketi::eski_metinden(s))
+    {
+        *v = yeni;
+    }
+}
+
+/// `v[alan]` dizisinin her öğesine `f`.
+fn her_oge(v: &mut serde_json::Value, alan: &str, f: impl Fn(&mut serde_json::Value)) {
+    if let Some(dizi) = v.get_mut(alan).and_then(serde_json::Value::as_array_mut) {
+        dizi.iter_mut().for_each(f);
+    }
+}
+
+/// Birleştirme listesi (`[{from, to}]`): kaynaklar ve hedef.
+fn birlestirmeleri_cevir(v: &mut serde_json::Value) {
+    if let Some(dizi) = v.as_array_mut() {
+        for m in dizi {
+            her_oge(m, "from", duzey_cevir);
+            if let Some(to) = m.get_mut("to") {
+                duzey_cevir(to);
+            }
+        }
+    }
+}
+
+/// Sürüm 1–2 sonuç dosyasının makine JSON'unda Türkçe yazılmış makine değerlerini sürüm 3'ün
+/// yapısına çevirir (spec §4.3): `Diğer`, `Eksik`, `DOĞRU`, `YANLIŞ` işaretli düzeye; tabaka
+/// etiketleri (`Tüm katılımcılar`, `Az kişili seçenekler[ + …]`, `a × b`) `TabakaEtiketi`'ne.
+/// Yerler: sütun birleştirmeleri, değişken düzeyleri, plan etiketleri, `TABAKA_BIRLESTIRILDI` ve
+/// `NADIR_DUZEY` uyarıları. Sürüm 1'in `config`'i de aynı yolda (`config.columns[].merges`).
+pub(crate) fn sonuc_duzeylerini_cevir(deger: &mut serde_json::Value) {
+    if let Some(config) = deger.get_mut("config") {
+        her_oge(config, "columns", |c| {
+            if let Some(m) = c.get_mut("merges") {
+                birlestirmeleri_cevir(m);
+            }
+        });
+    }
+    her_oge(deger, "degiskenler", |d| her_oge(d, "levels", duzey_cevir));
+    if let Some(plan) = deger.get_mut("plan") {
+        her_oge(plan, "tabakalar", |t| {
+            if let Some(e) = t.get_mut("etiket") {
+                etiket_cevir(e);
+            }
+        });
+        her_oge(plan, "birlesmeler", |b| {
+            her_oge(b, "kaynak_etiketler", etiket_cevir);
+            if let Some(e) = b.get_mut("hedef_etiket") {
+                etiket_cevir(e);
+            }
+        });
+    }
+    her_oge(deger, "uyarilar", |u| {
+        match u.get("kod").and_then(serde_json::Value::as_str) {
+            Some("TABAKA_BIRLESTIRILDI") => {
+                her_oge(u, "ozgun", etiket_cevir);
+                if let Some(e) = u.get_mut("hedef") {
+                    etiket_cevir(e);
+                }
+            }
+            Some("NADIR_DUZEY") => her_oge(u, "duzeyler", duzey_cevir),
+            _ => {}
+        }
+    });
+}
+
+/// Sürüm 1–2 şablon JSON'unun birleştirmelerindeki Türkçe makine değerlerini işaretli düzeye
+/// çevirir (`sonuc_duzeylerini_cevir` ile aynı kural).
+pub(crate) fn sablon_duzeylerini_cevir(deger: &mut serde_json::Value) {
+    her_oge(deger, "sutunlar", |s| {
+        if let Some(m) = s.get_mut("birlestirmeler") {
+            birlestirmeleri_cevir(m);
+        }
+    });
 }
 
 #[cfg(test)]

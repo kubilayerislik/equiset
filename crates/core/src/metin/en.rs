@@ -1,6 +1,6 @@
 //! İngilizce metinler.
 
-use super::{ApaMetinleri, AyrintiMetinleri, Metinler, SayfaAdlari};
+use super::{ApaMetinleri, AyrintiMetinleri, DegerMetinleri, Metinler, SayfaAdlari};
 
 /// İngilizce metin kümesi.
 pub const EN: Metinler = Metinler {
@@ -56,9 +56,36 @@ pub const EN: Metinler = Metinler {
         config_yok: "config is missing",
         sablon_surumu_yok: "sablon_surumu is missing or not a number",
         gecersiz_sablon_surumu: ayrinti::gecersiz_sablon_surumu,
+        gecersiz_bicim_surumu: ayrinti::gecersiz_bicim_surumu,
         gecersiz_durum: "assignment finished; create a new Atayici for a new assignment",
     },
+    // Değerler taslaktır (spec §4.3 "EN taslak" sütunu; kesin metinleri proje sahibi verir,
+    // plan Görev 12).
+    deger: DegerMetinleri {
+        atanmadi: "Not assigned",
+        eksik_veri: "Missing data",
+        secilmedi: "Not randomly selected",
+        tum_katilimcilar: "All participants",
+        az_kisili: "Small categories",
+        az_kisili_arti: deger::az_kisili_arti,
+        diger: "Other",
+        eksik: "Missing",
+        dogru: "TRUE",
+        yanlis: "FALSE",
+        gosterge: deger::gosterge,
+    },
 };
+
+/// Değer kalıpları.
+mod deger {
+    pub fn az_kisili_arti(etiket: &str) -> String {
+        format!("Small categories + {etiket}")
+    }
+
+    pub fn gosterge(baslik: &str) -> String {
+        format!("Missing: {baslik}")
+    }
+}
 
 /// Ayrıntı kalıpları.
 mod ayrinti {
@@ -173,5 +200,9 @@ mod ayrinti {
 
     pub fn gecersiz_sablon_surumu(surum: u64) -> String {
         format!("invalid sablon_surumu: {surum}")
+    }
+
+    pub fn gecersiz_bicim_surumu(surum: i64) -> String {
+        format!("invalid bicim_surumu: {surum}")
     }
 }

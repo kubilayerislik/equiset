@@ -43,6 +43,7 @@ fn yapilandirma(
         missing: eksik,
         seed: 1,
         created_at_unix_ms: 1_700_000_000_000,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -166,7 +167,7 @@ fn sablon_hata_kodlari() {
     assert_eq!(sablon_oku_json(b"{").unwrap_err().kod, "SABLON_OKUNAMADI");
     let sablon =
         sablon_yapilandirmadan_json(&serde_json::to_string(&kucuk()).unwrap(), "0.05").unwrap();
-    let yeni = sablon.replace("\"sablon_surumu\":2", "\"sablon_surumu\":3");
+    let yeni = sablon.replace("\"sablon_surumu\":3", "\"sablon_surumu\":4");
     assert_ne!(yeni, sablon);
     assert_eq!(
         sablon_oku_json(yeni.as_bytes()).unwrap_err().kod,

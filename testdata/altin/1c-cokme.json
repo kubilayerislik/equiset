@@ -337,7 +337,7 @@
       [
         "s:bicim_surumu",
         "s:Biçim sürümü",
-        "s:2",
+        "s:3",
         "e:",
         "e:",
         "e:",
@@ -348,6 +348,26 @@
         "s:arac_surumu",
         "s:Araç sürümü",
         "s:0.3.1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:dil",
+        "s:Dosyanın dili",
+        "s:tr",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:sayfalar",
+        "s:Sayfa adları (görev → ad)",
+        "s:{\"atama\":\"Atama\",\"denge\":\"Denge raporu\",\"parametreler\":\"Parametreler\",\"apa_tr\":\"APA Tablo\",\"apa_en\":\"APA Table\"}",
         "e:",
         "e:",
         "e:",
@@ -796,7 +816,7 @@
       ],
       [
         "s:TABAKA_BIRLESTIRILDI",
-        "s:{\"kod\":\"TABAKA_BIRLESTIRILDI\",\"ozgun\":[\"B\",\"A\"],\"hedef\":\"Tüm katılımcılar\"}",
+        "s:{\"kod\":\"TABAKA_BIRLESTIRILDI\",\"ozgun\":[{\"degerler\":[\"B\"]},{\"degerler\":[\"A\"]}],\"hedef\":\"tum\"}",
         "e:",
         "e:",
         "e:",
@@ -827,7 +847,7 @@
       [
         "s:yapilandirma_json_1",
         "s:Yapılandırma JSON'u, parça 1/1 — parçalar sırayla art arda birleştirilir",
-        "s:{\"bicim_surumu\":2,\"config\":{\"input_name\":\"altin.xlsx\",\"sheet\":\"Sheet1\",\"header_row\":1,\"kimlik_sutunu\":0,\"columns\":[{\"index\":0,\"header\":\"Kimlik\",\"tur\":\"kullanilamaz\",\"dengelensin\":false,\"esit_dagit\":false,\"merges\":[],\"ondalik_ayirici\":\"otomatik\",\"apa_goster\":true},{\"index\":1,\"header\":\"Skor\",\"tur\":\"sayi\",\"dengelensin\":true,\"esit_dagit\":false,\"merges\":[],\"ondalik_ayirici\":\"otomatik\",\"apa_goster\":true},{\"index\":2,\"header\":\"Grup\",\"tur\":\"secenek\",\"dengelensin\":true,\"esit_dagit\":true,\"merges\":[],\"ondalik_ayirici\":\"otomatik\",\"apa_goster\":true}],\"n_t\":5,\"n_c\":5,\"group_labels\":[\"Deney\",\"Kontrol\"],\"p_a\":\"0.05\",\"alfa\":\"0.05\",\"missing\":\"mean_indicator\",\"seed\":\"3\",\"created_at_unix_ms\":1700000000000},\"kriter\":{\"k\":2,\"k_etkin\":2,\"r\":2,\"k_etkin_denge\":1,\"r_denge\":1,\"sabit_sutunlar\":[],\"a\":0.10258658877510107,\"p_a\":0.05},\"atama\":{\"gruplar\":[\"atanmadi\",\"atanmadi\",\"deney\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"deney\",\"kontrol\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"atanmadi\"],\"cekim\":6,\"m\":0.009543803903767634},\"plan\":{\"tabakalar\":[{\"etiket\":\"Tüm katılımcılar\",\"ozgun\":[[0],[1]],\"uyeler\":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29],\"n_s\":30,\"m_s\":10,\"n_t\":5,\"n_c\":5}],\"birlesmeler\":[{\"kaynak\":[[1],[0]],\"hedef\":0,\"kaynak_etiketler\":[\"B\",\"A\"],\"hedef_etiket\":\"Tüm katılımcılar\"}],\"etkin\":false,\"istendi\":true},\"girdi_sha256\":\"fc10ca4b6b170257574327cc15bd002ae9f5f291eec96c481189e4e3d4fb3f8c\",\"veri_ozetleri\":{\"sutunlar\":[{\"index\":0,\"baslik\":\"Kimlik\",\"sha256\":\"7e276c2cff71cbce892447310574b8ee9224a90d814bf322459b8329fdc1a072\"},{\"index\":1,\"baslik\":\"Skor\",\"sha256\":\"1aff8591be2eb59b5d0909fdabe5634e922f38b66c9137d49d91b76c7a2137db\"},{\"index\":2,\"baslik\":\"Grup\",\"sha256\":\"a72a8fd0595e38280a6c7471e198e3de0f05fa963b36f48ea7ca941b78ba116e\"}],\"toplam\":\"ec4b0ccf9fb829515122b2cecf4b39dd4d38edcab9852554f98a1dee5e329194\"},\"atama_sutunlari\":{\"satir_no\":\"Satır no\",\"grup\":\"Grup (atama)\",\"tabaka\":\"Tabaka\",\"neden\":\"Atanmama nedeni\"},\"atama_basliklari\":[\"Kimlik\",\"Skor\",\"Grup\",\"Satır no\",\"Grup (atama)\",\"Tabaka\",\"Atanmama nedeni\"],\"degiskenler\":[{\"source\":1,\"header\":\"Skor\",\"role\":\"numeric\",\"levels\":[],\"imputed_mean\":null,\"missing\":0},{\"source\":2,\"header\":\"Grup\",\"role\":\"stratum\",\"levels\":[\"A\",\"B\"],\"imputed_mean\":null,\"missing\":0}],\"uyarilar\":[{\"kod\":\"TABAKA_BIRLESTIRILDI\",\"ozgun\":[\"B\",\"A\"],\"hedef\":\"Tüm katılımcılar\"},{\"kod\":\"TABAKALAMA_KAPALI\"}]}",
+        "s:{\"bicim_surumu\":3,\"sayfalar\":{\"atama\":\"Atama\",\"denge\":\"Denge raporu\",\"parametreler\":\"Parametreler\",\"apa_tr\":\"APA Tablo\",\"apa_en\":\"APA Table\"},\"config\":{\"input_name\":\"altin.xlsx\",\"sheet\":\"Sheet1\",\"header_row\":1,\"kimlik_sutunu\":0,\"columns\":[{\"index\":0,\"header\":\"Kimlik\",\"tur\":\"kullanilamaz\",\"dengelensin\":false,\"esit_dagit\":false,\"merges\":[],\"ondalik_ayirici\":\"otomatik\",\"apa_goster\":true},{\"index\":1,\"header\":\"Skor\",\"tur\":\"sayi\",\"dengelensin\":true,\"esit_dagit\":false,\"merges\":[],\"ondalik_ayirici\":\"otomatik\",\"apa_goster\":true},{\"index\":2,\"header\":\"Grup\",\"tur\":\"secenek\",\"dengelensin\":true,\"esit_dagit\":true,\"merges\":[],\"ondalik_ayirici\":\"otomatik\",\"apa_goster\":true}],\"n_t\":5,\"n_c\":5,\"group_labels\":[\"Deney\",\"Kontrol\"],\"p_a\":\"0.05\",\"alfa\":\"0.05\",\"missing\":\"mean_indicator\",\"seed\":\"3\",\"created_at_unix_ms\":1700000000000,\"dil\":\"tr\"},\"kriter\":{\"k\":2,\"k_etkin\":2,\"r\":2,\"k_etkin_denge\":1,\"r_denge\":1,\"sabit_sutunlar\":[],\"a\":0.10258658877510107,\"p_a\":0.05},\"atama\":{\"gruplar\":[\"atanmadi\",\"atanmadi\",\"deney\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"deney\",\"kontrol\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"atanmadi\"],\"cekim\":6,\"m\":0.009543803903767634},\"plan\":{\"tabakalar\":[{\"etiket\":\"tum\",\"ozgun\":[[0],[1]],\"uyeler\":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29],\"n_s\":30,\"m_s\":10,\"n_t\":5,\"n_c\":5}],\"birlesmeler\":[{\"kaynak\":[[1],[0]],\"hedef\":0,\"kaynak_etiketler\":[{\"degerler\":[\"B\"]},{\"degerler\":[\"A\"]}],\"hedef_etiket\":\"tum\"}],\"etkin\":false,\"istendi\":true},\"girdi_sha256\":\"fc10ca4b6b170257574327cc15bd002ae9f5f291eec96c481189e4e3d4fb3f8c\",\"veri_ozetleri\":{\"sutunlar\":[{\"index\":0,\"baslik\":\"Kimlik\",\"sha256\":\"7e276c2cff71cbce892447310574b8ee9224a90d814bf322459b8329fdc1a072\"},{\"index\":1,\"baslik\":\"Skor\",\"sha256\":\"1aff8591be2eb59b5d0909fdabe5634e922f38b66c9137d49d91b76c7a2137db\"},{\"index\":2,\"baslik\":\"Grup\",\"sha256\":\"a72a8fd0595e38280a6c7471e198e3de0f05fa963b36f48ea7ca941b78ba116e\"}],\"toplam\":\"ec4b0ccf9fb829515122b2cecf4b39dd4d38edcab9852554f98a1dee5e329194\"},\"atama_sutunlari\":{\"satir_no\":\"Satır no\",\"grup\":\"Grup (atama)\",\"tabaka\":\"Tabaka\",\"neden\":\"Atanmama nedeni\"},\"atama_basliklari\":[\"Kimlik\",\"Skor\",\"Grup\",\"Satır no\",\"Grup (atama)\",\"Tabaka\",\"Atanmama nedeni\"],\"degiskenler\":[{\"source\":1,\"header\":\"Skor\",\"role\":\"numeric\",\"levels\":[],\"imputed_mean\":null,\"missing\":0},{\"source\":2,\"header\":\"Grup\",\"role\":\"stratum\",\"levels\":[\"A\",\"B\"],\"imputed_mean\":null,\"missing\":0}],\"uyarilar\":[{\"kod\":\"TABAKA_BIRLESTIRILDI\",\"ozgun\":[{\"degerler\":[\"B\"]},{\"degerler\":[\"A\"]}],\"hedef\":\"tum\"},{\"kod\":\"TABAKALAMA_KAPALI\"}]}",
         "e:",
         "e:",
         "e:",
@@ -836,5 +856,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "fd96fd11f9231aa115f0b801ad1c18b33ef52aebec1b79e0a1dc31042b783f65"
+  "xlsx_sha256": "e4ef6c0178b7bba286e96b557cbccddad872e5acfe40baafbf3b069842d92ced"
 }

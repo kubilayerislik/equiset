@@ -51,6 +51,7 @@ fn yapilandirma() -> AllocationConfig {
         missing: MissingMethod::MeanIndicator,
         seed: 1,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -72,7 +73,7 @@ fn gecersiz_mi(e: &CoreError) {
 
 fn birlesme(from: &[&str], to: &str) -> LevelMerge {
     LevelMerge {
-        from: from.iter().map(|s| s.to_string()).collect(),
+        from: from.iter().map(|s| (*s).into()).collect(),
         to: to.into(),
     }
 }

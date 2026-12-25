@@ -6,8 +6,9 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::io::Cursor;
 
-use crate::io::eski::v1_yapilandirma;
-use crate::io::sayfa::parametreler_sayfasi;
+use crate::error::ayrinti;
+use crate::io::eski::{sonuc_duzeylerini_cevir, v1_yapilandirma};
+use crate::io::sayfa::{SayfaGorevi, parametreler_sayfasi};
 use crate::io::sonuc::{AtamaSutunlari, BICIM_SURUMU};
 use crate::{
     Allocation, AllocationConfig, CoreError, KriterOzeti, StrataPlan, Uyari, VariableEncoding,
@@ -21,6 +22,10 @@ pub(crate) const PARCA_ONEKI: &str = "yapilandirma_json_";
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct SonucParametreleri {
     pub bicim_surumu: u32,
+    /// Sayfa görevi → dosyadaki ad (sürüm 3; spec §4.2). Eski dosyalarda boş: okuyucu doğrudan
+    /// iki dildeki varsayılan adları dener.
+    #[serde(default)]
+    pub sayfalar: BTreeMap<SayfaGorevi, String>,
     pub config: AllocationConfig,
     pub kriter: KriterOzeti,
     pub atama: Allocation,
@@ -54,14 +59,16 @@ pub fn parametreler_oku(xlsx: &[u8]) -> Result<SonucParametreleri, CoreError> {
     parametreler_coz(deger)
 }
 
-/// Bugünkü biçimdeki (sürüm 1 çevrilmiş ya da sürüm 2) makine JSON'unu çözer.
+/// Bugünkü biçimdeki (sürüm 1 çevrilmiş, sürüm 2 ya da 3) makine JSON'unu çözer.
 pub(crate) fn parametreler_coz(deger: serde_json::Value) -> Result<SonucParametreleri, CoreError> {
     serde_json::from_value(deger).map_err(okunamadi)
 }
 
-/// Parametreler sayfasının makine JSON'u ve `bicim_surumu`'su, sürüme göre çevrilmeden.
-/// Sayfa adıyla değil içeriğiyle bulunur (`parametreler_sayfasi`; spec §4.2).
-/// Desteklenenden yeni sürüm `BicimSurumuYeni` döner.
+/// Parametreler sayfasının makine JSON'u ve `bicim_surumu`'su. Sayfa adıyla değil içeriğiyle
+/// bulunur (`parametreler_sayfasi`; spec §4.2). Sürüm 1–2'nin Türkçe makine değerleri
+/// (`Diğer`, `Eksik`, `DOĞRU`, `YANLIŞ`, tabaka etiketleri) sürüm 3'ün yapısına çevrilmiş döner
+/// (`sonuc_duzeylerini_cevir`); sürüm 1'in `role` alanlı `config`'i çevrilmez.
+/// Desteklenenden yeni sürüm `BicimSurumuYeni`; 0 ve negatif sürüm `ParametrelerOkunamadi`.
 pub(crate) fn parametreler_ham(xlsx: &[u8]) -> Result<(u32, serde_json::Value), CoreError> {
     let mut kitap: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx))
         .map_err(|e| okunamadi(format!("dosya açılamadı: {e}")))?;
@@ -102,9 +109,15 @@ pub(crate) fn parametreler_ham(xlsx: &[u8]) -> Result<(u32, serde_json::Value), 
     }
     let tam: String = parcalar.into_values().collect();
 
-    let deger: serde_json::Value = serde_json::from_str(&tam).map_err(okunamadi)?;
-    let surum = deger
-        .get("bicim_surumu")
+    let mut deger: serde_json::Value = serde_json::from_str(&tam).map_err(okunamadi)?;
+    let alan = deger.get("bicim_surumu");
+    if let Some(eksi) = alan.and_then(serde_json::Value::as_i64).filter(|s| *s <= 0) {
+        // Yayımlanmış hiçbir sürüm 0 ya da negatif yazmadı (spec §4.1).
+        return Err(CoreError::ParametrelerOkunamadi(ayrinti!(
+            gecersiz_bicim_surumu(eksi)
+        )));
+    }
+    let surum = alan
         .and_then(serde_json::Value::as_u64)
         .ok_or_else(|| okunamadi("bicim_surumu yok ya da sayı değil"))?;
     if surum > u64::from(BICIM_SURUMU) {
@@ -113,6 +126,9 @@ pub(crate) fn parametreler_ham(xlsx: &[u8]) -> Result<(u32, serde_json::Value), 
             desteklenen: BICIM_SURUMU,
         });
     }
-    // `surum <= BICIM_SURUMU`: u32'ye sığar.
+    if surum < 3 {
+        sonuc_duzeylerini_cevir(&mut deger);
+    }
+    // `1 <= surum <= BICIM_SURUMU`: u32'ye sığar.
     Ok((surum as u32, deger))
 }

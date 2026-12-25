@@ -40,6 +40,7 @@ fn yapilandirma(
         missing,
         seed: 1,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -153,7 +154,7 @@ fn ortalama_ve_gosterge() {
     assert_eq!(m.data[4 * m.k as usize], ort);
     assert_eq!(m.data[4 * m.k as usize + 1], 1.0);
     let cins = m.variables.iter().find(|v| v.header == "Cinsiyet").unwrap();
-    assert_eq!(cins.levels.last().unwrap(), "Eksik");
+    assert_eq!(cins.levels.last().unwrap(), &equiset_core::Duzey::Eksik);
 }
 
 #[test]
@@ -442,7 +443,11 @@ fn eksik_tabaka_degeri_eksik_duzeyine_gider() {
     let c = yapilandirma(&p, &[Id, Numeric, Stratum], MeanIndicator, 2, 2);
     let (m, _) = encode(&p, &c).unwrap();
     let v = m.variables.iter().find(|v| v.header == "G").unwrap();
-    let eksik = v.levels.iter().position(|l| l == "Eksik").unwrap() as u32;
+    let eksik = v
+        .levels
+        .iter()
+        .position(|l| *l == equiset_core::Duzey::Eksik)
+        .unwrap() as u32;
     assert_eq!(m.strata_keys[2], [eksik]);
 }
 

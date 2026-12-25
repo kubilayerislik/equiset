@@ -80,6 +80,7 @@ fn yapilandirma_2_2(s: &ParsedSheet, missing: MissingMethod) -> AllocationConfig
         missing,
         seed: 1,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 

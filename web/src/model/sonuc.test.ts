@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AllocationConfig } from "../tipler/cekirdek/AllocationConfig.ts";
+import type { Duzey } from "../tipler/cekirdek/Duzey.ts";
 import type { BalanceReport } from "../tipler/cekirdek/BalanceReport.ts";
 import type { KriterOzeti } from "../tipler/cekirdek/KriterOzeti.ts";
 import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
@@ -69,6 +70,7 @@ function yapilandirma(sutunlar: [string, Role][]): AllocationConfig {
     missing: "mean_indicator",
     seed: "1",
     created_at_unix_ms: 0,
+    dil: "tr",
   };
 }
 
@@ -76,6 +78,7 @@ function sayisal(degisken: string, smd: number | null, isaret = false): RaporSat
   return {
     degisken,
     duzey: null,
+    gosterge: null,
     tur: "Sayisal",
     deney: { Sayisal: { n: 10, ortalama: 1, ss: 1 } },
     kontrol: { Sayisal: { n: 10, ortalama: 1, ss: 1 } },
@@ -89,7 +92,7 @@ function sayisal(degisken: string, smd: number | null, isaret = false): RaporSat
 
 function oranli(
   degisken: string,
-  duzey: string | null,
+  duzey: Duzey | null,
   tur: "Duzey" | "Gosterge",
   smd: number | null,
   pt = 0.5,
@@ -98,6 +101,8 @@ function oranli(
   return {
     degisken,
     duzey,
+    // Gösterge satırında `degisken` bilginin adıdır; sütun dizini burada önemsiz.
+    gosterge: tur === "Gosterge" ? { sutun: 0 } : null,
     tur,
     deney: { Oran: { n: 100, sayi: Math.round(pt * 100), oran: pt } },
     kontrol: { Oran: { n: 100, sayi: Math.round(pc * 100), oran: pc } },
@@ -140,7 +145,7 @@ test("gösterge satırı hükme katılır (Eksik: <ad>)", () => {
     ["Yaş", "numeric"],
     ["Kimlik", "id"],
   ]);
-  const r = rapor([sayisal("Yaş", 0.02), oranli("Eksik: Yaş", null, "Gosterge", 0.15, 0.2, 0.14)]);
+  const r = rapor([sayisal("Yaş", 0.02), oranli("Yaş", null, "Gosterge", 0.15, 0.2, 0.14)]);
   const d = bilgiDurumlari(r, c, [], ADLAR);
   assert.equal(d.length, 1);
   assert.equal(d[0].degisken, "Yaş");
@@ -212,7 +217,7 @@ test("TABAKALAMA_KAPALI → cokmus, birleştirme metni yok", () => {
   const c = yapilandirma([["İl", "stratum"]]);
   const r = rapor([oranli("İl", "Bursa", "Duzey", 0.3)]);
   const u: Uyari[] = [
-    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "Trabzon"], hedef: "Az kişili seçenekler" },
+    { kod: "TABAKA_BIRLESTIRILDI", ozgun: [{ degerler: ["Bursa"] }, { degerler: ["Trabzon"] }], hedef: "kucuk" },
     { kod: "TABAKALAMA_KAPALI" },
   ];
   const d = bilgiDurumlari(r, c, u, ADLAR);
@@ -225,7 +230,11 @@ test("TABAKA_BIRLESTIRILDI → birleştirme metni", () => {
   const c = yapilandirma([["İl", "stratum"]]);
   const r = rapor([oranli("İl", "Bursa", "Duzey", 0)]);
   const u: Uyari[] = [
-    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "Trabzon", "Rize"], hedef: "Az kişili seçenekler" },
+    {
+      kod: "TABAKA_BIRLESTIRILDI",
+      ozgun: [{ degerler: ["Bursa"] }, { degerler: ["Trabzon"] }, { degerler: ["Rize"] }],
+      hedef: "kucuk",
+    },
   ];
   const d = bilgiDurumlari(r, c, u, ADLAR);
   assert.equal(d[0].tabaka, "etkin");
@@ -240,7 +249,7 @@ test("başka uyarılar birleştirme metnini etkilemez", () => {
   const r = rapor([oranli("İl", "Bursa", "Duzey", 0)]);
   const u: Uyari[] = [
     { kod: "SABIT_SUTUN", sutun: "Şube" },
-    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "İzmir"], hedef: "Az kişili seçenekler + İzmir" },
+    { kod: "TABAKA_BIRLESTIRILDI", ozgun: [{ degerler: ["Bursa"] }, { degerler: ["İzmir"] }], hedef: { kucuk_arti: ["İzmir"] } },
   ];
   assert.equal(
     bilgiDurumlari(r, c, u, ADLAR)[0].birlestirme,
@@ -310,7 +319,7 @@ test("Love: katlama, 2 düzey, gösterge, sıralama, tabaka sonda", () => {
     oranli("Cinsiyet", "Erkek", "Duzey", 0.08),
     oranli("Cinsiyet", "Kadın", "Duzey", -0.08),
     sayisal("Yaş", 0.01),
-    oranli("Eksik: Yaş", null, "Gosterge", 0.02),
+    oranli("Yaş", null, "Gosterge", 0.02),
   ]);
   const g = loveSatirlari(r, c);
   assert.deepEqual(
@@ -359,7 +368,7 @@ test("grafikOzeti: yalnız küçük farklı satırlar, grafik sırasıyla; etike
     oranli("Cinsiyet", "Erkek", "Duzey", 0.2),
     oranli("Cinsiyet", "Kadın", "Duzey", -0.2),
     sayisal("Yaş", -0.15),
-    oranli("Eksik: Yaş", null, "Gosterge", 0.11),
+    oranli("Yaş", null, "Gosterge", 0.11),
     sayisal("Not", null),
   ]);
   const g = loveSatirlari(r, c);
@@ -497,7 +506,7 @@ test("eksenSiniri: en az 0,2; aşan |SMD| 0,05 katına; negatif, null ve sonlu o
 });
 
 test("ekranUyarilari: TABAKALAMA_KAPALI varsa TABAKA_BIRLESTIRILDI gizlenir, ötekiler kalır", () => {
-  const birlesti: Uyari = { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["A", "B"], hedef: "Tüm katılımcılar" };
+  const birlesti: Uyari = { kod: "TABAKA_BIRLESTIRILDI", ozgun: [{ degerler: ["A"] }, { degerler: ["B"] }], hedef: "tum" };
   const kapali: Uyari = { kod: "TABAKALAMA_KAPALI" };
   const rank: Uyari = { kod: "RANK_DUSUK", k_etkin_denge: 3, r_denge: 2 };
   assert.deepEqual(ekranUyarilari([birlesti, kapali, rank]), [kapali, rank]);
@@ -558,7 +567,7 @@ function duzeySayili(degisken: string, duzey: string, t: number, c: number): Rap
 
 function gostergeSayili(degisken: string, t: number, c: number): RaporSatiri {
   return {
-    ...oranli("Eksik: " + degisken, null, "Gosterge", 0),
+    ...oranli(degisken, null, "Gosterge", 0),
     deney: { Oran: { n: 10, sayi: t, oran: t / 10 } },
     kontrol: { Oran: { n: 10, sayi: c, oran: c / 10 } },
   };
@@ -781,13 +790,13 @@ test("farkAyrintilari: |SMD| ≥ 0,1 olan seçenekler ve gösterge; iki düzeyde
     oranli("Eğitim", "Lise", "Duzey", 0.02),
     oranli("Eğitim", "Lisans", "Duzey", 0.12),
     oranli("Eğitim", "Doktora", "Duzey", -0.11),
-    oranli("Eksik: Eğitim", null, "Gosterge", 0.15),
+    oranli("Eğitim", null, "Gosterge", 0.15),
     oranli("Sigara", "Evet", "Duzey", -0.2),
     oranli("Sigara", "Hayır", "Duzey", 0.2),
     sayisal("Yaş", 0.01),
-    oranli("Eksik: Yaş", null, "Gosterge", 0.13),
+    oranli("Yaş", null, "Gosterge", 0.13),
     sayisal("Gelir", -0.3),
-    oranli("Eksik: Gelir", null, "Gosterge", 0.13),
+    oranli("Gelir", null, "Gosterge", 0.13),
     sayisal("Boy", 0.01),
   ]);
   const d = bilgiDurumlari(r, c, [], ADLAR);
@@ -805,7 +814,7 @@ test("grafikBasligi ve Sonuç kartı aynı bilgi kümesine dayanır: kart 'iyi' 
   const senaryolar: Senaryo[] = [
     { ad: "dengeli", sutunlar: [["Yaş", "numeric"], ["Bölüm", "categorical"]], satirlar: [sayisal("Yaş", 0.02), oranli("Bölüm", "A", "Duzey", 0.05), oranli("Bölüm", "B", "Duzey", -0.05)] },
     { ad: "bir sayısal fark", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", -0.12)] },
-    { ad: "gösterge farkı", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", 0.02), oranli("Eksik: Yaş", null, "Gosterge", 0.15)] },
+    { ad: "gösterge farkı", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", 0.02), oranli("Yaş", null, "Gosterge", 0.15)] },
     { ad: "eşikte (0,1)", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", 0.1)] },
     { ad: "eşiğin altında (0,0999)", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", -0.0999)] },
     { ad: "tabakada büyük SMD sayılmaz", sutunlar: [["İl", "stratum"], ["Yaş", "numeric"]], satirlar: [oranli("İl", "A", "Duzey", 0.5), oranli("İl", "B", "Duzey", -0.5), sayisal("Yaş", 0.03)] },

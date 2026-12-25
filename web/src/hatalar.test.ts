@@ -15,6 +15,8 @@ import {
 import { ISTEMCI_HATA_KODLARI, type CekirdekHatasi, type IstemciHatasi } from './wasm-istemci-cekirdek.ts';
 import type { HataAlanlari } from './tipler/cekirdek/HataAlanlari';
 import type { HataKodu } from './tipler/cekirdek/HataKodu';
+import type { Duzey } from './tipler/cekirdek/Duzey';
+import type { TabakaEtiketi } from './tipler/cekirdek/TabakaEtiketi';
 import type { Uyari } from './tipler/cekirdek/Uyari';
 
 /** Çekirdeğin yapılı hatası: alanlar ve iki dilde ayrıntı (spec §6). */
@@ -60,7 +62,7 @@ const ORNEK_UYARILAR = {
   HATALI_BASLIK: { kod: 'HATALI_BASLIK', sutun: 3, yeni_ad: 'Sütun C' },
   SAYI_OLMAYAN_DEGER: { kod: 'SAYI_OLMAYAN_DEGER', sutun: 'Maaş', satirlar: [6] },
   EKSIK_NEDENIYLE_DISARIDA: { kod: 'EKSIK_NEDENIYLE_DISARIDA', sayi: 4 },
-  TABAKA_BIRLESTIRILDI: { kod: 'TABAKA_BIRLESTIRILDI', ozgun: ['Kars', 'Muş'], hedef: 'Az kişili seçenekler' },
+  TABAKA_BIRLESTIRILDI: { kod: 'TABAKA_BIRLESTIRILDI', ozgun: [{ degerler: ['Kars'] }, { degerler: ['Muş'] }], hedef: 'kucuk' },
   TABAKALAMA_KAPALI: { kod: 'TABAKALAMA_KAPALI' },
   OLCUT_YOK: { kod: 'OLCUT_YOK' },
   RANK_DUSUK: { kod: 'RANK_DUSUK', k_etkin_denge: 5, r_denge: 4 },
@@ -335,44 +337,52 @@ test('düzeltilen uyarı metinleri', () => {
   );
 });
 
-// Çekirdeğin hedef etiketleri (crates/core/src/strata.rs): havuz kendi tabakası olursa
-// "Az kişili seçenekler"; havuz en küçük normal tabakaya katılırsa "Az kişili seçenekler + <etiket>" ve
-// `ozgun` sonunda o normal tabakanın etiketi; çökmede "Tüm katılımcılar". Çok sütunlu etiketler " × ".
-const BIRLESTIRME_ORNEKLERI: { ozgun: string[]; hedef: string; normal: string | null; beklenen: string }[] = [
+// Çekirdeğin hedef etiketleri (crates/core/src/strata.rs `TabakaEtiketi`; spec §4.3): havuz kendi
+// tabakası olursa `kucuk`; havuz en küçük normal tabakaya katılırsa `kucuk_arti` (o tabakanın
+// düzeyleri) ve `ozgun` sonunda o normal tabaka; çökmede `tum`. Çok sütunlu etiketler " × " ile yazılır.
+const d = (...duzeyler: Duzey[]): TabakaEtiketi => ({ degerler: duzeyler });
+const BIRLESTIRME_ORNEKLERI: { ozgun: TabakaEtiketi[]; hedef: TabakaEtiketi; normal: string | null; beklenen: string }[] = [
   {
-    ozgun: ['Bursa', 'Trabzon'],
-    hedef: 'Az kişili seçenekler',
+    ozgun: [d('Bursa'), d('Trabzon')],
+    hedef: 'kucuk',
     normal: null,
     beklenen: '“Bursa” ve “Trabzon” seçeneklerinde az kişi olduğu için bu seçenekler “Az kişili seçenekler” adıyla birlikte orantılı dağıtıldı.',
   },
   {
-    ozgun: ['Bursa'],
-    hedef: 'Az kişili seçenekler',
+    ozgun: [d('Bursa')],
+    hedef: 'kucuk',
     normal: null,
     beklenen: '“Bursa” seçeneğinde az kişi olduğu için bu seçenek “Az kişili seçenekler” adıyla ayrı olarak orantılı dağıtıldı.',
   },
   {
-    ozgun: ['Trabzon', 'İzmir'],
-    hedef: 'Az kişili seçenekler + İzmir',
+    ozgun: [d('Trabzon'), d('İzmir')],
+    hedef: { kucuk_arti: ['İzmir'] },
     normal: 'İzmir',
     beklenen: '“Trabzon” seçeneğinde az kişi olduğu için “İzmir” ile birlikte orantılı dağıtıldı.',
   },
   {
-    ozgun: ['Bursa', 'Rize', 'Trabzon', 'İzmir'],
-    hedef: 'Az kişili seçenekler + İzmir',
+    ozgun: [d('Bursa'), d('Rize'), d('Trabzon'), d('İzmir')],
+    hedef: { kucuk_arti: ['İzmir'] },
     normal: 'İzmir',
     beklenen: '“Bursa”, “Rize” ve “Trabzon” seçeneklerinde az kişi olduğu için “İzmir” ile birlikte orantılı dağıtıldı.',
   },
   {
-    ozgun: ['Bursa × Erkek', 'Bursa × Kadın', 'İzmir × Kadın'],
-    hedef: 'Az kişili seçenekler + İzmir × Kadın',
+    ozgun: [d('Bursa', 'Erkek'), d('Bursa', 'Kadın'), d('İzmir', 'Kadın')],
+    hedef: { kucuk_arti: ['İzmir', 'Kadın'] },
     normal: 'İzmir × Kadın',
     beklenen:
       '“Bursa × Erkek” ve “Bursa × Kadın” seçeneklerinde az kişi olduğu için “İzmir × Kadın” ile birlikte orantılı dağıtıldı.',
   },
   {
-    ozgun: ['Bursa', 'Trabzon', 'İzmir'],
-    hedef: 'Tüm katılımcılar',
+    // İşaretli düzeyler arayüzün metniyle yazılır.
+    ozgun: [d({ ozel: 'eksik' }), d({ ozel: 'dogru' }), d('İzmir')],
+    hedef: { kucuk_arti: ['İzmir'] },
+    normal: 'İzmir',
+    beklenen: '“Eksik” ve “DOĞRU” seçeneklerinde az kişi olduğu için “İzmir” ile birlikte orantılı dağıtıldı.',
+  },
+  {
+    ozgun: [d('Bursa'), d('Trabzon'), d('İzmir')],
+    hedef: 'tum',
     normal: 'İzmir',
     beklenen: 'Seçeneklerde gruplara bölünecek kadar kişi olmadığı için bu bilgi orantılı dağıtılamadı.',
   },
@@ -389,7 +399,17 @@ test('TABAKA_BIRLESTIRILDI: çekirdeğin her etiket biçiminde düz Türkçe, �
     }
   }
   // Ekranın cümlesi aynı işlevden gelir (çökmede ekranda cümle yok: TABAKALAMA_KAPALI anlatır).
-  assert.equal(birlestirmeMetni({ ozgun: ['Bursa'], hedef: 'Tüm katılımcılar' }), null);
+  assert.equal(birlestirmeMetni({ ozgun: [d('Bursa')], hedef: 'tum' }), null);
+});
+
+test('TABAKA_BIRLESTIRILDI: verideki "Az kişili seçenekler" değeri hedef sanılmaz', () => {
+  // Bugünkü yapıda düz değer bir özgün tabakadır; metni ayrıştırılmaz.
+  assert.equal(birlestirmeMetni({ ozgun: [d('Bursa')], hedef: d('Az kişili seçenekler') }), null);
+});
+
+test('NADIR_DUZEY: işaretli düzeyler arayüzün metniyle', () => {
+  const m = uyariMetni({ kod: 'NADIR_DUZEY', sutun: 'Onay', duzeyler: [{ ozel: 'dogru' }, 'x'] });
+  assert.match(m, /“DOĞRU”, “x”/);
 });
 
 test('DEGISKEN_SAYISI_COK_FAZLA ayrıntısı (çekirdeğin sayıları) ekranda gösterilmez', () => {

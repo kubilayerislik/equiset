@@ -82,6 +82,8 @@ export function yapilandirmaKur(d: Durum, simdiMs: number): AllocationConfig {
     missing: d.gelismis.eksik,
     seed: d.gelismis.tohum,
     created_at_unix_ms: simdiMs,
+    // Sonuç dosyasının dili (spec §4.1); arayüzün dili Görev 7a/11'de buraya bağlanır.
+    dil: "tr",
   };
 }
 

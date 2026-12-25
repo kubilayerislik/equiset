@@ -40,6 +40,7 @@ fn calistir(
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     };
     let mut a = Allocator::new(bayt, c).unwrap();
     assert!(a.step(u32::MAX).unwrap().accepted);

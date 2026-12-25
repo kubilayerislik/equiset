@@ -34,6 +34,21 @@ Eski sürümlerin ürettiği sonuç dosyaları; yeni sürümlerin bunları okuya
   aynıdır: `cbf105783fa93aa1a4169fb9d7a789609f9848add3f495a038a0f2621470a92d`.
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
 
+## v0.3.1-ornek-kucuk-sonuc.xlsx
+
+- Kaynak sürüm: `v0.3.1` etiketi (`bicim_surumu` 2).
+- Üretim (24 Aralık 2026): v0.2.0 fikstürüyle aynı yöntem. `v0.3.1` ağacında, depo dışında geçici
+  bir `git worktree` (`git worktree add --detach <geçici-dizin>/v031 v0.3.1`) açıldı;
+  `crates/core/tests/altin.rs` içindeki `uret` işlevine, `sonuc_yaz` çağrısının hemen ardından,
+  `ad == "ornek_kucuk"` iken baytları `EQUISET_FIKSTUR_YAZ` ortam değişkeninin gösterdiği dosyaya
+  yazan birkaç satır geçici olarak eklendi ve şu komut çalıştırıldı:
+  `EQUISET_FIKSTUR_YAZ=<depo>/testdata/surumler/v0.3.1-ornek-kucuk-sonuc.xlsx cargo test -p
+  equiset-core --locked --test altin ornek_kucuk` (ayrı `CARGO_TARGET_DIR` ile). Etikete hiçbir
+  şey işlenmedi; worktree `git worktree remove --force` ile kaldırıldı.
+- Doğrulama: SHA-256 değeri `git show v0.3.1:testdata/altin/1c-ornek_kucuk.json` içindeki
+  `xlsx_sha256` ile aynıdır: `19c75d6067a1f99b6000428cd2523778d7497d9da93087986d8c005588d52370`.
+- Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
+
 ## v0.2.0-sablon.json ve v0.3.0-sablon.json
 
 - Kaynak sürüm: `v0.2.0` ve `v0.3.0` etiketleri (şablon v0.2.0'da geldi; v0.1.0'da yoktu).
@@ -51,7 +66,7 @@ Eski sürümlerin ürettiği sonuç dosyaları; yeni sürümlerin bunları okuya
 
 ## Sürüm 1 dosyalarının okunması
 
-Bu üç fikstür `bicim_surumu` 1'dir (sütunlarda `role` alanı). `parametreler_oku` sürüm 1'in `config`'ini
+v0.1.0, v0.2.0 ve v0.3.0 fikstürleri `bicim_surumu` 1'dir (sütunlarda `role` alanı). `parametreler_oku` sürüm 1'in `config`'ini
 `crates/core/src/io/eski.rs` içindeki tek çeviriden (`rol_cevir`, spec §5) geçirir: `id` →
 `kimlik_sutunu`; `numeric` → sayı + dengelensin; `categorical` → seçenek + dengelensin; `stratum` →
 seçenek + dengelensin + orantılı dağıt; `unused` ve kimliğin türü → `kullanilamaz`, kapalı; `alfa` = 0,05.
@@ -64,6 +79,19 @@ Birden fazla `id` reddedilir. `tests/parametreler.rs` (`v010_v020_v030_fikstur_o
 `tests/sablon.rs` (`v010_sonucu_sablon_olur`, `v030_sonuc_xlsx_sablon_olarak_okunur`,
 `v020_v030_sablon_json_okunur`) ve `tests/sablon_eslestir.rs` (`v010_sonucu_eslesir`,
 `v030_xlsx_unused_tarih_kullanilamaz_onerilir`) sınar.
+
+## Sürüm 2 ve 3; makine değerlerinin çevrilmesi
+
+`bicim_surumu` 2 (v0.3.1) alanları bugünkü tiplerle okunur. Sürüm 3 (v0.4.0) `config.dil`'i,
+`sayfalar` eşlemesini (görev → sayfa adı), işaretli düzeyleri (`Duzey`: verideki değer düz metin,
+`{"ozel": "diger" | "eksik" | "dogru" | "yanlis"}`) ve yapılı tabaka etiketlerini (`TabakaEtiketi`)
+ekler; `sablon_surumu` de 3'tür. Sürüm 1–2 dosyalarında ve şablonlarında Türkçe yazılmış makine
+değerleri okunurken sürüm 3'ün yapısına çevrilir (`io::eski::sonuc_duzeylerini_cevir`,
+`sablon_duzeylerini_cevir`; spec §4.3): `Diğer`, `Eksik`, `DOĞRU`, `YANLIŞ` işaretli düzeye;
+`Tüm katılımcılar`, `Az kişili seçenekler`, `Az kişili seçenekler + …` ve `a × b` tabaka
+etiketine. Sürüm 3'te düz metin her zaman verideki değerdir. 0 ve negatif sürüm reddedilir.
+`tests/bicim3.rs` (`eski_surumler_okunur`, `eski_metinler_isaretli_duzeye_cevrilir`,
+`surum_sifir_reddedilir`) ve `tests/parametreler.rs` (`v031_fikstur_okunur`) sınar.
 
 ## Faz 4 uyumluluk kuralı
 

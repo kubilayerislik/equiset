@@ -11,8 +11,8 @@ use equiset_core::io::sonuc::{
     SAYFA_PARAMETRELER, sayi_metni, sonuc_yaz,
 };
 use equiset_core::{
-    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, Cell, Role, Uyari,
-    parametreler_oku, parse_sheet, tohum_coz, tohum_metni,
+    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, Cell, Dil, Role,
+    TabakaEtiketi, Uyari, parametreler_oku, parse_sheet, tohum_coz, tohum_metni,
 };
 use ortak::{kimlik, sutunlar};
 use rust_xlsxwriter::Workbook;
@@ -47,6 +47,7 @@ fn yapilandirma(
         missing: MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 1_700_000_000_000,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -142,7 +143,7 @@ fn bes_sayfa_sirasiyla() {
             SAYFA_APA_EN
         ]
     );
-    assert_eq!(BICIM_SURUMU, 2);
+    assert_eq!(BICIM_SURUMU, 3);
 }
 
 #[test]
@@ -160,6 +161,8 @@ fn parametreler_anahtarlari_sabit_ve_ascii() {
     let mut beklenen: Vec<String> = [
         "bicim_surumu",
         "arac_surumu",
+        "dil",
+        "sayfalar",
         "olusturma_zamani",
         "girdi_dosyasi",
         "girdi_sayfasi",
@@ -359,7 +362,7 @@ fn yapilandirma_json_birlesince_gecerli() {
         .map(|s| metin(&s[2]))
         .collect();
     let j: serde_json::Value = serde_json::from_str(&parcalar.concat()).unwrap();
-    assert_eq!(j["bicim_surumu"], 2);
+    assert_eq!(j["bicim_surumu"], 3);
     let c: AllocationConfig = serde_json::from_value(j["config"].clone()).unwrap();
     assert_eq!(c, r.config);
     let m = j["atama"]["m"].as_f64().unwrap();
@@ -367,6 +370,7 @@ fn yapilandirma_json_birlesince_gecerli() {
     assert!(j["atama"]["gruplar"].is_array());
     assert!(j.get("rapor").is_none());
     for k in [
+        "sayfalar",
         "kriter",
         "plan",
         "girdi_sha256",
@@ -423,8 +427,14 @@ fn denge_sayfasi_satirlari_rapora_uyar() {
     let tablo = &s[bas + 1..];
     assert_eq!(tablo.len(), r.rapor.satirlar.len());
     for (x, y) in tablo.iter().zip(&r.rapor.satirlar) {
-        assert_eq!(metin(&x[0]), y.degisken);
-        assert_eq!(metin(&x[1]), y.duzey.clone().unwrap_or_default());
+        assert_eq!(metin(&x[0]), y.gorunen_ad(Dil::Tr));
+        assert_eq!(
+            metin(&x[1]),
+            y.duzey
+                .as_ref()
+                .map(|d| d.goster(Dil::Tr).into_owned())
+                .unwrap_or_default()
+        );
     }
 }
 
@@ -479,7 +489,7 @@ fn cok_uzun_tabaka_etiketi_kisaltilir_json_tam_kalir() {
         r.plan
             .tabakalar
             .iter()
-            .all(|t| t.etiket.encode_utf16().count() > 32_767)
+            .all(|t| t.etiket.goster(Dil::Tr).encode_utf16().count() > 32_767)
     );
 
     let x = sonuc_yaz(&r).unwrap();
@@ -513,11 +523,11 @@ fn cok_uzun_tabaka_etiketi_kisaltilir_json_tam_kalir() {
         .map(|s| metin(&s[2]))
         .collect();
     let j: serde_json::Value = serde_json::from_str(&parcalar.concat()).unwrap();
-    let etiketler: Vec<String> = j["plan"]["tabakalar"]
+    let etiketler: Vec<TabakaEtiketi> = j["plan"]["tabakalar"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|t| t["etiket"].as_str().unwrap().to_string())
+        .map(|t| serde_json::from_value(t["etiket"].clone()).unwrap())
         .collect();
     assert_eq!(
         etiketler,

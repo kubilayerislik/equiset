@@ -21,6 +21,7 @@ pub use tr::TR;
 
 /// Arayüzün ve dosyanın dili.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Dil {
     #[default]
@@ -97,6 +98,39 @@ metin_yapilari! {
         grup sayfa: SayfaAdlari;
         /// Hata ayrıntıları (spec §6): arayüzün "Ayrıntı" bölmesinde gösterilen metin.
         grup ayrinti: AyrintiMetinleri;
+        /// Dosyaya yazılan ve makinenin geri tanıdığı değerlerin görünen adları (spec §4.3).
+        grup deger: DegerMetinleri;
+    }
+
+    /// Makinenin okuduğu dile bağlı değerlerin görünen adları (spec §4.3, karar 7). Dosyada
+    /// dosyanın dilindeki ad yazılır; çekirdek bunları yapı olarak taşır (`Duzey`,
+    /// `TabakaEtiketi`, `GostergeSatiri`) ve metni yazarken kurar. İngilizce metinler taslaktır
+    /// (kesin metinleri proje sahibi verir; plan Görev 12).
+    pub struct DegerMetinleri {
+        /// Atama sayfasındaki Grup hücresi: gruplara alınmayan kişi. Her iki dildeki biçimi de
+        /// grup adı olarak yasaktır (`config::YASAK_GRUP_ADLARI`).
+        metin atanmadi: &'static str;
+        /// Atanmama nedeni: bilgisi eksik.
+        metin eksik_veri: &'static str;
+        /// Atanmama nedeni: rastgele seçilmedi.
+        metin secilmedi: &'static str;
+        /// Tek tabaka (`TabakaEtiketi::Tum`).
+        metin tum_katilimcilar: &'static str;
+        /// Az kişili seçeneklerin birleşik tabakası (`TabakaEtiketi::Kucuk`).
+        metin az_kisili: &'static str;
+        /// Az kişili seçeneklerin katıldığı tabaka (`TabakaEtiketi::KucukArti`): katılınan
+        /// tabakanın etiketi.
+        kalip az_kisili_arti: fn(&str) -> String => ("A");
+        /// Birleştirilmiş nadir seçenekler (`Duzey::Diger`).
+        metin diger: &'static str;
+        /// Eksik değerlerin seçeneği (`Duzey::Eksik`).
+        metin eksik: &'static str;
+        /// Mantıksal doğru hücre (`Duzey::Dogru`).
+        metin dogru: &'static str;
+        /// Mantıksal yanlış hücre (`Duzey::Yanlis`).
+        metin yanlis: &'static str;
+        /// Eksik göstergesinin satır adı (`GostergeSatiri`): sütunun başlığı.
+        kalip gosterge: fn(&str) -> String => ("A");
     }
 
     /// Çekirdek hatalarının ayrıntı metinleri (spec §6; `CoreError::ayrinti_dilde`). Arayüz
@@ -169,6 +203,8 @@ metin_yapilari! {
         metin sablon_surumu_yok: &'static str;
         /// Şablon JSON'unda desteklenmeyen `sablon_surumu`.
         kalip gecersiz_sablon_surumu: fn(u64) -> String => (0);
+        /// Sonuç dosyasının makine JSON'unda 0 ya da negatif `bicim_surumu`.
+        kalip gecersiz_bicim_surumu: fn(i64) -> String => (0);
         /// WASM atayıcısı `finish`ten sonra kullanıldı (`GECERSIZ_DURUM`).
         metin gecersiz_durum: &'static str;
     }
@@ -207,7 +243,13 @@ metin_yapilari! {
     }
 }
 
-alan_sayici!(Metinler, ApaMetinleri, SayfaAdlari, AyrintiMetinleri);
+alan_sayici!(
+    Metinler,
+    ApaMetinleri,
+    SayfaAdlari,
+    AyrintiMetinleri,
+    DegerMetinleri
+);
 
 /// Bir metin kümesinin bütün alanları, tanım sırasıyla: (`Yapı.alan`, metin). Kalıp işlevleri
 /// örnek argümanlarıyla çağrılır. Eksiksizlik testleri içindir.

@@ -63,6 +63,7 @@ fn yapilandirma(
         missing,
         seed: 7,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 

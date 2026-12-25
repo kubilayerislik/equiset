@@ -268,12 +268,12 @@ fn yapilandirma_ayrintilari_metin_kumesinden() {
     );
     let zincir = [
         LevelMerge {
-            from: vec![s("a")],
-            to: s("b"),
+            from: vec!["a".into()],
+            to: "b".into(),
         },
         LevelMerge {
-            from: vec![s("b")],
-            to: s("c"),
+            from: vec!["b".into()],
+            to: "c".into(),
         },
     ];
     let e = birlestirmeleri_dogrula("Okul", &zincir).unwrap_err();

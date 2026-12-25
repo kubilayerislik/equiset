@@ -253,7 +253,7 @@ test('Kopyala: panoya yazar; pano yoksa alanın metni seçilir', async ({ page }
     .toEqual([0, deger.length, true]);
 });
 
-test('şablon kaydet: equiset-ayarlar-ornek-kucuk.json, sablon_surumu 2, başlangıç sayısı yok', async ({ page }) => {
+test('şablon kaydet: equiset-ayarlar-ornek-kucuk.json, sablon_surumu 3, başlangıç sayısı yok', async ({ page }) => {
   await gruplaraGec(page, ORNEK_KUCUK);
   await gelismisAc(page);
   const deger = await tohum(page).inputValue();
@@ -263,7 +263,9 @@ test('şablon kaydet: equiset-ayarlar-ornek-kucuk.json, sablon_surumu 2, başlan
   expect(d.suggestedFilename()).toBe('equiset-ayarlar-ornek-kucuk.json');
   const metin = await readFile(await d.path(), 'utf8');
   const json = JSON.parse(metin) as Record<string, unknown>;
-  expect(json.sablon_surumu).toBe(2);
+  expect(json.sablon_surumu).toBe(3);
+  // Dil şablona yazılmaz (spec §4.1).
+  expect(metin).not.toContain('"dil"');
   expect(metin).not.toContain('"seed"');
   expect(metin).not.toContain(deger);
   expect(json.grup_etiketleri).toEqual(['Deney', 'Kontrol']);

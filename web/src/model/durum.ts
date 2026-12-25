@@ -17,6 +17,7 @@ import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { Tur } from "../tipler/cekirdek/Tur.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import type { WasmIstemciHatasi } from "../wasm-istemci-cekirdek.ts";
+import { duzeyAdi } from "./duzey.ts";
 import {
   COK_SECENEK_BILGISI,
   KIMLIK_BENZERI_NEDENI,
@@ -399,7 +400,7 @@ export function tekDegerBosIletisi(d: Durum, b: BilgiAyari): string | null {
   const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
   if (!c || c.distinct !== 1 || c.missing === 0) return null;
   const deger = c.levels[0]?.[0];
-  return deger === undefined ? null : TEK_DEGER_BOS_ILETISI(c.header, deger);
+  return deger === undefined ? null : TEK_DEGER_BOS_ILETISI(c.header, duzeyAdi(deger));
 }
 
 /** Açık sütunun birleştirmelerden sonra kalan seçenek sayısı (her birleştirme tek seçenek olur). */
@@ -642,7 +643,11 @@ function bilgilerNedeni(d: Durum): string | null {
   return null;
 }
 
-const ATANMADI = "Atanmadı";
+/**
+ * Grup adı olarak kullanılamayan sözcükler: atanmayanların Grup hücresi, iki dilde de (çekirdek
+ * `YASAK_GRUP_ADLARI`; spec §4.3). Türkçe arayüzde İngilizcesi de reddedilir.
+ */
+export const YASAK_GRUP_ADLARI = ["Atanmadı", "Not assigned"] as const;
 const GRUP_ADI_SINIRI = 255;
 
 /** Gruplar ekranında alanların altında gösterilen doğrulama metinleri (yoksa `null`). */
@@ -672,9 +677,12 @@ function ilkHata(kurallar: [metin: string, hatali: (i: 0 | 1) => boolean][]): Al
 function adHatasi(d: Durum): AlanHatasi {
   const adlar = d.gruplar.adlar;
   const ayni = adlar[0].trim() === adlar[1].trim();
+  const yasak = (i: 0 | 1) => YASAK_GRUP_ADLARI.find((y) => adlar[i].trim() === y);
+  // İletide yazılan, alanda yazılmış yasak sözcüktür ("Atanmadı" ya da "Not assigned").
+  const yasakAd = yasak(0) ?? yasak(1) ?? YASAK_GRUP_ADLARI[0];
   return ilkHata([
     ["Grup adı boş olamaz.", (i) => adlar[i].trim() === ""],
-    ["Grup adı “Atanmadı” olamaz.", (i) => adlar[i].trim() === ATANMADI],
+    [`Grup adı “${yasakAd}” olamaz.`, (i) => yasak(i) !== undefined],
     ["İki grubun adı aynı olamaz.", () => ayni],
     [`Grup adı en çok ${GRUP_ADI_SINIRI} karakter olabilir.`, (i) => adlar[i].length > GRUP_ADI_SINIRI],
   ]);

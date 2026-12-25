@@ -160,7 +160,10 @@ fn eksik_ve_nadir_duzey_bilgisi() {
         (4, 5, 3)
     );
     let bolge = c("Bölge");
-    assert_eq!(bolge.rare_merge.as_ref().unwrap().to, "Diğer");
+    assert_eq!(
+        bolge.rare_merge.as_ref().unwrap().to,
+        equiset_core::Duzey::Diger
+    );
     let mut from = bolge.rare_merge.as_ref().unwrap().from.clone();
     from.sort();
     assert_eq!(from, ["Ada", "Merkez"]);
@@ -310,9 +313,13 @@ mod ondalik {
         let c = &sch.columns[0];
         assert!(matches!(c.ondalik, OndalikCikarim::Belirsiz { .. }));
         assert_eq!(c.tur, Tur::Secenek);
-        let adlar: Vec<&str> = c.levels.iter().map(|(k, _)| k.as_str()).collect();
+        let adlar: Vec<String> = c
+            .levels
+            .iter()
+            .map(|(k, _)| k.goster(equiset_core::Dil::Tr).into_owned())
+            .collect();
         assert!(
-            adlar.contains(&"1.100") && adlar.contains(&"3.300"),
+            adlar.contains(&"1.100".to_string()) && adlar.contains(&"3.300".to_string()),
             "{adlar:?}"
         );
         let m = c.rare_merge.clone().expect("nadir düzey önerisi");
@@ -341,9 +348,10 @@ mod ondalik {
             missing: MissingMethod::MeanIndicator,
             seed: 1,
             created_at_unix_ms: 0,
+            dil: equiset_core::Dil::Tr,
         };
         let (mat, _) = encode(&p, &cfg).expect("önerilen birleştirme geçerli");
-        assert!(mat.variables[0].levels.contains(&"1.100".to_string()));
+        assert!(mat.variables[0].levels.contains(&"1.100".into()));
     }
 }
 

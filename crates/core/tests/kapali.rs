@@ -84,6 +84,7 @@ fn yapilandirma(
         missing,
         seed: 20_261_217,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -128,7 +129,7 @@ fn bolge(n: usize, bosluk: impl Fn(usize) -> bool) -> Vec<H> {
 fn kapali<'a>(r: &'a AllocationResult, ad: &str) -> Vec<&'a RaporSatiri> {
     r.kapali_satirlar
         .iter()
-        .filter(|s| s.degisken == ad || s.degisken == format!("Eksik: {ad}"))
+        .filter(|s| s.degisken == ad)
         .collect()
 }
 
@@ -179,7 +180,8 @@ fn kapali_sayi_bosluklu_gosterge_satiri_var() {
         assert_eq!(s[0].tur, SatirTuru::Sayisal);
         assert_eq!(s[0].degisken, "Boy");
         assert_eq!(s[1].tur, SatirTuru::Gosterge);
-        assert_eq!(s[1].degisken, "Eksik: Boy");
+        assert_eq!(s[1].degisken, "Boy");
+        assert_eq!(s[1].gorunen_ad(equiset_core::Dil::Tr), "Eksik: Boy");
         // Sayılar gruptaki gözlenen değerlerden; eksikler ayrı sayılır.
         let (mut et, mut ec, mut vt) = (0u32, 0u32, Vec::new());
         for (g, p) in gruplu_satirlar(&r) {
@@ -244,7 +246,7 @@ fn kapali_secenek_eksik_duzey_en_sonda_ve_teste_dahil() {
         let s = kapali(&r, "Bolge");
         assert_eq!(s.len(), 4, "{yontem:?}: {s:?}");
         assert!(s.iter().all(|x| x.tur == SatirTuru::Duzey));
-        assert_eq!(s[3].duzey.as_deref(), Some("Eksik"));
+        assert_eq!(s[3].duzey, Some(equiset_core::Duzey::Eksik));
         // Yüzde paydası gruptaki herkes (eksikler dahil); sayılar toplamı grup büyüklüğü.
         let mut tf = Vec::new();
         let mut cf = Vec::new();
@@ -555,8 +557,8 @@ fn kapali_secenek_tek_dolu_duzey_ve_bosluk_tabloda() {
         );
         let s = kapali(&r, "Cevap");
         assert_eq!(s.len(), 2, "{s:?}");
-        assert_eq!(s[0].duzey.as_deref(), Some("Evet"));
-        assert_eq!(s[1].duzey.as_deref(), Some("Eksik"));
+        assert_eq!(s[0].duzey, Some("Evet".into()));
+        assert_eq!(s[1].duzey, Some(equiset_core::Duzey::Eksik));
         let p = s[0].test.as_ref().and_then(|t| t.p).expect("test tanımlı");
         assert!((0.0..=1.0).contains(&p));
     }
@@ -585,7 +587,7 @@ fn kapali_secenek_atananlarda_tek_duzey_p_tanimsiz() {
     assert_eq!(r.kodlama.excluded, vec![7]);
     let s = kapali(&r, "Cevap");
     assert_eq!(s.len(), 1, "{s:?}");
-    assert_eq!(s[0].duzey.as_deref(), Some("Eksik"));
+    assert_eq!(s[0].duzey, Some(equiset_core::Duzey::Eksik));
     assert_eq!(oran(&s[0].deney), (14, 14));
     assert_eq!(oran(&s[0].kontrol), (15, 15));
     assert!(s[0].test.is_none(), "{:?}", s[0].test);

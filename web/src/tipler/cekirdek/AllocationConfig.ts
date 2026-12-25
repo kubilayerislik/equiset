@@ -3,6 +3,7 @@
 import type { AcceptanceProb } from "./AcceptanceProb";
 import type { Alfa } from "./Alfa";
 import type { ColumnSpec } from "./ColumnSpec";
+import type { Dil } from "./Dil";
 import type { MissingMethod } from "./MissingMethod";
 
 /**
@@ -25,4 +26,9 @@ seed: string,
 /**
  * JSON'da sayı (güvenli tamsayı aralığında).
  */
-created_at_unix_ms: number, };
+created_at_unix_ms: number, 
+/**
+ * Sonuç dosyasının dili (spec §4.1): arayüzün o anki dili. Şablondan alınmaz; alanı
+ * olmayan (sürüm 1–2) dosyalarda Türkçe.
+ */
+dil: Dil, };

@@ -73,6 +73,7 @@ const ortak = {
   group_labels: ['Deney', 'Kontrol'] as [string, string],
   seed: TOHUM,
   created_at_unix_ms: SABIT_SAAT,
+  dil: 'tr' as const,
 };
 
 const ORNEK_KUCUK: Senaryo = {
@@ -177,7 +178,7 @@ const SENARYOLAR: Senaryo[] = [
         sutun(2, 'Gelir', 'numeric'),
         sutun(3, 'Cinsiyet', 'categorical'),
         // Arayüzün ön seçili "Diğer" önerisi (az görülen Merkez, Ada).
-        sutun(4, 'Bölge', 'categorical', [{ from: ['Merkez', 'Ada'], to: 'Diğer' }]),
+        sutun(4, 'Bölge', 'categorical', [{ from: ['Merkez', 'Ada'], to: { ozel: 'diger' } }]),
         sutun(5, 'Kayıt tarihi', 'unused'),
         sutun(6, 'Gönüllü', 'categorical'),
       ],

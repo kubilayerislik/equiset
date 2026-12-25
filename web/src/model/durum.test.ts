@@ -76,7 +76,7 @@ const TEMEL = sema([
   sutun(3, "Not", { tur: "kullanilamaz" }),
   sutun(4, "Meslek", {
     levels: [["Öğretmen", 20], ["Pilot", 1], ["Avukat", 1]],
-    rare_merge: { from: ["Pilot", "Avukat"], to: "Diğer" },
+    rare_merge: { from: ["Pilot", "Avukat"], to: { ozel: "diger" } },
   }),
 ]);
 
@@ -370,7 +370,7 @@ test("kapali_secenek_varsayilan_birlestirme_yok", () => {
   // Meslek: dosyanın "Diğer" önerisi açılışta seçili, ama kullanıcının seçimi değil.
   let d = oku();
   const merges = (x: Durum) => yapilandirmaKur(x, SIMDI).columns[4].merges;
-  assert.deepEqual(merges(d), [{ from: ["Pilot", "Avukat"], to: "Diğer" }]);
+  assert.deepEqual(merges(d), [{ from: ["Pilot", "Avukat"], to: { ozel: "diger" } }]);
   d = indirge(d, { tur: "bilgiKapa", index: 4 });
   assert.equal(d.bilgiler[4].digerBirlestir, true);
   assert.equal(d.bilgiler[4].digerKullanici, false);
@@ -378,7 +378,7 @@ test("kapali_secenek_varsayilan_birlestirme_yok", () => {
   assert.deepEqual(merges(d), []);
   // Yeniden açılınca öneri yine uygulanır.
   d = indirge(d, { tur: "bilgiAc", index: 4 });
-  assert.deepEqual(merges(d), [{ from: ["Pilot", "Avukat"], to: "Diğer" }]);
+  assert.deepEqual(merges(d), [{ from: ["Pilot", "Avukat"], to: { ozel: "diger" } }]);
 });
 
 test("kapali_secenek_kullanici_secimi_korunur", () => {
@@ -391,7 +391,7 @@ test("kapali_secenek_kullanici_secimi_korunur", () => {
     { tur: "bilgiKapa", index: 4 },
   );
   assert.equal(d.bilgiler[4].digerKullanici, true);
-  assert.deepEqual(merges(d), [{ from: ["Pilot", "Avukat"], to: "Diğer" }]);
+  assert.deepEqual(merges(d), [{ from: ["Pilot", "Avukat"], to: { ozel: "diger" } }]);
   // "Ayrı tut" seçimi de korunur.
   d = uygula(oku(), { tur: "digerDegistir", index: 4, birlestir: false }, { tur: "bilgiKapa", index: 4 });
   assert.deepEqual(merges(d), []);
@@ -402,7 +402,7 @@ test("sablondan_gelen_birlestirme_kapali_sutunda_korunur", () => {
     sutun(0, "Kimlik", { kimlik_adayi: true }),
     sutun(1, "Meslek", {
       levels: [["Öğretmen", 20], ["Pilot", 3], ["Avukat", 2]],
-      rare_merge: { from: ["Pilot", "Avukat"], to: "Diğer" },
+      rare_merge: { from: ["Pilot", "Avukat"], to: { ozel: "diger" } },
     }),
   ]);
   const birlesme = [{ from: ["Pilot", "Avukat"], to: "Serbest" }];
@@ -463,7 +463,7 @@ test("çok seçenek bilgi satırı: kullanılamaz önerilen sütun açıkken, bi
       baslik: c.header,
       durum: "eslesen" as const,
       ...alan(c.index === 1 ? "secenek" : c.tur, c.index === 1),
-      birlestirmeler: c.index === 1 ? [{ from: ["A", "B", "C"], to: "Diğer" }] : [],
+      birlestirmeler: c.index === 1 ? [{ from: ["A", "B", "C"], to: { ozel: "diger" } }] : [],
       ondalik_ayirici: "otomatik" as const,
     })),
   });
@@ -917,6 +917,9 @@ test("Adım 3: grup adı kuralları", () => {
   const ad = (grup: 0 | 1, a: string) => devamNedeni(indirge(hazir(), { tur: "grupAdi", grup, ad: a }), 3);
   assert.equal(ad(0, "  "), "Grup adı boş olamaz.");
   assert.equal(ad(1, "Atanmadı"), "Grup adı “Atanmadı” olamaz.");
+  // İngilizce karşılığı da yasaktır (spec §4.3; çekirdek `YASAK_GRUP_ADLARI`).
+  assert.equal(ad(0, "Not assigned"), "Grup adı “Not assigned” olamaz.");
+  assert.equal(ad(1, " Not assigned "), "Grup adı “Not assigned” olamaz.");
   assert.equal(ad(1, " Deney "), "İki grubun adı aynı olamaz.");
   assert.equal(ad(0, "x".repeat(256)), "Grup adı en çok 255 karakter olabilir.");
   assert.equal(ad(0, "x".repeat(255)), null);

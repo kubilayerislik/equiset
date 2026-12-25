@@ -6,10 +6,11 @@ use rand_chacha::ChaCha20Rng;
 
 use crate::config::{LevelMerge, Role};
 use crate::encode::matrix::{KapaliOkuma, RawColumn, ham_sutun, kapali_okuma};
-use crate::encode::{EncodedColumn, build_levels};
+use crate::encode::{Duzey, EncodedColumn, build_levels};
 use crate::error::CoreError;
 use crate::kriter::Grup;
 use crate::math::{hipergeometrik_olasilik, ki_kare_ust, t_iki_yonlu_p};
+use crate::metin::Dil;
 use crate::rerand::AllocationResult;
 use crate::rng::{Akis, aralikli, kapali_uretec, uretec};
 use crate::schema::{Value, interpret_with};
@@ -108,13 +109,23 @@ pub struct TestSonucu {
     pub permutasyon: Option<u32>,
 }
 
+/// Eksik göstergesinin satırı (spec §4.3): göstergenin geldiği sütun (`ParsedSheet::headers`
+/// dizini, `ColumnSpec::index`). Satırın görünen adı ("Eksik: <başlık>") yazılırken kurulur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct GostergeSatiri {
+    pub sutun: u32,
+}
+
 /// Rapor satırı.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RaporSatiri {
-    /// Başlık; gösterge için "Eksik: <başlık>".
+    /// Sütunun başlığı (gösterge satırında da; görünen ad `gorunen_ad`).
     pub degisken: String,
-    pub duzey: Option<String>,
+    pub duzey: Option<Duzey>,
+    /// Yalnızca `tur = Gosterge` satırında.
+    pub gosterge: Option<GostergeSatiri>,
     pub tur: SatirTuru,
     pub deney: Ozet,
     pub kontrol: Ozet,
@@ -124,6 +135,16 @@ pub struct RaporSatiri {
     pub test: Option<TestSonucu>,
     pub eksik_t: u32,
     pub eksik_c: u32,
+}
+
+impl RaporSatiri {
+    /// Satırın verilen dildeki adı: başlık; gösterge satırında "Eksik: <başlık>".
+    pub fn gorunen_ad(&self, dil: Dil) -> String {
+        match self.gosterge {
+            Some(_) => (dil.metinler().deger.gosterge)(&self.degisken),
+            None => self.degisken.clone(),
+        }
+    }
 }
 
 /// |SMD| ≥ 0,1 mi?
@@ -224,7 +245,7 @@ fn oran(sayi: u32, n: u32) -> Option<f64> {
 /// Bir düzeyin satırı (test dışarıda doldurulur). `etiket`: true = Deney.
 fn duzey_satiri(
     degisken: String,
-    duzey_adi: Option<String>,
+    duzey_adi: Option<Duzey>,
     tur: SatirTuru,
     d: usize,
     duzey: &[usize],
@@ -245,6 +266,7 @@ fn duzey_satiri(
     RaporSatiri {
         degisken,
         duzey: duzey_adi,
+        gosterge: None,
         tur,
         deney: Ozet::Oran {
             n: nt,
@@ -421,9 +443,11 @@ fn deney_kontrol(result: &AllocationResult) -> Result<(Vec<usize>, Vec<bool>), C
 }
 
 /// Sayı bilgisinin satırları: `Sayisal` ve (`gostergeli` ise) `Gosterge`. `gozlem`: seçili
-/// kişilerin gözlenen değerleri (eksik `None`). Gösterge testi `rng`den çekebilir.
+/// kişilerin gözlenen değerleri (eksik `None`). Gösterge testi `rng`den çekebilir. `sutun`:
+/// sütunun `ColumnSpec::index`'i (gösterge satırının yapısı).
 fn sayisal_satirlar(
     baslik: &str,
+    sutun: u32,
     gozlem: &[Option<f64>],
     etiket: &[bool],
     gostergeli: bool,
@@ -445,6 +469,7 @@ fn sayisal_satirlar(
     satirlar.push(RaporSatiri {
         degisken: baslik.to_string(),
         duzey: None,
+        gosterge: None,
         tur: SatirTuru::Sayisal,
         deney: Ozet::Sayisal {
             n: ot.0,
@@ -465,13 +490,14 @@ fn sayisal_satirlar(
     if gostergeli {
         let duzey: Vec<usize> = gozlem.iter().map(|g| usize::from(g.is_none())).collect();
         let mut s = duzey_satiri(
-            format!("Eksik: {baslik}"),
+            baslik.to_string(),
             None,
             SatirTuru::Gosterge,
             1,
             &duzey,
             etiket,
         );
+        s.gosterge = Some(GostergeSatiri { sutun });
         s.test = kategorik_test(&duzey, 2, etiket, rng);
         satirlar.push(s);
     }
@@ -481,7 +507,7 @@ fn sayisal_satirlar(
 /// `duzeyler` dizini.
 fn secenek_satirlari(
     baslik: &str,
-    duzeyler: &[String],
+    duzeyler: &[Duzey],
     duzey: &[usize],
     etiket: &[bool],
     rng: &mut ChaCha20Rng,
@@ -545,6 +571,7 @@ pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreErro
             );
             sayisal_satirlar(
                 &var.header,
+                var.source,
                 &gozlem,
                 &etiket,
                 gostergeli,
@@ -635,6 +662,7 @@ pub(crate) fn kapali_raporu(
                 let gostergeli = kod.persons.iter().any(|&p| col[p as usize].is_none());
                 sayisal_satirlar(
                     &spec.header,
+                    spec.index,
                     &gozlem,
                     &etiket,
                     gostergeli,
@@ -643,7 +671,7 @@ pub(crate) fn kapali_raporu(
                 );
             }
             RawColumn::Categorical(col) => {
-                let keys: Vec<Option<String>> = kod
+                let keys: Vec<Option<Duzey>> = kod
                     .persons
                     .iter()
                     .map(|&p| col[p as usize].clone())
@@ -654,10 +682,10 @@ pub(crate) fn kapali_raporu(
                     .merges
                     .iter()
                     .filter_map(|m| {
-                        let from: Vec<String> = m
+                        let from: Vec<Duzey> = m
                             .from
                             .iter()
-                            .filter(|f| keys.iter().any(|k| k.as_deref() == Some(f.as_str())))
+                            .filter(|f| keys.iter().any(|k| k.as_ref() == Some(*f)))
                             .cloned()
                             .collect();
                         (!from.is_empty()).then(|| LevelMerge {
@@ -714,7 +742,8 @@ fn temizle_ic(
     kati: bool,
 ) -> Result<(), CoreError> {
     for (i, satir) in satirlar.iter_mut().enumerate() {
-        let degisken = satir.degisken.clone();
+        // Uyarı v0.3.1'deki adı taşır (gösterge satırında "Eksik: <başlık>").
+        let degisken = satir.gorunen_ad(Dil::Tr);
         let mut kontrol = |alan: &str, yol: &str, x: &mut Option<f64>| -> Result<(), CoreError> {
             if x.is_some_and(|v| !v.is_finite()) {
                 if kati {
@@ -785,6 +814,7 @@ mod tests {
         RaporSatiri {
             degisken: "Yaş".into(),
             duzey: None,
+            gosterge: None,
             tur: SatirTuru::Sayisal,
             deney: Ozet::Sayisal {
                 n: 5,

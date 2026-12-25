@@ -69,6 +69,7 @@ fn t_iptal_en_az_3000_cekim_gerektirir() {
         missing: MissingMethod::MeanIndicator,
         seed: T_IPTAL,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     };
     let mut a = Allocator::new(&bayt, cfg).unwrap();
     let ilk = a.step((IPTAL_EN_AZ_CEKIM - 1) as u32).unwrap();

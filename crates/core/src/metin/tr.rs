@@ -1,6 +1,6 @@
 //! Türkçe metinler.
 
-use super::{ApaMetinleri, AyrintiMetinleri, Metinler, SayfaAdlari};
+use super::{ApaMetinleri, AyrintiMetinleri, DegerMetinleri, Metinler, SayfaAdlari};
 
 /// Türkçe metin kümesi.
 pub const TR: Metinler = Metinler {
@@ -54,9 +54,35 @@ pub const TR: Metinler = Metinler {
         config_yok: "config yok",
         sablon_surumu_yok: "sablon_surumu yok ya da sayı değil",
         gecersiz_sablon_surumu: ayrinti::gecersiz_sablon_surumu,
+        gecersiz_bicim_surumu: ayrinti::gecersiz_bicim_surumu,
         gecersiz_durum: "atama tamamlandı; yeni atama için yeni bir Atayici oluşturun",
     },
+    // v0.3.1'deki değerlerle aynıdır (sonuc.rs, strata.rs, levels.rs, balance.rs'ten taşındı).
+    deger: DegerMetinleri {
+        atanmadi: "Atanmadı",
+        eksik_veri: "Eksik veri",
+        secilmedi: "Rastgele seçilmedi",
+        tum_katilimcilar: "Tüm katılımcılar",
+        az_kisili: "Az kişili seçenekler",
+        az_kisili_arti: deger::az_kisili_arti,
+        diger: "Diğer",
+        eksik: "Eksik",
+        dogru: "DOĞRU",
+        yanlis: "YANLIŞ",
+        gosterge: deger::gosterge,
+    },
 };
+
+/// Değer kalıpları.
+mod deger {
+    pub fn az_kisili_arti(etiket: &str) -> String {
+        format!("Az kişili seçenekler + {etiket}")
+    }
+
+    pub fn gosterge(baslik: &str) -> String {
+        format!("Eksik: {baslik}")
+    }
+}
 
 /// Ayrıntı kalıpları.
 mod ayrinti {
@@ -169,5 +195,9 @@ mod ayrinti {
 
     pub fn gecersiz_sablon_surumu(surum: u64) -> String {
         format!("geçersiz sablon_surumu: {surum}")
+    }
+
+    pub fn gecersiz_bicim_surumu(surum: i64) -> String {
+        format!("geçersiz bicim_surumu: {surum}")
     }
 }

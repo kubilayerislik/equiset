@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use super::{SABLON_SURUMU, Sablon};
 use crate::config::{birlestirmeleri_dogrula, etiketleri_dogrula};
 use crate::error::{Ayrinti, ayrinti};
-use crate::io::eski::{v1_sablon, v1_sablon_json};
+use crate::io::eski::{sablon_duzeylerini_cevir, v1_sablon, v1_sablon_json};
 use crate::io::parametreler::{parametreler_coz, parametreler_ham};
 use crate::{CoreError, Tur};
 
@@ -44,7 +44,9 @@ pub fn sablon_oku(bytes: &[u8]) -> Result<Sablon, CoreError> {
 }
 
 /// Sonuç xlsx'i: sürüm 1'in `config`'i doğrudan şablona çevrilir (Parametreler okuyucusunun
-/// `unused` → `kullanilamaz` çevirisine uğramaz); sürüm 2'de yapılandırma ve α olduğu gibi geçer.
+/// `unused` → `kullanilamaz` çevirisine uğramaz); sürüm 2–3'te yapılandırma ve α olduğu gibi
+/// geçer. Sürüm 1–2'nin metin düzeyleri `parametreler_ham`'da işaretli düzeye çevrilmiştir.
+/// Dosyanın dili şablona geçmez (spec §4.1).
 fn xlsx_oku(bytes: &[u8]) -> Result<Sablon, CoreError> {
     let (surum, mut deger) = parametreler_ham(bytes).map_err(eslestir)?;
     if surum == 1 {
@@ -61,7 +63,7 @@ fn xlsx_oku(bytes: &[u8]) -> Result<Sablon, CoreError> {
 fn json_oku(bytes: &[u8]) -> Result<Sablon, CoreError> {
     let metin = std::str::from_utf8(bytes).map_err(okunamadi)?;
     let metin = metin.strip_prefix('\u{FEFF}').unwrap_or(metin);
-    let deger: serde_json::Value = serde_json::from_str(metin).map_err(okunamadi)?;
+    let mut deger: serde_json::Value = serde_json::from_str(metin).map_err(okunamadi)?;
     let surum = deger
         .get("sablon_surumu")
         .and_then(serde_json::Value::as_u64)
@@ -72,9 +74,12 @@ fn json_oku(bytes: &[u8]) -> Result<Sablon, CoreError> {
             desteklenen: SABLON_SURUMU,
         });
     }
+    if matches!(surum, 1 | 2) {
+        sablon_duzeylerini_cevir(&mut deger);
+    }
     match surum {
         1 => v1_sablon_json(deger),
-        2 => serde_json::from_value(deger).map_err(okunamadi),
+        2 | 3 => serde_json::from_value(deger).map_err(okunamadi),
         _ => Err(gecersiz(ayrinti!(gecersiz_sablon_surumu(surum)))),
     }
 }

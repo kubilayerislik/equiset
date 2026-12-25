@@ -426,6 +426,7 @@ fn yapilandirma(e: &SablonEslesmesi) -> AllocationConfig {
         missing: e.eksik,
         seed: 1,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -461,7 +462,7 @@ fn ogrenim_sablonu(from: &[&str]) -> Sablon {
             SablonSutunu {
                 birlestirmeler: vec![
                     LevelMerge {
-                        from: from.iter().map(|s| s.to_string()).collect(),
+                        from: from.iter().map(|s| (*s).into()).collect(),
                         to: "Lisansüstü".into(),
                     },
                     LevelMerge {

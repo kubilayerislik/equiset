@@ -81,8 +81,10 @@ fn baslik_metni(c: &Cell) -> String {
         Cell::String(s) => s.trim().to_string(),
         Cell::Float(f) => f.to_string(),
         Cell::Int(i) => i.to_string(),
-        Cell::Bool(true) => "DOĞRU".to_string(),
-        Cell::Bool(false) => "YANLIŞ".to_string(),
+        // Başlık metni dilden bağımsızdır: şablon sütunları başlıkla eşlenir ve aynı dosya her
+        // arayüz dilinde aynı başlıkları vermelidir (spec §4.3, §12/5).
+        Cell::Bool(true) => crate::metin::TR.deger.dogru.to_string(),
+        Cell::Bool(false) => crate::metin::TR.deger.yanlis.to_string(),
         Cell::DateTime(f) => f.to_string(),
         Cell::DateTimeIso(s) | Cell::DurationIso(s) => s.trim().to_string(),
     }

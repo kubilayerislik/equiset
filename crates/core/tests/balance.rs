@@ -70,6 +70,7 @@ fn kur(sutunlar: Vec<(&str, Role, S)>, gruplar: &str, tohum: u64) -> AllocationR
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     };
     let mut a = Allocator::new(&bytes, config).unwrap();
     assert!(a.step(u32::MAX).unwrap().accepted);
@@ -221,10 +222,15 @@ fn eksik_gostergesi_satiri() {
         None,
     ];
     let r = kur(vec![("Yaş", Numeric, S::N(x))], "TTTTCCCC..", 3);
-    let g = sat(&r, "Eksik: Yaş");
+    let g: Vec<_> = sat(&r, "Yaş")
+        .into_iter()
+        .filter(|s| s.tur == SatirTuru::Gosterge)
+        .collect();
     assert_eq!(g.len(), 1);
     let g = g[0];
-    assert_eq!(g.tur, SatirTuru::Gosterge);
+    assert_eq!(g.gorunen_ad(equiset_core::Dil::Tr), "Eksik: Yaş");
+    // Sütun dizini: Kimlik (0), Yardim (1), Yaş (2).
+    assert_eq!(g.gosterge, Some(equiset_core::GostergeSatiri { sutun: 2 }));
     assert_eq!(g.duzey, None);
     assert_eq!(oran_ozet(&g.deney), (4, 2, Some(0.5)));
     assert_eq!(oran_ozet(&g.kontrol), (4, 1, Some(0.25)));
@@ -251,7 +257,7 @@ fn kategorik_ki_kare_ve_duzey_smd() {
     let s = sat(&r, "Kat");
     assert_eq!(s.len(), 3);
     assert!(s.iter().all(|x| x.tur == SatirTuru::Duzey));
-    assert_eq!(s[0].duzey.as_deref(), Some("a"));
+    assert_eq!(s[0].duzey, Some("a".into()));
     let (bt, bc) = (25.0_f64, 25.0_f64);
     let x2 = [(20.0, 30.0), (30.0, 20.0), (25.0, 25.0)]
         .iter()

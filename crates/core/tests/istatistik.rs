@@ -45,6 +45,7 @@ fn kur(
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     };
     Allocator::new(&bayt, c).unwrap()
 }

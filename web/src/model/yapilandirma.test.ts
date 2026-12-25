@@ -77,6 +77,7 @@ test("yapilandirmaKur: ornek-kucuk varsayılanları", () => {
     missing: "mean_indicator",
     seed: "42",
     created_at_unix_ms: SIMDI,
+    dil: "tr",
   });
 });
 

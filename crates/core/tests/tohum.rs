@@ -21,6 +21,7 @@ fn yapilandirma(seed: u64) -> AllocationConfig {
         missing: MissingMethod::MeanIndicator,
         seed,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 

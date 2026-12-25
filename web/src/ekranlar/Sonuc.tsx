@@ -10,6 +10,7 @@ import { HERKESTE_AYNI_ETIKETI, tabakalamaKapaliMetni, hataGosterimi, hataNesnes
 import { indir } from '../indir';
 import { ALFA_INDIRME_NOTU } from '../metinler-v031';
 import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
+import { duzeyAdi } from '../model/duzey';
 import { indirilmemisSonucVar, seciliIndirildi, tekrarUyarisiMetni, yeniDosyaSorusu } from '../model/durum';
 import { bilgiDurumlari, ekranUyarilari, eksikDokumu, farkAyrintilari, grafikBasligi, grafikOzeti, hukum, loveSatirlari, sabitAtananlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
 import { yeniTohum } from '../model/tohum';
@@ -42,7 +43,6 @@ const HUKUM_RENGI: Record<Hukum['tur'], string> = { iyi: 'text-success', dikkat:
 
 const sayi = (n: number) => n.toLocaleString('tr-TR');
 
-const GOSTERGE_ONEKI = 'Eksik: ';
 const TANIMSIZ_DEGER: GrafikDegeri = { fark: '—', deney: '—', kontrol: '—', p: '—', deney_ozet: '—', kontrol_ozet: '—' };
 
 function DurumSatiri({ d }: { d: BilgiDurumu }) {
@@ -108,8 +108,9 @@ function RaporTablosu({ satirlar, grafik, adlar }: { satirlar: RaporSatiri[]; gr
         <tbody>
           {satirlar.map((s, i) => {
             const gosterge = s.tur === 'Gosterge';
-            const bilgi = gosterge && s.degisken.startsWith(GOSTERGE_ONEKI) ? s.degisken.slice(GOSTERGE_ONEKI.length) : s.degisken;
-            const secenek = gosterge ? 'eksik' : s.tur === 'Duzey' ? (s.duzey ?? '—') : '';
+            // Gösterge satırında da `degisken` bilginin adıdır (spec §4.3; "Eksik: " öneki yok).
+            const bilgi = s.degisken;
+            const secenek = gosterge ? 'eksik' : s.tur === 'Duzey' ? (s.duzey === null ? '—' : duzeyAdi(s.duzey)) : '';
             const isaret = s.smd !== null && Number.isFinite(s.smd) && Math.abs(s.smd) >= 0.1;
             const g = grafik[i] ?? TANIMSIZ_DEGER;
             return (

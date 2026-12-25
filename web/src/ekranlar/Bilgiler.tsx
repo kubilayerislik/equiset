@@ -25,6 +25,7 @@ import {
 } from '../model/durum';
 import { baslikSoruEki, ondalikSorusu, sayiOkunusu } from '../model/sayi-okunusu';
 import { sayiOlmayanUyarisi } from '../model/sayi-olmayan';
+import { duzeyAdi } from '../model/duzey';
 import { digerBirlestirmeleri, sutunTuru } from '../model/yapilandirma';
 import {
   ANAHTAR_DURUMU,
@@ -166,8 +167,8 @@ function DigerOnerisi({ durum, b, gonder }: { durum: Durum; b: BilgiAyari; gonde
   const birlestirmeler = digerBirlestirmeleri(durum, b.index);
   if (birlestirmeler.length === 0) return null;
   const cumleler = birlestirmeler.map((m) => {
-    const ozet = `Az görülen ${m.from.length} seçenek (${m.from.join(', ')})`;
-    return b.digerBirlestir ? `${ozet} “${m.to}” adıyla birlikte ele alınacak.` : `${ozet} ayrı tutulacak.`;
+    const ozet = `Az görülen ${m.from.length} seçenek (${m.from.map(duzeyAdi).join(', ')})`;
+    return b.digerBirlestir ? `${ozet} “${duzeyAdi(m.to)}” adıyla birlikte ele alınacak.` : `${ozet} ayrı tutulacak.`;
   });
   return (
     <p data-testid="diger-onerisi" className="m-0 text-sm text-ink-2">
@@ -411,7 +412,7 @@ function SablonBandi({ durum }: { durum: Durum }) {
       {e.dosyada_olmayan.length > 0 && ` ${veListesi(e.dosyada_olmayan)} bu dosyada yok, atlandı.`}
       {e.bulunamayan_duzeyler
         .filter((d) => d.duzeyler.length > 0)
-        .map((d) => ` ${d.sutun}: ${veListesi(d.duzeyler)} bu dosyada yok.`)
+        .map((d) => ` ${d.sutun}: ${veListesi(d.duzeyler.map(duzeyAdi))} bu dosyada yok.`)
         .join('')}
     </div>
   );

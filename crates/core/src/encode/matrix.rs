@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::levels::{build_levels, level_key};
+use super::levels::{Duzey, build_levels, duzey_veride_yok, level_key};
 use crate::config::{
     AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role, Tur,
 };
@@ -17,7 +17,7 @@ use crate::uyari::Uyari;
 pub enum EncodedColumn {
     Numeric { source: u32 },
     MissingIndicator { source: u32 },
-    Dummy { source: u32, level: String },
+    Dummy { source: u32, level: Duzey },
 }
 
 /// Bir denge değişkeninin kodlama bilgisi.
@@ -27,7 +27,7 @@ pub struct VariableEncoding {
     pub header: String,
     pub role: Role,
     /// Kategorik/tabaka: `build_levels` sırası, `levels[0]` referans; sayısalda boş.
-    pub levels: Vec<String>,
+    pub levels: Vec<Duzey>,
     /// MeanIndicator ve sütunda eksik varsa ortalama.
     pub imputed_mean: Option<f64>,
     /// Uygun havuzdaki eksik hücre sayısı (çıkarmadan önce).
@@ -58,7 +58,7 @@ pub struct EncodedMatrix {
 /// Bir denge değişkeninin ham (yorumlanmış) sütunu; tüm satırlar için.
 pub(crate) enum RawColumn {
     Numeric(Vec<Option<f64>>),
-    Categorical(Vec<Option<String>>),
+    Categorical(Vec<Option<Duzey>>),
 }
 
 impl RawColumn {
@@ -432,19 +432,17 @@ pub fn encode(
                 blocks.push(block);
             }
             RawColumn::Categorical(col) => {
-                let keys: Vec<Option<String>> = persons.iter().map(|&p| col[p].clone()).collect();
+                let keys: Vec<Option<Duzey>> = persons.iter().map(|&p| col[p].clone()).collect();
                 // Birleştirmelerin `from` değerleri tüm satırlarda aranır; yalnızca
                 // uygun kişilerde bulunanlar `build_levels`e geçirilir.
                 let mut merges: Vec<LevelMerge> = Vec::with_capacity(spec.merges.len());
                 for m in &spec.merges {
                     let mut from = Vec::with_capacity(m.from.len());
                     for f in &m.from {
-                        if !col.iter().any(|k| k.as_deref() == Some(f.as_str())) {
-                            return Err(CoreError::GecersizYapilandirma(crate::error::ayrinti!(
-                                duzey_veride_yok(f)
-                            )));
+                        if !col.iter().any(|k| k.as_ref() == Some(f)) {
+                            return Err(duzey_veride_yok(f));
                         }
-                        if keys.iter().any(|k| k.as_deref() == Some(f.as_str())) {
+                        if keys.iter().any(|k| k.as_ref() == Some(f)) {
                             from.push(f.clone());
                         }
                     }

@@ -4,11 +4,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::encode::Duzey;
 use crate::error::{Ayrinti, CoreError, ayrinti};
-use crate::io::sonuc::GRUP_ATANMADI;
+use crate::metin::{Dil, EN, TR};
 
 /// Varsayılan grup etiketleri (deney, kontrol).
 pub const VARSAYILAN_ETIKETLER: (&str, &str) = ("Deney", "Kontrol");
+/// Grup adı olarak kullanılamayan sözcükler: atanmayanların Grup hücresi, iki dilde de
+/// (spec §4.3; Türkçe arayüzde İngilizcesi de reddedilir).
+pub const YASAK_GRUP_ADLARI: [&str; 2] = [TR.deger.atanmadi, EN.deger.atanmadi];
 /// Bir grup etiketinin en çok UTF-16 birimi (Atama sayfasının her satırına yazılır).
 pub const GRUP_ETIKETI_SINIRI: usize = 255;
 
@@ -38,6 +42,10 @@ pub struct AllocationConfig {
     /// JSON'da sayı (güvenli tamsayı aralığında).
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub created_at_unix_ms: i64,
+    /// Sonuç dosyasının dili (spec §4.1): arayüzün o anki dili. Şablondan alınmaz; alanı
+    /// olmayan (sürüm 1–2) dosyalarda Türkçe.
+    #[serde(default)]
+    pub dil: Dil,
 }
 
 /// `created_at_unix_ms` için geçerli aralık (ms): 1900–9999; rust_xlsxwriter
@@ -114,8 +122,8 @@ pub enum Role {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(deny_unknown_fields)]
 pub struct LevelMerge {
-    pub from: Vec<String>,
-    pub to: String,
+    pub from: Vec<Duzey>,
+    pub to: Duzey,
 }
 
 impl ColumnSpec {
@@ -196,8 +204,10 @@ pub fn etiketleri_dogrula(etiketler: &(String, String)) -> Result<(), CoreError>
             return gecersiz(ayrinti!(etiket_cok_uzun(deney, birim, GRUP_ETIKETI_SINIRI)));
         }
     }
-    if l_t == GRUP_ATANMADI || l_c == GRUP_ATANMADI {
-        return gecersiz(ayrinti!(etiket_ayrilmis(GRUP_ATANMADI)));
+    for etiket in [l_t, l_c] {
+        if let Some(yasak) = YASAK_GRUP_ADLARI.iter().find(|y| **y == etiket) {
+            return gecersiz(ayrinti!(etiket_ayrilmis(yasak)));
+        }
     }
     Ok(())
 }
@@ -206,27 +216,37 @@ pub fn etiketleri_dogrula(etiketler: &(String, String)) -> Result<(), CoreError>
 /// birleştirmenin hedefi başka bir birleştirmenin kaynağı olamaz (zincirleme yok).
 /// Hedefin kendi kaynakları arasında olması (`{K, Kadın} → K`) geçerlidir.
 pub fn birlestirmeleri_dogrula(sutun: &str, merges: &[LevelMerge]) -> Result<(), CoreError> {
-    let mut hedefler: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut hedefler: BTreeMap<&Duzey, &Duzey> = BTreeMap::new();
     for m in merges {
         for f in &m.from {
-            if let Some(onceki) = hedefler.insert(f.as_str(), m.to.as_str())
-                && onceki != m.to
+            if let Some(onceki) = hedefler.insert(f, &m.to)
+                && *onceki != m.to
             {
-                return Err(CoreError::GecersizYapilandirma(ayrinti!(
-                    duzey_cok_birlestirmede(sutun, f, onceki, &m.to)
+                // Düzeyler her dilin metniyle yazılır (işaretli düzeyin adı dile göre).
+                return Err(CoreError::GecersizYapilandirma(Ayrinti::metinden(
+                    "duzey_cok_birlestirmede",
+                    |t| {
+                        (t.ayrinti.duzey_cok_birlestirmede)(
+                            sutun,
+                            &f.metinle(t),
+                            &onceki.metinle(t),
+                            &m.to.metinle(t),
+                        )
+                    },
                 )));
             }
         }
     }
-    let kaynaklar: BTreeSet<&str> = hedefler
+    let kaynaklar: BTreeSet<&Duzey> = hedefler
         .iter()
         .filter(|(f, t)| f != t)
         .map(|(f, _)| *f)
         .collect();
     for m in merges {
-        if kaynaklar.contains(m.to.as_str()) {
-            return Err(CoreError::GecersizYapilandirma(ayrinti!(
-                zincirleme_birlestirme(sutun, &m.to)
+        if kaynaklar.contains(&m.to) {
+            return Err(CoreError::GecersizYapilandirma(Ayrinti::metinden(
+                "zincirleme_birlestirme",
+                |t| (t.ayrinti.zincirleme_birlestirme)(sutun, &m.to.metinle(t)),
             )));
         }
     }
@@ -350,8 +370,10 @@ mod tests {
             missing: MissingMethod::MeanIndicator,
             seed: u64::MAX,
             created_at_unix_ms: 1_700_000_000_000,
+            dil: Dil::En,
         };
         let j = serde_json::to_string(&c).unwrap();
+        assert!(j.ends_with(",\"dil\":\"en\"}"), "{j}");
         assert_eq!(serde_json::from_str::<AllocationConfig>(&j).unwrap(), c);
         assert!(j.contains("\"seed\":\"18446744073709551615\""));
         assert!(j.contains("\"mean_indicator\"") && j.contains("\"tur\":\"secenek\""));
@@ -373,6 +395,7 @@ mod tests {
             missing: MissingMethod::MeanIndicator,
             seed: 1,
             created_at_unix_ms: created_at,
+            dil: Dil::Tr,
         }
     }
 

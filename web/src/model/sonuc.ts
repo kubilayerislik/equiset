@@ -7,6 +7,7 @@ import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import { birlestirmeMetni, GRAFIK_METINLERI } from "../hatalar.ts";
+import { duzeyAdi } from "./duzey.ts";
 import {
   EKSIK_DOKUMU,
   EKSIK_DOKUMU_CAKISMA,
@@ -192,13 +193,19 @@ function dengelenenler(config: AllocationConfig): ColumnSpec[] {
   return config.columns.filter((c) => c.dengelensin);
 }
 
-/** Bir bilginin rapor satırları: kendi satırları ve eksik göstergesi ("Eksik: <ad>"). */
+/**
+ * Bir bilginin rapor satırları: kendi satırları ve eksik göstergesi. Gösterge satırının
+ * `degisken`'i de bilginin adıdır; türünden tanınır (spec §4.3).
+ */
 function satirlari(rapor: BalanceReport, ad: string): { kendi: RaporSatiri[]; gosterge: RaporSatiri[] } {
   return {
     kendi: rapor.satirlar.filter((s) => s.tur !== "Gosterge" && s.degisken === ad),
-    gosterge: rapor.satirlar.filter((s) => s.tur === "Gosterge" && s.degisken === "Eksik: " + ad),
+    gosterge: rapor.satirlar.filter((s) => s.tur === "Gosterge" && s.degisken === ad),
   };
 }
+
+/** Düzey satırının seçenek adı; düzey yoksa boş. */
+const secenekAdi = (s: RaporSatiri): string => (s.duzey === null ? "" : duzeyAdi(s.duzey));
 
 /** En büyük |SMD|'li satır (eşitlikte ilk); tanımlı SMD yoksa `null`. */
 function enBuyuk(satirlar: RaporSatiri[]): RaporSatiri | null {
@@ -234,7 +241,7 @@ function yuzde(x: number | null): string {
   return x === null ? "—" : "%" + Math.round(x * 100);
 }
 
-/** `bilgi`: satırın ait olduğu bilginin adı (eksik göstergesinde "Eksik: " öneki olmadan). */
+/** `bilgi`: satırın ait olduğu bilginin adı. */
 function aciklama(s: RaporSatiri, adlar: [string, string], bilgi: string): string {
   const deneyFazla = (s.smd as number) > 0;
   const grup = deneyFazla ? adlar[0] : adlar[1];
@@ -244,7 +251,7 @@ function aciklama(s: RaporSatiri, adlar: [string, string], bilgi: string): strin
   let ilk: string;
   if (s.tur === "Sayisal") ilk = `${grup} grubunda biraz daha yüksek.`;
   else if (s.tur === "Duzey")
-    ilk = `“${s.duzey ?? ""}” seçeneği ${grup} grubunda biraz daha fazla (${yuzde(a)} / ${yuzde(b)}).`;
+    ilk = `“${secenekAdi(s)}” seçeneği ${grup} grubunda biraz daha fazla (${yuzde(a)} / ${yuzde(b)}).`;
   else ilk = `“${bilgi}” bilgisi boş olan kişiler ${grup} grubunda biraz daha fazla (${yuzde(a)} / ${yuzde(b)}).`;
   return `${ilk} ${ONERI}`;
 }
@@ -316,7 +323,7 @@ export function farkAyrintilari(rapor: BalanceReport, durumlar: BilgiDurumu[]): 
       const sayisalFark = kendi.some((s) => s.tur === "Sayisal" && isaretli(s.smd));
       return {
         degisken: d.degisken,
-        secenekler: gorulen.filter((s) => isaretli(s.smd)).map((s) => s.duzey ?? ""),
+        secenekler: gorulen.filter((s) => isaretli(s.smd)).map(secenekAdi),
         gosterge: !sayisalFark && gosterge.some((s) => isaretli(s.smd)),
       };
     });
@@ -371,9 +378,9 @@ export function loveSatirlari(
       const satirlar: LoveSatiri[] = [];
       if (duzeyler.length === 2) {
         // Çekirdek iki düzeyin ikisini de yazar; |SMD|'leri eşittir, ilki gösterilir.
-        satirlar.push(loveSatiri(`${ad} · ${duzeyler[0].duzey ?? ""}`, duzeyler[0], sira(duzeyler[0])));
+        satirlar.push(loveSatiri(`${ad} · ${secenekAdi(duzeyler[0])}`, duzeyler[0], sira(duzeyler[0])));
       } else {
-        for (const s of kendi) satirlar.push(loveSatiri(s.tur === "Duzey" ? (s.duzey ?? "") : ad, s, sira(s)));
+        for (const s of kendi) satirlar.push(loveSatiri(s.tur === "Duzey" ? secenekAdi(s) : ad, s, sira(s)));
       }
       for (const s of gosterge) satirlar.push(loveSatiri(`${ad} · eksik`, s, sira(s)));
       const tum = [...kendi, ...gosterge];
@@ -412,7 +419,7 @@ export type GrafikOzeti = { satirlar: OzetSatiri[]; kalan: number; yakin: number
 /** Özet satırının adı: "İl · İstanbul", "Yaş" ya da eksik göstergesinde "“Yaş” bilgisi boş olanlar". */
 function ozetEtiketi(degisken: string, s: RaporSatiri | undefined): string {
   if (s?.tur === "Gosterge") return OZET_GOSTERGE_ETIKETI(degisken);
-  if (s?.tur === "Duzey") return `${degisken} · ${s.duzey ?? ""}`;
+  if (s?.tur === "Duzey") return `${degisken} · ${secenekAdi(s)}`;
   return degisken;
 }
 

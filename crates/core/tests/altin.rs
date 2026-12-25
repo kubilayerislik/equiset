@@ -139,6 +139,7 @@ fn yapilandirma(s: &Senaryo) -> AllocationConfig {
         missing: s.eksik,
         seed: s.tohum,
         created_at_unix_ms: 1_700_000_000_000,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -462,6 +463,7 @@ fn kapali_yapilandirma(bayt: &[u8]) -> AllocationConfig {
         missing: MissingMethod::ExcludeRows,
         seed: KAPALI_TOHUM,
         created_at_unix_ms: 1_700_000_000_000,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -519,11 +521,7 @@ fn kapali_bilgiler_kurgusu() {
     let sehir = &sema.columns[4];
     assert_eq!(
         sehir.rare_merge.as_ref().map(|m| m.from.clone()),
-        Some(vec![
-            "Van".to_string(),
-            "Kars".to_string(),
-            "Muş".to_string()
-        ]),
+        Some(vec!["Van".into(), "Kars".into(), "Muş".into()]),
         "Şehir'de nadir seçenek önerisi olmalı (kapalıyken uygulanmaz)"
     );
     let c = kapali_yapilandirma(KAPALI);

@@ -23,7 +23,9 @@ fn plan_kur(tabakalar: &[(usize, u32, u32)]) -> StrataPlan {
     let mut v = Vec::new();
     for (i, &(n_s, n_t, n_c)) in tabakalar.iter().enumerate() {
         v.push(Tabaka {
-            etiket: format!("T{i}"),
+            etiket: equiset_core::TabakaEtiketi::Degerler(vec![equiset_core::Duzey::Deger(
+                format!("T{i}"),
+            )]),
             ozgun: vec![vec![i as u32]],
             uyeler: (bas as u32..(bas + n_s) as u32).collect(),
             n_s: n_s as u32,

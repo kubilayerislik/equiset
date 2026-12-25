@@ -7,7 +7,7 @@ use super::bicim::{ApaBicimi, alfa_metni, p_degeri, p_degeri_alfa, sayi, yuzde};
 use super::{ApaSatiri, ApaTablosu, GrafikDegeri, Hucre, Parca};
 use crate::balance::{Ozet, RaporSatiri, SatirTuru, TestSonucu, TestTuru};
 use crate::config::{Alfa, Role};
-use crate::encode::{DUZEY_DIGER, DUZEY_EKSIK};
+use crate::encode::Duzey;
 use crate::kriter::Grup;
 use crate::metin::{Dil, Metinler};
 use crate::rerand::AllocationResult;
@@ -89,14 +89,10 @@ impl TabloDili {
         if self.en { en } else { tr }
     }
 
-    /// Seçenek adı: çekirdeğin ayırdığı düzey adları (`DUZEY_EKSIK`, `DUZEY_DIGER`)
-    /// İngilizcede çevrilir; kullanıcının düzey adları olduğu gibi kalır.
-    fn duzey_adi<'a>(&self, ad: &'a str) -> &'a str {
-        match ad {
-            DUZEY_EKSIK if self.en => "Missing",
-            DUZEY_DIGER if self.en => "Other",
-            _ => ad,
-        }
+    /// Seçenek adı: çekirdeğin ayırdığı (işaretli) düzeyler tablonun dilinde yazılır;
+    /// kullanıcının düzey adları olduğu gibi kalır.
+    fn duzey_adi<'a>(&self, d: &'a Duzey) -> std::borrow::Cow<'a, str> {
+        d.goster(self.dil)
     }
 }
 
@@ -377,7 +373,7 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
                     });
                 }
                 SatirTuru::Duzey => {
-                    if s.duzey.as_deref() == Some(DUZEY_EKSIK) {
+                    if s.duzey == Some(Duzey::Eksik) {
                         eksik_var = true;
                     }
                     // Blok tek değişkenin seçenekleridir; test ilk seçenek satırındadır.
@@ -412,7 +408,12 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
                         });
                     }
                     let ad = Kurucu::default()
-                        .duz(dil.duzey_adi(s.duzey.as_deref().unwrap_or("")))
+                        .duz(
+                            &s.duzey
+                                .as_ref()
+                                .map(|d| dil.duzey_adi(d))
+                                .unwrap_or_default(),
+                        )
                         .isaretli(", *n* (%)")
                         .bitir();
                     satirlar.push(ApaSatiri {

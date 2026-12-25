@@ -13,8 +13,8 @@ use equiset_core::io::sayfa::{SayfaGorevi, sayfa_bul};
 use equiset_core::io::sonuc::{GRUP_ATANMADI, sonuc_yaz};
 use equiset_core::metin::{EN, TR};
 use equiset_core::{
-    AcceptanceProb, Alfa, AllocationResult, DUZEY_DIGER, DUZEY_EKSIK, Grup, LevelMerge,
-    MissingMethod, Ozet, Role, SatirTuru, TestTuru, Uyari, alfa_ile,
+    AcceptanceProb, Alfa, AllocationResult, Dil, Duzey, Grup, LevelMerge, MissingMethod, Ozet,
+    Role, SatirTuru, TestTuru, Uyari, alfa_ile,
 };
 use rust_xlsxwriter::Workbook;
 use senaryolar::{KapaliSecenek, atayici, kapali_senaryo, testdata, yapilandirma};
@@ -276,7 +276,7 @@ fn ornek_kucuk_tr_virgul() {
         let h = &satir.hucreler;
         assert_eq!(
             metin(&h[0]),
-            format!("{}, n (%)", sec.duzey.as_deref().unwrap())
+            format!("{}, n (%)", sec.duzey.as_ref().unwrap().goster(Dil::Tr))
         );
         assert!(italik_var(&h[0], "n"));
         let Ozet::Oran { sayi: k, oran, .. } = &sec.deney else {
@@ -451,7 +451,7 @@ fn eksik_veri_ortalama() {
     let gostergeli: Vec<&str> = rap
         .iter()
         .filter(|s| s.tur == SatirTuru::Gosterge)
-        .map(|s| s.degisken.strip_prefix("Eksik: ").unwrap())
+        .map(|s| s.degisken.as_str())
         .collect();
     assert!(!gostergeli.is_empty());
     for (b, etiket) in [(TrVirgul, "Eksik, n (%)"), (En, "Missing, n (%)")] {
@@ -470,7 +470,7 @@ fn eksik_veri_ortalama() {
         // Kategorik değişkenin çekirdekte üretilen "Eksik" düzeyi: İngilizcede "Missing".
         let kategorik_eksik = rap
             .iter()
-            .filter(|s| s.tur == SatirTuru::Duzey && s.duzey.as_deref() == Some(DUZEY_EKSIK))
+            .filter(|s| s.tur == SatirTuru::Duzey && s.duzey == Some(Duzey::Eksik))
             .count();
         assert!(kategorik_eksik > 0);
         let adlar: Vec<String> = t.satirlar.iter().map(|s| metin(&s.hucreler[0])).collect();
@@ -489,7 +489,7 @@ fn eksik_veri_ortalama() {
             if var {
                 let g = rap
                     .iter()
-                    .find(|x| x.degisken == format!("Eksik: {}", s.degisken))
+                    .find(|x| x.tur == SatirTuru::Gosterge && x.degisken == s.degisken)
                     .unwrap();
                 let satir = &t.satirlar[i + 1];
                 assert!(satir.girinti);
@@ -653,16 +653,16 @@ fn en_cekirdek_duzey_adlari() {
     // Dortlu: r ve z "Diğer"e birleşir. Kayip: boş hücreler "Eksik" düzeyi.
     c.columns[6].merges = vec![LevelMerge {
         from: vec!["r".into(), "z".into()],
-        to: DUZEY_DIGER.into(),
+        to: Duzey::Diger,
     }];
     let r = atayici(&b, c).0;
-    let duzeyler: Vec<&str> = r
+    let duzeyler: Vec<&Duzey> = r
         .rapor
         .satirlar
         .iter()
-        .filter_map(|s| s.duzey.as_deref())
+        .filter_map(|s| s.duzey.as_ref())
         .collect();
-    assert!(duzeyler.contains(&DUZEY_DIGER) && duzeyler.contains(&DUZEY_EKSIK));
+    assert!(duzeyler.contains(&&Duzey::Diger) && duzeyler.contains(&&Duzey::Eksik));
     let adlar = |b| -> Vec<String> {
         apa_tablosu(&r, b)
             .satirlar
@@ -1195,7 +1195,7 @@ fn kapali_bilgi_dosya_sirasinda_ve_dipnotlu() {
             .kapali_satirlar
             .iter()
             .filter(|s| s.degisken == "Bolge")
-            .map(|s| format!("{}, n (%)", s.duzey.as_deref().unwrap()))
+            .map(|s| format!("{}, n (%)", s.duzey.as_ref().unwrap().goster(b.dil())))
             .collect();
         assert_eq!(duzeyler, beklenen);
 
@@ -1371,7 +1371,7 @@ fn eksik_varsa_not_cumlesi_var_yoksa_yok() {
         assert!(
             r.kapali_satirlar
                 .iter()
-                .any(|x| x.duzey.as_deref() == Some(DUZEY_EKSIK))
+                .any(|x| x.duzey == Some(Duzey::Eksik))
         );
         assert!(var_mi(&r));
     }

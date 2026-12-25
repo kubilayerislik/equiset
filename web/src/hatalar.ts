@@ -3,7 +3,9 @@
 import type { HataAlanlari } from './tipler/cekirdek/HataAlanlari';
 import type { HataKodu } from './tipler/cekirdek/HataKodu';
 import type { MissingMethod } from './tipler/cekirdek/MissingMethod';
+import type { TabakaEtiketi } from './tipler/cekirdek/TabakaEtiketi';
 import type { Uyari } from './tipler/cekirdek/Uyari';
+import { duzeyAdi, KUCUKLER, tabakaEtiketiAdi, tabakaEtiketiEsit } from './model/duzey.ts';
 import {
   cekirdekHatasiMi,
   type CekirdekHatasi,
@@ -271,10 +273,6 @@ export const GRAFIK_METINLERI = {
 /** Bilgi adsız `TABAKALAMA_KAPALI` metni. */
 export const TABAKALAMA_KAPALI_METNI = tabakalamaKapaliMetni();
 
-/** Çekirdeğin birleşik tabaka etiketleri (crates/core/src/strata.rs `ETIKET_KUCUK`). */
-const KUCUKLER = 'Az kişili seçenekler';
-const KUCUKLER_ARTI = KUCUKLER + ' + ';
-
 /**
  * Tabakalama tek tabakaya çöktüğünde (hedef "Tüm katılımcılar") birleştirme uyarısının metni.
  * `TABAKALAMA_KAPALI` ile aynı uyarı listesinde yan yana çıktığı için aynı cümle yinelenmez;
@@ -284,24 +282,27 @@ const BIRLESTIRME_COKTU = 'Seçeneklerde gruplara bölünecek kadar kişi olmad�
 
 /**
  * `TABAKA_BIRLESTIRILDI` için düz cümle ("tabaka" kelimesi geçmez); Sonuç ekranı ve uyarı
- * listesi aynı cümleyi kullanır. Hedef "Az kişili seçenekler": az kişili seçenekler kendi aralarında
- * birleşti. Hedef "Az kişili seçenekler + X": az kişili seçenekler X'e katıldı; çekirdek X'i
- * `ozgun`'un sonuna da yazar, ama X'te az kişi olduğu söylenmez. Başka hedef (çökmede
- * "Tüm katılımcılar") → `null`.
+ * listesi aynı cümleyi kullanır. Metin etiketlerin yapısından kurulur (spec §4.3), çekirdeğin
+ * metni ayrıştırılmaz. Hedef `kucuk`: az kişili seçenekler kendi aralarında birleşti. Hedef
+ * `kucuk_arti` (X): az kişili seçenekler X'e katıldı; çekirdek X'i `ozgun`'un sonuna da yazar,
+ * ama X'te az kişi olduğu söylenmez. Başka hedef (çökmede `tum`) → `null`.
  */
-export function birlestirmeMetni(u: { ozgun: string[]; hedef: string }): string | null {
+export function birlestirmeMetni(u: { ozgun: TabakaEtiketi[]; hedef: TabakaEtiketi }): string | null {
   let kucukler = u.ozgun;
   let ortak: string | null = null;
-  if (u.hedef.startsWith(KUCUKLER_ARTI)) {
-    ortak = u.hedef.slice(KUCUKLER_ARTI.length);
-    const i = kucukler.lastIndexOf(ortak);
+  const hedef = u.hedef;
+  if (typeof hedef === 'object' && 'kucuk_arti' in hedef) {
+    const katilinan: TabakaEtiketi = { degerler: hedef.kucuk_arti };
+    ortak = tabakaEtiketiAdi(katilinan);
+    let i = kucukler.length - 1;
+    while (i >= 0 && !tabakaEtiketiEsit(kucukler[i]!, katilinan)) i--;
     if (i >= 0) kucukler = [...kucukler.slice(0, i), ...kucukler.slice(i + 1)];
-  } else if (u.hedef !== KUCUKLER) {
+  } else if (hedef !== 'kucuk') {
     return null;
   }
   if (kucukler.length === 0) return null;
   const tek = kucukler.length === 1;
-  const neden = `${veListesi(kucukler)} ${tek ? 'seçeneğinde' : 'seçeneklerinde'} az kişi olduğu için`;
+  const neden = `${veListesi(kucukler.map(tabakaEtiketiAdi))} ${tek ? 'seçeneğinde' : 'seçeneklerinde'} az kişi olduğu için`;
   if (ortak !== null) return `${neden} ${tirnak(ortak)} ile birlikte orantılı dağıtıldı.`;
   const ad = tirnak(KUCUKLER);
   return tek
@@ -342,7 +343,7 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
   COK_DUZEYLI: (u) =>
     `${tirnak(u.sutun)} sütununda ${sayi(u.duzey_sayisi)} farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirin ya da bu bilgiyi kapalı bırakın.`,
   NADIR_DUZEY: (u) =>
-    `${tirnak(u.sutun)} sütununda çok az kişide görülen seçenekler var: ${liste(u.duzeyler)}. Bunları birleştirmeyi düşünün.`,
+    `${tirnak(u.sutun)} sütununda çok az kişide görülen seçenekler var: ${liste(u.duzeyler.map(duzeyAdi))}. Bunları birleştirmeyi düşünün.`,
   BIRLESIK_HUCRE: (u) =>
     `Dosyada ${u.bolge_sayisi === 1 ? 'bir' : sayi(u.bolge_sayisi)} birleştirilmiş alan var. Birleştirilen alandaki değer, alanın kapsadığı bütün hücrelere yazıldı. Bu doğru değilse birleştirmeyi Excel'de kaldırıp her satıra kendi değerini yazın.`,
   HATALI_HUCRE: (u) =>

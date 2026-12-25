@@ -22,12 +22,13 @@ import {
   type Eylem,
 } from "./durum.ts";
 import { yapilandirmaKur } from "./yapilandirma.ts";
-import {
-  COK_SECENEK_BILGISI,
-  KIMLIK_BENZERI_NEDENI,
-  TEK_DEGER_BOS_ILETISI,
-  YENI_DOSYA_SORUSU_ALFA,
-} from "../metinler-v031.ts";
+import { tr } from "../metin/tr.ts";
+
+// metinler-v031.ts kalktı (Görev 7b); metinler Türkçe metin kümesinde, adlar aynı.
+const COK_SECENEK_BILGISI = tr.bilgiler.cokSecenekBilgisi;
+const KIMLIK_BENZERI_NEDENI = tr.bilgiler.kimlikBenzeriNedeni;
+const TEK_DEGER_BOS_ILETISI = tr.bilgiler.tekDegerBos;
+const YENI_DOSYA_SORUSU_ALFA = tr.sonuc.yeniDosyaSorusuAlfa;
 import type { ColumnSchema } from "../tipler/cekirdek/ColumnSchema.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";

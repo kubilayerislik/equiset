@@ -7,7 +7,7 @@ use rand_chacha::ChaCha20Rng;
 use crate::config::{LevelMerge, Role};
 use crate::encode::matrix::{KapaliOkuma, RawColumn, ham_sutun, kapali_okuma};
 use crate::encode::{Duzey, EncodedColumn, build_levels};
-use crate::error::CoreError;
+use crate::error::{CoreError, ayrinti};
 use crate::kriter::Grup;
 use crate::math::{hipergeometrik_olasilik, ki_kare_ust, t_iki_yonlu_p};
 use crate::metin::Dil;
@@ -420,9 +420,7 @@ fn kategorik_test(
 /// Deney ve Kontrol kişileri (kişi sırasıyla): `persons` dizini ve etiket (true = Deney).
 fn deney_kontrol(result: &AllocationResult) -> Result<(Vec<usize>, Vec<bool>), CoreError> {
     if result.atama.gruplar.len() != result.kodlama.persons.len() {
-        return Err(CoreError::IcHata(
-            "denge: grup sayısı kişi sayısı değil".into(),
-        ));
+        return Err(CoreError::IcHata(ayrinti!(ic_denge_grup_sayisi)));
     }
     let mut secili: Vec<usize> = Vec::new();
     let mut etiket: Vec<bool> = Vec::new();
@@ -550,7 +548,7 @@ pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreErro
             .columns
             .iter()
             .position(|c| c.index == var.source)
-            .ok_or_else(|| CoreError::IcHata("denge: değişken sütunu yapılandırmada yok".into()))?;
+            .ok_or_else(|| CoreError::IcHata(ayrinti!(ic_denge_sutun_yok)))?;
         let spec = &result.config.columns[ci];
         if var.role == Role::Numeric {
             let ayirici =
@@ -700,9 +698,9 @@ pub(crate) fn kapali_raporu(
                 let duzey: Vec<usize> = secili
                     .iter()
                     .map(|&i| {
-                        tablo.assignment[i].map(|a| a as usize).ok_or_else(|| {
-                            CoreError::IcHata("kapalı: düzeyi atanmamış kişi".into())
-                        })
+                        tablo.assignment[i]
+                            .map(|a| a as usize)
+                            .ok_or_else(|| CoreError::IcHata(ayrinti!(ic_kapali_atanmamis)))
                     })
                     .collect::<Result<_, _>>()?;
                 secenek_satirlari(
@@ -749,9 +747,7 @@ fn temizle_ic(
         let mut kontrol = |alan: &str, yol: &str, x: &mut Option<f64>| -> Result<(), CoreError> {
             if x.is_some_and(|v| !v.is_finite()) {
                 if kati {
-                    return Err(CoreError::IcHata(format!(
-                        "denge: sonlu olmayan değer: satirlar[{i}].{yol}"
-                    )));
+                    return Err(CoreError::IcHata(ayrinti!(denge_sonlu_degil(i, yol))));
                 }
                 *x = None;
                 uyarilar.push(Uyari::SonluOlmayanIstatistik {

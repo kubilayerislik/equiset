@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::encode::Duzey;
 use crate::error::{Ayrinti, CoreError, ayrinti};
-use crate::metin::{Dil, EN, TR};
+use crate::metin::{Dil, EN, Metinler, TR};
 
 /// Varsayılan grup etiketleri (deney, kontrol).
 pub const VARSAYILAN_ETIKETLER: (&str, &str) = ("Deney", "Kontrol");
@@ -216,6 +216,15 @@ pub fn etiketleri_dogrula(etiketler: &(String, String)) -> Result<(), CoreError>
 /// birleştirmenin hedefi başka bir birleştirmenin kaynağı olamaz (zincirleme yok).
 /// Hedefin kendi kaynakları arasında olması (`{K, Kadın} → K`) geçerlidir.
 pub fn birlestirmeleri_dogrula(sutun: &str, merges: &[LevelMerge]) -> Result<(), CoreError> {
+    birlestirmeleri_dogrula_adla(|_| sutun, merges)
+}
+
+/// `birlestirmeleri_dogrula`; ayrıntıdaki sütun adı her dilin metin kümesinden gelir
+/// (`encode::build_levels`: `AyrintiMetinleri::birlestirme`).
+pub(crate) fn birlestirmeleri_dogrula_adla<'a>(
+    sutun_adi: impl Fn(&Metinler) -> &'a str,
+    merges: &[LevelMerge],
+) -> Result<(), CoreError> {
     let mut hedefler: BTreeMap<&Duzey, &Duzey> = BTreeMap::new();
     for m in merges {
         for f in &m.from {
@@ -227,7 +236,7 @@ pub fn birlestirmeleri_dogrula(sutun: &str, merges: &[LevelMerge]) -> Result<(),
                     "duzey_cok_birlestirmede",
                     |t| {
                         (t.ayrinti.duzey_cok_birlestirmede)(
-                            sutun,
+                            sutun_adi(t),
                             &f.metinle(t),
                             &onceki.metinle(t),
                             &m.to.metinle(t),
@@ -246,7 +255,7 @@ pub fn birlestirmeleri_dogrula(sutun: &str, merges: &[LevelMerge]) -> Result<(),
         if kaynaklar.contains(&m.to) {
             return Err(CoreError::GecersizYapilandirma(Ayrinti::metinden(
                 "zincirleme_birlestirme",
-                |t| (t.ayrinti.zincirleme_birlestirme)(sutun, &m.to.metinle(t)),
+                |t| (t.ayrinti.zincirleme_birlestirme)(sutun_adi(t), &m.to.metinle(t)),
             )));
         }
     }

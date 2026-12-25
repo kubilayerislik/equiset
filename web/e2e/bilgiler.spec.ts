@@ -15,7 +15,11 @@ import {
   tekDegerBosDosyasi,
 } from './fikstur/bilgiler.ts';
 import AxeBuilder from '@axe-core/playwright';
-import { COK_SECENEK_BILGISI, KIMLIK_BENZERI_NEDENI } from '../src/metinler-v031.ts';
+import { tr } from '../src/metin/tr.ts';
+
+// metinler-v031.ts kalktı (Görev 7b); metinler Türkçe metin kümesinde, adlar aynı.
+const COK_SECENEK_BILGISI = tr.bilgiler.cokSecenekBilgisi;
+const KIMLIK_BENZERI_NEDENI = tr.bilgiler.kimlikBenzeriNedeni;
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);

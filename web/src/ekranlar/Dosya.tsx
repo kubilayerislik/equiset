@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { EkranOzellikleri } from '../App';
 import { hataGosterimi, hataNesnesi } from '../hatalar';
-import { useMetinler } from '../metin/baglam';
+import { useDil, useMetinler } from '../metin/baglam';
 import { devamNedeni, indirilmemisSonucVar, yeniDosyaSorusu } from '../model/durum';
 import { yeniTohum } from '../model/tohum';
 import type { Sablon } from '../tipler/cekirdek/Sablon';
@@ -30,6 +30,7 @@ const BAG = 'cursor-pointer border-0 bg-transparent p-0 text-link hover:underlin
 export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
   const mt = useMetinler();
   const m = mt.dosya;
+  const [dil] = useDil();
   const durumRef = useRef(durum);
   durumRef.current = durum;
   const dosyaGirdisi = useRef<HTMLInputElement>(null);
@@ -284,7 +285,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
 
   const dosya = durum.dosya;
   const okunuyor = durum.okunuyor;
-  const neden = devamNedeni(durum, 1) ?? (yenidenBaslatiliyor ? m.okunuyor : null);
+  const neden = devamNedeni(durum, 1, mt) ??(yenidenBaslatiliyor ? m.okunuyor : null);
   const sablon = durum.sablon;
 
   let alan;
@@ -432,7 +433,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
     <>
       {iptalBildirimi && (
         <div data-testid="bildirim" className="mb-4">
-          <HataKutusu tur="bilgi" {...hataGosterimi({ kod: 'OKUMA_IPTAL_EDILDI', ayrinti: '' })} />
+          <HataKutusu tur="bilgi" {...hataGosterimi({ kod: 'OKUMA_IPTAL_EDILDI', ayrinti: '' }, dil)} />
         </div>
       )}
       <h1 className="mb-2 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-bold tracking-[-0.02em]">
@@ -448,11 +449,11 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
         onChange={dosyaGirdiDegisti}
       />
       {alan}
-      {bekleyen && <YeniDosyaOnayi className="mt-4" soru={yeniDosyaSorusu(durum)} onVazgec={onayVazgec} onGec={onayGec} />}
+      {bekleyen && <YeniDosyaOnayi className="mt-4" soru={yeniDosyaSorusu(durum, mt)} onVazgec={onayVazgec} onGec={onayGec} />}
       <p className="mt-2.5 text-sm text-ink-2">{m.yerelKalir}</p>
       {hata && (
         <div data-testid="dosya-hatasi" className="mt-2.5">
-          <HataKutusu tur="hata" {...hataGosterimi(hata)} />
+          <HataKutusu tur="hata" {...hataGosterimi(hata, dil)} />
         </div>
       )}
       {!okunuyor && !kaynak && <OrnekKarti className="mt-5" />}
@@ -486,7 +487,7 @@ export function Dosya({ durum, gonder, istemci, git }: EkranOzellikleri) {
         )}
         {sablonHatasi && (
           <div data-testid="sablon-hatasi" className="mt-2.5">
-            <HataKutusu tur="hata" {...hataGosterimi(sablonHatasi)} />
+            <HataKutusu tur="hata" {...hataGosterimi(sablonHatasi, dil)} />
           </div>
         )}
       </div>

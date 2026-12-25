@@ -4,10 +4,31 @@
 // sayıyı tekil–çoğul için alır ve kendi dilinde biçimler; yalnızca yazılan sayılar (tekil–çoğul
 // gerekmeyen) biçimlenmiş metin olarak gelir. Sayı biçimi Görev 8'de dile bağlanır.
 //
-// Bu görevde (7a) kabuk, küçük arayüz parçaları ve Dosya, Gruplar, Oluşturuluyor ekranları
-// buradadır; öteki ekranlar ve modüller Görev 7b'de taşınır.
+// Görev 7a kabuğu, küçük arayüz parçalarını ve Dosya, Gruplar, Oluşturuluyor ekranlarını; Görev
+// 7b öteki ekranları, hata ve uyarı metinlerini ve modüllerdeki metinleri buraya taşıdı.
+// İşaretlenen metinler arayüz parçasıyla sınırlıdır: `Parca[]` düz metin ve kalın (<b>) bölümler.
 import type { AcceptanceProb } from '../tipler/cekirdek/AcceptanceProb.ts';
+import type { Alfa } from '../tipler/cekirdek/Alfa.ts';
+import type { HataKodu } from '../tipler/cekirdek/HataKodu.ts';
 import type { MissingMethod } from '../tipler/cekirdek/MissingMethod.ts';
+import type { TestTuru } from '../tipler/cekirdek/TestTuru.ts';
+import type { WebKodu } from '../hatalar.ts';
+
+/** Metnin bir parçası: düz metin ya da kalın yazılan bölüm. */
+export type Parca = string | { kalin: string };
+
+/** Lisanslar penceresindeki üretilen bildirim metninin çerçevesi (`web/lisanslar/bildirim.ts`). */
+export type LisansCercevesi = {
+  /** Gömülü bileşenin etiketi: bileşen, içinde bulunduğu paket, sürümü ve lisansı. */
+  gomuluEtiket: (kimlik: string, paket: string, surum: string, lisans: string) => string;
+  telifMetinde: string;
+  telifYok: string;
+  /** Bölüm başlığı: sıra, lisans ve bileşen sayısı. */
+  bolum: (sira: number, lisans: string, bilesen: number) => string;
+  lisansMetni: string;
+  /** Baştaki paragraf: sürüm ve bileşen sayısı. */
+  giris: (surum: string, bilesen: number) => string;
+};
 
 /** Arayüzün dili; çekirdeğin `Dil` tipiyle aynı değerler (`tipler/cekirdek/Dil.ts`). */
 export type Dil = 'tr' | 'en';
@@ -104,4 +125,276 @@ export type Metinler = {
     /** `enIyi` biçimlenmiş sayı. */
     denemeler: (n: number, enIyi: string) => string;
   };
+  /** Çekirdeğin işaretli düzeylerinin ve tabaka etiketlerinin görünen adları (spec §4.3). */
+  deger: {
+    diger: string;
+    eksik: string;
+    dogru: string;
+    yanlis: string;
+    /** Az kişili seçeneklerin birleşik tabakası. */
+    azKisili: string;
+    /** Az kişili seçeneklerin katıldığı tabaka; `etiket` katılınan tabakanın adı. */
+    azKisiliArti: (etiket: string) => string;
+    tumKatilimcilar: string;
+    /** Atanmayanların Grup hücresi (grup adı olarak yasak). */
+    atanmadi: string;
+  };
+  /** Hata iletileri (tasarım §8). */
+  hata: {
+    /** Kod başına genel ileti. */
+    metinler: Record<HataKodu | WebKodu, string>;
+    /** Alanlardan kurulan iletiler (spec §6). */
+    hucreSatirSutun: (satir: number, sutun: string) => string;
+    hucreSatir: (satir: number) => string;
+    ondalikCeliski: (sutun: string) => string;
+    ondalikBelirsiz: (sutun: string) => string;
+    grupCokKucuk: (nT: number, nC: number) => string;
+    /** Taslak (Görev 6; kesin metin Görev 12). */
+    esikUlasilamaz: (sutun: string) => string;
+    grupBuyukluguAsimi: (nT: number, nC: number, toplam: number, n: number) => string;
+  };
+  /**
+   * Web katmanının kendi hatalarının teknik ayrıntısı ("Ayrıntı" bölmesi). Çekirdeğin hatasında
+   * ayrıntı çekirdekten iki dilde gelir.
+   */
+  teknik: {
+    isIptal: string;
+    atamaSuruyor: string;
+    zamanAsimi: (ms: number) => string;
+    /** Kapanmış istemci: kapanma nedeninin kodu ve ayrıntısı. */
+    kullanilamaz: (kod: string, ayrinti: string) => string;
+    sonucCozulemedi: (neden: string) => string;
+    workerHatasi: string;
+    yanitCozulemedi: string;
+    analizYok: string;
+  };
+  /**
+   * Uyarı metinleri (`hatalar.ts` `uyariMetni`). Listeler `hatalar.ts`'te bu kümenin parçalarıyla
+   * kurulur (`ve`, `tirnak`, `satirKalan`, `listeKalan`); kalıplar kurulmuş listeyi metin olarak alır.
+   */
+  uyari: {
+    /** Listenin son iki öğesi arasındaki bağlaç (boşluklarıyla). */
+    ve: string;
+    tirnak: (s: string) => string;
+    /** İlk satırlar ve kalan satır sayısı. */
+    satirKalan: (ilk: string, kalan: number) => string;
+    /** İlk öğeler ve kalan öğe sayısı. */
+    listeKalan: (ilk: string, kalan: number) => string;
+    kimlikOrnegi: (deger: string, satirlar: string) => string;
+    /** `kalan`: yazılmayan değer sayısı (0 ise yazılmaz). */
+    yinelenenKimlik: (sutun: string, ornekler: string, kalan: number) => string;
+    sabitSutun: (sutun: string) => string;
+    bosSutun: (sutun: string) => string;
+    cokDuzeyli: (sutun: string, duzeySayisi: number) => string;
+    nadirDuzey: (sutun: string, liste: string) => string;
+    birlesikHucre: (bolgeSayisi: number) => string;
+    hataliHucre: (sutun: string, satirlar: string) => string;
+    bosSatir: (n: number) => string;
+    yinelenenBaslik: (baslik: string, yeniAd: string) => string;
+    /** `sutun`: 1 tabanlı sütun sırası. */
+    hataliBaslik: (sutun: number, yeniAd: string) => string;
+    sayiOlmayanSatirlar: (sutun: string, satirlar: string) => string;
+    /** Okuma sırasında bilinen sayı ve örnek; `disarida`: "Gruplara alma" seçili. */
+    sayiOlmayan: (sutun: string, sayi: number, ornek: string, tekDeger: boolean, disarida: boolean) => string;
+    /** Grup adları yoksa `null`. */
+    eksikNedeniyleDisarida: (sayi: number, deney: string | null, kontrol: string | null) => string;
+    /** Az kişili seçenekler: liste, tek mi ve (varsa) katıldıkları tabakanın adı. */
+    birlestirme: (liste: string, tek: boolean, ortak: string | null) => string;
+    birlestirmeCoktu: string;
+    /** Orantılı dağıtılamayan bilgilerin listesi ve sayısı (0: adsız). */
+    tabakalamaKapali: (liste: string, sayi: number) => string;
+    /** `durum`: orantılı dağıtım işledi, yalnız rastgele; başka her değer: bağlam yok. */
+    olcutYok: (durum: 'baglamsiz' | 'orantili' | 'rastgele') => string;
+    rankDusuk: string;
+    sonluOlmayanIstatistik: (degisken: string) => string;
+    kullanilmayanSutunUyarilari: (sutunSayisi: number, uyariSayisi: number) => string;
+    kapaliSutunAtlandi: (sutun: string) => string;
+  };
+  /** Dosya ekranındaki örnek kart. */
+  ornek: {
+    baslik: string;
+    devami: string;
+    kurallar: readonly [string, string, string];
+    indir: string;
+  };
+  /** Sonuç ekranındaki APA tablosu: dil seçenekleri ve kopyalama. */
+  apaTablosu: {
+    dilGrubu: string;
+    trVirgul: string;
+    trNokta: string;
+    en: string;
+    kopyala: string;
+    kopyalandi: string;
+    /** Pano ve `execCommand` başarısızsa; tablo seçili kalır. */
+    secildi: (kisayol: string) => string;
+  };
+  /** Denge grafiği ve özeti. */
+  grafik: {
+    hepsiYakin: string;
+    /** `ogeler`: `uyari.ve` ile birleştirilmiş adlar. */
+    disinda: (ogeler: string) => string;
+    cokFark: (k: number) => string;
+    karsilastirmaYok: string;
+    secenekSayisi: (n: number) => string;
+    eksik: string;
+    yonerge: string;
+    serit: string;
+    eksenAdi: string;
+    yon: (grup: string) => string;
+    fark: string;
+    tabloBaglantisi: string;
+    grafikAdi: string;
+    orantiliBilgiler: string;
+    ozetDegerleri: (deneyAdi: string, deney: string, kontrolAdi: string, kontrol: string) => string;
+    ozetGostergeEtiketi: (bilgi: string) => string;
+    ozetYakin: (n: number) => string;
+    ozetKalan: (n: number) => string;
+    ozetOrantili: string;
+    ayrintiliGrafik: string;
+    /** ▲ ile başlar. */
+    isaretAciklamasi: string;
+    /**
+     * Satırın ekran okuyucu metni (`model/sonuc.ts` `grafikOkunan`). `fark` tanımsızsa `null`;
+     * `degerler` `okunanDegerler`'in metni ya da (katlı başlık satırında) `null`.
+     */
+    okunan: (ad: string, fark: string | null, yon: string | null, kucukFark: boolean, degerler: string | null) => string;
+    okunanDegerler: (deneyAdi: string, deney: string, kontrolAdi: string, kontrol: string) => string;
+    okunanAyni: string;
+    degerYok: string;
+  };
+  /** Bilgiler ekranı. */
+  bilgiler: {
+    baslik: string;
+    altSatir: string;
+    turYardimi: string;
+    anahtarDurumu: (acik: boolean) => string;
+    esitDagitEtiketi: string;
+    esitDagitYardimi: string;
+    tumuDurumu: (acik: number, toplam: number) => string;
+    tumunuAcKapa: string;
+    kullanilamazTuru: string;
+    secenekSayisi: (n: number) => string;
+    sayi: string;
+    turuDegistir: string;
+    turuDegistirEtiketi: (baslik: string) => string;
+    onayla: string;
+    onaylaEtiketi: (baslik: string) => string;
+    dengelensinEtiketi: (baslik: string) => string;
+    kimlikBenzeriNedeni: string;
+    tekDegerBos: (sutun: string, deger: string) => string;
+    apaGosterEtiketi: string;
+    cokSecenekBilgisi: (sutun: string, n: number) => string;
+    sabitSutunAciklamasi: string;
+    bosSutunAciklamasi: string;
+    kapaliCeliski: (sutun: string) => string;
+    rozetYeni: string;
+    rozetGozden: string;
+    /** Belirsiz ondalık ayırıcı sorusu: örneğin iki okunuşu ve Türkçe ekleri (`model/sayi-okunusu.ts`). */
+    ondalikSorusu: (
+      sutun: string,
+      ornek: string,
+      binlik: string,
+      binlikEk: string,
+      ondalik: string,
+      ondalikEk: string,
+    ) => string;
+    /** Okunuş kurulamazsa genel soru (örnekli ya da örneksiz). */
+    ondalikGenel: (sutun: string, ornek: string | undefined) => string;
+    nokta: string;
+    virgul: string;
+    ayiriciGrubu: (baslik: string) => string;
+    /** "Diğer" önerisi: seçenek sayısı, adları (virgülle) ve (birleştirilecekse) hedefin adı. */
+    digerOnerisi: (sayi: number, duzeyler: string, hedef: string | null) => string;
+    ayriTut: string;
+    birlestir: string;
+    sablonUygulandi: string;
+    sablonYeni: (yeni: number) => Parca[];
+    sablonGozden: (gozden: number) => Parca[];
+    sablonYeniVeGozden: (yeni: number, gozden: number) => Parca[];
+    /** `liste`: `uyari.veListesi` ile kurulmuş adlar. */
+    sablonDosyadaYok: (liste: string) => string;
+    sablonDuzeyYok: (sutun: string, liste: string) => string;
+    /** Şablonla dosya farklı kimlik önerdiğinde soru; `ek`ler Türkçe soru ekidir. */
+    kimlikSorusu: (sablondaki: string, sablondakiEk: string, yeni: string, yeniEk: string) => string;
+    kimlikEtiketi: string;
+    kimlikDegistirEtiketi: string;
+    degistir: string;
+    kimlikYok: string;
+    kimlikSecEtiketi: string;
+    sec: string;
+    kimlikSecimi: string;
+    kimlikYokSecenegi: string;
+  };
+  /** Devam düğmesini engelleyen nedenler ve Gruplar alanlarının doğrulama metinleri. */
+  denetim: {
+    onceDosya: string;
+    eslestiriliyor: string;
+    belirsizSecim: (baslik: string) => string;
+    celiskiOkunamiyor: (baslik: string) => string;
+    gozdenOnayla: (n: number) => string;
+    yeniOnayla: (n: number) => string;
+    kimlikSecin: string;
+    enAzBir: string;
+    adBos: string;
+    adYasak: (ad: string) => string;
+    adlarAyni: string;
+    adUzun: (sinir: number) => string;
+    sayiAz: string;
+    /** `kalan` biçimlenmemiş sayı (v0.3.1). */
+    sayiToplam: (kalan: number) => string;
+    tohumGecersiz: string;
+  };
+  /** Sonuç ekranı. */
+  sonuc: {
+    pNotu: string;
+    testAdlari: Record<TestTuru, string>;
+    kucukFark: string;
+    dengeli: string;
+    herkesteAyni: string;
+    orantiliDagitildi: string;
+    orantiliDagitilamadi: string;
+    tabloBilgi: string;
+    tabloSecenek: string;
+    tabloEksik: string;
+    grupSayilari: (deneyAdi: string, nT: number, kontrolAdi: string, nC: number) => string;
+    disarida: (n: number) => string;
+    excelIndir: string;
+    indirildi: string;
+    sablonKaydet: string;
+    ayrintiliRapor: string;
+    tablo: string;
+    teknikOzet: string;
+    /** Teknik özetin "p" öncesi ve "pₐ" sonrası (aradaki alt simge biçimlemedir). */
+    teknikOzetBas: (m: string, a: string, r: number) => string;
+    teknikOzetSon: (pA: string, cekim: number) => string;
+    uyarilar: string;
+    ayarlaraDon: string;
+    yeniDosya: string;
+    oneri: string;
+    farkSayisal: (grup: string) => string;
+    farkDuzey: (secenek: string, grup: string, a: string, b: string) => string;
+    farkGosterge: (bilgi: string, grup: string, a: string, b: string) => string;
+    olusturuldu: string;
+    orantiliEkAramaYok: string;
+    rastgele: string;
+    gruplarDengeli: string;
+    birFark: string;
+    cokFark: (k: number) => string;
+    eksikDokumu: (kisi: number, yuzde: string, liste: string) => string;
+    eksikDokumuKalan: (n: number) => string;
+    eksikDokumuCakisma: string;
+    eksikDokumuRastgele: (n: number) => string;
+    /** Tam sayı yüzde (1–100), dilin yazımıyla (Türkçede ekiyle: "%43'ü"). */
+    yuzde: (y: number) => string;
+    yuzdeBirdenAz: string;
+    yuzdeDoksanDokuzdanFazla: string;
+    alfaEtiketi: string;
+    /** α'nın ekrandaki yazımı ("0,01"). */
+    alfa: (alfa: Alfa) => string;
+    alfaIndirmeNotu: (alfa: Alfa) => string;
+    tekrarUyarisi: string;
+    yeniDosyaSorusu: string;
+    yeniDosyaSorusuAlfa: (alfa: Alfa) => string;
+  };
+  lisansCercevesi: LisansCercevesi;
 };

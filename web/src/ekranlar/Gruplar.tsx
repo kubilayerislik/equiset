@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { EkranOzellikleri } from '../App';
 import { hataGosterimi, hataNesnesi } from '../hatalar';
 import { indir } from '../indir';
-import { useMetinler } from '../metin/baglam';
+import { useDil, useMetinler } from '../metin/baglam';
 import { calismaSuruyor, devamNedeni, grupHatalari, tekrarUyarisiMetni } from '../model/durum';
 import { sablonDosyaAdi } from '../model/dosya-adi';
 import { yeniTohum } from '../model/tohum';
@@ -84,7 +84,9 @@ function GrupKarti({
 }
 
 export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzellikleri) {
-  const m = useMetinler().gruplar;
+  const mt = useMetinler();
+  const m = mt.gruplar;
+  const [dil] = useDil();
   const [kalanHatasi, setKalanHatasi] = useState<WasmIstemciHatasi | null>(null);
   const [yenidenBaslatiliyor, setYenidenBaslatiliyor] = useState(istemci.yenidenBaslatiliyor);
   const [yenidenIste, setYenidenIste] = useState(0);
@@ -141,12 +143,12 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
     };
   }, [istekMetni, kalanYok, yenidenBaslatiliyor, yenidenIste, istemci, gonder]);
 
-  const hatalar = grupHatalari(durum);
+  const hatalar = grupHatalari(durum, mt);
   const { adlar, n_t, n_c } = durum.gruplar;
   const kalan = durum.kalan;
   const hassasiyet = HASSASIYETLER.find((h) => h === durum.gelismis.p_a) ?? HASSASIYETLER[1];
   const eksik = EKSIK_YONTEMLERI.find((y) => y === durum.gelismis.eksik) ?? EKSIK_YONTEMLERI[0];
-  const tekrarUyarisi = tekrarUyarisiMetni(durum);
+  const tekrarUyarisi = tekrarUyarisiMetni(durum, mt);
 
   let kisiMetni = m.kisiHesaplaniyor;
   if (kalanHatasi) kisiMetni = m.kisiHesaplanamadi;
@@ -164,7 +166,7 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
   const durduruluyor = calismaSuruyor(durum);
   const neden = kalanHatasi
     ? m.kisiHesaplanamadi
-    : (devamNedeni(durum, 3) ?? (yenidenBaslatiliyor || durduruluyor ? m.hazirlaniyor : null));
+    : (devamNedeni(durum, 3, mt) ??(yenidenBaslatiliyor || durduruluyor ? m.hazirlaniyor : null));
 
   async function kopyala() {
     const metin = durum.gelismis.tohum;
@@ -207,10 +209,10 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
       {(kalanHatasi || calismaHatasi || iptalEdildi) && (
         <div data-testid="ust-hatalar" className="mb-4 flex flex-col gap-2.5">
           {iptalEdildi && (
-            <HataKutusu tur="bilgi" {...hataGosterimi({ kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ayrinti: '' })} />
+            <HataKutusu tur="bilgi" {...hataGosterimi({ kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ayrinti: '' }, dil)} />
           )}
-          {calismaHatasi && <HataKutusu tur="hata" {...hataGosterimi(calismaHatasi)} />}
-          {kalanHatasi && <HataKutusu tur="hata" {...hataGosterimi(kalanHatasi)} />}
+          {calismaHatasi && <HataKutusu tur="hata" {...hataGosterimi(calismaHatasi, dil)} />}
+          {kalanHatasi && <HataKutusu tur="hata" {...hataGosterimi(kalanHatasi, dil)} />}
         </div>
       )}
       <h1 className="mb-2 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-bold tracking-[-0.02em]">{m.baslik}</h1>
@@ -354,7 +356,7 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
             </button>
             {sablonHatasi && (
               <div data-testid="sablon-hatasi" className="mt-2.5">
-                <HataKutusu tur="hata" {...hataGosterimi(sablonHatasi)} />
+                <HataKutusu tur="hata" {...hataGosterimi(sablonHatasi, dil)} />
               </div>
             )}
           </div>

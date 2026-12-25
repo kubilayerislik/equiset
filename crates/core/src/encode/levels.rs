@@ -216,7 +216,7 @@ pub fn build_levels(
     merges: &[LevelMerge],
     missing_as_level: bool,
 ) -> Result<LevelTable, CoreError> {
-    crate::config::birlestirmeleri_dogrula("birleştirme", merges)?;
+    crate::config::birlestirmeleri_dogrula_adla(|m| m.ayrinti.birlestirme, merges)?;
     let mut map: HashMap<&Duzey, &Duzey> = HashMap::new();
     for m in merges {
         for f in &m.from {

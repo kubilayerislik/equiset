@@ -27,15 +27,17 @@ import {
   sayiBicim,
   type BilgiDurumu,
 } from "./sonuc.ts";
-import {
-  AYRINTILI_GRAFIK,
-  GRAFIK_ISARET_ACIKLAMASI,
-  OZET_DEGERLERI,
-  OZET_GOSTERGE_ETIKETI,
-  OZET_KALAN,
-  OZET_ORANTILI,
-  OZET_YAKIN,
-} from "../metinler-v031.ts";
+import { tr } from "../metin/tr.ts";
+
+// metinler-v031.ts kalktı (Görev 7b); metinler Türkçe metin kümesinde, adlar aynı.
+const AYRINTILI_GRAFIK = tr.grafik.ayrintiliGrafik;
+const GRAFIK_ISARET_ACIKLAMASI = tr.grafik.isaretAciklamasi;
+const OZET_DEGERLERI = (adlar: [string, string], deney: string, kontrol: string) =>
+  tr.grafik.ozetDegerleri(adlar[0], deney, adlar[1], kontrol);
+const OZET_GOSTERGE_ETIKETI = tr.grafik.ozetGostergeEtiketi;
+const OZET_KALAN = tr.grafik.ozetKalan;
+const OZET_ORANTILI = tr.grafik.ozetOrantili;
+const OZET_YAKIN = tr.grafik.ozetYakin;
 
 /** Testlerin sütun kısaltması (v0.3.0 rol adları; çekirdekte artık serileştirilmiyor). */
 type Role = "id" | "unused" | "numeric" | "categorical" | "stratum";

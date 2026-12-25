@@ -19,7 +19,7 @@ use crate::io::{ParsedSheet, parse_sheet};
 use crate::kriter::{Grup, Kriter, KriterOzeti};
 use crate::ozet::{VeriOzetleri, girdi_ozeti, veri_ozetleri};
 use crate::rng::{Akis, aralikli, uretec};
-use crate::sonlu::sonlu_denetle;
+use crate::sonlu::sonlu_denetle_yapili;
 use crate::strata::{StrataPlan, tabakalari_kur};
 use crate::uyari::Uyari;
 
@@ -312,10 +312,16 @@ impl Allocator {
         satirlari_temizle(&mut kapali, &mut sonuc.uyarilar)?;
         sonuc.kapali_satirlar = kapali;
         // Kritik değerler (M, a, ölçüt özeti, atama, genel satır) sonlu olmak zorundadır.
-        sonlu_denetle(&sonuc.kriter).map_err(|e| CoreError::IcHata(format!("kriter: {e}")))?;
-        sonlu_denetle(&sonuc.atama).map_err(|e| CoreError::IcHata(format!("atama: {e}")))?;
-        sonlu_denetle(&sonuc.rapor.genel)
-            .map_err(|e| CoreError::IcHata(format!("rapor.genel: {e}")))?;
+        let adli = |ad: &'static str| {
+            move |e: crate::sonlu::Hata| {
+                CoreError::IcHata(e.ayrinti("sonlu_degil_adli", |m, ileti| {
+                    (m.ayrinti.sonlu_degil_adli)(ad, ileti)
+                }))
+            }
+        };
+        sonlu_denetle_yapili(&sonuc.kriter).map_err(adli("kriter"))?;
+        sonlu_denetle_yapili(&sonuc.atama).map_err(adli("atama"))?;
+        sonlu_denetle_yapili(&sonuc.rapor.genel).map_err(adli("rapor.genel"))?;
         Ok(sonuc)
     }
 

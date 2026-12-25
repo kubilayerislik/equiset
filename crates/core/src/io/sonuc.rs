@@ -8,7 +8,7 @@ use crate::kriter::Grup;
 use crate::metin::{Dil, TR};
 use crate::rerand::AllocationResult;
 use crate::schema::iso_to_serial;
-use crate::sonlu_denetle;
+use crate::sonlu_denetle_yapili;
 use crate::{Cell, CoreError, VERSION, tohum_metni};
 use rust_xlsxwriter::{
     DocProperties, ExcelDateTime, Format, FormatAlign, FormatBorder, FormatScript, Workbook,
@@ -18,10 +18,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const SAYFA_ATAMA: &str = "Atama";
-pub const SUTUN_SATIR_NO: &str = "Satır no";
-pub const SUTUN_GRUP: &str = "Grup";
-pub const SUTUN_TABAKA: &str = "Tabaka";
-pub const SUTUN_NEDEN: &str = "Atanmama nedeni";
+/// Atama sayfasına eklenen sütunların Türkçe adları (metin kümesi: `ExcelMetinleri`).
+pub const SUTUN_SATIR_NO: &str = TR.excel.satir_no;
+pub const SUTUN_GRUP: &str = TR.excel.grup;
+pub const SUTUN_TABAKA: &str = TR.excel.tabaka;
+pub const SUTUN_NEDEN: &str = TR.excel.neden;
+/// Sonuç dosyasının görünen metinleri: bugün her dilde Türkçe (dile göre yazım plan Görev 13).
+const EXCEL: &crate::metin::ExcelMetinleri = &TR.excel;
 /// Türkçe dosyadaki atanmama nedeni (metin kümesi: `DegerMetinleri::eksik_veri`).
 pub const NEDEN_EKSIK: &str = TR.deger.eksik_veri;
 /// Türkçe dosyadaki atanmama nedeni (`DegerMetinleri::secilmedi`).
@@ -299,10 +302,10 @@ fn ozet_metni(o: &Ozet) -> String {
 
 fn test_adi(t: TestTuru) -> &'static str {
     match t {
-        TestTuru::WelchT => "Welch t",
-        TestTuru::KiKare => "Ki-kare",
-        TestTuru::FisherKesin => "Fisher kesin",
-        TestTuru::Permutasyon => "Permütasyon (10.000)",
+        TestTuru::WelchT => EXCEL.welch_t,
+        TestTuru::KiKare => EXCEL.ki_kare,
+        TestTuru::FisherKesin => EXCEL.fisher_kesin,
+        TestTuru::Permutasyon => EXCEL.permutasyon,
     }
 }
 
@@ -315,7 +318,7 @@ fn sayi_ya_da_yok(ws: &mut Worksheet, r: u32, c: u16, x: Option<f64>) -> Result<
     .map_err(yazilamadi)
 }
 
-const KISALTMA_SONEKI: &str = " … (kısaltıldı; tam değer yapılandırma JSON'unda)";
+const KISALTMA_SONEKI: &str = EXCEL.kisaltma_soneki;
 
 /// Ekranda okunacak hücreyi `JSON_HUCRE_SINIRI` UTF-16 birimine indirir (karakter
 /// sınırında) ve kısaltma notunu ekler; toplam Excel sınırının (32.767) altında kalır.
@@ -350,36 +353,35 @@ fn a_metni(result: &AllocationResult, yok: &str) -> String {
     result.kriter.a.map_or_else(|| yok.to_string(), sayi_metni)
 }
 
-const P_A_AYAR: &str = "Kabul olasılığı (nominal, χ² yaklaşımı)";
-
 /// Denge raporu sayfasını yazar.
 fn denge_sayfasi_yaz(ws: &mut Worksheet, result: &AllocationResult) -> Result<(), CoreError> {
     let g = &result.rapor.genel;
-    s3(ws, 0, "Anahtar", "Ayar", "Değer")?;
+    let x = EXCEL;
+    s3(ws, 0, x.anahtar, x.ayar, x.deger)?;
     let genel = [
-        ("m", "Dengesizlik ölçütü (M)", sayi_metni(result.atama.m)),
-        ("a", "Eşik (a)", a_metni(result, YOK)),
-        ("r", "Ölçüt sıra sayısı (r)", g.r.to_string()),
-        ("k", "Değişken sütun sayısı (k)", g.k.to_string()),
-        ("p_a", P_A_AYAR, result.config.p_a.value().to_string()),
-        ("cekim", "Çekim sayısı", result.atama.cekim.to_string()),
-        ("n_t", "Deney grubu büyüklüğü", g.n_t.to_string()),
-        ("n_c", "Kontrol grubu büyüklüğü", g.n_c.to_string()),
+        ("m", x.m, sayi_metni(result.atama.m)),
+        ("a", x.a, a_metni(result, YOK)),
+        ("r", x.r, g.r.to_string()),
+        ("k", x.k, g.k.to_string()),
+        ("p_a", x.p_a, result.config.p_a.value().to_string()),
+        ("cekim", x.cekim, result.atama.cekim.to_string()),
+        ("n_t", x.n_t, g.n_t.to_string()),
+        ("n_c", x.n_c, g.n_c.to_string()),
     ];
     for (i, (k, ayar, d)) in genel.iter().enumerate() {
         s3(ws, sira_u32(i + 1)?, k, ayar, d)?;
     }
     let ust = sira_u32(genel.len() + 2)?;
     let basliklar = [
-        "Değişken",
-        "Düzey",
-        "Deney",
-        "Kontrol",
+        x.degisken,
+        x.duzey,
+        x.deney,
+        x.kontrol,
         "SMD",
-        "|SMD| ≥ 0,1",
-        "p-değeri",
+        x.smd_isareti,
+        x.p_degeri,
         "Test",
-        "Eksik (D/K)",
+        x.eksik_dk,
     ];
     for (c, b) in basliklar.iter().enumerate() {
         ws.write_kisa(ust, sutun_u16(c)?, *b).map_err(yazilamadi)?;
@@ -414,7 +416,7 @@ fn sutun_adi(result: &AllocationResult, i: u32) -> String {
     match result.kodlama.columns.get(i as usize) {
         Some(EncodedColumn::Numeric { source }) => baslik_kaynak(result, *source),
         Some(EncodedColumn::MissingIndicator { source }) => {
-            format!("{} (eksik göstergesi)", baslik_kaynak(result, *source))
+            (EXCEL.eksik_gostergesi)(&baslik_kaynak(result, *source))
         }
         Some(EncodedColumn::Dummy { source, level }) => {
             format!(
@@ -491,8 +493,9 @@ fn parametreler_yaz(
     let dil = c.dil;
     let k = &result.kriter;
     let ek = atama_sutunlari(&result.sayfa.headers);
+    let x = EXCEL;
     let mut r = 0u32;
-    s3(ws, r, "Anahtar", "Ayar", "Değer")?;
+    s3(ws, r, x.anahtar, x.ayar, x.deger)?;
     r += 1;
     let mut satir = |ws: &mut Worksheet, a: &str, b: &str, d: &str| -> Result<(), CoreError> {
         // Boş metin hücresi yazılamadığından (xlsx boş dizeyi atlar) `-` yazılır.
@@ -504,123 +507,95 @@ fn parametreler_yaz(
     satir(
         ws,
         "bicim_surumu",
-        "Biçim sürümü",
+        x.bicim_surumu,
         &BICIM_SURUMU.to_string(),
     )?;
-    satir(ws, "arac_surumu", "Araç sürümü", VERSION)?;
-    satir(ws, "dil", "Dosyanın dili", &etiket(&dil)?)?;
-    satir(
-        ws,
-        "sayfalar",
-        "Sayfa adları (görev → ad)",
-        &json(sayfalar)?,
-    )?;
+    satir(ws, "arac_surumu", x.arac_surumu, VERSION)?;
+    satir(ws, "dil", x.dil, &etiket(&dil)?)?;
+    satir(ws, "sayfalar", x.sayfalar, &json(sayfalar)?)?;
     satir(
         ws,
         "olusturma_zamani",
-        "Oluşturma zamanı (UTC)",
+        x.olusturma_zamani,
         &iso_utc(c.created_at_unix_ms.div_euclid(1000)),
     )?;
-    satir(ws, "girdi_dosyasi", "Girdi dosyası", &c.input_name)?;
-    satir(ws, "girdi_sayfasi", "Girdi sayfası", &c.sheet)?;
+    satir(ws, "girdi_dosyasi", x.girdi_dosyasi, &c.input_name)?;
+    satir(ws, "girdi_sayfasi", x.girdi_sayfasi, &c.sheet)?;
     satir(
         ws,
         "baslik_satiri",
-        "Başlık satırı",
+        x.baslik_satiri,
         &c.header_row.to_string(),
     )?;
-    satir(
-        ws,
-        "girdi_sha256",
-        "Girdi dosyası SHA-256",
-        &result.girdi_sha256,
-    )?;
+    satir(ws, "girdi_sha256", x.girdi_sha256, &result.girdi_sha256)?;
     satir(
         ws,
         "veri_ozeti_toplam",
-        "Veri özeti (toplam) SHA-256",
+        x.veri_ozeti_toplam,
         &result.veri_ozetleri.toplam,
     )?;
     for o in &result.veri_ozetleri.sutunlar {
         satir(ws, &format!("veri_ozeti_{}", o.index), &o.baslik, &o.sha256)?;
     }
-    satir(ws, "tohum", "Başlangıç sayısı", &tohum_metni(c.seed))?;
-    satir(ws, "p_a", P_A_AYAR, &c.p_a.value().to_string())?;
-    satir(ws, "a", "Eşik (a)", &a_metni(result, "-"))?;
-    satir(
-        ws,
-        "m",
-        "Dengesizlik ölçütü (M)",
-        &sayi_metni(result.atama.m),
-    )?;
-    satir(ws, "k", "Değişken sütun sayısı (k)", &k.k.to_string())?;
-    satir(ws, "r", "Ölçüt sıra sayısı (r)", &k.r.to_string())?;
+    satir(ws, "tohum", x.tohum, &tohum_metni(c.seed))?;
+    satir(ws, "p_a", x.p_a, &c.p_a.value().to_string())?;
+    satir(ws, "a", x.a, &a_metni(result, "-"))?;
+    satir(ws, "m", x.m, &sayi_metni(result.atama.m))?;
+    satir(ws, "k", x.k, &k.k.to_string())?;
+    satir(ws, "r", x.r, &k.r.to_string())?;
     satir(
         ws,
         "k_etkin_denge",
-        "Etkin değişken sütun sayısı (denge)",
+        x.k_etkin_denge,
         &k.k_etkin_denge.to_string(),
     )?;
-    satir(
-        ws,
-        "r_denge",
-        "Ölçüt sıra sayısı (denge)",
-        &k.r_denge.to_string(),
-    )?;
+    satir(ws, "r_denge", x.r_denge, &k.r_denge.to_string())?;
     let sabit: Vec<String> = k
         .sabit_sutunlar
         .iter()
         .map(|&i| sutun_adi(result, i))
         .collect();
-    satir(ws, "sabit_sutunlar", "Sabit sütunlar", &sabit.join("; "))?;
+    satir(ws, "sabit_sutunlar", x.sabit_sutunlar, &sabit.join("; "))?;
     let yontem = etiket(&c.missing)?;
     let yontem_ayar = match c.missing {
-        crate::MissingMethod::MeanIndicator => "Eksik veri: ortalama ve eksik göstergesi",
-        crate::MissingMethod::ExcludeRows => "Eksik veri: eksik satırlar dışarıda",
+        crate::MissingMethod::MeanIndicator => x.eksik_ortalama,
+        crate::MissingMethod::ExcludeRows => x.eksik_disarida,
     };
     satir(ws, "eksik_veri_yontemi", yontem_ayar, &yontem)?;
-    satir(ws, "n_t", "Deney grubu büyüklüğü", &c.n_t.to_string())?;
-    satir(ws, "n_c", "Kontrol grubu büyüklüğü", &c.n_c.to_string())?;
+    satir(ws, "n_t", x.n_t, &c.n_t.to_string())?;
+    satir(ws, "n_c", x.n_c, &c.n_c.to_string())?;
     satir(
         ws,
         "n_toplam",
-        "Toplam satır sayısı",
+        x.n_toplam,
         &result.sayfa.rows.len().to_string(),
     )?;
     satir(
         ws,
         "n_uygun",
-        "Uygun katılımcı sayısı",
+        x.n_uygun,
         &result.kodlama.persons.len().to_string(),
     )?;
-    satir(
-        ws,
-        "grup_etiketi_deney",
-        "Deney grubu etiketi",
-        &c.group_labels.0,
-    )?;
+    satir(ws, "grup_etiketi_deney", x.etiket_deney, &c.group_labels.0)?;
     satir(
         ws,
         "grup_etiketi_kontrol",
-        "Kontrol grubu etiketi",
+        x.etiket_kontrol,
         &c.group_labels.1,
     )?;
-    satir(ws, "cekim", "Çekim sayısı", &result.atama.cekim.to_string())?;
+    satir(ws, "cekim", x.cekim, &result.atama.cekim.to_string())?;
     let (durum, durum_ayar) = if !result.plan.istendi {
-        ("istenmedi", "Tabakalama: istenmedi")
+        ("istenmedi", x.tabakalama_istenmedi)
     } else if !result.plan.etkin {
-        (
-            "istendi_devre_disi",
-            "Tabakalama: istendi, devre dışı kaldı",
-        )
+        ("istendi_devre_disi", x.tabakalama_devre_disi)
     } else {
-        ("etkin", "Tabakalama: etkin")
+        ("etkin", x.tabakalama_etkin)
     };
     satir(ws, "tabakalama_durumu", durum_ayar, durum)?;
-    satir(ws, "atama_sutun_satir_no", "Satır no", &ek.satir_no)?;
-    satir(ws, "atama_sutun_grup", "Grup", &ek.grup)?;
-    satir(ws, "atama_sutun_tabaka", "Tabaka", &ek.tabaka)?;
-    satir(ws, "atama_sutun_neden", "Atanmama nedeni", &ek.neden)?;
+    satir(ws, "atama_sutun_satir_no", x.satir_no, &ek.satir_no)?;
+    satir(ws, "atama_sutun_grup", x.grup, &ek.grup)?;
+    satir(ws, "atama_sutun_tabaka", x.tabaka, &ek.tabaka)?;
+    satir(ws, "atama_sutun_neden", x.neden, &ek.neden)?;
     let mut basliklar = result.sayfa.headers.clone();
     basliklar.extend([
         ek.satir_no.clone(),
@@ -631,7 +606,7 @@ fn parametreler_yaz(
     satir(
         ws,
         "atama_basliklari",
-        "Atama sayfası başlıkları",
+        x.atama_basliklari,
         &json(&basliklar)?,
     )?;
 
@@ -757,11 +732,7 @@ fn parametreler_yaz(
             ws,
             r,
             &format!("yapilandirma_json_{}", i + 1),
-            &format!(
-                "Yapılandırma JSON'u, parça {}/{} — parçalar sırayla art arda birleştirilir",
-                i + 1,
-                parcalar.len()
-            ),
+            &(x.yapilandirma_parcasi)(i + 1, parcalar.len()),
             p,
         )?;
         r += 1;
@@ -968,15 +939,21 @@ pub fn sonuc_yaz(result: &AllocationResult) -> Result<Vec<u8>, CoreError> {
     // Yazılan dosya kritiktir: serde_json NaN/∞'yi sessizce `null` yazardı. Yalnızca hesaplanan/
     // yazılan kısımlar denetlenir; ham girdi sayfası (`sayfa`) dışarıda kalır: hoşgörüyle
     // okunan sonlu olmayan bir girdi hücresi (Missing sayılır, yazılmaz) sonucu bozmamalı.
-    let denetle = |r: Result<(), String>| r.map_err(|e| CoreError::IcHata(format!("sonuç: {e}")));
-    denetle(sonlu_denetle(&result.config))?;
-    denetle(sonlu_denetle(&result.kodlama))?;
-    denetle(sonlu_denetle(&result.plan))?;
-    denetle(sonlu_denetle(&result.kriter))?;
-    denetle(sonlu_denetle(&result.atama))?;
-    denetle(sonlu_denetle(&result.uyarilar))?;
-    denetle(sonlu_denetle(&result.veri_ozetleri))?;
-    denetle(sonlu_denetle(&result.rapor))?;
+    let denetle = |r: Result<(), crate::sonlu::Hata>| {
+        r.map_err(|e| {
+            CoreError::IcHata(e.ayrinti("sonuc_sonlu_degil", |m, ileti| {
+                (m.ayrinti.sonuc_sonlu_degil)(ileti)
+            }))
+        })
+    };
+    denetle(sonlu_denetle_yapili(&result.config))?;
+    denetle(sonlu_denetle_yapili(&result.kodlama))?;
+    denetle(sonlu_denetle_yapili(&result.plan))?;
+    denetle(sonlu_denetle_yapili(&result.kriter))?;
+    denetle(sonlu_denetle_yapili(&result.atama))?;
+    denetle(sonlu_denetle_yapili(&result.uyarilar))?;
+    denetle(sonlu_denetle_yapili(&result.veri_ozetleri))?;
+    denetle(sonlu_denetle_yapili(&result.rapor))?;
     let tarih = ExcelDateTime::from_timestamp(result.config.created_at_unix_ms.div_euclid(1000))
         .map_err(yazilamadi)?;
     let mut wb = Workbook::new();

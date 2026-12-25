@@ -17,8 +17,9 @@ function hareketAzaltildi(): boolean {
 
 /**
  * Uygulama kabuğu (tasarım §5.0): üst çubuk (sol "Equiset", sağda adım göstergesi, dil ve tema
- * düğmeleri; dar ekranda ikisi birlikte alt satıra iner),en çok 1.120 px içerik, altta "Lisanslar" bağlantısı (§12). Adım değişince yönlü kayma + solma (≈200 ms; hareketi
- * azalt açıksa yok), sayfa başa kayar ve odak ekranın `h1`'ine taşınır. Aynı adımda yeniden
+ * düğmeleri; dar ekranda ikisi birlikte alt satıra iner), en çok 1.120 px içerik, altta
+ * "Lisanslar" bağlantısı (§12). Adım değişince yönlü kayma + solma (≈200 ms; hareketi azalt
+ * açıksa yok), sayfa başa kayar ve odak ekranın `h1`'ine taşınır. Aynı adımda yeniden
  * çizimde efekt, kaydırma ya da odak değişikliği olmaz.
  */
 export function Kabuk({ adim, ust, children }: { adim: Adim; ust?: ReactNode; children: ReactNode }) {

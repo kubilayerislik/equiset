@@ -6,7 +6,7 @@ use super::levels::{Duzey, build_levels, duzey_veride_yok, level_key_surumle};
 use crate::config::{
     AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role, Tur,
 };
-use crate::error::CoreError;
+use crate::error::{CoreError, ayrinti};
 use crate::io::ParsedSheet;
 use crate::kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE};
 use crate::schema::{Ayirici, OndalikCikarim, Value, interpret_with, ondalik_cikar};
@@ -133,22 +133,13 @@ pub(crate) fn sutunlari_denetle(
     // 1. Sütun eşleşmesi.
     if columns.len() != sheet.headers.len() {
         return Err(CoreError::SutunYapilandirmasiUyumsuz {
-            ayrinti: format!(
-                "sütun sayısı uyuşmuyor: yapılandırmada {}, sayfada {}",
-                columns.len(),
-                sheet.headers.len()
-            ),
+            ayrinti: ayrinti!(sutun_sayisi_uyusmuyor(columns.len(), sheet.headers.len())),
         });
     }
     for (i, (spec, header)) in columns.iter().zip(&sheet.headers).enumerate() {
         if spec.index as usize != i || &spec.header != header {
             return Err(CoreError::SutunYapilandirmasiUyumsuz {
-                ayrinti: format!(
-                    "{}. sütun: yapılandırmada \"{}\", dosyada \"{}\"",
-                    i + 1,
-                    spec.header,
-                    header
-                ),
+                ayrinti: ayrinti!(sutun_uyusmuyor(i + 1, &spec.header, header)),
             });
         }
     }
@@ -501,7 +492,7 @@ pub fn encode_surumle(
                     for (i, a) in table.assignment.iter().enumerate() {
                         // Eksik düzey varsa atanmıştır; ExcludeRows'ta eksik kalmaz.
                         let a = a.ok_or_else(|| {
-                            CoreError::IcHata("Tabaka değeri atanmamış kişi".to_string())
+                            CoreError::IcHata(ayrinti!(ic_tabaka_degeri_atanmamis))
                         })?;
                         strata_keys[i].push(a);
                     }
@@ -515,7 +506,7 @@ pub fn encode_surumle(
 
     let k = columns.len();
     let k_u32 =
-        u32::try_from(k).map_err(|_| CoreError::IcHata("kodlama: sütun sayısı taştı".into()))?;
+        u32::try_from(k).map_err(|_| CoreError::IcHata(ayrinti!(ic_kodlama_sutun_tasti)))?;
     let mut data = vec![0.0_f64; n * k];
     let mut c = 0;
     for block in &blocks {
@@ -532,8 +523,7 @@ pub fn encode_surumle(
     let u32_cevir = |v: &[usize]| -> Result<Vec<u32>, CoreError> {
         v.iter()
             .map(|&x| {
-                u32::try_from(x)
-                    .map_err(|_| CoreError::IcHata("kodlama: satır sayısı taştı".into()))
+                u32::try_from(x).map_err(|_| CoreError::IcHata(ayrinti!(ic_kodlama_satir_tasti)))
             })
             .collect()
     };

@@ -14,8 +14,7 @@
 // ızgara öğesinde `auto` çizgi kenar demektir; bu yüzden sütun iki ucuyla verilir (`2 / 3`). Şablonda
 // içeriğe bağlı (auto) iz yok; her satır ızgarası aynı genişlikte aynı sütunları kurar.
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { GRAFIK_METINLERI as M } from '../hatalar';
-import { AYRINTILI_GRAFIK, GRAFIK_ISARET_ACIKLAMASI, OZET_DEGERLERI, OZET_KALAN, OZET_ORANTILI, OZET_YAKIN } from '../metinler-v031';
+import { useMetinler } from '../metin/baglam';
 import {
   eksenEtiketleri,
   eksenEtiketMetni,
@@ -73,11 +72,12 @@ function Fark({ metin, isaret }: { metin: string; isaret: boolean }) {
 }
 
 function Satir({ etiket, ad, s, girinti, o }: { etiket: string; ad: string; s: LoveSatiri; girinti: boolean; o: Ortak }) {
+  const mt = useMetinler();
   const g = o.grafik[s.sira] ?? { fark: '—', deney: '—', kontrol: '—' };
   return (
     <div data-testid="love-satiri" className={`${IZGARA} col-span-full min-h-[24px]`}>
       <span data-testid="love-okunan" className="sr-only">
-        {grafikOkunan(ad, g.fark, o.adlar, s.isaret, [g.deney, g.kontrol])}
+        {grafikOkunan(ad, g.fark, o.adlar, s.isaret, [g.deney, g.kontrol], mt)}
       </span>
       <div aria-hidden="true" className={`min-w-0 break-words ${girinti ? 'pl-4 text-ink-2' : ''}`}>
         {etiket}
@@ -98,6 +98,7 @@ function Satir({ etiket, ad, s, girinti, o }: { etiket: string; ad: string; s: L
 
 function Grup({ g, o, acik, onDegistir }: { g: LoveGrup; o: Ortak; acik: boolean; onDegistir: () => void }) {
   const satirlarKimligi = useId();
+  const mt = useMetinler();
   const katlanabilir = g.duzeySayisi > 8;
   // Sayısal ve iki düzeyli bilgide satır etiketi bilginin adını zaten taşır; çok düzeylide başlık satırı.
   if (g.duzeySayisi <= 2)
@@ -116,7 +117,7 @@ function Grup({ g, o, acik, onDegistir }: { g: LoveGrup; o: Ortak; acik: boolean
       <div data-testid={katli ? 'love-satiri' : undefined} className={`${IZGARA} col-span-full min-h-[24px]`}>
         {katli && (
           <span data-testid="love-okunan" className="sr-only">
-            {grafikOkunan(g.degisken, fark, o.adlar, isaret, null)}
+            {grafikOkunan(g.degisken, fark, o.adlar, isaret, null, mt)}
           </span>
         )}
         <div className="min-w-0 break-words font-medium">
@@ -129,7 +130,7 @@ function Grup({ g, o, acik, onDegistir }: { g: LoveGrup; o: Ortak; acik: boolean
               className="cursor-pointer border-0 bg-transparent p-0 text-left text-[13px] font-normal text-link hover:underline"
             >
               <span aria-hidden="true">{acik ? '▾' : '▸'} </span>
-              {g.degisken} · {g.duzeySayisi} seçenek
+              {g.degisken} · {mt.grafik.secenekSayisi(g.duzeySayisi)}
             </button>
           ) : (
             g.degisken
@@ -179,6 +180,7 @@ function tabloyaGit(e: MouseEvent<HTMLAnchorElement>) {
  * WebKit/VoiceOver'da liste anlamını yitirmesin.
  */
 function Ozet({ ozet, grafik, adlar }: { ozet: GrafikOzeti; grafik: GrafikDegeri[]; adlar: [string, string] }) {
+  const M = useMetinler().grafik;
   if (ozet.satirlar.length === 0 && !ozet.orantiliFark) return null;
   return (
     <div className="flex flex-col gap-2 text-[15px]">
@@ -194,14 +196,14 @@ function Ozet({ ozet, grafik, adlar }: { ozet: GrafikOzeti; grafik: GrafikDegeri
                   </span>
                   <span data-testid="ozet-cumlesi" className="min-w-0 break-words">
                     <span className="font-medium text-ink">{o.etiket}</span>: {M.yon(o.deneyFazla ? adlar[0] : adlar[1])}{' '}
-                    <span className="text-ink-2">{OZET_DEGERLERI(adlar, g.deney, g.kontrol)}</span>
+                    <span className="text-ink-2">{M.ozetDegerleri(adlar[0], g.deney, adlar[1], g.kontrol)}</span>
                   </span>
                 </li>
               );
             })}
             {ozet.kalan > 0 && (
               <li data-testid="ozet-kalan" className="pl-6 text-ink-2">
-                {OZET_KALAN(ozet.kalan)}
+                {M.ozetKalan(ozet.kalan)}
               </li>
             )}
           </ul>
@@ -210,14 +212,14 @@ function Ozet({ ozet, grafik, adlar }: { ozet: GrafikOzeti; grafik: GrafikDegeri
               <span aria-hidden="true" className="text-success">
                 ●
               </span>
-              <span data-testid="ozet-yakin">{OZET_YAKIN(ozet.yakin)}</span>
+              <span data-testid="ozet-yakin">{M.ozetYakin(ozet.yakin)}</span>
             </p>
           )}
         </>
       )}
       {ozet.orantiliFark && (
         <p data-testid="ozet-orantili" className="m-0 text-ink-2">
-          {OZET_ORANTILI}
+          {M.ozetOrantili}
         </p>
       )}
     </div>
@@ -240,6 +242,7 @@ export function LoveGrafigi({
   ozet: GrafikOzeti | null;
 }) {
   const baslikKimligi = useId();
+  const M = useMetinler().grafik;
   const [acik, setAcik] = useState<Record<string, boolean>>({});
   const r = eksenSiniri(gruplar);
   const o: Ortak = { r, grafik, adlar };
@@ -281,7 +284,7 @@ export function LoveGrafigi({
         </p>
         <p data-testid="grafik-isaret-aciklamasi" className="m-0 text-sm text-ink-2">
           <span className="text-warning">▲</span>
-          {GRAFIK_ISARET_ACIKLAMASI.slice(1)}
+          {M.isaretAciklamasi.slice(1)}
         </p>
       </div>
       <div
@@ -317,7 +320,7 @@ export function LoveGrafigi({
           {tabaka.length > 0 && (
             <>
               <div className="col-start-1 mt-3.5 mb-1 text-xs tracking-[0.04em] break-words text-ink-2 uppercase">
-                Orantılı dağıtılan bilgiler
+                {M.orantiliBilgiler}
               </div>
               {tabaka.map(ciz)}
             </>
@@ -373,7 +376,7 @@ export function LoveGrafigi({
           >
             ›
           </span>
-          {AYRINTILI_GRAFIK}
+          {M.ayrintiliGrafik}
         </summary>
         <div className="mt-2 flex flex-col gap-3">{cizim}</div>
       </details>

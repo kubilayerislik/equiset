@@ -59,7 +59,7 @@ pub use schema::{
     Ayirici, ColumnSchema, OndalikCikarim, SayiBicimi, SheetSchema, Value, analyze_sheet,
     interpret, interpret_with, iso_to_serial, ondalik_cikar, sayi_bicimi, sayi_metni_coz, suggest,
 };
-pub use sonlu::sonlu_denetle;
+pub use sonlu::{sonlu_denetle, sonlu_denetle_yapili};
 pub use strata::{Birlesme, StrataPlan, Tabaka, TabakaEtiketi, tabakalari_kur};
 pub use tohum::{tohum_coz, tohum_metni};
 pub use uyari::{Uyari, YinelenenDeger};

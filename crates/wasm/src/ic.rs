@@ -5,7 +5,7 @@ use equiset_core::apa::{ApaBicimi, ApaTablosu, apa_tablosu, grafik_degerleri};
 use equiset_core::{
     Alfa, AllocationConfig, AllocationResult, Allocator, Ayrinti, CoreError, KalanKisiIstegi,
     MissingMethod, ParsedSheet, Sablon, SheetSchema, alfa_ile, kalan_kisi, sablon_eslestir,
-    sablon_oku, sablon_yaz, sonlu_denetle, sonuc_yaz,
+    sablon_oku, sablon_yaz, sonlu_denetle_yapili, sonuc_yaz,
 };
 use serde::Serialize;
 
@@ -24,8 +24,12 @@ pub const GECERSIZ_DURUM: &str = "GECERSIZ_DURUM";
 
 fn json<T: Serialize + ?Sized>(t: &T) -> Result<String, WasmHata> {
     // Son savunma hattı: serde_json NaN/∞'yi sessizce `null` yazar.
-    sonlu_denetle(t).map_err(|e| WasmHata::from(CoreError::IcHata(e)))?;
-    serde_json::to_string(t).map_err(|e| WasmHata::from(CoreError::IcHata(e.to_string())))
+    sonlu_denetle_yapili(t).map_err(|e| {
+        WasmHata::from(CoreError::IcHata(
+            e.ayrinti("sonlu_degil", |_, ileti| ileti.to_string()),
+        ))
+    })?;
+    serde_json::to_string(t).map_err(|e| WasmHata::from(CoreError::IcHata(Ayrinti::ham(e))))
 }
 
 fn gecersiz_durum() -> WasmHata {

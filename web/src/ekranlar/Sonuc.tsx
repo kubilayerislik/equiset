@@ -6,9 +6,9 @@
 // düğmesinin altındaki nottur (seçim katlı raporun içinde kaldığı için).
 import { useId, useRef, useState } from 'react';
 import type { EkranOzellikleri } from '../App';
-import { HERKESTE_AYNI_ETIKETI, tabakalamaKapaliMetni, hataGosterimi, hataNesnesi, uyariMetni } from '../hatalar';
+import { tabakalamaKapaliMetni, hataGosterimi, hataNesnesi, uyariMetni } from '../hatalar';
 import { indir } from '../indir';
-import { ALFA_INDIRME_NOTU } from '../metinler-v031';
+import { useDil, useMetinler } from '../metin/baglam';
 import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
 import { duzeyAdi } from '../model/duzey';
 import { indirilmemisSonucVar, seciliIndirildi, tekrarUyarisiMetni, yeniDosyaSorusu } from '../model/durum';
@@ -17,42 +17,31 @@ import { yeniTohum } from '../model/tohum';
 import type { Alfa } from '../tipler/cekirdek/Alfa';
 import type { GrafikDegeri } from '../tipler/cekirdek/GrafikDegeri';
 import type { RaporSatiri } from '../tipler/cekirdek/RaporSatiri';
-import type { TestTuru } from '../tipler/cekirdek/TestTuru';
 import { ApaTablosu } from '../ui/ApaTablosu';
 import { HataKutusu } from '../ui/HataKutusu';
 import { LoveGrafigi } from '../ui/LoveGrafigi';
 import { YeniDosyaOnayi } from '../ui/YeniDosyaOnayi';
 import type { WasmIstemciHatasi } from '../wasm-client';
 
-const P_NOTU =
-  "p-değerleri yalnızca betimleyicidir: bu yöntem dengeli atamaları seçtiği için büyük çıkma eğilimindedir ve tabakalamayı hesaba katmaz. Dengeyi SMD'ye bakarak değerlendirin.";
-
 const KART = 'rounded-[18px] bg-surface px-[clamp(14px,3vw,22px)] py-5';
 const BAG = 'cursor-pointer border-0 bg-transparent p-0 text-link hover:underline';
 const IKINCIL_DUGME = 'rounded-full bg-surface-2 px-[22px] py-[11px] font-medium text-ink';
 const KUCUK = 'text-sm text-ink-2';
 
-const TEST_ADLARI: Record<TestTuru, string> = {
-  WelchT: 'Welch t',
-  KiKare: 'Ki-kare',
-  FisherKesin: 'Fisher kesin',
-  Permutasyon: 'Permütasyon',
-};
-
 const HUKUM_RENGI: Record<Hukum['tur'], string> = { iyi: 'text-success', dikkat: 'text-warning', notr: 'text-ink' };
-
-const sayi = (n: number) => n.toLocaleString('tr-TR');
 
 const TANIMSIZ_DEGER: GrafikDegeri = { fark: '—', deney: '—', kontrol: '—', p: '—', deney_ozet: '—', kontrol_ozet: '—' };
 
 function DurumSatiri({ d }: { d: BilgiDurumu }) {
+  const mt = useMetinler();
+  const m = mt.sonuc;
   const etiket =
     d.durum === 'herkeste_ayni' ? (
-      <span className="rounded-full bg-surface-2 px-2.5 py-[3px] text-sm whitespace-nowrap text-ink-2">{HERKESTE_AYNI_ETIKETI}</span>
+      <span className="rounded-full bg-surface-2 px-2.5 py-[3px] text-sm whitespace-nowrap text-ink-2">{m.herkesteAyni}</span>
     ) : d.durum === 'kucuk_fark' ? (
-      <span className="rounded-full bg-warning-bg px-2.5 py-[3px] text-sm whitespace-nowrap text-warning">▲ Küçük fark</span>
+      <span className="rounded-full bg-warning-bg px-2.5 py-[3px] text-sm whitespace-nowrap text-warning">{m.kucukFark}</span>
     ) : (
-      <span className="rounded-full bg-success-bg px-2.5 py-[3px] text-sm whitespace-nowrap text-success">● Dengeli</span>
+      <span className="rounded-full bg-success-bg px-2.5 py-[3px] text-sm whitespace-nowrap text-success">{m.dengeli}</span>
     );
   return (
     <div
@@ -63,16 +52,16 @@ function DurumSatiri({ d }: { d: BilgiDurumu }) {
       <div className="min-w-0">
         <div className="break-words">
           {d.degisken}
-          {d.tabaka === 'etkin' && <span className={KUCUK}> · orantılı dağıtıldı</span>}
+          {d.tabaka === 'etkin' && <span className={KUCUK}>{m.orantiliDagitildi}</span>}
           {d.tabaka === 'cokmus' && (
             <>
               {' '}
-              <span className="rounded-full bg-warning-bg px-2 py-[2px] text-sm text-warning">· orantılı dağıtılamadı</span>
+              <span className="rounded-full bg-warning-bg px-2 py-[2px] text-sm text-warning">{m.orantiliDagitilamadi}</span>
             </>
           )}
         </div>
         {d.aciklama && <p className={`m-0 mt-1 ${KUCUK}`}>{d.aciklama}</p>}
-        {d.tabaka === 'cokmus' && <p className={`m-0 mt-1 ${KUCUK}`}>{tabakalamaKapaliMetni([d.degisken])}</p>}
+        {d.tabaka === 'cokmus' && <p className={`m-0 mt-1 ${KUCUK}`}>{tabakalamaKapaliMetni([d.degisken], mt)}</p>}
         {d.birlestirme && (
           <p data-testid="birlestirme" className="m-0 mt-1.5 rounded-[10px] bg-info-bg px-3 py-2 text-sm text-info">
             {d.birlestirme}
@@ -89,6 +78,8 @@ function DurumSatiri({ d }: { d: BilgiDurumu }) {
  * `grafik` dizisinden (rapor satırıyla aynı sıra) olduğu gibi yazılır; APA tablosuyla aynı metin.
  */
 function RaporTablosu({ satirlar, grafik, adlar }: { satirlar: RaporSatiri[]; grafik: GrafikDegeri[]; adlar: [string, string] }) {
+  const mt = useMetinler();
+  const m = mt.sonuc;
   const TH = 'border-b border-line px-2 py-1.5 text-left font-medium text-ink-2';
   const TD = 'border-b border-line px-2 py-1.5 align-top';
   return (
@@ -96,8 +87,8 @@ function RaporTablosu({ satirlar, grafik, adlar }: { satirlar: RaporSatiri[]; gr
       <table data-testid="rapor-tablosu" className="w-full border-collapse text-[13px]">
         <thead>
           <tr>
-            <th className={TH}>Bilgi</th>
-            <th className={TH}>Seçenek</th>
+            <th className={TH}>{m.tabloBilgi}</th>
+            <th className={TH}>{m.tabloSecenek}</th>
             <th className={TH}>{adlar[0]}</th>
             <th className={TH}>{adlar[1]}</th>
             <th className={TH}>SMD</th>
@@ -110,7 +101,7 @@ function RaporTablosu({ satirlar, grafik, adlar }: { satirlar: RaporSatiri[]; gr
             const gosterge = s.tur === 'Gosterge';
             // Gösterge satırında da `degisken` bilginin adıdır (spec §4.3; "Eksik: " öneki yok).
             const bilgi = s.degisken;
-            const secenek = gosterge ? 'eksik' : s.tur === 'Duzey' ? (s.duzey === null ? '—' : duzeyAdi(s.duzey)) : '';
+            const secenek = gosterge ? m.tabloEksik : s.tur === 'Duzey' ? (s.duzey === null ? '—' : duzeyAdi(s.duzey, mt)) : '';
             const isaret = s.smd !== null && Number.isFinite(s.smd) && Math.abs(s.smd) >= 0.1;
             const g = grafik[i] ?? TANIMSIZ_DEGER;
             return (
@@ -123,7 +114,7 @@ function RaporTablosu({ satirlar, grafik, adlar }: { satirlar: RaporSatiri[]; gr
                   {isaret ? `▲ ${g.fark}` : g.fark}
                 </td>
                 <td className={`${TD} tabular-nums`}>{g.p}</td>
-                <td className={TD}>{s.test ? TEST_ADLARI[s.test.tur] : '—'}</td>
+                <td className={TD}>{s.test ? m.testAdlari[s.test.tur] : '—'}</td>
               </tr>
             );
           })}
@@ -138,13 +129,16 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   const notKimligi = useId();
   const [onaySoruluyor, setOnaySoruluyor] = useState(false);
   const yeniDugmesi = useRef<HTMLButtonElement>(null);
+  const mt = useMetinler();
+  const m = mt.sonuc;
+  const [dil] = useDil();
   const sonuc = durum.sonuc;
   if (!sonuc) return null;
 
   const { rapor, uyarilar, kriter, yapilandirma } = sonuc;
   /** Seçili α'nın tablosu ve dosyası. */
   const secili = sonuc.sonuclar[sonuc.alfa];
-  const alfaNotu = sonuc.alfa === '0.05' ? null : ALFA_INDIRME_NOTU(sonuc.alfa);
+  const alfaNotu = sonuc.alfa === '0.05' ? null : m.alfaIndirmeNotu(sonuc.alfa);
   const adlar = yapilandirma.group_labels;
   const baglam = {
     tabakaSutunlari: yapilandirma.columns.filter((c) => c.esit_dagit).map((c) => c.header),
@@ -152,15 +146,15 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   };
   const sabit = sabitAtananlar(rapor, yapilandirma);
   const gosterilenUyarilar = ekranUyarilari(uyarilar);
-  const durumlar = bilgiDurumlari(rapor, yapilandirma, uyarilar, adlar, sabit);
-  const h = hukum(durumlar, uyarilar, kriter);
-  const loveGruplari = loveSatirlari(rapor, yapilandirma, sabit);
-  const tekrar = tekrarUyarisiMetni(durum);
-  const { n_t, n_c, m, a, r, cekim } = rapor.genel;
+  const durumlar = bilgiDurumlari(rapor, yapilandirma, uyarilar, adlar, sabit, mt);
+  const h = hukum(durumlar, uyarilar, kriter, mt);
+  const loveGruplari = loveSatirlari(rapor, yapilandirma, sabit, mt);
+  const tekrar = tekrarUyarisiMetni(durum, mt);
+  const { n_t, n_c, m: mOlcut, a, r, cekim } = rapor.genel;
   const toplam = durum.dosya?.sema.n_rows ?? n_t + n_c;
   const disarida = Math.max(0, toplam - n_t - n_c);
   /** "gruba alınmayan N"nın dökümü (Görev 32): eksik bilgi yüzünden dışarıda kalan yoksa `null`. */
-  const dokum = eksikDokumu({ eksikSayilari: sonuc.eksikSayilari, uyarilar, toplam, disarida });
+  const dokum = eksikDokumu({ eksikSayilari: sonuc.eksikSayilari, uyarilar, toplam, disarida }, mt);
 
   function excelIndir() {
     indir(secili.xlsx, sonucDosyaAdi(yapilandirma.input_name, yapilandirma.created_at_unix_ms, sonuc!.alfa));
@@ -216,8 +210,8 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
         </h1>
         {h.alt && <p className="m-0 mb-1 text-[17px] text-ink-2">{h.alt}</p>}
         <p data-testid="grup-sayilari" className={`m-0 ${dokum ? 'mb-1.5' : 'mb-6'} text-[17px] text-ink-2`}>
-          {adlar[0]} {sayi(n_t)} kişi · {adlar[1]} {sayi(n_c)} kişi
-          {disarida > 0 && ` · gruba alınmayan ${sayi(disarida)}`}
+          {m.grupSayilari(adlar[0], n_t, adlar[1], n_c)}
+          {disarida > 0 && m.disarida(disarida)}
         </p>
         {dokum && (
           <p data-testid="eksik-dokumu" className={`m-0 mb-6 max-w-[60ch] ${KUCUK}`}>
@@ -230,7 +224,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
           aria-describedby={alfaNotu ? notKimligi : undefined}
           className="w-full rounded-full bg-accent px-8 py-3.5 text-[17px] font-semibold text-on-accent sm:w-auto"
         >
-          Excel'i indir
+          {m.excelIndir}
         </button>
         {alfaNotu && (
           <p id={notKimligi} data-testid="alfa-indirme-notu" className={`m-0 mt-2 ${KUCUK}`}>
@@ -238,14 +232,14 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
           </p>
         )}
         <p className={`m-0 mt-2 min-h-5 ${KUCUK}`} aria-live="polite">
-          {seciliIndirildi(sonuc) ? 'İndirildi.' : ''}
+          {seciliIndirildi(sonuc) ? m.indirildi : ''}
         </p>
         <button type="button" className={`${BAG} mt-1 text-sm`} onClick={() => void sablonKaydet()}>
-          Bu ayarları sonraki çalışma için kaydet
+          {m.sablonKaydet}
         </button>
         {sablonHatasi && (
           <div data-testid="sablon-hatasi" className="mt-2.5 w-full text-left">
-            <HataKutusu tur="hata" {...hataGosterimi(sablonHatasi)} />
+            <HataKutusu tur="hata" {...hataGosterimi(sablonHatasi, dil)} />
           </div>
         )}
       </div>
@@ -268,35 +262,36 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
           >
             ›
           </span>
-          Ayrıntılı denge raporu
+          {m.ayrintiliRapor}
         </summary>
         <div className="mt-3 flex flex-col gap-4">
           <LoveGrafigi
             gruplar={loveGruplari}
             grafik={sonuc.grafik}
             adlar={adlar}
-            baslik={grafikBasligi(durumlar, farkAyrintilari(rapor, durumlar), h.tur)}
-            ozet={h.tur === 'notr' ? null : grafikOzeti(loveGruplari, rapor)}
+            baslik={grafikBasligi(durumlar, farkAyrintilari(rapor, durumlar, mt), h.tur, mt)}
+            ozet={h.tur === 'notr' ? null : grafikOzeti(loveGruplari, rapor, mt)}
           />
           <ApaTablosu apa={secili.apa} alfa={sonuc.alfa} onAlfa={alfaSec} />
-          <h2 className="m-0 mt-2 text-base font-semibold">Tablo</h2>
+          <h2 className="m-0 mt-2 text-base font-semibold">{m.tablo}</h2>
           <RaporTablosu satirlar={rapor.satirlar} grafik={sonuc.grafik} adlar={adlar} />
           <p data-testid="p-notu" className={`m-0 ${KUCUK}`}>
-            {P_NOTU}
+            {m.pNotu}
           </p>
-          <h2 className="m-0 mt-2 text-base font-semibold">Teknik özet</h2>
+          <h2 className="m-0 mt-2 text-base font-semibold">{m.teknikOzet}</h2>
           <p data-testid="teknik-ozet" className={`m-0 ${KUCUK} tabular-nums`}>
-            M = {sayiBicim(m, 2)} · eşik a = {sayiBicim(a, 2)} · r = {sayi(r)} · p<sub>a</sub> ={' '}
-            {yapilandirma.p_a.replace('.', ',')} (nominal) · {sayi(cekim)} çekim · başlangıç sayısı{' '}
+            {m.teknikOzetBas(sayiBicim(mOlcut, 2), sayiBicim(a, 2), r)}
+            <sub>a</sub>
+            {m.teknikOzetSon(yapilandirma.p_a.replace('.', ','), cekim)}
             <span className="font-mono select-text">{yapilandirma.seed}</span>
           </p>
           {gosterilenUyarilar.length > 0 && (
             <>
-              <h2 className="m-0 mt-2 text-base font-semibold">Uyarılar</h2>
+              <h2 className="m-0 mt-2 text-base font-semibold">{m.uyarilar}</h2>
               <ul data-testid="uyari-listesi" className="m-0 flex list-none flex-col gap-2.5 p-0">
                 {gosterilenUyarilar.map((u, i) => (
                   <li key={i} className="text-sm">
-                    <p className="m-0">{uyariMetni(u, adlar, undefined, baglam)}</p>
+                    <p className="m-0">{uyariMetni(u, adlar, undefined, baglam, mt)}</p>
                     <code className="mt-0.5 block font-mono text-xs text-ink-2 select-text">{u.kod}</code>
                   </li>
                 ))}
@@ -306,11 +301,11 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
         </div>
       </details>
 
-      {onaySoruluyor && <YeniDosyaOnayi className="mt-7" soru={yeniDosyaSorusu(durum)} onVazgec={vazgec} onGec={yeniDosya} />}
+      {onaySoruluyor && <YeniDosyaOnayi className="mt-7" soru={yeniDosyaSorusu(durum, mt)} onVazgec={vazgec} onGec={yeniDosya} />}
 
       <div className="mt-7 flex flex-wrap items-center gap-3.5 border-t border-line-strong pt-5">
         <button type="button" onClick={() => git(3)} className={IKINCIL_DUGME}>
-          Ayarlara dön
+          {m.ayarlaraDon}
         </button>
         <span className="flex-1" />
         <button
@@ -319,7 +314,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
           className={`${BAG} text-[15px]`}
           onClick={() => (indirilmemisSonucVar(durum) ? setOnaySoruluyor(true) : yeniDosya())}
         >
-          Yeni dosyayla başla
+          {m.yeniDosya}
         </button>
       </div>
     </>

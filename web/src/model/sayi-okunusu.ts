@@ -1,3 +1,8 @@
+// Türkçe sayı okunuşu ve soru eki (ünlü uyumu). Sözcükler Türkçe dilbilgisinin verisidir; yalnız
+// Türkçe kalıplara ek üretir (İngilizce kalıplar eki kullanmaz). Dile göre okunuş Görev 8'de.
+import type { Metinler } from "../metin/tipler.ts";
+import { tr } from "../metin/tr.ts";
+
 const ONLUK_SOZCUK: Record<string, string> = {
   "1": "bir",
   "2": "iki",
@@ -127,13 +132,14 @@ function sondakiOlcek(rakamlar: string): string {
   return grup >= OLCEKLER.length ? "trilyon" : OLCEKLER[grup];
 }
 
-export function ondalikSorusu(sutun: string, ornek: string): string {
+/** Belirsiz ayırıcı sorusu (metin kümesinin `bilgiler.ondalikSorusu` kalıbıyla; verilmezse Türkçe). */
+export function ondalikSorusu(sutun: string, ornek: string, m: Metinler = tr): string {
   const noktali = ornek.includes(".");
   const binlik = sayiOkunusu(ornek, noktali ? "virgul" : "nokta");
   const ondalik = sayiOkunusu(ornek, noktali ? "nokta" : "virgul");
   if (!binlik || !ondalik)
     throw new RangeError(`belirsiz sayı değil: ${ornek}`);
-  return `${sutun} sütununda ${ornek} yazıyor. Bu ${binlik.okunus} ${binlik.ek}, yoksa ${ondalik.okunus} ${ondalik.ek}?`;
+  return m.bilgiler.ondalikSorusu(sutun, ornek, binlik.okunus, binlik.ek, ondalik.okunus, ondalik.ek);
 }
 
 /**

@@ -25,7 +25,8 @@ import type { BalanceReport } from './tipler/cekirdek/BalanceReport';
 import type { GrafikDegeri } from './tipler/cekirdek/GrafikDegeri';
 import type { KriterOzeti } from './tipler/cekirdek/KriterOzeti';
 import type { Uyari } from './tipler/cekirdek/Uyari';
-import { ISTEMCI_HATA_KODLARI, WasmIstemcisi, type WasmIstemciHatasi } from './wasm-client';
+import { ISTEMCI_HATA_KODLARI, WasmIstemcisi, ikiDilde, type WasmIstemciHatasi } from './wasm-client';
+import { useDil } from './metin/baglam';
 import { HataKutusu } from './ui/HataKutusu';
 import { Kabuk } from './ui/Kabuk';
 
@@ -171,7 +172,7 @@ export function App() {
         (s) => {
           // İptal istendikten sonra gelen sonuç (iptal mesajı kabulden sonra işlendi) atılır.
           if (iptalIstendi.current) {
-            bitmedi({ kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ayrinti: 'İş iptal edildi' });
+            bitmedi({ kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ...ikiDilde((m) => m.teknik.isIptal) });
             return;
           }
           // Worker yanıtı çözülemezse iş hata olarak biter (Oluşturuluyor'da takılı kalınmasın).
@@ -191,7 +192,7 @@ export function App() {
               eksikSayilari: s.eksik_sayilari,
             };
           } catch (h) {
-            bitmedi({ kod: 'IC_HATA', ayrinti: `Atama sonucu çözülemedi: ${String(h)}` });
+            bitmedi({ kod: 'IC_HATA', ...ikiDilde((m) => m.teknik.sonucCozulemedi(String(h))) });
             return;
           }
           gonder({ tur: 'calismaBitti', ...cozulmus, yapilandirma });
@@ -214,11 +215,12 @@ export function App() {
     return () => window.removeEventListener('beforeunload', uyar);
   }, [ayrilmaUyarisi]);
 
+  const [dil] = useDil();
   const ozellikler: EkranOzellikleri = { durum, gonder, istemci: istemci(), git, geri, atamaBaslat, atamaIptal };
 
   const ust = wasmHatasi && (
     <div className="mb-4">
-      <HataKutusu tur="hata" {...hataGosterimi(wasmHatasi)} />
+      <HataKutusu tur="hata" {...hataGosterimi(wasmHatasi, dil)} />
     </div>
   );
 

@@ -2,8 +2,7 @@
 // çekirdeğin parçalarından olduğu gibi çizilir (italik <i>, üst simge <sup>, yalnız numara kalın);
 // sayılar burada biçimlenmez.
 import { useRef, useState, type ReactNode } from 'react';
-import { APA_METINLERI as M } from '../hatalar';
-import { ALFA_ETIKETI, alfaMetni } from '../metinler-v031';
+import { useMetinler } from '../metin/baglam';
 import { kopyalaKisayolu, tabloHtml, tabloMetni } from '../model/kopyala';
 import type { ApaUcBicim } from '../model/durum';
 import type { Alfa } from '../tipler/cekirdek/Alfa';
@@ -12,13 +11,7 @@ import { Bolumlu } from './Bolumlu';
 
 type Dil = keyof ApaUcBicim;
 
-const SECENEKLER: { deger: Dil; icerik: string }[] = [
-  { deger: 'tr_virgul', icerik: M.trVirgul },
-  { deger: 'tr_nokta', icerik: M.trNokta },
-  { deger: 'en', icerik: M.en },
-];
-
-const ALFALAR = (['0.05', '0.01', '0.001'] satisfies Alfa[]).map((a) => ({ deger: a, icerik: alfaMetni(a) }));
+const ALFA_DEGERLERI: Alfa[] = ['0.05', '0.01', '0.001'];
 
 /** Oturum içindeki son dil seçimi (sayfa yenilenene kadar); yapılandırmaya ve dosyaya girmez. */
 let sonDil: Dil = 'tr_virgul';
@@ -71,6 +64,15 @@ async function panoyaYaz(html: string, metin: string, kaynak: HTMLElement | null
 
 /** `apa`: seçili α'nın tabloları; α seçimi durumda tutulur (indirme ve şablon da onu kullanır). */
 export function ApaTablosu({ apa, alfa, onAlfa }: { apa: ApaUcBicim; alfa: Alfa; onAlfa: (alfa: Alfa) => void }) {
+  const mt = useMetinler();
+  const M = mt.apaTablosu;
+  const ALFA_ETIKETI = mt.sonuc.alfaEtiketi;
+  const SECENEKLER: { deger: Dil; icerik: string }[] = [
+    { deger: 'tr_virgul', icerik: M.trVirgul },
+    { deger: 'tr_nokta', icerik: M.trNokta },
+    { deger: 'en', icerik: M.en },
+  ];
+  const ALFALAR = ALFA_DEGERLERI.map((a) => ({ deger: a, icerik: mt.sonuc.alfa(a) }));
   const [dil, setDil] = useState<Dil>(sonDil);
   const [ileti, setIleti] = useState('');
   const tabloRef = useRef<HTMLDivElement>(null);

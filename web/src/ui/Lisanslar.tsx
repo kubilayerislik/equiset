@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import LISANS_METNI from 'virtual:ucuncu-taraf-lisanslari';
-import { useMetinler } from '../metin/baglam';
+import LISANS_METNI_TR from 'virtual:ucuncu-taraf-lisanslari';
+import LISANS_METNI_EN from 'virtual:ucuncu-taraf-lisanslari-en';
+import { useDil, useMetinler } from '../metin/baglam';
 
 /**
  * Her ekranın altındaki "Lisanslar" bağlantısı ve penceresi (tasarım §12). Pencere ekranın üstünde
@@ -33,6 +34,9 @@ export function Lisanslar() {
 
 function LisansPenceresi({ onKapandi }: { onKapandi: () => void }) {
   const m = useMetinler().lisanslar;
+  const [dil] = useDil();
+  // Çerçeve arayüzün dilinde; lisans metinleri özgün dilinde (Görev 7b).
+  const LISANS_METNI = dil === 'en' ? LISANS_METNI_EN : LISANS_METNI_TR;
   const pencere = useRef<HTMLDialogElement>(null);
   const baslik = useId();
   const aciklama = useId();

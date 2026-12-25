@@ -1,29 +1,20 @@
 // Çekirdeğin yapı olarak gönderdiği düzeylerin ve tabaka etiketlerinin görünen adları (spec §4.3).
-// Arayüz metni kendi kurar; çekirdeğin Türkçe metnini ayrıştırmaz. Adlar çekirdeğin
-// `Metinler::deger` Türkçe metinleriyle aynıdır (v0.3.1'deki metinler); dile göre seçim Görev 7a'da.
+// Arayüz metni kendi kurar; çekirdeğin metnini ayrıştırmaz. Adlar metin kümesinin `deger`
+// grubundadır (Türkçesi çekirdeğin `Metinler::deger` metinleriyle, v0.3.1'dekilerle aynı);
+// metin kümesi verilmezse Türkçe.
 import type { Duzey } from "../tipler/cekirdek/Duzey.ts";
 import type { TabakaEtiketi } from "../tipler/cekirdek/TabakaEtiketi.ts";
+import type { Metinler } from "../metin/tipler.ts";
+import { tr } from "../metin/tr.ts";
 
-type OzelDuzey = Exclude<Duzey, string>["ozel"];
-
-/** İşaretli düzeylerin görünen adları. */
-const OZEL_ADLAR: Record<OzelDuzey, string> = {
-  diger: "Diğer",
-  eksik: "Eksik",
-  dogru: "DOĞRU",
-  yanlis: "YANLIŞ",
-};
-
-/** Az kişili seçeneklerin birleşik tabakasının adı (`TabakaEtiketi` `"kucuk"`). */
-export const KUCUKLER = "Az kişili seçenekler";
-/** Tek tabakanın adı (`"tum"`). */
-const TUM_KATILIMCILAR = "Tüm katılımcılar";
+/** Az kişili seçeneklerin birleşik tabakasının Türkçe adı (`TabakaEtiketi` `"kucuk"`). */
+export const KUCUKLER = tr.deger.azKisili;
 /** Çok sütunlu tabaka etiketinde düzeylerin ayırıcısı (çekirdek `ETIKET_AYIRICI`). */
 const AYIRICI = " × ";
 
 /** Düzeyin görünen adı: verideki değer olduğu gibi, işaretli düzey arayüzün metniyle. */
-export function duzeyAdi(d: Duzey): string {
-  return typeof d === "string" ? d : OZEL_ADLAR[d.ozel];
+export function duzeyAdi(d: Duzey, m: Metinler = tr): string {
+  return typeof d === "string" ? d : m.deger[d.ozel];
 }
 
 /** İki düzey aynı mı (yapıca). */
@@ -32,11 +23,12 @@ export function duzeyEsit(a: Duzey, b: Duzey): boolean {
 }
 
 /** Tabaka etiketinin görünen adı. */
-export function tabakaEtiketiAdi(e: TabakaEtiketi): string {
-  if (e === "tum") return TUM_KATILIMCILAR;
-  if (e === "kucuk") return KUCUKLER;
-  if ("kucuk_arti" in e) return `${KUCUKLER} + ${e.kucuk_arti.map(duzeyAdi).join(AYIRICI)}`;
-  return e.degerler.map(duzeyAdi).join(AYIRICI);
+export function tabakaEtiketiAdi(e: TabakaEtiketi, m: Metinler = tr): string {
+  const ad = (d: Duzey) => duzeyAdi(d, m);
+  if (e === "tum") return m.deger.tumKatilimcilar;
+  if (e === "kucuk") return m.deger.azKisili;
+  if ("kucuk_arti" in e) return m.deger.azKisiliArti(e.kucuk_arti.map(ad).join(AYIRICI));
+  return e.degerler.map(ad).join(AYIRICI);
 }
 
 /** İki tabaka etiketi aynı mı (yapıca). */

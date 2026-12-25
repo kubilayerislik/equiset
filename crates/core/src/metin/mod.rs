@@ -102,6 +102,8 @@ metin_yapilari! {
         grup deger: DegerMetinleri;
         /// Hata ve yönlendirme iletileri (spec §5.3, §7).
         grup hata: HataMetinleri;
+        /// Sonuç dosyasının sayfalarındaki görünen metinler.
+        grup excel: ExcelMetinleri;
     }
 
     /// Hata ve yönlendirme iletilerinin kendisi (kodun yanındaki teknik ayrıntı değil;
@@ -221,6 +223,135 @@ metin_yapilari! {
         /// `ESIK_ULASILAMAZ`: sütun, seçenek (seçenek göstergesiyse görünen adı; eksik
         /// göstergesinde yok), sınır d_j,min² / V_jj ve eşik a. Taslak (Görev 12).
         kalip esik_ulasilamaz: fn(&str, Option<&str>, f64, f64) -> String => ("A", Some("B"), 1.0, 0.5);
+        /// Sonuç dosyasında Parametreler sayfası bulunamadı: iki dildeki varsayılan adlar
+        /// (tırnaklı, " / " ile ayrılmış) ve aranan anahtar (`bicim_surumu`).
+        kalip parametreler_sayfasi_yok: fn(&str, &str) -> String => ("\"P\"", "k");
+        /// Sonuç dosyası açılamadı (alttaki kütüphanenin iletisi).
+        kalip dosya_acilamadi: fn(&str) -> String => ("e");
+        /// Parametreler sayfası okunamadı: sayfa adı ve alttaki kütüphanenin iletisi.
+        kalip sayfa_okunamadi: fn(&str, &str) -> String => ("P", "e");
+        /// Yapılandırma JSON'u parçasının adı geçersiz.
+        kalip gecersiz_parca_adi: fn(&str) -> String => ("yapilandirma_json_x");
+        /// Yapılandırma JSON'u parçası metin değil.
+        kalip parca_metin_degil: fn(&str) -> String => ("yapilandirma_json_1");
+        /// Yapılandırma JSON'u parçası yinelenmiş.
+        kalip parca_yinelenmis: fn(&str) -> String => ("yapilandirma_json_1");
+        /// Hiç yapılandırma JSON'u parçası yok.
+        metin parca_yok: &'static str;
+        /// Numarası atlanmış parça (önekle birlikte adı).
+        kalip parca_eksik: fn(&str) -> String => ("yapilandirma_json_2");
+        /// Sonuç dosyasının makine JSON'unda `bicim_surumu` yok ya da sayı değil.
+        metin bicim_surumu_yok: &'static str;
+        /// Seçilmiş tohum JSON'da geçersiz (serde iletisinin içinde; `tohum::seed_serde`).
+        kalip tohum_serde: fn(&str) -> String => ("12a");
+        /// Düzey tablosu kurulurken birleştirmelerin denetiminde sütun adının yerine geçen ad
+        /// (`encode::build_levels`).
+        metin birlestirme: &'static str;
+        /// `SUTUN_YAPILANDIRMASI_UYUMSUZ`: yapılandırmadaki ve sayfadaki sütun sayısı.
+        kalip sutun_sayisi_uyusmuyor: fn(usize, usize) -> String => (3, 4);
+        /// `SUTUN_YAPILANDIRMASI_UYUMSUZ`: sütun sırası (1 tabanlı), yapılandırmadaki ve dosyadaki
+        /// başlık.
+        kalip sutun_uyusmuyor: fn(usize, &str, &str) -> String => (3, "A", "B");
+        /// Sonlu olmayan sayı (`sonlu::sonlu_denetle`): sayı ve değerdeki yolu (boşsa kök).
+        kalip sonlu_degil: fn(f64, &str) -> String => (f64::NAN, "a[1]");
+        /// Sonlu değer denetiminin iletisi (`sonlu_degil` ya da serileştirme iletisi), denetlenen
+        /// değerin adıyla (`kriter`, `atama`, `rapor.genel`).
+        kalip sonlu_degil_adli: fn(&str, &str) -> String => ("kriter", "e");
+        /// Sonuç dosyası yazılırken sonlu değer denetiminin iletisi.
+        kalip sonuc_sonlu_degil: fn(&str) -> String => ("e");
+        /// Denge raporunda sonlu olmayan değer: satır ve alanın yolu.
+        kalip denge_sonlu_degil: fn(usize, &str) -> String => (3, "smd");
+        // İç hatalar (`IC_HATA`): kullanıcı yalnızca bir yazılım hatasında görür.
+        metin ic_tabaka_kisi_tasti: &'static str;
+        metin ic_tabaka_grup_buyuklugu: &'static str;
+        metin ic_tabaka_anahtar_sayisi: &'static str;
+        metin ic_tabaka_sutunu_eksik: &'static str;
+        metin ic_tabaka_degiskeni_yok: &'static str;
+        metin ic_tabaka_duzey_dizini: &'static str;
+        metin ic_tabaka_ozgun_degil: &'static str;
+        metin ic_tabaka_sayisi_tasti: &'static str;
+        metin ic_tabaka_dongu: &'static str;
+        metin ic_olcut_veri_boyutu: &'static str;
+        metin ic_olcut_tabaka_maskesi: &'static str;
+        metin ic_olcut_yetersiz: &'static str;
+        metin ic_olcut_plan: &'static str;
+        metin ic_denge_grup_sayisi: &'static str;
+        metin ic_denge_sutun_yok: &'static str;
+        metin ic_kapali_atanmamis: &'static str;
+        metin ic_ozdeger_boyut: &'static str;
+        metin ic_ozdeger_sonlu: &'static str;
+        metin ic_ozdeger_yakinsamadi: &'static str;
+        metin ic_tabaka_degeri_atanmamis: &'static str;
+        metin ic_kodlama_sutun_tasti: &'static str;
+        metin ic_kodlama_satir_tasti: &'static str;
+    }
+
+    /// Sonuç dosyasının sayfalarındaki görünen metinler: sütun başlıkları, Ayar sütunu ve
+    /// test adları (spec §4.4: A sütunundaki anahtarlar makine içindir, burada değildir).
+    /// Dosya bugün her dilde Türkçe metinlerle yazılır (`TR.excel`); dile göre yazım plan
+    /// Görev 13'tedir. İngilizce metinler taslaktır (plan Görev 12).
+    pub struct ExcelMetinleri {
+        /// Atama sayfasına eklenen sütunların adları (makine de okur; `io::sonuc::SUTUN_*`).
+        metin satir_no: &'static str;
+        metin grup: &'static str;
+        metin tabaka: &'static str;
+        metin neden: &'static str;
+        /// Denge raporu ve Parametreler sayfalarının üç sütununun başlığı.
+        metin anahtar: &'static str;
+        metin ayar: &'static str;
+        metin deger: &'static str;
+        /// Denge raporu tablosunun sütun başlıkları ("SMD" ve "Test" her dilde aynıdır).
+        metin degisken: &'static str;
+        metin duzey: &'static str;
+        metin deney: &'static str;
+        metin kontrol: &'static str;
+        metin smd_isareti: &'static str;
+        metin p_degeri: &'static str;
+        metin eksik_dk: &'static str;
+        /// Denge raporunun test adları.
+        metin welch_t: &'static str;
+        metin ki_kare: &'static str;
+        metin fisher_kesin: &'static str;
+        metin permutasyon: &'static str;
+        /// Uzun hücreye eklenen kısaltma notu (baştaki boşluk dahil).
+        metin kisaltma_soneki: &'static str;
+        /// Sabit sütunlar listesinde eksik göstergesinin adı: sütun başlığı.
+        kalip eksik_gostergesi: fn(&str) -> String => ("A");
+        // Ayar sütunu (Denge raporu ve Parametreler).
+        metin m: &'static str;
+        metin a: &'static str;
+        metin r: &'static str;
+        metin k: &'static str;
+        metin p_a: &'static str;
+        metin cekim: &'static str;
+        metin n_t: &'static str;
+        metin n_c: &'static str;
+        metin bicim_surumu: &'static str;
+        metin arac_surumu: &'static str;
+        metin dil: &'static str;
+        metin sayfalar: &'static str;
+        metin olusturma_zamani: &'static str;
+        metin girdi_dosyasi: &'static str;
+        metin girdi_sayfasi: &'static str;
+        metin baslik_satiri: &'static str;
+        metin girdi_sha256: &'static str;
+        metin veri_ozeti_toplam: &'static str;
+        metin tohum: &'static str;
+        metin k_etkin_denge: &'static str;
+        metin r_denge: &'static str;
+        metin sabit_sutunlar: &'static str;
+        metin eksik_ortalama: &'static str;
+        metin eksik_disarida: &'static str;
+        metin n_toplam: &'static str;
+        metin n_uygun: &'static str;
+        metin etiket_deney: &'static str;
+        metin etiket_kontrol: &'static str;
+        metin tabakalama_istenmedi: &'static str;
+        metin tabakalama_devre_disi: &'static str;
+        metin tabakalama_etkin: &'static str;
+        metin atama_basliklari: &'static str;
+        /// Yapılandırma JSON'u parçasının açıklaması: parça sırası ve parça sayısı.
+        kalip yapilandirma_parcasi: fn(usize, usize) -> String => (1, 2);
     }
 
     /// Sonuç dosyasının varsayılan sayfa adları, sayfa görevi başına (spec §4.2, §4.3).
@@ -254,6 +385,36 @@ metin_yapilari! {
         /// Birleşik Not cümlesi (§7.5, §10/4): *p* değerlerinin betimleyici olduğu, dengeyi SMD'nin
         /// gösterdiği ve Karar sütununun nasıl okunacağı. Not'ta test cümlelerinden sonra gelir.
         metin not_p: &'static str;
+        /// Tablonun numarası.
+        metin numara: &'static str;
+        /// Tablonun başlığı (italik): deney ve kontrol grubunun adı.
+        kalip baslik: fn(&str, &str) -> String => ("D", "K");
+        /// İlk sütunun başlığı.
+        metin degisken: &'static str;
+        /// Eksik göstergesi satırının adı; ardından ", *n* (%)" gelir.
+        metin eksik: &'static str;
+        /// Test hücresi: Fisher kesin testi.
+        metin fisher: &'static str;
+        /// Test hücresi: permütasyonlu ki-karenin eki.
+        metin permutasyon: &'static str;
+        /// Not'un etiketi (italik).
+        metin not_etiketi: &'static str;
+        /// SMD tanımı; ardından "<deney> − <kontrol>)." gelir.
+        metin not_smd: &'static str;
+        /// SMD'nin yönü: deney grubunun adı (kullanıcı metni; '*' yorumlanmaz).
+        kalip not_smd_yonu: fn(&str) -> String => ("D");
+        /// Testlerin cümlesi ('*' italik).
+        metin not_testler: &'static str;
+        /// Fisher kesin testi kullanıldıysa ('*' italik).
+        metin not_fisher: &'static str;
+        /// Permütasyonla hesaplanan *p*: biçimlenmiş permütasyon sayısı ('*' italik).
+        kalip not_permutasyon: fn(&str) -> String => ("10.000");
+        /// Tabakalama çöktüyse.
+        metin not_orantili_yapilamadi: &'static str;
+        /// Gruplara alınmayan kişi sayısı, biçimlenmiş ('*' italik).
+        kalip not_atanmayan: fn(&str) -> String => ("3");
+        /// Tabakalamada kullanılan değişkenlerin dipnotu.
+        metin dipnot_tabaka: &'static str;
     }
 }
 
@@ -263,7 +424,8 @@ alan_sayici!(
     SayfaAdlari,
     AyrintiMetinleri,
     DegerMetinleri,
-    HataMetinleri
+    HataMetinleri,
+    ExcelMetinleri
 );
 
 /// Bir metnin iki dildeki biçimi (`TANINAN` satırı).

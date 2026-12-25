@@ -230,6 +230,20 @@ fn veri_sayfasi_parametreleri_golgelemez() {
     assert_eq!(parametreler_sayfasi(&mut kitap(&c)).unwrap(), "Ayarlar");
 }
 
+/// Ayrıntı iki dilde (Görev 7b): Türkçesi v0.3.1'deki metin, İngilizcesi kendi metni.
+#[test]
+fn parametreler_yok_ayrintisi_iki_dilde() {
+    let e = parametreler_oku(&testdata("ornek-kucuk.xlsx")).unwrap_err();
+    assert_eq!(
+        e.ayrinti_dilde(equiset_core::Dil::Tr),
+        "\"Parametreler\" / \"Parameters\" sayfası yok (A sütununda bicim_surumu satırı olan sayfa yok)"
+    );
+    assert_eq!(
+        e.ayrinti_dilde(equiset_core::Dil::En),
+        "no \"Parametreler\" / \"Parameters\" sheet (no sheet has a bicim_surumu row in column A)"
+    );
+}
+
 #[test]
 fn parametreler_yok() {
     // Katılımcı dosyasında `bicim_surumu` satırı yok.

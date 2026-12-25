@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::encode::{Duzey, EncodedMatrix};
-use crate::error::CoreError;
+use crate::error::{CoreError, ayrinti};
 use crate::metin::{Dil, Metinler};
 use crate::rng::{Akis, aralikli, uretec};
 use crate::uyari::Uyari;
@@ -156,17 +156,12 @@ pub fn tabakalari_kur(
     tohum: u64,
 ) -> Result<(StrataPlan, Vec<Uyari>), CoreError> {
     let n = m.persons.len();
-    let n32 =
-        u32::try_from(n).map_err(|_| CoreError::IcHata("tabakalama: kişi sayısı taştı".into()))?;
+    let n32 = u32::try_from(n).map_err(|_| CoreError::IcHata(ayrinti!(ic_tabaka_kisi_tasti)))?;
     if n_t < 2 || n_c < 2 || u64::from(n_t) + u64::from(n_c) > n as u64 {
-        return Err(CoreError::IcHata(
-            "tabakalama: grup büyüklükleri geçersiz".into(),
-        ));
+        return Err(CoreError::IcHata(ayrinti!(ic_tabaka_grup_buyuklugu)));
     }
     if m.strata_keys.len() != n {
-        return Err(CoreError::IcHata(
-            "tabakalama: tabaka anahtarı sayısı kişi sayısıyla uyuşmuyor".into(),
-        ));
+        return Err(CoreError::IcHata(ayrinti!(ic_tabaka_anahtar_sayisi)));
     }
     let mm = u64::from(n_t) + u64::from(n_c);
 
@@ -191,10 +186,10 @@ pub fn tabakalari_kur(
     // Özgün tabakalar: demetlerin sözlük sırası.
     let mut harita: BTreeMap<Vec<u32>, Vec<u32>> = BTreeMap::new();
     for (i, k) in m.strata_keys.iter().enumerate() {
-        harita.entry(k.clone()).or_default().push(
-            u32::try_from(i)
-                .map_err(|_| CoreError::IcHata("tabakalama: kişi sayısı taştı".into()))?,
-        );
+        harita
+            .entry(k.clone())
+            .or_default()
+            .push(u32::try_from(i).map_err(|_| CoreError::IcHata(ayrinti!(ic_tabaka_kisi_tasti)))?);
     }
     let anahtarlar: Vec<Vec<u32>> = harita.keys().cloned().collect();
     let uyeler_o: Vec<Vec<u32>> = harita.into_values().collect();
@@ -208,16 +203,16 @@ pub fn tabakalari_kur(
             let kaynak = *m
                 .strata_columns
                 .get(j)
-                .ok_or_else(|| CoreError::IcHata("tabakalama: tabaka sütunu eksik".into()))?;
+                .ok_or_else(|| CoreError::IcHata(ayrinti!(ic_tabaka_sutunu_eksik)))?;
             let v = m
                 .variables
                 .iter()
                 .find(|v| v.source == kaynak)
-                .ok_or_else(|| CoreError::IcHata("tabakalama: tabaka değişkeni yok".into()))?;
+                .ok_or_else(|| CoreError::IcHata(ayrinti!(ic_tabaka_degiskeni_yok)))?;
             let metin = v
                 .levels
                 .get(d as usize)
-                .ok_or_else(|| CoreError::IcHata("tabakalama: düzey dizini aralık dışı".into()))?;
+                .ok_or_else(|| CoreError::IcHata(ayrinti!(ic_tabaka_duzey_dizini)))?;
             parcalar.push(metin.clone());
         }
         etiketler.push(TabakaEtiketi::Degerler(parcalar));
@@ -277,9 +272,7 @@ pub fn tabakalari_kur(
                 let g = &mut gruplar[en_kucuk];
                 // Havuz dışındaki gruplar bu turda özgün tabakalardır (etiketleri düzeylerdir).
                 let TabakaEtiketi::Degerler(katilinan) = &g.etiket else {
-                    return Err(CoreError::IcHata(
-                        "tabakalama: katılınan tabaka özgün değil".into(),
-                    ));
+                    return Err(CoreError::IcHata(ayrinti!(ic_tabaka_ozgun_degil)));
                 };
                 let hedef = TabakaEtiketi::KucukArti(katilinan.clone());
                 h_kaynak.push(g.etiket.clone());
@@ -289,7 +282,7 @@ pub fn tabakalari_kur(
                 birlesmeler.push(Birlesme {
                     kaynak: h_demet,
                     hedef: u32::try_from(en_kucuk)
-                        .map_err(|_| CoreError::IcHata("tabakalama: tabaka sayısı taştı".into()))?,
+                        .map_err(|_| CoreError::IcHata(ayrinti!(ic_tabaka_sayisi_tasti)))?,
                     kaynak_etiketler: h_kaynak,
                     hedef_etiket: hedef.clone(),
                 });
@@ -302,7 +295,7 @@ pub fn tabakalari_kur(
                 birlesmeler.push(Birlesme {
                     kaynak: h_demet,
                     hedef: u32::try_from(gruplar.len())
-                        .map_err(|_| CoreError::IcHata("tabakalama: tabaka sayısı taştı".into()))?,
+                        .map_err(|_| CoreError::IcHata(ayrinti!(ic_tabaka_sayisi_tasti)))?,
                     kaynak_etiketler: h_kaynak,
                     hedef_etiket: TabakaEtiketi::Kucuk,
                 });
@@ -389,7 +382,7 @@ pub fn tabakalari_kur(
         if ihlal {
             if !yeni {
                 if zorla {
-                    return Err(CoreError::IcHata("tabakalama: döngü ilerlemiyor".into()));
+                    return Err(CoreError::IcHata(ayrinti!(ic_tabaka_dongu)));
                 }
                 zorla = true;
             }

@@ -761,7 +761,7 @@ fn uyumsuz_sutun_ayrintisi_bir_tabanli() {
     c.columns[2].header = "Cinsiyet (eski)".into();
     match encode(&p, &c).unwrap_err() {
         CoreError::SutunYapilandirmasiUyumsuz { ayrinti } => assert_eq!(
-            ayrinti,
+            ayrinti.tr,
             "3. sütun: yapılandırmada \"Cinsiyet (eski)\", dosyada \"Cinsiyet\""
         ),
         e => panic!("beklenmeyen hata: {e:?}"),

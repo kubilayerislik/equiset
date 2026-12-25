@@ -1,6 +1,9 @@
 //! İngilizce metinler.
 
-use super::{ApaMetinleri, AyrintiMetinleri, DegerMetinleri, HataMetinleri, Metinler, SayfaAdlari};
+use super::{
+    ApaMetinleri, AyrintiMetinleri, DegerMetinleri, ExcelMetinleri, HataMetinleri, Metinler,
+    SayfaAdlari,
+};
 
 /// İngilizce metin kümesi.
 pub const EN: Metinler = Metinler {
@@ -12,6 +15,22 @@ pub const EN: Metinler = Metinler {
         not_eksik: "Summaries were computed from participants with available data.",
         dipnot_kapali: "These variables were not used for balancing.",
         not_p: "Because groups were formed by rerandomization, *p* values are descriptive; balance is shown by the SMD. For balanced variables, *p* values tend to be high; for variables not used for balancing, about *α* of the tests are expected to be significant even when there is no true difference.",
+        // v0.3.1'deki İngilizce APA metinleri (apa/tablo.rs'ten taşındı; taslak değil).
+        numara: "Table 1",
+        baslik: apa::baslik,
+        degisken: "Variable",
+        eksik: "Missing",
+        fisher: "Fisher's exact test",
+        permutasyon: "permutation",
+        not_etiketi: "Note.",
+        not_smd: "SMD = standardized mean difference (",
+        not_smd_yonu: apa::not_smd_yonu,
+        not_testler: " Continuous variables were compared with Welch's *t* test and categorical variables with the chi-square test.",
+        not_fisher: " Fisher's exact test was used for 2 × 2 tables with expected cell frequencies below 5.",
+        not_permutasyon: apa::not_permutasyon,
+        not_orantili_yapilamadi: " Stratified allocation was not possible.",
+        not_atanmayan: apa::not_atanmayan,
+        dipnot_tabaka: "These variables were used for stratification; within each stratum, participants were allocated in proportion to group sizes (allowing a difference of at most one participant due to rounding).",
     },
     // Sayfa adları taslaktır (kesin metinleri proje sahibi verir; plan Görev 12). APA
     // sayfalarının adları her dilde aynıdır.
@@ -59,6 +78,45 @@ pub const EN: Metinler = Metinler {
         gecersiz_bicim_surumu: ayrinti::gecersiz_bicim_surumu,
         gecersiz_durum: "assignment finished; create a new Atayici for a new assignment",
         esik_ulasilamaz: ayrinti::esik_ulasilamaz,
+        parametreler_sayfasi_yok: ayrinti::parametreler_sayfasi_yok,
+        dosya_acilamadi: ayrinti::dosya_acilamadi,
+        sayfa_okunamadi: ayrinti::sayfa_okunamadi,
+        gecersiz_parca_adi: ayrinti::gecersiz_parca_adi,
+        parca_metin_degil: ayrinti::parca_metin_degil,
+        parca_yinelenmis: ayrinti::parca_yinelenmis,
+        parca_yok: "no configuration JSON part",
+        parca_eksik: ayrinti::parca_eksik,
+        bicim_surumu_yok: "bicim_surumu is missing or not a number",
+        tohum_serde: ayrinti::tohum_serde,
+        birlestirme: "merge",
+        sutun_sayisi_uyusmuyor: ayrinti::sutun_sayisi_uyusmuyor,
+        sutun_uyusmuyor: ayrinti::sutun_uyusmuyor,
+        sonlu_degil: ayrinti::sonlu_degil,
+        sonlu_degil_adli: ayrinti::sonlu_degil_adli,
+        sonuc_sonlu_degil: ayrinti::sonuc_sonlu_degil,
+        denge_sonlu_degil: ayrinti::denge_sonlu_degil,
+        ic_tabaka_kisi_tasti: "stratification: person count overflow",
+        ic_tabaka_grup_buyuklugu: "stratification: invalid group sizes",
+        ic_tabaka_anahtar_sayisi: "stratification: number of stratum keys does not match number of persons",
+        ic_tabaka_sutunu_eksik: "stratification: stratum column missing",
+        ic_tabaka_degiskeni_yok: "stratification: stratum variable missing",
+        ic_tabaka_duzey_dizini: "stratification: level index out of range",
+        ic_tabaka_ozgun_degil: "stratification: joined stratum is not an original stratum",
+        ic_tabaka_sayisi_tasti: "stratification: stratum count overflow",
+        ic_tabaka_dongu: "stratification: loop makes no progress",
+        ic_olcut_veri_boyutu: "criterion: data size does not match the plan",
+        ic_olcut_tabaka_maskesi: "criterion: stratum column mask does not match K",
+        ic_olcut_yetersiz: "criterion: too few participants",
+        ic_olcut_plan: "criterion: invalid stratum plan",
+        ic_denge_grup_sayisi: "balance: number of groups is not the number of persons",
+        ic_denge_sutun_yok: "balance: variable column not in the configuration",
+        ic_kapali_atanmamis: "not balanced: person without a level",
+        ic_ozdeger_boyut: "eigendecomposition: size mismatch",
+        ic_ozdeger_sonlu: "eigendecomposition: non-finite value",
+        ic_ozdeger_yakinsamadi: "eigendecomposition did not converge",
+        ic_tabaka_degeri_atanmamis: "Person without a stratum value",
+        ic_kodlama_sutun_tasti: "encoding: column count overflow",
+        ic_kodlama_satir_tasti: "encoding: row count overflow",
     },
     // Değerler taslaktır (spec §4.3 "EN taslak" sütunu; kesin metinleri proje sahibi verir,
     // plan Görev 12).
@@ -79,7 +137,96 @@ pub const EN: Metinler = Metinler {
     hata: HataMetinleri {
         esik_ulasilamaz: hata::esik_ulasilamaz,
     },
+    // Taslak / draft (Görev 7b; kesin metinleri proje sahibi verir, plan Görev 12). Dosyaya
+    // bugün yazılmaz (`TR.excel`; dile göre yazım plan Görev 13).
+    excel: ExcelMetinleri {
+        satir_no: "Row no",
+        grup: "Group",
+        tabaka: "Stratum",
+        neden: "Reason not assigned",
+        anahtar: "Key",
+        ayar: "Setting",
+        deger: "Value",
+        degisken: "Variable",
+        duzey: "Level",
+        deney: "Treatment",
+        kontrol: "Control",
+        smd_isareti: "|SMD| ≥ 0.1",
+        p_degeri: "p-value",
+        eksik_dk: "Missing (T/C)",
+        welch_t: "Welch t",
+        ki_kare: "Chi-square",
+        fisher_kesin: "Fisher exact",
+        permutasyon: "Permutation (10,000)",
+        kisaltma_soneki: " … (shortened; full value in the configuration JSON)",
+        eksik_gostergesi: excel::eksik_gostergesi,
+        m: "Imbalance criterion (M)",
+        a: "Threshold (a)",
+        r: "Criterion rank (r)",
+        k: "Number of variable columns (k)",
+        p_a: "Acceptance probability (nominal, χ² approximation)",
+        cekim: "Number of draws",
+        n_t: "Treatment group size",
+        n_c: "Control group size",
+        bicim_surumu: "Format version",
+        arac_surumu: "Tool version",
+        dil: "File language",
+        sayfalar: "Sheet names (role → name)",
+        olusturma_zamani: "Creation time (UTC)",
+        girdi_dosyasi: "Input file",
+        girdi_sayfasi: "Input sheet",
+        baslik_satiri: "Header row",
+        girdi_sha256: "Input file SHA-256",
+        veri_ozeti_toplam: "Data digest (total) SHA-256",
+        tohum: "Seed",
+        k_etkin_denge: "Effective number of variable columns (balance)",
+        r_denge: "Criterion rank (balance)",
+        sabit_sutunlar: "Constant columns",
+        eksik_ortalama: "Missing data: mean and missing indicator",
+        eksik_disarida: "Missing data: rows with missing values excluded",
+        n_toplam: "Total number of rows",
+        n_uygun: "Number of eligible participants",
+        etiket_deney: "Treatment group label",
+        etiket_kontrol: "Control group label",
+        tabakalama_istenmedi: "Stratification: not requested",
+        tabakalama_devre_disi: "Stratification: requested, turned off",
+        tabakalama_etkin: "Stratification: active",
+        atama_basliklari: "Assignment sheet headers",
+        yapilandirma_parcasi: excel::yapilandirma_parcasi,
+    },
 };
+
+/// APA kalıpları (v0.3.1'deki İngilizce APA metinleri; apa/tablo.rs'ten taşındı).
+mod apa {
+    pub fn baslik(deney: &str, kontrol: &str) -> String {
+        format!("Baseline Characteristics of the {deney} and {kontrol} Groups")
+    }
+
+    pub fn not_smd_yonu(deney: &str) -> String {
+        format!(" SMD > 0 indicates higher values in the {deney} group.")
+    }
+
+    pub fn not_permutasyon(sayi: &str) -> String {
+        format!(" For larger tables, *p* values were computed with {sayi} permutations.")
+    }
+
+    pub fn not_atanmayan(sayi: &str) -> String {
+        format!(
+            " Participants not assigned to a group (*n* = {sayi}) are not included in the table."
+        )
+    }
+}
+
+/// Sonuç dosyası kalıpları. Taslak.
+mod excel {
+    pub fn eksik_gostergesi(baslik: &str) -> String {
+        format!("{baslik} (missing indicator)")
+    }
+
+    pub fn yapilandirma_parcasi(sira: usize, sayi: usize) -> String {
+        format!("Configuration JSON, part {sira}/{sayi} — parts are joined in order")
+    }
+}
 
 /// Hata ve yönlendirme iletisi kalıpları. Taslak.
 mod hata {
@@ -218,6 +365,65 @@ mod ayrinti {
 
     pub fn gecersiz_bicim_surumu(surum: i64) -> String {
         format!("invalid bicim_surumu: {surum}")
+    }
+
+    pub fn parametreler_sayfasi_yok(adlar: &str, anahtar: &str) -> String {
+        format!("no {adlar} sheet (no sheet has a {anahtar} row in column A)")
+    }
+
+    pub fn dosya_acilamadi(e: &str) -> String {
+        format!("file could not be opened: {e}")
+    }
+
+    pub fn sayfa_okunamadi(ad: &str, e: &str) -> String {
+        format!("sheet \"{ad}\" could not be read: {e}")
+    }
+
+    pub fn gecersiz_parca_adi(a: &str) -> String {
+        format!("invalid part name: {a}")
+    }
+
+    pub fn parca_metin_degil(a: &str) -> String {
+        format!("part {a} is not text")
+    }
+
+    pub fn parca_yinelenmis(a: &str) -> String {
+        format!("part {a} is duplicated")
+    }
+
+    pub fn parca_eksik(ad: &str) -> String {
+        format!("part {ad} is missing (numbering has a gap)")
+    }
+
+    pub fn tohum_serde(s: &str) -> String {
+        format!("invalid configuration: invalid seed: {s}")
+    }
+
+    pub fn sutun_sayisi_uyusmuyor(yapilandirma: usize, sayfa: usize) -> String {
+        format!(
+            "number of columns does not match: {yapilandirma} in the configuration, {sayfa} in the sheet"
+        )
+    }
+
+    pub fn sutun_uyusmuyor(sira: usize, yapilandirma: &str, dosya: &str) -> String {
+        format!("column {sira}: \"{yapilandirma}\" in the configuration, \"{dosya}\" in the file")
+    }
+
+    pub fn sonlu_degil(x: f64, yol: &str) -> String {
+        let yer = if yol.is_empty() { "(root)" } else { yol };
+        format!("non-finite number ({x}) at path: {yer}")
+    }
+
+    pub fn sonlu_degil_adli(ad: &str, ileti: &str) -> String {
+        format!("{ad}: {ileti}")
+    }
+
+    pub fn sonuc_sonlu_degil(ileti: &str) -> String {
+        format!("result: {ileti}")
+    }
+
+    pub fn denge_sonlu_degil(satir: usize, yol: &str) -> String {
+        format!("balance: non-finite value: satirlar[{satir}].{yol}")
     }
 
     pub fn esik_ulasilamaz(sutun: &str, secenek: Option<&str>, sinir: f64, a: f64) -> String {

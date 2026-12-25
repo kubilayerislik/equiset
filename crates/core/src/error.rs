@@ -19,14 +19,40 @@ pub struct Ayrinti {
     pub en: String,
 }
 
+/// serde iletisine gömülen geçersiz tohumun işaretleri (`tohum::seed_serde`). serde iletisi tek
+/// metinlidir; `Ayrinti::ham` gömülü bölümü her dilin kendi metniyle
+/// (`AyrintiMetinleri::tohum_serde`) yazar.
+const GOMULU_TOHUM: (char, char) = ('\u{1}', '\u{2}');
+
+/// Geçersiz tohum metninin serde iletisine gömülecek biçimi.
+pub(crate) fn gomulu_tohum(s: &str) -> String {
+    let s: String = s
+        .chars()
+        .filter(|c| *c != GOMULU_TOHUM.0 && *c != GOMULU_TOHUM.1)
+        .collect();
+    format!("{}{s}{}", GOMULU_TOHUM.0, GOMULU_TOHUM.1)
+}
+
+/// İletideki gömülü tohumu (varsa) metin kümesinin kalıbıyla yazar.
+fn gomuluyu_yaz(m: &str, t: &Metinler) -> String {
+    let Some((once, kalan)) = m.split_once(GOMULU_TOHUM.0) else {
+        return m.to_string();
+    };
+    let Some((tohum, sonra)) = kalan.split_once(GOMULU_TOHUM.1) else {
+        return m.to_string();
+    };
+    format!("{once}{}{sonra}", (t.ayrinti.tohum_serde)(tohum))
+}
+
 impl Ayrinti {
-    /// Alttaki kütüphanenin iletisi: iki dilde aynı.
+    /// Alttaki kütüphanenin iletisi: iki dilde aynı. İçine gömülmüş geçersiz tohum
+    /// (`gomulu_tohum`) her dilde kendi metniyle yazılır.
     pub fn ham(m: impl std::fmt::Display) -> Self {
         let m = m.to_string();
         Ayrinti {
             anahtar: None,
-            tr: m.clone(),
-            en: m,
+            tr: gomuluyu_yaz(&m, &TR),
+            en: gomuluyu_yaz(&m, &EN),
         }
     }
 
@@ -150,7 +176,7 @@ pub enum CoreError {
     BaslikSatiriGecersiz { satir: u32, son_satir: u32 },
     /// Sütun yapılandırması sayfayla uyumsuz.
     #[error("sütun yapılandırması sayfayla uyumsuz: {ayrinti}")]
-    SutunYapilandirmasiUyumsuz { ayrinti: String },
+    SutunYapilandirmasiUyumsuz { ayrinti: Ayrinti },
     /// Birden fazla kimlik sütunu seçildi.
     #[error("birden fazla kimlik sütunu: {}", sutunlar.join(", "))]
     BirdenFazlaKimlik { sutunlar: Vec<String> },
@@ -219,9 +245,10 @@ pub enum CoreError {
         sinir: f64,
         a: f64,
     },
-    /// Beklenmeyen iç hata.
+    /// Beklenmeyen iç hata. Ayrıntı iki dildedir (`AyrintiMetinleri::ic_*`); alttaki
+    /// kütüphanenin iletisi `Ayrinti::ham`.
     #[error("iç hata: {0}")]
-    IcHata(String),
+    IcHata(Ayrinti),
 }
 
 impl CoreError {
@@ -266,16 +293,17 @@ impl CoreError {
     pub fn ayrinti_dilde(&self, dil: Dil) -> String {
         let a = &dil.metinler().ayrinti;
         match self {
-            CoreError::Okunamadi(m) | CoreError::Yazilamadi(m) | CoreError::IcHata(m) => m.clone(),
+            CoreError::Okunamadi(m) | CoreError::Yazilamadi(m) => m.clone(),
             CoreError::GecersizYapilandirma(d)
             | CoreError::ParametrelerOkunamadi(d)
-            | CoreError::SablonOkunamadi(d) => d.dilde(dil).to_string(),
+            | CoreError::SablonOkunamadi(d)
+            | CoreError::IcHata(d)
+            | CoreError::SutunYapilandirmasiUyumsuz { ayrinti: d } => d.dilde(dil).to_string(),
             CoreError::BosDosya | CoreError::KabulYok => String::new(),
             CoreError::SayfaYok { sayfa } => (a.sayfa)(sayfa),
             CoreError::BaslikSatiriGecersiz { satir, son_satir } => {
                 (a.baslik_satiri)(*satir, *son_satir)
             }
-            CoreError::SutunYapilandirmasiUyumsuz { ayrinti } => ayrinti.clone(),
             CoreError::BirdenFazlaKimlik { sutunlar } => (a.sutunlar)(&sutunlar.join(", ")),
             CoreError::GrupBuyukluguAsimi { n_t, n_c, n } => {
                 format!("n_t: {n_t}, n_c: {n_c}, n: {n}")
@@ -412,7 +440,9 @@ mod tests {
                 satir: 5,
                 son_satir: 3,
             },
-            CoreError::SutunYapilandirmasiUyumsuz { ayrinti: s() },
+            CoreError::SutunYapilandirmasiUyumsuz {
+                ayrinti: Ayrinti::ham("x"),
+            },
             CoreError::BirdenFazlaKimlik {
                 sutunlar: vec![s()],
             },
@@ -462,7 +492,7 @@ mod tests {
                 sinir: 1.0,
                 a: 0.5,
             },
-            CoreError::IcHata(s()),
+            CoreError::IcHata(Ayrinti::ham("x")),
         ];
         // Yeni varyant eklenince bu eşleme derlenmez; ornekler listesini de güncelle.
         for e in &ornekler {

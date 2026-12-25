@@ -14,7 +14,7 @@ import {
 import type { InspectResult } from './generated/wasm-pkg/equiset_wasm';
 import type { Istek, Yanit } from './protocol';
 import { atamaDongusu, mesajKanaliErtele } from './atama-dongusu';
-import { atamaBittiYaniti, hataMetni, isciHataYaniti } from './wasm-istemci-cekirdek';
+import { atamaBittiYaniti, hataMetni, ikiDilde, isciHataYaniti } from './wasm-istemci-cekirdek';
 
 const kapsam = self as unknown as DedicatedWorkerGlobalScope;
 
@@ -67,7 +67,7 @@ async function atamaYurut(id: number, dosya: ArrayBuffer, yapilandirma: string):
 // Tek geçerli sayfa analizi; yenisi kurulurken eskisi serbest bırakılır.
 let analiz: SayfaAnalizi | null = null;
 
-const ANALIZ_YOK = { kod: 'ANALIZ_YOK', ayrinti: 'Önce analizKur ile bir sayfa kurulmalı' };
+const ANALIZ_YOK = { kod: 'ANALIZ_YOK', ...ikiDilde((m) => m.teknik.analizYok) };
 
 /** Yanıt gönderen, hatayı `hataGonder`e yönlendiren istek sarmalayıcısı. */
 function yanitla(id: number, f: () => InspectResult | string | { sema: string; girdiOzeti: string }): void {

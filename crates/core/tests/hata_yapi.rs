@@ -43,7 +43,9 @@ fn ornekler() -> Vec<(CoreError, HataAlanlari)> {
             },
         ),
         (
-            CoreError::SutunYapilandirmasiUyumsuz { ayrinti: s("x") },
+            CoreError::SutunYapilandirmasiUyumsuz {
+                ayrinti: Ayrinti::ham("x"),
+            },
             bos(),
         ),
         (
@@ -167,7 +169,7 @@ fn ornekler() -> Vec<(CoreError, HataAlanlari)> {
                 ..bos()
             },
         ),
-        (CoreError::IcHata(s("x")), bos()),
+        (CoreError::IcHata(Ayrinti::ham("x")), bos()),
     ];
     let kodlar: Vec<&str> = v.iter().map(|(e, _)| e.kod()).collect();
     assert_eq!(kodlar, HATA_KODLARI, "her kodun bir örneği olmalı");
@@ -406,5 +408,31 @@ fn sablon_ayrintilari_metin_kumesinden() {
         "sablon_surumu_yok",
         "sablon_surumu yok ya da sayı değil",
         "sablon_surumu is missing or not a number",
+    );
+}
+
+/// Düzey tablosu kurulurken birleştirme denetiminde sütun adı yerine geçen ad her dilin
+/// metnidir (Görev 7b; Görev 4 gözden geçirmesi M4).
+#[test]
+fn duzey_tablosu_birlestirme_adi_iki_dilde() {
+    let zincir = [
+        LevelMerge {
+            from: vec!["a".into()],
+            to: "b".into(),
+        },
+        LevelMerge {
+            from: vec!["b".into()],
+            to: "c".into(),
+        },
+    ];
+    let anahtarlar: Vec<Option<Duzey>> =
+        ["a", "b", "c"].iter().map(|s| Some((*s).into())).collect();
+    let e = equiset_core::build_levels(&anahtarlar, &zincir, false).unwrap_err();
+    metinden(
+        &e,
+        "GECERSIZ_YAPILANDIRMA",
+        "zincirleme_birlestirme",
+        "birleştirme: zincirleme birleştirme; \"b\" hem hedef hem kaynak",
+        "merge: chained merge; \"b\" is both a target and a source",
     );
 }

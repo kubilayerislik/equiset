@@ -65,28 +65,18 @@ fn duz(metin: &str) -> Hucre {
     Kurucu::default().duz(metin).bitir()
 }
 
-/// Tablonun dili: metin kümesi (`metinler()`) ve henüz metin kümesine taşınmamış satır içi
-/// metinlerin seçimi (`sec`).
+/// Tablonun dili: metin kümesi (`metinler()`).
 struct TabloDili {
     dil: Dil,
-    en: bool,
 }
 
 impl TabloDili {
     fn new(bicim: ApaBicimi) -> Self {
-        let dil = bicim.dil();
-        Self {
-            dil,
-            en: dil == Dil::En,
-        }
+        Self { dil: bicim.dil() }
     }
 
     fn metinler(&self) -> &'static Metinler {
         self.dil.metinler()
-    }
-
-    fn sec(&self, tr: &'static str, en: &'static str) -> &'static str {
-        if self.en { en } else { tr }
     }
 
     /// Seçenek adı: çekirdeğin ayırdığı (işaretli) düzeyler tablonun dilinde yazılır;
@@ -140,11 +130,11 @@ fn test_hucresi(t: Option<&TestSonucu>, n_toplam: u32, b: ApaBicimi, dil: &Tablo
                 sayi(Some(x), 2, b)
             ))
             .bitir(),
-        (TestTuru::FisherKesin, _, _) => duz(dil.sec("Fisher kesin testi", "Fisher's exact test")),
+        (TestTuru::FisherKesin, _, _) => duz(dil.metinler().apa.fisher),
         (TestTuru::Permutasyon, _, Some(df)) => duz(&format!(
             "χ²({}), {}",
             sayi(Some(df), 0, b),
-            dil.sec("permütasyon", "permutation")
+            dil.metinler().apa.permutasyon
         )),
         _ => duz(TANIMSIZ),
     }
@@ -286,13 +276,10 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
     );
     let (tabakalar, tabaka_etkin, tabaka_cokmus) = tabaka_durumu(r);
 
-    let numara = duz(dil.sec("Tablo 1", "Table 1"));
-    let baslik_metni = if dil.en {
-        format!("Baseline Characteristics of the {deney} and {kontrol} Groups")
-    } else {
-        format!("{deney} ve {kontrol} Gruplarının Başlangıç Özellikleri")
-    };
-    let baslik = Kurucu::default().italik(&baslik_metni).bitir();
+    let numara = duz(m.numara);
+    let baslik = Kurucu::default()
+        .italik(&(m.baslik)(deney, kontrol))
+        .bitir();
     let ust_baslik = [
         Vec::new(),
         duz(deney),
@@ -311,7 +298,7 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
             .bitir()
     };
     let alt_baslik = [
-        duz(dil.sec("Değişken", "Variable")),
+        duz(m.degisken),
         n_hucresi(r.rapor.genel.n_t),
         n_hucresi(r.rapor.genel.n_c),
         duz("Test"),
@@ -355,10 +342,7 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
                 }
                 SatirTuru::Gosterge => {
                     eksik_var = true;
-                    let ad = Kurucu::default()
-                        .duz(dil.sec("Eksik", "Missing"))
-                        .isaretli(", *n* (%)")
-                        .bitir();
+                    let ad = Kurucu::default().duz(m.eksik).isaretli(", *n* (%)").bitir();
                     satirlar.push(ApaSatiri {
                         girinti: true,
                         hucreler: [
@@ -434,41 +418,18 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
     }
 
     // Not.
-    let mut not = Kurucu::default().italik(dil.sec("Not.", "Note.")).duz(" ");
+    let mut not = Kurucu::default().italik(m.not_etiketi).duz(" ");
     not = not
-        .duz(dil.sec(
-            "SMD = standartlaştırılmış ortalama farkı (",
-            "SMD = standardized mean difference (",
-        ))
+        .duz(m.not_smd)
         .duz(&format!("{deney} \u{2212} {kontrol})."));
-    not = if dil.en {
-        not.duz(&format!(
-            " SMD > 0 indicates higher values in the {deney} group."
-        ))
-    } else {
-        not.duz(&format!(" SMD > 0: {deney} grubunda daha yüksek."))
-    };
-    not = not.isaretli(dil.sec(
-        " Sürekli değişkenler Welch *t* testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır.",
-        " Continuous variables were compared with Welch's *t* test and categorical variables with the chi-square test.",
-    ));
+    // Grup adı kullanıcı metnidir: '*' yorumlanmaz.
+    not = not.duz(&(m.not_smd_yonu)(deney));
+    not = not.isaretli(m.not_testler);
     if fisher {
-        not = not.isaretli(dil.sec(
-            " Beklenen frekansı 5'in altında hücre bulunan 2 × 2 tablolarda Fisher kesin testi kullanılmıştır.",
-            " Fisher's exact test was used for 2 × 2 tables with expected cell frequencies below 5.",
-        ));
+        not = not.isaretli(m.not_fisher);
     }
     if let Some(sayi_b) = permutasyon {
-        let bm = tam(sayi_b, b);
-        not = if dil.en {
-            not.isaretli(&format!(
-                " For larger tables, *p* values were computed with {bm} permutations."
-            ))
-        } else {
-            not.isaretli(&format!(
-                " Büyük tablolarda *p* değeri {bm} permütasyonla hesaplanmıştır."
-            ))
-        };
+        not = not.isaretli(&(m.not_permutasyon)(&tam(sayi_b, b)));
     }
     // Birleşik Not cümlesi (§7.5, §10/4) ve eksik cümlesi (§7.3).
     not = not.duz(" ").isaretli(m.not_p);
@@ -476,23 +437,12 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
         not = not.duz(" ").duz(m.not_eksik);
     }
     if tabaka_cokmus {
-        not = not.duz(dil.sec(
-            " Orantılı dağıtım yapılamadı.",
-            " Stratified allocation was not possible.",
-        ));
+        not = not.duz(m.not_orantili_yapilamadi);
     }
     let k = atanmayan_sayisi(r);
     if k > 0 {
-        let km = sayi(Some(k as f64), 0, b);
-        not = if dil.en {
-            not.isaretli(&format!(
-                " Participants not assigned to a group (*n* = {km}) are not included in the table."
-            ))
-        } else {
-            not.duz(&format!(
-                " Gruplara alınmayan {km} kişi tabloya dahil değildir."
-            ))
-        };
+        // Türkçe metinde '*' yoktur: `isaretli` v0.3.1'deki `duz` ile aynı parçaları verir.
+        not = not.isaretli(&(m.not_atanmayan)(&sayi(Some(k as f64), 0, b)));
     }
 
     // Dipnotlar harf sırasıyla (ilk görünüş sırası).
@@ -503,10 +453,7 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
         .map(|(d, harf)| {
             let k = Kurucu::default().ust(harf).duz(" ");
             match d {
-                Dipnot::Tabaka => k.duz(dil.sec(
-                    "Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir).",
-                    "These variables were used for stratification; within each stratum, participants were allocated in proportion to group sizes (allowing a difference of at most one participant due to rounding).",
-                )),
+                Dipnot::Tabaka => k.duz(m.dipnot_tabaka),
                 Dipnot::Kapali => k.duz(m.dipnot_kapali),
             }
             .bitir()

@@ -31,6 +31,8 @@ pub(crate) mod seed_serde {
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
         let metin = String::deserialize(d)?;
-        tohum_coz(&metin).map_err(serde::de::Error::custom)
+        // İleti iki dilde yazılsın diye tohum gömülür (`error::gomulu_tohum`); Türkçesi
+        // v0.3.1'deki `CoreError` metniyle aynıdır.
+        tohum_coz(&metin).map_err(|_| serde::de::Error::custom(crate::error::gomulu_tohum(&metin)))
     }
 }

@@ -91,7 +91,8 @@ impl Sablon {
 
 /// Şablonu okunaklı JSON olarak yazar (sonda `\n`).
 pub fn sablon_yaz(s: &Sablon) -> Result<String, CoreError> {
-    let mut t = serde_json::to_string_pretty(s).map_err(|e| CoreError::IcHata(e.to_string()))?;
+    let mut t = serde_json::to_string_pretty(s)
+        .map_err(|e| CoreError::IcHata(crate::error::Ayrinti::ham(e)))?;
     t.push('\n');
     Ok(t)
 }

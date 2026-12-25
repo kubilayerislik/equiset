@@ -1,6 +1,9 @@
 //! Türkçe metinler.
 
-use super::{ApaMetinleri, AyrintiMetinleri, DegerMetinleri, HataMetinleri, Metinler, SayfaAdlari};
+use super::{
+    ApaMetinleri, AyrintiMetinleri, DegerMetinleri, ExcelMetinleri, HataMetinleri, Metinler,
+    SayfaAdlari,
+};
 
 /// Türkçe metin kümesi.
 pub const TR: Metinler = Metinler {
@@ -12,6 +15,22 @@ pub const TR: Metinler = Metinler {
         not_eksik: "Özetler, ilgili bilgisi olan katılımcılarla hesaplanmıştır.",
         dipnot_kapali: "Bu değişkenler dengelemede kullanılmamıştır.",
         not_p: "Gruplar yeniden rastgeleleme ile oluşturulduğu için *p* değerleri betimleyicidir; dengeyi SMD gösterir. Dengelenen değişkenlerde *p* değerleri yükselme eğilimindedir; dengelemede kullanılmayan değişkenlerde ise gerçek bir fark olmasa da testlerin yaklaşık *α* oranında anlamlı çıkması beklenir.",
+        // v0.3.1'deki metinlerle aynıdır (apa/tablo.rs'ten taşındı).
+        numara: "Tablo 1",
+        baslik: apa::baslik,
+        degisken: "Değişken",
+        eksik: "Eksik",
+        fisher: "Fisher kesin testi",
+        permutasyon: "permütasyon",
+        not_etiketi: "Not.",
+        not_smd: "SMD = standartlaştırılmış ortalama farkı (",
+        not_smd_yonu: apa::not_smd_yonu,
+        not_testler: " Sürekli değişkenler Welch *t* testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır.",
+        not_fisher: " Beklenen frekansı 5'in altında hücre bulunan 2 × 2 tablolarda Fisher kesin testi kullanılmıştır.",
+        not_permutasyon: apa::not_permutasyon,
+        not_orantili_yapilamadi: " Orantılı dağıtım yapılamadı.",
+        not_atanmayan: apa::not_atanmayan,
+        dipnot_tabaka: "Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir).",
     },
     sayfa: SayfaAdlari {
         atama: "Atama",
@@ -58,6 +77,47 @@ pub const TR: Metinler = Metinler {
         gecersiz_durum: "atama tamamlandı; yeni atama için yeni bir Atayici oluşturun",
         // Taslak (Görev 6; kesin metin Görev 12).
         esik_ulasilamaz: ayrinti::esik_ulasilamaz,
+        // Aşağıdakiler v0.3.1'deki metinlerle aynıdır (io/, encode/, sonlu.rs ve iç hata
+        // yerlerinden taşındı).
+        parametreler_sayfasi_yok: ayrinti::parametreler_sayfasi_yok,
+        dosya_acilamadi: ayrinti::dosya_acilamadi,
+        sayfa_okunamadi: ayrinti::sayfa_okunamadi,
+        gecersiz_parca_adi: ayrinti::gecersiz_parca_adi,
+        parca_metin_degil: ayrinti::parca_metin_degil,
+        parca_yinelenmis: ayrinti::parca_yinelenmis,
+        parca_yok: "yapılandırma JSON'u parçası yok",
+        parca_eksik: ayrinti::parca_eksik,
+        bicim_surumu_yok: "bicim_surumu yok ya da sayı değil",
+        tohum_serde: ayrinti::tohum_serde,
+        birlestirme: "birleştirme",
+        sutun_sayisi_uyusmuyor: ayrinti::sutun_sayisi_uyusmuyor,
+        sutun_uyusmuyor: ayrinti::sutun_uyusmuyor,
+        sonlu_degil: ayrinti::sonlu_degil,
+        sonlu_degil_adli: ayrinti::sonlu_degil_adli,
+        sonuc_sonlu_degil: ayrinti::sonuc_sonlu_degil,
+        denge_sonlu_degil: ayrinti::denge_sonlu_degil,
+        ic_tabaka_kisi_tasti: "tabakalama: kişi sayısı taştı",
+        ic_tabaka_grup_buyuklugu: "tabakalama: grup büyüklükleri geçersiz",
+        ic_tabaka_anahtar_sayisi: "tabakalama: tabaka anahtarı sayısı kişi sayısıyla uyuşmuyor",
+        ic_tabaka_sutunu_eksik: "tabakalama: tabaka sütunu eksik",
+        ic_tabaka_degiskeni_yok: "tabakalama: tabaka değişkeni yok",
+        ic_tabaka_duzey_dizini: "tabakalama: düzey dizini aralık dışı",
+        ic_tabaka_ozgun_degil: "tabakalama: katılınan tabaka özgün değil",
+        ic_tabaka_sayisi_tasti: "tabakalama: tabaka sayısı taştı",
+        ic_tabaka_dongu: "tabakalama: döngü ilerlemiyor",
+        ic_olcut_veri_boyutu: "ölçüt: veri boyutu planla uyuşmuyor",
+        ic_olcut_tabaka_maskesi: "ölçüt: tabaka sütunu maskesi K ile uyuşmuyor",
+        ic_olcut_yetersiz: "ölçüt: yetersiz katılımcı",
+        ic_olcut_plan: "ölçüt: geçersiz tabaka planı",
+        ic_denge_grup_sayisi: "denge: grup sayısı kişi sayısı değil",
+        ic_denge_sutun_yok: "denge: değişken sütunu yapılandırmada yok",
+        ic_kapali_atanmamis: "kapalı: düzeyi atanmamış kişi",
+        ic_ozdeger_boyut: "özdeğer ayrışımı: boyut uyuşmuyor",
+        ic_ozdeger_sonlu: "özdeğer ayrışımı: sonlu olmayan değer",
+        ic_ozdeger_yakinsamadi: "özdeğer ayrışımı yakınsamadı",
+        ic_tabaka_degeri_atanmamis: "Tabaka değeri atanmamış kişi",
+        ic_kodlama_sutun_tasti: "kodlama: sütun sayısı taştı",
+        ic_kodlama_satir_tasti: "kodlama: satır sayısı taştı",
     },
     // v0.3.1'deki değerlerle aynıdır (sonuc.rs, strata.rs, levels.rs, balance.rs'ten taşındı).
     deger: DegerMetinleri {
@@ -77,7 +137,95 @@ pub const TR: Metinler = Metinler {
     hata: HataMetinleri {
         esik_ulasilamaz: hata::esik_ulasilamaz,
     },
+    // v0.3.1'deki metinlerle aynıdır (io/sonuc.rs'ten taşındı).
+    excel: ExcelMetinleri {
+        satir_no: "Satır no",
+        grup: "Grup",
+        tabaka: "Tabaka",
+        neden: "Atanmama nedeni",
+        anahtar: "Anahtar",
+        ayar: "Ayar",
+        deger: "Değer",
+        degisken: "Değişken",
+        duzey: "Düzey",
+        deney: "Deney",
+        kontrol: "Kontrol",
+        smd_isareti: "|SMD| ≥ 0,1",
+        p_degeri: "p-değeri",
+        eksik_dk: "Eksik (D/K)",
+        welch_t: "Welch t",
+        ki_kare: "Ki-kare",
+        fisher_kesin: "Fisher kesin",
+        permutasyon: "Permütasyon (10.000)",
+        kisaltma_soneki: " … (kısaltıldı; tam değer yapılandırma JSON'unda)",
+        eksik_gostergesi: excel::eksik_gostergesi,
+        m: "Dengesizlik ölçütü (M)",
+        a: "Eşik (a)",
+        r: "Ölçüt sıra sayısı (r)",
+        k: "Değişken sütun sayısı (k)",
+        p_a: "Kabul olasılığı (nominal, χ² yaklaşımı)",
+        cekim: "Çekim sayısı",
+        n_t: "Deney grubu büyüklüğü",
+        n_c: "Kontrol grubu büyüklüğü",
+        bicim_surumu: "Biçim sürümü",
+        arac_surumu: "Araç sürümü",
+        dil: "Dosyanın dili",
+        sayfalar: "Sayfa adları (görev → ad)",
+        olusturma_zamani: "Oluşturma zamanı (UTC)",
+        girdi_dosyasi: "Girdi dosyası",
+        girdi_sayfasi: "Girdi sayfası",
+        baslik_satiri: "Başlık satırı",
+        girdi_sha256: "Girdi dosyası SHA-256",
+        veri_ozeti_toplam: "Veri özeti (toplam) SHA-256",
+        tohum: "Başlangıç sayısı",
+        k_etkin_denge: "Etkin değişken sütun sayısı (denge)",
+        r_denge: "Ölçüt sıra sayısı (denge)",
+        sabit_sutunlar: "Sabit sütunlar",
+        eksik_ortalama: "Eksik veri: ortalama ve eksik göstergesi",
+        eksik_disarida: "Eksik veri: eksik satırlar dışarıda",
+        n_toplam: "Toplam satır sayısı",
+        n_uygun: "Uygun katılımcı sayısı",
+        etiket_deney: "Deney grubu etiketi",
+        etiket_kontrol: "Kontrol grubu etiketi",
+        tabakalama_istenmedi: "Tabakalama: istenmedi",
+        tabakalama_devre_disi: "Tabakalama: istendi, devre dışı kaldı",
+        tabakalama_etkin: "Tabakalama: etkin",
+        atama_basliklari: "Atama sayfası başlıkları",
+        yapilandirma_parcasi: excel::yapilandirma_parcasi,
+    },
 };
+
+/// APA kalıpları.
+mod apa {
+    pub fn baslik(deney: &str, kontrol: &str) -> String {
+        format!("{deney} ve {kontrol} Gruplarının Başlangıç Özellikleri")
+    }
+
+    pub fn not_smd_yonu(deney: &str) -> String {
+        format!(" SMD > 0: {deney} grubunda daha yüksek.")
+    }
+
+    pub fn not_permutasyon(sayi: &str) -> String {
+        format!(" Büyük tablolarda *p* değeri {sayi} permütasyonla hesaplanmıştır.")
+    }
+
+    pub fn not_atanmayan(sayi: &str) -> String {
+        format!(" Gruplara alınmayan {sayi} kişi tabloya dahil değildir.")
+    }
+}
+
+/// Sonuç dosyası kalıpları.
+mod excel {
+    pub fn eksik_gostergesi(baslik: &str) -> String {
+        format!("{baslik} (eksik göstergesi)")
+    }
+
+    pub fn yapilandirma_parcasi(sira: usize, sayi: usize) -> String {
+        format!(
+            "Yapılandırma JSON'u, parça {sira}/{sayi} — parçalar sırayla art arda birleştirilir"
+        )
+    }
+}
 
 /// Hata ve yönlendirme iletisi kalıpları. Taslak.
 mod hata {
@@ -219,6 +367,64 @@ mod ayrinti {
 
     pub fn gecersiz_bicim_surumu(surum: i64) -> String {
         format!("geçersiz bicim_surumu: {surum}")
+    }
+
+    pub fn parametreler_sayfasi_yok(adlar: &str, anahtar: &str) -> String {
+        format!("{adlar} sayfası yok (A sütununda {anahtar} satırı olan sayfa yok)")
+    }
+
+    pub fn dosya_acilamadi(e: &str) -> String {
+        format!("dosya açılamadı: {e}")
+    }
+
+    pub fn sayfa_okunamadi(ad: &str, e: &str) -> String {
+        format!("\"{ad}\" sayfası okunamadı: {e}")
+    }
+
+    pub fn gecersiz_parca_adi(a: &str) -> String {
+        format!("geçersiz parça adı: {a}")
+    }
+
+    pub fn parca_metin_degil(a: &str) -> String {
+        format!("{a} parçası metin değil")
+    }
+
+    pub fn parca_yinelenmis(a: &str) -> String {
+        format!("{a} parçası yinelenmiş")
+    }
+
+    pub fn parca_eksik(ad: &str) -> String {
+        format!("{ad} parçası eksik (kesintili numara)")
+    }
+
+    /// `CoreError::GecersizYapilandirma`'nın v0.3.1'deki `Display` biçimi.
+    pub fn tohum_serde(s: &str) -> String {
+        format!("geçersiz yapılandırma: tohum geçersiz: {s}")
+    }
+
+    pub fn sutun_sayisi_uyusmuyor(yapilandirma: usize, sayfa: usize) -> String {
+        format!("sütun sayısı uyuşmuyor: yapılandırmada {yapilandirma}, sayfada {sayfa}")
+    }
+
+    pub fn sutun_uyusmuyor(sira: usize, yapilandirma: &str, dosya: &str) -> String {
+        format!("{sira}. sütun: yapılandırmada \"{yapilandirma}\", dosyada \"{dosya}\"")
+    }
+
+    pub fn sonlu_degil(x: f64, yol: &str) -> String {
+        let yer = if yol.is_empty() { "(kök)" } else { yol };
+        format!("sonlu olmayan sayı ({x}) yolu: {yer}")
+    }
+
+    pub fn sonlu_degil_adli(ad: &str, ileti: &str) -> String {
+        format!("{ad}: {ileti}")
+    }
+
+    pub fn sonuc_sonlu_degil(ileti: &str) -> String {
+        format!("sonuç: {ileti}")
+    }
+
+    pub fn denge_sonlu_degil(satir: usize, yol: &str) -> String {
+        format!("denge: sonlu olmayan değer: satirlar[{satir}].{yol}")
     }
 
     pub fn esik_ulasilamaz(sutun: &str, secenek: Option<&str>, sinir: f64, a: f64) -> String {

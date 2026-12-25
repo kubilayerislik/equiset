@@ -4,8 +4,11 @@
 // Örnek dosya HTML'e data: adresi olarak gömülür; indirme ağ isteği yapmaz.
 import ornek from '../../../testdata/equiset-ornek-satirlar.json';
 import ornekAdresi from '../../../testdata/equiset-ornek.xlsx?inline';
-import { ORNEK_METINLERI } from '../hatalar';
 import { indir } from '../indir';
+import { useMetinler } from '../metin/baglam';
+
+/** Gömülü örnek dosyanın adı (İngilizce örnek dosya plan Görev 14'te). */
+const ORNEK_DOSYA_ADI = 'equiset-ornek.xlsx';
 
 /** Gömülü örnek dosyanın baytları (`data:…;base64,` adresinden). */
 function ornekBaytlari(): Uint8Array {
@@ -20,6 +23,7 @@ const HUCRE = 'border-b px-3 py-1.5 whitespace-nowrap';
 const hiza = (i: number) => (i === 1 ? 'text-right tabular-nums' : 'text-left');
 
 export function OrnekKarti({ className = '' }: { className?: string }) {
+  const ORNEK_METINLERI = useMetinler().ornek;
   return (
     <section
       data-testid="ornek-karti"
@@ -66,7 +70,7 @@ export function OrnekKarti({ className = '' }: { className?: string }) {
       <button
         type="button"
         className="mt-3 cursor-pointer border-0 bg-transparent p-0 text-[15px] text-link hover:underline"
-        onClick={() => indir(ornekBaytlari(), ORNEK_METINLERI.dosyaAdi)}
+        onClick={() => indir(ornekBaytlari(), ORNEK_DOSYA_ADI)}
       >
         {ORNEK_METINLERI.indir}
       </button>

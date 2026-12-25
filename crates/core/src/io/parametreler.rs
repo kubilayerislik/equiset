@@ -52,7 +52,7 @@ pub fn parametreler_oku(xlsx: &[u8]) -> Result<SonucParametreleri, CoreError> {
         let eski = deger
             .get_mut("config")
             .map(serde_json::Value::take)
-            .ok_or_else(|| okunamadi("config yok"))?;
+            .ok_or_else(|| CoreError::ParametrelerOkunamadi(ayrinti!(config_yok)))?;
         let config = v1_yapilandirma(eski)?;
         deger["config"] = serde_json::to_value(config).map_err(okunamadi)?;
     }
@@ -70,12 +70,13 @@ pub(crate) fn parametreler_coz(deger: serde_json::Value) -> Result<SonucParametr
 /// (`sonuc_duzeylerini_cevir`); sürüm 1'in `role` alanlı `config`'i çevrilmez.
 /// Desteklenenden yeni sürüm `BicimSurumuYeni`; 0 ve negatif sürüm `ParametrelerOkunamadi`.
 pub(crate) fn parametreler_ham(xlsx: &[u8]) -> Result<(u32, serde_json::Value), CoreError> {
+    let okunamadi_m = CoreError::ParametrelerOkunamadi;
     let mut kitap: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx))
-        .map_err(|e| okunamadi(format!("dosya açılamadı: {e}")))?;
+        .map_err(|e: calamine::XlsxError| okunamadi_m(ayrinti!(dosya_acilamadi(&e.to_string()))))?;
     let ad = parametreler_sayfasi(&mut kitap)?;
     let aralik = kitap
         .worksheet_range(&ad)
-        .map_err(|e| okunamadi(format!("\"{ad}\" sayfası okunamadı: {e}")))?;
+        .map_err(|e| okunamadi_m(ayrinti!(sayfa_okunamadi(&ad, &e.to_string()))))?;
 
     let mut parcalar: BTreeMap<u32, String> = BTreeMap::new();
     if let (Some((ilk, _)), Some((son, _))) = (aralik.start(), aralik.end()) {
@@ -88,23 +89,23 @@ pub(crate) fn parametreler_ham(xlsx: &[u8]) -> Result<(u32, serde_json::Value), 
             };
             let no: u32 = no
                 .parse()
-                .map_err(|_| okunamadi(format!("geçersiz parça adı: {a}")))?;
+                .map_err(|_| okunamadi_m(ayrinti!(gecersiz_parca_adi(a.as_str()))))?;
             let Some(Data::String(metin)) = aralik.get_value((satir, 2)) else {
-                return Err(okunamadi(format!("{a} parçası metin değil")));
+                return Err(okunamadi_m(ayrinti!(parca_metin_degil(a.as_str()))));
             };
             if parcalar.insert(no, metin.clone()).is_some() {
-                return Err(okunamadi(format!("{a} parçası yinelenmiş")));
+                return Err(okunamadi_m(ayrinti!(parca_yinelenmis(a.as_str()))));
             }
         }
     }
     if parcalar.is_empty() {
-        return Err(okunamadi("yapılandırma JSON'u parçası yok"));
+        return Err(okunamadi_m(ayrinti!(parca_yok)));
     }
     for (beklenen, (&no, _)) in (1u32..).zip(parcalar.iter()) {
         if no != beklenen {
-            return Err(okunamadi(format!(
-                "{PARCA_ONEKI}{beklenen} parçası eksik (kesintili numara)"
-            )));
+            return Err(okunamadi_m(ayrinti!(parca_eksik(&format!(
+                "{PARCA_ONEKI}{beklenen}"
+            )))));
         }
     }
     let tam: String = parcalar.into_values().collect();
@@ -119,7 +120,7 @@ pub(crate) fn parametreler_ham(xlsx: &[u8]) -> Result<(u32, serde_json::Value), 
     }
     let surum = alan
         .and_then(serde_json::Value::as_u64)
-        .ok_or_else(|| okunamadi("bicim_surumu yok ya da sayı değil"))?;
+        .ok_or_else(|| okunamadi_m(ayrinti!(bicim_surumu_yok)))?;
     if surum > u64::from(BICIM_SURUMU) {
         return Err(CoreError::BicimSurumuYeni {
             surum: u32::try_from(surum).unwrap_or(u32::MAX),

@@ -11,6 +11,9 @@ import type { KalanKisiIstegi } from './tipler/cekirdek/KalanKisiIstegi';
 import type { Sablon } from './tipler/cekirdek/Sablon';
 import type { SablonEslesmesi } from './tipler/cekirdek/SablonEslesmesi';
 import type { SheetSchema } from './tipler/cekirdek/SheetSchema';
+import { en } from './metin/en.ts';
+import type { Metinler } from './metin/tipler.ts';
+import { tr } from './metin/tr.ts';
 
 /** Çekirdekte iki dilde kurulmuş teknik ayrıntı; arayüz kendi diline göre seçer. */
 export type HataAyrintisi = { tr: string; en: string };
@@ -21,8 +24,17 @@ export type HataAyrintisi = { tr: string; en: string };
  */
 export type CekirdekHatasi = { kod: HataKodu; alanlar: HataAlanlari; ayrinti: HataAyrintisi };
 
-/** Web tarafının ürettiği hata (Worker, istemci, ekranlar): tek metin ayrıntı. */
-export type IstemciHatasi = { kod: string; ayrinti: string };
+/**
+ * Web tarafının ürettiği hata (Worker, istemci, ekranlar): tek metin ayrıntı. Ayrıntıyı web
+ * katmanı kendi metin kümesinden kurduysa İngilizcesi `ayrintiEn`'dedir (`ayrinti` Türkçe);
+ * alttaki iletiyi (ör. `Error`) taşıyan ayrıntı iki dilde aynıdır.
+ */
+export type IstemciHatasi = { kod: string; ayrinti: string; ayrintiEn?: string };
+
+/** Web katmanının metin kümesinden kurduğu teknik ayrıntı, iki dilde (`IstemciHatasi`). */
+export function ikiDilde(f: (m: Metinler) => string): { ayrinti: string; ayrintiEn: string } {
+  return { ayrinti: f(tr), ayrintiEn: f(en) };
+}
 
 export type WasmIstemciHatasi = CekirdekHatasi | IstemciHatasi;
 
@@ -55,8 +67,11 @@ export const BASLATMA_ZAMAN_ASIMI_MS = 10_000;
 export interface IsciKanali {
   gonder(m: Istek, aktar: Transferable[]): void;
   kapat(): void;
-  /** Dinleyicileri kurar; yeniden çağrılırsa öncekilerin yerine geçer. */
-  dinle(d: { ileti(y: Yanit): void; hata(ayrinti: string): void }): void;
+  /**
+   * Dinleyicileri kurar; yeniden çağrılırsa öncekilerin yerine geçer. `hata`nın ayrıntısını
+   * kanal kendi metin kümesinden kurduysa İngilizcesi `ayrintiEn`'dedir (`IstemciHatasi`).
+   */
+  dinle(d: { ileti(y: Yanit): void; hata(ayrinti: string, ayrintiEn?: string): void }): void;
 }
 
 export type KanalAcici = () => { kanal: IsciKanali; wasm: ArrayBuffer };
@@ -142,8 +157,14 @@ export function isciHataYaniti(id: number | null, h: unknown): Yanit {
       const ayrinti = { tr: String(w.ayrinti_tr ?? ''), en: String(w.ayrinti_en ?? '') };
       return { tur: 'hata', id, kod: w.kod, alanlar: w.alanlar, ayrinti };
     }
-    const { kod, ayrinti } = h as { kod: string; ayrinti?: unknown };
-    return { tur: 'hata', id, kod, ayrinti: String(ayrinti ?? '') };
+    const { kod, ayrinti, ayrintiEn } = h as { kod: string; ayrinti?: unknown; ayrintiEn?: unknown };
+    return {
+      tur: 'hata',
+      id,
+      kod,
+      ayrinti: String(ayrinti ?? ''),
+      ...(typeof ayrintiEn === 'string' ? { ayrintiEn } : {}),
+    };
   }
   return { tur: 'isciBozuldu', ayrinti: hataMetni(h) };
 }
@@ -254,7 +275,7 @@ export class WasmIstemcisi {
       () =>
         this.coktu({
           kod: ISTEMCI_HATA_KODLARI.BASLATMA_ZAMAN_ASIMI,
-          ayrinti: `Worker ${this.zamanAsimiMs} ms içinde hazır olmadı`,
+          ...ikiDilde((m) => m.teknik.zamanAsimi(this.zamanAsimiMs)),
         }),
       this.zamanAsimiMs,
     );
@@ -263,8 +284,13 @@ export class WasmIstemcisi {
       ileti: (y) => {
         if (kanal === this.kanal) this.yanitIsle(y);
       },
-      hata: (ayrinti) => {
-        if (kanal === this.kanal) this.coktu({ kod: ISTEMCI_HATA_KODLARI.WORKER_HATASI, ayrinti });
+      hata: (ayrinti, ayrintiEn) => {
+        if (kanal === this.kanal)
+          this.coktu({
+            kod: ISTEMCI_HATA_KODLARI.WORKER_HATASI,
+            ayrinti,
+            ...(ayrintiEn === undefined ? {} : { ayrintiEn }),
+          });
       },
     });
     try {
@@ -511,7 +537,7 @@ export class WasmIstemcisi {
     if (this.atama) {
       return Promise.reject({
         kod: ISTEMCI_HATA_KODLARI.IS_SURUYOR,
-        ayrinti: 'Bir atama zaten çalışıyor',
+        ...ikiDilde((m) => m.teknik.atamaSuruyor),
       } satisfies WasmIstemciHatasi);
     }
     const g = typeof geriCagrilar === 'function' ? { ilerleme: geriCagrilar } : geriCagrilar;
@@ -529,7 +555,7 @@ export class WasmIstemcisi {
    * Çekim aşamasında `iptal` mesajı gider. İş yoksa hiçbir şey yapmaz.
    */
   iptal(): void {
-    const iptalHatasi = { kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ayrinti: 'İş iptal edildi' };
+    const iptalHatasi = { kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ...ikiDilde((m) => m.teknik.isIptal) };
     // Hazır öncesi ya da yeniden açılırken kuyrukta: Worker'a hiç gitmedi, doğrudan reddet.
     const kuyrukta = this.bekleyenKuyruk.filter((k) => k.kurulum);
     if (kuyrukta.length > 0) {
@@ -580,11 +606,18 @@ export class WasmIstemcisi {
       if (this.baslatmaNedeni) return Promise.reject(this.baslatmaNedeni);
       const neden = this.kapanmaNedeni;
       const { kod } = neden;
-      // Kapanma nedeni çekirdeğin hatasıysa Türkçe ayrıntısı (bu ileti henüz yalnızca Türkçe).
-      const ayrinti = cekirdekHatasiMi(neden) ? neden.ayrinti.tr : neden.ayrinti;
+      // Kapanma nedeninin ayrıntısı her dilde kendi metniyle.
+      const ic = (m: Metinler) =>
+        cekirdekHatasiMi(neden)
+          ? m === en
+            ? neden.ayrinti.en
+            : neden.ayrinti.tr
+          : m === en
+            ? (neden.ayrintiEn ?? neden.ayrinti)
+            : neden.ayrinti;
       return Promise.reject({
         kod: ISTEMCI_HATA_KODLARI.ISTEMCI_KAPALI,
-        ayrinti: `Worker kullanılamaz (${kod}): ${ayrinti}`,
+        ...ikiDilde((m) => m.teknik.kullanilamaz(kod, ic(m))),
       } satisfies WasmIstemciHatasi);
     }
     return new Promise((coz, reddet) => {

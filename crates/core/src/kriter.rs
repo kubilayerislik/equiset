@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::CoreError;
+use crate::error::{CoreError, ayrinti};
 use crate::linalg::simetrik_ozayrisim;
 use crate::math::ki_kare_yuzdelik;
 use crate::strata::StrataPlan;
@@ -124,17 +124,13 @@ impl Kriter {
             });
         }
         if veri.len() != n * k {
-            return Err(CoreError::IcHata(
-                "ölçüt: veri boyutu planla uyuşmuyor".into(),
-            ));
+            return Err(CoreError::IcHata(ayrinti!(ic_olcut_veri_boyutu)));
         }
         if tabaka_sutunu.len() != k {
-            return Err(CoreError::IcHata(
-                "ölçüt: tabaka sütunu maskesi K ile uyuşmuyor".into(),
-            ));
+            return Err(CoreError::IcHata(ayrinti!(ic_olcut_tabaka_maskesi)));
         }
         if plan.tabakalar.is_empty() || n < 2 {
-            return Err(CoreError::IcHata("ölçüt: yetersiz katılımcı".into()));
+            return Err(CoreError::IcHata(ayrinti!(ic_olcut_yetersiz)));
         }
         let mut m_toplam = 0.0f64;
         for t in &plan.tabakalar {
@@ -144,12 +140,12 @@ impl Kriter {
                 || u64::from(t.n_t) + u64::from(t.n_c) > t.uyeler.len() as u64
                 || t.uyeler.iter().any(|&p| p as usize >= n)
             {
-                return Err(CoreError::IcHata("ölçüt: geçersiz tabaka planı".into()));
+                return Err(CoreError::IcHata(ayrinti!(ic_olcut_plan)));
             }
             m_toplam += f64::from(t.m_s);
         }
         if m_toplam <= 0.0 {
-            return Err(CoreError::IcHata("ölçüt: geçersiz tabaka planı".into()));
+            return Err(CoreError::IcHata(ayrinti!(ic_olcut_plan)));
         }
 
         // 2. Havuz standart sapması (iki geçiş, bölen N−1).

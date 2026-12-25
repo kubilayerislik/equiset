@@ -8,6 +8,7 @@ import { bilesenleriTopla } from './lisanslar/bilesenler.ts';
 import { bildirimUret } from './lisanslar/bildirim.ts';
 import { lisansEklentileri } from './lisanslar/eklenti.ts';
 import { ELLE } from './lisanslar/elle.ts';
+import { en } from './src/metin/en.ts';
 
 // Sürüm tek kaynaktan: crates/core/Cargo.toml [package] version.
 function cekirdekSurumu(): string {
@@ -22,11 +23,16 @@ function cekirdekSurumu(): string {
 const kok = fileURLToPath(new URL('..', import.meta.url));
 const surum = cekirdekSurumu();
 // Üçüncü taraf bildirimleri: eksik ya da izinsiz lisans derlemeyi durdurur.
-const lisanslar = lisansEklentileri(surum, (moduller) => {
-  const { metin, gruplar, bilesenSayisi } = bildirimUret(bilesenleriTopla(kok, moduller), ELLE, surum);
-  console.log(`\nüçüncü taraf lisansları: ${bilesenSayisi} bileşen, ${gruplar.length} lisans metni, ${Buffer.byteLength(metin)} bayt`);
-  return metin;
-});
+// İngilizce arayüzün metni aynı bileşenlerle, İngilizce çerçeveyle üretilir (Görev 7b).
+const lisanslar = lisansEklentileri(
+  surum,
+  (moduller) => {
+    const { metin, gruplar, bilesenSayisi } = bildirimUret(bilesenleriTopla(kok, moduller), ELLE, surum);
+    console.log(`\nüçüncü taraf lisansları: ${bilesenSayisi} bileşen, ${gruplar.length} lisans metni, ${Buffer.byteLength(metin)} bayt`);
+    return metin;
+  },
+  (moduller) => bildirimUret(bilesenleriTopla(kok, moduller), ELLE, surum, en.lisansCercevesi).metin,
+);
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), lisanslar.ana, viteSingleFile()],

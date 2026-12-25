@@ -2,6 +2,7 @@
 //! Sonuç yerel ve wasm32 üzerinde bit düzeyinde aynıdır.
 
 use crate::CoreError;
+use crate::error::ayrinti;
 
 /// Özayrışım sonucu.
 pub struct Ozayrisim {
@@ -16,14 +17,10 @@ const EN_FAZLA_TARAMA: usize = 100;
 /// Simetrik `a` (n×n, satır öncelikli) matrisinin özayrışımı. Yalnızca üst üçgen okunur.
 pub fn simetrik_ozayrisim(a: &[f64], n: usize) -> Result<Ozayrisim, CoreError> {
     if a.len() != n * n {
-        return Err(CoreError::IcHata(
-            "özdeğer ayrışımı: boyut uyuşmuyor".into(),
-        ));
+        return Err(CoreError::IcHata(ayrinti!(ic_ozdeger_boyut)));
     }
     if a.iter().any(|x| !x.is_finite()) {
-        return Err(CoreError::IcHata(
-            "özdeğer ayrışımı: sonlu olmayan değer".into(),
-        ));
+        return Err(CoreError::IcHata(ayrinti!(ic_ozdeger_sonlu)));
     }
     // Üst üçgenden simetrik kopya.
     let mut m = vec![0.0; n * n];
@@ -91,7 +88,7 @@ pub fn simetrik_ozayrisim(a: &[f64], n: usize) -> Result<Ozayrisim, CoreError> {
         }
     }
     if !yakinsadi && n > 0 {
-        return Err(CoreError::IcHata("özdeğer ayrışımı yakınsamadı".into()));
+        return Err(CoreError::IcHata(ayrinti!(ic_ozdeger_yakinsamadi)));
     }
 
     // Kararlı sıralama: değer azalan, eşitlikte özgün dizin.

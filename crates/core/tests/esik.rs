@@ -438,12 +438,13 @@ fn hata_alanlari_ve_ayrinti() {
     );
 }
 
-/// Arayüzün Türkçe taslak metni (web/src/hatalar.ts, `ozelMetin`) çekirdeğin taslağıyla aynı.
+/// Arayüzün Türkçe taslak metni (web/src/metin/tr.ts, `hata.esikUlasilamaz`; Görev 7b'de
+/// hatalar.ts'ten taşındı) çekirdeğin taslağıyla aynı.
 #[test]
 fn arayuz_metni_cekirdek_taslagiyla_ayni() {
-    let yol = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../web/src/hatalar.ts");
+    let yol = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../web/src/metin/tr.ts");
     let ts = std::fs::read_to_string(yol).unwrap();
-    let kalip = (equiset_core::metin::TR.hata.esik_ulasilamaz)("${a.sutun}");
+    let kalip = (equiset_core::metin::TR.hata.esik_ulasilamaz)("${sutun}");
     assert!(ts.contains(&format!("`{kalip}`")), "{kalip}");
 }
 

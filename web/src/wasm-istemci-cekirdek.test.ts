@@ -101,6 +101,8 @@ test('çekirdeğin yapılı hatası alanları ve iki dildeki ayrıntısıyla red
     gosterge: null,
     sinir: null,
     a: null,
+    nokta: [],
+    virgul: [],
   };
   const ayrinti = { tr: 'satır: 12, sütun: C, uzunluk: 40000', en: 'row: 12, column: C, length: 40000' };
   k.ilet({ tur: 'hata', id, kod: 'HUCRE_COK_UZUN', alanlar, ayrinti });
@@ -445,10 +447,17 @@ test('isci_hata_yaniti_tipli_ve_olumcul', () => {
     gosterge: null,
     sinir: null,
     a: null,
+    nokta: [],
+    virgul: [],
   };
   assert.deepEqual(
     isciHataYaniti(4, { kod: 'GRUP_COK_KUCUK', alanlar, ayrinti_tr: 'n_t: 1, n_c: 5', ayrinti_en: 'n_t: 1, n_c: 5 (en)' }),
     { tur: 'hata', id: 4, kod: 'GRUP_COK_KUCUK', alanlar, ayrinti: { tr: 'n_t: 1, n_c: 5', en: 'n_t: 1, n_c: 5 (en)' } },
+  );
+  // Görev 4 gözden geçirmesi M1: eksik (undefined) alanlar boş sayılır.
+  assert.deepEqual(
+    isciHataYaniti(5, { kod: 'GRUP_COK_KUCUK', alanlar: { n_t: 1, n_c: 5 }, ayrinti_tr: '', ayrinti_en: '' }),
+    { tur: 'hata', id: 5, kod: 'GRUP_COK_KUCUK', alanlar, ayrinti: { tr: '', en: '' } },
   );
   // WASM tuzağı ve diğer biçimsiz istisnalar: Worker bozuk sayılır.
   const tuzak = new Error('unreachable');

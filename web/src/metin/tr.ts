@@ -32,6 +32,8 @@ export const tr: Metinler = {
   },
   hataKutusu: {
     ayrinti: 'Ayrıntı',
+    // Spec §7 (Görev 9).
+    hataKodu: (kod) => `Hata kodu: ${kod}`,
   },
   lisanslar: {
     baglanti: 'Lisanslar',
@@ -155,6 +157,9 @@ export const tr: Metinler = {
       BICIM_SURUMU_YENI:
         "Bu sonuç dosyası Equiset'in daha yeni bir sürümüyle oluşturulmuş. Equiset'in güncel sürümünü kullanın.",
       PARAMETRELER_OKUNAMADI: 'Bu Excel dosyasında Equiset ayarları bulunamadı.',
+      // Taslak (Görev 9; kesin metni proje sahibi verir, Görev 12). Sayfa adlı biçim `parametrelerBirdenCok`.
+      PARAMETRELER_BIRDEN_COK:
+        'Bu dosyada Equiset ayarları birden çok sayfada var. Birini silip dosyayı yeniden seçin.',
       SABLON_SURUMU_YENI:
         "Bu ayar dosyası Equiset'in daha yeni bir sürümüyle oluşturulmuş. Equiset'in güncel sürümünü kullanın.",
       SABLON_OKUNAMADI: 'Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.',
@@ -193,6 +198,11 @@ export const tr: Metinler = {
       `“${sutun}” bilgisi yüzünden hiçbir atama istenen dengeye ulaşamaz: bu bilgide çok az kişide bulunan bir değer (örneğin boş hücreler) iki gruba eşit bölünemiyor. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın.`,
     grupBuyukluguAsimi: (nT, nC, toplam, n) =>
       `Gruplar ${sayi(nT)} ve ${sayi(nC)} kişi olarak ayarlanmış; toplam ${sayi(toplam)} kişi, gruplara alınabilecek ${sayi(n)} kişiyi aşıyor. Grup büyüklüklerini azaltın.`,
+    // Taslak (Görev 9; kesin metin Görev 12). Spec §4.5: Türkçe ad önce.
+    sayfaYok: (trAd, enAd) => `${[trAd, enAd].filter((a): a is string => a !== null).map(tirnak).join(' / ')} sayfası yok`,
+    // Taslak (Görev 9; kesin metin Görev 12).
+    parametrelerBirdenCok: (liste) =>
+      `Equiset ayarları birden çok sayfada var: ${liste}. Birini silip dosyayı yeniden seçin.`,
   },
   teknik: {
     isIptal: 'İş iptal edildi',

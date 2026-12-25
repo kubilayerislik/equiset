@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   HATA_METINLERI,
+  HATA_TABLOSU,
   UYARI_METINLERI,
   TABAKALAMA_KAPALI_METNI,
   tabakalamaKapaliMetni,
@@ -18,6 +19,8 @@ import type { HataKodu } from './tipler/cekirdek/HataKodu';
 import type { Duzey } from './tipler/cekirdek/Duzey';
 import type { TabakaEtiketi } from './tipler/cekirdek/TabakaEtiketi';
 import type { Uyari } from './tipler/cekirdek/Uyari';
+import { en } from './metin/en.ts';
+import { tr } from './metin/tr.ts';
 
 /** Çekirdeğin yapılı hatası: alanlar ve iki dilde ayrıntı (spec §6). */
 const ch = (kod: HataKodu, alanlar: Partial<HataAlanlari> = {}, tr = '', en = tr): CekirdekHatasi => ({
@@ -133,6 +136,7 @@ test('SABLON_OKUNAMADI teknik ayrıntıyı ayrı döndürür', () => {
   assert.deepEqual(hataGosterimi(ch('SABLON_OKUNAMADI', {}, ayrinti)), {
     metin: 'Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.',
     kod: 'SABLON_OKUNAMADI',
+    sinif: 'yonlendirme',
     teknik: ayrinti,
   });
 });
@@ -489,4 +493,141 @@ test('SAYI_OLMAYAN_DEGER: "Gruplara alma" yönteminde dışarıda kalma cümlesi
   );
   // Ayrıntısız (satır listeli) metin yöntemden bağımsızdır.
   assert.equal(uyariMetni(u), '“Gelir” sütununda sayı olmayan değerler eksik sayıldı (satır 3, 5, 9).');
+});
+
+// Görev 9 (spec §7): hata ve yönlendirme. Ölçüt (proje sahibi, 24 Aralık 2026): kullanıcının kendi
+// dosyası ya da seçimiyle düzeltebileceği her durum yönlendirmedir; düzeltemeyeceği ya da hiç
+// ulaşamayacağı durumlar hatadır.
+const HATA_SINIFI = [
+  'YAZILAMADI',
+  'SAYFA_YOK',
+  'SUTUN_YAPILANDIRMASI_UYUMSUZ',
+  'BIRDEN_FAZLA_KIMLIK',
+  'KABUL_YOK',
+  'GECERSIZ_YAPILANDIRMA',
+  'BICIM_SURUMU_YENI',
+  'PARAMETRELER_OKUNAMADI',
+  'IC_HATA',
+  'GECERSIZ_DURUM',
+  'WORKER_ACILAMADI',
+  'WORKER_HATASI',
+  'BASLATMA_ZAMAN_ASIMI',
+  'ISTEMCI_KAPALI',
+  'ILETI_GONDERILEMEDI',
+  'WASM_BASLATILAMADI',
+  'ANALIZ_YOK',
+  'BILINMEYEN',
+];
+const YONLENDIRME_SINIFI = [
+  'OKUNAMADI',
+  'BOS_DOSYA',
+  'BASLIK_SATIRI_GECERSIZ',
+  'GRUP_BUYUKLUGU_ASIMI',
+  'GRUP_COK_KUCUK',
+  'AZAMI_CEKIM_ASILDI',
+  'ONDALIK_AYIRICI_CELISKI',
+  'ONDALIK_AYIRICI_BELIRSIZ',
+  'DEGISKEN_SAYISI_COK_FAZLA',
+  'MATRIS_COK_BUYUK',
+  'HUCRE_COK_UZUN',
+  'SABLON_SURUMU_YENI',
+  'SABLON_OKUNAMADI',
+  'IS_SURUYOR',
+  'IPTAL_EDILDI',
+  'OKUMA_IPTAL_EDILDI',
+  'ESIK_ULASILAMAZ',
+  // Proje sahibi, 25 Aralık 2026 (spec §4.2).
+  'PARAMETRELER_BIRDEN_COK',
+];
+
+test('HATA_TABLOSU: HataKodu birleşimindeki ve web tarafındaki her kod tabloda ve sınıflı', () => {
+  const cekirdek = uretilenKodlar('HataKodu.ts', /"([A-Z_]+)"/g);
+  const web = [
+    ...Object.values(ISTEMCI_HATA_KODLARI),
+    'ANALIZ_YOK',
+    'WASM_BASLATILAMADI',
+    'BILINMEYEN',
+    'OKUMA_IPTAL_EDILDI',
+  ];
+  assert.ok(cekirdek.includes('PARAMETRELER_BIRDEN_COK'), 'kod listesi güncel değil');
+  assert.deepEqual(Object.keys(HATA_TABLOSU).sort(), [...new Set([...cekirdek, ...web])].sort());
+  assert.deepEqual([...HATA_SINIFI, ...YONLENDIRME_SINIFI].sort(), Object.keys(HATA_TABLOSU).sort());
+  const tablo: Record<string, { tur: string }> = HATA_TABLOSU;
+  for (const kod of HATA_SINIFI) assert.equal(tablo[kod]!.tur, 'hata', kod);
+  for (const kod of YONLENDIRME_SINIFI) assert.equal(tablo[kod]!.tur, 'yonlendirme', kod);
+});
+
+test('hataGosterimi sınıfı tablodan alır; bilinmeyen kod hata sınıfındadır', () => {
+  assert.equal(hataGosterimi(ch('SAYFA_YOK')).sinif, 'hata');
+  assert.equal(hataGosterimi(ch('OKUNAMADI')).sinif, 'yonlendirme');
+  assert.equal(hataGosterimi(ih('IPTAL_EDILDI')).sinif, 'yonlendirme');
+  assert.equal(hataGosterimi(ih('WORKER_HATASI')).sinif, 'hata');
+  assert.equal(hataGosterimi(ih('YOK_BOYLE')).sinif, 'hata');
+  // Tablonun metni hataGosterimi'nin metniyle aynıdır.
+  for (const dil of ['tr', 'en'] as const) {
+    const m = dil === 'tr' ? tr : en;
+    const a = { ...bosAlanlar(), n_t: 1, n_c: 5 };
+    assert.equal(HATA_TABLOSU.GRUP_COK_KUCUK.metin(m, a), hataGosterimi(ch('GRUP_COK_KUCUK', a), dil).metin);
+  }
+});
+
+test('SAYFA_YOK (spec §4.5): sonuç dosyasında iki dildeki varsayılan ad, arayüzün dili önce', () => {
+  const h = ch('SAYFA_YOK', { sayfa: 'Atama', denenen: ['Atama', 'Assignment'] }, 'sayfa: Atama');
+  assert.deepEqual(hataGosterimi(h, 'tr'), {
+    metin: '“Atama” / “Assignment” sayfası yok',
+    kod: 'SAYFA_YOK',
+    sinif: 'hata',
+    teknik: null,
+  });
+  assert.equal(hataGosterimi(h, 'en').metin, 'Sheet “Assignment” / “Atama” is missing');
+  // Eşlemedeki ad (sayfa) iletiye girmez; varsayılan adlar söylenir.
+  const e = ch('SAYFA_YOK', { sayfa: 'Benim', denenen: ['Atama', 'Assignment'] });
+  assert.equal(hataGosterimi(e, 'tr').metin, '“Atama” / “Assignment” sayfası yok');
+  // İki dilde aynı adlı sayfa tek ad.
+  const apa = ch('SAYFA_YOK', { sayfa: 'APA Tablo', denenen: ['APA Tablo'] });
+  assert.equal(hataGosterimi(apa, 'tr').metin, '“APA Tablo” sayfası yok');
+  assert.equal(hataGosterimi(apa, 'en').metin, 'Sheet “APA Tablo” is missing');
+  // Katılımcı dosyasında (denenen boş) bugünkü metin ve ayrıntı.
+  const k = hataGosterimi(ch('SAYFA_YOK', { sayfa: 'Veri2' }, 'sayfa: Veri2'), 'tr');
+  assert.equal(k.metin, 'Seçilen sayfa dosyada bulunamadı. Dosyayı yeniden seçip sayfayı listeden seçin.');
+  assert.equal(k.teknik, 'sayfa: Veri2');
+});
+
+test('PARAMETRELER_BIRDEN_COK: iki sayfanın adı ve birini silme önerisi (yönlendirme)', () => {
+  const h = ch('PARAMETRELER_BIRDEN_COK', { denenen: ['Veri', 'Ayarlar'] }, 'x');
+  const t = hataGosterimi(h, 'tr');
+  assert.equal(t.sinif, 'yonlendirme');
+  assert.equal(t.teknik, null);
+  assert.ok(t.metin.includes('“Veri” ve “Ayarlar”'), t.metin);
+  assert.ok(t.metin.includes('Birini silip'), t.metin);
+  const e = hataGosterimi(h, 'en').metin;
+  assert.ok(e.includes('“Veri” and “Ayarlar”'), e);
+  assert.ok(e.includes('Delete one'), e);
+  // Ad yoksa genel metin.
+  assert.equal(hataGosterimi(ch('PARAMETRELER_BIRDEN_COK')).metin, HATA_METINLERI.PARAMETRELER_BIRDEN_COK);
+});
+
+// Görev 4 gözden geçirmesi M1: WASM'dan eksik gelen alan (undefined) boş sayılır.
+test('eksik alanlar boş sayılır: "undefined" iletiye girmez', () => {
+  const eksik = hataNesnesi({ kod: 'HUCRE_COK_UZUN', alanlar: { satir: 12 }, ayrinti: { tr: '', en: '' } });
+  for (const dil of ['tr', 'en'] as const) {
+    const g = hataGosterimi(eksik, dil);
+    assert.ok(!g.metin.includes('undefined'), g.metin);
+    assert.ok(g.metin.includes('12'), g.metin);
+    assert.notEqual(g.metin, (dil === 'tr' ? tr : en).hata.metinler.HUCRE_COK_UZUN);
+  }
+  // Doğrudan kurulmuş (normalleşmemiş) alanlarda da.
+  const ham = {
+    kod: 'ONDALIK_AYIRICI_CELISKI',
+    alanlar: {} as HataAlanlari,
+    ayrinti: { tr: '', en: '' },
+  } satisfies CekirdekHatasi;
+  assert.equal(hataGosterimi(ham).metin, HATA_METINLERI.ONDALIK_AYIRICI_CELISKI);
+  const sayfa = { kod: 'SAYFA_YOK', alanlar: {} as HataAlanlari, ayrinti: { tr: '', en: '' } } satisfies CekirdekHatasi;
+  assert.equal(hataGosterimi(sayfa).metin, HATA_METINLERI.SAYFA_YOK);
+});
+
+test('kutunun kod etiketi iki dilde', () => {
+  assert.equal(tr.hataKutusu.hataKodu('SAYFA_YOK'), 'Hata kodu: SAYFA_YOK');
+  assert.equal(en.hataKutusu.hataKodu('SAYFA_YOK'), 'Error code: SAYFA_YOK');
 });

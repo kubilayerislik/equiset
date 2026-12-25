@@ -97,7 +97,8 @@ async function iptalEtVeOlc(page: Page, info: TestInfo, tur: string, sinirMs: nu
   await new Promise((coz) => setTimeout(coz, sinirMs + 500));
   await expect(page).toHaveURL(/#adim-3$/);
   await expect(page.getByTestId('ust-hatalar')).toContainText(IPTAL_BILDIRIMI, { timeout: 10_000 });
-  await expect(page.getByTestId('ust-hatalar')).toContainText('IPTAL_EDILDI');
+  // Yönlendirme (spec §7): kod satırı yok.
+  await expect(page.getByTestId('ust-hatalar').locator('code')).toHaveCount(0);
   const olcum = await page.evaluate(
     () => (window as unknown as { __iptalOlcum: { tik?: number; durum?: number; asama?: string } }).__iptalOlcum,
   );
@@ -226,7 +227,8 @@ test('dosya hataları: OKUNAMADI ve BOS_DOSYA sonrasında geçerli dosya okunur;
     buffer: Buffer.from('bu bir excel dosyası değil'),
   });
   await expect(hata).toContainText('Dosya okunamadı.');
-  await expect(hata.locator('code')).toHaveText('OKUNAMADI');
+  // Yönlendirme (spec §7): kod satırı yok.
+  await expect(hata.locator('code')).toHaveCount(0);
   // Teknik ayrıntı Rust'ın "dosya okunamadı: " önekini yinelemez.
   await expect(hata).not.toContainText('dosya okunamadı:');
   await expect(page.getByTestId('devam')).toBeDisabled();
@@ -236,7 +238,8 @@ test('dosya hataları: OKUNAMADI ve BOS_DOSYA sonrasında geçerli dosya okunur;
     mimeType: 'application/octet-stream',
     buffer: Buffer.alloc(0),
   });
-  await expect(hata.locator('code')).toHaveText('BOS_DOSYA');
+  await expect(hata).toContainText('Dosya boş.');
+  await expect(hata.locator('code')).toHaveCount(0);
   await expect(page.getByTestId('devam')).toBeDisabled();
 
   await page.getByTestId('dosya-girdi').setInputFiles(testdata('cok-sayfali.xlsx'));

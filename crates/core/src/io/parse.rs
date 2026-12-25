@@ -146,6 +146,7 @@ pub fn parse_sheet(bytes: &[u8], sheet: &str, header_row: u32) -> Result<ParsedS
     if !kitap.sheet_names().iter().any(|n| n == sheet) {
         return Err(CoreError::SayfaYok {
             sayfa: sheet.to_string(),
+            denenen: Vec::new(),
         });
     }
     let bolgeler = birlesik_bolgeler(&mut kitap, sheet)?;

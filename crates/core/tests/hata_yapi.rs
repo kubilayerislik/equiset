@@ -26,7 +26,10 @@ fn ornekler() -> Vec<(CoreError, HataAlanlari)> {
         (CoreError::BosDosya, bos()),
         (CoreError::Yazilamadi(s("x")), bos()),
         (
-            CoreError::SayfaYok { sayfa: s("Veri2") },
+            CoreError::SayfaYok {
+                sayfa: s("Veri2"),
+                denenen: vec![],
+            },
             HataAlanlari {
                 sayfa: Some(s("Veri2")),
                 ..bos()
@@ -98,9 +101,11 @@ fn ornekler() -> Vec<(CoreError, HataAlanlari)> {
                 nokta: vec![s("12.5"), s("1.25")],
                 virgul: vec![s("3,5")],
             },
+            // Görev 4 gözden geçirmesi M2: nokta ve virgül örnekleri ayrı alanlarda.
             HataAlanlari {
                 sutun: Some(s("Maas; Ek")),
-                ornekler: vec![s("12.5"), s("1.25"), s("3,5")],
+                nokta: vec![s("12.5"), s("1.25")],
+                virgul: vec![s("3,5")],
                 ..bos()
             },
         ),
@@ -146,6 +151,15 @@ fn ornekler() -> Vec<(CoreError, HataAlanlari)> {
             bos(),
         ),
         (CoreError::ParametrelerOkunamadi(Ayrinti::ham("x")), bos()),
+        (
+            CoreError::ParametrelerBirdenCok {
+                sayfalar: vec![s("Veri"), s("Ayarlar")],
+            },
+            HataAlanlari {
+                denenen: vec![s("Veri"), s("Ayarlar")],
+                ..bos()
+            },
+        ),
         (
             CoreError::SablonSurumuYeni {
                 surum: 4,
@@ -209,7 +223,60 @@ fn alanlar_json_bicimi() {
             "gosterge": null,
             "sinir": null,
             "a": null,
+            "nokta": [],
+            "virgul": [],
         })
+    );
+}
+
+/// Görev 7b gözden geçirmesi M2: gömülü tohum işareti yalnızca tohum iletisinin biçiminde
+/// (iletinin başında) çözülür; elle yazılmış işaretli bir metin "tohum geçersiz" olmaz.
+#[test]
+fn ham_isaret_yalniz_tohum_iletisinde() {
+    let elle = "unknown variant `\u{1}x\u{2}`, expected one of `diger`, `eksik`";
+    let a = Ayrinti::ham(elle);
+    assert_eq!(a.tr, elle);
+    assert_eq!(a.en, elle);
+}
+
+/// Görev 7b gözden geçirmesi M3: `Duzey`'in serde "expecting" metni metin kümesinden gelir;
+/// Türkçesi v0.3.1'deki metin, İngilizcesinde Türkçe metin kalmaz.
+#[test]
+fn duzey_beklenen_metni_iki_dilde() {
+    let e = serde_json::from_str::<Duzey>("5").unwrap_err();
+    let a = Ayrinti::ham(&e);
+    assert!(
+        a.tr.contains(
+            "expected metin ya da {\"ozel\": \"diger\" | \"eksik\" | \"dogru\" | \"yanlis\"}"
+        ),
+        "{}",
+        a.tr
+    );
+    assert!(!a.en.contains("metin ya da"), "{}", a.en);
+    assert!(
+        a.en.contains(
+            "expected a string or {\"ozel\": \"diger\" | \"eksik\" | \"dogru\" | \"yanlis\"}"
+        ),
+        "{}",
+        a.en
+    );
+}
+
+/// `PARAMETRELER_BIRDEN_COK` (proje sahibi, 25 Aralık 2026; spec §4.2): ayrıntı sayfaların
+/// adlarını iki dilde söyler.
+#[test]
+fn parametreler_birden_cok_ayrintisi() {
+    let e = CoreError::ParametrelerBirdenCok {
+        sayfalar: vec![s("Veri"), s("Ayarlar")],
+    };
+    assert_eq!(e.kod(), "PARAMETRELER_BIRDEN_COK");
+    assert_eq!(
+        e.ayrinti_dilde(Dil::Tr),
+        "birden çok Parametreler sayfası: \"Veri\", \"Ayarlar\""
+    );
+    assert_eq!(
+        e.ayrinti_dilde(Dil::En),
+        "more than one Parameters sheet: \"Veri\", \"Ayarlar\""
     );
 }
 

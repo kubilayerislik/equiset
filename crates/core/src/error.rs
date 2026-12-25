@@ -33,26 +33,42 @@ pub(crate) fn gomulu_tohum(s: &str) -> String {
     format!("{}{s}{}", GOMULU_TOHUM.0, GOMULU_TOHUM.1)
 }
 
-/// İletideki gömülü tohumu (varsa) metin kümesinin kalıbıyla yazar.
+/// İletideki gömülü tohumu metin kümesinin kalıbıyla yazar. Yalnızca `seed_serde`'nin ürettiği
+/// biçim çözülür: serde'nin özel iletisi (`Error::custom`) iletinin başındadır. İletinin
+/// içinde geçen işaretler (ör. elle yazılmış bir şablon değerinde, serde'nin alıntıladığı
+/// metin) olduğu gibi kalır; böylece "tohum geçersiz" diye yanıltıcı bir ayrıntı çıkmaz
+/// (Görev 7b gözden geçirmesi M2).
 fn gomuluyu_yaz(m: &str, t: &Metinler) -> String {
-    let Some((once, kalan)) = m.split_once(GOMULU_TOHUM.0) else {
+    let Some(kalan) = m.strip_prefix(GOMULU_TOHUM.0) else {
         return m.to_string();
     };
     let Some((tohum, sonra)) = kalan.split_once(GOMULU_TOHUM.1) else {
         return m.to_string();
     };
-    format!("{once}{}{sonra}", (t.ayrinti.tohum_serde)(tohum))
+    format!("{}{sonra}", (t.ayrinti.tohum_serde)(tohum))
+}
+
+/// `Duzey`'in serde "expecting" metni iletiye Türkçe yazılır (`encode::levels`); İngilizce
+/// ayrıntıda İngilizcesiyle değiştirilir (Görev 7b gözden geçirmesi M3). Yalnızca serde'nin
+/// "expected …" kalıbındaki metin değişir.
+fn beklenen_metni_yaz(m: String, t: &Metinler) -> String {
+    let tr = TR.ayrinti.duzey_bekleniyor;
+    let hedef = t.ayrinti.duzey_bekleniyor;
+    if tr == hedef {
+        return m;
+    }
+    m.replace(&format!("expected {tr}"), &format!("expected {hedef}"))
 }
 
 impl Ayrinti {
-    /// Alttaki kütüphanenin iletisi: iki dilde aynı. İçine gömülmüş geçersiz tohum
-    /// (`gomulu_tohum`) her dilde kendi metniyle yazılır.
+    /// Alttaki kütüphanenin iletisi: iki dilde aynı. İletinin başına gömülmüş geçersiz tohum
+    /// (`gomulu_tohum`) ve `Duzey`'in "expecting" metni her dilde kendi metniyle yazılır.
     pub fn ham(m: impl std::fmt::Display) -> Self {
         let m = m.to_string();
         Ayrinti {
             anahtar: None,
-            tr: gomuluyu_yaz(&m, &TR),
-            en: gomuluyu_yaz(&m, &EN),
+            tr: beklenen_metni_yaz(gomuluyu_yaz(&m, &TR), &TR),
+            en: beklenen_metni_yaz(gomuluyu_yaz(&m, &EN), &EN),
         }
     }
 
@@ -104,8 +120,8 @@ pub struct HataAlanlari {
     /// Sütun: `ONDALIK_AYIRICI_*` ve `ESIK_ULASILAMAZ` (başlık), `HUCRE_COK_UZUN` (Excel sütun
     /// harfi).
     pub sutun: Option<String>,
-    /// `ONDALIK_AYIRICI_BELIRSIZ` örnekleri; `ONDALIK_AYIRICI_CELISKI`'de önce nokta, sonra
-    /// virgül örnekleri; `BIRDEN_FAZLA_KIMLIK`'te kimlik sütunlarının adları.
+    /// `ONDALIK_AYIRICI_BELIRSIZ` örnekleri; `BIRDEN_FAZLA_KIMLIK`'te kimlik sütunlarının
+    /// adları.
     pub ornekler: Vec<String>,
     /// Deney grubu büyüklüğü: `GRUP_BUYUKLUGU_ASIMI`, `GRUP_COK_KUCUK`.
     pub n_t: Option<u32>,
@@ -114,9 +130,12 @@ pub struct HataAlanlari {
     /// Kişi sayısı: `GRUP_BUYUKLUGU_ASIMI` (gruplara alınabilecek), `AZAMI_CEKIM_ASILDI`,
     /// `MATRIS_COK_BUYUK`.
     pub n: Option<u32>,
-    /// Sayfa adı: `SAYFA_YOK`.
+    /// Sayfa adı: `SAYFA_YOK` (katılımcı dosyasında seçilen sayfa; sonuç dosyasında görevin
+    /// aranan ilk adı, eşlemedeki ad ya da Türkçe varsayılan ad).
     pub sayfa: Option<String>,
-    /// Denenen sayfa adları, denenme sırasıyla (spec §4.5); bugün hiçbir varyant doldurmaz.
+    /// Sayfa adları: `SAYFA_YOK`'ta sonuç dosyasındaki görevin iki dildeki varsayılan adı,
+    /// Türkçe önce, yinelenmeden (spec §4.5; katılımcı dosyasının sayfasında boş);
+    /// `PARAMETRELER_BIRDEN_COK`'ta Parametreler ölçütünü sağlayan sayfalar, kitap sırasıyla.
     pub denenen: Vec<String>,
     /// Ayrıntı metin kümesinden geldiyse `AyrintiMetinleri` alanının adı.
     pub ayrinti_anahtari: Option<String>,
@@ -126,6 +145,10 @@ pub struct HataAlanlari {
     pub sinir: Option<f64>,
     /// `ESIK_ULASILAMAZ`: kabul eşiği a.
     pub a: Option<f64>,
+    /// `ONDALIK_AYIRICI_CELISKI`: ondalık için nokta kullanan örnekler.
+    pub nokta: Vec<String>,
+    /// `ONDALIK_AYIRICI_CELISKI`: ondalık için virgül kullanan örnekler.
+    pub virgul: Vec<String>,
 }
 
 /// `CoreError::kod()`'un bütün değerleri (sırası varyant sırasıyla). WASM'a özgü
@@ -150,6 +173,7 @@ pub const HATA_KODLARI: &[&str] = &[
     "HUCRE_COK_UZUN",
     "BICIM_SURUMU_YENI",
     "PARAMETRELER_OKUNAMADI",
+    "PARAMETRELER_BIRDEN_COK",
     "SABLON_SURUMU_YENI",
     "SABLON_OKUNAMADI",
     "ESIK_ULASILAMAZ",
@@ -168,9 +192,11 @@ pub enum CoreError {
     /// Çıktı dosyası yazılamadı.
     #[error("dosya yazılamadı: {0}")]
     Yazilamadi(String),
-    /// İstenen sayfa çalışma kitabında yok.
+    /// İstenen sayfa çalışma kitabında yok. Katılımcı dosyasında `sayfa` seçilen sayfadır ve
+    /// `denenen` boştur; sonuç dosyasında (`io::sayfa::SayfaBulunamadi`'dan) `sayfa` aranan
+    /// ilk ad, `denenen` görevin iki dildeki varsayılan adıdır, Türkçe önce (spec §4.5).
     #[error("sayfa bulunamadı: {sayfa}")]
-    SayfaYok { sayfa: String },
+    SayfaYok { sayfa: String, denenen: Vec<String> },
     /// Başlık satırı sayfa sınırları dışında.
     #[error("başlık satırı geçersiz: {satir} (son satır {son_satir})")]
     BaslikSatiriGecersiz { satir: u32, son_satir: u32 },
@@ -228,6 +254,10 @@ pub enum CoreError {
     /// Parametreler sayfası ya da makine JSON'u okunamadı.
     #[error("parametreler okunamadı: {0}")]
     ParametrelerOkunamadi(Ayrinti),
+    /// Parametreler ölçütünü (spec §4.2) birden çok sayfa sağlıyor; hangisinin okunacağı
+    /// belli değil (proje sahibi, 25 Aralık 2026). `sayfalar` kitap sırasıyla.
+    #[error("birden çok parametreler sayfası: {}", sayfalar.join(", "))]
+    ParametrelerBirdenCok { sayfalar: Vec<String> },
     /// Ayar şablonunun sürümü bu araçtan yeni.
     #[error("şablon sürümü yeni: {surum} (desteklenen {desteklenen})")]
     SablonSurumuYeni { surum: u32, desteklenen: u32 },
@@ -274,6 +304,7 @@ impl CoreError {
             CoreError::HucreCokUzun { .. } => "HUCRE_COK_UZUN",
             CoreError::BicimSurumuYeni { .. } => "BICIM_SURUMU_YENI",
             CoreError::ParametrelerOkunamadi(_) => "PARAMETRELER_OKUNAMADI",
+            CoreError::ParametrelerBirdenCok { .. } => "PARAMETRELER_BIRDEN_COK",
             CoreError::SablonSurumuYeni { .. } => "SABLON_SURUMU_YENI",
             CoreError::SablonOkunamadi(_) => "SABLON_OKUNAMADI",
             CoreError::EsikUlasilamaz { .. } => "ESIK_ULASILAMAZ",
@@ -300,7 +331,14 @@ impl CoreError {
             | CoreError::IcHata(d)
             | CoreError::SutunYapilandirmasiUyumsuz { ayrinti: d } => d.dilde(dil).to_string(),
             CoreError::BosDosya | CoreError::KabulYok => String::new(),
-            CoreError::SayfaYok { sayfa } => (a.sayfa)(sayfa),
+            CoreError::SayfaYok { sayfa, .. } => (a.sayfa)(sayfa),
+            CoreError::ParametrelerBirdenCok { sayfalar } => (a.parametreler_birden_cok)(
+                &sayfalar
+                    .iter()
+                    .map(|s| format!("\"{s}\""))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            ),
             CoreError::BaslikSatiriGecersiz { satir, son_satir } => {
                 (a.baslik_satiri)(*satir, *son_satir)
             }
@@ -361,8 +399,13 @@ impl CoreError {
                 ayrinti_anahtari: d.anahtar.map(str::to_string),
                 ..bos()
             },
-            CoreError::SayfaYok { sayfa } => HataAlanlari {
+            CoreError::SayfaYok { sayfa, denenen } => HataAlanlari {
                 sayfa: Some(sayfa.clone()),
+                denenen: denenen.clone(),
+                ..bos()
+            },
+            CoreError::ParametrelerBirdenCok { sayfalar } => HataAlanlari {
+                denenen: sayfalar.clone(),
                 ..bos()
             },
             CoreError::BaslikSatiriGecersiz { satir, .. } => HataAlanlari {
@@ -396,7 +439,8 @@ impl CoreError {
                 virgul,
             } => HataAlanlari {
                 sutun: Some(sutun.clone()),
-                ornekler: nokta.iter().chain(virgul).cloned().collect(),
+                nokta: nokta.clone(),
+                virgul: virgul.clone(),
                 ..bos()
             },
             CoreError::OndalikAyiriciBelirsiz { sutun, ornekler } => HataAlanlari {
@@ -435,7 +479,10 @@ mod tests {
             CoreError::Okunamadi(s()),
             CoreError::BosDosya,
             CoreError::Yazilamadi(s()),
-            CoreError::SayfaYok { sayfa: s() },
+            CoreError::SayfaYok {
+                sayfa: s(),
+                denenen: vec![],
+            },
             CoreError::BaslikSatiriGecersiz {
                 satir: 5,
                 son_satir: 3,
@@ -481,6 +528,9 @@ mod tests {
                 desteklenen: 1,
             },
             CoreError::ParametrelerOkunamadi(Ayrinti::ham("x")),
+            CoreError::ParametrelerBirdenCok {
+                sayfalar: vec![s(), s()],
+            },
             CoreError::SablonSurumuYeni {
                 surum: 2,
                 desteklenen: 1,
@@ -516,13 +566,14 @@ mod tests {
                 | CoreError::HucreCokUzun { .. }
                 | CoreError::BicimSurumuYeni { .. }
                 | CoreError::ParametrelerOkunamadi(_)
+                | CoreError::ParametrelerBirdenCok { .. }
                 | CoreError::SablonSurumuYeni { .. }
                 | CoreError::SablonOkunamadi(_)
                 | CoreError::EsikUlasilamaz { .. }
                 | CoreError::IcHata(_) => {}
             }
         }
-        assert_eq!(ornekler.len(), 23);
+        assert_eq!(ornekler.len(), 24);
         ornekler
     }
 
@@ -568,6 +619,7 @@ mod tests {
             "HUCRE_COK_UZUN",
             "BICIM_SURUMU_YENI",
             "PARAMETRELER_OKUNAMADI",
+            "PARAMETRELER_BIRDEN_COK",
             "SABLON_SURUMU_YENI",
             "SABLON_OKUNAMADI",
             "ESIK_ULASILAMAZ",
@@ -581,7 +633,8 @@ mod tests {
     fn ayrinti_yapilandirilmis() {
         assert_eq!(
             CoreError::SayfaYok {
-                sayfa: "Veri2".into()
+                sayfa: "Veri2".into(),
+                denenen: vec![],
             }
             .ayrinti(),
             "sayfa: Veri2"

@@ -174,6 +174,8 @@ test('sablonYapilandirmadan -> sablonYaz -> sablonOku gidiş-dönüşü; sablonE
       gosterge: null,
       sinir: null,
       a: null,
+      nokta: [],
+      virgul: [],
     },
     ayrinti_tr: 'Grup etiketleri aynı olamaz',
     ayrinti_en: 'Group labels cannot be the same',

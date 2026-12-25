@@ -136,9 +136,9 @@ impl<'de> Deserialize<'de> for Duzey {
             type Value = Duzey;
 
             fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                f.write_str(
-                    "metin ya da {\"ozel\": \"diger\" | \"eksik\" | \"dogru\" | \"yanlis\"}",
-                )
+                // serde iletisi tek metinlidir: Türkçesi yazılır, `Ayrinti::ham` İngilizce
+                // ayrıntıda İngilizcesine çevirir.
+                f.write_str(crate::metin::TR.ayrinti.duzey_bekleniyor)
             }
 
             fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Duzey, E> {

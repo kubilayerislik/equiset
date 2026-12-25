@@ -80,6 +80,8 @@ pub const TR: Metinler = Metinler {
         // Aşağıdakiler v0.3.1'deki metinlerle aynıdır (io/, encode/, sonlu.rs ve iç hata
         // yerlerinden taşındı).
         parametreler_sayfasi_yok: ayrinti::parametreler_sayfasi_yok,
+        // Taslak (Görev 9; kesin metin Görev 12).
+        parametreler_birden_cok: ayrinti::parametreler_birden_cok,
         dosya_acilamadi: ayrinti::dosya_acilamadi,
         sayfa_okunamadi: ayrinti::sayfa_okunamadi,
         gecersiz_parca_adi: ayrinti::gecersiz_parca_adi,
@@ -89,6 +91,8 @@ pub const TR: Metinler = Metinler {
         parca_eksik: ayrinti::parca_eksik,
         bicim_surumu_yok: "bicim_surumu yok ya da sayı değil",
         tohum_serde: ayrinti::tohum_serde,
+        // v0.3.1'deki metin (encode/levels.rs'ten taşındı; Görev 9).
+        duzey_bekleniyor: "metin ya da {\"ozel\": \"diger\" | \"eksik\" | \"dogru\" | \"yanlis\"}",
         birlestirme: "birleştirme",
         sutun_sayisi_uyusmuyor: ayrinti::sutun_sayisi_uyusmuyor,
         sutun_uyusmuyor: ayrinti::sutun_uyusmuyor,
@@ -371,6 +375,10 @@ mod ayrinti {
 
     pub fn parametreler_sayfasi_yok(adlar: &str, anahtar: &str) -> String {
         format!("{adlar} sayfası yok (A sütununda {anahtar} satırı olan sayfa yok)")
+    }
+
+    pub fn parametreler_birden_cok(adlar: &str) -> String {
+        format!("birden çok Parametreler sayfası: {adlar}")
     }
 
     pub fn dosya_acilamadi(e: &str) -> String {

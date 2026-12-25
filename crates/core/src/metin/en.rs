@@ -79,6 +79,8 @@ pub const EN: Metinler = Metinler {
         gecersiz_durum: "assignment finished; create a new Atayici for a new assignment",
         esik_ulasilamaz: ayrinti::esik_ulasilamaz,
         parametreler_sayfasi_yok: ayrinti::parametreler_sayfasi_yok,
+        // Taslak (Görev 9; kesin metin Görev 12).
+        parametreler_birden_cok: ayrinti::parametreler_birden_cok,
         dosya_acilamadi: ayrinti::dosya_acilamadi,
         sayfa_okunamadi: ayrinti::sayfa_okunamadi,
         gecersiz_parca_adi: ayrinti::gecersiz_parca_adi,
@@ -88,6 +90,8 @@ pub const EN: Metinler = Metinler {
         parca_eksik: ayrinti::parca_eksik,
         bicim_surumu_yok: "bicim_surumu is missing or not a number",
         tohum_serde: ayrinti::tohum_serde,
+        // Taslak (Görev 9; kesin metin Görev 12).
+        duzey_bekleniyor: "a string or {\"ozel\": \"diger\" | \"eksik\" | \"dogru\" | \"yanlis\"}",
         birlestirme: "merge",
         sutun_sayisi_uyusmuyor: ayrinti::sutun_sayisi_uyusmuyor,
         sutun_uyusmuyor: ayrinti::sutun_uyusmuyor,
@@ -369,6 +373,10 @@ mod ayrinti {
 
     pub fn parametreler_sayfasi_yok(adlar: &str, anahtar: &str) -> String {
         format!("no {adlar} sheet (no sheet has a {anahtar} row in column A)")
+    }
+
+    pub fn parametreler_birden_cok(adlar: &str) -> String {
+        format!("more than one Parameters sheet: {adlar}")
     }
 
     pub fn dosya_acilamadi(e: &str) -> String {

@@ -29,6 +29,7 @@ export const en: Metinler = {
   },
   hataKutusu: {
     ayrinti: 'Details',
+    hataKodu: (kod) => `Error code: ${kod}`,
   },
   lisanslar: {
     baglanti: 'Licenses',
@@ -152,6 +153,9 @@ export const en: Metinler = {
       BICIM_SURUMU_YENI:
         'This result file was created with a newer version of Equiset. Use the current version of Equiset.',
       PARAMETRELER_OKUNAMADI: 'No Equiset settings were found in this Excel file.',
+      // Görev 9; with sheet names: `parametrelerBirdenCok`.
+      PARAMETRELER_BIRDEN_COK:
+        'This file has Equiset settings on more than one sheet. Delete one of them and choose the file again.',
       SABLON_SURUMU_YENI:
         'This settings file was created with a newer version of Equiset. Use the current version of Equiset.',
       SABLON_OKUNAMADI: 'This file could not be read as an Equiset settings file or result file.',
@@ -184,6 +188,10 @@ export const en: Metinler = {
       `No assignment can reach the required balance because of “${sutun}”: a value that only a few people have (for example empty cells) cannot be split evenly between the two groups. Fill in the empty cells, choose «Do not assign» for «People with missing information», or turn this variable off.`,
     grupBuyukluguAsimi: (nT, nC, toplam, n) =>
       `The groups are set to ${kisi(nT)} and ${kisi(nC)}; the total of ${kisi(toplam)} is more than the ${kisi(n)} who can be assigned. Make the groups smaller.`,
+    // Görev 9. Spec §4.5: the English name first.
+    sayfaYok: (trAd, enAd) => `Sheet ${[enAd, trAd].filter((a): a is string => a !== null).map(tirnak).join(' / ')} is missing`,
+    parametrelerBirdenCok: (liste) =>
+      `This file has Equiset settings on more than one sheet: ${liste}. Delete one of them and choose the file again.`,
   },
   teknik: {
     isIptal: 'Job cancelled',

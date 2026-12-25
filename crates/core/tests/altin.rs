@@ -18,13 +18,14 @@ mod ortak;
 
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
-use equiset_core::io::sayfa::{SayfaGorevi, sayfa_bul};
+use equiset_core::io::sayfa::{SayfaGorevi, parametreler_sayfasi, sayfa_bul};
 use equiset_core::io::sonuc::{
     SAYFA_APA_EN, SAYFA_APA_TR, SAYFA_ATAMA, SAYFA_DENGE, SAYFA_PARAMETRELER, sonuc_yaz,
 };
 use equiset_core::{
     AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, ColumnSpec, Grup,
-    MissingMethod, Role, Tur, Uyari, Value as Deger, analyze_sheet, interpret, parse_sheet,
+    MissingMethod, Role, Tur, Uyari, Value as Deger, analyze_sheet, interpret, parametreler_oku,
+    parse_sheet,
 };
 use ortak::{kimlik, sutunlar};
 use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook};
@@ -153,6 +154,15 @@ fn ata(ad: &str, bayt: &[u8], c: AllocationConfig) -> AllocationResult {
 fn uret(ad: &str, bayt: &[u8], c: AllocationConfig) -> Value {
     let sonuc = ata(ad, bayt, c);
     let xlsx = sonuc_yaz(&sonuc).unwrap();
+    // Görev 9: birden çok uyan Parametreler sayfası reddi altın dosyaları etkilemez;
+    // varsayılan adlı sayfa bulunur ve makine JSON'u okunur.
+    let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx.clone())).unwrap();
+    assert_eq!(
+        parametreler_sayfasi(&mut wb).unwrap(),
+        SAYFA_PARAMETRELER,
+        "{ad}"
+    );
+    parametreler_oku(&xlsx).unwrap();
     let atama = dokum(&xlsx, SayfaGorevi::Atama);
     let mut sayfalar = Map::new();
     sayfalar.insert(

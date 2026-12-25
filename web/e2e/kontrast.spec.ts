@@ -141,7 +141,8 @@ for (const kip of KIPLER) {
         mimeType: 'text/plain',
         buffer: Buffer.from('bu bir Excel dosyası değil'),
       });
-      await expect(page.getByTestId('dosya-hatasi').locator('code')).toHaveText('OKUNAMADI');
+      // OKUNAMADI yönlendirmedir (spec §7): kod satırı yok.
+      await expect(page.getByTestId('dosya-hatasi')).toContainText('Dosya okunamadı.');
       await d('Dosya: OKUNAMADI hata kutusu');
 
       await dosyaOku(page, belirsizDosya());
@@ -150,7 +151,7 @@ for (const kip of KIPLER) {
       await devam(page).click();
       await adim(page, 2);
       await expect(page.getByTestId('ayirici-sorusu')).toBeVisible();
-      const celiski = page.getByTestId('hata-kutusu').filter({ has: page.locator('code', { hasText: 'ONDALIK_AYIRICI_CELISKI' }) });
+      const celiski = page.getByTestId('hata-kutusu').filter({ hasText: 'bazıları virgül kullanıyor' });
       await expect(celiski).toBeVisible();
       await expect(celiski).toHaveClass(/bg-danger-bg/);
       await d('Bilgiler: ondalık ayırıcı sorusu (warning) ve çelişki (danger)');

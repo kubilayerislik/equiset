@@ -70,6 +70,8 @@ export type Metinler = {
   hataKutusu: {
     /** Teknik ayrıntının katlı bölümü. */
     ayrinti: string;
+    /** Hata sınıfındaki kodun satırı (spec §7); yönlendirmede kod gösterilmez. */
+    hataKodu: (kod: string) => string;
   };
   lisanslar: {
     baglanti: string;
@@ -162,6 +164,17 @@ export type Metinler = {
     /** Taslak (Görev 6; kesin metin Görev 12). */
     esikUlasilamaz: (sutun: string) => string;
     grupBuyukluguAsimi: (nT: number, nC: number, toplam: number, n: number) => string;
+    /**
+     * `SAYFA_YOK` sonuç dosyasında (spec §4.5): görevin Türkçe ve İngilizce varsayılan adı (iki
+     * dilde aynıysa `en` null); kalıp arayüzün dilindeki adı önce yazar. Taslak (Görev 9; kesin
+     * metin Görev 12).
+     */
+    sayfaYok: (trAd: string, enAd: string | null) => string;
+    /**
+     * `PARAMETRELER_BIRDEN_COK` (spec §4.2): sayfaların adları, `veListesi` ile kurulmuş. Taslak
+     * (Görev 9; kesin metin Görev 12).
+     */
+    parametrelerBirdenCok: (liste: string) => string;
   };
   /**
    * Web katmanının kendi hatalarının teknik ayrıntısı ("Ayrıntı" bölmesi). Çekirdeğin hatasında

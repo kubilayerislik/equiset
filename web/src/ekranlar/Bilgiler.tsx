@@ -135,10 +135,8 @@ function KapaliCeliski({ b, gonder }: { b: BilgiAyari; gonder: Gonder }) {
   ];
   return (
     <div data-testid="kapali-celiski" className="rounded-[14px] bg-warning-bg px-4 py-3.5 text-[15px] text-warning">
+      {/* Yönlendirme (spec §7): kod gösterilmez. */}
       <p className="m-0">{m.kapaliCeliski(b.baslik)}</p>
-      <code data-testid="hata-kodu" className="mt-1 block select-text font-mono text-xs">
-        ONDALIK_AYIRICI_CELISKI
-      </code>
       <div role="group" aria-label={m.ayiriciGrubu(b.baslik)} className="mt-2.5 flex flex-wrap gap-2">
         {secenekler.map((s) => (
           <button
@@ -247,8 +245,8 @@ function BilgiSatiri({
         tur="hata"
         {...hataGosterimi({
           kod: 'ONDALIK_AYIRICI_CELISKI',
-          // Çekirdeğin bu hatadaki alanları (spec §6): sütun ve önce nokta, sonra virgül örnekleri.
-          alanlar: { ...bosAlanlar(), sutun: b.baslik, ornekler: [...celiski.nokta, ...celiski.virgul] },
+          // Çekirdeğin bu hatadaki alanları (spec §6): sütun, nokta ve virgül örnekleri.
+          alanlar: { ...bosAlanlar(), sutun: b.baslik, nokta: celiski.nokta, virgul: celiski.virgul },
           // İleti alanlardan kurulur; ayrıntı ayrıca gösterilmez.
           ayrinti: { tr: '', en: '' },
         }, dil)}

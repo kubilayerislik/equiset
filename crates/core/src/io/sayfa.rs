@@ -50,6 +50,23 @@ pub struct SayfaBulunamadi {
     pub denenen: Vec<String>,
 }
 
+/// `SAYFA_YOK` (spec §4.5): `sayfa` aranan ilk addır (eşlemedeki ad ya da Türkçe varsayılan
+/// ad); `denenen` görevin iki dildeki varsayılan adıdır, Türkçe önce. Arayüz iletide iki
+/// varsayılan adı kendi dili önce yazar; eşlemedeki ad iletiye girmez.
+impl From<SayfaBulunamadi> for CoreError {
+    fn from(e: SayfaBulunamadi) -> Self {
+        let varsayilan = aday_adlar(e.gorev, None);
+        CoreError::SayfaYok {
+            sayfa: e
+                .denenen
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| varsayilan[0].clone()),
+            denenen: varsayilan,
+        }
+    }
+}
+
 /// Bir görev için denenecek adlar: eşlemedeki ad, Türkçe ad, İngilizce ad; yinelenmeden.
 fn aday_adlar(gorev: SayfaGorevi, esleme: Option<&BTreeMap<SayfaGorevi, String>>) -> Vec<String> {
     let mut adlar: Vec<String> = Vec::new();
@@ -107,10 +124,16 @@ fn parametreler_yapisi<R: Read + Seek>(kitap: &mut Xlsx<R>, ad: &str) -> bool {
 
 /// Parametreler sayfasının adı (spec §4.2). Önce varsayılan adlar (Türkçe, İngilizce)
 /// denenir; bulunan sayfa ancak Parametreler yapısındaysa (`parametreler_yapisi`) kabul
-/// edilir. İkisi de uymazsa bütün sayfalar kitap sırasıyla taranır ve yapıya uyan ilki
-/// alınır (kullanıcı sayfanın adını değiştirmiş olabilir). Böylece önce gelen bir veri
-/// sayfasındaki rastlantısal `bicim_surumu` hücresi gerçek Parametreler sayfasını gölgelemez.
-/// Yoksa `ParametrelerOkunamadi`; ileti iki dildeki varsayılan adı söyler.
+/// edilir ve tarama yapılmaz. İkisi de uymazsa bütün sayfalar kitap sırasıyla taranır
+/// (kullanıcı sayfanın adını değiştirmiş olabilir): yapıya uyan tek sayfa alınır; birden çok
+/// sayfa uyuyorsa dosya `ParametrelerBirdenCok` ile reddedilir, ilk uyan seçilmez (proje
+/// sahibi, 25 Aralık 2026). Böylece önce gelen bir veri sayfasındaki işaretler gerçek
+/// Parametreler sayfasını gölgelemez.
+///
+/// Hiçbir sayfa uymuyor ama varsayılan adlı bir sayfa varsa o sayfanın adı döner: okuyucu
+/// v0.3.1'deki gibi o sayfayı okur ve eksik parçayı kendi ayrıntısıyla söyler (Görev 3
+/// gözden geçirmesi M-1; "sayfa yok" demez). Varsayılan adlı sayfa da yoksa
+/// `ParametrelerOkunamadi`; ileti iki dildeki varsayılan adı söyler.
 pub fn parametreler_sayfasi<R: Read + Seek>(kitap: &mut Xlsx<R>) -> Result<String, CoreError> {
     let adlar = kitap.sheet_names();
     let denenen = aday_adlar(SayfaGorevi::Parametreler, None);
@@ -119,10 +142,20 @@ pub fn parametreler_sayfasi<R: Read + Seek>(kitap: &mut Xlsx<R>) -> Result<Strin
             return Ok(ad.clone());
         }
     }
-    for ad in adlar {
-        if parametreler_yapisi(kitap, &ad) {
-            return Ok(ad);
+    let mut uyanlar: Vec<String> = Vec::new();
+    for ad in &adlar {
+        if parametreler_yapisi(kitap, ad) {
+            uyanlar.push(ad.clone());
         }
+    }
+    if uyanlar.len() > 1 {
+        return Err(CoreError::ParametrelerBirdenCok { sayfalar: uyanlar });
+    }
+    if let Some(ad) = uyanlar.pop() {
+        return Ok(ad);
+    }
+    if let Some(ad) = denenen.iter().find(|d| adlar.contains(d)) {
+        return Ok(ad.clone());
     }
     Err(CoreError::ParametrelerOkunamadi(crate::error::ayrinti!(
         parametreler_sayfasi_yok(

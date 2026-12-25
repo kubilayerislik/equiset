@@ -33,6 +33,7 @@ const IZINLI: &[(&str, &[&str], &str)] = &[
             "hücre çok uzun: satır {satir}, sütun {sutun}, uzunluk {uzunluk}",
             "sonuç dosyasının biçim sürümü yeni: {surum} (desteklenen {desteklenen})",
             "parametreler okunamadı: {0}",
+            "birden çok parametreler sayfası: {}",
             "şablon sürümü yeni: {surum} (desteklenen {desteklenen})",
             "şablon okunamadı: {0}",
             "eşik ulaşılamaz: {sutun} (sınır {sinir}, a {a})",

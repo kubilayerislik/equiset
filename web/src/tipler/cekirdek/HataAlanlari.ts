@@ -17,8 +17,8 @@ satir: number | null,
  */
 sutun: string | null, 
 /**
- * `ONDALIK_AYIRICI_BELIRSIZ` örnekleri; `ONDALIK_AYIRICI_CELISKI`'de önce nokta, sonra
- * virgül örnekleri; `BIRDEN_FAZLA_KIMLIK`'te kimlik sütunlarının adları.
+ * `ONDALIK_AYIRICI_BELIRSIZ` örnekleri; `BIRDEN_FAZLA_KIMLIK`'te kimlik sütunlarının
+ * adları.
  */
 ornekler: Array<string>, 
 /**
@@ -35,11 +35,14 @@ n_c: number | null,
  */
 n: number | null, 
 /**
- * Sayfa adı: `SAYFA_YOK`.
+ * Sayfa adı: `SAYFA_YOK` (katılımcı dosyasında seçilen sayfa; sonuç dosyasında görevin
+ * aranan ilk adı, eşlemedeki ad ya da Türkçe varsayılan ad).
  */
 sayfa: string | null, 
 /**
- * Denenen sayfa adları, denenme sırasıyla (spec §4.5); bugün hiçbir varyant doldurmaz.
+ * Sayfa adları: `SAYFA_YOK`'ta sonuç dosyasındaki görevin iki dildeki varsayılan adı,
+ * Türkçe önce, yinelenmeden (spec §4.5; katılımcı dosyasının sayfasında boş);
+ * `PARAMETRELER_BIRDEN_COK`'ta Parametreler ölçütünü sağlayan sayfalar, kitap sırasıyla.
  */
 denenen: Array<string>, 
 /**
@@ -57,4 +60,12 @@ sinir: number | null,
 /**
  * `ESIK_ULASILAMAZ`: kabul eşiği a.
  */
-a: number | null, };
+a: number | null, 
+/**
+ * `ONDALIK_AYIRICI_CELISKI`: ondalık için nokta kullanan örnekler.
+ */
+nokta: Array<string>, 
+/**
+ * `ONDALIK_AYIRICI_CELISKI`: ondalık için virgül kullanan örnekler.
+ */
+virgul: Array<string>, };

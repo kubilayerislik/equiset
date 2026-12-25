@@ -18,6 +18,41 @@ import { tr } from './metin/tr.ts';
 /** Çekirdekte iki dilde kurulmuş teknik ayrıntı; arayüz kendi diline göre seçer. */
 export type HataAyrintisi = { tr: string; en: string };
 
+/** Boş hata alanları (alanı olmayan hata; arayüzün kendisinin kurduğu çekirdek hatası). */
+export function bosAlanlar(): HataAlanlari {
+  return {
+    satir: null,
+    sutun: null,
+    ornekler: [],
+    n_t: null,
+    n_c: null,
+    n: null,
+    sayfa: null,
+    denenen: [],
+    ayrinti_anahtari: null,
+    gosterge: null,
+    sinir: null,
+    a: null,
+    nokta: [],
+    virgul: [],
+  };
+}
+
+/**
+ * Dışarıdan gelen alanlar: eksik (`undefined`) alan boş sayılır (Görev 4 gözden geçirmesi M1).
+ * Bilinmeyen alanlar olduğu gibi kalır.
+ */
+export function alanlariTamamla(alanlar: unknown): HataAlanlari {
+  const bos = bosAlanlar();
+  if (!alanlar || typeof alanlar !== 'object') return bos;
+  const a = alanlar as Record<string, unknown>;
+  const sonuc: Record<string, unknown> = { ...a };
+  for (const [anahtar, deger] of Object.entries(bos)) {
+    if (a[anahtar] === undefined) sonuc[anahtar] = deger;
+  }
+  return sonuc as HataAlanlari;
+}
+
 /**
  * Çekirdeğin (WASM'ın) yapılı hatası (spec §6): kod, iletinin kurulduğu alanlar ve iki dilde
  * ayrıntı. WASM `{ kod, alanlar, ayrinti_tr, ayrinti_en }` atar; `isciHataYaniti` bu biçime çevirir.
@@ -153,9 +188,9 @@ export function hataMetni(h: unknown): string {
 export function isciHataYaniti(id: number | null, h: unknown): Yanit {
   if (h && typeof h === 'object' && 'kod' in h && typeof (h as { kod: unknown }).kod === 'string') {
     if ('alanlar' in h) {
-      const w = h as { kod: HataKodu; alanlar: HataAlanlari; ayrinti_tr?: unknown; ayrinti_en?: unknown };
+      const w = h as { kod: HataKodu; alanlar: unknown; ayrinti_tr?: unknown; ayrinti_en?: unknown };
       const ayrinti = { tr: String(w.ayrinti_tr ?? ''), en: String(w.ayrinti_en ?? '') };
-      return { tur: 'hata', id, kod: w.kod, alanlar: w.alanlar, ayrinti };
+      return { tur: 'hata', id, kod: w.kod, alanlar: alanlariTamamla(w.alanlar), ayrinti };
     }
     const { kod, ayrinti, ayrintiEn } = h as { kod: string; ayrinti?: unknown; ayrintiEn?: unknown };
     return {

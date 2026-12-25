@@ -226,6 +226,9 @@ metin_yapilari! {
         /// Sonuç dosyasında Parametreler sayfası bulunamadı: iki dildeki varsayılan adlar
         /// (tırnaklı, " / " ile ayrılmış) ve aranan anahtar (`bicim_surumu`).
         kalip parametreler_sayfasi_yok: fn(&str, &str) -> String => ("\"P\"", "k");
+        /// `PARAMETRELER_BIRDEN_COK`: ölçütü sağlayan sayfaların adları (tırnaklı, virgülle
+        /// ayrılmış). Taslak (Görev 9; kesin metin Görev 12).
+        kalip parametreler_birden_cok: fn(&str) -> String => ("\"A\", \"B\"");
         /// Sonuç dosyası açılamadı (alttaki kütüphanenin iletisi).
         kalip dosya_acilamadi: fn(&str) -> String => ("e");
         /// Parametreler sayfası okunamadı: sayfa adı ve alttaki kütüphanenin iletisi.
@@ -244,6 +247,10 @@ metin_yapilari! {
         metin bicim_surumu_yok: &'static str;
         /// Seçilmiş tohum JSON'da geçersiz (serde iletisinin içinde; `tohum::seed_serde`).
         kalip tohum_serde: fn(&str) -> String => ("12a");
+        /// `Duzey`'in serde "expecting" metni (`encode::levels`). serde iletisi tek metinlidir:
+        /// Türkçesi iletiye yazılır, `Ayrinti::ham` İngilizce ayrıntıda bunu İngilizcesiyle
+        /// değiştirir (Görev 7b gözden geçirmesi M3).
+        metin duzey_bekleniyor: &'static str;
         /// Düzey tablosu kurulurken birleştirmelerin denetiminde sütun adının yerine geçen ad
         /// (`encode::build_levels`).
         metin birlestirme: &'static str;

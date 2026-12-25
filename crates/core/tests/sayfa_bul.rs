@@ -46,6 +46,17 @@ fn yeniden_adlandir(bayt: &[u8], adlar: &BTreeMap<&str, &str>) -> Vec<u8> {
 /// `yeniden_adlandir` gibi; kitabın başına, A sütununda `a_sutunu` değerleri olan bir
 /// katılımcı veri sayfası ("Veri") ekler. `a_sutunu` boşsa sayfa eklenmez.
 fn veri_sayfasiyla(bayt: &[u8], adlar: &BTreeMap<&str, &str>, a_sutunu: &[&str]) -> Vec<u8> {
+    yeniden_yaz(bayt, adlar, a_sutunu, |_| false)
+}
+
+/// `veri_sayfasiyla` gibi; ayrıca Parametreler sayfasında A sütunu `sil`'e uyan satırları
+/// yazmaz (satırın bütün hücreleriyle).
+fn yeniden_yaz(
+    bayt: &[u8],
+    adlar: &BTreeMap<&str, &str>,
+    a_sutunu: &[&str],
+    sil: impl Fn(&str) -> bool,
+) -> Vec<u8> {
     let mut kaynak = kitap(bayt);
     let mut wb = Workbook::new();
     if !a_sutunu.is_empty() {
@@ -66,6 +77,12 @@ fn veri_sayfasiyla(bayt: &[u8], adlar: &BTreeMap<&str, &str>, a_sutunu: &[&str])
         for (satir, sutun, d) in aralik.used_cells() {
             let (bas_satir, bas_sutun) = aralik.start().unwrap();
             let (s, k) = (bas_satir + satir as u32, (bas_sutun + sutun as u32) as u16);
+            if ad == SAYFA_PARAMETRELER
+                && let Some(Data::String(a)) = aralik.get_value((s, 0))
+                && sil(a)
+            {
+                continue;
+            }
             match d {
                 Data::String(m) => ws.write_string(s, k, m).map(|_| ()),
                 Data::Float(f) => ws.write_number(s, k, *f).map(|_| ()),
@@ -255,6 +272,148 @@ fn parametreler_yok() {
         m.contains("Parametreler") && m.contains("Parameters"),
         "ileti iki dildeki adı söylemeli: {m}"
     );
+}
+
+/// Birden çok uyan sayfa (proje sahibi, 25 Aralık 2026; spec §4.2): adı değiştirilmiş
+/// Parametreler'in önünde iki işareti de taşıyan bir veri sayfası varsa dosya reddedilir;
+/// ilk uyan sayfa seçilmez. Hata yönlendirme kodudur ve iki sayfanın adını taşır.
+#[test]
+fn birden_cok_uyan_sayfa_reddedilir() {
+    let ozgun = ornek_kucuk_xlsx();
+    let b = veri_sayfasiyla(
+        &ozgun,
+        &BTreeMap::from([(SAYFA_PARAMETRELER, "Ayarlar")]),
+        &["bicim_surumu", "yapilandirma_json_1", "K3"],
+    );
+    let e = parametreler_sayfasi(&mut kitap(&b)).unwrap_err();
+    assert_eq!(e.kod(), "PARAMETRELER_BIRDEN_COK");
+    assert_eq!(e.alanlar().denenen, adlar(&["Veri", "Ayarlar"]));
+    // Okuyucunun tamamı ve şablon okuyucu da aynı kodla reddeder (şablon okuyucu bu kodu
+    // `SABLON_OKUNAMADI`'ya çevirmez: iki sayfanın adı kullanıcıya ulaşır).
+    let e = parametreler_oku(&b).unwrap_err();
+    assert_eq!(e.kod(), "PARAMETRELER_BIRDEN_COK");
+    let e = equiset_core::sablon_oku(&b).unwrap_err();
+    assert_eq!(e.kod(), "PARAMETRELER_BIRDEN_COK");
+    assert_eq!(e.alanlar().denenen, adlar(&["Veri", "Ayarlar"]));
+}
+
+fn adlar(a: &[&str]) -> Vec<String> {
+    a.iter().map(|s| s.to_string()).collect()
+}
+
+/// Varsayılan adlı sayfa ölçütü sağlıyorsa tarama yapılmaz: aynı veri sayfası varken de hata
+/// yok (Türkçe ve İngilizce varsayılan ad; Görev 3 gözden geçirmesi M-2).
+#[test]
+fn varsayilan_adli_uyan_sayfa_varken_tarama_yok() {
+    let ozgun = ornek_kucuk_xlsx();
+    for ad in ["Parametreler", "Parameters"] {
+        let b = veri_sayfasiyla(
+            &ozgun,
+            &BTreeMap::from([(SAYFA_PARAMETRELER, ad)]),
+            &["bicim_surumu", "yapilandirma_json_1", "K3"],
+        );
+        let mut k = kitap(&b);
+        assert_eq!(k.sheet_names()[0], "Veri");
+        assert_eq!(parametreler_sayfasi(&mut k).unwrap(), ad);
+        assert_eq!(
+            parametreler_oku(&b).unwrap(),
+            parametreler_oku(&ozgun).unwrap()
+        );
+    }
+}
+
+/// Yayımlanmış sürümlerin, Excel'de kaydedilmiş kopyanın ve testdata'daki bütün katılımcı
+/// dosyalarının hiçbiri birden çok uyan sayfa nedeniyle reddedilmez; sonuç dosyalarında
+/// varsayılan adlı Parametreler bulunur.
+#[test]
+fn testdata_dosyalari_birden_cok_reddine_takilmaz() {
+    let kok = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata");
+    let mut dosyalar = Vec::new();
+    let mut klasorler = vec![kok.clone()];
+    while let Some(d) = klasorler.pop() {
+        for g in std::fs::read_dir(&d).unwrap() {
+            let y = g.unwrap().path();
+            if y.is_dir() {
+                klasorler.push(y);
+            } else if y.extension().is_some_and(|u| u == "xlsx") {
+                dosyalar.push(y);
+            }
+        }
+    }
+    dosyalar.sort();
+    assert!(dosyalar.len() >= 20, "{dosyalar:?}");
+    let mut sonuc_dosyasi = 0;
+    for y in &dosyalar {
+        let bayt = std::fs::read(y).unwrap();
+        let mut k = kitap(&bayt);
+        let ad = y.strip_prefix(&kok).unwrap().display().to_string();
+        if ad.starts_with("surumler/") {
+            sonuc_dosyasi += 1;
+            assert_eq!(
+                parametreler_sayfasi(&mut k).unwrap(),
+                "Parametreler",
+                "{ad}"
+            );
+            parametreler_oku(&bayt).unwrap();
+        } else if let Err(e) = parametreler_sayfasi(&mut k) {
+            assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI", "{ad}");
+        }
+    }
+    assert_eq!(sonuc_dosyasi, 7);
+}
+
+/// Görev 3 gözden geçirmesi M-1: Parametreler sayfası var ama `yapilandirma_json_` satırları
+/// silinmiş ya da yeniden yazılmışsa ileti "sayfa yok" demez; v0.3.1'deki gibi parçanın
+/// olmadığını söyler.
+#[test]
+fn parametreler_var_json_satirlari_yok() {
+    let ozgun = ornek_kucuk_xlsx();
+    let silinmis = yeniden_yaz(&ozgun, &BTreeMap::new(), &[], |a| {
+        a.starts_with("yapilandirma_json_")
+    });
+    let mut k = kitap(&silinmis);
+    assert!(k.sheet_names().iter().any(|n| n == SAYFA_PARAMETRELER));
+    let e = parametreler_oku(&silinmis).unwrap_err();
+    assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI");
+    assert_eq!(e.alanlar().ayrinti_anahtari.as_deref(), Some("parca_yok"));
+    assert_eq!(e.ayrinti(), "yapılandırma JSON'u parçası yok");
+    assert_eq!(
+        e.ayrinti_dilde(equiset_core::Dil::En),
+        "no configuration JSON part"
+    );
+    assert_eq!(parametreler_sayfasi(&mut k).unwrap(), SAYFA_PARAMETRELER);
+    // İngilizce varsayılan adla da aynı.
+    let en = yeniden_adlandir(
+        &silinmis,
+        &BTreeMap::from([(SAYFA_PARAMETRELER, "Parameters")]),
+    );
+    let e = parametreler_oku(&en).unwrap_err();
+    assert_eq!(e.alanlar().ayrinti_anahtari.as_deref(), Some("parca_yok"));
+}
+
+/// Spec §4.5: bulunamayan görev sayfası `SAYFA_YOK` olur; alanlar sayfanın aranan adını ve
+/// görevin iki dildeki varsayılan adını (Türkçe önce) taşır.
+#[test]
+fn bulunamayan_sayfa_sayfa_yok_hatasi() {
+    let k = kitap(&ad_kitabi(&["Başka"]));
+    let e: equiset_core::CoreError = sayfa_bul(&k, SayfaGorevi::Atama, None).unwrap_err().into();
+    assert_eq!(e.kod(), "SAYFA_YOK");
+    let a = e.alanlar();
+    assert_eq!(a.sayfa.as_deref(), Some("Atama"));
+    assert_eq!(a.denenen, adlar(&["Atama", "Assignment"]));
+    // Eşlemedeki ad aranan addır; varsayılan adlar yine iki dilde, Türkçe önce.
+    for eslemedeki in ["Benim", "Assignment"] {
+        let esleme = BTreeMap::from([(SayfaGorevi::Atama, eslemedeki.to_string())]);
+        let e: equiset_core::CoreError = sayfa_bul(&k, SayfaGorevi::Atama, Some(&esleme))
+            .unwrap_err()
+            .into();
+        let a = e.alanlar();
+        assert_eq!(a.sayfa.as_deref(), Some(eslemedeki));
+        assert_eq!(a.denenen, adlar(&["Atama", "Assignment"]));
+    }
+    // APA sayfalarının adı iki dilde aynı: tek ad.
+    let e: equiset_core::CoreError = sayfa_bul(&k, SayfaGorevi::ApaTr, None).unwrap_err().into();
+    assert_eq!(e.alanlar().denenen, vec!["APA Tablo".to_string()]);
 }
 
 #[test]

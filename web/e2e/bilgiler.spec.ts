@@ -93,7 +93,8 @@ test('belirsiz ayırıcı: soru ve okunuş düğmeleri; seçim sonrası çelişk
   await expect(celiski.locator('p').first()).toHaveText(
     '“Puan” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.',
   );
-  await expect(celiski.locator('code')).toHaveText('ONDALIK_AYIRICI_CELISKI');
+  // Yönlendirme (spec §7): kod satırı yok.
+  await expect(celiski.locator('code')).toHaveCount(0);
   await anahtar(page, 'Puan').click();
   await expect(anahtar(page, 'Puan')).toHaveAttribute('aria-checked', 'false');
   await expect(satir(page, 'Puan').getByTestId('hata-kutusu')).toHaveCount(0);

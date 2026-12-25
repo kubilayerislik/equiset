@@ -334,7 +334,7 @@ test('Oluşturuluyor: İptal ve tarayıcı geri Gruplar\'a döner, iş durur; so
   await page.getByRole('button', { name: 'İptal' }).click();
   await expect(page).toHaveURL(/#adim-3$/);
   await expect(page.getByTestId('ust-hatalar')).toContainText(IPTAL_BILDIRIMI);
-  await expect(page.getByTestId('ust-hatalar')).toContainText('IPTAL_EDILDI');
+  await expect(page.getByTestId('ust-hatalar').locator('code')).toHaveCount(0);
 
   // 2) Çekim aşamasında tarayıcı geri = İptal.
   await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 60_000 });

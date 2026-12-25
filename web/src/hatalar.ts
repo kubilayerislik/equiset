@@ -11,12 +11,16 @@ import { en } from './metin/en.ts';
 import type { Metinler } from './metin/tipler.ts';
 import { tr } from './metin/tr.ts';
 import {
+  alanlariTamamla,
+  bosAlanlar,
   cekirdekHatasiMi,
   type CekirdekHatasi,
   type HataAyrintisi,
   type ISTEMCI_HATA_KODLARI,
   type WasmIstemciHatasi,
 } from './wasm-istemci-cekirdek.ts';
+
+export { bosAlanlar };
 
 /** Çekirdekte olmayan, yalnız web tarafının ürettiği kodlar. */
 export type WebKodu =
@@ -31,50 +35,123 @@ export const HATA_METINLERI: Record<HataKodu | WebKodu, string> = tr.hata.metinl
 
 const METINLER: Record<keyof HataAyrintisi, Metinler> = { tr, en };
 
-/** Boş hata alanları (alanı olmayan hata; arayüzün kendisinin kurduğu çekirdek hatası). */
-export function bosAlanlar(): HataAlanlari {
-  return {
-    satir: null,
-    sutun: null,
-    ornekler: [],
-    n_t: null,
-    n_c: null,
-    n: null,
-    sayfa: null,
-    denenen: [],
-    ayrinti_anahtari: null,
-    gosterge: null,
-    sinir: null,
-    a: null,
-  };
-}
+/**
+ * Kodun sınıfı (spec §7). Ölçüt (proje sahibi, 24 Aralık 2026): kullanıcının kendi dosyası ya da
+ * seçimiyle düzeltebileceği her durum yönlendirmedir (kod gösterilmez); düzeltemeyeceği ya da hiç
+ * ulaşamayacağı durumlar hatadır (kutu "Hata kodu: …" gösterir).
+ */
+export type HataSinifi = 'hata' | 'yonlendirme';
+
+/** Bir kodun tablo satırı: sınıfı ve iletisi (arayüzün metin kümesi ve çekirdeğin alanlarıyla). */
+export type HataTablosuSatiri = { tur: HataSinifi; metin: (m: Metinler, a: HataAlanlari) => string };
+
+/** Alanı gerektirmeyen ileti: kodun genel metni. */
+const genel =
+  (kod: HataKodu | WebKodu) =>
+  (m: Metinler): string =>
+    m.hata.metinler[kod];
 
 /**
- * Çekirdeğin alanlarından (sayı, ad) biçimlenen iletiler (spec §6). Ayrıntı metni
- * ayrıştırılmaz; gereken alan yoksa genel metin kullanılır.
+ * Alanlardan (sayı, ad) biçimlenen ileti (spec §6); ayrıntı metni ayrıştırılmaz. Gereken alan
+ * yoksa (`null` ya da eksik) genel metin kullanılır.
  */
-function ozelMetin(kod: string, a: HataAlanlari, m: Metinler): string | undefined {
-  const h = m.hata;
-  switch (kod) {
-    case 'HUCRE_COK_UZUN':
-      if (a.satir === null) return undefined;
-      return a.sutun !== null ? h.hucreSatirSutun(a.satir, a.sutun) : h.hucreSatir(a.satir);
-    case 'ONDALIK_AYIRICI_CELISKI':
-      return a.sutun === null ? undefined : h.ondalikCeliski(a.sutun);
-    case 'ONDALIK_AYIRICI_BELIRSIZ':
-      return a.sutun === null ? undefined : h.ondalikBelirsiz(a.sutun);
-    case 'GRUP_COK_KUCUK':
-      if (a.n_t === null || a.n_c === null) return undefined;
-      return h.grupCokKucuk(a.n_t, a.n_c);
-    case 'ESIK_ULASILAMAZ':
-      return a.sutun === null ? undefined : h.esikUlasilamaz(a.sutun);
-    case 'GRUP_BUYUKLUGU_ASIMI':
-      if (a.n_t === null || a.n_c === null || a.n === null) return undefined;
-      return h.grupBuyukluguAsimi(a.n_t, a.n_c, a.n_t + a.n_c, a.n);
-    default:
-      return undefined;
-  }
-}
+const alanli =
+  (kod: HataKodu | WebKodu, f: (m: Metinler, a: HataAlanlari) => string | undefined) =>
+  (m: Metinler, a: HataAlanlari): string =>
+    f(m, a) ?? m.hata.metinler[kod];
+
+const hata = (kod: HataKodu | WebKodu): HataTablosuSatiri => ({ tur: 'hata', metin: genel(kod) });
+const yonlendirme = (kod: HataKodu | WebKodu): HataTablosuSatiri => ({ tur: 'yonlendirme', metin: genel(kod) });
+
+/**
+ * Bütün kodların tablosu (spec §7'nin gözden geçirilmiş listesi; Görev 9). Yeni kod eklenince tip
+ * denetimi bu tabloyu ister; `hatalar.test.ts` sınıfları spec'teki listelerle karşılaştırır.
+ */
+export const HATA_TABLOSU: Record<HataKodu | WebKodu, HataTablosuSatiri> = {
+  // Çekirdek kodları
+  OKUNAMADI: yonlendirme('OKUNAMADI'),
+  BOS_DOSYA: yonlendirme('BOS_DOSYA'),
+  YAZILAMADI: hata('YAZILAMADI'),
+  // Spec §4.5: sonuç dosyasında (denenen dolu) görevin iki dildeki varsayılan adı; katılımcı
+  // dosyasında seçilen sayfa (genel metin).
+  SAYFA_YOK: {
+    tur: 'hata',
+    metin: alanli('SAYFA_YOK', (m, a) =>
+      a.denenen?.length ? m.hata.sayfaYok(a.denenen[0]!, a.denenen[1] ?? null) : undefined,
+    ),
+  },
+  BASLIK_SATIRI_GECERSIZ: yonlendirme('BASLIK_SATIRI_GECERSIZ'),
+  SUTUN_YAPILANDIRMASI_UYUMSUZ: hata('SUTUN_YAPILANDIRMASI_UYUMSUZ'),
+  BIRDEN_FAZLA_KIMLIK: hata('BIRDEN_FAZLA_KIMLIK'),
+  GRUP_BUYUKLUGU_ASIMI: {
+    tur: 'yonlendirme',
+    metin: alanli('GRUP_BUYUKLUGU_ASIMI', (m, a) =>
+      a.n_t == null || a.n_c == null || a.n == null
+        ? undefined
+        : m.hata.grupBuyukluguAsimi(a.n_t, a.n_c, a.n_t + a.n_c, a.n),
+    ),
+  },
+  GRUP_COK_KUCUK: {
+    tur: 'yonlendirme',
+    metin: alanli('GRUP_COK_KUCUK', (m, a) =>
+      a.n_t == null || a.n_c == null ? undefined : m.hata.grupCokKucuk(a.n_t, a.n_c),
+    ),
+  },
+  AZAMI_CEKIM_ASILDI: yonlendirme('AZAMI_CEKIM_ASILDI'),
+  KABUL_YOK: hata('KABUL_YOK'),
+  GECERSIZ_YAPILANDIRMA: hata('GECERSIZ_YAPILANDIRMA'),
+  ONDALIK_AYIRICI_CELISKI: {
+    tur: 'yonlendirme',
+    metin: alanli('ONDALIK_AYIRICI_CELISKI', (m, a) => (a.sutun == null ? undefined : m.hata.ondalikCeliski(a.sutun))),
+  },
+  ONDALIK_AYIRICI_BELIRSIZ: {
+    tur: 'yonlendirme',
+    metin: alanli('ONDALIK_AYIRICI_BELIRSIZ', (m, a) =>
+      a.sutun == null ? undefined : m.hata.ondalikBelirsiz(a.sutun),
+    ),
+  },
+  DEGISKEN_SAYISI_COK_FAZLA: yonlendirme('DEGISKEN_SAYISI_COK_FAZLA'),
+  MATRIS_COK_BUYUK: yonlendirme('MATRIS_COK_BUYUK'),
+  HUCRE_COK_UZUN: {
+    tur: 'yonlendirme',
+    metin: alanli('HUCRE_COK_UZUN', (m, a) => {
+      if (a.satir == null) return undefined;
+      return a.sutun != null ? m.hata.hucreSatirSutun(a.satir, a.sutun) : m.hata.hucreSatir(a.satir);
+    }),
+  },
+  BICIM_SURUMU_YENI: hata('BICIM_SURUMU_YENI'),
+  PARAMETRELER_OKUNAMADI: hata('PARAMETRELER_OKUNAMADI'),
+  // Proje sahibi, 25 Aralık 2026 (spec §4.2): sayfaların adı ve birini silme önerisi.
+  PARAMETRELER_BIRDEN_COK: {
+    tur: 'yonlendirme',
+    metin: alanli('PARAMETRELER_BIRDEN_COK', (m, a) =>
+      a.denenen?.length ? m.hata.parametrelerBirdenCok(veListesi(a.denenen, m)) : undefined,
+    ),
+  },
+  SABLON_SURUMU_YENI: yonlendirme('SABLON_SURUMU_YENI'),
+  SABLON_OKUNAMADI: yonlendirme('SABLON_OKUNAMADI'),
+  ESIK_ULASILAMAZ: {
+    tur: 'yonlendirme',
+    metin: alanli('ESIK_ULASILAMAZ', (m, a) => (a.sutun == null ? undefined : m.hata.esikUlasilamaz(a.sutun))),
+  },
+  IC_HATA: hata('IC_HATA'),
+  GECERSIZ_DURUM: hata('GECERSIZ_DURUM'),
+  // Web kodları
+  WORKER_ACILAMADI: hata('WORKER_ACILAMADI'),
+  WORKER_HATASI: hata('WORKER_HATASI'),
+  BASLATMA_ZAMAN_ASIMI: hata('BASLATMA_ZAMAN_ASIMI'),
+  ISTEMCI_KAPALI: hata('ISTEMCI_KAPALI'),
+  ILETI_GONDERILEMEDI: hata('ILETI_GONDERILEMEDI'),
+  IS_SURUYOR: yonlendirme('IS_SURUYOR'),
+  IPTAL_EDILDI: yonlendirme('IPTAL_EDILDI'),
+  OKUMA_IPTAL_EDILDI: yonlendirme('OKUMA_IPTAL_EDILDI'),
+  ANALIZ_YOK: hata('ANALIZ_YOK'),
+  WASM_BASLATILAMADI: hata('WASM_BASLATILAMADI'),
+  BILINMEYEN: hata('BILINMEYEN'),
+};
+
+const tabloSatiri = (kod: string): HataTablosuSatiri =>
+  (HATA_TABLOSU as Record<string, HataTablosuSatiri | undefined>)[kod] ?? HATA_TABLOSU.BILINMEYEN;
 
 /**
  * İstemciden ya da çekirdekten gelen yakalanmış değeri hata nesnesine çevirir: çekirdeğin
@@ -94,7 +171,7 @@ export function hataNesnesi(h: unknown): WasmIstemciHatasi {
       const { tr: t, en: e } = ayrinti as { tr?: unknown; en?: unknown };
       return {
         kod: String(kod) as HataKodu,
-        alanlar: alanlar as HataAlanlari,
+        alanlar: alanlariTamamla(alanlar),
         ayrinti: { tr: String(t ?? ''), en: String(e ?? '') },
       } satisfies CekirdekHatasi;
     }
@@ -107,7 +184,7 @@ export function hataNesnesi(h: unknown): WasmIstemciHatasi {
   return { kod: 'BILINMEYEN', ayrinti: String(h) };
 }
 
-export type HataGosterimi = { metin: string; kod: string; teknik: string | null };
+export type HataGosterimi = { metin: string; kod: string; sinif: HataSinifi; teknik: string | null };
 
 /**
  * Ayrıntısı ekranda gösterilmeyen kodlar: istatistik simgeleri (r/K/N, sınır ve a) ya da iç
@@ -120,22 +197,25 @@ const TEKNIGI_GIZLI: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Yerleşim B için hata gösterimi: `dil`deki cümle, gri kod ve (varsa) gri "Ayrıntı" olarak
- * gösterilecek teknik ayrıntı (ör. `SABLON_OKUNAMADI`'nın serde iletisi). Çekirdeğin hatasında
- * cümle alanlardan kurulur ve ayrıntı `dil`e göre seçilir (spec §6); web tarafının hatasında
- * ayrıntı tektir ya da (web katmanı kendi kurduysa) `ayrintiEn` ile iki dildedir.
+ * Yerleşim B için hata gösterimi: `dil`deki cümle, kod, sınıf (spec §7; kod yalnızca hata
+ * sınıfında gösterilir) ve (varsa) gri "Ayrıntı" olarak gösterilecek teknik ayrıntı (ör.
+ * `SABLON_OKUNAMADI`'nın serde iletisi). Cümle `HATA_TABLOSU`'ndan kurulur: çekirdeğin hatasında
+ * alanlardan, ayrıntı `dil`e göre seçilir (spec §6); web tarafının hatasında alan yoktur, ayrıntı
+ * tektir ya da (web katmanı kendi kurduysa) `ayrintiEn` ile iki dildedir. Bilinmeyen kod
+ * `BILINMEYEN`'in satırını alır, kendi kodunu korur.
  */
 export function hataGosterimi(h: WasmIstemciHatasi, dil: keyof HataAyrintisi = 'tr'): HataGosterimi {
   const { kod } = h;
   const m = METINLER[dil];
-  const metinler: Record<string, string> = m.hata.metinler;
+  const satir = tabloSatiri(kod);
   const cekirdek = cekirdekHatasiMi(h);
-  const ozel = cekirdek ? ozelMetin(kod, h.alanlar, m) : undefined;
+  const metin = satir.metin(m, cekirdek ? alanlariTamamla(h.alanlar) : bosAlanlar());
   const ayrinti = cekirdek ? h.ayrinti[dil] : dil === 'en' ? (h.ayrintiEn ?? h.ayrinti) : h.ayrinti;
-  const metin = ozel ?? metinler[kod] ?? m.hata.metinler.BILINMEYEN;
-  // Özel biçim alanları zaten cümleye çevirdiyse ayrıntı ayrıca gösterilmez.
-  const teknik = ozel !== undefined || TEKNIGI_GIZLI.has(kod) || !ayrinti ? null : ayrinti;
-  return { metin, kod, teknik };
+  // Alanlar cümleye çevrildiyse (genel metinden ayrı bir cümle) ayrıntı ayrıca gösterilmez.
+  const genelMetin = (m.hata.metinler as Record<string, string | undefined>)[kod];
+  const alanlardan = genelMetin !== undefined && metin !== genelMetin;
+  const teknik = (cekirdek && alanlardan) || TEKNIGI_GIZLI.has(kod) || !ayrinti ? null : ayrinti;
+  return { metin, kod, sinif: satir.tur, teknik };
 }
 
 const kisalt = (s: string, n = 30) => {

@@ -30,17 +30,11 @@ fn kod<T>(r: Result<T, CoreError>) -> &'static str {
 
 /// `ornek-kucuk` sonucunun baytları (altın senaryosuyla aynı ayarlar).
 fn ornek_kucuk_xlsx() -> Vec<u8> {
-    ornek_kucuk_adli("dogrulama.xlsx")
-}
-
-/// Aynı sonuç, verilen girdi adıyla; altın dosyanın baytları `altin.xlsx` adıyla üretilir.
-fn ornek_kucuk_adli(girdi_adi: &str) -> Vec<u8> {
     let b = testdata("ornek-kucuk.xlsx");
     let roller = [Id, Numeric, Categorical, Unused, Unused, Unused];
     let mut c = yapilandirma(&b, "Katılımcılar", &roller, 10, 10, 1);
     c.p_a = AcceptanceProb::P05;
     c.created_at_unix_ms = 1_700_000_000_000;
-    c.input_name = girdi_adi.into();
     sonuc_yaz(&atayici(&b, c).0).unwrap()
 }
 
@@ -598,15 +592,17 @@ fn gosterge_satiri_yapisi() {
 #[test]
 fn excel_kaydedilmis_okunur() {
     let kopya = testdata("surumler/bicim3-excel-kaydedilmis-ornek-kucuk-sonuc.xlsx");
-    // Excel'e verilen dosya altın `ornek_kucuk` çıktısıdır.
-    let ozgun = ornek_kucuk_adli("altin.xlsx");
-    let altin: serde_json::Value =
-        serde_json::from_str(include_str!("../../../testdata/altin/1c-ornek_kucuk.json")).unwrap();
+    // Excel'e verilen dosya, dondurulmuş: bugünkü çekirdeğin çıktısıyla (sürüm dizgesiyle
+    // değişir) karşılaştırılmaz.
+    let ozgun = testdata("surumler/bicim3-ornek-kucuk-sonuc.xlsx");
     let ozet: String = Sha256::digest(&ozgun)
         .iter()
         .map(|x| format!("{x:02x}"))
         .collect();
-    assert_eq!(altin["xlsx_sha256"], ozet);
+    assert_eq!(
+        ozet,
+        "18b092e0381dec1dbea9a1255cde49f7ffe87356ad2088d54ac9b8de5466d552"
+    );
     assert_eq!(sablon_oku(&kopya).unwrap(), sablon_oku(&ozgun).unwrap());
     let p = parametreler_oku(&kopya).unwrap();
     let o = parametreler_oku(&ozgun).unwrap();
@@ -629,8 +625,13 @@ fn excel_kaydedilmis_okunur() {
     }
 }
 
-/// Eski sürümlerin sonuç dosyaları ve girdileri (sentetik).
-const ESKI_SONUCLAR: [(&str, &str); 5] = [
+/// `testdata/surumler`'deki dondurulmuş sonuç dosyaları ve girdileri (sentetik).
+const ESKI_SONUCLAR: [(&str, &str); 7] = [
+    ("surumler/bicim3-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),
+    (
+        "surumler/bicim3-excel-kaydedilmis-ornek-kucuk-sonuc.xlsx",
+        "ornek-kucuk.xlsx",
+    ),
     ("surumler/v0.1.0-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),
     ("surumler/v0.2.0-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),
     ("surumler/v0.3.0-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),

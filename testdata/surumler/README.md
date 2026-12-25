@@ -118,6 +118,10 @@ Eski sürümlerin ürettiği sonuç dosyaları; yeni sürümlerin bunları okuya
   değeri sınar.
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
 
+## bicim3-ornek-kucuk-sonuc.xlsx
+
+- Sentetik `ornek-kucuk` sürüm 3 sonucu, Excel kopyasının (aşağıda) kaynağı olan dosyanın baytları; `4092d1a` commit'inin çekirdeğiyle (altın `ornek_kucuk` yapılandırması, `input_name` "altin.xlsx") geçici bir testten yazıldı, dondurulmuştur. SHA-256: `18b092e0381dec1dbea9a1255cde49f7ffe87356ad2088d54ac9b8de5466d552`. Sınayan testler: `tests/bicim3.rs` (`excel_kaydedilmis_okunur`, `eski_surum_atamalari_ayni_uretilir`).
+
 ## bicim3-excel-kaydedilmis-ornek-kucuk-sonuc.xlsx
 
 - Sentetik `ornek-kucuk` sürüm 3 sonucu, Microsoft Macintosh Excel 16.0300'de (macOS; build 11219) açılıp kaydedildi; sonra yalnızca iki parça kişisel bilgiden temizlendi (`docProps/core.xml`'deki "son değiştiren" alanı ve `xl/workbook.xml`'deki kayıt klasörü yolu), öteki parçalar Excel'in yazdığı gibidir. SHA-256: `c2ffc55d7883ae94ae1c55d8fcaa2af403cfd10814ecb36b31d57371da9ac1c3`. Sınayan test: `tests/bicim3.rs` (`excel_kaydedilmis_okunur`).

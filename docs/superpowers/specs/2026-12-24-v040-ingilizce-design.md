@@ -231,7 +231,15 @@ aynıdır. Yalnızca B sütunundaki açıklamalar ("Ayar") ve tablo başlıklar�
   göstergesi dahil, `levels.rs:67`, `matrix.rs:458-470`). Sınır her 0/1 sütun için aynı biçimde kanıtlanır. İleti,
   göstergenin geldiği özgün sütunu adıyla söyler. Tabakalama sütunları (V_jj = 0) dışarıda kalır.
 - Karar: d_j,min² / V_jj > a ise atama imkânsızdır. Eşitlikte imkânsız sayılmaz. Sayısal güvenlik için karşılaştırma
-  `> a · (1 + 1e-9)` ile yapılır.
+  `> a · (1 + 1e-9)` ile yapılır. Bu pay, p_a ≥ 0,001 ve N·K ≤ 10⁷ için güvenlidir (Görev 6 gözden geçirmesi: en
+  kötü durumda yaklaşık 3 kat pay).
+- **Koşul sayısı sınırı (Görev 6 uygulayıcısının kararı, `KOSUL_SINIRI`):** Tutulan en küçük özdeğer en büyüğünün
+  1e-4'ünden küçükse denetim yapılmaz. Gerekçe: kesme 1e-10'da olduğu için koşul sayısı 10¹⁰'a çıkabilir ve M'deki
+  yuvarlama hatası 1e-9 payını aşar. Kural yalnızca reddetmeyi azaltır; böyle tasarımlar eskisi gibi
+  `AZAMI_CEKIM_ASILDI` ile biter.
+- Tabakalama sütunları, tabakalama tek tabakaya çökmüş olsa da denetlenmez (yalnızca kapsam kaybı).
+- Bağımsız sınama (Görev 6 gözden geçirmesi, 25 Aralık 2026): gerçek çekirdekle 120.000 rastgele dosya ve bütün
+  atamaların denendiği 51.265 yapılandırmada 6.268 reddin hiçbiri yanlış değildi.
 
 ### 5.2 d_j,min
 

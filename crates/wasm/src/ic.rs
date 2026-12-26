@@ -3,7 +3,7 @@
 
 use equiset_core::apa::{ApaBicimi, ApaTablosu, apa_tablosu, grafik_degerleri};
 use equiset_core::{
-    Alfa, AllocationConfig, AllocationResult, Allocator, Ayrinti, CoreError, KalanKisiIstegi,
+    Alfa, AllocationConfig, AllocationResult, Allocator, Ayrinti, CoreError, Dil, KalanKisiIstegi,
     MissingMethod, ParsedSheet, Sablon, SheetSchema, alfa_ile, kalan_kisi, sablon_eslestir,
     sablon_oku, sablon_yaz, sonlu_denetle_yapili, sonuc_yaz,
 };
@@ -161,7 +161,7 @@ impl IcAtayici {
         // ekran ve indirme seçili α'nınkini kullanır (tasarım §6.1).
         let sonuclar = Alfa::HEPSI
             .into_iter()
-            .map(|alfa| alfa_sonucu(&alfa_ile(&r, alfa)))
+            .map(|alfa| alfa_sonucu(alfa_ile(&r, alfa)))
             .collect::<Result<_, _>>()?;
         Ok(SonucView {
             rapor: json(&r.rapor)?,
@@ -192,17 +192,29 @@ fn eksik_sayilari(r: &AllocationResult) -> Vec<EksikSayisiView> {
         .collect()
 }
 
-/// `r.config.alfa` ile yazılmış sonuç dosyası ve üç APA biçimi.
-fn alfa_sonucu(r: &AllocationResult) -> Result<SonucAlfaView, WasmHata> {
+/// `r.config.alfa` ile yazılmış sonuç dosyası (iki dilde) ve üç APA biçimi. APA tabloları
+/// dosyanın dilinden bağımsızdır (biçim kullanıcının seçimidir).
+fn alfa_sonucu(mut r: AllocationResult) -> Result<SonucAlfaView, WasmHata> {
+    let apa = json(&ApaUcBicim {
+        tr_virgul: apa_tablosu(&r, ApaBicimi::TrVirgul),
+        tr_nokta: apa_tablosu(&r, ApaBicimi::TrNokta),
+        en: apa_tablosu(&r, ApaBicimi::En),
+    })?;
     Ok(SonucAlfaView {
         alfa: alfa_metni(r.config.alfa),
-        xlsx: sonuc_yaz(r)?,
-        apa: json(&ApaUcBicim {
-            tr_virgul: apa_tablosu(r, ApaBicimi::TrVirgul),
-            tr_nokta: apa_tablosu(r, ApaBicimi::TrNokta),
-            en: apa_tablosu(r, ApaBicimi::En),
-        })?,
+        xlsx_tr: sonuc_dosyasi(&mut r, Dil::Tr)?,
+        xlsx_en: sonuc_dosyasi(&mut r, Dil::En)?,
+        apa,
     })
+}
+
+/// Aynı atamanın verilen dildeki sonuç dosyası (spec §4.1, §12/4): yalnızca `config.dil`
+/// değişir, atama ve grup adları aynı kalır. Dosyanın dili atamadan sonra değişebildiği için
+/// (Sonuç ekranında dil seçimi) iki dilin dosyası `finish`te birlikte yazılır; arayüz indirme
+/// anındaki dilin dosyasını indirir.
+fn sonuc_dosyasi(r: &mut AllocationResult, dil: Dil) -> Result<Vec<u8>, WasmHata> {
+    r.config.dil = dil;
+    Ok(sonuc_yaz(r)?)
 }
 
 /// α'nın yapılandırmadaki serde yazımı (`"0.05"` gibi).

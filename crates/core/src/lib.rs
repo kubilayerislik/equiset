@@ -30,8 +30,8 @@ pub use balance::{
 pub use cell::{Cell, SheetInfo, WorkbookInfo};
 pub use config::{
     AcceptanceProb, Alfa, AllocationConfig, CREATED_AT_ARALIGI, ColumnSpec, GRUP_ETIKETI_SINIRI,
-    LevelMerge, MissingMethod, OndalikAyirici, Role, Tur, VARSAYILAN_ETIKETLER, YASAK_GRUP_ADLARI,
-    etiketleri_dogrula,
+    LevelMerge, MissingMethod, OndalikAyirici, Role, Tur, VARSAYILAN_ETIKETLER_EN,
+    VARSAYILAN_ETIKETLER_TR, YASAK_GRUP_ADLARI, etiketleri_dogrula,
 };
 pub use encode::{
     Duzey, EncodedColumn, EncodedMatrix, LevelTable, VariableEncoding, build_levels, encode,

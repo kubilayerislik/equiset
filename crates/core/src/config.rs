@@ -8,8 +8,14 @@ use crate::encode::Duzey;
 use crate::error::{Ayrinti, CoreError, ayrinti};
 use crate::metin::{Dil, EN, Metinler, TR};
 
-/// Varsayılan grup etiketleri (deney, kontrol).
-pub const VARSAYILAN_ETIKETLER: (&str, &str) = ("Deney", "Kontrol");
+/// Türkçe varsayılan grup etiketleri (deney, kontrol; `Metinler::grup`).
+pub const VARSAYILAN_ETIKETLER_TR: (&str, &str) =
+    (TR.grup.varsayilan_deney, TR.grup.varsayilan_kontrol);
+/// İngilizce varsayılan grup etiketleri (taslak; kesin metin plan Görev 12). Bir dilin çiftine
+/// birebir eşit adlar varsayılan sayılır ve arayüzün diline uyar (spec §12/4; arayüzde
+/// `varsayilanCiftMi`).
+pub const VARSAYILAN_ETIKETLER_EN: (&str, &str) =
+    (EN.grup.varsayilan_deney, EN.grup.varsayilan_kontrol);
 /// Grup adı olarak kullanılamayan sözcükler: atanmayanların Grup hücresi, iki dilde de
 /// (spec §4.3; Türkçe arayüzde İngilizcesi de reddedilir).
 pub const YASAK_GRUP_ADLARI: [&str; 2] = [TR.deger.atanmadi, EN.deger.atanmadi];

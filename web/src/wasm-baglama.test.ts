@@ -65,14 +65,16 @@ test('finish: üç α (0.05, 0.01, 0.001) için xlsx ve üç biçim apa; grafik 
     const s = a.finish();
     assert.deepEqual(s.sonuclar.map((o) => o.alfa), ['0.05', '0.01', '0.001']);
     for (const o of s.sonuclar) {
-      assert.ok(o.xlsx instanceof Uint8Array && o.xlsx.length > 0);
+      for (const x of [o.xlsx_tr, o.xlsx_en]) assert.ok(x instanceof Uint8Array && x.length > 0);
+      // Aynı atamanın iki dildeki dosyası (Görev 11): içerik farklı.
+      assert.notDeepEqual(o.xlsx_tr, o.xlsx_en);
       const apa = JSON.parse(o.apa) as Record<string, { satirlar: unknown[] }>;
       assert.deepEqual(Object.keys(apa).sort(), ['en', 'tr_nokta', 'tr_virgul']);
       for (const t of Object.values(apa)) assert.ok(t.satirlar.length > 0);
     }
-    // Üç ayrı tampon (worker üçünü de aktarır) ve farklı içerik.
-    assert.equal(new Set(s.sonuclar.map((o) => o.xlsx.buffer)).size, 3);
-    assert.notDeepEqual(s.sonuclar[0].xlsx, s.sonuclar[1].xlsx);
+    // Altı ayrı tampon (worker hepsini aktarır) ve α'lar arasında farklı içerik.
+    assert.equal(new Set(s.sonuclar.flatMap((o) => [o.xlsx_tr.buffer, o.xlsx_en.buffer])).size, 6);
+    assert.notDeepEqual(s.sonuclar[0].xlsx_tr, s.sonuclar[1].xlsx_tr);
     const rapor = JSON.parse(s.rapor) as { satirlar: unknown[] };
     const grafik = JSON.parse(s.grafik) as unknown[];
     assert.equal(grafik.length, rapor.satirlar.length);

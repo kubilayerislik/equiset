@@ -125,6 +125,12 @@ export const en: Metinler = {
     tumKatilimcilar: 'All participants',
     atanmadi: 'Not assigned',
   },
+  // Taslak / draft (Görev 11): spec §4.3'ün "EN taslak" çifti, çekirdeğin `Metinler::grup`
+  // İngilizce taslağıyla aynı. Kesin metni proje sahibi verir (plan Görev 12).
+  grup: {
+    varsayilanDeney: 'Treatment',
+    varsayilanKontrol: 'Control',
+  },
   hata: {
     metinler: {
       OKUNAMADI: 'The file could not be read. Check that it is an Excel file that opens, then choose it again.',

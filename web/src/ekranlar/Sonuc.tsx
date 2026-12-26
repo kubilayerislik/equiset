@@ -157,8 +157,9 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   /** "gruba alınmayan N"nın dökümü (Görev 32): eksik bilgi yüzünden dışarıda kalan yoksa `null`. */
   const dokum = eksikDokumu({ eksikSayilari: sonuc.eksikSayilari, uyarilar, toplam, disarida }, mt);
 
+  /** İndirme anındaki arayüz dilinin dosyası (spec §4.1, §12/4); iki dilde atama aynı. */
   function excelIndir() {
-    indir(secili.xlsx, sonucDosyaAdi(yapilandirma.input_name, yapilandirma.created_at_unix_ms, sonuc!.alfa));
+    indir(secili.xlsx[dil], sonucDosyaAdi(yapilandirma.input_name, yapilandirma.created_at_unix_ms, sonuc!.alfa));
     gonder({ tur: 'indirildi' });
     setOnaySoruluyor(false);
   }

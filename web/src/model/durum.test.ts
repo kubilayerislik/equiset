@@ -17,12 +17,14 @@ import {
   tekDegerBosIletisi,
   tekrarUyarisiMetni,
   turDegisikligiUyarisi,
+  varsayilanCiftMi,
   yeniDosyaSorusu,
   type AlfaSonucu,
   type Durum,
   type Eylem,
 } from "./durum.ts";
 import { yapilandirmaKur } from "./yapilandirma.ts";
+import { en } from "../metin/en.ts";
 import { tr } from "../metin/tr.ts";
 
 // metinler-v031.ts kalktı (Görev 7b); metinler Türkçe metin kümesinde, adlar aynı.
@@ -111,7 +113,10 @@ const kalan = (n: number): Eylem => ({ tur: "kalanGeldi", kalan: { kalan: n, eks
 /** α başına ayırt edilebilir sahte sonuç (dosya baytı ve tablo). */
 function alfaSonucu(n: number): AlfaSonucu {
   const tablo = { satirlar: [], sira: n } as unknown as ApaTablosu;
-  return { apa: { tr_virgul: tablo, tr_nokta: tablo, en: tablo }, xlsx: new Uint8Array([n]) };
+  return {
+    apa: { tr_virgul: tablo, tr_nokta: tablo, en: tablo },
+    xlsx: { tr: new Uint8Array([n]), en: new Uint8Array([n + 100]) },
+  };
 }
 const SONUCLAR = { "0.05": alfaSonucu(1), "0.01": alfaSonucu(2), "0.001": alfaSonucu(3) };
 const GRAFIK: GrafikDegeri[] = [
@@ -1219,6 +1224,80 @@ test("her değeri farklı seçenek sütunları kapalı başlar, kutu kapalı, ne
   const gonullu = bilgi(d, 6);
   assert.deepEqual([gonullu.acik, gonullu.apaGoster], [false, true]);
   assert.equal(kimlikBenzeriNedeni(d, gonullu), null);
+});
+
+// Görev 11 (spec §4.1, §12/4): dosyanın dili ve varsayılan grup adları.
+const TR_CIFT: [string, string] = ["Deney", "Kontrol"];
+const EN_CIFT: [string, string] = [en.grup.varsayilanDeney, en.grup.varsayilanKontrol];
+
+test("varsayilanCiftMi: yalnızca bir dilin çiftine birebir eşit adlar", () => {
+  assert.equal(varsayilanCiftMi(["Deney", "Kontrol"]), "tr");
+  assert.equal(varsayilanCiftMi(EN_CIFT), "en");
+  // İngilizce çift taslak (spec §4.3; kesin metin Görev 12).
+  assert.deepEqual(EN_CIFT, ["Treatment", "Control"]);
+  assert.equal(varsayilanCiftMi(["Deney", "Grup B"]), null);
+  assert.equal(varsayilanCiftMi(["Kontrol", "Deney"]), null);
+  assert.equal(varsayilanCiftMi(["Deney", EN_CIFT[1]]), null);
+  assert.equal(varsayilanCiftMi(["Deney ", "Kontrol"]), null);
+  assert.equal(varsayilanCiftMi(["deney", "kontrol"]), null);
+});
+
+test("varsayılan grup adları arayüzün dilinde başlar; dosyanın dili arayüzün dilidir", () => {
+  assert.deepEqual(baslangicDurumu("7").gruplar.adlar, TR_CIFT);
+  assert.equal(yapilandirmaKur(oku(), 0).dil, "tr");
+  const d = oku(TEMEL, "a".repeat(64), baslangicDurumu("7", "en"));
+  assert.deepEqual(d.gruplar.adlar, EN_CIFT);
+  assert.deepEqual(yapilandirmaKur(d, 0).group_labels, EN_CIFT);
+  assert.equal(yapilandirmaKur(d, 0).dil, "en");
+});
+
+test("dil değişince varsayılan adlar dile uyar, kullanıcının adları kalır", () => {
+  let d = indirge(oku(), { tur: "dilDegisti", dil: "en" });
+  assert.deepEqual(d.gruplar.adlar, EN_CIFT);
+  assert.equal(yapilandirmaKur(d, 0).dil, "en");
+  d = indirge(d, { tur: "dilDegisti", dil: "tr" });
+  assert.deepEqual(d.gruplar.adlar, TR_CIFT);
+  assert.equal(yapilandirmaKur(d, 0).dil, "tr");
+  // Özel ad (tek biri bile) çifti varsayılan olmaktan çıkarır: adlar olduğu gibi kalır.
+  for (const adlar of [["Deney", "Grup B"], ["Uygulama", "Karşılaştırma"], ["Deney", EN_CIFT[1]]] as [string, string][]) {
+    const ozel = uygula(oku(), { tur: "grupAdi", grup: 0, ad: adlar[0] }, { tur: "grupAdi", grup: 1, ad: adlar[1] });
+    const sonra = indirge(ozel, { tur: "dilDegisti", dil: "en" });
+    assert.deepEqual(sonra.gruplar.adlar, adlar);
+    assert.equal(yapilandirmaKur(sonra, 0).dil, "en");
+  }
+  // İngilizce arayüzde elle yazılan Türkçe çift yazıldığı gibi kalır (yazarken değiştirilmez); bir
+  // dilin çifti olduğu için sonraki dil değişiminde dile uyar (§12/4).
+  const elle = uygula(
+    oku(TEMEL, "a".repeat(64), baslangicDurumu("7", "en")),
+    { tur: "grupAdi", grup: 0, ad: "Deney" },
+    { tur: "grupAdi", grup: 1, ad: "Kontrol" },
+  );
+  assert.deepEqual(elle.gruplar.adlar, TR_CIFT);
+  assert.equal(indirge(elle, { tur: "dilDegisti", dil: "en" }), elle);
+  const ileri = indirge(elle, { tur: "dilDegisti", dil: "tr" });
+  assert.deepEqual(ileri.gruplar.adlar, TR_CIFT);
+  assert.deepEqual(indirge(ileri, { tur: "dilDegisti", dil: "en" }).gruplar.adlar, EN_CIFT);
+});
+
+test("Türkçe şablon İngilizce arayüzde: varsayılan çift İngilizceye döner, özel adlar değişmez", () => {
+  const ingilizce = (e: SablonEslesmesi) =>
+    indirge(oku(SABLONLU, "a".repeat(64), baslangicDurumu("7", "en")), {
+      tur: "sablonYuklendi",
+      ad: "eski.json",
+      metin: "{}",
+      eslesme: e,
+    });
+  assert.deepEqual(ingilizce(eslesme({ grup_etiketleri: ["Deney", "Kontrol"] })).gruplar.adlar, EN_CIFT);
+  assert.deepEqual(ingilizce(eslesme()).gruplar.adlar, ["Uygulama", "Karşılaştırma"]);
+  assert.deepEqual(ingilizce(eslesme({ grup_etiketleri: ["Deney", "Grup B"] })).gruplar.adlar, ["Deney", "Grup B"]);
+  // İngilizce şablon Türkçe arayüzde Türkçe çifte döner.
+  assert.deepEqual(sablonla(eslesme({ grup_etiketleri: EN_CIFT })).gruplar.adlar, TR_CIFT);
+  // Şablon kaldırılınca ve yeni dosyaya geçince arayüzün dilindeki çift.
+  const d = ingilizce(eslesme());
+  assert.deepEqual(indirge(d, { tur: "sablonKaldir" }).gruplar.adlar, EN_CIFT);
+  const sifir = indirge(d, { tur: "sifirla", tohum: "2" });
+  assert.equal(sifir.dil, "en");
+  assert.deepEqual(sifir.gruplar.adlar, EN_CIFT);
 });
 
 test("kullanıcı her değeri farklı seçenek sütununu iki yönde geçersiz kılar", () => {

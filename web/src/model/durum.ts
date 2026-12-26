@@ -19,7 +19,7 @@ import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import type { WasmIstemciHatasi } from "../wasm-istemci-cekirdek.ts";
 import { duzeyAdi } from "./duzey.ts";
 import { en } from "../metin/en.ts";
-import type { Metinler } from "../metin/tipler.ts";
+import type { Dil, Metinler } from "../metin/tipler.ts";
 import { tr } from "../metin/tr.ts";
 import { tohumDenetle } from "./tohum.ts";
 import { COK_SECENEK_ESIGI, sabitSutunlar, type EksikSayisi } from "./sonuc.ts";
@@ -99,8 +99,11 @@ export type Calisma =
 /** Çekirdeğin ürettiği üç APA tablosu biçimi. */
 export type ApaUcBicim = { tr_virgul: ApaTablosu; tr_nokta: ApaTablosu; en: ApaTablosu };
 
-/** Bir α'nın sonucu: APA tablosu modeli üç biçimde ve o α ile yazılmış sonuç dosyası. */
-export type AlfaSonucu = { apa: ApaUcBicim; xlsx: Uint8Array };
+/**
+ * Bir α'nın sonucu: APA tablosu modeli üç biçimde ve o α ile yazılmış sonuç dosyası, iki dilde
+ * (aynı atama). İndirilen, indirme anındaki arayüz dilinin dosyasıdır (spec §4.1, §12/4).
+ */
+export type AlfaSonucu = { apa: ApaUcBicim; xlsx: Record<Dil, Uint8Array> };
 
 const VARSAYILAN_ALFA: Alfa = "0.05";
 
@@ -149,6 +152,11 @@ export type Durum = {
   /** Bu oturumda atanan girdi özetleri (yalnız bellekte). */
   oturumOzetleri: ReadonlySet<string>;
   tekrarUyarisi: boolean;
+  /**
+   * Arayüzün dili (`useDil`'den `dilDegisti` ile izlenir): yapılandırmanın `dil`i (sonuç dosyasının
+   * dili, spec §4.1) ve varsayılan grup adlarının dili (§12/4).
+   */
+  dil: Dil;
 };
 
 type Grup = 0 | 1;
@@ -197,9 +205,36 @@ export type Eylem =
   | { tur: "alfaSec"; alfa: Alfa }
   /** Seçili α'nın dosyası indirildi. */
   | { tur: "indirildi" }
-  | { tur: "sifirla"; tohum: string };
+  | { tur: "sifirla"; tohum: string }
+  /** Arayüzün dili değişti; varsayılan grup adları yeni dile uyar (spec §12/4). */
+  | { tur: "dilDegisti"; dil: Dil };
 
-const VARSAYILAN_ADLAR: [string, string] = ["Deney", "Kontrol"];
+const DIL_METINLERI: Record<Dil, Metinler> = { tr, en };
+
+/** Dilin varsayılan grup adları (çekirdekte `VARSAYILAN_ETIKETLER_TR` / `_EN`). */
+export function varsayilanAdlar(dil: Dil): [string, string] {
+  const g = DIL_METINLERI[dil].grup;
+  return [g.varsayilanDeney, g.varsayilanKontrol];
+}
+
+/**
+ * Adlar bir dilin varsayılan çiftine birebir (sırasıyla, boşluk ve büyük-küçük harf dahil) eşitse o
+ * dil; değilse `null` (spec §12/4). Varsayılan çift arayüzün diline uyar, öteki adlar olduğu gibi
+ * kalır.
+ */
+export function varsayilanCiftMi(ad: [string, string]): Dil | null {
+  for (const dil of ["tr", "en"] as const) {
+    const v = varsayilanAdlar(dil);
+    if (ad[0] === v[0] && ad[1] === v[1]) return dil;
+  }
+  return null;
+}
+
+/** Varsayılan çift `dil`in çiftine döner; başka adlar olduğu gibi kalır. */
+export function dileUyar(ad: [string, string], dil: Dil): [string, string] {
+  const cift = varsayilanCiftMi(ad);
+  return cift === null || cift === dil ? ad : varsayilanAdlar(dil);
+}
 const VARSAYILAN_P_A: AcceptanceProb = "0.01";
 const VARSAYILAN_EKSIK: MissingMethod = "mean_indicator";
 
@@ -230,8 +265,11 @@ export function yeniDosyaSorusu(d: Durum, m: Metinler = tr): string {
   return s && s.indirilenler.length > 0 ? m.sonuc.yeniDosyaSorusuAlfa(s.alfa) : m.sonuc.yeniDosyaSorusu;
 }
 
-/** `tohum`: çağıranın `yeniTohum()` ile ürettiği ilk başlangıç sayısı. */
-export function baslangicDurumu(tohum: string): Durum {
+/**
+ * `tohum`: çağıranın `yeniTohum()` ile ürettiği ilk başlangıç sayısı; `dil`: arayüzün dili
+ * (varsayılan grup adları ve yapılandırmanın `dil`i).
+ */
+export function baslangicDurumu(tohum: string, dil: Dil = "tr"): Durum {
   return {
     okunuyor: false,
     dosya: null,
@@ -239,7 +277,7 @@ export function baslangicDurumu(tohum: string): Durum {
     kimlik: null,
     kimlikSorusu: null,
     bilgiler: [],
-    gruplar: { adlar: VARSAYILAN_ADLAR, n_t: 0, n_c: 0, elle: false },
+    gruplar: { adlar: varsayilanAdlar(dil), n_t: 0, n_c: 0, elle: false },
     gelismis: { p_a: VARSAYILAN_P_A, eksik: VARSAYILAN_EKSIK, tohum },
     kalan: null,
     calisma: { tur: "yok" },
@@ -247,6 +285,7 @@ export function baslangicDurumu(tohum: string): Durum {
     sonuc: null,
     oturumOzetleri: new Set(),
     tekrarUyarisi: false,
+    dil,
   };
 }
 
@@ -462,7 +501,7 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
         ...d,
         sablon: null,
         sonAlfa: VARSAYILAN_ALFA,
-        gruplar: { ...d.gruplar, adlar: VARSAYILAN_ADLAR },
+        gruplar: { ...d.gruplar, adlar: varsayilanAdlar(d.dil) },
         gelismis: { ...d.gelismis, p_a: VARSAYILAN_P_A, eksik: VARSAYILAN_EKSIK },
       });
     case "bilgiAc":
@@ -583,8 +622,13 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
       return { ...d, sonuc: { ...s, indirilenler: [...s.indirilenler, s.alfa] } };
     }
     case "sifirla":
-      // "Yeni dosyayla başla": oturumun atama özetleri korunur.
-      return { ...baslangicDurumu(e.tohum), oturumOzetleri: d.oturumOzetleri };
+      // "Yeni dosyayla başla": oturumun atama özetleri ve arayüzün dili korunur.
+      return { ...baslangicDurumu(e.tohum, d.dil), oturumOzetleri: d.oturumOzetleri };
+    case "dilDegisti": {
+      if (e.dil === d.dil) return d;
+      // Sonuç ekranındaki sonuç değişmez: iki dilin dosyası atamayla birlikte üretildi.
+      return { ...d, dil: e.dil, gruplar: { ...d.gruplar, adlar: dileUyar(d.gruplar.adlar, e.dil) } };
+    }
   }
 }
 

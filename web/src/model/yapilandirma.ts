@@ -5,7 +5,7 @@ import type { KalanKisiIstegi } from "../tipler/cekirdek/KalanKisiIstegi.ts";
 import type { LevelMerge } from "../tipler/cekirdek/LevelMerge.ts";
 import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
 import type { Tur } from "../tipler/cekirdek/Tur.ts";
-import type { BilgiAyari, Durum } from "./durum.ts";
+import { dileUyar, type BilgiAyari, type Durum } from "./durum.ts";
 
 /**
  * Sütunun yapılandırmadaki türü: açıksa bilginin türü; kapalıysa önerisi "kullanılamaz" olan
@@ -82,8 +82,9 @@ export function yapilandirmaKur(d: Durum, simdiMs: number): AllocationConfig {
     missing: d.gelismis.eksik,
     seed: d.gelismis.tohum,
     created_at_unix_ms: simdiMs,
-    // Sonuç dosyasının dili (spec §4.1); arayüzün dili Görev 7a/11'de buraya bağlanır.
-    dil: "tr",
+    // Sonuç dosyasının dili (spec §4.1): arayüzün o anki dili. İndirmede ise indirme anındaki
+    // dilin dosyası seçilir (iki dilin dosyası atamayla birlikte üretilir; Sonuç ekranı).
+    dil: d.dil,
   };
 }
 
@@ -92,11 +93,14 @@ export function kalanIstegi(d: Durum): KalanKisiIstegi {
   return { columns: sutunlar(d), missing: d.gelismis.eksik };
 }
 
-/** Şablondaki p_a, eksik veri yöntemi ve grup adları Gruplar ekranına ön değer olur. */
+/**
+ * Şablondaki p_a, eksik veri yöntemi ve grup adları Gruplar ekranına ön değer olur. Bir dilin
+ * varsayılan çiftine eşit adlar arayüzün diline uyar; öteki adlar olduğu gibi kalır (spec §12/4).
+ */
 export function sablondanUygula(e: SablonEslesmesi, d: Durum): Durum {
   return {
     ...d,
-    gruplar: { ...d.gruplar, adlar: [e.grup_etiketleri[0], e.grup_etiketleri[1]] },
+    gruplar: { ...d.gruplar, adlar: dileUyar([e.grup_etiketleri[0], e.grup_etiketleri[1]], d.dil) },
     gelismis: { ...d.gelismis, p_a: e.p_a, eksik: e.eksik },
   };
 }

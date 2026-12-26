@@ -76,16 +76,21 @@ pub struct EksikSayisiView {
     pub sayi: u32,
 }
 
-/// Bir α için sonuç dosyası ve APA tabloları.
+/// Bir α için sonuç dosyası (iki dilde) ve APA tabloları.
 #[derive(Debug, Clone, PartialEq, Tsify, Serialize)]
 pub struct SonucAlfaView {
     /// `"0.05" | "0.01" | "0.001"` (yapılandırmadaki `alfa` yazımı).
     #[tsify(type = "\"0.05\" | \"0.01\" | \"0.001\"")]
     pub alfa: String,
-    /// Bu α ile yazılmış sonuç çalışma kitabı; JS'te `Uint8Array`.
+    /// Bu α ile yazılmış Türkçe sonuç çalışma kitabı (`config.dil = "tr"`); JS'te `Uint8Array`.
+    /// Arayüz indirme anındaki dilin dosyasını indirir (spec §4.1, §12/4); iki dosyada atama aynı.
     #[serde(serialize_with = "bayt_yaz")]
     #[tsify(type = "Uint8Array")]
-    pub xlsx: Vec<u8>,
+    pub xlsx_tr: Vec<u8>,
+    /// Aynı atamanın İngilizce sonuç çalışma kitabı (`config.dil = "en"`).
+    #[serde(serialize_with = "bayt_yaz")]
+    #[tsify(type = "Uint8Array")]
+    pub xlsx_en: Vec<u8>,
     /// `{ "tr_virgul": ApaTablosu, "tr_nokta": ApaTablosu, "en": ApaTablosu }` JSON'u.
     pub apa: String,
 }

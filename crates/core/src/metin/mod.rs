@@ -104,6 +104,16 @@ metin_yapilari! {
         grup hata: HataMetinleri;
         /// Sonuç dosyasının sayfalarındaki görünen metinler.
         grup excel: ExcelMetinleri;
+        /// Varsayılan grup adları (`config::VARSAYILAN_ETIKETLER_TR`, `_EN`; spec §12/4).
+        grup grup: GrupMetinleri;
+    }
+
+    /// Varsayılan grup adları (spec §4.3, §12/4). Bir dilin çiftine birebir eşit adlar varsayılan
+    /// sayılır ve arayüzün diline uyar; öteki adlar olduğu gibi kalır. İngilizce çift taslaktır
+    /// (kesin metni proje sahibi verir; plan Görev 12).
+    pub struct GrupMetinleri {
+        metin varsayilan_deney: &'static str;
+        metin varsayilan_kontrol: &'static str;
     }
 
     /// Hata ve yönlendirme iletilerinin kendisi (kodun yanındaki teknik ayrıntı değil;
@@ -432,7 +442,8 @@ alan_sayici!(
     AyrintiMetinleri,
     DegerMetinleri,
     HataMetinleri,
-    ExcelMetinleri
+    ExcelMetinleri,
+    GrupMetinleri
 );
 
 /// Bir metnin iki dildeki biçimi (`TANINAN` satırı).

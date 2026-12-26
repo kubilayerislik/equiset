@@ -65,7 +65,12 @@ export type EkranOzellikleri = {
 };
 
 export function App() {
-  const [durum, gonder] = useReducer(indirge, undefined, () => baslangicDurumu(yeniTohum()));
+  const [dil] = useDil();
+  const [durum, gonder] = useReducer(indirge, undefined, () => baslangicDurumu(yeniTohum(), dil));
+  // Durum arayüzün dilini izler: yapılandırmanın `dil`i ve varsayılan grup adları (spec §4.1, §12/4).
+  useEffect(() => {
+    gonder({ tur: 'dilDegisti', dil });
+  }, [dil]);
   const [adim, setAdim] = useState<Adim>(1);
   const [wasmHatasi, setWasmHatasi] = useState<WasmIstemciHatasi | null>(null);
   const gecmis = useRef<AdimGecmisi | null>(null);
@@ -181,7 +186,7 @@ export function App() {
             const alfaSonucu = (alfa: Alfa): AlfaSonucu => {
               const o = s.sonuclar.find((x) => x.alfa === alfa);
               if (!o) throw new Error(`α = ${alfa} sonucu yok`);
-              return { apa: JSON.parse(o.apa) as ApaUcBicim, xlsx: o.xlsx };
+              return { apa: JSON.parse(o.apa) as ApaUcBicim, xlsx: { tr: o.xlsx_tr, en: o.xlsx_en } };
             };
             cozulmus = {
               rapor: JSON.parse(s.rapor) as BalanceReport,
@@ -215,7 +220,6 @@ export function App() {
     return () => window.removeEventListener('beforeunload', uyar);
   }, [ayrilmaUyarisi]);
 
-  const [dil] = useDil();
   const ozellikler: EkranOzellikleri = { durum, gonder, istemci: istemci(), git, geri, atamaBaslat, atamaIptal };
 
   const ust = wasmHatasi && (

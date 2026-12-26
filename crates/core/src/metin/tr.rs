@@ -1,8 +1,8 @@
 //! Türkçe metinler.
 
 use super::{
-    ApaMetinleri, AyrintiMetinleri, DegerMetinleri, ExcelMetinleri, HataMetinleri, Metinler,
-    SayfaAdlari,
+    ApaMetinleri, AyrintiMetinleri, DegerMetinleri, ExcelMetinleri, GrupMetinleri, HataMetinleri,
+    Metinler, SayfaAdlari,
 };
 
 /// Türkçe metin kümesi.
@@ -196,6 +196,10 @@ pub const TR: Metinler = Metinler {
         tabakalama_etkin: "Tabakalama: etkin",
         atama_basliklari: "Atama sayfası başlıkları",
         yapilandirma_parcasi: excel::yapilandirma_parcasi,
+    },
+    grup: GrupMetinleri {
+        varsayilan_deney: "Deney",
+        varsayilan_kontrol: "Kontrol",
     },
 };
 

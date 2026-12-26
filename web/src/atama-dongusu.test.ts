@@ -8,7 +8,7 @@ const SONUC = {
   uyarilar: 'u',
   kriter: 'k',
   grafik: 'g',
-  sonuclar: [{ alfa: '0.05', xlsx: new Uint8Array([1]), apa: 'a' }],
+  sonuclar: [{ alfa: '0.05', xlsx_tr: new Uint8Array([1]), xlsx_en: new Uint8Array([2]), apa: 'a' }],
 } as SonucView;
 
 function sahte(kabulDilimi: number, hata?: unknown) {

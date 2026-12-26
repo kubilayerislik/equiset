@@ -211,8 +211,8 @@ function yanittakiHata(y: Extract<Yanit, { tur: 'hata' }>): WasmIstemciHatasi {
 }
 
 /**
- * Worker'ın `atamaBitti` yanıtı ve aktarım listesi: her α'nın xlsx tamponu (üç ayrı
- * tampon) kopyalanmadan aktarılır.
+ * Worker'ın `atamaBitti` yanıtı ve aktarım listesi: her α'nın iki dildeki xlsx tamponu (altı
+ * ayrı tampon) kopyalanmadan aktarılır.
  */
 export function atamaBittiYaniti(id: number, s: SonucView): [Yanit, Transferable[]] {
   return [
@@ -226,7 +226,7 @@ export function atamaBittiYaniti(id: number, s: SonucView): [Yanit, Transferable
       sonuclar: s.sonuclar,
       eksik_sayilari: s.eksik_sayilari,
     },
-    s.sonuclar.map((o) => o.xlsx.buffer as ArrayBuffer),
+    s.sonuclar.flatMap((o) => [o.xlsx_tr.buffer as ArrayBuffer, o.xlsx_en.buffer as ArrayBuffer]),
   ];
 }
 

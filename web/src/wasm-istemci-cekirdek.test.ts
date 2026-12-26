@@ -272,9 +272,9 @@ const SONUC = () => ({
   kriter: 'k',
   grafik: 'g',
   sonuclar: [
-    { alfa: '0.05' as const, xlsx: new Uint8Array([1, 2]), apa: 'a05' },
-    { alfa: '0.01' as const, xlsx: new Uint8Array([3]), apa: 'a01' },
-    { alfa: '0.001' as const, xlsx: new Uint8Array([4, 5, 6]), apa: 'a001' },
+    { alfa: '0.05' as const, xlsx_tr: new Uint8Array([1, 2]), xlsx_en: new Uint8Array([7]), apa: 'a05' },
+    { alfa: '0.01' as const, xlsx_tr: new Uint8Array([3]), xlsx_en: new Uint8Array([8, 9]), apa: 'a01' },
+    { alfa: '0.001' as const, xlsx_tr: new Uint8Array([4, 5, 6]), xlsx_en: new Uint8Array([10]), apa: 'a001' },
   ],
   // Görev 32: sütun başına eksik sayıları Worker'dan istemciye olduğu gibi geçer.
   eksik_sayilari: [
@@ -283,19 +283,23 @@ const SONUC = () => ({
   ],
 });
 
-test('atamaBittiYaniti: üç xlsx tamponu aktarılır, sıra korunur', () => {
+test('atamaBittiYaniti: her α için iki dilin xlsx tamponu aktarılır, sıra korunur', () => {
   const s = SONUC();
-  const tamponlar = s.sonuclar.map((o) => o.xlsx.buffer);
+  const tamponlar = s.sonuclar.flatMap((o) => [o.xlsx_tr.buffer, o.xlsx_en.buffer]);
   const [y, aktar] = atamaBittiYaniti(7, s);
   assert.deepEqual(y, { tur: 'atamaBitti', id: 7, ...SONUC() });
-  assert.equal(aktar.length, 3);
+  assert.equal(aktar.length, 6);
   tamponlar.forEach((t, i) => assert.equal(aktar[i], t));
-  assert.equal(new Set(aktar).size, 3);
+  assert.equal(new Set(aktar).size, 6);
   // Aktarım listesi gerçekten geçerli: structuredClone tamponları ayırır.
   const kopya = structuredClone(y, { transfer: aktar });
   assert.deepEqual(
-    kopya.tur === 'atamaBitti' && kopya.sonuclar.map((o) => [...o.xlsx]),
-    [[1, 2], [3], [4, 5, 6]],
+    kopya.tur === 'atamaBitti' && kopya.sonuclar.map((o) => [[...o.xlsx_tr], [...o.xlsx_en]]),
+    [
+      [[1, 2], [7]],
+      [[3], [8, 9]],
+      [[4, 5, 6], [10]],
+    ],
   );
   assert.ok(tamponlar.every((t) => t.byteLength === 0));
 });

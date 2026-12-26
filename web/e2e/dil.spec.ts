@@ -1,20 +1,22 @@
 // Dil seçimi (v040 istekleri §1; spec §2.2): ilk açılışta tarayıcı dili, seçim `localStorage`'da
 // (`equiset.dil`) hatırlanır, depolama yoksa tarayıcı diline dönülür; `<html lang>` seçilen dildir.
 // Beklenen metinler metin kümelerinden okunur (İngilizce metinler taslak; Görev 12'de kesinleşir).
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { deepStrictEqual } from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Page } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
 import { en } from '../src/metin/en';
 import { tr } from '../src/metin/tr';
+import type { AllocationConfig } from '../src/tipler/cekirdek/AllocationConfig.ts';
 import { test, expect, htmlYolu } from './yardimci';
 
-const ornekKucuk = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '..',
-  'testdata',
-  'ornek-kucuk.xlsx',
-);
+const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const ornekKucuk = path.resolve(KOK, 'testdata', 'ornek-kucuk.xlsx');
+/** Türkçe şablon: grup adları "Deney" / "Kontrol" (v0.3.0). */
+const TR_SABLON = path.resolve(KOK, 'testdata', 'surumler', 'v0.3.0-sablon.json');
 
 const dugme = (page: Page, ad: 'Türkçe' | 'English') => page.getByRole('button', { name: ad, exact: true });
 
@@ -105,5 +107,119 @@ test.describe('tarayıcı dili ne Türkçe ne İngilizce (de-DE)', () => {
   test('ilk açılış İngilizce', async ({ page }) => {
     await page.goto(htmlYolu);
     await ingilizceGorunur(page);
+  });
+});
+
+// Görev 11 (spec §4.1, §11, §12/4): varsayılan grup adları ve sonuç dosyasının dili.
+const sha256 = (yol: string) => createHash('sha256').update(readFileSync(yol)).digest('hex');
+const adKutusu = (page: Page, m: typeof tr, sira: 0 | 1) =>
+  page.getByRole('textbox', { name: m.gruplar.grupAdiEtiketi(sira), exact: true });
+
+/** Şablonu (varsa) ve dosyayı okur, Bilgiler'i olduğu gibi geçer; Gruplar'da durur. */
+async function gruplaraGec(page: Page, sablon?: string | { name: string; mimeType: string; buffer: Buffer }) {
+  await page.goto(htmlYolu);
+  if (sablon) {
+    await page.getByTestId('sablon-girdi').setInputFiles(sablon);
+    await expect(page.getByTestId('sablon-durumu')).toBeVisible();
+  }
+  await page.getByTestId('dosya-girdi').setInputFiles(ornekKucuk);
+  await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+}
+
+async function adlarGorunur(page: Page, m: typeof tr, adlar: [string, string]) {
+  await expect(adKutusu(page, m, 0)).toHaveValue(adlar[0]);
+  await expect(adKutusu(page, m, 1)).toHaveValue(adlar[1]);
+}
+
+test.describe('grup adları (İngilizce arayüz)', () => {
+  test.use({ locale: 'en-US' });
+  const TR_CIFT: [string, string] = [tr.grup.varsayilanDeney, tr.grup.varsayilanKontrol];
+  const EN_CIFT: [string, string] = [en.grup.varsayilanDeney, en.grup.varsayilanKontrol];
+
+  test('varsayılan adlar dile uyar; Türkçe şablonun varsayılan çifti İngilizceye döner', async ({ page }) => {
+    await gruplaraGec(page, TR_SABLON);
+    await adlarGorunur(page, en, EN_CIFT);
+    await dugme(page, 'Türkçe').click();
+    await adlarGorunur(page, tr, TR_CIFT);
+    await dugme(page, 'English').click();
+    await adlarGorunur(page, en, EN_CIFT);
+  });
+
+  test('özel adlı Türkçe şablonun adları olduğu gibi kalır', async ({ page }) => {
+    const sablon = JSON.parse(readFileSync(TR_SABLON, 'utf8')) as { grup_etiketleri: [string, string] };
+    sablon.grup_etiketleri = ['Deney', 'Grup B'];
+    await gruplaraGec(page, {
+      name: 'ozel-adlar.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(sablon)),
+    });
+    await adlarGorunur(page, en, ['Deney', 'Grup B']);
+    await dugme(page, 'Türkçe').click();
+    await adlarGorunur(page, tr, ['Deney', 'Grup B']);
+  });
+});
+
+test.describe('sonuç dosyasının dili (Türkçe arayüz)', () => {
+  test.use({ locale: 'tr-TR' });
+  const ORNEK = ['run', '-q', '--locked', '--release', '-p', 'equiset-core', '--example', 'yeniden_uret', '--'];
+
+  // Yerel çekirdeğin yeniden üretim programı (bayt-esitligi.spec.ts ile aynı) bir kez derlenir.
+  test.beforeAll(() => {
+    test.setTimeout(600_000);
+    execFileSync('cargo', ['build', '-q', '--locked', '--release', '-p', 'equiset-core', '--example', 'yeniden_uret'], {
+      cwd: KOK,
+      stdio: 'inherit',
+    });
+  });
+
+  async function indir(page: Page, info: TestInfo, m: typeof tr, ad: string) {
+    const indirme = page.waitForEvent('download', { timeout: 30_000 });
+    await page.getByRole('button', { name: m.sonuc.excelIndir, exact: true }).click();
+    const yol = info.outputPath(ad);
+    await (await indirme).saveAs(yol);
+    return yol;
+  }
+
+  /** Dosyayı yerel çekirdekle yeniden üretir; dosyadaki yapılandırmayı döner. */
+  function yenidenUret(info: TestInfo, sonuc: string): AllocationConfig {
+    const dokum = info.outputPath(`${path.basename(sonuc)}.json`);
+    const r = spawnSync('cargo', [...ORNEK, ornekKucuk, sonuc, '--yapilandirma-yaz', dokum], {
+      cwd: KOK,
+      encoding: 'utf8',
+      timeout: 300_000,
+    });
+    const cikti = `${r.stdout}${r.stderr}`.trim();
+    expect(r.status, cikti).toBe(0);
+    expect(cikti).toBe(`ayni ${sha256(sonuc)}`);
+    return (JSON.parse(readFileSync(dokum, 'utf8')) as { config: AllocationConfig }).config;
+  }
+
+  test("Sonuç'ta dil değişince indirilen dosyanın dili değişir, atama aynı kalır", async ({ page }, info) => {
+    test.setTimeout(300_000);
+    await gruplaraGec(page);
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
+    const trDosyasi = await indir(page, info, tr, 'sonuc-tr.xlsx');
+    await dugme(page, 'English').click();
+    const enDosyasi = await indir(page, info, en, 'sonuc-en.xlsx');
+    await dugme(page, 'Türkçe').click();
+    const trYeniden = await indir(page, info, tr, 'sonuc-tr-2.xlsx');
+
+    expect(sha256(enDosyasi)).not.toBe(sha256(trDosyasi));
+    expect(sha256(trYeniden)).toBe(sha256(trDosyasi));
+    // İki dosya da aynı girdi ve dosyadaki yapılandırmayla yerel çekirdeğin yazdığıyla bayt bayt
+    // aynı; yapılandırmalar yalnızca `dil`de ayrılır. Atama dilden bağımsız olduğu için (çekirdek
+    // `dil`i atamada kullanmaz; crates/wasm/tests/dil.rs `atama`yı bayt bayt karşılaştırır) iki
+    // dosyada atama aynıdır.
+    const cTr = yenidenUret(info, trDosyasi);
+    const cEn = yenidenUret(info, enDosyasi);
+    expect(cTr.dil).toBe('tr');
+    expect(cEn.dil).toBe('en');
+    deepStrictEqual({ ...cEn, dil: 'tr' }, cTr);
   });
 });

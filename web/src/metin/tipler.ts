@@ -151,6 +151,15 @@ export type Metinler = {
     /** Atanmayanların Grup hücresi (grup adı olarak yasak). */
     atanmadi: string;
   };
+  /**
+   * Varsayılan grup adları (spec §12/4; çekirdekte `Metinler::grup`, `VARSAYILAN_ETIKETLER_TR`/`_EN`).
+   * Bir dilin çiftine birebir eşit adlar varsayılan sayılır ve arayüzün diline uyar
+   * (`varsayilanCiftMi`). İngilizce çift taslak (Görev 11; kesin metin Görev 12).
+   */
+  grup: {
+    varsayilanDeney: string;
+    varsayilanKontrol: string;
+  };
   /** Hata iletileri (tasarım §8). */
   hata: {
     /** Kod başına genel ileti. */

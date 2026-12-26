@@ -66,7 +66,7 @@ fn kos(json: &str, dilim: u32) -> Vec<u8> {
         }
     }
     // α = 0,05 (ilk öğe) yapılandırmanın kendi α'sıdır.
-    a.finish().unwrap().sonuclar.swap_remove(0).xlsx
+    a.finish().unwrap().sonuclar.swap_remove(0).xlsx_tr
 }
 
 fn dogrudan_sonuc() -> AllocationResult {
@@ -100,12 +100,12 @@ fn finish_uc_alfa_doner() {
     for (o, alfa) in s.sonuclar.iter().zip(Alfa::HEPSI) {
         // Her dosya çekirdeğin o α ile yazdığı dosyayla bayt bayt aynı.
         assert_eq!(
-            o.xlsx,
+            o.xlsx_tr,
             sonuc_yaz(&alfa_ile(&r, alfa)).unwrap(),
             "{}",
             o.alfa
         );
-        assert_eq!(parametreler_oku(&o.xlsx).unwrap().config.alfa, alfa);
+        assert_eq!(parametreler_oku(&o.xlsx_tr).unwrap().config.alfa, alfa);
         // APA tabloları o α ile: üç biçim, Karar başlığında α'nın metni.
         let apa: serde_json::Value = serde_json::from_str(&o.apa).unwrap();
         assert_eq!(apa.as_object().unwrap().len(), 3);
@@ -114,7 +114,7 @@ fn finish_uc_alfa_doner() {
         assert_eq!(apa["en"], beklenen, "{}", o.alfa);
     }
     // Üç dosya ayrı; Atama ve Denge raporu sayfaları aynı.
-    let [x05, x01, x001] = [0, 1, 2].map(|i| &s.sonuclar[i].xlsx);
+    let [x05, x01, x001] = [0, 1, 2].map(|i| &s.sonuclar[i].xlsx_tr);
     assert_ne!(x05, x01);
     assert_ne!(x05, x001);
     assert_ne!(x01, x001);
@@ -197,7 +197,11 @@ fn finish_sonrasi_gecersiz_durum() {
     assert!(a.step(u32::MAX).unwrap().kabul);
     let s = a.finish().unwrap();
     assert_eq!(s.sonuclar.len(), 3);
-    assert!(s.sonuclar.iter().all(|o| !o.xlsx.is_empty()));
+    assert!(
+        s.sonuclar
+            .iter()
+            .all(|o| !o.xlsx_tr.is_empty() && !o.xlsx_en.is_empty())
+    );
     let r: serde_json::Value = serde_json::from_str(&s.rapor).unwrap();
     assert!(r["satirlar"].is_array());
     let u: serde_json::Value = serde_json::from_str(&s.uyarilar).unwrap();

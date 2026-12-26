@@ -24,7 +24,8 @@ export type Yanit =
   | { tur: 'kurulumBitti'; id: number }
   | { tur: 'ilerleme'; id: number; cekim: number; enIyiM: number | null; kabul: boolean }
   /**
-   * `sonuclar`: her α için sonuç dosyası ve APA tabloları (0.05, 0.01, 0.001); üç xlsx tamponu aktarılır.
+   * `sonuclar`: her α için sonuç dosyası (iki dilde) ve APA tabloları (0.05, 0.01, 0.001); altı xlsx
+   * tamponu aktarılır.
    * `eksik_sayilari`: eksik bilgi yüzünden gruplara alınmayanların sütun başına sayısı (Görev 32).
    */
   | {

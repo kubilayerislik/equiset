@@ -1,8 +1,8 @@
 //! İngilizce metinler.
 
 use super::{
-    ApaMetinleri, AyrintiMetinleri, DegerMetinleri, ExcelMetinleri, HataMetinleri, Metinler,
-    SayfaAdlari,
+    ApaMetinleri, AyrintiMetinleri, DegerMetinleri, ExcelMetinleri, GrupMetinleri, HataMetinleri,
+    Metinler, SayfaAdlari,
 };
 
 /// İngilizce metin kümesi.
@@ -197,6 +197,12 @@ pub const EN: Metinler = Metinler {
         tabakalama_etkin: "Stratification: active",
         atama_basliklari: "Assignment sheet headers",
         yapilandirma_parcasi: excel::yapilandirma_parcasi,
+    },
+    // Taslak / draft: spec §4.3'ün "EN taslak" çifti (Görev 11; kesin metni proje sahibi verir,
+    // plan Görev 12).
+    grup: GrupMetinleri {
+        varsayilan_deney: "Treatment",
+        varsayilan_kontrol: "Control",
     },
 };
 

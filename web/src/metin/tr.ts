@@ -129,6 +129,10 @@ export const tr: Metinler = {
     tumKatilimcilar: 'Tüm katılımcılar',
     atanmadi: 'Atanmadı',
   },
+  grup: {
+    varsayilanDeney: 'Deney',
+    varsayilanKontrol: 'Kontrol',
+  },
   hata: {
     metinler: {
       // Çekirdek kodları

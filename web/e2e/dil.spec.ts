@@ -204,22 +204,29 @@ test.describe('sonuç dosyasının dili (Türkçe arayüz)', () => {
     await gruplaraGec(page);
     await page.getByTestId('devam').click();
     await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
+    // Varsayılan grup adları atamadan sonra da dile uyar: Sonuç'ta ve dosyada (spec §12/4, seçenek (b)).
+    const sayilar = page.getByTestId('grup-sayilari');
+    await expect(sayilar).toContainText(tr.sonuc.grupSayilari('Deney', 12, 'Kontrol', 12));
     const trDosyasi = await indir(page, info, tr, 'sonuc-tr.xlsx');
     await dugme(page, 'English').click();
+    await expect(sayilar).toContainText(en.sonuc.grupSayilari(en.grup.varsayilanDeney, 12, en.grup.varsayilanKontrol, 12));
     const enDosyasi = await indir(page, info, en, 'sonuc-en.xlsx');
     await dugme(page, 'Türkçe').click();
+    await expect(sayilar).toContainText(tr.sonuc.grupSayilari('Deney', 12, 'Kontrol', 12));
     const trYeniden = await indir(page, info, tr, 'sonuc-tr-2.xlsx');
 
     expect(sha256(enDosyasi)).not.toBe(sha256(trDosyasi));
     expect(sha256(trYeniden)).toBe(sha256(trDosyasi));
     // İki dosya da aynı girdi ve dosyadaki yapılandırmayla yerel çekirdeğin yazdığıyla bayt bayt
-    // aynı; yapılandırmalar yalnızca `dil`de ayrılır. Atama dilden bağımsız olduğu için (çekirdek
-    // `dil`i atamada kullanmaz; crates/wasm/tests/dil.rs `atama`yı bayt bayt karşılaştırır) iki
+    // aynı; yapılandırmalar yalnızca `dil`de ve varsayılan grup adlarında ayrılır. Atama ne dile ne
+    // grup adlarına bağlıdır (crates/wasm/tests/dil.rs `atama`yı bayt bayt karşılaştırır); iki
     // dosyada atama aynıdır.
     const cTr = yenidenUret(info, trDosyasi);
     const cEn = yenidenUret(info, enDosyasi);
     expect(cTr.dil).toBe('tr');
     expect(cEn.dil).toBe('en');
-    deepStrictEqual({ ...cEn, dil: 'tr' }, cTr);
+    expect(cTr.group_labels).toEqual(['Deney', 'Kontrol']);
+    expect(cEn.group_labels).toEqual([en.grup.varsayilanDeney, en.grup.varsayilanKontrol]);
+    deepStrictEqual({ ...cEn, dil: 'tr', group_labels: cTr.group_labels }, cTr);
   });
 });

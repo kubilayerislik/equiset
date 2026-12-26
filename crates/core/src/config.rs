@@ -16,6 +16,34 @@ pub const VARSAYILAN_ETIKETLER_TR: (&str, &str) =
 /// `varsayilanCiftMi`).
 pub const VARSAYILAN_ETIKETLER_EN: (&str, &str) =
     (EN.grup.varsayilan_deney, EN.grup.varsayilan_kontrol);
+
+/// Dilin varsayılan grup etiketleri.
+pub fn varsayilan_etiketler(dil: Dil) -> (&'static str, &'static str) {
+    match dil {
+        Dil::Tr => VARSAYILAN_ETIKETLER_TR,
+        Dil::En => VARSAYILAN_ETIKETLER_EN,
+    }
+}
+
+/// Etiketler bir dilin varsayılan çiftine birebir (sırasıyla) eşitse o dil (arayüzde
+/// `varsayilanCiftMi`; spec §12/4).
+pub fn varsayilan_cift(etiketler: &(String, String)) -> Option<Dil> {
+    [Dil::Tr, Dil::En].into_iter().find(|&d| {
+        let v = varsayilan_etiketler(d);
+        etiketler.0 == v.0 && etiketler.1 == v.1
+    })
+}
+
+/// Varsayılan çift `dil`in çiftine döner; öteki etiketler olduğu gibi kalır (spec §12/4).
+pub fn dile_uyan_etiketler(etiketler: &(String, String), dil: Dil) -> (String, String) {
+    match varsayilan_cift(etiketler) {
+        Some(_) => {
+            let v = varsayilan_etiketler(dil);
+            (v.0.into(), v.1.into())
+        }
+        None => etiketler.clone(),
+    }
+}
 /// Grup adı olarak kullanılamayan sözcükler: atanmayanların Grup hücresi, iki dilde de
 /// (spec §4.3; Türkçe arayüzde İngilizcesi de reddedilir).
 pub const YASAK_GRUP_ADLARI: [&str; 2] = [TR.deger.atanmadi, EN.deger.atanmadi];

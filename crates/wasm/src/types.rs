@@ -91,8 +91,12 @@ pub struct SonucAlfaView {
     #[serde(serialize_with = "bayt_yaz")]
     #[tsify(type = "Uint8Array")]
     pub xlsx_en: Vec<u8>,
-    /// `{ "tr_virgul": ApaTablosu, "tr_nokta": ApaTablosu, "en": ApaTablosu }` JSON'u.
-    pub apa: String,
+    /// Türkçe dosyanın grup adlarıyla APA tabloları:
+    /// `{ "tr_virgul": ApaTablosu, "tr_nokta": ApaTablosu, "en": ApaTablosu }` JSON'u. Biçim
+    /// kullanıcının seçimidir; yalnızca grup adları dile bağlıdır (varsayılan çift, spec §12/4).
+    pub apa_tr: String,
+    /// İngilizce dosyanın grup adlarıyla APA tabloları (aynı biçim).
+    pub apa_en: String,
 }
 
 /// Baytları `serialize_bytes` ile yazar (serde-wasm-bindgen'de `Uint8Array`).

@@ -372,6 +372,40 @@ test("Love: 20'den fazla seçenekli bilgi küçük farkı olsa da katlı (B2(b))
   );
 });
 
+test("Love: 20'lik sayıma eksik seçeneği girmez; sayım şemadaki farklı değer sayısı (karar 1)", () => {
+  const c = yapilandirma([
+    ["Yirmi", "categorical"],
+    ["Yirmibir", "categorical"],
+  ]);
+  // Yirmi: 20 değer + eksik seçeneği (21 satır); Yirmibir: 21 değer. İkisinde de ilk satır ▲.
+  const satir = (degisken: string, d: Duzey, i: number) => oranli(degisken, d, "Duzey", i === 0 ? 0.3 : 0.01);
+  const yirmi = [...Array.from({ length: 20 }, (_, i) => satir("Yirmi", `D${i + 1}`, i)), satir("Yirmi", { ozel: "eksik" }, 20)];
+  const yirmibir = Array.from({ length: 21 }, (_, i) => satir("Yirmibir", `D${i + 1}`, i));
+  const r = rapor([...yirmi, ...yirmibir]);
+  const katli = (g: ReturnType<typeof loveSatirlari>) => g.map((x) => [x.degisken, x.katli]).sort();
+  // Şemasız: eksik seçeneği sayılmaz.
+  assert.deepEqual(katli(loveSatirlari(r, c)), [
+    ["Yirmi", false],
+    ["Yirmibir", true],
+  ]);
+  // Şemadaki `distinct` (boş hücreler hariç) kullanılır; birleştirmeden önceki sayı.
+  const sema = (yirmiDistinct: number) =>
+    ({
+      columns: [
+        { index: 0, distinct: yirmiDistinct },
+        { index: 1, distinct: 21 },
+      ],
+    }) as unknown as Parameters<typeof loveSatirlari>[4];
+  assert.deepEqual(katli(loveSatirlari(r, c, new Set(), tr, sema(20))), [
+    ["Yirmi", false],
+    ["Yirmibir", true],
+  ]);
+  assert.deepEqual(katli(loveSatirlari(r, c, new Set(), tr, sema(25))), [
+    ["Yirmi", true],
+    ["Yirmibir", true],
+  ]);
+});
+
 // TS eşiği çekirdeğin sabitiyle aynı kalır.
 test("çok seçenek eşiği çekirdekteki COK_SECENEK_ESIGI ile aynı", () => {
   const kaynak = readFileSync(new URL("../../../crates/core/src/schema/suggest.rs", import.meta.url), "utf8");

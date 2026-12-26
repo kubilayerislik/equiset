@@ -12,7 +12,13 @@ import { useDil, useMetinler } from '../metin/baglam';
 import { sayiBicimle } from '../metin/sayi';
 import { sablonDosyaAdi, sonucDosyaAdi } from '../model/dosya-adi';
 import { duzeyAdi } from '../model/duzey';
-import { indirilmemisSonucVar, seciliIndirildi, tekrarUyarisiMetni, yeniDosyaSorusu } from '../model/durum';
+import {
+  indirilmemisSonucVar,
+  seciliIndirildi,
+  sonucGrupAdlari,
+  tekrarUyarisiMetni,
+  yeniDosyaSorusu,
+} from '../model/durum';
 import { bilgiDurumlari, ekranUyarilari, eksikDokumu, farkAyrintilari, grafikBasligi, grafikOzeti, hukum, loveSatirlari, sabitAtananlar, sayiBicim, type BilgiDurumu, type Hukum } from '../model/sonuc';
 import { yeniTohum } from '../model/tohum';
 import type { Alfa } from '../tipler/cekirdek/Alfa';
@@ -140,7 +146,8 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   /** Seçili α'nın tablosu ve dosyası. */
   const secili = sonuc.sonuclar[sonuc.alfa];
   const alfaNotu = sonuc.alfa === '0.05' ? null : m.alfaIndirmeNotu(sonuc.alfa);
-  const adlar = yapilandirma.group_labels;
+  // Varsayılan grup adları atamadan sonra da arayüzün diline uyar (karar 4); dosya ve APA da öyle.
+  const adlar = sonucGrupAdlari(sonuc, dil);
   const baglam = {
     tabakaSutunlari: yapilandirma.columns.filter((c) => c.esit_dagit).map((c) => c.header),
     tabakalamaEtkin: !uyarilar.some((u) => u.kod === 'TABAKALAMA_KAPALI'),
@@ -149,7 +156,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   const gosterilenUyarilar = ekranUyarilari(uyarilar);
   const durumlar = bilgiDurumlari(rapor, yapilandirma, uyarilar, adlar, sabit, mt);
   const h = hukum(durumlar, uyarilar, kriter, mt);
-  const loveGruplari = loveSatirlari(rapor, yapilandirma, sabit, mt);
+  const loveGruplari = loveSatirlari(rapor, yapilandirma, sabit, mt, durum.dosya?.sema ?? null);
   const tekrar = tekrarUyarisiMetni(durum, mt);
   const { n_t, n_c, m: mOlcut, a, r, cekim } = rapor.genel;
   const toplam = durum.dosya?.sema.n_rows ?? n_t + n_c;
@@ -274,7 +281,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
             baslik={grafikBasligi(durumlar, farkAyrintilari(rapor, durumlar, mt), h.tur, mt)}
             ozet={h.tur === 'notr' ? null : grafikOzeti(loveGruplari, rapor, mt)}
           />
-          <ApaTablosu apa={secili.apa} alfa={sonuc.alfa} onAlfa={alfaSec} />
+          <ApaTablosu apa={secili.apa[dil]} alfa={sonuc.alfa} onAlfa={alfaSec} />
           <h2 className="m-0 mt-2 text-base font-semibold">{m.tablo}</h2>
           <RaporTablosu satirlar={rapor.satirlar} grafik={sonuc.grafik} adlar={adlar} />
           <p data-testid="p-notu" className={`m-0 ${KUCUK}`}>

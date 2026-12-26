@@ -21,8 +21,13 @@ use std::io::Cursor;
 const KUCUK: &[u8] = include_bytes!("../../../testdata/ornek-kucuk.xlsx");
 const SAYFA: &str = "Katılımcılar";
 
-/// `ornek_kucuk` senaryosu (25 kişi, 12 + 12: bir kişi gruplara alınmaz), verilen arayüz diliyle.
+/// `ornek_kucuk` senaryosu (25 kişi, 12 + 12: bir kişi gruplara alınmaz), verilen arayüz diliyle
+/// ve Türkçe varsayılan adlarla.
 fn yapilandirma(dil: Dil) -> String {
+    yapilandirma_adlarla(dil, VARSAYILAN_ETIKETLER_TR)
+}
+
+fn yapilandirma_adlarla(dil: Dil, adlar: (&str, &str)) -> String {
     let p = parse_sheet(KUCUK, SAYFA, 1).unwrap();
     let roller = [Id, Numeric, Categorical, Unused, Unused, Unused];
     let c = AllocationConfig {
@@ -33,7 +38,7 @@ fn yapilandirma(dil: Dil) -> String {
         columns: sutunlar(&p.headers, &roller),
         n_t: 12,
         n_c: 12,
-        group_labels: ("Deney".into(), "Kontrol".into()),
+        group_labels: (adlar.0.into(), adlar.1.into()),
         p_a: AcceptanceProb::P05,
         alfa: Alfa::A05,
         missing: MissingMethod::MeanIndicator,
@@ -45,7 +50,11 @@ fn yapilandirma(dil: Dil) -> String {
 }
 
 fn sonuc(dil: Dil) -> SonucView {
-    let mut a = atayici_yeni(KUCUK, &yapilandirma(dil)).unwrap();
+    sonuc_json(&yapilandirma(dil))
+}
+
+fn sonuc_json(json: &str) -> SonucView {
+    let mut a = atayici_yeni(KUCUK, json).unwrap();
     assert!(a.step(u32::MAX).unwrap().kabul);
     a.finish().unwrap()
 }
@@ -72,11 +81,11 @@ fn varsayilan_etiketler_iki_dilde() {
     );
 }
 
-#[test]
-fn iki_dilin_dosyasi_ayni_atama() {
-    let s = sonuc(Dil::Tr);
-    // Atanmayan bir kişi var: Grup hücresi dile göre değişir.
-    let mut atanmayan = 0;
+/// Bir atamanın TR ve EN dosyasını karşılaştırır: Parametreler'de fark yalnızca `dil` ve (adlar
+/// varsayılan çiftse) grup adlarında; `atama` bu karşılaştırmanın içindedir, bayt bayt aynı. Atama
+/// sayfasında farklı her hücre bir dile bağlı değerin ya da varsayılan grup adının iki dildeki
+/// yazımı. Her α'nın dosyasında tam bir atanmayan kişi vardır.
+fn karsilastir(s: &SonucView, adlar_tr: (&str, &str), adlar_en: (&str, &str)) {
     for (o, alfa) in s.sonuclar.iter().zip(Alfa::HEPSI) {
         assert_ne!(o.xlsx_tr, o.xlsx_en, "{}", o.alfa);
         let p_tr = parametreler_oku(&o.xlsx_tr).unwrap();
@@ -84,28 +93,31 @@ fn iki_dilin_dosyasi_ayni_atama() {
         assert_eq!(p_tr.config.dil, Dil::Tr);
         assert_eq!(p_en.config.dil, Dil::En);
         assert_eq!(p_tr.config.alfa, alfa);
-        // `atama` (kişi başına grup) bayt bayt aynı.
+        let etiket = |p: &(String, String)| (p.0.clone(), p.1.clone());
         assert_eq!(
-            serde_json::to_string(&p_tr.atama).unwrap(),
-            serde_json::to_string(&p_en.atama).unwrap(),
-            "{}",
-            o.alfa
+            etiket(&p_tr.config.group_labels),
+            (adlar_tr.0.into(), adlar_tr.1.into())
         );
-        // Parametreler'in geri kalanında fark yalnızca `dil`.
+        assert_eq!(
+            etiket(&p_en.config.group_labels),
+            (adlar_en.0.into(), adlar_en.1.into())
+        );
         let mut p = p_en.clone();
         p.config.dil = Dil::Tr;
+        p.config.group_labels = p_tr.config.group_labels.clone();
         assert_eq!(p, p_tr, "{}", o.alfa);
 
-        // Atama sayfası: aynı biçim; farklı her hücre bir dile bağlı değerin iki dildeki yazımı.
         let ceviriler = [
             (TR.deger.atanmadi, EN.deger.atanmadi),
             (TR.deger.eksik_veri, EN.deger.eksik_veri),
             (TR.deger.secilmedi, EN.deger.secilmedi),
             (TR.deger.tum_katilimcilar, EN.deger.tum_katilimcilar),
+            (adlar_tr.0, adlar_en.0),
+            (adlar_tr.1, adlar_en.1),
         ];
         let (a_tr, a_en) = (atama_sayfasi(&o.xlsx_tr), atama_sayfasi(&o.xlsx_en));
         assert_eq!(a_tr.len(), a_en.len());
-        atanmayan = 0;
+        let mut atanmayan = 0;
         for (s_tr, s_en) in a_tr.iter().zip(&a_en) {
             assert_eq!(s_tr.len(), s_en.len());
             for (h_tr, h_en) in s_tr.iter().zip(s_en) {
@@ -125,27 +137,72 @@ fn iki_dilin_dosyasi_ayni_atama() {
                 }
             }
         }
-        // Türkçe dosya çekirdeğin Türkçe yazımıyla aynı (Türkçe altınlar değişmez).
-        let mut r = equiset_core::Allocator::new(
-            KUCUK,
-            serde_json::from_str(&yapilandirma(Dil::Tr)).unwrap(),
-        )
-        .unwrap();
-        assert!(r.step(u32::MAX).unwrap().accepted);
-        let r = r.finish().unwrap();
+        // Atanmayan bir kişi var: Grup hücresi her α'nın dosyasında dile göre değişir.
+        assert_eq!(atanmayan, 1, "{}", o.alfa);
+    }
+}
+
+#[test]
+fn iki_dilin_dosyasi_ayni_atama() {
+    let s = sonuc(Dil::Tr);
+    // Türkçe varsayılan çift İngilizce dosyada İngilizce çifte döner (spec §12/4, seçenek (b)).
+    karsilastir(&s, VARSAYILAN_ETIKETLER_TR, VARSAYILAN_ETIKETLER_EN);
+    // Türkçe dosya çekirdeğin Türkçe yazımıyla aynı (Türkçe altınlar değişmez).
+    let mut r =
+        equiset_core::Allocator::new(KUCUK, serde_json::from_str(&yapilandirma(Dil::Tr)).unwrap())
+            .unwrap();
+    assert!(r.step(u32::MAX).unwrap().accepted);
+    let r = r.finish().unwrap();
+    for (o, alfa) in s.sonuclar.iter().zip(Alfa::HEPSI) {
         assert_eq!(o.xlsx_tr, sonuc_yaz(&alfa_ile(&r, alfa)).unwrap());
     }
-    assert_eq!(atanmayan, 1);
+}
+
+#[test]
+fn ozel_adlar_iki_dilde_oldugu_gibi_kalir() {
+    let adlar = ("Uygulama", "Karşılaştırma");
+    karsilastir(
+        &sonuc_json(&yapilandirma_adlarla(Dil::Tr, adlar)),
+        adlar,
+        adlar,
+    );
+    // Yalnızca biri varsayılan olan çift de varsayılan sayılmaz.
+    let karisik = ("Deney", "Control");
+    karsilastir(
+        &sonuc_json(&yapilandirma_adlarla(Dil::En, karisik)),
+        karisik,
+        karisik,
+    );
+}
+
+#[test]
+fn apa_tablolari_dosyanin_adlariyla() {
+    let s = sonuc(Dil::Tr);
+    for o in &s.sonuclar {
+        // Varsayılan çift dile uyduğu için iki dilin APA tabloları başlıkta ayrılır.
+        assert_ne!(o.apa_tr, o.apa_en, "{}", o.alfa);
+        assert!(o.apa_tr.contains("Deney") && !o.apa_tr.contains("Treatment"));
+        assert!(o.apa_en.contains("Treatment") && !o.apa_en.contains("Deney"));
+    }
+    let ozel = sonuc_json(&yapilandirma_adlarla(
+        Dil::Tr,
+        ("Uygulama", "Karşılaştırma"),
+    ));
+    for o in &ozel.sonuclar {
+        assert_eq!(o.apa_tr, o.apa_en, "{}", o.alfa);
+    }
 }
 
 #[test]
 fn atamanin_yapildigi_dil_dosyalari_degistirmez() {
-    // Arayüz dili atamadan sonra değişebilir: iki dilin dosyası, atama hangi dilde yapılmış olursa
-    // olsun aynıdır.
-    let (tr, en) = (sonuc(Dil::Tr), sonuc(Dil::En));
+    // Arayüz dili atamadan sonra değişebilir: Türkçe arayüzde Türkçe çiftle ve İngilizce arayüzde
+    // İngilizce çiftle yapılan aynı atamanın iki dildeki dosyaları ve APA tabloları aynıdır.
+    let tr = sonuc(Dil::Tr);
+    let en = sonuc_json(&yapilandirma_adlarla(Dil::En, VARSAYILAN_ETIKETLER_EN));
     for (a, b) in tr.sonuclar.iter().zip(&en.sonuclar) {
         assert_eq!(a.xlsx_tr, b.xlsx_tr, "{}", a.alfa);
         assert_eq!(a.xlsx_en, b.xlsx_en, "{}", a.alfa);
-        assert_eq!(a.apa, b.apa, "{}", a.alfa);
+        assert_eq!(a.apa_tr, b.apa_tr, "{}", a.alfa);
+        assert_eq!(a.apa_en, b.apa_en, "{}", a.alfa);
     }
 }

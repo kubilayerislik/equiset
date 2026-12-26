@@ -186,7 +186,10 @@ export function App() {
             const alfaSonucu = (alfa: Alfa): AlfaSonucu => {
               const o = s.sonuclar.find((x) => x.alfa === alfa);
               if (!o) throw new Error(`α = ${alfa} sonucu yok`);
-              return { apa: JSON.parse(o.apa) as ApaUcBicim, xlsx: { tr: o.xlsx_tr, en: o.xlsx_en } };
+              return {
+                apa: { tr: JSON.parse(o.apa_tr) as ApaUcBicim, en: JSON.parse(o.apa_en) as ApaUcBicim },
+                xlsx: { tr: o.xlsx_tr, en: o.xlsx_en },
+              };
             };
             cozulmus = {
               rapor: JSON.parse(s.rapor) as BalanceReport,

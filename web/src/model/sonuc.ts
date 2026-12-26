@@ -342,8 +342,17 @@ export function loveSatirlari(
   config: AllocationConfig,
   sabit: ReadonlySet<string> = new Set(),
   m: Metinler = tr,
+  sema: SheetSchema | null = null,
 ): LoveGrup[] {
   const sira = (s: RaporSatiri) => rapor.satirlar.indexOf(s);
+  /**
+   * "Çok seçenek" sayımı (B2(b); proje sahibinin kararı 1, 26 Aralık): B2(a) ve "kullanılamaz"
+   * önerisiyle aynı sayım, şemadaki farklı değer sayısı (boş hücreler hariç); şema yoksa eksik
+   * seçeneği dışındaki düzey satırları.
+   */
+  const secenekSayisi = (c: ColumnSpec, duzeyler: RaporSatiri[]) =>
+    sema?.columns.find((x) => x.index === c.index)?.distinct ??
+    duzeyler.filter((s) => !(typeof s.duzey === "object" && s.duzey?.ozel === "eksik")).length;
   const gruplar = dengelenenler(config)
     .filter((c) => !sabit.has(c.header))
     .map((c): LoveGrup => {
@@ -365,7 +374,7 @@ export function loveSatirlari(
         tabaka: c.esit_dagit,
         // Çok seçenekli bilgi küçük farkı olsa da katlı başlar (yalnız görünüm).
         katli:
-          duzeyler.length > COK_SECENEK_ESIGI ||
+          secenekSayisi(c, duzeyler) > COK_SECENEK_ESIGI ||
           (duzeyler.length > KATLAMA_DUZEY && !tum.some((s) => isaretli(s.smd))),
         duzeySayisi: duzeyler.length,
         maxSmd: en?.smd ?? null,

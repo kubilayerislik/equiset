@@ -107,7 +107,8 @@ fn finish_uc_alfa_doner() {
         );
         assert_eq!(parametreler_oku(&o.xlsx_tr).unwrap().config.alfa, alfa);
         // APA tabloları o α ile: üç biçim, Karar başlığında α'nın metni.
-        let apa: serde_json::Value = serde_json::from_str(&o.apa).unwrap();
+        // Türkçe dosyanın adlarıyla (Türkçe yapılandırma: adlar değişmez).
+        let apa: serde_json::Value = serde_json::from_str(&o.apa_tr).unwrap();
         assert_eq!(apa.as_object().unwrap().len(), 3);
         let beklenen =
             serde_json::to_value(apa_tablosu(&alfa_ile(&r, alfa), ApaBicimi::En)).unwrap();
@@ -208,7 +209,7 @@ fn finish_sonrasi_gecersiz_durum() {
     assert!(u.is_array());
     let k: serde_json::Value = serde_json::from_str(&s.kriter).unwrap();
     assert!(k["p_a"].is_number());
-    let apa: serde_json::Value = serde_json::from_str(&s.sonuclar[0].apa).unwrap();
+    let apa: serde_json::Value = serde_json::from_str(&s.sonuclar[0].apa_tr).unwrap();
     for anahtar in ["tr_virgul", "tr_nokta", "en"] {
         assert!(!apa[anahtar]["satirlar"].as_array().unwrap().is_empty());
     }

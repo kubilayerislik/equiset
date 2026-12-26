@@ -4,8 +4,8 @@
 use equiset_core::apa::{ApaBicimi, ApaTablosu, apa_tablosu, grafik_degerleri};
 use equiset_core::{
     Alfa, AllocationConfig, AllocationResult, Allocator, Ayrinti, CoreError, Dil, KalanKisiIstegi,
-    MissingMethod, ParsedSheet, Sablon, SheetSchema, alfa_ile, kalan_kisi, sablon_eslestir,
-    sablon_oku, sablon_yaz, sonlu_denetle_yapili, sonuc_yaz,
+    MissingMethod, ParsedSheet, Sablon, SheetSchema, alfa_ile, dile_uyan_etiketler, kalan_kisi,
+    sablon_eslestir, sablon_oku, sablon_yaz, sonlu_denetle_yapili, sonuc_yaz,
 };
 use serde::Serialize;
 
@@ -192,29 +192,32 @@ fn eksik_sayilari(r: &AllocationResult) -> Vec<EksikSayisiView> {
         .collect()
 }
 
-/// `r.config.alfa` ile yazılmış sonuç dosyası (iki dilde) ve üç APA biçimi. APA tabloları
-/// dosyanın dilinden bağımsızdır (biçim kullanıcının seçimidir).
+/// `r.config.alfa` ile yazılmış sonuç dosyası ve üç APA biçimi, iki dilde.
 fn alfa_sonucu(mut r: AllocationResult) -> Result<SonucAlfaView, WasmHata> {
-    let apa = json(&ApaUcBicim {
-        tr_virgul: apa_tablosu(&r, ApaBicimi::TrVirgul),
-        tr_nokta: apa_tablosu(&r, ApaBicimi::TrNokta),
-        en: apa_tablosu(&r, ApaBicimi::En),
-    })?;
+    let (xlsx_tr, apa_tr) = dilde(&mut r, Dil::Tr)?;
+    let (xlsx_en, apa_en) = dilde(&mut r, Dil::En)?;
     Ok(SonucAlfaView {
         alfa: alfa_metni(r.config.alfa),
-        xlsx_tr: sonuc_dosyasi(&mut r, Dil::Tr)?,
-        xlsx_en: sonuc_dosyasi(&mut r, Dil::En)?,
-        apa,
+        xlsx_tr,
+        xlsx_en,
+        apa_tr,
+        apa_en,
     })
 }
 
-/// Aynı atamanın verilen dildeki sonuç dosyası (spec §4.1, §12/4): yalnızca `config.dil`
-/// değişir, atama ve grup adları aynı kalır. Dosyanın dili atamadan sonra değişebildiği için
-/// (Sonuç ekranında dil seçimi) iki dilin dosyası `finish`te birlikte yazılır; arayüz indirme
-/// anındaki dilin dosyasını indirir.
-fn sonuc_dosyasi(r: &mut AllocationResult, dil: Dil) -> Result<Vec<u8>, WasmHata> {
+/// Aynı atamanın verilen dildeki sonuç dosyası ve APA tabloları (spec §4.1, §12/4): `config.dil`
+/// değişir; grup adları bir dilin varsayılan çiftiyse o dilin çiftine döner, değilse olduğu gibi
+/// kalır. Atama (kim hangi grupta) değişmez. Dil atamadan sonra değişebildiği için (Sonuç
+/// ekranında dil seçimi) iki dil `finish`te birlikte yazılır; arayüz o anki dilinkini kullanır.
+fn dilde(r: &mut AllocationResult, dil: Dil) -> Result<(Vec<u8>, String), WasmHata> {
     r.config.dil = dil;
-    Ok(sonuc_yaz(r)?)
+    r.config.group_labels = dile_uyan_etiketler(&r.config.group_labels, dil);
+    let apa = json(&ApaUcBicim {
+        tr_virgul: apa_tablosu(r, ApaBicimi::TrVirgul),
+        tr_nokta: apa_tablosu(r, ApaBicimi::TrNokta),
+        en: apa_tablosu(r, ApaBicimi::En),
+    })?;
+    Ok((sonuc_yaz(r)?, apa))
 }
 
 /// α'nın yapılandırmadaki serde yazımı (`"0.05"` gibi).

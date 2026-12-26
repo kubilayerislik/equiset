@@ -726,22 +726,33 @@ test('bilgi listesinde klavye sırası üç genişlikte aynı', async ({ page },
   }
 });
 
-// v0.4.0 B2(a): "türü değiştir" ile 20'den fazla seçenekli olan sütunda çok seçenek uyarısı.
-test('sayı sütunu seçeneğe çevrilip 20\'den fazla seçenekli olunca çok seçenek uyarısı çıkar', async ({ page }) => {
+// v0.4.0 B2(a) (proje sahibinin kararları 2 ve 3, 26 Aralık): "türü değiştir" ile 20'den fazla
+// seçenekli olan sütunda Meslek'teki gibi: açıkken açık hâlin bilgisi, kapalıyken kapalı hâlin
+// uyarısı; sütunun durumu değişince ileti de değişir, aynı uyarı iki kez görünmez.
+test('sayı sütunu seçeneğe çevrilip 20\'den fazla seçenekli olunca açıkken bilgi, kapalıyken uyarı çıkar', async ({ page }) => {
   await bilgilereGec(page, testdata('el-denetimi.xlsx'));
   const yas = satir(page, 'Yaş');
   const uyari = yas.getByTestId('sutun-uyarisi');
+  const bilgi = yas.getByTestId('cok-secenek-bilgisi');
   await expect(yas).toContainText('Sayı');
   await expect(uyari).toHaveCount(0);
+  await expect(bilgi).toHaveCount(0);
   await yas.getByRole('button', { name: 'türü değiştir: Yaş' }).click();
   await expect(yas).toContainText('34 seçenek');
-  await expect(uyari).toHaveText(tr.uyari.cokDuzeyli('Yaş', 34));
-  // Kapalıyken de görünür.
+  await expect(bilgi).toHaveText(COK_SECENEK_BILGISI('Yaş', 34));
+  await expect(uyari).toHaveCount(0);
+  // Kapalı: kapalı hâlin uyarısı, bir kez.
   await anahtar(page, 'Yaş').click();
   await expect(uyari).toHaveText(tr.uyari.cokDuzeyli('Yaş', 34));
+  await expect(bilgi).toHaveCount(0);
+  // Yeniden açık: bilgi döner.
+  await anahtar(page, 'Yaş').click();
+  await expect(bilgi).toHaveText(COK_SECENEK_BILGISI('Yaş', 34));
+  await expect(uyari).toHaveCount(0);
   await yas.getByRole('button', { name: 'türü değiştir: Yaş' }).click();
   await expect(yas).toContainText('Sayı');
   await expect(uyari).toHaveCount(0);
+  await expect(bilgi).toHaveCount(0);
 });
 
 test('kapalı sayı sütununda ondalık sorusu cevaplanabilir; Devam etkin kalır', async ({ page }) => {

@@ -68,7 +68,8 @@ test('finish: üç α (0.05, 0.01, 0.001) için xlsx ve üç biçim apa; grafik 
       for (const x of [o.xlsx_tr, o.xlsx_en]) assert.ok(x instanceof Uint8Array && x.length > 0);
       // Aynı atamanın iki dildeki dosyası (Görev 11): içerik farklı.
       assert.notDeepEqual(o.xlsx_tr, o.xlsx_en);
-      const apa = JSON.parse(o.apa) as Record<string, { satirlar: unknown[] }>;
+      const apa = JSON.parse(o.apa_tr) as Record<string, { satirlar: unknown[] }>;
+      assert.equal(typeof o.apa_en, 'string');
       assert.deepEqual(Object.keys(apa).sort(), ['en', 'tr_nokta', 'tr_virgul']);
       for (const t of Object.values(apa)) assert.ok(t.satirlar.length > 0);
     }

@@ -101,9 +101,10 @@ export type ApaUcBicim = { tr_virgul: ApaTablosu; tr_nokta: ApaTablosu; en: ApaT
 
 /**
  * Bir α'nın sonucu: APA tablosu modeli üç biçimde ve o α ile yazılmış sonuç dosyası, iki dilde
- * (aynı atama). İndirilen, indirme anındaki arayüz dilinin dosyasıdır (spec §4.1, §12/4).
+ * (aynı atama; varsayılan grup adları dile uyar). Gösterilen ve indirilen, o anki arayüz dilinin
+ * tablosu ve dosyasıdır (spec §4.1, §12/4).
  */
-export type AlfaSonucu = { apa: ApaUcBicim; xlsx: Record<Dil, Uint8Array> };
+export type AlfaSonucu = { apa: Record<Dil, ApaUcBicim>; xlsx: Record<Dil, Uint8Array> };
 
 const VARSAYILAN_ALFA: Alfa = "0.05";
 
@@ -444,26 +445,48 @@ function kalanSecenek(d: Durum, b: BilgiAyari, distinct: number): number {
 }
 
 /**
- * Önerisi kullanılamaz olan (tarih ya da 20'den fazla farklı değerli) ve kilitli olmayan sütun
- * açıkken satırın altındaki bilgi (§7.1); yoksa `null`.
+ * Açık, kilitli olmayan seçenek sütununun altındaki çok seçenek bilgisi (§7.1); yoksa `null`.
+ * Önerisi kullanılamaz olan sütunda (tarih ya da 20'den fazla farklı değer) ve B2(a) gereği
+ * nasıl seçenek olmuş olursa olsun 20'den fazla farklı değerli her sütunda çıkar (proje
+ * sahibinin kararları 2 ve 3, 26 Aralık; sayım şemadaki `distinct`, boş hücreler hariç).
  */
 export function cokSecenekBilgisi(d: Durum, b: BilgiAyari, m: Metinler = tr): string | null {
-  if (!b.acik || b.index === d.kimlik || b.onerilenTur !== "kullanilamaz" || b.tur !== "secenek") return null;
+  if (!b.acik || b.index === d.kimlik || b.tur !== "secenek") return null;
   if (kilitNedeni(d, b.index) !== null) return null;
   const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
-  if (!c || c.distinct <= 1) return null;
+  if (!c) return null;
+  const esik = b.onerilenTur === "kullanilamaz" ? 1 : COK_SECENEK_ESIGI;
+  if (c.distinct <= esik) return null;
   return m.bilgiler.cokSecenekBilgisi(b.baslik, kalanSecenek(d, b, c.distinct));
 }
 
 /**
- * Önerisi sayı olan sütun seçeneğe çevrilmiş ve 20'den fazla seçenekliyse, dosya açılırken çok
- * seçenekli sütunlara verilen uyarı (açık ya da kapalı); yoksa `null`.
+ * B2(a)'nın kapalı hâl uyarısı: kapalı ama türü seçenek olan (öneriden değil, "türü değiştir"den
+ * ya da şablondan; önerisi kullanılamaz olan kapalı sütun yapılandırmaya kullanılamaz gider) ve
+ * 20'den fazla farklı değerli sütunda, dosya açılırken çok seçenekli sütunlara verilen uyarı
+ * (`COK_DUZEYLI`); açık sütunda bunun yerine `cokSecenekBilgisi` çıkar. Yoksa `null`.
  */
 export function turDegisikligiUyarisi(d: Durum, b: BilgiAyari): Uyari | null {
-  if (b.index === d.kimlik || b.onerilenTur !== "sayi" || b.tur !== "secenek") return null;
+  if (b.acik || b.index === d.kimlik || sutunTuru(b) !== "secenek") return null;
   const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
   if (!c || c.distinct <= COK_SECENEK_ESIGI) return null;
   return { kod: "COK_DUZEYLI", sutun: b.baslik, duzey_sayisi: c.distinct };
+}
+
+/**
+ * Satırın şema uyarıları (`cekirdek`: çekirdeğin bu sütun için yazdıkları) ile B2(a)'nın kapalı
+ * hâl uyarısı; çok seçenek bilgisi görünürken `COK_DUZEYLI` gösterilmez ve aynı uyarı iki kez
+ * yer almaz.
+ */
+export function bilgiUyarilari(d: Durum, b: BilgiAyari, cekirdek: Uyari[], m: Metinler = tr): Uyari[] {
+  const ek = turDegisikligiUyarisi(d, b);
+  const tum = ek && !cekirdek.some((u) => u.kod === "COK_DUZEYLI") ? [...cekirdek, ek] : cekirdek;
+  return cokSecenekBilgisi(d, b, m) === null ? tum : tum.filter((u) => u.kod !== "COK_DUZEYLI");
+}
+
+/** Sonuç'ta ve indirilen dosyada grup adları: varsayılan çift arayüzün diline uyar (§12/4). */
+export function sonucGrupAdlari(s: SonucBilgisi, dil: Dil): [string, string] {
+  return dileUyar([s.yapilandirma.group_labels[0], s.yapilandirma.group_labels[1]], dil);
 }
 
 function cekirdekIndirge(d: Durum, e: Eylem): Durum {
@@ -626,7 +649,8 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
       return { ...baslangicDurumu(e.tohum, d.dil), oturumOzetleri: d.oturumOzetleri };
     case "dilDegisti": {
       if (e.dil === d.dil) return d;
-      // Sonuç ekranındaki sonuç değişmez: iki dilin dosyası atamayla birlikte üretildi.
+      // Sonuç ekranındaki sonuç değişmez: iki dilin dosyası ve APA tabloları atamayla birlikte
+      // üretildi; Sonuç'taki varsayılan grup adları `sonucGrupAdlari` ile dile uyar (karar 4).
       return { ...d, dil: e.dil, gruplar: { ...d.gruplar, adlar: dileUyar(d.gruplar.adlar, e.dil) } };
     }
   }

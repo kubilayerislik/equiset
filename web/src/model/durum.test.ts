@@ -16,7 +16,8 @@ import {
   kilitNedeni,
   tekDegerBosIletisi,
   tekrarUyarisiMetni,
-  turDegisikligiUyarisi,
+  bilgiUyarilari,
+  sonucGrupAdlari,
   varsayilanCiftMi,
   yeniDosyaSorusu,
   type AlfaSonucu,
@@ -113,8 +114,9 @@ const kalan = (n: number): Eylem => ({ tur: "kalanGeldi", kalan: { kalan: n, eks
 /** α başına ayırt edilebilir sahte sonuç (dosya baytı ve tablo). */
 function alfaSonucu(n: number): AlfaSonucu {
   const tablo = { satirlar: [], sira: n } as unknown as ApaTablosu;
+  const uc = { tr_virgul: tablo, tr_nokta: tablo, en: tablo };
   return {
-    apa: { tr_virgul: tablo, tr_nokta: tablo, en: tablo },
+    apa: { tr: uc, en: uc },
     xlsx: { tr: new Uint8Array([n]), en: new Uint8Array([n + 100]) },
   };
 }
@@ -478,29 +480,83 @@ test("çok seçenek bilgi satırı: kullanılamaz önerilen sütun açıkken, bi
   assert.equal(cokSecenekBilgisi(d2, d2.bilgiler[1]), COK_SECENEK_BILGISI("Meslek", 38));
 });
 
-test("tür değişikliği uyarısı (B2(a)): sayıdan seçeneğe çevrilen, 20'den fazla seçenekli sütunda", () => {
-  let d = oku(
-    sema([
-      sutun(0, "Kimlik", { kimlik_adayi: true }),
-      sutun(1, "Yaş", { tur: "sayi", distinct: 21 }),
-      sutun(2, "Puan", { tur: "sayi", distinct: 20 }),
-      sutun(3, "Meslek", { tur: "kullanilamaz", distinct: 40 }),
-    ]),
-  );
-  assert.equal(turDegisikligiUyarisi(d, d.bilgiler[1]), null);
-  d = uygula(
-    d,
-    { tur: "turDegistir", index: 1, yeniTur: "secenek" },
-    { tur: "turDegistir", index: 2, yeniTur: "secenek" },
-    { tur: "bilgiAc", index: 3 },
-  );
-  const beklenen = { kod: "COK_DUZEYLI", sutun: "Yaş", duzey_sayisi: 21 };
-  assert.deepEqual(turDegisikligiUyarisi(d, d.bilgiler[1]), beklenen);
-  assert.equal(turDegisikligiUyarisi(d, d.bilgiler[2]), null);
-  // Önerisi kullanılamaz olan sütunun kendi iletisi var.
-  assert.equal(turDegisikligiUyarisi(d, d.bilgiler[3]), null);
+// B2(a) (Görev 11 düzeltmesi; proje sahibinin kararları 2 ve 3, 26 Aralık): 20'den fazla seçenekli
+// her seçenek sütununda, Meslek'teki gibi açıkken açık hâlin bilgisi, kapalıyken `COK_DUZEYLI`;
+// aynı uyarı iki kez görünmez, kimlik sütununda yok.
+const COK_DUZEYLI_MESLEK = { kod: "COK_DUZEYLI" as const, sutun: "Meslek", duzey_sayisi: 40 };
+const B2_SEMA = sema([
+  sutun(0, "Kimlik", { kimlik_adayi: true, tur: "kullanilamaz", distinct: 25 }),
+  sutun(1, "Yaş", { tur: "sayi", distinct: 21 }),
+  sutun(2, "Puan", { tur: "sayi", distinct: 20 }),
+  sutun(3, "Meslek", { tur: "kullanilamaz", distinct: 40 }),
+]);
+/** Satırın çok seçenek iletileri: açık hâlin bilgisi ve gösterilen `COK_DUZEYLI` uyarıları. */
+function cokSecenekIletileri(d: Durum, i: number) {
+  const b = d.bilgiler[i];
+  // Çekirdek şeması `COK_DUZEYLI`'yi yalnızca önerisi kullanılamaz olan metin sütununa yazar.
+  const cekirdek = b.baslik === "Meslek" ? [COK_DUZEYLI_MESLEK] : [];
+  return {
+    bilgi: cokSecenekBilgisi(d, b),
+    uyarilar: bilgiUyarilari(d, b, cekirdek).filter((u) => u.kod === "COK_DUZEYLI"),
+  };
+}
+
+test("B2(a): sayıdan seçeneğe çevrilen sütun açıkken bilgi, kapalıyken uyarı; durum değişince ileti değişir", () => {
+  let d = oku(B2_SEMA);
+  assert.deepEqual(cokSecenekIletileri(d, 1), { bilgi: null, uyarilar: [] });
+  d = uygula(d, { tur: "turDegistir", index: 1, yeniTur: "secenek" }, { tur: "turDegistir", index: 2, yeniTur: "secenek" });
+  // Açık: Meslek'teki gibi açık hâlin bilgisi; uyarı yok.
+  assert.deepEqual(cokSecenekIletileri(d, 1), { bilgi: COK_SECENEK_BILGISI("Yaş", 21), uyarilar: [] });
+  // 20 seçenek eşiği aşmaz.
+  assert.deepEqual(cokSecenekIletileri(d, 2), { bilgi: null, uyarilar: [] });
+  // Kapalı: kapalı hâlin uyarısı, bir kez.
   d = indirge(d, { tur: "bilgiKapa", index: 1 });
-  assert.deepEqual(turDegisikligiUyarisi(d, d.bilgiler[1]), beklenen);
+  assert.deepEqual(cokSecenekIletileri(d, 1), {
+    bilgi: null,
+    uyarilar: [{ kod: "COK_DUZEYLI", sutun: "Yaş", duzey_sayisi: 21 }],
+  });
+  d = indirge(d, { tur: "bilgiAc", index: 1 });
+  assert.deepEqual(cokSecenekIletileri(d, 1), { bilgi: COK_SECENEK_BILGISI("Yaş", 21), uyarilar: [] });
+  // Sayıya dönünce ileti yok.
+  d = indirge(d, { tur: "turDegistir", index: 1, yeniTur: "sayi" });
+  assert.deepEqual(cokSecenekIletileri(d, 1), { bilgi: null, uyarilar: [] });
+});
+
+test("B2(a): önerisi kullanılamaz olan sütun (sayı kökenli değil) aynı kuralla; çekirdeğin uyarısı yinelenmez", () => {
+  let d = oku(B2_SEMA);
+  // Kapalı Meslek: çekirdeğin uyarısı tek başına.
+  assert.deepEqual(cokSecenekIletileri(d, 3), { bilgi: null, uyarilar: [COK_DUZEYLI_MESLEK] });
+  d = indirge(d, { tur: "bilgiAc", index: 3 });
+  assert.deepEqual(cokSecenekIletileri(d, 3), { bilgi: COK_SECENEK_BILGISI("Meslek", 40), uyarilar: [] });
+  d = indirge(d, { tur: "bilgiKapa", index: 3 });
+  assert.deepEqual(cokSecenekIletileri(d, 3), { bilgi: null, uyarilar: [COK_DUZEYLI_MESLEK] });
+  // Kimlik sütununda hiçbiri.
+  assert.equal(d.kimlik, 0);
+  assert.deepEqual(cokSecenekIletileri(d, 0), { bilgi: null, uyarilar: [] });
+});
+
+test("B2(a): şablondan seçenek olarak gelen sütunda da aynı kural", () => {
+  const e = eslesme({
+    sutunlar: B2_SEMA.columns.map((c) => ({
+      index: c.index,
+      baslik: c.header,
+      durum: "eslesen" as const,
+      ...alan(c.index === 1 || c.index === 3 ? "secenek" : c.tur, c.index === 1 || c.index === 3),
+      birlestirmeler: [],
+      ondalik_ayirici: "otomatik" as const,
+    })),
+    kimlik_sutunu: 0,
+  });
+  let d = indirge(oku(B2_SEMA), { tur: "sablonYuklendi", ad: "s.json", metin: "{}", eslesme: e });
+  assert.equal(d.bilgiler[1].tur, "secenek");
+  assert.deepEqual(cokSecenekIletileri(d, 1), { bilgi: COK_SECENEK_BILGISI("Yaş", 21), uyarilar: [] });
+  assert.deepEqual(cokSecenekIletileri(d, 3), { bilgi: COK_SECENEK_BILGISI("Meslek", 40), uyarilar: [] });
+  d = uygula(d, { tur: "bilgiKapa", index: 1 }, { tur: "bilgiKapa", index: 3 });
+  assert.deepEqual(cokSecenekIletileri(d, 1), {
+    bilgi: null,
+    uyarilar: [{ kod: "COK_DUZEYLI", sutun: "Yaş", duzey_sayisi: 21 }],
+  });
+  assert.deepEqual(cokSecenekIletileri(d, 3), { bilgi: null, uyarilar: [COK_DUZEYLI_MESLEK] });
 });
 
 test("kapalı sayı sütununda ondalık belirsizliği ya da çelişkisi Devam'ı kilitlemez", () => {
@@ -1277,6 +1333,21 @@ test("dil değişince varsayılan adlar dile uyar, kullanıcının adları kalı
   const ileri = indirge(elle, { tur: "dilDegisti", dil: "tr" });
   assert.deepEqual(ileri.gruplar.adlar, TR_CIFT);
   assert.deepEqual(indirge(ileri, { tur: "dilDegisti", dil: "en" }).gruplar.adlar, EN_CIFT);
+});
+
+test("Sonuç'ta grup adları: varsayılan çift atamadan sonra da arayüzün diline uyar (karar 4, seçenek (b))", () => {
+  const sonuc = (adlar: [string, string]) =>
+    ({ yapilandirma: { group_labels: adlar } }) as unknown as Parameters<typeof sonucGrupAdlari>[0];
+  assert.deepEqual(sonucGrupAdlari(sonuc(TR_CIFT), "en"), EN_CIFT);
+  assert.deepEqual(sonucGrupAdlari(sonuc(TR_CIFT), "tr"), TR_CIFT);
+  assert.deepEqual(sonucGrupAdlari(sonuc(EN_CIFT), "tr"), TR_CIFT);
+  for (const ozel of [["Uygulama", "Karşılaştırma"], ["Deney", "Grup B"]] as [string, string][]) {
+    assert.deepEqual(sonucGrupAdlari(sonuc(ozel), "en"), ozel);
+  }
+  // İki dilin dosyası ve APA tabloları ayrı tutulur; indirilen ve gösterilen arayüzün dilinin.
+  const a: AlfaSonucu = alfaSonucu(1);
+  assert.notEqual(a.xlsx.tr, a.xlsx.en);
+  assert.ok(a.apa.tr && a.apa.en);
 });
 
 test("Türkçe şablon İngilizce arayüzde: varsayılan çift İngilizceye döner, özel adlar değişmez", () => {

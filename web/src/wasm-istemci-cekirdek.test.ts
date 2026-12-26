@@ -272,9 +272,9 @@ const SONUC = () => ({
   kriter: 'k',
   grafik: 'g',
   sonuclar: [
-    { alfa: '0.05' as const, xlsx_tr: new Uint8Array([1, 2]), xlsx_en: new Uint8Array([7]), apa: 'a05' },
-    { alfa: '0.01' as const, xlsx_tr: new Uint8Array([3]), xlsx_en: new Uint8Array([8, 9]), apa: 'a01' },
-    { alfa: '0.001' as const, xlsx_tr: new Uint8Array([4, 5, 6]), xlsx_en: new Uint8Array([10]), apa: 'a001' },
+    { alfa: '0.05' as const, xlsx_tr: new Uint8Array([1, 2]), xlsx_en: new Uint8Array([7]), apa_tr: 'a05', apa_en: 'e05' },
+    { alfa: '0.01' as const, xlsx_tr: new Uint8Array([3]), xlsx_en: new Uint8Array([8, 9]), apa_tr: 'a01', apa_en: 'e01' },
+    { alfa: '0.001' as const, xlsx_tr: new Uint8Array([4, 5, 6]), xlsx_en: new Uint8Array([10]), apa_tr: 'a001', apa_en: 'e001' },
   ],
   // Görev 32: sütun başına eksik sayıları Worker'dan istemciye olduğu gibi geçer.
   eksik_sayilari: [

@@ -7,13 +7,13 @@ import { useDil, useMetinler } from '../metin/baglam';
 import type { Dil, Metinler, Parca } from '../metin/tipler';
 import {
   apaKutusuVar,
+  bilgiUyarilari,
   cokSecenekBilgisi,
   devamNedeni,
   kilitNedeni,
   kimlikBenzeriNedeni,
   ondalikDenetimi,
   tekDegerBosIletisi,
-  turDegisikligiUyarisi,
   type BilgiAyari,
   type Durum,
   type Eylem,
@@ -225,13 +225,10 @@ function BilgiSatiri({
   // kopyası (yalnız önerilen tür sayıysa gelir) yinelenmesin diye burada elenir. Metin o anki
   // eksik veri yöntemiyle kurulur (Görev 33).
   const sayiOlmayan = sayiOlmayanUyarisi(sutun, b, durum.gelismis.eksik);
-  // "türü değiştir" sonrasının çok seçenek uyarısı çekirdeğin şemasında yoktur; burada eklenir.
-  const turUyarisi = turDegisikligiUyarisi(durum, b);
-  const gosterilenUyarilar = [...uyarilar, ...(turUyarisi ? [turUyarisi] : [])].filter(
-    (u) =>
-      !(diger && u.kod === 'NADIR_DUZEY') &&
-      !(cokSecenek && u.kod === 'COK_DUZEYLI') &&
-      u.kod !== 'SAYI_OLMAYAN_DEGER',
+  // B2(a): kapalı seçenek sütununun çok seçenek uyarısı (çekirdeğin şemasında olmayanlar) burada
+  // eklenir; açıkken yerine çok seçenek bilgisi çıkar, aynı uyarı iki kez gösterilmez.
+  const gosterilenUyarilar = bilgiUyarilari(durum, b, uyarilar, mt).filter(
+    (u) => !(diger && u.kod === 'NADIR_DUZEY') && u.kod !== 'SAYI_OLMAYAN_DEGER',
   );
 
   const altlar = [

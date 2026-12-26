@@ -130,9 +130,10 @@ fn parametreler_yapisi<R: Read + Seek>(kitap: &mut Xlsx<R>, ad: &str) -> bool {
 /// sahibi, 25 Aralık 2026). Böylece önce gelen bir veri sayfasındaki işaretler gerçek
 /// Parametreler sayfasını gölgelemez.
 ///
-/// Hiçbir sayfa uymuyor ama varsayılan adlı bir sayfa varsa o sayfanın adı döner: okuyucu
-/// v0.3.1'deki gibi o sayfayı okur ve eksik parçayı kendi ayrıntısıyla söyler (Görev 3
-/// gözden geçirmesi M-1; "sayfa yok" demez). Varsayılan adlı sayfa da yoksa
+/// Hiçbir sayfa uymuyor ama "Parametreler" adlı bir sayfa varsa o sayfanın adı döner:
+/// okuyucu v0.3.1'deki gibi o sayfayı okur ve eksik parçayı kendi ayrıntısıyla söyler (Görev 3
+/// gözden geçirmesi M-1; "sayfa yok" demez). "Parameters" adı geri dönüşe girmez, v0.3.1 o
+/// adı tanımıyordu (proje sahibi, 26 Aralık 2026). Geri dönüş de yoksa
 /// `ParametrelerOkunamadi`; ileti iki dildeki varsayılan adı söyler.
 pub fn parametreler_sayfasi<R: Read + Seek>(kitap: &mut Xlsx<R>) -> Result<String, CoreError> {
     let adlar = kitap.sheet_names();
@@ -154,7 +155,8 @@ pub fn parametreler_sayfasi<R: Read + Seek>(kitap: &mut Xlsx<R>) -> Result<Strin
     if let Some(ad) = uyanlar.pop() {
         return Ok(ad);
     }
-    if let Some(ad) = denenen.iter().find(|d| adlar.contains(d)) {
+    let v031_adi = SayfaGorevi::Parametreler.varsayilan_ad(Dil::Tr);
+    if let Some(ad) = adlar.iter().find(|a| *a == v031_adi) {
         return Ok(ad.clone());
     }
     Err(CoreError::ParametrelerOkunamadi(crate::error::ayrinti!(

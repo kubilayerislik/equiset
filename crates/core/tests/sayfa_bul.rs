@@ -362,9 +362,87 @@ fn testdata_dosyalari_birden_cok_reddine_takilmaz() {
     assert_eq!(sonuc_dosyasi, 7);
 }
 
+/// v0.3.1'in sonuç dosyası (`bicim_surumu` 2).
+const V031: &str = "surumler/v0.3.1-ornek-kucuk-sonuc.xlsx";
+
+/// v0.3.1 dosyasının `ad` adlı Parametreler sayfasında A sütunundaki `bicim_surumu` satırı
+/// olmayan kopyası: sayfa ölçütü sağlamaz, geri dönüşe kalır.
+fn surum_satirsiz(ad: &str) -> Vec<u8> {
+    let b = yeniden_yaz(
+        &testdata(V031),
+        &BTreeMap::from([(SAYFA_PARAMETRELER, ad)]),
+        &[],
+        |a| a == "bicim_surumu",
+    );
+    let r = kitap(&b).worksheet_range(ad).unwrap();
+    let a: Vec<String> = r.rows().map(|s| s[0].to_string()).collect();
+    assert!(!a.iter().any(|x| x == "bicim_surumu"));
+    assert!(a.iter().any(|x| x.starts_with("yapilandirma_json_")));
+    b
+}
+
+/// Geri dönüş (proje sahibi, 26 Aralık 2026; spec §4.2): v0.3.1 A sütunundaki `bicim_surumu`
+/// satırına bakmaz; sürüm JSON'dan gelir ve sonuç satır varkenkiyle aynıdır.
+#[test]
+fn geri_donus_v031_gibi() {
+    let b = surum_satirsiz(SAYFA_PARAMETRELER);
+    assert_eq!(
+        parametreler_sayfasi(&mut kitap(&b)).unwrap(),
+        SAYFA_PARAMETRELER
+    );
+    let p = parametreler_oku(&b).unwrap();
+    assert_eq!(p.bicim_surumu, 2);
+    assert_eq!(p, parametreler_oku(&testdata(V031)).unwrap());
+}
+
+/// Geri dönüşte de JSON'da `bicim_surumu` yoksa dosya v0.3.1'deki gibi reddedilir; sürüm
+/// varsayılmaz.
+#[test]
+fn geri_donus_json_surumsuz_reddedilir() {
+    let r = kitap(&testdata(V031))
+        .worksheet_range(SAYFA_PARAMETRELER)
+        .unwrap();
+    let tam: String = r
+        .rows()
+        .filter(|s| s[0].to_string().starts_with("yapilandirma_json_"))
+        .map(|s| s[2].to_string())
+        .collect();
+    let mut json: serde_json::Value = serde_json::from_str(&tam).unwrap();
+    assert!(
+        json.as_object_mut()
+            .unwrap()
+            .remove("bicim_surumu")
+            .is_some()
+    );
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.set_name(SAYFA_PARAMETRELER).unwrap();
+    ws.write_string(0, 0, "yapilandirma_json_1").unwrap();
+    ws.write_string(0, 2, json.to_string()).unwrap();
+    let e = parametreler_oku(&wb.save_to_buffer().unwrap()).unwrap_err();
+    assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI");
+    assert_eq!(
+        e.alanlar().ayrinti_anahtari.as_deref(),
+        Some("bicim_surumu_yok")
+    );
+    assert_eq!(e.ayrinti(), "bicim_surumu yok ya da sayı değil");
+}
+
+/// Geri dönüş yalnızca "Parametreler" adını kabul eder: v0.3.1 "Parameters" adını tanımıyordu.
+#[test]
+fn geri_donus_parameters_adini_kapsamaz() {
+    let b = surum_satirsiz("Parameters");
+    let e = parametreler_oku(&b).unwrap_err();
+    assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI");
+    assert_eq!(
+        e.alanlar().ayrinti_anahtari.as_deref(),
+        Some("parametreler_sayfasi_yok")
+    );
+}
+
 /// Görev 3 gözden geçirmesi M-1: Parametreler sayfası var ama `yapilandirma_json_` satırları
 /// silinmiş ya da yeniden yazılmışsa ileti "sayfa yok" demez; v0.3.1'deki gibi parçanın
-/// olmadığını söyler.
+/// olmadığını söyler. "Parameters" adlı sayfa geri dönüşe girmez (Görev 9b).
 #[test]
 fn parametreler_var_json_satirlari_yok() {
     let ozgun = ornek_kucuk_xlsx();
@@ -382,13 +460,16 @@ fn parametreler_var_json_satirlari_yok() {
         "no configuration JSON part"
     );
     assert_eq!(parametreler_sayfasi(&mut k).unwrap(), SAYFA_PARAMETRELER);
-    // İngilizce varsayılan adla da aynı.
+    // İngilizce varsayılan adlı sayfa ölçütü sağlamıyorsa eksik sayfa sayılır.
     let en = yeniden_adlandir(
         &silinmis,
         &BTreeMap::from([(SAYFA_PARAMETRELER, "Parameters")]),
     );
     let e = parametreler_oku(&en).unwrap_err();
-    assert_eq!(e.alanlar().ayrinti_anahtari.as_deref(), Some("parca_yok"));
+    assert_eq!(
+        e.alanlar().ayrinti_anahtari.as_deref(),
+        Some("parametreler_sayfasi_yok")
+    );
 }
 
 /// Spec §4.5: bulunamayan görev sayfası `SAYFA_YOK` olur; alanlar sayfanın aranan adını ve

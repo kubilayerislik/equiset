@@ -16,6 +16,7 @@ import {
   kilitNedeni,
   tekDegerBosIletisi,
   tekrarUyarisiMetni,
+  turDegisikligiUyarisi,
   yeniDosyaSorusu,
   type AlfaSonucu,
   type Durum,
@@ -470,6 +471,31 @@ test("çok seçenek bilgi satırı: kullanılamaz önerilen sütun açıkken, bi
   });
   const d2 = indirge(oku(s), { tur: "sablonYuklendi", ad: "s.json", metin: "{}", eslesme: e });
   assert.equal(cokSecenekBilgisi(d2, d2.bilgiler[1]), COK_SECENEK_BILGISI("Meslek", 38));
+});
+
+test("tür değişikliği uyarısı (B2(a)): sayıdan seçeneğe çevrilen, 20'den fazla seçenekli sütunda", () => {
+  let d = oku(
+    sema([
+      sutun(0, "Kimlik", { kimlik_adayi: true }),
+      sutun(1, "Yaş", { tur: "sayi", distinct: 21 }),
+      sutun(2, "Puan", { tur: "sayi", distinct: 20 }),
+      sutun(3, "Meslek", { tur: "kullanilamaz", distinct: 40 }),
+    ]),
+  );
+  assert.equal(turDegisikligiUyarisi(d, d.bilgiler[1]), null);
+  d = uygula(
+    d,
+    { tur: "turDegistir", index: 1, yeniTur: "secenek" },
+    { tur: "turDegistir", index: 2, yeniTur: "secenek" },
+    { tur: "bilgiAc", index: 3 },
+  );
+  const beklenen = { kod: "COK_DUZEYLI", sutun: "Yaş", duzey_sayisi: 21 };
+  assert.deepEqual(turDegisikligiUyarisi(d, d.bilgiler[1]), beklenen);
+  assert.equal(turDegisikligiUyarisi(d, d.bilgiler[2]), null);
+  // Önerisi kullanılamaz olan sütunun kendi iletisi var.
+  assert.equal(turDegisikligiUyarisi(d, d.bilgiler[3]), null);
+  d = indirge(d, { tur: "bilgiKapa", index: 1 });
+  assert.deepEqual(turDegisikligiUyarisi(d, d.bilgiler[1]), beklenen);
 });
 
 test("kapalı sayı sütununda ondalık belirsizliği ya da çelişkisi Devam'ı kilitlemez", () => {

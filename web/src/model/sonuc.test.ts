@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { AllocationConfig } from "../tipler/cekirdek/AllocationConfig.ts";
 import type { Duzey } from "../tipler/cekirdek/Duzey.ts";
 import type { BalanceReport } from "../tipler/cekirdek/BalanceReport.ts";
@@ -25,6 +26,7 @@ import {
   hukum,
   loveSatirlari,
   sayiBicim,
+  COK_SECENEK_ESIGI,
   type BilgiDurumu,
 } from "./sonuc.ts";
 import { tr } from "../metin/tr.ts";
@@ -351,6 +353,29 @@ test("Love: katlama, 2 düzey, gösterge, sıralama, tabaka sonda", () => {
     g[4].satirlar.map((s) => s.etiket),
     ["Bursa", "Ankara", "Rize"],
   );
+});
+
+test("Love: 20'den fazla seçenekli bilgi küçük farkı olsa da katlı (B2(b)); 20 seçenekli, farklıysa açık", () => {
+  const c = yapilandirma([
+    ["Yirmi", "categorical"],
+    ["Yirmibir", "categorical"],
+  ]);
+  const duzeyler = (degisken: string, n: number) =>
+    Array.from({ length: n }, (_, i) => oranli(degisken, `D${i + 1}`, "Duzey", i === 0 ? 0.3 : 0.01));
+  const g = loveSatirlari(rapor([...duzeyler("Yirmi", 20), ...duzeyler("Yirmibir", 21)]), c);
+  assert.deepEqual(
+    g.map((x) => [x.degisken, x.duzeySayisi, x.katli]).sort(),
+    [
+      ["Yirmi", 20, false],
+      ["Yirmibir", 21, true],
+    ],
+  );
+});
+
+// TS eşiği çekirdeğin sabitiyle aynı kalır.
+test("çok seçenek eşiği çekirdekteki COK_SECENEK_ESIGI ile aynı", () => {
+  const kaynak = readFileSync(new URL("../../../crates/core/src/schema/suggest.rs", import.meta.url), "utf8");
+  assert.equal(Number(kaynak.match(/pub const COK_SECENEK_ESIGI: u32 = (\d+);/)?.[1]), COK_SECENEK_ESIGI);
 });
 
 test("grafikOzeti: yalnız küçük farklı satırlar, grafik sırasıyla; etiketler; en çok 10; yakın satır sayısı", () => {

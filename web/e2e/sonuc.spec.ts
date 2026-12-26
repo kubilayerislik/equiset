@@ -868,6 +868,36 @@ test('denge grafiği özeti: orantılı dağıtılan bilgilerin ▲ satırları 
   expect(isaretliler.every((o) => o.startsWith('Sigara'))).toBe(true);
 });
 
+// v0.4.0 B2(b): ayrıntılı grafikte 20'den fazla seçenekli bilgi, küçük farkı olsa da kapalı başlar.
+test('ayrıntılı grafikte 20\'den fazla seçenekli bilgi kapalı başlar ve açılabilir', async ({ page }) => {
+  await page.goto(htmlYolu);
+  await page.getByTestId('dosya-girdi').setInputFiles(testdata('el-denetimi.xlsx'));
+  await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await satir(page, 'Yaş').getByRole('button', { name: 'türü değiştir: Yaş' }).click();
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+  await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+  await sabitTohum(page);
+  await olustur(page);
+  await grafigiAc(page);
+
+  const grafik = page.getByTestId('love-grafigi');
+  // 34 değer ve boş hücrelerin seçeneği.
+  const dugme = grafik.getByRole('button', { name: /Yaş · 35 seçenek/ });
+  await expect(dugme).toHaveAttribute('aria-expanded', 'false');
+  const satirlar = page.locator(`[id="${await dugme.getAttribute('aria-controls')}"]`);
+  await expect(satirlar).toBeHidden();
+  // Kapalı bilginin satırında en büyük fark kalır (bu sonuçta küçük farklı).
+  const baslikSatiri = grafik.getByTestId('love-satiri').filter({ has: page.getByRole('button', { name: /Yaş · 35 seçenek/ }) });
+  await expect(baslikSatiri.getByTestId('love-fark')).toHaveText(/^▲/);
+  await dugme.click();
+  await expect(dugme).toHaveAttribute('aria-expanded', 'true');
+  await expect(satirlar).toBeVisible();
+  await expect(satirlar.getByTestId('love-satiri')).toHaveCount(35);
+});
+
 test('α: aynı dosyanın başlık satırı değişince korunur; yeni dosyada (seçme, bırakma, "Yeni dosyayla başla") 0,05\'e döner', async ({ page }) => {
   const alfa01 = page.getByRole('group', { name: 'Anlamlılık düzeyi (α)' }).getByRole('button', { name: '0,01', exact: true });
   const kart = page.getByTestId('dosya-karti');

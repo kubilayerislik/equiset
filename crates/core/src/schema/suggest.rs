@@ -132,6 +132,10 @@ fn kimlik_benzeri_mi(sheet: &ParsedSheet, j: usize) -> bool {
 pub const SAYI_OLMAYAN_SATIR_SINIRI: usize = 10;
 const ORNEK_UZUNLUGU: usize = 30;
 
+/// Bu sayıdan fazla farklı değeri olan metin sütunu seçenek önerilmez ("çok seçenek"). Arayüzdeki
+/// aynı adlı sabit bununla eşit tutulur (web/src/model/sonuc.ts; birim testi denetler).
+pub const COK_SECENEK_ESIGI: u32 = 20;
+
 #[derive(Default)]
 struct SayiOlmayan {
     sayisi: u32,
@@ -334,7 +338,7 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             role = Role::Numeric;
         } else if tarih_var {
             role = Role::Unused;
-        } else if d <= 20 {
+        } else if d <= COK_SECENEK_ESIGI {
             role = Role::Categorical;
         } else {
             role = Role::Unused;

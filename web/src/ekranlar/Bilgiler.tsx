@@ -13,6 +13,7 @@ import {
   kimlikBenzeriNedeni,
   ondalikDenetimi,
   tekDegerBosIletisi,
+  turDegisikligiUyarisi,
   type BilgiAyari,
   type Durum,
   type Eylem,
@@ -224,7 +225,9 @@ function BilgiSatiri({
   // kopyası (yalnız önerilen tür sayıysa gelir) yinelenmesin diye burada elenir. Metin o anki
   // eksik veri yöntemiyle kurulur (Görev 33).
   const sayiOlmayan = sayiOlmayanUyarisi(sutun, b, durum.gelismis.eksik);
-  const gosterilenUyarilar = uyarilar.filter(
+  // "türü değiştir" sonrasının çok seçenek uyarısı çekirdeğin şemasında yoktur; burada eklenir.
+  const turUyarisi = turDegisikligiUyarisi(durum, b);
+  const gosterilenUyarilar = [...uyarilar, ...(turUyarisi ? [turUyarisi] : [])].filter(
     (u) =>
       !(diger && u.kod === 'NADIR_DUZEY') &&
       !(cokSecenek && u.kod === 'COK_DUZEYLI') &&
@@ -280,7 +283,7 @@ function BilgiSatiri({
       data-testid="bilgi-satiri"
       data-baslik={b.baslik}
       data-index={b.index}
-      className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 border-b border-line py-3.5"
+      className="flex flex-wrap content-start items-center gap-x-3.5 gap-y-2.5 border-b border-line py-3.5"
     >
       <div className="min-w-0 flex-1">
         <div className="font-medium break-words">
@@ -649,7 +652,7 @@ export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
             />
           </div>
         </div>
-        <div ref={listeRef} data-testid="bilgi-listesi" className="grid grid-cols-1 items-start gap-x-8 min-[900px]:grid-cols-2">
+        <div ref={listeRef} data-testid="bilgi-listesi" className="grid grid-cols-1 gap-x-8 min-[900px]:grid-cols-2">
           {liste.map((b) => (
             <BilgiSatiri
               key={b.index}

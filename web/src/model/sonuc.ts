@@ -18,6 +18,8 @@ export { yuzdeEki };
 const SMD_ESIGI = 0.1;
 /** Bu sayıdan fazla düzeyli değişkenler Love grafiğinde katlı başlar. */
 const KATLAMA_DUZEY = 8;
+/** Bu sayıdan fazla seçenek "çok seçenek"tir (çekirdekteki `COK_SECENEK_ESIGI`). */
+export const COK_SECENEK_ESIGI = 20;
 
 export type BilgiDurumu = {
   degisken: string;
@@ -361,7 +363,10 @@ export function loveSatirlari(
       return {
         degisken: ad,
         tabaka: c.esit_dagit,
-        katli: duzeyler.length > KATLAMA_DUZEY && !tum.some((s) => isaretli(s.smd)),
+        // Çok seçenekli bilgi küçük farkı olsa da katlı başlar (yalnız görünüm).
+        katli:
+          duzeyler.length > COK_SECENEK_ESIGI ||
+          (duzeyler.length > KATLAMA_DUZEY && !tum.some((s) => isaretli(s.smd))),
         duzeySayisi: duzeyler.length,
         maxSmd: en?.smd ?? null,
         maxSira: en === null ? null : sira(en),

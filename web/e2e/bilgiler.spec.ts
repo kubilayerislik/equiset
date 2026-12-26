@@ -670,6 +670,80 @@ test('"türü değiştir" kapalı ama kullanılabilir satırda kalır; tür APA 
   await expect(satir(page, 'Gönüllü').getByRole('button', { name: 'türü değiştir: Gönüllü' })).toBeVisible();
 });
 
+// v0.4.0 B1: ızgaranın aynı satırındaki kartlar satır yüksekliğine uzar; alt çizgiler aynı hizada.
+test('aynı satırdaki kartların alt çizgileri aynı hizada; 900 px altında tek sütun', async ({ page }) => {
+  await bilgilereGec(page, testdata('el-denetimi.xlsx'));
+  const satirlar = () =>
+    page.getByTestId('bilgi-satiri').evaluateAll((kartlar) => {
+      const sira = new Map<number, { baslik: string; alt: number }[]>();
+      for (const k of kartlar) {
+        const r = k.getBoundingClientRect();
+        const ust = Math.round(r.top);
+        sira.set(ust, [...(sira.get(ust) ?? []), { baslik: (k as HTMLElement).dataset.baslik!, alt: r.bottom }]);
+      }
+      return [...sira.values()];
+    });
+  const ikili = [['Yaş', 'Burs'], ['Puan', 'Dönem'], ['Meslek']];
+  const tekli = [['Yaş'], ['Burs'], ['Puan'], ['Dönem'], ['Meslek']];
+  for (const [genislik, beklenen] of [[899, tekli], [901, ikili], [1280, ikili]] as const) {
+    await page.setViewportSize({ width: genislik, height: 900 });
+    const olculen = await satirlar();
+    expect(olculen.map((s) => s.map((k) => k.baslik)), `${genislik} px`).toEqual(beklenen);
+    for (const s of olculen) for (const k of s) expect(k.alt, `${genislik} px ${k.baslik}`).toBeCloseTo(s[0]!.alt, 1);
+  }
+});
+
+// v0.4.0 B1: kartların uzaması klavye sırasını değiştirmez.
+test('bilgi listesinde klavye sırası üç genişlikte aynı', async ({ page }, info) => {
+  await bilgilereGec(page, testdata('el-denetimi.xlsx'));
+  // macOS WebKit'te Tab yalnız metin alanlarında gezer.
+  const tus = info.project.name === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+  const beklenen = [
+    'Yaş:button', 'Yaş:switch',
+    'Burs:button', 'Burs:checkbox', 'Burs:switch',
+    'Puan:button', 'Puan:checkbox', 'Puan:switch',
+    'Meslek:switch',
+    'devam değil', // Geri
+  ];
+  for (const genislik of [899, 901, 1280]) {
+    await page.setViewportSize({ width: genislik, height: 900 });
+    await tumu(page).focus();
+    const sira: string[] = [];
+    for (let i = 0; i < beklenen.length; i++) {
+      await page.keyboard.press(tus);
+      sira.push(
+        await page.evaluate(() => {
+          const e = document.activeElement as HTMLInputElement;
+          const kart = e.closest<HTMLElement>('[data-testid="bilgi-satiri"]');
+          if (!kart) return e.dataset.testid === 'devam' ? 'devam' : 'devam değil';
+          return `${kart.dataset.baslik}:${e.getAttribute('role') ?? (e.type === 'checkbox' ? 'checkbox' : 'button')}`;
+        }),
+      );
+    }
+    expect(sira, `${genislik} px`).toEqual(beklenen);
+    await page.keyboard.press(tus);
+    await expect(page.getByTestId('devam')).toBeFocused();
+  }
+});
+
+// v0.4.0 B2(a): "türü değiştir" ile 20'den fazla seçenekli olan sütunda çok seçenek uyarısı.
+test('sayı sütunu seçeneğe çevrilip 20\'den fazla seçenekli olunca çok seçenek uyarısı çıkar', async ({ page }) => {
+  await bilgilereGec(page, testdata('el-denetimi.xlsx'));
+  const yas = satir(page, 'Yaş');
+  const uyari = yas.getByTestId('sutun-uyarisi');
+  await expect(yas).toContainText('Sayı');
+  await expect(uyari).toHaveCount(0);
+  await yas.getByRole('button', { name: 'türü değiştir: Yaş' }).click();
+  await expect(yas).toContainText('34 seçenek');
+  await expect(uyari).toHaveText(tr.uyari.cokDuzeyli('Yaş', 34));
+  // Kapalıyken de görünür.
+  await anahtar(page, 'Yaş').click();
+  await expect(uyari).toHaveText(tr.uyari.cokDuzeyli('Yaş', 34));
+  await yas.getByRole('button', { name: 'türü değiştir: Yaş' }).click();
+  await expect(yas).toContainText('Sayı');
+  await expect(uyari).toHaveCount(0);
+});
+
 test('kapalı sayı sütununda ondalık sorusu cevaplanabilir; Devam etkin kalır', async ({ page }) => {
   await bilgilereGec(page, belirsizDosya());
   const devam = page.getByTestId('devam');

@@ -22,7 +22,7 @@ import { en } from "../metin/en.ts";
 import type { Metinler } from "../metin/tipler.ts";
 import { tr } from "../metin/tr.ts";
 import { tohumDenetle } from "./tohum.ts";
-import { sabitSutunlar, type EksikSayisi } from "./sonuc.ts";
+import { COK_SECENEK_ESIGI, sabitSutunlar, type EksikSayisi } from "./sonuc.ts";
 import { birlestirmeler, kalanIstegi, sablondanUygula, sutunTuru } from "./yapilandirma.ts";
 
 export type Adim = 1 | 2 | 3 | 4 | 5;
@@ -414,6 +414,17 @@ export function cokSecenekBilgisi(d: Durum, b: BilgiAyari, m: Metinler = tr): st
   const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
   if (!c || c.distinct <= 1) return null;
   return m.bilgiler.cokSecenekBilgisi(b.baslik, kalanSecenek(d, b, c.distinct));
+}
+
+/**
+ * Önerisi sayı olan sütun seçeneğe çevrilmiş ve 20'den fazla seçenekliyse, dosya açılırken çok
+ * seçenekli sütunlara verilen uyarı (açık ya da kapalı); yoksa `null`.
+ */
+export function turDegisikligiUyarisi(d: Durum, b: BilgiAyari): Uyari | null {
+  if (b.index === d.kimlik || b.onerilenTur !== "sayi" || b.tur !== "secenek") return null;
+  const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
+  if (!c || c.distinct <= COK_SECENEK_ESIGI) return null;
+  return { kod: "COK_DUZEYLI", sutun: b.baslik, duzey_sayisi: c.distinct };
 }
 
 function cekirdekIndirge(d: Durum, e: Eylem): Durum {

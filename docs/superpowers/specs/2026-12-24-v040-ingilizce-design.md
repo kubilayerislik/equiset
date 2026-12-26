@@ -146,13 +146,18 @@ madde 2). Türkçe kullanıcı için hiçbir şey değişmez; yalnızca dil seç
   birini silmeyi önerir. Metni proje sahibi Görev 12'de verir. Böylece adı değiştirilmiş Parametreler'in önünde bu
   iki değeri taşıyan bir veri sayfası olduğunda da yanlış sayfa okunmaz. (Varsayılan adlı bir sayfa ölçütü
   sağlıyorsa tarama yapılmaz.) Uygulandı: `PARAMETRELER_BIRDEN_COK` (yönlendirme), Görev 9, `be8c841`.
-- **Geri dönüş (Görev 9 uygulayıcısının kararı; proje sahibinin onayını bekliyor):** Hiçbir sayfa ölçütü sağlamazsa
-  varsayılan adlı ("Parametreler"/"Parameters") sayfa v0.3.1'deki gibi okunur. Böylece Parametreler sayfası duran ama
-  ayar satırları bozuk bir dosyada ileti "sayfa yok" yerine "yapılandırma JSON'u parçası yok" olur (Görev 3 M-1). Yan
-  etkisi: `yapilandirma_json_` satırları olan ama `bicim_surumu` satırı olmayan varsayılan adlı bir sayfa yeniden kabul
-  edilir (v0.3.1 de kabul ediyordu; Görev 3'ün sertleştirmesi reddediyordu). Gözden geçirme: geri dönüş yalnızca
-  ölçütü sağlayan sayfa yokken çalıştığı ve yalnızca birebir varsayılan adı kabul ettiği için Görev 3'ün kapattığı
-  gölgeleme açığını yeniden açmaz.
+- **Geri dönüş (proje sahibi, 26 Aralık 2026; onaylı):** Hiçbir sayfa ölçütü sağlamazsa "Parametreler" adlı sayfa
+  v0.3.1'deki gibi okunur. Böylece Parametreler sayfası duran ama ayar satırları bozuk bir dosyada ileti "sayfa yok"
+  yerine "yapılandırma JSON'u parçası yok" olur (Görev 3 M-1). Yan etkisi: `yapilandirma_json_` satırları olan ama
+  `bicim_surumu` satırı olmayan "Parametreler" sayfası yeniden kabul edilir; v0.3.1 de kabul ediyordu. Koşul: davranış
+  v0.3.1'in aynısıdır.
+  - Sürüm: v0.3.1 A sütunundaki `bicim_surumu` satırına bakmaz; sürümü makine JSON'undaki `bicim_surumu` alanından
+    okur, alan yoksa dosyayı reddeder. Geri dönüşte de böyledir; yeni bir varsayım ya da yorum eklenmez.
+  - Ad: yalnızca "Parametreler". "Parameters" geri dönüşe girmez (v0.3.1 o adı tanımıyordu); "Parameters" adlı sayfa
+    yalnızca ölçütü sağlarsa okunur.
+  - Gözden geçirme (Görev 9): geri dönüş yalnızca ölçütü sağlayan sayfa yokken çalıştığı ve yalnızca birebir adı kabul
+    ettiği için Görev 3'ün kapattığı gölgeleme açığını yeniden açmaz.
+  - Test (Görev 9b): v0.3.1'in bu durumdaki davranışını sabitler.
 - Sürüm 3 dosyalarda Parametreler'e `sayfalar` satırı ve JSON'a `sayfalar` alanı girer: görev → ad
   (`atama`, `denge`, `parametreler`, `apa_tr`, `apa_en`; v0.5.0 analiz dosyasının görevleri v050 taşınırken
   eklenir).

@@ -35,6 +35,7 @@ export function bosAlanlar(): HataAlanlari {
     sinir: null,
     a: null,
     p05_yeter: null,
+    diger_sutunlar: [],
     nokta: [],
     virgul: [],
   };

@@ -1,6 +1,7 @@
 // Hata ve uyarı metinlerinin kurulumu (tasarım §8, yerleşim B). Metinlerin kendisi metin
 // kümesindedir (`metin/tr.ts`, `metin/en.ts`: `hata`, `uyari`); burada yalnızca hangi metnin hangi
 // alanlarla kurulacağı vardır. Metin kümesi verilmezse Türkçe.
+import type { AcceptanceProb } from './tipler/cekirdek/AcceptanceProb';
 import type { HataAlanlari } from './tipler/cekirdek/HataAlanlari';
 import type { HataKodu } from './tipler/cekirdek/HataKodu';
 import type { MissingMethod } from './tipler/cekirdek/MissingMethod';
@@ -42,8 +43,17 @@ const METINLER: Record<keyof HataAyrintisi, Metinler> = { tr, en };
  */
 export type HataSinifi = 'hata' | 'yonlendirme';
 
+/**
+ * Hatanın alanlarda olmayan bağlamı (arayüzün bildiği): `hassasiyet` hatayı üreten çalışmanın denge
+ * hassasiyeti (`AZAMI_CEKIM_ASILDI`; Görev 12b). Verilmezse bilinmiyor sayılır.
+ */
+export type HataBaglami = { hassasiyet?: AcceptanceProb };
+
 /** Bir kodun tablo satırı: sınıfı ve iletisi (arayüzün metin kümesi ve çekirdeğin alanlarıyla). */
-export type HataTablosuSatiri = { tur: HataSinifi; metin: (m: Metinler, a: HataAlanlari) => string };
+export type HataTablosuSatiri = {
+  tur: HataSinifi;
+  metin: (m: Metinler, a: HataAlanlari, b?: HataBaglami) => string;
+};
 
 /** Alanı gerektirmeyen ileti: kodun genel metni. */
 const genel =
@@ -97,7 +107,13 @@ export const HATA_TABLOSU: Record<HataKodu | WebKodu, HataTablosuSatiri> = {
       a.n_t == null || a.n_c == null ? undefined : m.hata.grupCokKucuk(a.n_t, a.n_c),
     ),
   },
-  AZAMI_CEKIM_ASILDI: yonlendirme('AZAMI_CEKIM_ASILDI'),
+  // Görev 12b (proje sahibi, 27 Aralık 2026): çalışmanın hassasiyeti zaten 0,05 ise "0,05 yapın"
+  // önerisiz biçim; öteki hassasiyetlerde (ya da bilinmiyorsa) genel metin.
+  AZAMI_CEKIM_ASILDI: {
+    tur: 'yonlendirme',
+    metin: (m, _a, b) =>
+      b?.hassasiyet === '0.05' ? m.hata.azamiCekim05 : m.hata.metinler.AZAMI_CEKIM_ASILDI,
+  },
   KABUL_YOK: hata('KABUL_YOK'),
   GECERSIZ_YAPILANDIRMA: hata('GECERSIZ_YAPILANDIRMA'),
   ONDALIK_AYIRICI_CELISKI: {
@@ -130,19 +146,27 @@ export const HATA_TABLOSU: Record<HataKodu | WebKodu, HataTablosuSatiri> = {
   },
   SABLON_SURUMU_YENI: yonlendirme('SABLON_SURUMU_YENI'),
   SABLON_OKUNAMADI: yonlendirme('SABLON_OKUNAMADI'),
-  // K1 (proje sahibi, 27 Aralık 2026): göstergenin türüne göre R1 (eksik göstergesi), R2 ("Eksik"
-  // seçeneği), R3a/R3b (başka bir seçenek; "0,05" önerisi yalnızca `p05_yeter` doğruysa). Sütun ya
-  // da gösterge yoksa genel metin (R0).
+  // K1 (proje sahibi, 27 Aralık 2026): ilk engelleyen göstergenin türüne göre R1 (eksik
+  // göstergesi), R2 ("Eksik" seçeneği), R3a/R3b (başka bir seçenek; "0,05" önerisi yalnızca
+  // `p05_yeter` doğruysa: çekirdek onu engelleyen bütün bilgiler için hesaplar). Sütun ya da
+  // gösterge yoksa genel metin (R0). Görev 12b: engelleyen başka bilgiler (`diger_sutunlar`) de
+  // varsa sonuna liste cümlesi eklenir.
   ESIK_ULASILAMAZ: {
     tur: 'yonlendirme',
     metin: alanli('ESIK_ULASILAMAZ', (m, a) => {
       const g = a.gosterge;
       if (a.sutun == null || g == null) return undefined;
-      if (g === 'eksik') return m.hata.esikEksik(a.sutun);
-      const d = g.secenek;
-      if (typeof d === 'object' && d.ozel === 'eksik') return m.hata.esikEksikSecenek(a.sutun);
-      const ad = duzeyAdi(d, m);
-      return a.p05_yeter === true ? m.hata.esikSecenekHassasiyet(a.sutun, ad) : m.hata.esikSecenek(a.sutun, ad);
+      let ileti: string;
+      const d = g === 'eksik' ? null : g.secenek;
+      if (d === null) ileti = m.hata.esikEksik(a.sutun);
+      else if (typeof d === 'object' && d.ozel === 'eksik') ileti = m.hata.esikEksikSecenek(a.sutun);
+      else {
+        const ad = duzeyAdi(d, m);
+        ileti =
+          a.p05_yeter === true ? m.hata.esikSecenekHassasiyet(a.sutun, ad) : m.hata.esikSecenek(a.sutun, ad);
+      }
+      const diger = a.diger_sutunlar ?? [];
+      return diger.length > 0 ? `${ileti} ${m.hata.esikDiger(liste(diger, m))}` : ileti;
     }),
   },
   IC_HATA: hata('IC_HATA'),
@@ -213,14 +237,19 @@ const TEKNIGI_GIZLI: ReadonlySet<string> = new Set([
  * `SABLON_OKUNAMADI`'nın serde iletisi). Cümle `HATA_TABLOSU`'ndan kurulur: çekirdeğin hatasında
  * alanlardan, ayrıntı `dil`e göre seçilir (spec §6); web tarafının hatasında alan yoktur, ayrıntı
  * tektir ya da (web katmanı kendi kurduysa) `ayrintiEn` ile iki dildedir. Bilinmeyen kod
- * `BILINMEYEN`'in satırını alır, kendi kodunu korur.
+ * `BILINMEYEN`'in satırını alır, kendi kodunu korur. `baglam` alanlarda olmayan, arayüzün bildiği
+ * bilgidir (çalışmanın hassasiyeti; Görev 12b).
  */
-export function hataGosterimi(h: WasmIstemciHatasi, dil: keyof HataAyrintisi = 'tr'): HataGosterimi {
+export function hataGosterimi(
+  h: WasmIstemciHatasi,
+  dil: keyof HataAyrintisi = 'tr',
+  baglam: HataBaglami = {},
+): HataGosterimi {
   const { kod } = h;
   const m = METINLER[dil];
   const satir = tabloSatiri(kod);
   const cekirdek = cekirdekHatasiMi(h);
-  const metin = satir.metin(m, cekirdek ? alanlariTamamla(h.alanlar) : bosAlanlar());
+  const metin = satir.metin(m, cekirdek ? alanlariTamamla(h.alanlar) : bosAlanlar(), baglam);
   const ayrinti = cekirdek ? h.ayrinti[dil] : dil === 'en' ? (h.ayrintiEn ?? h.ayrinti) : h.ayrinti;
   // Alanlar cümleye çevrildiyse (genel metinden ayrı bir cümle) ayrıntı ayrıca gösterilmez.
   const genelMetin = (m.hata.metinler as Record<string, string | undefined>)[kod];

@@ -177,6 +177,7 @@ fn ornekler() -> Vec<(CoreError, HataAlanlari)> {
                 sinir: 0.345,
                 a: 0.024,
                 p05_yeter: false,
+                diger_sutunlar: vec![s("Burs")],
             },
             HataAlanlari {
                 sutun: Some(s("Yas")),
@@ -184,6 +185,7 @@ fn ornekler() -> Vec<(CoreError, HataAlanlari)> {
                 sinir: Some(0.345),
                 a: Some(0.024),
                 p05_yeter: Some(false),
+                diger_sutunlar: vec![s("Burs")],
                 ..bos()
             },
         ),
@@ -229,6 +231,7 @@ fn alanlar_json_bicimi() {
             "sinir": null,
             "a": null,
             "p05_yeter": null,
+            "diger_sutunlar": [],
             "nokta": [],
             "virgul": [],
         })
@@ -295,6 +298,7 @@ fn esik_ulasilamaz_ayrintisi() {
         sinir: 0.344632768,
         a: 0.0242986,
         p05_yeter: false,
+        diger_sutunlar: vec![],
     };
     assert_eq!(
         e.ayrinti_dilde(Dil::Tr),
@@ -310,6 +314,7 @@ fn esik_ulasilamaz_ayrintisi() {
         sinir: 1.0,
         a: 0.0020010,
         p05_yeter: false,
+        diger_sutunlar: vec![],
     };
     assert_eq!(
         e.ayrinti_dilde(Dil::Tr),

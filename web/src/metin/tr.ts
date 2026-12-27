@@ -206,6 +206,11 @@ export const tr: Metinler = {
       `“${sutun}” bilgisinin “${secenek}” seçeneğindeki kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Bu bilgi için «Her seçeneği gruplara orantılı dağıt»ı işaretleyin, denge hassasiyetini “0,05” yapın ya da bu bilgiyi kapatın.`,
     esikSecenek: (sutun, secenek) =>
       `“${sutun}” bilgisinin “${secenek}” seçeneğindeki kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Bu bilgi için «Her seçeneği gruplara orantılı dağıt»ı işaretleyin ya da bu bilgiyi kapatın.`,
+    // Görev 12b (proje sahibi, 27 Aralık 2026); çekirdeğin `hata.esik_diger` ve
+    // `hata.azami_cekim_05` satırlarıyla aynı (`tests/esik.rs`).
+    esikDiger: (liste) => `Aynı sorun şu bilgilerde de var: ${liste}.`,
+    azamiCekim05:
+      'Yeterince dengeli gruplar bulunamadı. Az kişili seçeneği ya da boş hücresi olan bilgileri kapatmayı deneyin.',
     grupBuyukluguAsimi: (nT, nC, toplam, n) =>
       `Gruplar ${sayi(nT)} ve ${sayi(nC)} kişi olarak ayarlanmış; toplam ${sayi(toplam)} kişi, gruplara alınabilecek ${sayi(n)} kişiyi aşıyor. Grup büyüklüklerini azaltın.`,
     // Spec §4.5: Türkçe ad önce.

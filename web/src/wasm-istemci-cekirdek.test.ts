@@ -103,6 +103,7 @@ test('çekirdeğin yapılı hatası alanları ve iki dildeki ayrıntısıyla red
     sinir: null,
     a: null,
     p05_yeter: null,
+    diger_sutunlar: [],
     nokta: [],
     virgul: [],
   };
@@ -455,6 +456,7 @@ test('isci_hata_yaniti_tipli_ve_olumcul', () => {
     sinir: null,
     a: null,
     p05_yeter: null,
+    diger_sutunlar: [],
     nokta: [],
     virgul: [],
   };

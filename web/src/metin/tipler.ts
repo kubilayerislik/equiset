@@ -178,6 +178,13 @@ export type Metinler = {
     esikEksik: (sutun: string) => string;
     esikEksikSecenek: (sutun: string) => string;
     esikSecenekHassasiyet: (sutun: string, secenek: string) => string;
+    /**
+     * Görev 12b (proje sahibi, 27 Aralık 2026): engelleyen başka bilgiler de varsa R1–R3'ün sonuna
+     * eklenen cümle; `liste` kurulmuş liste (`hatalar.ts`, uzunsa `uyari.listeKalan` ile kısalır).
+     */
+    esikDiger: (liste: string) => string;
+    /** Görev 12b: `AZAMI_CEKIM_ASILDI`, çalışmanın hassasiyeti zaten 0,05 iken. */
+    azamiCekim05: string;
     esikSecenek: (sutun: string, secenek: string) => string;
     grupBuyukluguAsimi: (nT: number, nC: number, toplam: number, n: number) => string;
     /**

@@ -147,9 +147,13 @@ pub struct HataAlanlari {
     pub sinir: Option<f64>,
     /// `ESIK_ULASILAMAZ`: kabul eşiği a.
     pub a: Option<f64>,
-    /// `ESIK_ULASILAMAZ`: sınır pₐ = 0,05'teki eşiği aşmıyor; denge hassasiyetini "0,05" yapmak
-    /// bu göstergenin koyduğu engeli kaldırır (K1, iletinin R3a satırı).
+    /// `ESIK_ULASILAMAZ`: engelleyen bütün göstergelerin sınırı pₐ = 0,05'teki eşiği aşmıyor;
+    /// denge hassasiyetini "0,05" yapmak bütün engelleri kaldırır (K1, iletinin R3a satırı;
+    /// Görev 12b, proje sahibi 27 Aralık 2026).
     pub p05_yeter: Option<bool>,
+    /// `ESIK_ULASILAMAZ`: eşiği engelleyen öteki bilgilerin başlıkları, sütun sırasıyla,
+    /// yinelenmeden; `sutun` içinde değildir (Görev 12b: iletinin sonundaki liste cümlesi).
+    pub diger_sutunlar: Vec<String>,
     /// `ONDALIK_AYIRICI_CELISKI`: ondalık için nokta kullanan örnekler.
     pub nokta: Vec<String>,
     /// `ONDALIK_AYIRICI_CELISKI`: ondalık için virgül kullanan örnekler.
@@ -270,7 +274,8 @@ pub enum CoreError {
     #[error("şablon okunamadı: {0}")]
     SablonOkunamadi(Ayrinti),
     /// Tek bir 0/1 göstergenin M'ye koyduğu alt sınır kabul eşiğini aşıyor: hiçbir atama kabul
-    /// edilemez (spec §5, karar 6). Çekilişten önce saptanır.
+    /// edilemez (spec §5, karar 6). Çekilişten önce saptanır. Alanlar kodlanmış sütun sırasıyla
+    /// ilk engelleyen göstergeye aittir; öteki engelleyen bilgiler `diger_sutunlar`'dadır.
     #[error("eşik ulaşılamaz: {sutun} (sınır {sinir}, a {a})")]
     EsikUlasilamaz {
         /// Göstergenin geldiği özgün sütunun başlığı.
@@ -279,8 +284,12 @@ pub enum CoreError {
         /// d_j,min² / V_jj.
         sinir: f64,
         a: f64,
-        /// Sınır pₐ = 0,05'teki eşiği aşmıyor (`esik::esik_denetle`; K1).
+        /// Engelleyen bütün göstergelerin sınırı pₐ = 0,05'teki eşiği aşmıyor
+        /// (`esik::esik_denetle`; K1, Görev 12b).
         p05_yeter: bool,
+        /// Engelleyen öteki bilgilerin başlıkları (sütun sırasıyla, yinelenmeden; `sutun`
+        /// hariç).
+        diger_sutunlar: Vec<String>,
     },
     /// Beklenmeyen iç hata. Ayrıntı iki dildedir (`AyrintiMetinleri::ic_*`); alttaki
     /// kütüphanenin iletisi `Ayrinti::ham`.
@@ -467,12 +476,14 @@ impl CoreError {
                 sinir,
                 a,
                 p05_yeter,
+                diger_sutunlar,
             } => HataAlanlari {
                 sutun: Some(sutun.clone()),
                 gosterge: Some(gosterge.clone()),
                 sinir: Some(*sinir),
                 a: Some(*a),
                 p05_yeter: Some(*p05_yeter),
+                diger_sutunlar: diger_sutunlar.clone(),
                 ..bos()
             },
         }
@@ -552,6 +563,7 @@ mod tests {
                 sinir: 1.0,
                 a: 0.5,
                 p05_yeter: false,
+                diger_sutunlar: vec![],
             },
             CoreError::IcHata(Ayrinti::ham("x")),
         ];

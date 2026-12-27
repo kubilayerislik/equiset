@@ -201,6 +201,10 @@ export const en: Metinler = {
       `No assignment can reach the required balance: the people in the “${secenek}” category of “${sutun}” cannot be split evenly enough between the two groups. Tick “Distribute each category proportionally between the groups” for this variable, set the balance strictness to “0.05”, or turn this variable off.`,
     esikSecenek: (sutun, secenek) =>
       `No assignment can reach the required balance: the people in the “${secenek}” category of “${sutun}” cannot be split evenly enough between the two groups. Tick “Distribute each category proportionally between the groups” for this variable, or turn this variable off.`,
+    // Görev 12b (proje sahibi, 27 Aralık 2026).
+    esikDiger: (liste) => `The same problem also affects: ${liste}.`,
+    azamiCekim05:
+      'No sufficiently balanced groups were found. Try turning off variables that have small categories or empty cells.',
     grupBuyukluguAsimi: (nT, nC, toplam, n) =>
       `The groups are set to ${kisi(nT)} and ${kisi(nC)}; the total of ${kisi(toplam)} is more than the ${kisi(n)} who can be assigned. Make the groups smaller.`,
     // Görev 9. Spec §4.5: the English name first.

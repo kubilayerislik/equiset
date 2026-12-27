@@ -432,8 +432,13 @@ fn hata_alanlari_ve_ayrinti() {
         sinir: 1.0,
         a: 0.5,
         p05_yeter: false,
+        diger_sutunlar: vec!["Bölüm".into()],
     }
     .alanlar();
+    assert_eq!(
+        serde_json::to_value(&s).unwrap()["diger_sutunlar"],
+        serde_json::json!(["Bölüm"])
+    );
     assert_eq!(
         serde_json::to_value(&s).unwrap()["gosterge"],
         serde_json::json!({"secenek": {"ozel": "eksik"}})
@@ -470,6 +475,16 @@ fn arayuz_metinleri_cekirdekle_ayni() {
                 "{dosya} {satir}: {kalip}"
             );
         }
+        // Görev 12b (proje sahibi, 27 Aralık 2026): öteki engelleyenlerin listesi cümlesi
+        // (`hata.esikDiger`) ve hassasiyet zaten 0,05 iken `AZAMI_CEKIM_ASILDI`'nın biçimi
+        // (`hata.azamiCekim05`).
+        let diger = (h.esik_diger)("${liste}");
+        assert!(ts.contains(&format!("`{diger}`")), "{dosya} liste: {diger}");
+        let azami = h.azami_cekim_05;
+        assert!(
+            ts.contains(&format!("'{azami}'")) || ts.contains(&format!("\"{azami}\"")),
+            "{dosya} AZAMI 0,05: {azami}"
+        );
     }
 }
 
@@ -544,6 +559,118 @@ fn r3b_sinir_iki_esigin_de_ustunde() {
         .expect("0,05'te de reddedilmeliydi");
     assert_eq!(e05.kod(), "ESIK_ULASILAMAZ");
     assert_eq!(e05.alanlar().p05_yeter, Some(false));
+}
+
+/// N = 60 (30/30): Kimlik, A ("Evet" `a_evet` kişide), B ("Evet" `b_evet` kişide; A'dan
+/// bağımsız bir sırayla), Puan. İki seçenekli her sütunun tek göstergesi; K = 3.
+fn iki_secenekli(a_evet: usize, b_evet: usize) -> Vec<u8> {
+    let evet = |kosul: bool| H::M(if kosul { "Evet" } else { "Hayır" }.into());
+    let satirlar: Vec<Vec<H>> = (0..60)
+        .map(|i| {
+            vec![
+                H::M(format!("K{i:03}")),
+                evet((i * 7) % 60 < a_evet),
+                evet((i * 11 + 13) % 60 < b_evet),
+                H::S(puan(i, 11)),
+            ]
+        })
+        .collect();
+    xlsx(&["Kimlik", "A", "B", "Puan"], &satirlar)
+}
+
+fn iki_secenekli_yapilandirma(b: &[u8], p_a: AcceptanceProb) -> AllocationConfig {
+    let roller = [
+        Role::Id,
+        Role::Categorical,
+        Role::Categorical,
+        Role::Numeric,
+    ];
+    yapilandirma(
+        b,
+        "Sheet1",
+        &roller,
+        30,
+        30,
+        p_a,
+        MissingMethod::MeanIndicator,
+    )
+}
+
+/// Görev 12b (proje sahibi, 27 Aralık 2026): denetim ilk engelleyen bilgide durmaz. İki bilgi
+/// de 0,001'deki eşiği aşar (A: k = 9, sınır ≈ 0,129; B: k = 29, sınır ≈ 0,066; r = 3'te a ≈
+/// 0,024). İleti ilk engelleyeni (sütun sırasıyla A) adıyla söyler; B öteki engelleyenler
+/// listesindedir. İkisinin sınırı da 0,05'teki eşiğin (≈ 0,352) altında: `p05_yeter` doğru.
+#[test]
+fn iki_engelleyen_bilgi_listelenir() {
+    let b = iki_secenekli(9, 29);
+    let e = Allocator::new(&b, iki_secenekli_yapilandirma(&b, AcceptanceProb::P001))
+        .err()
+        .expect("0,001'de reddedilmeliydi");
+    assert_eq!(e.kod(), "ESIK_ULASILAMAZ", "{e:?}");
+    let al = e.alanlar();
+    assert_eq!(al.sutun.as_deref(), Some("A"), "{al:?}");
+    assert!(
+        matches!(al.gosterge, Some(GostergeTuru::Secenek(_))),
+        "{al:?}"
+    );
+    assert_eq!(al.diger_sutunlar, vec!["B".to_string()], "{al:?}");
+    assert_eq!(al.p05_yeter, Some(true), "{al:?}");
+    // 0,05'te ikisi de denetimden geçer.
+    assert!(Allocator::new(&b, iki_secenekli_yapilandirma(&b, AcceptanceProb::P05)).is_ok());
+}
+
+/// Görev 12b: A 0,05'te çözülür (k = 29, sınır ≈ 0,066 < 0,352), B çözülmez (k = 1, sınır 1).
+/// İleti A'yı söyler (R3) ama "0,05" önerisi yalnızca bütün engeller 0,05'te kalkıyorsa yazılır:
+/// `p05_yeter` yanlış (R3b).
+#[test]
+fn biri_05te_cozulur_obur_cozulmez_r3b() {
+    let b = iki_secenekli(29, 1);
+    let e = Allocator::new(&b, iki_secenekli_yapilandirma(&b, AcceptanceProb::P001))
+        .err()
+        .expect("0,001'de reddedilmeliydi");
+    let al = e.alanlar();
+    assert_eq!(al.sutun.as_deref(), Some("A"), "{al:?}");
+    assert!(
+        matches!(al.gosterge, Some(GostergeTuru::Secenek(_))),
+        "{al:?}"
+    );
+    assert_eq!(al.diger_sutunlar, vec!["B".to_string()], "{al:?}");
+    assert_eq!(al.p05_yeter, Some(false), "{al:?}");
+    // 0,05'te yalnızca B kalır.
+    let e05 = Allocator::new(&b, iki_secenekli_yapilandirma(&b, AcceptanceProb::P05))
+        .err()
+        .expect("0,05'te B yüzünden reddedilmeliydi");
+    let al05 = e05.alanlar();
+    assert_eq!(al05.sutun.as_deref(), Some("B"), "{al05:?}");
+    assert!(al05.diger_sutunlar.is_empty(), "{al05:?}");
+    assert_eq!(al05.p05_yeter, Some(false), "{al05:?}");
+}
+
+/// Görev 12b: tek bir engelleyen bilgide öteki engelleyenler listesi boştur; aynı bilginin
+/// birden çok seçeneği engellese de bilgi listede kendini yinelemez. Durum: üç tek kişilik
+/// seçenek (W, X, Y) ve kalanı Z; hangisi başvuru seçeneği olursa olsun en az iki tek kişilik
+/// seçeneğin göstergesi sınırı (1) aşar.
+#[test]
+fn ayni_bilginin_seceneklerinde_liste_bos() {
+    let satirlar: Vec<Vec<H>> = (0..60)
+        .map(|i| {
+            let d = match i {
+                5 => "W",
+                23 => "X",
+                41 => "Y",
+                _ => "Z",
+            };
+            vec![H::M(format!("K{i:03}")), H::M(d.into()), H::S(puan(i, 11))]
+        })
+        .collect();
+    let b = xlsx(&["Kimlik", "Durum", "Puan"], &satirlar);
+    let e = Allocator::new(&b, durum_yapilandirmasi(&b, AcceptanceProb::P01))
+        .err()
+        .expect("reddedilmeliydi");
+    let al = e.alanlar();
+    assert_eq!(al.sutun.as_deref(), Some("Durum"), "{al:?}");
+    assert!(al.diger_sutunlar.is_empty(), "{al:?}");
+    assert_eq!(al.p05_yeter, Some(false), "{al:?}");
 }
 
 fn oku(ad: &str) -> Vec<u8> {

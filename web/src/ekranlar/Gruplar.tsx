@@ -211,7 +211,12 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
           {iptalEdildi && (
             <HataKutusu tur="bilgi" {...hataGosterimi({ kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ayrinti: '' }, dil)} />
           )}
-          {calismaHatasi && <HataKutusu tur="hata" {...hataGosterimi(calismaHatasi, dil)} />}
+          {calismaHatasi && (
+            <HataKutusu
+              tur="hata"
+              {...hataGosterimi(calismaHatasi, dil, { hassasiyet: calismaHatasi.hassasiyet })}
+            />
+          )}
           {kalanHatasi && <HataKutusu tur="hata" {...hataGosterimi(kalanHatasi, dil)} />}
         </div>
       )}

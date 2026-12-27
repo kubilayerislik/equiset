@@ -93,8 +93,11 @@ export type Calisma =
   | { tur: "bitti" }
   /** Kullanıcı iptal etti; Gruplar'da bildirim gösterilir. */
   | { tur: "iptal" }
-  /** Hata nesnesi (çekirdeğin yapılı hatası ya da web hatası) olduğu gibi taşınır. */
-  | ({ tur: "hata" } & WasmIstemciHatasi);
+  /**
+   * Hata nesnesi (çekirdeğin yapılı hatası ya da web hatası) olduğu gibi taşınır; `hassasiyet`
+   * hatayı üreten çalışmanın denge hassasiyetidir (`AZAMI_CEKIM_ASILDI`'nın biçimi; Görev 12b).
+   */
+  | ({ tur: "hata"; hassasiyet?: AcceptanceProb } & WasmIstemciHatasi);
 
 /** Çekirdeğin ürettiği üç APA tablosu biçimi. */
 export type ApaUcBicim = { tr_virgul: ApaTablosu; tr_nokta: ApaTablosu; en: ApaTablosu };
@@ -634,8 +637,9 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
     case "calismaIptal":
       return { ...d, calisma: { tur: "iptal" } };
     case "calismaHata": {
+      // Çalışma sürerken ayarlar değişmez (Oluşturuluyor adımı); `gelismis.p_a` çalışmanınkidir.
       const { tur: _tur, ...hata } = e;
-      return { ...d, calisma: { tur: "hata", ...hata } };
+      return { ...d, calisma: { tur: "hata", ...hata, hassasiyet: d.gelismis.p_a } };
     }
     case "alfaSec":
       return d.sonuc ? { ...d, sonAlfa: e.alfa, sonuc: { ...d.sonuc, alfa: e.alfa } } : d;

@@ -320,6 +320,75 @@ test('ESIK_ULASILAMAZ: R0–R3b gösterge türüne ve p05_yeter alanına göre, 
   }
 });
 
+// Görev 12b (proje sahibi, 27 Aralık 2026): engelleyen başka bilgiler de varsa iletinin sonuna
+// liste cümlesi eklenir; uzun liste "ve {n} tane daha" ile kısalır.
+test('ESIK_ULASILAMAZ: öteki engelleyen bilgiler iletinin sonundaki cümlede, iki dilde', () => {
+  const esik = (alanlar: Partial<HataAlanlari>, dil: 'tr' | 'en') =>
+    hataGosterimi(ch('ESIK_ULASILAMAZ', { sinir: 0.3, a: 0.02, ...alanlar }, 'x'), dil).metin;
+  const evet: Duzey = 'Evet';
+  for (const [dil, m] of [['tr', tr], ['en', en]] as const) {
+    // İki engelleyen bilgi: ilk bilginin satırı ve liste cümlesi.
+    assert.equal(
+      esik({ sutun: 'A', gosterge: { secenek: evet }, p05_yeter: true, diger_sutunlar: ['B'] }, dil),
+      `${m.hata.esikSecenekHassasiyet('A', 'Evet')} ${m.hata.esikDiger(m.uyari.tirnak('B'))}`,
+    );
+    // Biri 0,05'te çözülen, öbürü çözülmeyen iki bilgi: çekirdek p05_yeter'i yanlış verir → R3b.
+    assert.equal(
+      esik({ sutun: 'A', gosterge: { secenek: evet }, p05_yeter: false, diger_sutunlar: ['B'] }, dil),
+      `${m.hata.esikSecenek('A', 'Evet')} ${m.hata.esikDiger(m.uyari.tirnak('B'))}`,
+    );
+    // R1 ve R2'ye de eklenir; liste sütun sırasıyla.
+    assert.equal(
+      esik({ sutun: 'Yaş', gosterge: 'eksik', diger_sutunlar: ['B', 'C'] }, dil),
+      `${m.hata.esikEksik('Yaş')} ${m.hata.esikDiger(`${m.uyari.tirnak('B')}, ${m.uyari.tirnak('C')}`)}`,
+    );
+    // Tek engelleyen bilgi: cümle yok.
+    assert.equal(esik({ sutun: 'Yaş', gosterge: 'eksik', diger_sutunlar: [] }, dil), m.hata.esikEksik('Yaş'));
+    // Uzun liste: ilk 10 bilgi ve "ve {n} tane daha".
+    const adlar = Array.from({ length: 12 }, (_, i) => `S${i + 1}`);
+    const uzun = esik({ sutun: 'Yaş', gosterge: 'eksik', diger_sutunlar: adlar }, dil);
+    const ilk10 = adlar.slice(0, 10).map(m.uyari.tirnak).join(', ');
+    assert.equal(uzun, `${m.hata.esikEksik('Yaş')} ${m.hata.esikDiger(m.uyari.listeKalan(ilk10, 2))}`);
+  }
+  assert.ok(
+    esik({ sutun: 'A', gosterge: 'eksik', diger_sutunlar: ['B'] }, 'tr').endsWith(
+      ' Aynı sorun şu bilgilerde de var: “B”.',
+    ),
+  );
+  assert.ok(
+    esik({ sutun: 'A', gosterge: 'eksik', diger_sutunlar: ['B'] }, 'en').endsWith(' The same problem also affects: “B”.'),
+  );
+});
+
+// Görev 12b (proje sahibi, 27 Aralık 2026): hassasiyet zaten 0,05 iken "0,05 yapın" önerisi yok.
+test('AZAMI_CEKIM_ASILDI: hassasiyet 0,05 iken ayrı biçim, öteki hassasiyetlerde genel metin; iki dilde', () => {
+  const h = ch('AZAMI_CEKIM_ASILDI', { n: 200 }, 'çekim: 1000000, r: 3, K: 4, N: 200');
+  for (const [dil, m] of [['tr', tr], ['en', en]] as const) {
+    const g05 = hataGosterimi(h, dil, { hassasiyet: '0.05' });
+    assert.equal(g05.metin, m.hata.azamiCekim05);
+    assert.equal(g05.teknik, null);
+    assert.equal(g05.sinif, 'yonlendirme');
+    for (const hassasiyet of ['0.01', '0.001'] as const) {
+      assert.equal(hataGosterimi(h, dil, { hassasiyet }).metin, m.hata.metinler.AZAMI_CEKIM_ASILDI);
+    }
+    // Hassasiyet bilinmiyorsa genel metin.
+    assert.equal(hataGosterimi(h, dil).metin, m.hata.metinler.AZAMI_CEKIM_ASILDI);
+  }
+  assert.equal(
+    tr.hata.azamiCekim05,
+    'Yeterince dengeli gruplar bulunamadı. Az kişili seçeneği ya da boş hücresi olan bilgileri kapatmayı deneyin.',
+  );
+  assert.equal(
+    en.hata.azamiCekim05,
+    'No sufficiently balanced groups were found. Try turning off variables that have small categories or empty cells.',
+  );
+  // Öteki kodlar hassasiyete bakmaz.
+  assert.equal(
+    hataGosterimi(ch('KABUL_YOK'), 'tr', { hassasiyet: '0.05' }).metin,
+    HATA_METINLERI.KABUL_YOK,
+  );
+});
+
 test('grup sayıları cümleye çevrilince teknik null; AZAMI_CEKIM_ASILDI ayrıntısı hiç gösterilmez', () => {
   assert.equal(hataGosterimi(ch('GRUP_COK_KUCUK', { n_t: 1, n_c: 5 }, 'n_t: 1, n_c: 5')).teknik, null);
   assert.equal(

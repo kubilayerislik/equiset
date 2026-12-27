@@ -142,6 +142,9 @@ pub const EN: Metinler = Metinler {
         esik_eksik_secenek: hata::esik_eksik_secenek,
         esik_secenek_hassasiyet: hata::esik_secenek_hassasiyet,
         esik_secenek: hata::esik_secenek,
+        // Görev 12b (proje sahibi, 27 Aralık 2026).
+        esik_diger: hata::esik_diger,
+        azami_cekim_05: "No sufficiently balanced groups were found. Try turning off variables that have small categories or empty cells.",
     },
     // Kesin (proje sahibi, 27 Aralık 2026). İngilizce sonuç dosyasına yazılır (`io::sonuc`).
     excel: ExcelMetinleri {
@@ -271,6 +274,10 @@ mod hata {
         format!(
             "No assignment can reach the required balance: the people in the “{secenek}” category of “{sutun}” cannot be split evenly enough between the two groups. Tick “Distribute each category proportionally between the groups” for this variable, or turn this variable off."
         )
+    }
+
+    pub fn esik_diger(liste: &str) -> String {
+        format!("The same problem also affects: {liste}.")
     }
 }
 

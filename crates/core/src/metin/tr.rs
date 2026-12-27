@@ -143,6 +143,9 @@ pub const TR: Metinler = Metinler {
         esik_eksik_secenek: hata::esik_eksik_secenek,
         esik_secenek_hassasiyet: hata::esik_secenek_hassasiyet,
         esik_secenek: hata::esik_secenek,
+        // Görev 12b (proje sahibi, 27 Aralık 2026).
+        esik_diger: hata::esik_diger,
+        azami_cekim_05: "Yeterince dengeli gruplar bulunamadı. Az kişili seçeneği ya da boş hücresi olan bilgileri kapatmayı deneyin.",
     },
     // v0.3.1'deki metinlerle aynıdır (io/sonuc.rs'ten taşındı).
     excel: ExcelMetinleri {
@@ -271,6 +274,10 @@ mod hata {
         format!(
             "“{sutun}” bilgisinin “{secenek}” seçeneğindeki kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Bu bilgi için «Her seçeneği gruplara orantılı dağıt»ı işaretleyin ya da bu bilgiyi kapatın."
         )
+    }
+
+    pub fn esik_diger(liste: &str) -> String {
+        format!("Aynı sorun şu bilgilerde de var: {liste}.")
     }
 }
 

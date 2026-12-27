@@ -66,10 +66,16 @@ sinir: number | null,
  */
 a: number | null, 
 /**
- * `ESIK_ULASILAMAZ`: sınır pₐ = 0,05'teki eşiği aşmıyor; denge hassasiyetini "0,05" yapmak
- * bu göstergenin koyduğu engeli kaldırır (K1, iletinin R3a satırı).
+ * `ESIK_ULASILAMAZ`: engelleyen bütün göstergelerin sınırı pₐ = 0,05'teki eşiği aşmıyor;
+ * denge hassasiyetini "0,05" yapmak bütün engelleri kaldırır (K1, iletinin R3a satırı;
+ * Görev 12b, proje sahibi 27 Aralık 2026).
  */
 p05_yeter: boolean | null, 
+/**
+ * `ESIK_ULASILAMAZ`: eşiği engelleyen öteki bilgilerin başlıkları, sütun sırasıyla,
+ * yinelenmeden; `sutun` içinde değildir (Görev 12b: iletinin sonundaki liste cümlesi).
+ */
+diger_sutunlar: Array<string>, 
 /**
  * `ONDALIK_AYIRICI_CELISKI`: ondalık için nokta kullanan örnekler.
  */

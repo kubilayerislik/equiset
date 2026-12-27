@@ -123,6 +123,11 @@ metin_yapilari! {
     /// göstergenin türüne göre seçilir. R0 sütun adı yokken; R1 eksik göstergesi; R2 "Eksik"
     /// seçeneğinin göstergesi; R3 başka bir seçeneğin göstergesi: 0,05'teki eşik yetiyorsa
     /// (`HataAlanlari::p05_yeter`) hassasiyet önerili R3a, yoksa R3b.
+    ///
+    /// Görev 12b (proje sahibi, 27 Aralık 2026): engelleyen başka bilgiler de varsa iletinin
+    /// sonuna liste cümlesi (`esik_diger`) eklenir; `p05_yeter` engelleyen bütün bilgiler için
+    /// doğru olmalıdır. `AZAMI_CEKIM_ASILDI`'nın hassasiyet zaten 0,05 iken biçimi
+    /// `azami_cekim_05`'tir (öteki hassasiyetlerde arayüzün genel metni).
     pub struct HataMetinleri {
         /// R0: sütun adı yok.
         metin esik_genel: &'static str;
@@ -134,6 +139,10 @@ metin_yapilari! {
         kalip esik_secenek_hassasiyet: fn(&str, &str) -> String => ("A", "B");
         /// R3b: başka bir seçenek, 0,05 önerisiz (sütun, seçeneğin görünen adı).
         kalip esik_secenek: fn(&str, &str) -> String => ("A", "B");
+        /// R0–R3'ün sonuna eklenen cümle: engelleyen öteki bilgiler (kurulmuş liste; Görev 12b).
+        kalip esik_diger: fn(&str) -> String => ("“B”, “C”");
+        /// `AZAMI_CEKIM_ASILDI`, hassasiyet zaten 0,05 iken (Görev 12b).
+        metin azami_cekim_05: &'static str;
     }
 
     /// Makinenin okuduğu dile bağlı değerlerin görünen adları (spec §4.3, karar 7). Dosyada

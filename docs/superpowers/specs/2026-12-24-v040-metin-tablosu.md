@@ -36,13 +36,13 @@ satırların durumu "Kesin (27 Aralık)". Tablodaki her TR metni koddakiyle harf
 | Bölüm | Satır |
 |---|---|
 | 1. Arayüz | 260 |
-| 2. Hata ve yönlendirme | 128 |
+| 2. Hata ve yönlendirme | 130 |
 | 3. Excel | 70 |
 | 4. APA | 22 |
-| 5. `ESIK_ULASILAMAZ` | 11 |
+| 5. `ESIK_ULASILAMAZ` | 13 |
 | 6. Varsayılan grup adları | 4 |
 | 7. `docs/v040-istekler.md`'deki iki gözden geçirme notu | 2 |
-| Toplam (kod anahtarı) | 497 (core 175, web 322) |
+| Toplam (kod anahtarı) | 501 (core 177, web 324) |
 | 8. Metin kümelerinin dışındaki v0.3.1 metinleri (`dis:`) | 8 |
 
 ## 0. Kararlar (proje sahibi, 27 Aralık 2026)
@@ -79,9 +79,13 @@ denetimi).
   Small categories · Small categories + {etiket} · Missing: {baslik}; Atama başlıkları Row number · Group · Stratum ·
   Reason not assigned; çakışma eki " (assignment)" / " (assignment {n})".
 
-**Bilinen durum (soru değil):** `AZAMI_CEKIM_ASILDI` iletisi seçili hassasiyet zaten "0,05" iken de "Denge
-hassasiyetini “0,05” yapın." der; ikinci cümle ("Sorun sürerse …") o durumda da işe yarayan öneridir. İleti genel
-metindir, seçili hassasiyete bakmaz (bugünkü davranış).
+**İki ileti kararı (proje sahibi, 27 Aralık 2026; plan Görev 12b).** İki yeni cümle "Kesin (27 Aralık)":
+- `AZAMI_CEKIM_ASILDI`: hatayı üreten çalışmanın hassasiyeti zaten 0,05 ise ileti "0,05 yapın" önerisi olmadan
+  `hata.azamiCekim05` / `hata.azami_cekim_05` biçimini alır (bölüm 2.3). Öteki hassasiyetlerde metin bugünkü gibi
+  kalır (`hata.metinler.AZAMI_CEKIM_ASILDI`). Hassasiyet hatayla birlikte saklanır (`model/durum.ts`,
+  `calismaHata`); hatadan sonra hassasiyeti değiştirmek iletiyi değiştirmez.
+- `ESIK_ULASILAMAZ`: denetim ilk engelleyen bilgide durmaz; engelleyen başka bilgiler de varsa iletinin sonuna liste
+  cümlesi (`hata.esikDiger` / `hata.esik_diger`) eklenir (bölüm 5).
 
 ## 1. Arayüz
 
@@ -517,7 +521,8 @@ Yer: hata kutusu · hatalar.ts.
 
 ### 2.3 `hata` (adlı ve sayılı iletiler)
 
-Yer: hata kutusu · hatalar.ts.
+Yer: hata kutusu · hatalar.ts; `core:hata.azami_cekim_05` çekirdekteki eşi (`crates/core/tests/esik.rs`,
+`arayuz_metinleri_cekirdekle_ayni`).
 
 | Anahtar | Yer | TR (kesin, harfiyen) | EN (kesin) | Değişen yerler | Durum |
 |---|---|---|---|---|---|
@@ -528,6 +533,8 @@ Yer: hata kutusu · hatalar.ts.
 | `web:hata.grupCokKucuk` | hata kutusu | Gruplar {nT} ve {nC} kişi olarak ayarlanmış; her grupta en az 2 kişi olmalı. Grup büyüklüklerini artırın. | The groups are set to {nT} people and {nC} people; each group needs at least 2 people. Make the groups larger. | `{nT}`, `{nC}` | Kesin (27 Aralık) · EN tekil–çoğul |
 | `web:hata.grupBuyukluguAsimi` | hata kutusu | Gruplar {nT} ve {nC} kişi olarak ayarlanmış; toplam {toplam} kişi, gruplara alınabilecek {n} kişiyi aşıyor. Grup büyüklüklerini azaltın. | The groups are set to {nT} people and {nC} people; the total of {toplam} people is more than the {n} people who can be assigned. Make the groups smaller. | `{nT}`, `{nC}`, `{toplam}`, `{n}` | Kesin (27 Aralık) · EN tekil–çoğul |
 | `web:hata.sayfaYok` | hata kutusu | “{trAd}” / “{enAd}” sayfası yok | Sheet “{enAd}” / “{trAd}” is missing | `{trAd}`, `{enAd}` | Kesin (27 Aralık) |
+| `web:hata.azamiCekim05` | hata kutusu | Yeterince dengeli gruplar bulunamadı. Az kişili seçeneği ya da boş hücresi olan bilgileri kapatmayı deneyin. | No sufficiently balanced groups were found. Try turning off variables that have small categories or empty cells. | — | Kesin (27 Aralık) |
+| `core:hata.azami_cekim_05` | yalnız test | Yeterince dengeli gruplar bulunamadı. Az kişili seçeneği ya da boş hücresi olan bilgileri kapatmayı deneyin. | No sufficiently balanced groups were found. Try turning off variables that have small categories or empty cells. | — | Kesin (27 Aralık) |
 | `web:hata.parametrelerBirdenCok` | hata kutusu | Equiset ayarları birden çok sayfada var: {liste}. Yalnızca birini bırakıp öbürlerini silin ve dosyayı yeniden seçin. | This file has Equiset settings on more than one sheet: {liste}. Keep only one of them, delete the others and choose the file again. | `{liste}` | Kesin (27 Aralık) · **K3** |
 
 ### 2.4 `teknik` (Ayrıntı)
@@ -777,7 +784,7 @@ Yer: "APA Tablo"/"APA Table" sayfaları · apa/. TR ve EN metinler v0.3.1'de kes
 ## 5. `ESIK_ULASILAMAZ` (K1)
 
 Yer: hata kutusu · hatalar.ts (yönlendirme, kod görünmez); çekirdeğin aynı metinleri `crates/core/src/metin/{tr,en}.rs`
-`hata.*` (`crates/core/tests/esik.rs`, `arayuz_metinleri_cekirdekle_ayni`: beş satır iki dilde arayüzün metniyle
+`hata.*` (`crates/core/tests/esik.rs`, `arayuz_metinleri_cekirdekle_ayni`: beş satır ve liste cümlesi iki dilde arayüzün metniyle
 aynı); Ayrıntı · error.rs.
 
 **Seçim** (`web/src/hatalar.ts`, `ESIK_ULASILAMAZ` satırı; alanlar çekirdekten, `HataAlanlari`):
@@ -789,12 +796,21 @@ aynı); Ayrıntı · error.rs.
 | R2 | `gosterge` = "Eksik" seçeneği (seçenekli sütunda boş hücre; yalnız «Gruplara al») | `hata.esikEksikSecenek` / `hata.esik_eksik_secenek` |
 | R3a | başka bir seçenek ve `p05_yeter` doğru | `hata.esikSecenekHassasiyet` / `hata.esik_secenek_hassasiyet` |
 | R3b | başka bir seçenek, öteki durumlar | `hata.esikSecenek` / `hata.esik_secenek` |
+| + liste | engelleyen başka bilgiler de var (`diger_sutunlar` boş değil); R1–R3'ün sonuna boşlukla eklenir | `hata.esikDiger` / `hata.esik_diger` |
 
-`p05_yeter` (`HataAlanlari`, `CoreError::EsikUlasilamaz`): sınır pₐ = 0,05'teki eşiği aşmıyor
-(`esik::esik_denetle`; aynı karşılaştırma, `ki_kare_yuzdelik(0,05; r)`). Seçili hassasiyet zaten 0,05 ise sınır o
-eşiği aştığı için yanlıştır; böylece "0,05" önerisi yalnızca işe yarayacakken yazılır. Testler: `tests/esik.rs`
-`r3a_sinir_iki_esik_arasinda` (sınır 0,01'deki eşiğin üstünde, 0,05'tekinin altında; 0,05'te atama denetimden geçer)
-ve `r3b_sinir_iki_esigin_de_ustunde`; satır seçimi `web/src/hatalar.test.ts`.
+Görev 12b (proje sahibi, 27 Aralık 2026): denetim ilk engelleyen bilgide durmaz; bütün 0/1 sütunların sınırı
+hesaplanır. İleti ilk engelleyen bilgiyi (kodlanmış sütun sırasıyla) adıyla söyler ve satır onun türüne göre seçilir.
+Öteki engelleyen bilgilerin başlıkları `diger_sutunlar`'dadır (`HataAlanlari`, `CoreError::EsikUlasilamaz`; sütun
+sırasıyla, yinelenmeden; aynı bilginin başka bir seçeneği listeye girmez). Liste `hatalar.ts`'te tırnaklı adlarla
+kurulur; on bilgiden uzunsa `uyari.listeKalan` ("ve {n} tane daha" / "and {n} more") ile kısalır.
+
+`p05_yeter` (`HataAlanlari`, `CoreError::EsikUlasilamaz`): engelleyen bütün göstergelerin sınırı pₐ = 0,05'teki eşiği
+aşmıyor (`esik::esik_denetle`; aynı karşılaştırma, `ki_kare_yuzdelik(0,05; r)`). Seçili hassasiyet zaten 0,05 ise
+sınırlar o eşiği aştığı için yanlıştır; engelleyenlerden biri 0,05'te de engelliyorsa yanlıştır. Böylece "0,05" önerisi
+yalnızca bütün engelleri kaldıracakken yazılır. Testler: `tests/esik.rs` `r3a_sinir_iki_esik_arasinda` (sınır 0,01'deki
+eşiğin üstünde, 0,05'tekinin altında; 0,05'te atama denetimden geçer), `r3b_sinir_iki_esigin_de_ustunde`,
+`iki_engelleyen_bilgi_listelenir`, `biri_05te_cozulur_obur_cozulmez_r3b`, `ayni_bilginin_seceneklerinde_liste_bos`;
+satır seçimi ve liste cümlesi `web/src/hatalar.test.ts`.
 
 | Anahtar | Yer | TR (kesin, harfiyen) | EN (kesin) | Değişen yerler | Durum |
 |---|---|---|---|---|---|
@@ -803,11 +819,13 @@ ve `r3b_sinir_iki_esigin_de_ustunde`; satır seçimi `web/src/hatalar.test.ts`.
 | `web:hata.esikEksikSecenek` | hata kutusu | “{sutun}” bilgisi boş olan kişiler (“Eksik” seçeneği) iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın. | No assignment can reach the required balance: the people with an empty “{sutun}” value (the “Missing” category) cannot be split evenly enough between the two groups. Fill in the empty cells, choose “Exclude” under “People with missing information”, or turn this variable off. | `{sutun}` | Kesin (27 Aralık) · **K1** |
 | `web:hata.esikSecenekHassasiyet` | hata kutusu | “{sutun}” bilgisinin “{secenek}” seçeneğindeki kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Bu bilgi için «Her seçeneği gruplara orantılı dağıt»ı işaretleyin, denge hassasiyetini “0,05” yapın ya da bu bilgiyi kapatın. | No assignment can reach the required balance: the people in the “{secenek}” category of “{sutun}” cannot be split evenly enough between the two groups. Tick “Distribute each category proportionally between the groups” for this variable, set the balance strictness to “0.05”, or turn this variable off. | `{sutun}`, `{secenek}` | Kesin (27 Aralık) · **K1** |
 | `web:hata.esikSecenek` | hata kutusu | “{sutun}” bilgisinin “{secenek}” seçeneğindeki kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Bu bilgi için «Her seçeneği gruplara orantılı dağıt»ı işaretleyin ya da bu bilgiyi kapatın. | No assignment can reach the required balance: the people in the “{secenek}” category of “{sutun}” cannot be split evenly enough between the two groups. Tick “Distribute each category proportionally between the groups” for this variable, or turn this variable off. | `{sutun}`, `{secenek}` | Kesin (27 Aralık) · **K1** |
+| `web:hata.esikDiger` | hata kutusu | Aynı sorun şu bilgilerde de var: {liste}. | The same problem also affects: {liste}. | `{liste}` | Kesin (27 Aralık) |
 | `core:hata.esik_genel` | yalnız test | Bir bilgi yüzünden hiçbir atama istenen dengeye ulaşamaz: o bilgideki bazı kişiler iki gruba yeterince eşit bölünemiyor. Az kişili seçeneği ya da boş hücresi olan bilgileri kapatmayı deneyin. | No assignment can reach the required balance because of one variable: some people in it cannot be split evenly enough between the two groups. Try turning off variables that have small categories or empty cells. | — | Kesin (27 Aralık) · **K1** |
 | `core:hata.esik_eksik` | yalnız test | “{sutun}” bilgisi boş olan kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın. | No assignment can reach the required balance: the people with an empty “{sutun}” value cannot be split evenly enough between the two groups. Fill in the empty cells, choose “Exclude” under “People with missing information”, or turn this variable off. | `{sutun}` | Kesin (27 Aralık) · **K1** |
 | `core:hata.esik_eksik_secenek` | yalnız test | “{sutun}” bilgisi boş olan kişiler (“Eksik” seçeneği) iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın. | No assignment can reach the required balance: the people with an empty “{sutun}” value (the “Missing” category) cannot be split evenly enough between the two groups. Fill in the empty cells, choose “Exclude” under “People with missing information”, or turn this variable off. | `{sutun}` | Kesin (27 Aralık) · **K1** |
 | `core:hata.esik_secenek_hassasiyet` | yalnız test | “{sutun}” bilgisinin “{secenek}” seçeneğindeki kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Bu bilgi için «Her seçeneği gruplara orantılı dağıt»ı işaretleyin, denge hassasiyetini “0,05” yapın ya da bu bilgiyi kapatın. | No assignment can reach the required balance: the people in the “{secenek}” category of “{sutun}” cannot be split evenly enough between the two groups. Tick “Distribute each category proportionally between the groups” for this variable, set the balance strictness to “0.05”, or turn this variable off. | `{sutun}`, `{secenek}` | Kesin (27 Aralık) · **K1** |
 | `core:hata.esik_secenek` | yalnız test | “{sutun}” bilgisinin “{secenek}” seçeneğindeki kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Bu bilgi için «Her seçeneği gruplara orantılı dağıt»ı işaretleyin ya da bu bilgiyi kapatın. | No assignment can reach the required balance: the people in the “{secenek}” category of “{sutun}” cannot be split evenly enough between the two groups. Tick “Distribute each category proportionally between the groups” for this variable, or turn this variable off. | `{sutun}`, `{secenek}` | Kesin (27 Aralık) · **K1** |
+| `core:hata.esik_diger` | yalnız test | Aynı sorun şu bilgilerde de var: {liste}. | The same problem also affects: {liste}. | `{liste}` | Kesin (27 Aralık) |
 | `core:ayrinti.esik_ulasilamaz` | Ayrıntı | sütun: {sutun}; seçenek: {s}; sınır: {sinir}; a: {a} ‖ sütun: {sutun}; eksik göstergesi; sınır: {sinir}; a: {a} | column: {sutun}; category: {s}; bound: {sinir:.4}; a: {a:.4} ‖ column: {sutun}; missing indicator; bound: {sinir:.4}; a: {a:.4} | `{sutun}`, `{s}`, `{sinir}`, `{a}` | Kesin (27 Aralık) · **K1** |
 
 ## 6. Varsayılan grup adları (K6)
@@ -927,6 +945,10 @@ Betik depo dışında, geçicidir: `.superpowers/sdd/2026-12-24-v040-ingilizce/k
 Sonuç (27 Aralık 2026, kesin metinler uygulandıktan sonra): kodda 497 anahtar (core 175, web 322), tabloda 497
 satır; yinelenen 0, tabloda olup kodda olmayan 0, kodda olup tabloda olmayan 0, TR metni farklı 0; `alanlar()`
 denetimi 0 sorun. **Fark: 0.**
+
+Görev 12b'den sonra (27 Aralık 2026; iki yeni cümle, dört anahtar): kodda 501 anahtar (core 177, web 324), tabloda
+501 satır; yinelenen 0, tabloda olup kodda olmayan 0, kodda olup tabloda olmayan 0, TR metni farklı 0, EN metni
+farklı 0; `alanlar()` denetimi 0 sorun. **Fark (TR): 0. Fark (EN): 0.**
 
 ## 11. Görev 13'e kalanlar
 

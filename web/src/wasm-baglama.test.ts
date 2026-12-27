@@ -179,6 +179,7 @@ test('sablonYapilandirmadan -> sablonYaz -> sablonOku gidiş-dönüşü; sablonE
       sinir: null,
       a: null,
       p05_yeter: null,
+      diger_sutunlar: [],
       nokta: [],
       virgul: [],
     },

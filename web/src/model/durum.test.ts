@@ -626,6 +626,16 @@ test("calismaBitti: aynı özet ikinci kez → tekrar uyarısı (aynı metin); b
 
 // --- Çalışma ve sonuç ---
 
+// Görev 12b (proje sahibi, 27 Aralık 2026): `AZAMI_CEKIM_ASILDI` iletisi hatayı üreten
+// çalışmanın hassasiyetine göre seçilir; hatadan sonra hassasiyeti değiştirmek iletiyi değiştirmez.
+test("çalışma hatası çalışmanın hassasiyetini saklar; sonra değiştirilen hassasiyet onu değiştirmez", () => {
+  let d = uygula(oku(), { tur: "hassasiyet", p_a: "0.05" }, { tur: "calismaBasladi" });
+  d = indirge(d, { tur: "calismaHata", kod: "AZAMI_CEKIM_ASILDI", ayrinti: "" });
+  assert.equal(d.calisma.tur === "hata" ? d.calisma.hassasiyet : null, "0.05");
+  d = indirge(d, { tur: "hassasiyet", p_a: "0.001" });
+  assert.equal(d.calisma.tur === "hata" ? d.calisma.hassasiyet : null, "0.05");
+});
+
 test("çalışma geçişleri ve indirildi", () => {
   let d = uygula(oku(), { tur: "calismaBasladi" });
   assert.equal(d.calisma.tur, "kurulum");
@@ -634,7 +644,8 @@ test("çalışma geçişleri ve indirildi", () => {
   d = indirge(d, { tur: "calismaIptal" });
   assert.deepEqual(d.calisma, { tur: "iptal" });
   d = uygula(d, { tur: "calismaBasladi" }, { tur: "calismaHata", kod: "KABUL_YOK", ayrinti: "" });
-  assert.deepEqual(d.calisma, { tur: "hata", kod: "KABUL_YOK", ayrinti: "" });
+  // Görev 12b: hatayla birlikte çalışmanın hassasiyeti saklanır (`AZAMI_CEKIM_ASILDI`'nın biçimi).
+  assert.deepEqual(d.calisma, { tur: "hata", kod: "KABUL_YOK", ayrinti: "", hassasiyet: d.gelismis.p_a });
   d = bitti(d);
   assert.equal(d.calisma.tur, "bitti");
   assert.deepEqual(d.sonuc?.indirilenler, []);

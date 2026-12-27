@@ -120,7 +120,12 @@ fn tek_tabaka_d_min(kriter: &Kriter, j: usize) -> Option<f64> {
 }
 
 /// Ulaşılamayan eşik denetimi (spec §5): çekilişten önce, `Kriter::kur`'dan sonra çağrılır.
-/// Kodlanmış sütun sırasıyla ilk aşan gösterge için `ESIK_ULASILAMAZ`; yoksa `Ok`.
+///
+/// Görev 12b (proje sahibi, 27 Aralık 2026): denetim ilk engelleyen göstergede durmaz; bütün
+/// 0/1 sütunların sınırı hesaplanır. Hata kodlanmış sütun sırasıyla ilk aşan göstergeyi
+/// (sütun, gösterge, sınır) söyler; öteki engelleyen bilgilerin başlıkları `diger_sutunlar`'da
+/// (yinelenmeden, ilkinin bilgisi hariç). `p05_yeter` engelleyen bütün göstergelerin sınırı
+/// pₐ = 0,05'teki eşiği aşmıyorsa doğrudur. Aşan yoksa `Ok`.
 pub fn esik_denetle(
     kodlama: &EncodedMatrix,
     plan: &StrataPlan,
@@ -131,11 +136,21 @@ pub fn esik_denetle(
     };
     let k = kriter.k();
     // Uyuşmazlık olamaz (ikisi aynı kodlamadan kurulur); olursa denetim yapılmaz, hiçbir şey
-    // reddedilmez.
-    if kodlama.columns.len() != k || plan.tabakalar.len() != kriter.tabaka_sayisi() {
+    // reddedilmez. Ölçütün ön koşulu sağlanmıyorsa da (spec §5.1) denetim yapılmaz.
+    if kodlama.columns.len() != k
+        || plan.tabakalar.len() != kriter.tabaka_sayisi()
+        || !kriter.esik_denetlenebilir()
+    {
         return Ok(());
     }
+    // K1: pₐ = 0,05'teki eşik bir sınırı aşmıyorsa hassasiyeti "0,05" yapmak o engeli kaldırır
+    // (iletinin R3a satırı). r pₐ'ya bağlı değildir; seçili pₐ zaten 0,05 ise a o eşiktir ve
+    // engelleyen her sınır onu aşar.
+    let a_05 = ki_kare_yuzdelik(AcceptanceProb::P05.value(), kriter.r() as f64);
     let v = kriter.v_kosegen();
+    let mut ilk: Option<(String, GostergeTuru, f64)> = None;
+    let mut diger_sutunlar: Vec<String> = Vec::new();
+    let mut p05_yeter = a_05.is_finite();
     for (j, sutun) in kodlama.columns.iter().enumerate() {
         let (kaynak, gosterge) = match sutun {
             EncodedColumn::Numeric { .. } => continue,
@@ -159,21 +174,31 @@ pub fn esik_denetle(
             continue;
         };
         let sinir = d * d / v_jj;
-        if asar(sinir, a) && kriter.esik_denetlenebilir() {
-            // K1 (proje sahibi, 27 Aralık 2026): pₐ = 0,05'teki eşik bu sınırı aşmıyorsa
-            // hassasiyeti "0,05" yapmak bu engeli kaldırır (iletinin R3a satırı). r pₐ'ya bağlı
-            // değildir; seçili pₐ zaten 0,05 ise a o eşiktir ve sınır onu aşar.
-            let a_05 = ki_kare_yuzdelik(AcceptanceProb::P05.value(), kriter.r() as f64);
-            return Err(CoreError::EsikUlasilamaz {
-                sutun: degisken.header.clone(),
-                gosterge,
-                sinir,
-                a,
-                p05_yeter: a_05.is_finite() && !asar(sinir, a_05),
-            });
+        if !asar(sinir, a) {
+            continue;
+        }
+        p05_yeter &= !asar(sinir, a_05);
+        match &ilk {
+            None => ilk = Some((degisken.header.clone(), gosterge, sinir)),
+            Some((ilk_sutun, _, _)) => {
+                // Aynı bilginin başka bir göstergesi (ör. ikinci seçeneği) listeye girmez.
+                if *ilk_sutun != degisken.header && !diger_sutunlar.contains(&degisken.header) {
+                    diger_sutunlar.push(degisken.header.clone());
+                }
+            }
         }
     }
-    Ok(())
+    match ilk {
+        None => Ok(()),
+        Some((sutun, gosterge, sinir)) => Err(CoreError::EsikUlasilamaz {
+            sutun,
+            gosterge,
+            sinir,
+            a,
+            p05_yeter,
+            diger_sutunlar,
+        }),
+    }
 }
 
 #[cfg(test)]

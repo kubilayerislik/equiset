@@ -383,6 +383,12 @@ Bağımsız okumadan sonra (24 Aralık 2026) proje sahibine tek mesajda sunuldu.
 4. Öneri onaylandı, bir ekle: adlar bir dildeki varsayılan çifte ("Deney"/"Kontrol" ya da İngilizce karşılığı)
    birebir eşitse varsayılan sayılır ve arayüzün diline uyar; şablondan gelen adlar için de geçerlidir. Öteki adlar
    olduğu gibi kalır. İngilizce varsayılan adların kesin metnini proje sahibi verir.
+   - Ekler (proje sahibi, 26–27 Aralık 2026): kesin İngilizce çift "Treatment"/"Control". Atamadan sonra dil değişirse
+     varsayılan adlar Sonuç'ta ve indirilen dosyada da dile uyar (Görev 11). **APA sayfaları:** adlar varsayılan çiftse
+     her APA sayfası dosyanın dilinden bağımsız olarak kendi dilinin çiftini kullanır ("APA Tablo"da Deney/Kontrol,
+     "APA Table"da Treatment/Control); kural sayfanın tamamında geçerlidir: başlık, grup sütunlarının başlıkları ve
+     nottaki fark yönü ile "SMD > 0" cümlesi. Arayüzdeki APA önizlemesi ve "Tabloyu kopyala" da aynı kurala uyar.
+     Kullanıcının verdiği adlar iki sayfada da olduğu gibi kalır (Görev 13b).
 5. `DOĞRU`/`YANLIŞ`: öneri onaylandı.
 6. Katılımcı rehberi: **kapsamdan çıkarıldı** (proje sahibi, 24 Aralık 2026). Ne olduğu belli değildi; istek
    listesine bir yanlış anlamayla girmişti. Yerine kapı sınavı görev kâğıdı gelir (§9).

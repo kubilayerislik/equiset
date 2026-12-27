@@ -449,6 +449,7 @@ export const tr: Metinler = {
     orantiliDagitilamadi: '· orantılı dağıtılamadı',
     tabloBilgi: 'Bilgi',
     tabloSecenek: 'Seçenek',
+    tabloTest: 'Test',
     tabloEksik: 'eksik',
     grupSayilari: (deneyAdi, nT, kontrolAdi, nC) => `${deneyAdi} ${sayi(nT)} kişi · ${kontrolAdi} ${sayi(nC)} kişi`,
     disarida: (n) => ` · gruba alınmayan ${sayi(n)}`,

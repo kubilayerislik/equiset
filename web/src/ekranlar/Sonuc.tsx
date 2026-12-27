@@ -100,7 +100,7 @@ function RaporTablosu({ satirlar, grafik, adlar }: { satirlar: RaporSatiri[]; gr
             <th className={TH}>{adlar[1]}</th>
             <th className={TH}>SMD</th>
             <th className={TH}>p</th>
-            <th className={TH}>Test</th>
+            <th className={TH}>{m.tabloTest}</th>
           </tr>
         </thead>
         <tbody>

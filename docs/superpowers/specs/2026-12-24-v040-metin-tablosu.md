@@ -35,14 +35,14 @@ satırların durumu "Kesin (27 Aralık)". Tablodaki her TR metni koddakiyle harf
 
 | Bölüm | Satır |
 |---|---|
-| 1. Arayüz | 261 |
+| 1. Arayüz | 262 |
 | 2. Hata ve yönlendirme | 130 |
 | 3. Excel | 70 |
 | 4. APA | 22 |
 | 5. `ESIK_ULASILAMAZ` | 13 |
 | 6. Varsayılan grup adları | 4 |
 | 7. `docs/v040-istekler.md`'deki iki gözden geçirme notu | 2 |
-| Toplam (kod anahtarı) | 502 (core 177, web 325) |
+| Toplam (kod anahtarı) | 503 (core 177, web 326) |
 | 8. Metin kümelerinin dışındaki v0.3.1 metinleri (`dis:`) | 8 |
 
 ## 0. Kararlar (proje sahibi, 27 Aralık 2026)
@@ -342,6 +342,7 @@ Yer: Sonuç · ekranlar/Sonuc.tsx, model/sonuc.ts.
 | `web:sonuc.orantiliDagitilamadi` | Sonuç | · orantılı dağıtılamadı | · could not be distributed proportionally | — | Kesin (27 Aralık) |
 | `web:sonuc.tabloBilgi` | Sonuç | Bilgi | Variable | — | Kesin (27 Aralık) |
 | `web:sonuc.tabloSecenek` | Sonuç | Seçenek | Category | — | Kesin (27 Aralık) |
+| `web:sonuc.tabloTest` | Sonuç | Test | Test | — | TR = EN · Kesin (27 Aralık) |
 | `web:sonuc.tabloEksik` | Sonuç | eksik | missing | — | Kesin (27 Aralık) |
 | `web:sonuc.grupSayilari` | Sonuç | {deneyAdi} {nT} kişi · {kontrolAdi} {nC} kişi | {deneyAdi} {nT} people · {kontrolAdi} {nC} people | `{deneyAdi}`, `{nT}`, `{kontrolAdi}`, `{nC}` | Kesin (27 Aralık) · EN tekil–çoğul |
 | `web:sonuc.disarida` | Sonuç | ␣· gruba alınmayan {n} | ␣· {n} not assigned | `{n}` | Kesin (27 Aralık) |
@@ -955,6 +956,11 @@ farklı 0; `alanlar()` denetimi 0 sorun. **Fark (TR): 0. Fark (EN): 0.**
 Görev 15'ten sonra (27 Aralık 2026; K12, bir anahtar: `web:apaTablosu.baslik`): kodda 502 anahtar (core 177, web
 325), tabloda 502 satır; yinelenen 0, tabloda olup kodda olmayan 0, kodda olup tabloda olmayan 0, TR metni farklı 0,
 EN metni farklı 0; `alanlar()` denetimi 0 sorun. **Fark (TR): 0. Fark (EN): 0.**
+
+Görev 15 izlemesinden sonra (27 Aralık 2026; görünür yazı denetiminin izin listesi kararı, bir anahtar:
+`web:sonuc.tabloTest`): kodda 503 anahtar (core 177, web 326), tabloda 503 satır; yinelenen 0, tabloda olup kodda
+olmayan 0, kodda olup tabloda olmayan 0, TR metni farklı 0, EN metni farklı 0; `alanlar()` denetimi 0 sorun.
+**Fark (TR): 0. Fark (EN): 0.**
 
 ## 11. Görev 13'e kalanlar
 

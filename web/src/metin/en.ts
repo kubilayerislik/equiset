@@ -444,6 +444,7 @@ export const en: Metinler = {
     orantiliDagitilamadi: '· could not be distributed proportionally',
     tabloBilgi: 'Variable',
     tabloSecenek: 'Category',
+    tabloTest: 'Test',
     tabloEksik: 'missing',
     grupSayilari: (deneyAdi, nT, kontrolAdi, nC) => `${deneyAdi} ${kisi(nT)} · ${kontrolAdi} ${kisi(nC)}`,
     disarida: (n) => ` · ${sayi(n)} not assigned`,

@@ -12,6 +12,7 @@ import { en } from '../src/metin/en';
 import { tr } from '../src/metin/tr';
 import type { AllocationConfig } from '../src/tipler/cekirdek/AllocationConfig.ts';
 import { test, expect, htmlYolu } from './yardimci';
+import { xlsxDosyasi, type Hucre } from './xlsx-uret.ts';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ornekKucuk = path.resolve(KOK, 'testdata', 'ornek-kucuk.xlsx');
@@ -250,6 +251,54 @@ test.describe('Sonuç grafik ve tablo sayıları dile göre (İngilizce arayüz)
     await arayuzDili(tr, 'English').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await denetle(true);
+  });
+
+  // Görev 15 gözden geçirmesi: grafik özetinin cümlesi de dilin biçiminde. 20 kişi, tek sayıdaki
+  // "Evet" gruplara eşit bölünemez; 0,05 ve sabit başlangıç sayısıyla küçük fark (kontrast.spec.ts ile aynı).
+  test('grafik özetinin cümlesi dilin biçiminde', async ({ page }) => {
+    const satirlar: Hucre[][] = [['Kimlik', 'Sigara', 'S1', 'S2', 'S3', 'S4', 'S5']];
+    for (let i = 0; i < 20; i++)
+      satirlar.push([
+        `K${String(i + 1).padStart(2, '0')}`,
+        i % 4 === 0 ? 'Evet' : 'Hayır',
+        ...[0, 1, 2, 3, 4].map((j) => ((i + 1) * (7 + 4 * j) + 3 * j) % 23),
+      ]);
+    await page.goto(htmlYolu);
+    await page.getByTestId('dosya-girdi').setInputFiles(xlsxDosyasi('kucuk-fark.xlsx', satirlar));
+    await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-2$/);
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-3$/);
+    await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+    await page.locator('summary', { hasText: en.gruplar.gelismis }).click();
+    await page
+      .getByRole('group', { name: en.gruplar.hassasiyetEtiketi })
+      .getByRole('button', { name: en.gruplar.hassasiyetler['0.05'].ad, exact: true })
+      .click();
+    await page.getByRole('textbox', { name: en.gruplar.tohumBasligi }).fill('20261211');
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
+    await page.locator('summary', { hasText: en.sonuc.ayrintiliRapor }).click();
+    const cumleler = page.getByTestId('ozet-cumlesi');
+    await expect(cumleler.first()).toBeVisible();
+    const ad = en.grup;
+    const enDegerler = new RegExp(
+      `\\(${ad.varsayilanDeney} \\d+(\\.\\d+)?%? · ${ad.varsayilanKontrol} \\d+(\\.\\d+)?%?\\)$`,
+    );
+    const enListe = await cumleler.allTextContents();
+    for (const c of enListe) expect(c).toMatch(enDegerler);
+    // En az bir cümlede yüzde var ("33.3%"); Türkçe biçim ("%33,3", "0,25") yok.
+    expect(enListe.some((c) => /\d+\.\d%/.test(c))).toBe(true);
+    for (const c of enListe) expect(c).not.toMatch(/%\d|\d,\d/);
+
+    await page.getByRole('group', { name: en.kabuk.dil, exact: true }).getByRole('button', { name: 'Türkçe', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
+    const trDegerler = new RegExp(`\\(${tr.grup.varsayilanDeney} %?\\d+(,\\d+)? · ${tr.grup.varsayilanKontrol} %?\\d+(,\\d+)?\\)$`);
+    const trListe = await cumleler.allTextContents();
+    expect(trListe.length).toBe(enListe.length);
+    for (const c of trListe) expect(c).toMatch(trDegerler);
+    expect(trListe.some((c) => /%\d+,\d/.test(c))).toBe(true);
   });
 });
 

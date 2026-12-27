@@ -407,6 +407,8 @@ export type Metinler = {
     orantiliDagitilamadi: string;
     tabloBilgi: string;
     tabloSecenek: string;
+    /** Ayrıntılı tablonun "Test" sütun başlığı (iki dilde aynı sözcük; Görev 15 izlemesi). */
+    tabloTest: string;
     tabloEksik: string;
     grupSayilari: (deneyAdi: string, nT: number, kontrolAdi: string, nC: number) => string;
     disarida: (n: number) => string;

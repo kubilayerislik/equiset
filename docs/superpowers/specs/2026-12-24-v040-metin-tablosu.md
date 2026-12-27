@@ -62,6 +62,7 @@ Taslaktaki on bir karar maddesinin önerileri onaylandı; metinler ilgili satır
 | K9 | `EKSIK_DOKUMU_RASTGELE` | İstekler belgesindeki yön | 7 |
 | K10 | İngilizce terim tutarlılığı | "Exclude", "balance strictness", "license" (ABD yazımı), "category" (Excel ve Ayrıntı dahil) | 9 |
 | K11 | Dosya adları ve "(atama)" eki | `equiset-result-…`, `-alpha-…`, `equiset-settings-….json`, `list`; " (assignment)" dile göre | 3.2, 8 |
+| K12 | Görev 15 kararları (proje sahibi, 27 Aralık 2026) | (1) İngilizce ekranda denge raporu ve grafik sayıları İngilizce APA biçiminde: nokta ondalık ayırıcı, "33.3%", p başında sıfırsız (".457"), 1'i aşabilen değerler sıfırla ("0.250") — Görev 15a. (2) APA önizlemesinin başlığı metin kümesine girer: TR "APA tablosu", EN "APA table" — satırı uygulanınca 1. bölüme eklenir, durum "Kesin (27 Aralık)". (3) APA önizlemesi arayüzün diliyle açılır (EN "English", TR "Türkçe, virgül"); davranış, metin değil | 1, Görev 15/15a |
 
 **Genel İngilizce kuralları** (proje sahibi, 27 Aralık 2026):
 - Arayüz öğelerinin adları İngilizcede “…” içinde yazılır, «…» içinde değil (Türkçe «…» kullanmaya devam eder). Veri

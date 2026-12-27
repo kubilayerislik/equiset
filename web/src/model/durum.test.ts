@@ -343,7 +343,8 @@ test("tek değer + boş hücreli sütunda ileti; iki değer + boş ve boşsuz te
   const ileti = (index: number) => tekDegerBosIletisi(d, d.bilgiler[index]);
   assert.equal(
     ileti(1),
-    "“Burs” sütununda tek bir değer (“Evet”) ve boş hücreler var. Boş hücreler eksik sayılır. Boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın.",
+    // K8 (kesin metin, proje sahibi 27 Aralık 2026).
+    "“Burs” sütununda tek bir değer (“Evet”) ve boş hücreler var. Boş hücreler eksik sayılır. Boşlar başka bir değer anlamına geliyorsa (örneğin “Hayır” ya da 0) bunu dosyaya açıkça yazın.",
   );
   assert.equal(ileti(1), TEK_DEGER_BOS_ILETISI("Burs", "Evet"));
   assert.equal(ileti(2), null);
@@ -1283,14 +1284,14 @@ test("her değeri farklı seçenek sütunları kapalı başlar, kutu kapalı, ne
 });
 
 // Görev 11 (spec §4.1, §12/4): dosyanın dili ve varsayılan grup adları.
-const TR_CIFT: [string, string] = ["Deney", "Kontrol"];
+// Çiftlerin değeri çekirdekle tek denetimde bağlıdır (crates/core/tests/metin.rs,
+// `varsayilan_grup_adlari_arayuzle_ayni`; K6, proje sahibi 27 Aralık 2026).
+const TR_CIFT: [string, string] = [tr.grup.varsayilanDeney, tr.grup.varsayilanKontrol];
 const EN_CIFT: [string, string] = [en.grup.varsayilanDeney, en.grup.varsayilanKontrol];
 
 test("varsayilanCiftMi: yalnızca bir dilin çiftine birebir eşit adlar", () => {
-  assert.equal(varsayilanCiftMi(["Deney", "Kontrol"]), "tr");
+  assert.equal(varsayilanCiftMi(TR_CIFT), "tr");
   assert.equal(varsayilanCiftMi(EN_CIFT), "en");
-  // İngilizce çift taslak (spec §4.3; kesin metin Görev 12).
-  assert.deepEqual(EN_CIFT, ["Treatment", "Control"]);
   assert.equal(varsayilanCiftMi(["Deney", "Grup B"]), null);
   assert.equal(varsayilanCiftMi(["Kontrol", "Deney"]), null);
   assert.equal(varsayilanCiftMi(["Deney", EN_CIFT[1]]), null);

@@ -1087,7 +1087,7 @@ test('eksik veri dökümü 12/12: iki neden birlikte, rastgele cümlesi aynı sa
   await olustur(page);
   await expect(page.getByTestId('grup-sayilari')).toHaveText('Deney 12 kişi · Kontrol 12 kişi · gruba alınmayan 36');
   await expect(page.getByTestId('eksik-dokumu')).toHaveText(
-    `${EKSIK_DOKUMU_17} Öteki 10 kişi, grup sayıları listeden az olduğu için rastgele seçimle dışarıda kaldı.`,
+    `${EKSIK_DOKUMU_17} Öteki 10 kişi, grupların toplamı gruplara alınabilecek kişi sayısından az olduğu için rastgele seçimle dışarıda kaldı.`,
   );
 });
 

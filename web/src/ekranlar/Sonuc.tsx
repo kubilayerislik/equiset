@@ -166,7 +166,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
 
   /** İndirme anındaki arayüz dilinin dosyası (spec §4.1, §12/4); iki dilde atama aynı. */
   function excelIndir() {
-    indir(secili.xlsx[dil], sonucDosyaAdi(yapilandirma.input_name, yapilandirma.created_at_unix_ms, sonuc!.alfa));
+    indir(secili.xlsx[dil], sonucDosyaAdi(yapilandirma.input_name, yapilandirma.created_at_unix_ms, sonuc!.alfa, dil));
     gonder({ tur: 'indirildi' });
     setOnaySoruluyor(false);
   }
@@ -182,7 +182,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
     try {
       const sablon = await istemci.sablonYapilandirmadan(yapilandirma, sonuc!.alfa);
       const metin = await istemci.sablonYaz(sablon);
-      indir(new TextEncoder().encode(metin), sablonDosyaAdi(yapilandirma.input_name), 'application/json');
+      indir(new TextEncoder().encode(metin), sablonDosyaAdi(yapilandirma.input_name, dil), 'application/json');
     } catch (e) {
       setSablonHatasi(hataNesnesi(e));
     }

@@ -60,6 +60,21 @@ test("tr: v0.3.1 metinleri harfiyen (örnekler)", () => {
   assert.equal(tr.olusturuluyor.denemeler(1500, "0,12"), "1.500 deneme yapıldı · en iyi değer 0,12");
 });
 
+// Görev 12 kesin metinleri (proje sahibi, 27 Aralık 2026).
+test("en: kesin metinlerde tekil–çoğul ve grup adı kuralı", () => {
+  assert.equal(en.bilgiler.sablonDuzeyYok("Major", "“Law”", 1), " Major: category not in this file: “Law”.");
+  assert.equal(en.bilgiler.sablonDuzeyYok("Major", "“Law” and “Art”", 2), " Major: categories not in this file: “Law” and “Art”.");
+  assert.equal(tr.bilgiler.sablonDuzeyYok("Bölüm", "“Hukuk”", 1), " Bölüm: “Hukuk” bu dosyada yok.");
+  assert.equal(
+    en.sonuc.eksikDokumuRastgele(1),
+    "The other person was left out by random selection because the two groups together are smaller than the number of people who could be assigned.",
+  );
+  assert.equal(en.sonuc.farkSayisal("Control"), "Slightly higher in the Control group.");
+  assert.equal(en.grafik.yon("Control"), "Higher in the Control group");
+  assert.equal(en.sonuc.disarida(3), " · 3 not assigned");
+  assert.equal(en.uyari.eksikNedeniyleDisarida(1, "A", "B"), "1 person with some missing information was not assigned to the “A” or “B” group.");
+});
+
 test("en: tekil ve çoğul", () => {
   assert.equal(en.dosya.ozet(1, 1), "1 person · 1 variable");
   assert.equal(en.dosya.ozet(1234, 6), "1,234 people · 6 variables");

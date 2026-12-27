@@ -29,10 +29,12 @@ export function bosAlanlar(): HataAlanlari {
     n: null,
     sayfa: null,
     denenen: [],
+    sayfalar: [],
     ayrinti_anahtari: null,
     gosterge: null,
     sinir: null,
     a: null,
+    p05_yeter: null,
     nokta: [],
     virgul: [],
   };

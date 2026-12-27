@@ -192,7 +192,7 @@ export function Gruplar({ durum, gonder, istemci, geri, atamaBaslat }: EkranOzel
       // Gruplar adımında α seçilmez (v0.3.1 §6.1); son kullanılan yazılır (Sonuç'tan ya da şablondan).
       const sablon = await istemci.sablonYapilandirmadan(yapilandirma, durum.sonAlfa);
       const metin = await istemci.sablonYaz(sablon);
-      indir(new TextEncoder().encode(metin), sablonDosyaAdi(dosya.ad), 'application/json');
+      indir(new TextEncoder().encode(metin), sablonDosyaAdi(dosya.ad, dil), 'application/json');
     } catch (h) {
       setSablonHatasi(hataNesnesi(h));
     }

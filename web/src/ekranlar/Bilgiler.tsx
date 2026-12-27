@@ -402,6 +402,7 @@ function SablonBandi({ durum }: { durum: Durum }) {
               d.duzeyler.map((x) => duzeyAdi(x, mt)),
               mt,
             ),
+            d.duzeyler.length,
           ),
         )
         .join('')}

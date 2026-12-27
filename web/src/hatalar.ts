@@ -125,14 +125,25 @@ export const HATA_TABLOSU: Record<HataKodu | WebKodu, HataTablosuSatiri> = {
   PARAMETRELER_BIRDEN_COK: {
     tur: 'yonlendirme',
     metin: alanli('PARAMETRELER_BIRDEN_COK', (m, a) =>
-      a.denenen?.length ? m.hata.parametrelerBirdenCok(veListesi(a.denenen, m)) : undefined,
+      a.sayfalar?.length ? m.hata.parametrelerBirdenCok(veListesi(a.sayfalar, m)) : undefined,
     ),
   },
   SABLON_SURUMU_YENI: yonlendirme('SABLON_SURUMU_YENI'),
   SABLON_OKUNAMADI: yonlendirme('SABLON_OKUNAMADI'),
+  // K1 (proje sahibi, 27 Aralık 2026): göstergenin türüne göre R1 (eksik göstergesi), R2 ("Eksik"
+  // seçeneği), R3a/R3b (başka bir seçenek; "0,05" önerisi yalnızca `p05_yeter` doğruysa). Sütun ya
+  // da gösterge yoksa genel metin (R0).
   ESIK_ULASILAMAZ: {
     tur: 'yonlendirme',
-    metin: alanli('ESIK_ULASILAMAZ', (m, a) => (a.sutun == null ? undefined : m.hata.esikUlasilamaz(a.sutun))),
+    metin: alanli('ESIK_ULASILAMAZ', (m, a) => {
+      const g = a.gosterge;
+      if (a.sutun == null || g == null) return undefined;
+      if (g === 'eksik') return m.hata.esikEksik(a.sutun);
+      const d = g.secenek;
+      if (typeof d === 'object' && d.ozel === 'eksik') return m.hata.esikEksikSecenek(a.sutun);
+      const ad = duzeyAdi(d, m);
+      return a.p05_yeter === true ? m.hata.esikSecenekHassasiyet(a.sutun, ad) : m.hata.esikSecenek(a.sutun, ad);
+    }),
   },
   IC_HATA: hata('IC_HATA'),
   GECERSIZ_DURUM: hata('GECERSIZ_DURUM'),
@@ -310,7 +321,7 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
   YINELENEN_KIMLIK: (u, _adlar, _ayrinti, _baglam, m) => {
     const ornekler = u.degerler
       .slice(0, 5)
-      .map((d) => m.uyari.kimlikOrnegi(d.deger, satirListesi(d.satirlar, m)))
+      .map((d) => m.uyari.kimlikOrnegi(d.deger, satirListesi(d.satirlar, m), d.satirlar.length))
       .join(', ');
     return m.uyari.yinelenenKimlik(u.sutun, ornekler, Math.max(0, u.degerler.length - 5));
   },
@@ -326,7 +337,7 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
       ),
     ),
   BIRLESIK_HUCRE: (u, _a, _b, _c, m) => m.uyari.birlesikHucre(u.bolge_sayisi),
-  HATALI_HUCRE: (u, _a, _b, _c, m) => m.uyari.hataliHucre(u.sutun, satirListesi(u.satirlar, m)),
+  HATALI_HUCRE: (u, _a, _b, _c, m) => m.uyari.hataliHucre(u.sutun, satirListesi(u.satirlar, m), u.satirlar.length),
   BOS_SATIR: (u, _a, _b, _c, m) => m.uyari.bosSatir(u.sayi),
   YINELENEN_BASLIK: (u, _a, _b, _c, m) => m.uyari.yinelenenBaslik(u.baslik, u.yeni_ad),
   HATALI_BASLIK: (u, _a, _b, _c, m) => m.uyari.hataliBaslik(u.sutun, u.yeni_ad),
@@ -340,7 +351,7 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
           ayrinti.tekDeger,
           ayrinti.eksik === 'exclude_rows',
         )
-      : m.uyari.sayiOlmayanSatirlar(u.sutun, satirListesi(u.satirlar, m)),
+      : m.uyari.sayiOlmayanSatirlar(u.sutun, satirListesi(u.satirlar, m), u.satirlar.length),
   EKSIK_NEDENIYLE_DISARIDA: (u, adlar, _ayrinti, _baglam, m) =>
     m.uyari.eksikNedeniyleDisarida(u.sayi, adlar?.[0] ?? null, adlar?.[1] ?? null),
   TABAKA_BIRLESTIRILDI: (u, _a, _b, _c, m) => birlestirmeMetni(u, m) ?? m.uyari.birlestirmeCoktu,

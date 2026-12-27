@@ -133,10 +133,12 @@ pub struct HataAlanlari {
     /// Sayfa adı: `SAYFA_YOK` (katılımcı dosyasında seçilen sayfa; sonuç dosyasında görevin
     /// aranan ilk adı, eşlemedeki ad ya da Türkçe varsayılan ad).
     pub sayfa: Option<String>,
-    /// Sayfa adları: `SAYFA_YOK`'ta sonuç dosyasındaki görevin iki dildeki varsayılan adı,
-    /// Türkçe önce, yinelenmeden (spec §4.5; katılımcı dosyasının sayfasında boş);
-    /// `PARAMETRELER_BIRDEN_COK`'ta Parametreler ölçütünü sağlayan sayfalar, kitap sırasıyla.
+    /// Denenen sayfa adları: `SAYFA_YOK`'ta sonuç dosyasındaki görevin iki dildeki varsayılan
+    /// adı, Türkçe önce, yinelenmeden (spec §4.5; katılımcı dosyasının sayfasında boş).
     pub denenen: Vec<String>,
+    /// `PARAMETRELER_BIRDEN_COK`: Parametreler ölçütünü sağlayan sayfalar, kitap sırasıyla
+    /// (K3, proje sahibi 27 Aralık 2026).
+    pub sayfalar: Vec<String>,
     /// Ayrıntı metin kümesinden geldiyse `AyrintiMetinleri` alanının adı.
     pub ayrinti_anahtari: Option<String>,
     /// `ESIK_ULASILAMAZ`: sınırı aşan gösterge (sütunun eksik göstergesi ya da bir seçeneği).
@@ -145,6 +147,9 @@ pub struct HataAlanlari {
     pub sinir: Option<f64>,
     /// `ESIK_ULASILAMAZ`: kabul eşiği a.
     pub a: Option<f64>,
+    /// `ESIK_ULASILAMAZ`: sınır pₐ = 0,05'teki eşiği aşmıyor; denge hassasiyetini "0,05" yapmak
+    /// bu göstergenin koyduğu engeli kaldırır (K1, iletinin R3a satırı).
+    pub p05_yeter: Option<bool>,
     /// `ONDALIK_AYIRICI_CELISKI`: ondalık için nokta kullanan örnekler.
     pub nokta: Vec<String>,
     /// `ONDALIK_AYIRICI_CELISKI`: ondalık için virgül kullanan örnekler.
@@ -274,6 +279,8 @@ pub enum CoreError {
         /// d_j,min² / V_jj.
         sinir: f64,
         a: f64,
+        /// Sınır pₐ = 0,05'teki eşiği aşmıyor (`esik::esik_denetle`; K1).
+        p05_yeter: bool,
     },
     /// Beklenmeyen iç hata. Ayrıntı iki dildedir (`AyrintiMetinleri::ic_*`); alttaki
     /// kütüphanenin iletisi `Ayrinti::ham`.
@@ -370,6 +377,7 @@ impl CoreError {
                 gosterge,
                 sinir,
                 a: esik,
+                ..
             } => {
                 let secenek = match gosterge {
                     GostergeTuru::Eksik => None,
@@ -405,7 +413,7 @@ impl CoreError {
                 ..bos()
             },
             CoreError::ParametrelerBirdenCok { sayfalar } => HataAlanlari {
-                denenen: sayfalar.clone(),
+                sayfalar: sayfalar.clone(),
                 ..bos()
             },
             CoreError::BaslikSatiriGecersiz { satir, .. } => HataAlanlari {
@@ -458,11 +466,13 @@ impl CoreError {
                 gosterge,
                 sinir,
                 a,
+                p05_yeter,
             } => HataAlanlari {
                 sutun: Some(sutun.clone()),
                 gosterge: Some(gosterge.clone()),
                 sinir: Some(*sinir),
                 a: Some(*a),
+                p05_yeter: Some(*p05_yeter),
                 ..bos()
             },
         }
@@ -541,6 +551,7 @@ mod tests {
                 gosterge: GostergeTuru::Eksik,
                 sinir: 1.0,
                 a: 0.5,
+                p05_yeter: false,
             },
             CoreError::IcHata(Ayrinti::ham("x")),
         ];

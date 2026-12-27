@@ -348,6 +348,11 @@ impl Kriter {
         self.k
     }
 
+    /// Ölçüt sıra sayısı r (eşiğin serbestlik derecesi).
+    pub fn r(&self) -> usize {
+        self.r
+    }
+
     /// Kabul eşiği a; r = 0 ise `None` (her çekim kabul edilir).
     pub fn a(&self) -> Option<f64> {
         self.a

@@ -68,9 +68,9 @@ fn atama_sayfasi(xlsx: &[u8]) -> Vec<Vec<Data>> {
 
 #[test]
 fn varsayilan_etiketler_iki_dilde() {
-    assert_eq!(VARSAYILAN_ETIKETLER_TR, ("Deney", "Kontrol"));
-    // İngilizce çift taslaktır (spec §4.3; kesin metni proje sahibi verir, plan Görev 12).
-    assert_eq!(VARSAYILAN_ETIKETLER_EN, ("Treatment", "Control"));
+    // Değerler arayüzün çiftiyle tek denetimde bağlıdır (crates/core/tests/metin.rs,
+    // `varsayilan_grup_adlari_arayuzle_ayni`; K6, proje sahibi 27 Aralık 2026).
+    assert_ne!(VARSAYILAN_ETIKETLER_TR, VARSAYILAN_ETIKETLER_EN);
     assert_eq!(
         VARSAYILAN_ETIKETLER_TR,
         (TR.grup.varsayilan_deney, TR.grup.varsayilan_kontrol)
@@ -181,8 +181,9 @@ fn apa_tablolari_dosyanin_adlariyla() {
     for o in &s.sonuclar {
         // Varsayılan çift dile uyduğu için iki dilin APA tabloları başlıkta ayrılır.
         assert_ne!(o.apa_tr, o.apa_en, "{}", o.alfa);
-        assert!(o.apa_tr.contains("Deney") && !o.apa_tr.contains("Treatment"));
-        assert!(o.apa_en.contains("Treatment") && !o.apa_en.contains("Deney"));
+        let (tr_d, en_d) = (VARSAYILAN_ETIKETLER_TR.0, VARSAYILAN_ETIKETLER_EN.0);
+        assert!(o.apa_tr.contains(tr_d) && !o.apa_tr.contains(en_d));
+        assert!(o.apa_en.contains(en_d) && !o.apa_en.contains(tr_d));
     }
     let ozel = sonuc_json(&yapilandirma_adlarla(
         Dil::Tr,

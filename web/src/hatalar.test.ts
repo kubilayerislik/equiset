@@ -227,6 +227,20 @@ test('uyarı örnek metinleri', () => {
   );
 });
 
+// Genel İngilizce kuralı (proje sahibi, 27 Aralık 2026): "(rows …)" kalıplarında tek satırda
+// "row", birden çokta "rows".
+test('İngilizce satır listesi: tek satırda "row", birden çokta "rows"', () => {
+  const e = (u: Uyari) => uyariMetni(u, undefined, undefined, undefined, en);
+  assert.ok(e({ kod: 'HATALI_HUCRE', sutun: 'Age', satirlar: [4] }).includes('(row 4)'));
+  assert.ok(e({ kod: 'HATALI_HUCRE', sutun: 'Age', satirlar: [4, 7] }).includes('(rows 4, 7)'));
+  assert.ok(e({ kod: 'SAYI_OLMAYAN_DEGER', sutun: 'Age', satirlar: [9] }).includes('(row 9)'));
+  assert.ok(e({ kod: 'SAYI_OLMAYAN_DEGER', sutun: 'Age', satirlar: [9, 10] }).includes('(rows 9, 10)'));
+  assert.equal(en.uyari.kimlikOrnegi('x', '3', 1), '“x” (row 3)');
+  assert.equal(en.uyari.kimlikOrnegi('x', '3, 5', 2), '“x” (rows 3, 5)');
+  // Türkçe değişmez.
+  assert.ok(uyariMetni({ kod: 'HATALI_HUCRE', sutun: 'Yaş', satirlar: [4] }).includes('(satır 4)'));
+});
+
 test('uzun satır listeleri kısaltılır', () => {
   const satirlar = Array.from({ length: 30 }, (_, i) => i + 2);
   const m = uyariMetni({ kod: 'HATALI_HUCRE', sutun: 'Yaş', satirlar });
@@ -258,25 +272,52 @@ test('denge hassasiyeti önerisi seçeneğin sayısal adıyla (“0,05”) yazı
   }
 });
 
-test('ESIK_ULASILAMAZ sütunu adıyla söyler, üç çözümü verir; sınır ve a gösterilmez (taslak, Görev 6)', () => {
-  const g = hataGosterimi(
-    ch(
-      'ESIK_ULASILAMAZ',
-      { sutun: 'Yaş', gosterge: 'eksik', sinir: 0.345, a: 0.0243 },
-      'sütun: Yaş; eksik göstergesi; sınır: 0,3450; a: 0,0243',
-      'column: Yaş; missing indicator; bound: 0.3450; a: 0.0243',
-    ),
-  );
-  assert.ok(g.metin.startsWith('“Yaş” bilgisi'), g.metin);
-  for (const cozum of ['Boş hücreleri doldurun', '«Gruplara alma»', 'bu bilgiyi kapatın']) {
-    assert.ok(g.metin.includes(cozum), cozum);
+// K1 (proje sahibi, 27 Aralık 2026): ileti göstergenin türüne göre seçilir; R3'te "0,05"
+// önerisi yalnızca 0,05'teki eşik yetiyorsa (`p05_yeter`) yazılır.
+test('ESIK_ULASILAMAZ: R0–R3b gösterge türüne ve p05_yeter alanına göre, iki dilde', () => {
+  const esik = (alanlar: Partial<HataAlanlari>, dil: 'tr' | 'en') =>
+    hataGosterimi(ch('ESIK_ULASILAMAZ', { sinir: 0.3, a: 0.02, ...alanlar }, 'x'), dil);
+  const evet: Duzey = 'Evet';
+  for (const [dil, m] of [['tr', tr], ['en', en]] as const) {
+    const r0 = esik({}, dil);
+    assert.equal(r0.metin, m.hata.metinler.ESIK_ULASILAMAZ);
+    assert.equal(r0.teknik, null);
+    assert.equal(r0.sinif, 'yonlendirme');
+    assert.equal(esik({ sutun: 'Yaş', gosterge: 'eksik', p05_yeter: true }, dil).metin, m.hata.esikEksik('Yaş'));
+    assert.equal(
+      esik({ sutun: 'Durum', gosterge: { secenek: { ozel: 'eksik' } }, p05_yeter: true }, dil).metin,
+      m.hata.esikEksikSecenek('Durum'),
+    );
+    assert.equal(
+      esik({ sutun: 'Durum', gosterge: { secenek: evet }, p05_yeter: true }, dil).metin,
+      m.hata.esikSecenekHassasiyet('Durum', 'Evet'),
+    );
+    assert.equal(
+      esik({ sutun: 'Durum', gosterge: { secenek: evet }, p05_yeter: false }, dil).metin,
+      m.hata.esikSecenek('Durum', 'Evet'),
+    );
+    // Alan gelmezse öneri yazılmaz (R3b).
+    assert.equal(
+      esik({ sutun: 'Durum', gosterge: { secenek: evet } }, dil).metin,
+      m.hata.esikSecenek('Durum', 'Evet'),
+    );
+    // İşaretli düzey arayüzün dilindeki adıyla.
+    assert.equal(
+      esik({ sutun: 'Durum', gosterge: { secenek: { ozel: 'diger' } }, p05_yeter: false }, dil).metin,
+      m.hata.esikSecenek('Durum', m.deger.diger),
+    );
   }
-  assert.equal(g.teknik, null);
-  assert.equal(g.kod, 'ESIK_ULASILAMAZ');
-  // Sütunsuz: genel metin; ayrıntı yine gösterilmez.
-  const h = hataGosterimi(ch('ESIK_ULASILAMAZ', {}, 'sınır: 1'));
-  assert.equal(h.metin, HATA_METINLERI.ESIK_ULASILAMAZ);
-  assert.equal(h.teknik, null);
+  // R1/R2'de üç çözüm; R3'te «Gruplara alma» ve boş hücre önerisi yok; R3b'de "0,05" yok.
+  const r1 = esik({ sutun: 'Yaş', gosterge: 'eksik' }, 'tr').metin;
+  for (const cozum of ['Boş hücreleri doldurun', '«Gruplara alma»', 'bu bilgiyi kapatın']) assert.ok(r1.includes(cozum), cozum);
+  const r3a = esik({ sutun: 'D', gosterge: { secenek: evet }, p05_yeter: true }, 'tr').metin;
+  const r3b = esik({ sutun: 'D', gosterge: { secenek: evet }, p05_yeter: false }, 'tr').metin;
+  for (const r3 of [r3a, r3b]) assert.ok(!r3.includes('Gruplara alma') && !r3.includes('Boş hücre'), r3);
+  assert.ok(r3a.includes('“0,05”') && !r3b.includes('0,05'), r3b);
+  // İngilizcede arayüz öğeleri “…” içinde.
+  for (const m of [en.hata.esikEksik('A'), en.hata.esikEksikSecenek('A'), en.hata.esikSecenekHassasiyet('A', 'B'), en.hata.esikSecenek('A', 'B'), en.hata.metinler.ESIK_ULASILAMAZ]) {
+    assert.ok(!m.includes('«'), m);
+  }
 });
 
 test('grup sayıları cümleye çevrilince teknik null; AZAMI_CEKIM_ASILDI ayrıntısı hiç gösterilmez', () => {
@@ -339,10 +380,10 @@ test('TABAKALAMA_KAPALI metni: bağlamsız, tek ve çok sütun', () => {
   assert.equal(uyariMetni(u, undefined, undefined, { tabakaSutunlari: [] }), uyariMetni(u));
 });
 
-test('COK_DUZEYLI metni (metin tablosu 9b)', () => {
+test('COK_DUZEYLI metni (kesin metin K5, proje sahibi 27 Aralık 2026)', () => {
   assert.equal(
     uyariMetni({ kod: 'COK_DUZEYLI', sutun: 'Okul', duzey_sayisi: 37 }),
-    '“Okul” sütununda 37 farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirin ya da bu bilgiyi kapalı bırakın.',
+    '“Okul” sütununda 37 farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; bu bilgiyi açmadan önce az kişili seçenekleri birleştirmeyi düşünün.',
   );
 });
 
@@ -593,16 +634,23 @@ test('SAYFA_YOK (spec §4.5): sonuç dosyasında iki dildeki varsayılan ad, ara
   assert.equal(k.teknik, 'sayfa: Veri2');
 });
 
-test('PARAMETRELER_BIRDEN_COK: iki sayfanın adı ve birini silme önerisi (yönlendirme)', () => {
-  const h = ch('PARAMETRELER_BIRDEN_COK', { denenen: ['Veri', 'Ayarlar'] }, 'x');
+// K3 (proje sahibi, 27 Aralık 2026): sayfa adları ayrı `sayfalar` alanında; `denenen` yalnızca
+// SAYFA_YOK'ta.
+test('PARAMETRELER_BIRDEN_COK: sayfaların adı (sayfalar alanı) ve birini bırakma önerisi (yönlendirme)', () => {
+  const h = ch('PARAMETRELER_BIRDEN_COK', { sayfalar: ['Veri', 'Ayarlar', 'Eski'] }, 'x');
   const t = hataGosterimi(h, 'tr');
   assert.equal(t.sinif, 'yonlendirme');
   assert.equal(t.teknik, null);
-  assert.ok(t.metin.includes('“Veri” ve “Ayarlar”'), t.metin);
-  assert.ok(t.metin.includes('Birini silip'), t.metin);
+  assert.equal(t.metin, tr.hata.parametrelerBirdenCok('“Veri”, “Ayarlar” ve “Eski”'));
+  assert.ok(t.metin.includes('Yalnızca birini bırakıp öbürlerini silin'), t.metin);
   const e = hataGosterimi(h, 'en').metin;
-  assert.ok(e.includes('“Veri” and “Ayarlar”'), e);
-  assert.ok(e.includes('Delete one'), e);
+  assert.ok(e.includes('“Veri”, “Ayarlar” and “Eski”'), e);
+  assert.ok(e.includes('Keep only one of them'), e);
+  // `denenen` bu kodda okunmaz.
+  assert.equal(
+    hataGosterimi(ch('PARAMETRELER_BIRDEN_COK', { denenen: ['Veri', 'Ayarlar'] })).metin,
+    HATA_METINLERI.PARAMETRELER_BIRDEN_COK,
+  );
   // Ad yoksa genel metin.
   assert.equal(hataGosterimi(ch('PARAMETRELER_BIRDEN_COK')).metin, HATA_METINLERI.PARAMETRELER_BIRDEN_COK);
 });

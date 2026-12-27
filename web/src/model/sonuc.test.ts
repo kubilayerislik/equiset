@@ -971,7 +971,7 @@ test("eksikDokumu: 12/12 → iki neden birlikte, rastgele cümlesi aynı satır�
       toplam: 60,
       disarida: 36,
     }),
-    "Eksik bilgi yüzünden 26 kişi (listenin %43'ü) gruplara alınmadı: Burs 24, Yaş 3. Bir kişi birden fazla bilgide eksik olabilir. Öteki 10 kişi, grup sayıları listeden az olduğu için rastgele seçimle dışarıda kaldı.",
+    "Eksik bilgi yüzünden 26 kişi (listenin %43'ü) gruplara alınmadı: Burs 24, Yaş 3. Bir kişi birden fazla bilgide eksik olabilir. Öteki 10 kişi, grupların toplamı gruplara alınabilecek kişi sayısından az olduğu için rastgele seçimle dışarıda kaldı.",
   );
 });
 

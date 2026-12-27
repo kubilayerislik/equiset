@@ -1,9 +1,19 @@
 import type { Alfa } from "../tipler/cekirdek/Alfa.ts";
+import type { Dil } from "../metin/tipler.ts";
 
 const AYRILMIS = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
 
-/** Tasarım §6.4: girdi adından güvenli dosya adı gövdesi üretir. */
-export function adTemizle(dosyaAdi: string): string {
+/**
+ * Dosya adlarının dile bağlı parçaları (K11, proje sahibi 27 Aralık 2026; metin tablosu bölüm 8).
+ * Adlar ASCII'dir; arayüzün dilinde kurulur.
+ */
+const AD_PARCALARI: Record<Dil, { sonuc: string; ayarlar: string; alfa: string; bos: string }> = {
+  tr: { sonuc: "equiset-sonuc", ayarlar: "equiset-ayarlar", alfa: "alfa", bos: "liste" },
+  en: { sonuc: "equiset-result", ayarlar: "equiset-settings", alfa: "alpha", bos: "list" },
+};
+
+/** Tasarım §6.4: girdi adından güvenli dosya adı gövdesi üretir; ad boş kalırsa dilin yedek adı. */
+export function adTemizle(dosyaAdi: string, dil: Dil = "tr"): string {
   const nokta = dosyaAdi.lastIndexOf(".");
   let ad = nokta > 0 ? dosyaAdi.slice(0, nokta) : dosyaAdi;
   ad = ad.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, "_");
@@ -14,7 +24,7 @@ export function adTemizle(dosyaAdi: string): string {
     if (son >= 0xd800 && son <= 0xdbff) ad = ad.slice(0, 99); // yarım vekil çifti
     ad = ad.replace(/[\s.]+$/, "");
   }
-  if (ad === "" || /^_+$/.test(ad)) return "liste";
+  if (ad === "" || /^_+$/.test(ad)) return AD_PARCALARI[dil].bos;
   return AYRILMIS.test(ad) ? `${ad}_` : ad;
 }
 
@@ -23,16 +33,17 @@ const iki = (n: number): string => String(n).padStart(2, "0");
 /**
  * Sonuç Excel dosyasının adı; adı yalnızca bu işlev üretir. Tarih, `createdAtMs`'in yerel saat
  * dilimindeki günüdür. Spec §6.1 "Dosya adı" (proje sahibi, 17 Aralık 2026): α 0,05'te ad eksizdir;
- * başka α'da `-alfa-0.01` ya da `-alfa-0.001` eklenir (ekte virgül değil nokta). Ek, temizlenip
- * kısaltılan gövdeden sonra gelir, kısaltmadan etkilenmez.
+ * başka α'da `-alfa-0.01` ya da `-alfa-0.001` eklenir (ekte virgül değil nokta; İngilizcede
+ * `-alpha-…`). Ek, temizlenip kısaltılan gövdeden sonra gelir, kısaltmadan etkilenmez.
  */
-export function sonucDosyaAdi(girdiAdi: string, createdAtMs: number, alfa: Alfa): string {
+export function sonucDosyaAdi(girdiAdi: string, createdAtMs: number, alfa: Alfa, dil: Dil = "tr"): string {
+  const p = AD_PARCALARI[dil];
   const t = new Date(createdAtMs);
-  const ek = alfa === "0.05" ? "" : `-alfa-${alfa}`;
-  return `equiset-sonuc-${adTemizle(girdiAdi)}-${t.getFullYear()}-${iki(t.getMonth() + 1)}-${iki(t.getDate())}${ek}.xlsx`;
+  const ek = alfa === "0.05" ? "" : `-${p.alfa}-${alfa}`;
+  return `${p.sonuc}-${adTemizle(girdiAdi, dil)}-${t.getFullYear()}-${iki(t.getMonth() + 1)}-${iki(t.getDate())}${ek}.xlsx`;
 }
 
 /** Şablonun (JSON) adı α'ya bağlı değildir (spec §6.1). */
-export function sablonDosyaAdi(girdiAdi: string): string {
-  return `equiset-ayarlar-${adTemizle(girdiAdi)}.json`;
+export function sablonDosyaAdi(girdiAdi: string, dil: Dil = "tr"): string {
+  return `${AD_PARCALARI[dil].ayarlar}-${adTemizle(girdiAdi, dil)}.json`;
 }

@@ -154,7 +154,7 @@ export type Metinler = {
   /**
    * Varsayılan grup adları (spec §12/4; çekirdekte `Metinler::grup`, `VARSAYILAN_ETIKETLER_TR`/`_EN`).
    * Bir dilin çiftine birebir eşit adlar varsayılan sayılır ve arayüzün diline uyar
-   * (`varsayilanCiftMi`). İngilizce çift taslak (Görev 11; kesin metin Görev 12).
+   * (`varsayilanCiftMi`). İngilizce çift kesin (K6, proje sahibi 27 Aralık 2026).
    */
   grup: {
     varsayilanDeney: string;
@@ -170,18 +170,24 @@ export type Metinler = {
     ondalikCeliski: (sutun: string) => string;
     ondalikBelirsiz: (sutun: string) => string;
     grupCokKucuk: (nT: number, nC: number) => string;
-    /** Taslak (Görev 6; kesin metin Görev 12). */
-    esikUlasilamaz: (sutun: string) => string;
+    /**
+     * `ESIK_ULASILAMAZ` (K1, proje sahibi 27 Aralık 2026): R0 `metinler.ESIK_ULASILAMAZ`; R1 eksik
+     * göstergesi; R2 "Eksik" seçeneği; R3a başka bir seçenek ve 0,05'teki eşik yeter (`p05_yeter`);
+     * R3b öteki durumlar. Çekirdeğin `Metinler::hata` satırlarıyla aynı (`tests/esik.rs`).
+     */
+    esikEksik: (sutun: string) => string;
+    esikEksikSecenek: (sutun: string) => string;
+    esikSecenekHassasiyet: (sutun: string, secenek: string) => string;
+    esikSecenek: (sutun: string, secenek: string) => string;
     grupBuyukluguAsimi: (nT: number, nC: number, toplam: number, n: number) => string;
     /**
      * `SAYFA_YOK` sonuç dosyasında (spec §4.5): görevin Türkçe ve İngilizce varsayılan adı (iki
-     * dilde aynıysa `en` null); kalıp arayüzün dilindeki adı önce yazar. Taslak (Görev 9; kesin
-     * metin Görev 12).
+     * dilde aynıysa `en` null); kalıp arayüzün dilindeki adı önce yazar.
      */
     sayfaYok: (trAd: string, enAd: string | null) => string;
     /**
-     * `PARAMETRELER_BIRDEN_COK` (spec §4.2): sayfaların adları, `veListesi` ile kurulmuş. Taslak
-     * (Görev 9; kesin metin Görev 12).
+     * `PARAMETRELER_BIRDEN_COK` (spec §4.2; K3): sayfaların adları (`HataAlanlari.sayfalar`),
+     * `veListesi` ile kurulmuş.
      */
     parametrelerBirdenCok: (liste: string) => string;
   };
@@ -212,7 +218,11 @@ export type Metinler = {
     satirKalan: (ilk: string, kalan: number) => string;
     /** İlk öğeler ve kalan öğe sayısı. */
     listeKalan: (ilk: string, kalan: number) => string;
-    kimlikOrnegi: (deger: string, satirlar: string) => string;
+    /**
+     * Satır listeli kalıplar: `satirlar` kurulmuş liste, `satirSayisi` listedeki bütün satırların
+     * sayısı (İngilizcede "row"/"rows"; proje sahibi, 27 Aralık 2026).
+     */
+    kimlikOrnegi: (deger: string, satirlar: string, satirSayisi: number) => string;
     /** `kalan`: yazılmayan değer sayısı (0 ise yazılmaz). */
     yinelenenKimlik: (sutun: string, ornekler: string, kalan: number) => string;
     sabitSutun: (sutun: string) => string;
@@ -220,12 +230,12 @@ export type Metinler = {
     cokDuzeyli: (sutun: string, duzeySayisi: number) => string;
     nadirDuzey: (sutun: string, liste: string) => string;
     birlesikHucre: (bolgeSayisi: number) => string;
-    hataliHucre: (sutun: string, satirlar: string) => string;
+    hataliHucre: (sutun: string, satirlar: string, satirSayisi: number) => string;
     bosSatir: (n: number) => string;
     yinelenenBaslik: (baslik: string, yeniAd: string) => string;
     /** `sutun`: 1 tabanlı sütun sırası. */
     hataliBaslik: (sutun: number, yeniAd: string) => string;
-    sayiOlmayanSatirlar: (sutun: string, satirlar: string) => string;
+    sayiOlmayanSatirlar: (sutun: string, satirlar: string, satirSayisi: number) => string;
     /** Okuma sırasında bilinen sayı ve örnek; `disarida`: "Gruplara alma" seçili. */
     sayiOlmayan: (sutun: string, sayi: number, ornek: string, tekDeger: boolean, disarida: boolean) => string;
     /** Grup adları yoksa `null`. */
@@ -345,7 +355,8 @@ export type Metinler = {
     sablonYeniVeGozden: (yeni: number, gozden: number) => Parca[];
     /** `liste`: `uyari.veListesi` ile kurulmuş adlar. */
     sablonDosyadaYok: (liste: string) => string;
-    sablonDuzeyYok: (sutun: string, liste: string) => string;
+    /** `sayi`: listedeki seçenek sayısı (İngilizcede tekil–çoğul). */
+    sablonDuzeyYok: (sutun: string, liste: string, sayi: number) => string;
     /** Şablonla dosya farklı kimlik önerdiğinde soru; `ek`ler Türkçe soru ekidir. */
     kimlikSorusu: (sablondaki: string, sablondakiEk: string, yeni: string, yeniEk: string) => string;
     kimlikEtiketi: string;

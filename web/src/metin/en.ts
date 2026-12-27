@@ -1,5 +1,7 @@
-// İngilizce arayüz metinleri. Taslak / draft: buradaki bütün metinler taslaktır; kesin metinleri
-// proje sahibi verir (plan Görev 12). Tekil–çoğul her kalıp işlevinin içinde çözülür.
+// İngilizce arayüz metinleri. Kesin (proje sahibi, 27 Aralık 2026; metin tablosu
+// docs/superpowers/specs/2026-12-24-v040-metin-tablosu.md). Tekil–çoğul her kalıp işlevinin
+// içinde çözülür. Arayüz öğelerinin adları “…” içinde yazılır; grup adı cümle içinde
+// "the {grup} group" biçimindedir.
 import { sayiBicimle } from './sayi.ts';
 import type { Metinler } from './tipler.ts';
 
@@ -59,8 +61,8 @@ export const en: Metinler = {
     birak: 'Drop the file here',
     birakAlt: 'or click to choose',
     yerelKalir: 'The file does not leave your computer.',
-    sablonKullanilacak: (ad) => `✓ The settings of a previous run will be used (${ad}).`,
-    sablonKullan: 'Use the settings of a previous run',
+    sablonKullanilacak: (ad) => `✓ Settings from a previous study will be used (${ad}).`,
+    sablonKullan: 'Use settings from a previous study',
   },
   gruplar: {
     baslik: 'Groups',
@@ -92,7 +94,7 @@ export const en: Metinler = {
       mean_indicator: {
         ad: 'Include',
         aciklama:
-          'Missing numbers are filled in with the mean; missing options are kept separately as “Missing”. Everyone can be assigned to groups.',
+          'Missing numbers are filled in with the mean; missing values in categorical variables form a separate “Missing” category. Everyone can be assigned to a group.',
       },
       exclude_rows: {
         ad: 'Exclude',
@@ -114,7 +116,7 @@ export const en: Metinler = {
     ayrintilar: 'Details',
     denemeler: (n, enIyi) => `${sayi(n)} ${n === 1 ? 'attempt' : 'attempts'} made · best value ${enIyi}`,
   },
-  // Görev 7b. Değerler çekirdeğin `Metinler::deger` İngilizce taslaklarıyla aynıdır.
+  // Görev 7b. Değerler çekirdeğin `Metinler::deger` İngilizce metinleriyle aynıdır (K7: yayımla donar).
   deger: {
     diger: 'Other',
     eksik: 'Missing',
@@ -125,8 +127,7 @@ export const en: Metinler = {
     tumKatilimcilar: 'All participants',
     atanmadi: 'Not assigned',
   },
-  // Taslak / draft (Görev 11): spec §4.3'ün "EN taslak" çifti, çekirdeğin `Metinler::grup`
-  // İngilizce taslağıyla aynı. Kesin metni proje sahibi verir (plan Görev 12).
+  // K6 (proje sahibi, 27 Aralık 2026): çekirdeğin `Metinler::grup`'uyla aynı (crates/core/tests/metin.rs).
   grup: {
     varsayilanDeney: 'Treatment',
     varsayilanKontrol: 'Control',
@@ -145,8 +146,8 @@ export const en: Metinler = {
       GRUP_BUYUKLUGU_ASIMI:
         'The two groups together are larger than the number of people who can be assigned. Make the groups smaller.',
       GRUP_COK_KUCUK: 'Each group needs at least 2 people. Make the groups larger.',
-      AZAMI_CEKIM_ASILDI: `${DENGE_BULUNAMADI} Set the balance precision to “0.05” or balance fewer variables.`,
-      KABUL_YOK: `${DENGE_BULUNAMADI} Set the balance precision to “0.05” and try again.`,
+      AZAMI_CEKIM_ASILDI: `${DENGE_BULUNAMADI} Set the balance strictness to “0.05”. If the problem persists, try turning off variables that have small categories or empty cells.`,
+      KABUL_YOK: `${DENGE_BULUNAMADI} Set the balance strictness to “0.05” and try again.`,
       GECERSIZ_YAPILANDIRMA: 'One of the settings is invalid. Check the seed and the other settings.',
       ONDALIK_AYIRICI_CELISKI:
         'In one column some numbers use a point and others a comma as the decimal separator; turn this variable off or fix the file.',
@@ -159,14 +160,15 @@ export const en: Metinler = {
       BICIM_SURUMU_YENI:
         'This result file was created with a newer version of Equiset. Use the current version of Equiset.',
       PARAMETRELER_OKUNAMADI: 'No Equiset settings were found in this Excel file.',
-      // Görev 9; with sheet names: `parametrelerBirdenCok`.
+      // K3; with sheet names: `parametrelerBirdenCok`.
       PARAMETRELER_BIRDEN_COK:
-        'This file has Equiset settings on more than one sheet. Delete one of them and choose the file again.',
+        'This file has Equiset settings on more than one sheet. Keep only one of them, delete the others and choose the file again.',
       SABLON_SURUMU_YENI:
         'This settings file was created with a newer version of Equiset. Use the current version of Equiset.',
       SABLON_OKUNAMADI: 'This file could not be read as an Equiset settings file or result file.',
+      // K1, R0.
       ESIK_ULASILAMAZ:
-        'Because of one variable no assignment can reach the required balance: a value that only a few people have (for example empty cells) cannot be split evenly between the two groups. Fill in the empty cells, choose «Do not assign» for «People with missing information», or turn this variable off.',
+        'No assignment can reach the required balance because of one variable: some people in it cannot be split evenly enough between the two groups. Try turning off variables that have small categories or empty cells.',
       IC_HATA: 'An unexpected internal error occurred. Reload the page and try again; if the problem persists, report it with the code below.',
       GECERSIZ_DURUM: 'Something went wrong while creating the groups. Start creating the groups again.',
       WORKER_ACILAMADI: 'The calculation engine could not be started. Reload the page; if the problem persists, update your browser.',
@@ -190,14 +192,21 @@ export const en: Metinler = {
       `It is unclear how to read the numbers in the “${sutun}” column; make a choice for this column on the Variables screen.`,
     grupCokKucuk: (nT, nC) =>
       `The groups are set to ${kisi(nT)} and ${kisi(nC)}; each group needs at least 2 people. Make the groups larger.`,
-    esikUlasilamaz: (sutun) =>
-      `No assignment can reach the required balance because of “${sutun}”: a value that only a few people have (for example empty cells) cannot be split evenly between the two groups. Fill in the empty cells, choose «Do not assign» for «People with missing information», or turn this variable off.`,
+    // K1: R1, R2, R3a, R3b.
+    esikEksik: (sutun) =>
+      `No assignment can reach the required balance: the people with an empty “${sutun}” value cannot be split evenly enough between the two groups. Fill in the empty cells, choose “Exclude” under “People with missing information”, or turn this variable off.`,
+    esikEksikSecenek: (sutun) =>
+      `No assignment can reach the required balance: the people with an empty “${sutun}” value (the “Missing” category) cannot be split evenly enough between the two groups. Fill in the empty cells, choose “Exclude” under “People with missing information”, or turn this variable off.`,
+    esikSecenekHassasiyet: (sutun, secenek) =>
+      `No assignment can reach the required balance: the people in the “${secenek}” category of “${sutun}” cannot be split evenly enough between the two groups. Tick “Distribute each category proportionally between the groups” for this variable, set the balance strictness to “0.05”, or turn this variable off.`,
+    esikSecenek: (sutun, secenek) =>
+      `No assignment can reach the required balance: the people in the “${secenek}” category of “${sutun}” cannot be split evenly enough between the two groups. Tick “Distribute each category proportionally between the groups” for this variable, or turn this variable off.`,
     grupBuyukluguAsimi: (nT, nC, toplam, n) =>
       `The groups are set to ${kisi(nT)} and ${kisi(nC)}; the total of ${kisi(toplam)} is more than the ${kisi(n)} who can be assigned. Make the groups smaller.`,
     // Görev 9. Spec §4.5: the English name first.
     sayfaYok: (trAd, enAd) => `Sheet ${[enAd, trAd].filter((a): a is string => a !== null).map(tirnak).join(' / ')} is missing`,
     parametrelerBirdenCok: (liste) =>
-      `This file has Equiset settings on more than one sheet: ${liste}. Delete one of them and choose the file again.`,
+      `This file has Equiset settings on more than one sheet: ${liste}. Keep only one of them, delete the others and choose the file again.`,
   },
   teknik: {
     isIptal: 'Job cancelled',
@@ -214,34 +223,37 @@ export const en: Metinler = {
     tirnak,
     satirKalan: (ilk, kalan) => `${ilk} and ${sayi(kalan)} more ${kalan === 1 ? 'row' : 'rows'}`,
     listeKalan: (ilk, kalan) => `${ilk} and ${sayi(kalan)} more`,
-    kimlikOrnegi: (deger, satirlar) => `${tirnak(deger)} (rows ${satirlar})`,
+    kimlikOrnegi: (deger, satirlar, satirSayisi) => `${tirnak(deger)} (${satirSayisi === 1 ? 'row' : 'rows'} ${satirlar})`,
     yinelenenKimlik: (sutun, ornekler, kalan) =>
       `The same ID appears more than once in the ${tirnak(sutun)} column: ${ornekler}${kalan > 0 ? ` and ${sayi(kalan)} more ${kalan === 1 ? 'value' : 'values'}` : ''}. Fix the IDs and choose the file again.`,
     sabitSutun: (sutun) =>
       `Everyone has the same value in the ${tirnak(sutun)} column; this column adds nothing to the balancing.`,
     bosSutun: (sutun) => `The ${tirnak(sutun)} column has no values.`,
     cokDuzeyli: (sutun, n) =>
-      `The ${tirnak(sutun)} column has ${sayi(n)} different categories. So many categories can weaken the balance of the other variables; merge small categories or leave this variable off.`,
+      `The ${tirnak(sutun)} column has ${sayi(n)} different categories. So many categories can weaken the balance of the other variables; consider merging small categories before turning this variable on.`,
     nadirDuzey: (sutun, liste) =>
       `The ${tirnak(sutun)} column has categories that very few people have: ${liste}. Consider merging them.`,
     birlesikHucre: (n) =>
       `The file has ${n === 1 ? 'one merged area' : `${sayi(n)} merged areas`}. The value of a merged area was written into every cell it covers. If this is not right, unmerge the cells in Excel and write each row’s own value.`,
-    hataliHucre: (sutun, satirlar) =>
-      `Cells with Excel error values in the ${tirnak(sutun)} column were counted as missing (rows ${satirlar}).`,
+    hataliHucre: (sutun, satirlar, satirSayisi) =>
+      `Cells with Excel error values in the ${tirnak(sutun)} column were counted as missing (${satirSayisi === 1 ? 'row' : 'rows'} ${satirlar}).`,
     bosSatir: (n) => `${sayi(n)} empty ${n === 1 ? 'row was' : 'rows were'} skipped.`,
     yinelenenBaslik: (baslik, yeniAd) =>
       `The header ${tirnak(baslik)} appears in more than one column; this column was named ${tirnak(yeniAd)}.`,
     hataliBaslik: (sutun, yeniAd) => `The header of column ${sutun} could not be read; it was named ${tirnak(yeniAd)}.`,
-    sayiOlmayanSatirlar: (sutun, satirlar) =>
-      `Values that are not numbers in the ${tirnak(sutun)} column were counted as missing (rows ${satirlar}).`,
+    sayiOlmayanSatirlar: (sutun, satirlar, satirSayisi) =>
+      `Values that are not numbers in the ${tirnak(sutun)} column were counted as missing (${satirSayisi === 1 ? 'row' : 'rows'} ${satirlar}).`,
     sayiOlmayan: (sutun, n, ornek, tekDeger, disarida) => {
-      const ne = tekDeger ? tirnak(ornek) : `a value that is not a number (for example ${tirnak(ornek)})`;
+      const ne = tekDeger
+        ? `${tirnak(ornek)} instead of a number`
+        : `a value that is not a number (for example ${tirnak(ornek)})`;
       const ek = disarida ? ' Because people with missing information are not assigned, these people will be left out too.' : '';
-      return `For ${kisi(n)}, ${ne} is written instead of ${tirnak(sutun)}. Their ${tirnak(sutun)} value will be counted as empty.${ek}`;
+      return `For ${kisi(n)}, the ${tirnak(sutun)} cell contains ${ne}. Their ${tirnak(sutun)} value will be counted as empty.${ek}`;
     },
+    // Grup adı cümle içinde "the … group" (proje sahibi, 27 Aralık 2026).
     eksikNedeniyleDisarida: (n, deney, kontrol) =>
       deney !== null && kontrol !== null
-        ? `${kisi(n)} with some missing information ${n === 1 ? 'was' : 'were'} not assigned to ${tirnak(deney)} or ${tirnak(kontrol)}.`
+        ? `${kisi(n)} with some missing information ${n === 1 ? 'was' : 'were'} not assigned to the ${tirnak(deney)} or ${tirnak(kontrol)} group.`
         : `${kisi(n)} with some missing information ${n === 1 ? 'was' : 'were'} not assigned to a group.`,
     birlestirme: (liste, tek, ortak) => {
       const neden = `Because few people have ${tek ? 'the category' : 'the categories'} ${liste},`;
@@ -302,7 +314,7 @@ export const en: Metinler = {
       'The closer a dot is to the middle line, the more similar the two groups are on that variable. Shaded area: negligible difference.',
     serit: 'negligible difference (±0.1)',
     eksenAdi: 'Standardized mean difference',
-    yon: (grup) => `Higher in ${grup}`,
+    yon: (grup) => `Higher in the ${grup} group`,
     fark: 'Difference',
     tabloBaglantisi: 'The same information in the table below',
     grafikAdi: 'Balance chart',
@@ -344,9 +356,9 @@ export const en: Metinler = {
     onaylaEtiketi: (baslik) => `Confirm: ${baslik}`,
     dengelensinEtiketi: (baslik) => `Balance ${baslik}`,
     kimlikBenzeriNedeni:
-      'Every value in this column occurs for only one person; if shown in the table, people could be identified. That is why it starts off.',
+      'Every value in this column belongs to only one person; showing it in the table could identify people, so it starts turned off.',
     tekDegerBos: (sutun, deger) =>
-      `The “${sutun}” column has a single value (“${deger}”) and empty cells. Empty cells count as missing. If the empty cells mean “No”, write “No” in the file explicitly.`,
+      `The “${sutun}” column has a single value (“${deger}”) and empty cells. Empty cells count as missing. If the empty cells mean another value (for example “No” or 0), write it in the file explicitly.`,
     apaGosterEtiketi: 'Show in APA table',
     cokSecenekBilgisi: (sutun, n) =>
       `“${sutun}” has ${sayi(n)} different categories. So many categories can weaken the balance of the other variables; consider merging small categories.`,
@@ -385,8 +397,8 @@ export const en: Metinler = {
       { kalin: `${gozden} ${gozden === 1 ? 'variable' : 'variables'}` },
       ' to review; confirm them.',
     ],
-    sablonDosyadaYok: (liste) => ` ${liste} not in this file, skipped.`,
-    sablonDuzeyYok: (sutun, liste) => ` ${sutun}: ${liste} not in this file.`,
+    sablonDosyadaYok: (liste) => ` Not in this file and skipped: ${liste}.`,
+    sablonDuzeyYok: (sutun, liste, sayi) => ` ${sutun}: ${sayi === 1 ? 'category' : 'categories'} not in this file: ${liste}.`,
     kimlikSorusu: (sablondaki, _sablondakiEk, yeni, _yeniEk) =>
       `Which column identifies the participants: “${sablondaki}” or “${yeni}”?`,
     kimlikEtiketi: 'Column identifying participants:',
@@ -429,7 +441,7 @@ export const en: Metinler = {
     tabloSecenek: 'Category',
     tabloEksik: 'missing',
     grupSayilari: (deneyAdi, nT, kontrolAdi, nC) => `${deneyAdi} ${kisi(nT)} · ${kontrolAdi} ${kisi(nC)}`,
-    disarida: (n) => ` · not assigned ${sayi(n)}`,
+    disarida: (n) => ` · ${sayi(n)} not assigned`,
     excelIndir: 'Download Excel',
     indirildi: 'Downloaded.',
     sablonKaydet: 'Save these settings for the next study',
@@ -443,10 +455,11 @@ export const en: Metinler = {
     yeniDosya: 'Start with a new file',
     oneri:
       'This small difference is not a problem for most studies. If this variable is very important to you, use “Distribute each category proportionally between the groups” in your next study.',
-    farkSayisal: (grup) => `Slightly higher in ${grup}.`,
-    farkDuzey: (secenek, grup, a, b) => `The category “${secenek}” is slightly more common in ${grup} (${a} / ${b}).`,
+    farkSayisal: (grup) => `Slightly higher in the ${grup} group.`,
+    farkDuzey: (secenek, grup, a, b) =>
+      `The category “${secenek}” is slightly more common in the ${grup} group (${a} / ${b}).`,
     farkGosterge: (bilgi, grup, a, b) =>
-      `People with an empty “${bilgi}” value are slightly more common in ${grup} (${a} / ${b}).`,
+      `People with an empty “${bilgi}” value are slightly more common in the ${grup} group (${a} / ${b}).`,
     olusturuldu: '● Groups created',
     orantiliEkAramaYok: 'The chosen variables were distributed proportionally; no further balance search was made.',
     rastgele: 'The groups were formed at random; there was no variable to balance.',
@@ -456,9 +469,9 @@ export const en: Metinler = {
     eksikDokumu: (n, yuzde, liste) =>
       `Because of missing information, ${kisi(n)} (${yuzde} of the list) ${n === 1 ? 'was' : 'were'} not assigned: ${liste}.`,
     eksikDokumuKalan: (n) => `and ${sayi(n)} more ${n === 1 ? 'variable' : 'variables'}`,
-    eksikDokumuCakisma: 'One person may be missing more than one variable.',
+    eksikDokumuCakisma: 'A person may be counted under more than one variable.',
     eksikDokumuRastgele: (n) =>
-      `The other ${kisi(n)} ${n === 1 ? 'was' : 'were'} left out by random selection because the group sizes are smaller than the list.`,
+      `The other ${n === 1 ? 'person was' : `${sayi(n)} people were`} left out by random selection because the two groups together are smaller than the number of people who could be assigned.`,
     yuzde: (y) => `${y}%`,
     yuzdeBirdenAz: 'less than 1%',
     yuzdeDoksanDokuzdanFazla: 'more than 99%',
@@ -473,16 +486,16 @@ export const en: Metinler = {
   },
   lisansCercevesi: {
     gomuluEtiket: (kimlik, paket, surum, lisans) => `${kimlik} [in ${paket} ${surum}; ${lisans}]`,
-    telifMetinde: '(The copyright lines are in the licence text below.)',
-    telifYok: '(The licence file has no copyright line.)',
+    telifMetinde: '(The copyright lines are in the license text below.)',
+    telifYok: '(The license file has no copyright line.)',
     bolum: (sira, lisans, bilesen) => `${sira}. ${lisans} (${bilesen} ${bilesen === 1 ? 'component' : 'components'})`,
-    lisansMetni: 'Licence text:',
-    giris: (surum, bilesen) => `Equiset ${surum}: third-party licences
+    lisansMetni: 'License text:',
+    giris: (surum, bilesen) => `Equiset ${surum}: third-party licenses
 
-Copyright notices and licence texts of the ${bilesen} components whose code or
-output is part of equiset-v${surum}.html. Each licence text is written once; above it
+Copyright notices and license texts of the ${bilesen} components whose code or
+output is part of equiset-v${surum}.html. Each license text is written once; above it
 the components that use it are listed, each with its own copyright lines. The
-square brackets give the component's source and declared licence; for licences
+square brackets give the component's source and declared license; for licenses
 with a choice, the one in the section heading was chosen. The JavaScript
 generated by wasm-bindgen is covered by wasm-bindgen's notice.`,
     rustStd: 'Rust standard library',

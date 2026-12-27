@@ -1,6 +1,69 @@
 //! Metin düzeni (spec §2.1, §2.3): iki dilde aynı yapı, boş metin yok, İngilizcede Türkçe harf yok.
 
 use equiset_core::metin::{Dil, EN, Metinler, TR, alanlar};
+use std::path::PathBuf;
+
+/// K6 (proje sahibi, 27 Aralık 2026): varsayılan grup adları çekirdekte ve arayüzde aynı. Arayüzün
+/// metin kümesi (web/src/metin/{tr,en}.ts) okunur; testlerdeki harfî çift sabitlerinin yerine bu
+/// tek denetim geçer.
+#[test]
+fn varsayilan_grup_adlari_arayuzle_ayni() {
+    for (dosya, m) in [("tr.ts", &TR), ("en.ts", &EN)] {
+        let yol = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../web/src/metin")
+            .join(dosya);
+        let ts = std::fs::read_to_string(yol).unwrap();
+        for (alan, ad) in [
+            ("varsayilanDeney", m.grup.varsayilan_deney),
+            ("varsayilanKontrol", m.grup.varsayilan_kontrol),
+        ] {
+            assert!(
+                ts.contains(&format!("{alan}: '{ad}',")),
+                "{dosya}: {alan} = {ad}"
+            );
+        }
+    }
+}
+
+/// K7 (proje sahibi, 27 Aralık 2026): yayımla donan İngilizce adlar. Görünen ad tanınan addır;
+/// bu adlar sonraki sürümlerde değişmez (sürüm 3 dosyalarının yeniden üretimi ve v0.5.0
+/// analizinin okuması bunlara dayanır).
+#[test]
+fn donmus_adlar_degismedi() {
+    let d = &EN.deger;
+    assert_eq!(
+        [d.eksik, d.diger, d.dogru, d.yanlis],
+        ["Missing", "Other", "TRUE", "FALSE"]
+    );
+    assert_eq!(
+        [
+            d.atanmadi,
+            d.eksik_veri,
+            d.secilmedi,
+            d.tum_katilimcilar,
+            d.az_kisili
+        ],
+        [
+            "Not assigned",
+            "Missing data",
+            "Left out at random",
+            "All participants",
+            "Small categories"
+        ]
+    );
+    assert_eq!((d.az_kisili_arti)("X"), "Small categories + X");
+    assert_eq!((d.gosterge)("Age"), "Missing: Age");
+    let x = &EN.excel;
+    assert_eq!(
+        [x.satir_no, x.grup, x.tabaka, x.neden],
+        ["Row number", "Group", "Stratum", "Reason not assigned"]
+    );
+    assert_eq!((x.atama_eki)("Group", 1), "Group (assignment)");
+    assert_eq!((x.atama_eki)("Group", 2), "Group (assignment 2)");
+    // Türkçe ek v0.3.1'dekiyle aynı.
+    assert_eq!((TR.excel.atama_eki)("Grup", 1), "Grup (atama)");
+    assert_eq!((TR.excel.atama_eki)("Grup", 3), "Grup (atama 3)");
+}
 
 const TURKCE_HARFLER: [char; 12] = ['ç', 'ğ', 'ı', 'ö', 'ş', 'ü', 'Ç', 'Ğ', 'İ', 'Ö', 'Ş', 'Ü'];
 

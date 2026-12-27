@@ -109,26 +109,37 @@ metin_yapilari! {
     }
 
     /// Varsayılan grup adları (spec §4.3, §12/4). Bir dilin çiftine birebir eşit adlar varsayılan
-    /// sayılır ve arayüzün diline uyar; öteki adlar olduğu gibi kalır. İngilizce çift taslaktır
-    /// (kesin metni proje sahibi verir; plan Görev 12).
+    /// sayılır ve arayüzün diline uyar; öteki adlar olduğu gibi kalır. Kesin (proje sahibi,
+    /// 27 Aralık 2026; K6). Arayüzün çiftiyle `tests/metin.rs` bağlar.
     pub struct GrupMetinleri {
         metin varsayilan_deney: &'static str;
         metin varsayilan_kontrol: &'static str;
     }
 
     /// Hata ve yönlendirme iletilerinin kendisi (kodun yanındaki teknik ayrıntı değil;
-    /// o `AyrintiMetinleri`'ndedir). **Taslak:** TR ve EN metinler taslaktır; kesin metinleri
-    /// proje sahibi verir (plan Görev 12).
+    /// o `AyrintiMetinleri`'ndedir). Arayüzün metinleriyle aynıdır (`tests/esik.rs`).
+    ///
+    /// `ESIK_ULASILAMAZ` (yönlendirme; spec §5.3; K1, proje sahibi 27 Aralık 2026): ileti
+    /// göstergenin türüne göre seçilir. R0 sütun adı yokken; R1 eksik göstergesi; R2 "Eksik"
+    /// seçeneğinin göstergesi; R3 başka bir seçeneğin göstergesi: 0,05'teki eşik yetiyorsa
+    /// (`HataAlanlari::p05_yeter`) hassasiyet önerili R3a, yoksa R3b.
     pub struct HataMetinleri {
-        /// `ESIK_ULASILAMAZ` (yönlendirme; spec §5.3): sütunun adı ve üç çözüm (boş hücreyi
-        /// doldurmak, «Gruplara alma», o bilgiyi kapatmak). Taslak.
-        kalip esik_ulasilamaz: fn(&str) -> String => ("A");
+        /// R0: sütun adı yok.
+        metin esik_genel: &'static str;
+        /// R1: sayı sütununun eksik göstergesi (sütun).
+        kalip esik_eksik: fn(&str) -> String => ("A");
+        /// R2: seçenekli sütunun "Eksik" seçeneği (sütun).
+        kalip esik_eksik_secenek: fn(&str) -> String => ("A");
+        /// R3a: başka bir seçenek, 0,05 önerili (sütun, seçeneğin görünen adı).
+        kalip esik_secenek_hassasiyet: fn(&str, &str) -> String => ("A", "B");
+        /// R3b: başka bir seçenek, 0,05 önerisiz (sütun, seçeneğin görünen adı).
+        kalip esik_secenek: fn(&str, &str) -> String => ("A", "B");
     }
 
     /// Makinenin okuduğu dile bağlı değerlerin görünen adları (spec §4.3, karar 7). Dosyada
     /// dosyanın dilindeki ad yazılır; çekirdek bunları yapı olarak taşır (`Duzey`,
-    /// `TabakaEtiketi`, `GostergeSatiri`) ve metni yazarken kurar. İngilizce metinler taslaktır
-    /// (kesin metinleri proje sahibi verir; plan Görev 12).
+    /// `TabakaEtiketi`, `GostergeSatiri`) ve metni yazarken kurar. Metinler kesin (proje sahibi,
+    /// 27 Aralık 2026); İngilizce adlar yayımla donar (K7).
     pub struct DegerMetinleri {
         /// Atama sayfasındaki Grup hücresi: gruplara alınmayan kişi. Her iki dildeki biçimi de
         /// grup adı olarak yasaktır (`config::YASAK_GRUP_ADLARI`).
@@ -160,7 +171,7 @@ metin_yapilari! {
     /// iletinin kendisini kendi metinleriyle kurar; buradaki metin, kodun yanında gösterilen
     /// teknik ayrıntıdır. Yapılandırma ve şablon doğrulamasının ayrıntıları `error::Ayrinti`
     /// ile kurulur; alanın adı arayüze `HataAlanlari::ayrinti_anahtari` olarak gider.
-    /// İngilizce metinler taslaktır (kesin metinleri proje sahibi verir; plan Görev 12).
+    /// Metinler kesin (proje sahibi, 27 Aralık 2026).
     pub struct AyrintiMetinleri {
         /// `SAYFA_YOK`: sayfanın adı.
         kalip sayfa: fn(&str) -> String => ("S");
@@ -231,13 +242,14 @@ metin_yapilari! {
         /// WASM atayıcısı `finish`ten sonra kullanıldı (`GECERSIZ_DURUM`).
         metin gecersiz_durum: &'static str;
         /// `ESIK_ULASILAMAZ`: sütun, seçenek (seçenek göstergesiyse görünen adı; eksik
-        /// göstergesinde yok), sınır d_j,min² / V_jj ve eşik a. Taslak (Görev 12).
+        /// göstergesinde yok), sınır d_j,min² / V_jj ve eşik a.
         kalip esik_ulasilamaz: fn(&str, Option<&str>, f64, f64) -> String => ("A", Some("B"), 1.0, 0.5);
         /// Sonuç dosyasında Parametreler sayfası bulunamadı: iki dildeki varsayılan adlar
-        /// (tırnaklı, " / " ile ayrılmış) ve aranan anahtar (`bicim_surumu`).
-        kalip parametreler_sayfasi_yok: fn(&str, &str) -> String => ("\"P\"", "k");
+        /// (tırnaklı, " / " ile ayrılmış), aranan iki işaret: `bicim_surumu` anahtarı ve
+        /// `yapilandirma_json_` öneki (K4).
+        kalip parametreler_sayfasi_yok: fn(&str, &str, &str) -> String => ("\"P\"", "k", "o_");
         /// `PARAMETRELER_BIRDEN_COK`: ölçütü sağlayan sayfaların adları (tırnaklı, virgülle
-        /// ayrılmış). Taslak (Görev 9; kesin metin Görev 12).
+        /// ayrılmış; K3).
         kalip parametreler_birden_cok: fn(&str) -> String => ("\"A\", \"B\"");
         /// Sonuç dosyası açılamadı (alttaki kütüphanenin iletisi).
         kalip dosya_acilamadi: fn(&str) -> String => ("e");
@@ -306,13 +318,16 @@ metin_yapilari! {
     /// Sonuç dosyasının sayfalarındaki görünen metinler: sütun başlıkları, Ayar sütunu ve
     /// test adları (spec §4.4: A sütunundaki anahtarlar makine içindir, burada değildir).
     /// Dosya bugün her dilde Türkçe metinlerle yazılır (`TR.excel`); dile göre yazım plan
-    /// Görev 13'tedir. İngilizce metinler taslaktır (plan Görev 12).
+    /// Görev 13'tedir. Metinler kesin (proje sahibi, 27 Aralık 2026).
     pub struct ExcelMetinleri {
         /// Atama sayfasına eklenen sütunların adları (makine de okur; `io::sonuc::SUTUN_*`).
         metin satir_no: &'static str;
         metin grup: &'static str;
         metin tabaka: &'static str;
         metin neden: &'static str;
+        /// Eklenen Atama sütununun adı girdi başlığıyla çakışırsa: ad ve çakışma sırası (1 için
+        /// sırasız ek; `io::sonuc::atama_sutunlari`). Yayımla donar (K7).
+        kalip atama_eki: fn(&str, u32) -> String => ("Grup", 2);
         /// Denge raporu ve Parametreler sayfalarının üç sütununun başlığı.
         metin anahtar: &'static str;
         metin ayar: &'static str;

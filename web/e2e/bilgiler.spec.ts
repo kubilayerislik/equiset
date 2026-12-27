@@ -233,7 +233,7 @@ test('"Diğer" önerisi: Ayrı tut / Birleştir; çok düzeyli sütunun uyarıs�
   const meslek = satir(page, 'Meslek');
   await expect(anahtar(page, 'Meslek')).toHaveAttribute('aria-checked', 'false');
   await expect(meslek.getByTestId('sutun-uyarisi')).toHaveText(
-    '“Meslek” sütununda 40 farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirin ya da bu bilgiyi kapalı bırakın.',
+    '“Meslek” sütununda 40 farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; bu bilgiyi açmadan önce az kişili seçenekleri birleştirmeyi düşünün.',
   );
 });
 
@@ -556,7 +556,7 @@ test('tek değer + boş hücreli sütunda ileti; iki değer + boşta yok; boşsu
   const burs = satir(page, 'Burs');
   const ileti = burs.getByTestId('tek-deger-bos-iletisi');
   await expect(ileti).toHaveText(
-    '“Burs” sütununda tek bir değer (“Evet”) ve boş hücreler var. Boş hücreler eksik sayılır. Boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın.',
+    '“Burs” sütununda tek bir değer (“Evet”) ve boş hücreler var. Boş hücreler eksik sayılır. Boşlar başka bir değer anlamına geliyorsa (örneğin “Hayır” ya da 0) bunu dosyaya açıkça yazın.',
   );
   await expect(ileti).toBeVisible();
   await expect(burs).not.toContainText('herkeste aynı');

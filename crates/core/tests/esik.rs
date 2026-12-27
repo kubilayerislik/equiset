@@ -115,6 +115,7 @@ fn esik_hatasi(e: CoreError) -> (String, GostergeTuru, f64, f64) {
             gosterge,
             sinir,
             a,
+            ..
         } => (sutun, gosterge, sinir, a),
         diger => panic!("{diger:?}"),
     }
@@ -430,6 +431,7 @@ fn hata_alanlari_ve_ayrinti() {
         gosterge: GostergeTuru::Secenek(Duzey::Eksik),
         sinir: 1.0,
         a: 0.5,
+        p05_yeter: false,
     }
     .alanlar();
     assert_eq!(
@@ -438,14 +440,110 @@ fn hata_alanlari_ve_ayrinti() {
     );
 }
 
-/// Arayüzün Türkçe taslak metni (web/src/metin/tr.ts, `hata.esikUlasilamaz`; Görev 7b'de
-/// hatalar.ts'ten taşındı) çekirdeğin taslağıyla aynı.
+/// K1 (proje sahibi, 27 Aralık 2026): iletinin beş satırı (R0, R1, R2, R3a, R3b) iki dilde
+/// çekirdekte ve arayüzde aynı. Arayüzün metin kümesi (web/src/metin/{tr,en}.ts) okunur: R0
+/// `hata.metinler.ESIK_ULASILAMAZ` dizesidir, öteki satırlar `${sutun}` / `${secenek}` yer
+/// tutuculu şablon dizeleridir.
 #[test]
-fn arayuz_metni_cekirdek_taslagiyla_ayni() {
-    let yol = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../web/src/metin/tr.ts");
-    let ts = std::fs::read_to_string(yol).unwrap();
-    let kalip = (equiset_core::metin::TR.hata.esik_ulasilamaz)("${sutun}");
-    assert!(ts.contains(&format!("`{kalip}`")), "{kalip}");
+fn arayuz_metinleri_cekirdekle_ayni() {
+    use equiset_core::metin::{EN, Metinler, TR};
+    for (dosya, m) in [("tr.ts", &TR), ("en.ts", &EN)] {
+        let m: &Metinler = m;
+        let yol = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../web/src/metin")
+            .join(dosya);
+        let ts = std::fs::read_to_string(yol).unwrap();
+        let h = &m.hata;
+        let genel = h.esik_genel;
+        assert!(
+            ts.contains(&format!("'{genel}'")) || ts.contains(&format!("\"{genel}\"")),
+            "{dosya} R0: {genel}"
+        );
+        for (satir, kalip) in [
+            ("R1", (h.esik_eksik)("${sutun}")),
+            ("R2", (h.esik_eksik_secenek)("${sutun}")),
+            ("R3a", (h.esik_secenek_hassasiyet)("${sutun}", "${secenek}")),
+            ("R3b", (h.esik_secenek)("${sutun}", "${secenek}")),
+        ] {
+            assert!(
+                ts.contains(&format!("`{kalip}`")),
+                "{dosya} {satir}: {kalip}"
+            );
+        }
+    }
+}
+
+/// N = 60 (30/30): Kimlik, Durum ("Evet" `evet` kişide, kalanı "Hayır"), Puan.
+fn durum_puan(evet: usize) -> Vec<u8> {
+    let satirlar: Vec<Vec<H>> = (0..60)
+        .map(|i| {
+            vec![
+                H::M(format!("K{i:03}")),
+                H::M(
+                    if (i * 7) % 60 < evet {
+                        "Evet"
+                    } else {
+                        "Hayır"
+                    }
+                    .into(),
+                ),
+                H::S(puan(i, 11)),
+            ]
+        })
+        .collect();
+    xlsx(&["Kimlik", "Durum", "Puan"], &satirlar)
+}
+
+fn durum_yapilandirmasi(b: &[u8], p_a: AcceptanceProb) -> AllocationConfig {
+    let roller = [Role::Id, Role::Categorical, Role::Numeric];
+    yapilandirma(
+        b,
+        "Sheet1",
+        &roller,
+        30,
+        30,
+        p_a,
+        MissingMethod::MeanIndicator,
+    )
+}
+
+/// K1, R3a (proje sahibi, 27 Aralık 2026): sınır pₐ = 0,01'deki eşiğin üstünde, 0,05'tekinin
+/// altında. 0,05'te bu gösterge atamayı imkânsız kılmaz; `p05_yeter` doğrudur.
+#[test]
+fn r3a_sinir_iki_esik_arasinda() {
+    let b = durum_puan(29);
+    let e = Allocator::new(&b, durum_yapilandirmasi(&b, AcceptanceProb::P01))
+        .err()
+        .expect("0,01'de reddedilmeliydi");
+    let al = e.alanlar();
+    assert!(
+        matches!(al.gosterge, Some(GostergeTuru::Secenek(_))),
+        "{al:?}"
+    );
+    assert!(al.sinir.unwrap() > al.a.unwrap());
+    assert_eq!(al.p05_yeter, Some(true), "{al:?}");
+    // Aynı veri 0,05'te denetimden geçer.
+    assert!(Allocator::new(&b, durum_yapilandirmasi(&b, AcceptanceProb::P05)).is_ok());
+}
+
+/// K1, R3b: sınır 0,05'teki eşiğin de üstünde; `p05_yeter` yanlıştır ve 0,05'te de reddedilir.
+#[test]
+fn r3b_sinir_iki_esigin_de_ustunde() {
+    let b = durum_puan(9);
+    let e = Allocator::new(&b, durum_yapilandirmasi(&b, AcceptanceProb::P01))
+        .err()
+        .expect("0,01'de reddedilmeliydi");
+    let al = e.alanlar();
+    assert!(
+        matches!(al.gosterge, Some(GostergeTuru::Secenek(_))),
+        "{al:?}"
+    );
+    assert_eq!(al.p05_yeter, Some(false), "{al:?}");
+    let e05 = Allocator::new(&b, durum_yapilandirmasi(&b, AcceptanceProb::P05))
+        .err()
+        .expect("0,05'te de reddedilmeliydi");
+    assert_eq!(e05.kod(), "ESIK_ULASILAMAZ");
+    assert_eq!(e05.alanlar().p05_yeter, Some(false));
 }
 
 fn oku(ad: &str) -> Vec<u8> {

@@ -32,7 +32,7 @@ pub const EN: Metinler = Metinler {
         not_atanmayan: apa::not_atanmayan,
         dipnot_tabaka: "These variables were used for stratification; within each stratum, participants were allocated in proportion to group sizes (allowing a difference of at most one participant due to rounding).",
     },
-    // Sayfa adları taslaktır (kesin metinleri proje sahibi verir; plan Görev 12). APA
+    // Sayfa adları kesin (proje sahibi, 27 Aralık 2026). APA
     // sayfalarının adları her dilde aynıdır.
     sayfa: SayfaAdlari {
         atama: "Assignment",
@@ -41,7 +41,7 @@ pub const EN: Metinler = Metinler {
         apa_tr: "APA Tablo",
         apa_en: "APA Table",
     },
-    // Ayrıntılar taslaktır (plan Görev 12).
+    // Ayrıntılar kesin (proje sahibi, 27 Aralık 2026; K10: "category").
     ayrinti: AyrintiMetinleri {
         sayfa: ayrinti::sayfa,
         baslik_satiri: ayrinti::baslik_satiri,
@@ -79,7 +79,6 @@ pub const EN: Metinler = Metinler {
         gecersiz_durum: "assignment finished; create a new Atayici for a new assignment",
         esik_ulasilamaz: ayrinti::esik_ulasilamaz,
         parametreler_sayfasi_yok: ayrinti::parametreler_sayfasi_yok,
-        // Taslak (Görev 9; kesin metin Görev 12).
         parametreler_birden_cok: ayrinti::parametreler_birden_cok,
         dosya_acilamadi: ayrinti::dosya_acilamadi,
         sayfa_okunamadi: ayrinti::sayfa_okunamadi,
@@ -90,7 +89,6 @@ pub const EN: Metinler = Metinler {
         parca_eksik: ayrinti::parca_eksik,
         bicim_surumu_yok: "bicim_surumu is missing or not a number",
         tohum_serde: ayrinti::tohum_serde,
-        // Taslak (Görev 9; kesin metin Görev 12).
         duzey_bekleniyor: "a string or {\"ozel\": \"diger\" | \"eksik\" | \"dogru\" | \"yanlis\"}",
         birlestirme: "merge",
         sutun_sayisi_uyusmuyor: ayrinti::sutun_sayisi_uyusmuyor,
@@ -104,7 +102,7 @@ pub const EN: Metinler = Metinler {
         ic_tabaka_anahtar_sayisi: "stratification: number of stratum keys does not match number of persons",
         ic_tabaka_sutunu_eksik: "stratification: stratum column missing",
         ic_tabaka_degiskeni_yok: "stratification: stratum variable missing",
-        ic_tabaka_duzey_dizini: "stratification: level index out of range",
+        ic_tabaka_duzey_dizini: "stratification: category index out of range",
         ic_tabaka_ozgun_degil: "stratification: joined stratum is not an original stratum",
         ic_tabaka_sayisi_tasti: "stratification: stratum count overflow",
         ic_tabaka_dongu: "stratification: loop makes no progress",
@@ -114,7 +112,7 @@ pub const EN: Metinler = Metinler {
         ic_olcut_plan: "criterion: invalid stratum plan",
         ic_denge_grup_sayisi: "balance: number of groups is not the number of persons",
         ic_denge_sutun_yok: "balance: variable column not in the configuration",
-        ic_kapali_atanmamis: "not balanced: person without a level",
+        ic_kapali_atanmamis: "not balanced: person without a category",
         ic_ozdeger_boyut: "eigendecomposition: size mismatch",
         ic_ozdeger_sonlu: "eigendecomposition: non-finite value",
         ic_ozdeger_yakinsamadi: "eigendecomposition did not converge",
@@ -122,12 +120,12 @@ pub const EN: Metinler = Metinler {
         ic_kodlama_sutun_tasti: "encoding: column count overflow",
         ic_kodlama_satir_tasti: "encoding: row count overflow",
     },
-    // Değerler taslaktır (spec §4.3 "EN taslak" sütunu; kesin metinleri proje sahibi verir,
-    // plan Görev 12).
+    // Değerler kesin (proje sahibi, 27 Aralık 2026). K7: yayımla donar (`tests/metin.rs`,
+    // `donmus_adlar_degismedi`).
     deger: DegerMetinleri {
         atanmadi: "Not assigned",
         eksik_veri: "Missing data",
-        secilmedi: "Not randomly selected",
+        secilmedi: "Left out at random",
         tum_katilimcilar: "All participants",
         az_kisili: "Small categories",
         az_kisili_arti: deger::az_kisili_arti,
@@ -137,22 +135,27 @@ pub const EN: Metinler = Metinler {
         yanlis: "FALSE",
         gosterge: deger::gosterge,
     },
-    // Taslak / draft (Görev 6; kesin metinleri proje sahibi verir, plan Görev 12).
+    // Kesin (proje sahibi, 27 Aralık 2026; K1).
     hata: HataMetinleri {
-        esik_ulasilamaz: hata::esik_ulasilamaz,
+        esik_genel: "No assignment can reach the required balance because of one variable: some people in it cannot be split evenly enough between the two groups. Try turning off variables that have small categories or empty cells.",
+        esik_eksik: hata::esik_eksik,
+        esik_eksik_secenek: hata::esik_eksik_secenek,
+        esik_secenek_hassasiyet: hata::esik_secenek_hassasiyet,
+        esik_secenek: hata::esik_secenek,
     },
-    // Taslak / draft (Görev 7b; kesin metinleri proje sahibi verir, plan Görev 12). Dosyaya
+    // Kesin (proje sahibi, 27 Aralık 2026). Dosyaya
     // bugün yazılmaz (`TR.excel`; dile göre yazım plan Görev 13).
     excel: ExcelMetinleri {
-        satir_no: "Row no",
+        satir_no: "Row number",
         grup: "Group",
         tabaka: "Stratum",
         neden: "Reason not assigned",
+        atama_eki: excel::atama_eki,
         anahtar: "Key",
         ayar: "Setting",
         deger: "Value",
         degisken: "Variable",
-        duzey: "Level",
+        duzey: "Category",
         deney: "Treatment",
         kontrol: "Control",
         smd_isareti: "|SMD| ≥ 0.1",
@@ -193,13 +196,12 @@ pub const EN: Metinler = Metinler {
         etiket_deney: "Treatment group label",
         etiket_kontrol: "Control group label",
         tabakalama_istenmedi: "Stratification: not requested",
-        tabakalama_devre_disi: "Stratification: requested, turned off",
+        tabakalama_devre_disi: "Stratification: requested but could not be applied",
         tabakalama_etkin: "Stratification: active",
         atama_basliklari: "Assignment sheet headers",
         yapilandirma_parcasi: excel::yapilandirma_parcasi,
     },
-    // Taslak / draft: spec §4.3'ün "EN taslak" çifti (Görev 11; kesin metni proje sahibi verir,
-    // plan Görev 12).
+    // Kesin (proje sahibi, 27 Aralık 2026; K6).
     grup: GrupMetinleri {
         varsayilan_deney: "Treatment",
         varsayilan_kontrol: "Control",
@@ -227,22 +229,48 @@ mod apa {
     }
 }
 
-/// Sonuç dosyası kalıpları. Taslak.
+/// Sonuç dosyası kalıpları.
 mod excel {
+    pub fn atama_eki(ad: &str, n: u32) -> String {
+        if n == 1 {
+            format!("{ad} (assignment)")
+        } else {
+            format!("{ad} (assignment {n})")
+        }
+    }
+
     pub fn eksik_gostergesi(baslik: &str) -> String {
         format!("{baslik} (missing indicator)")
     }
 
     pub fn yapilandirma_parcasi(sira: usize, sayi: usize) -> String {
-        format!("Configuration JSON, part {sira}/{sayi} — parts are joined in order")
+        format!("Configuration JSON, part {sira}/{sayi} — concatenate the parts in order")
     }
 }
 
-/// Hata ve yönlendirme iletisi kalıpları. Taslak.
+/// Hata ve yönlendirme iletisi kalıpları (K1).
 mod hata {
-    pub fn esik_ulasilamaz(sutun: &str) -> String {
+    pub fn esik_eksik(sutun: &str) -> String {
         format!(
-            "No assignment can reach the required balance because of “{sutun}”: a value that only a few people have (for example empty cells) cannot be split evenly between the two groups. Fill in the empty cells, choose «Do not assign» for «People with missing information», or turn this variable off."
+            "No assignment can reach the required balance: the people with an empty “{sutun}” value cannot be split evenly enough between the two groups. Fill in the empty cells, choose “Exclude” under “People with missing information”, or turn this variable off."
+        )
+    }
+
+    pub fn esik_eksik_secenek(sutun: &str) -> String {
+        format!(
+            "No assignment can reach the required balance: the people with an empty “{sutun}” value (the “Missing” category) cannot be split evenly enough between the two groups. Fill in the empty cells, choose “Exclude” under “People with missing information”, or turn this variable off."
+        )
+    }
+
+    pub fn esik_secenek_hassasiyet(sutun: &str, secenek: &str) -> String {
+        format!(
+            "No assignment can reach the required balance: the people in the “{secenek}” category of “{sutun}” cannot be split evenly enough between the two groups. Tick “Distribute each category proportionally between the groups” for this variable, set the balance strictness to “0.05”, or turn this variable off."
+        )
+    }
+
+    pub fn esik_secenek(sutun: &str, secenek: &str) -> String {
+        format!(
+            "No assignment can reach the required balance: the people in the “{secenek}” category of “{sutun}” cannot be split evenly enough between the two groups. Tick “Distribute each category proportionally between the groups” for this variable, or turn this variable off."
         )
     }
 }
@@ -290,7 +318,7 @@ mod ayrinti {
 
     pub fn degisken_sayisi(k: u32, sinir: u32) -> String {
         format!(
-            "encoded variables: {k}, limit: {sinir}; merge rare levels in categorical columns with many levels"
+            "encoded variables: {k}, limit: {sinir}; merge small categories in columns with many categories"
         )
     }
 
@@ -342,7 +370,7 @@ mod ayrinti {
     }
 
     pub fn duzey_cok_birlestirmede(sutun: &str, duzey: &str, onceki: &str, hedef: &str) -> String {
-        format!("{sutun}: level \"{duzey}\" is in more than one merge ({onceki}, {hedef})")
+        format!("{sutun}: category \"{duzey}\" is in more than one merge ({onceki}, {hedef})")
     }
 
     pub fn zincirleme_birlestirme(sutun: &str, duzey: &str) -> String {
@@ -350,7 +378,7 @@ mod ayrinti {
     }
 
     pub fn duzey_veride_yok(duzey: &str) -> String {
-        format!("Level to merge is not in the data: {duzey}")
+        format!("Category to merge is not in the data: {duzey}")
     }
 
     pub fn tohum_gecersiz(s: &str) -> String {
@@ -377,12 +405,14 @@ mod ayrinti {
         format!("invalid bicim_surumu: {surum}")
     }
 
-    pub fn parametreler_sayfasi_yok(adlar: &str, anahtar: &str) -> String {
-        format!("no {adlar} sheet (no sheet has a {anahtar} row in column A)")
+    pub fn parametreler_sayfasi_yok(adlar: &str, anahtar: &str, onek: &str) -> String {
+        format!(
+            "No Equiset settings sheet was found: no sheet has both a {anahtar} row and a {onek}… row in column A (default names: {adlar})"
+        )
     }
 
     pub fn parametreler_birden_cok(adlar: &str) -> String {
-        format!("more than one Parameters sheet: {adlar}")
+        format!("more than one Equiset settings sheet: {adlar}")
     }
 
     pub fn dosya_acilamadi(e: &str) -> String {
@@ -442,7 +472,7 @@ mod ayrinti {
 
     pub fn esik_ulasilamaz(sutun: &str, secenek: Option<&str>, sinir: f64, a: f64) -> String {
         match secenek {
-            Some(s) => format!("column: {sutun}; option: {s}; bound: {sinir:.4}; a: {a:.4}"),
+            Some(s) => format!("column: {sutun}; category: {s}; bound: {sinir:.4}; a: {a:.4}"),
             None => format!("column: {sutun}; missing indicator; bound: {sinir:.4}; a: {a:.4}"),
         }
     }

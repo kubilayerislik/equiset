@@ -166,7 +166,8 @@ pub fn parametreler_sayfasi<R: Read + Seek>(kitap: &mut Xlsx<R>) -> Result<Strin
                 .map(|a| format!("\"{a}\""))
                 .collect::<Vec<_>>()
                 .join(" / "),
-            BICIM_ANAHTARI
+            BICIM_ANAHTARI,
+            PARCA_ONEKI
         )
     )))
 }

@@ -75,12 +75,11 @@ pub const TR: Metinler = Metinler {
         gecersiz_sablon_surumu: ayrinti::gecersiz_sablon_surumu,
         gecersiz_bicim_surumu: ayrinti::gecersiz_bicim_surumu,
         gecersiz_durum: "atama tamamlandı; yeni atama için yeni bir Atayici oluşturun",
-        // Taslak (Görev 6; kesin metin Görev 12).
         esik_ulasilamaz: ayrinti::esik_ulasilamaz,
         // Aşağıdakiler v0.3.1'deki metinlerle aynıdır (io/, encode/, sonlu.rs ve iç hata
         // yerlerinden taşındı).
         parametreler_sayfasi_yok: ayrinti::parametreler_sayfasi_yok,
-        // Taslak (Görev 9; kesin metin Görev 12).
+        // K3 (proje sahibi, 27 Aralık 2026).
         parametreler_birden_cok: ayrinti::parametreler_birden_cok,
         dosya_acilamadi: ayrinti::dosya_acilamadi,
         sayfa_okunamadi: ayrinti::sayfa_okunamadi,
@@ -137,9 +136,13 @@ pub const TR: Metinler = Metinler {
         yanlis: "YANLIŞ",
         gosterge: deger::gosterge,
     },
-    // Taslak (Görev 6; kesin metinleri proje sahibi verir, plan Görev 12).
+    // Kesin (proje sahibi, 27 Aralık 2026; K1).
     hata: HataMetinleri {
-        esik_ulasilamaz: hata::esik_ulasilamaz,
+        esik_genel: "Bir bilgi yüzünden hiçbir atama istenen dengeye ulaşamaz: o bilgideki bazı kişiler iki gruba yeterince eşit bölünemiyor. Az kişili seçeneği ya da boş hücresi olan bilgileri kapatmayı deneyin.",
+        esik_eksik: hata::esik_eksik,
+        esik_eksik_secenek: hata::esik_eksik_secenek,
+        esik_secenek_hassasiyet: hata::esik_secenek_hassasiyet,
+        esik_secenek: hata::esik_secenek,
     },
     // v0.3.1'deki metinlerle aynıdır (io/sonuc.rs'ten taşındı).
     excel: ExcelMetinleri {
@@ -147,6 +150,7 @@ pub const TR: Metinler = Metinler {
         grup: "Grup",
         tabaka: "Tabaka",
         neden: "Atanmama nedeni",
+        atama_eki: excel::atama_eki,
         anahtar: "Anahtar",
         ayar: "Ayar",
         deger: "Değer",
@@ -224,6 +228,14 @@ mod apa {
 
 /// Sonuç dosyası kalıpları.
 mod excel {
+    pub fn atama_eki(ad: &str, n: u32) -> String {
+        if n == 1 {
+            format!("{ad} (atama)")
+        } else {
+            format!("{ad} (atama {n})")
+        }
+    }
+
     pub fn eksik_gostergesi(baslik: &str) -> String {
         format!("{baslik} (eksik göstergesi)")
     }
@@ -235,11 +247,29 @@ mod excel {
     }
 }
 
-/// Hata ve yönlendirme iletisi kalıpları. Taslak.
+/// Hata ve yönlendirme iletisi kalıpları (K1).
 mod hata {
-    pub fn esik_ulasilamaz(sutun: &str) -> String {
+    pub fn esik_eksik(sutun: &str) -> String {
         format!(
-            "“{sutun}” bilgisi yüzünden hiçbir atama istenen dengeye ulaşamaz: bu bilgide çok az kişide bulunan bir değer (örneğin boş hücreler) iki gruba eşit bölünemiyor. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın."
+            "“{sutun}” bilgisi boş olan kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın."
+        )
+    }
+
+    pub fn esik_eksik_secenek(sutun: &str) -> String {
+        format!(
+            "“{sutun}” bilgisi boş olan kişiler (“Eksik” seçeneği) iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın."
+        )
+    }
+
+    pub fn esik_secenek_hassasiyet(sutun: &str, secenek: &str) -> String {
+        format!(
+            "“{sutun}” bilgisinin “{secenek}” seçeneğindeki kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Bu bilgi için «Her seçeneği gruplara orantılı dağıt»ı işaretleyin, denge hassasiyetini “0,05” yapın ya da bu bilgiyi kapatın."
+        )
+    }
+
+    pub fn esik_secenek(sutun: &str, secenek: &str) -> String {
+        format!(
+            "“{sutun}” bilgisinin “{secenek}” seçeneğindeki kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Bu bilgi için «Her seçeneği gruplara orantılı dağıt»ı işaretleyin ya da bu bilgiyi kapatın."
         )
     }
 }
@@ -292,7 +322,7 @@ mod ayrinti {
 
     pub fn degisken_sayisi(k: u32, sinir: u32) -> String {
         format!(
-            "kodlanmış değişken sayısı: {k}, sınır: {sinir}; çok düzeyli kategorik sütunlarda nadir düzeyleri birleştirin"
+            "kodlanmış değişken sayısı: {k}, sınır: {sinir}; çok seçenekli sütunlarda az kişili seçenekleri birleştirin"
         )
     }
 
@@ -377,12 +407,14 @@ mod ayrinti {
         format!("geçersiz bicim_surumu: {surum}")
     }
 
-    pub fn parametreler_sayfasi_yok(adlar: &str, anahtar: &str) -> String {
-        format!("{adlar} sayfası yok (A sütununda {anahtar} satırı olan sayfa yok)")
+    pub fn parametreler_sayfasi_yok(adlar: &str, anahtar: &str, onek: &str) -> String {
+        format!(
+            "Equiset ayar sayfası bulunamadı: hiçbir sayfanın A sütununda hem {anahtar} hem {onek}… satırı yok (varsayılan adlar: {adlar})"
+        )
     }
 
     pub fn parametreler_birden_cok(adlar: &str) -> String {
-        format!("birden çok Parametreler sayfası: {adlar}")
+        format!("birden çok Equiset ayar sayfası: {adlar}")
     }
 
     pub fn dosya_acilamadi(e: &str) -> String {

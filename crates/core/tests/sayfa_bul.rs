@@ -247,17 +247,18 @@ fn veri_sayfasi_parametreleri_golgelemez() {
     assert_eq!(parametreler_sayfasi(&mut kitap(&c)).unwrap(), "Ayarlar");
 }
 
-/// Ayrıntı iki dilde (Görev 7b): Türkçesi v0.3.1'deki metin, İngilizcesi kendi metni.
+/// Ayrıntı iki dilde (K4, kesin metin; proje sahibi 27 Aralık 2026): ölçütün iki işareti de
+/// söylenir.
 #[test]
 fn parametreler_yok_ayrintisi_iki_dilde() {
     let e = parametreler_oku(&testdata("ornek-kucuk.xlsx")).unwrap_err();
     assert_eq!(
         e.ayrinti_dilde(equiset_core::Dil::Tr),
-        "\"Parametreler\" / \"Parameters\" sayfası yok (A sütununda bicim_surumu satırı olan sayfa yok)"
+        "Equiset ayar sayfası bulunamadı: hiçbir sayfanın A sütununda hem bicim_surumu hem yapilandirma_json_… satırı yok (varsayılan adlar: \"Parametreler\" / \"Parameters\")"
     );
     assert_eq!(
         e.ayrinti_dilde(equiset_core::Dil::En),
-        "no \"Parametreler\" / \"Parameters\" sheet (no sheet has a bicim_surumu row in column A)"
+        "No Equiset settings sheet was found: no sheet has both a bicim_surumu row and a yapilandirma_json_… row in column A (default names: \"Parametreler\" / \"Parameters\")"
     );
 }
 
@@ -287,14 +288,16 @@ fn birden_cok_uyan_sayfa_reddedilir() {
     );
     let e = parametreler_sayfasi(&mut kitap(&b)).unwrap_err();
     assert_eq!(e.kod(), "PARAMETRELER_BIRDEN_COK");
-    assert_eq!(e.alanlar().denenen, adlar(&["Veri", "Ayarlar"]));
+    // K3: adlar ayrı `sayfalar` alanında; `denenen` boş.
+    assert_eq!(e.alanlar().sayfalar, adlar(&["Veri", "Ayarlar"]));
+    assert!(e.alanlar().denenen.is_empty());
     // Okuyucunun tamamı ve şablon okuyucu da aynı kodla reddeder (şablon okuyucu bu kodu
     // `SABLON_OKUNAMADI`'ya çevirmez: iki sayfanın adı kullanıcıya ulaşır).
     let e = parametreler_oku(&b).unwrap_err();
     assert_eq!(e.kod(), "PARAMETRELER_BIRDEN_COK");
     let e = equiset_core::sablon_oku(&b).unwrap_err();
     assert_eq!(e.kod(), "PARAMETRELER_BIRDEN_COK");
-    assert_eq!(e.alanlar().denenen, adlar(&["Veri", "Ayarlar"]));
+    assert_eq!(e.alanlar().sayfalar, adlar(&["Veri", "Ayarlar"]));
 }
 
 fn adlar(a: &[&str]) -> Vec<String> {

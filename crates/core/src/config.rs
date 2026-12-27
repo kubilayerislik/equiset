@@ -11,7 +11,7 @@ use crate::metin::{Dil, EN, Metinler, TR};
 /// Türkçe varsayılan grup etiketleri (deney, kontrol; `Metinler::grup`).
 pub const VARSAYILAN_ETIKETLER_TR: (&str, &str) =
     (TR.grup.varsayilan_deney, TR.grup.varsayilan_kontrol);
-/// İngilizce varsayılan grup etiketleri (taslak; kesin metin plan Görev 12). Bir dilin çiftine
+/// İngilizce varsayılan grup etiketleri (kesin; proje sahibi, 27 Aralık 2026, K6). Bir dilin çiftine
 /// birebir eşit adlar varsayılan sayılır ve arayüzün diline uyar (spec §12/4; arayüzde
 /// `varsayilanCiftMi`).
 pub const VARSAYILAN_ETIKETLER_EN: (&str, &str) =

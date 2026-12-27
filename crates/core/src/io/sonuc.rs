@@ -66,11 +66,9 @@ pub(crate) fn atama_sutunlari(headers: &[String]) -> AtamaSutunlari {
         let mut aday = ad.to_string();
         let mut n = 1u32;
         while kullanilan.contains(&aday) {
-            aday = if n == 1 {
-                format!("{ad} (atama)")
-            } else {
-                format!("{ad} (atama {n})")
-            };
+            // Ek dosyanın başlıklarıyla aynı dilde yazılır: bugün `TR.excel` (dile göre yazım
+            // Görev 13; EN biçimi " (assignment)", K11).
+            aday = (EXCEL.atama_eki)(ad, n);
             n += 1;
         }
         kullanilan.insert(aday.clone());

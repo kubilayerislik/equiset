@@ -147,7 +147,7 @@ export const tr: Metinler = {
       BIRDEN_FAZLA_KIMLIK: 'Birden fazla sütun kimlik olarak seçilmiş. Yalnızca bir sütunu kimlik olarak bırakın.',
       GRUP_BUYUKLUGU_ASIMI: 'İki grubun toplamı gruplara alınabilecek kişi sayısını aşıyor. Grup büyüklüklerini azaltın.',
       GRUP_COK_KUCUK: 'Her grupta en az 2 kişi olmalı. Grup büyüklüklerini artırın.',
-      AZAMI_CEKIM_ASILDI: `${DENGE_BULUNAMADI} Denge hassasiyetini “0,05” yapın ya da dengelenecek bilgi sayısını azaltın.`,
+      AZAMI_CEKIM_ASILDI: `${DENGE_BULUNAMADI} Denge hassasiyetini “0,05” yapın. Sorun sürerse az kişili seçeneği ya da boş hücresi olan bilgileri kapatmayı deneyin.`,
       KABUL_YOK: `${DENGE_BULUNAMADI} Denge hassasiyetini “0,05” yapıp yeniden deneyin.`,
       GECERSIZ_YAPILANDIRMA: 'Ayarlardan biri geçersiz. Başlangıç sayısını ve diğer ayarları denetleyin.',
       ONDALIK_AYIRICI_CELISKI:
@@ -161,16 +161,16 @@ export const tr: Metinler = {
       BICIM_SURUMU_YENI:
         "Bu sonuç dosyası Equiset'in daha yeni bir sürümüyle oluşturulmuş. Equiset'in güncel sürümünü kullanın.",
       PARAMETRELER_OKUNAMADI: 'Bu Excel dosyasında Equiset ayarları bulunamadı.',
-      // Taslak (Görev 9; kesin metni proje sahibi verir, Görev 12). Sayfa adlı biçim `parametrelerBirdenCok`.
+      // K3 (proje sahibi, 27 Aralık 2026). Sayfa adlı biçim `parametrelerBirdenCok`.
       PARAMETRELER_BIRDEN_COK:
-        'Bu dosyada Equiset ayarları birden çok sayfada var. Birini silip dosyayı yeniden seçin.',
+        'Bu dosyada Equiset ayarları birden çok sayfada var. Yalnızca birini bırakıp öbürlerini silin ve dosyayı yeniden seçin.',
       SABLON_SURUMU_YENI:
         "Bu ayar dosyası Equiset'in daha yeni bir sürümüyle oluşturulmuş. Equiset'in güncel sürümünü kullanın.",
       SABLON_OKUNAMADI: 'Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.',
-      // Taslak (Görev 6; kesin metni proje sahibi verir, Görev 12). Sütun adlı biçim `esikUlasilamaz`;
-      // metin çekirdeğin `Metinler::hata::esik_ulasilamaz` taslağıyla aynıdır.
+      // K1, R0 (proje sahibi, 27 Aralık 2026): sütun adı yokken. Öteki satırlar `hata.esik*`;
+      // hepsi çekirdeğin `Metinler::hata` satırlarıyla aynıdır (`tests/esik.rs`).
       ESIK_ULASILAMAZ:
-        'Bir bilgi yüzünden hiçbir atama istenen dengeye ulaşamaz: bu bilgide çok az kişide bulunan bir değer (örneğin boş hücreler) iki gruba eşit bölünemiyor. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın.',
+        'Bir bilgi yüzünden hiçbir atama istenen dengeye ulaşamaz: o bilgideki bazı kişiler iki gruba yeterince eşit bölünemiyor. Az kişili seçeneği ya da boş hücresi olan bilgileri kapatmayı deneyin.',
       IC_HATA: 'Beklenmeyen bir iç hata oluştu. Sayfayı yenileyip yeniden deneyin; sorun sürerse alttaki kodla bildirin.',
       GECERSIZ_DURUM: 'Gruplar oluşturulurken bir sorun çıktı. Gruplar oluşturmayı yeniden başlatın.',
       // Web kodları
@@ -197,16 +197,22 @@ export const tr: Metinler = {
       `“${sutun}” sütunundaki sayıların nasıl okunacağı belirsiz; Bilgiler ekranında bu sütun için bir seçim yapın.`,
     grupCokKucuk: (nT, nC) =>
       `Gruplar ${sayi(nT)} ve ${sayi(nC)} kişi olarak ayarlanmış; her grupta en az 2 kişi olmalı. Grup büyüklüklerini artırın.`,
-    // Taslak (Görev 6; kesin metin Görev 12): çekirdeğin `Metinler::hata::esik_ulasilamaz`'ı.
-    esikUlasilamaz: (sutun) =>
-      `“${sutun}” bilgisi yüzünden hiçbir atama istenen dengeye ulaşamaz: bu bilgide çok az kişide bulunan bir değer (örneğin boş hücreler) iki gruba eşit bölünemiyor. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın.`,
+    // K1 (proje sahibi, 27 Aralık 2026): R1, R2, R3a, R3b.
+    esikEksik: (sutun) =>
+      `“${sutun}” bilgisi boş olan kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın.`,
+    esikEksikSecenek: (sutun) =>
+      `“${sutun}” bilgisi boş olan kişiler (“Eksik” seçeneği) iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Boş hücreleri doldurun, «Bilgisi eksik kişiler» için «Gruplara alma»yı seçin ya da bu bilgiyi kapatın.`,
+    esikSecenekHassasiyet: (sutun, secenek) =>
+      `“${sutun}” bilgisinin “${secenek}” seçeneğindeki kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Bu bilgi için «Her seçeneği gruplara orantılı dağıt»ı işaretleyin, denge hassasiyetini “0,05” yapın ya da bu bilgiyi kapatın.`,
+    esikSecenek: (sutun, secenek) =>
+      `“${sutun}” bilgisinin “${secenek}” seçeneğindeki kişiler iki gruba yeterince eşit bölünemediği için hiçbir atama istenen dengeye ulaşamaz. Bu bilgi için «Her seçeneği gruplara orantılı dağıt»ı işaretleyin ya da bu bilgiyi kapatın.`,
     grupBuyukluguAsimi: (nT, nC, toplam, n) =>
       `Gruplar ${sayi(nT)} ve ${sayi(nC)} kişi olarak ayarlanmış; toplam ${sayi(toplam)} kişi, gruplara alınabilecek ${sayi(n)} kişiyi aşıyor. Grup büyüklüklerini azaltın.`,
-    // Taslak (Görev 9; kesin metin Görev 12). Spec §4.5: Türkçe ad önce.
+    // Spec §4.5: Türkçe ad önce.
     sayfaYok: (trAd, enAd) => `${[trAd, enAd].filter((a): a is string => a !== null).map(tirnak).join(' / ')} sayfası yok`,
-    // Taslak (Görev 9; kesin metin Görev 12).
+    // K3 (proje sahibi, 27 Aralık 2026).
     parametrelerBirdenCok: (liste) =>
-      `Equiset ayarları birden çok sayfada var: ${liste}. Birini silip dosyayı yeniden seçin.`,
+      `Equiset ayarları birden çok sayfada var: ${liste}. Yalnızca birini bırakıp öbürlerini silin ve dosyayı yeniden seçin.`,
   },
   teknik: {
     isIptal: 'İş iptal edildi',
@@ -223,24 +229,24 @@ export const tr: Metinler = {
     tirnak,
     satirKalan: (ilk, kalan) => `${ilk} ve ${sayi(kalan)} satır daha`,
     listeKalan: (ilk, kalan) => `${ilk} ve ${sayi(kalan)} tane daha`,
-    kimlikOrnegi: (deger, satirlar) => `${tirnak(deger)} (satır ${satirlar})`,
+    kimlikOrnegi: (deger, satirlar, _satirSayisi) => `${tirnak(deger)} (satır ${satirlar})`,
     yinelenenKimlik: (sutun, ornekler, kalan) =>
       `${tirnak(sutun)} sütununda aynı kimlik birden çok kez geçiyor: ${ornekler}${kalan > 0 ? ` ve ${sayi(kalan)} değer daha` : ''}. Kimlikleri düzeltip dosyayı yeniden seçin.`,
     sabitSutun: (sutun) => `${tirnak(sutun)} sütununda herkeste aynı değer var; bu sütun dengelemeye bir şey katmaz.`,
     bosSutun: (sutun) => `${tirnak(sutun)} sütununda hiç değer yok.`,
     cokDuzeyli: (sutun, n) =>
-      `${tirnak(sutun)} sütununda ${sayi(n)} farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirin ya da bu bilgiyi kapalı bırakın.`,
+      `${tirnak(sutun)} sütununda ${sayi(n)} farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; bu bilgiyi açmadan önce az kişili seçenekleri birleştirmeyi düşünün.`,
     nadirDuzey: (sutun, liste) =>
       `${tirnak(sutun)} sütununda çok az kişide görülen seçenekler var: ${liste}. Bunları birleştirmeyi düşünün.`,
     birlesikHucre: (n) =>
       `Dosyada ${n === 1 ? 'bir' : sayi(n)} birleştirilmiş alan var. Birleştirilen alandaki değer, alanın kapsadığı bütün hücrelere yazıldı. Bu doğru değilse birleştirmeyi Excel'de kaldırıp her satıra kendi değerini yazın.`,
-    hataliHucre: (sutun, satirlar) =>
+    hataliHucre: (sutun, satirlar, _satirSayisi) =>
       `${tirnak(sutun)} sütununda Excel hata değeri içeren hücreler eksik sayıldı (satır ${satirlar}).`,
     bosSatir: (n) => `${sayi(n)} boş satır atlandı.`,
     yinelenenBaslik: (baslik, yeniAd) =>
       `${tirnak(baslik)} başlığı birden çok sütunda geçiyor; bu sütuna ${tirnak(yeniAd)} adı verildi.`,
     hataliBaslik: (sutun, yeniAd) => `${sutun}. sütunun başlığı okunamadı; ${tirnak(yeniAd)} adı verildi.`,
-    sayiOlmayanSatirlar: (sutun, satirlar) =>
+    sayiOlmayanSatirlar: (sutun, satirlar, _satirSayisi) =>
       `${tirnak(sutun)} sütununda sayı olmayan değerler eksik sayıldı (satır ${satirlar}).`,
     sayiOlmayan: (sutun, n, ornek, tekDeger, disarida) => {
       const ne = tekDeger ? `${tirnak(ornek)} yazıyor` : `sayı olmayan bir değer yazıyor (örneğin ${tirnak(ornek)})`;
@@ -360,7 +366,7 @@ export const tr: Metinler = {
     kimlikBenzeriNedeni:
       'Bu sütundaki her değer yalnızca bir kişide geçiyor; tabloda gösterilirse kişiler tanınabilir. Bu yüzden kapalı başladı.',
     tekDegerBos: (sutun, deger) =>
-      `“${sutun}” sütununda tek bir değer (“${deger}”) ve boş hücreler var. Boş hücreler eksik sayılır. Boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın.`,
+      `“${sutun}” sütununda tek bir değer (“${deger}”) ve boş hücreler var. Boş hücreler eksik sayılır. Boşlar başka bir değer anlamına geliyorsa (örneğin “Hayır” ya da 0) bunu dosyaya açıkça yazın.`,
     apaGosterEtiketi: 'APA tablosunda göster',
     cokSecenekBilgisi: (sutun, n) =>
       `“${sutun}” ${sayi(n)} farklı seçenek içeriyor. Bu kadar çok seçenek, öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirmeyi düşünün.`,
@@ -396,7 +402,7 @@ export const tr: Metinler = {
       ' gözden geçirilmeli; onaylayın.',
     ],
     sablonDosyadaYok: (liste) => ` ${liste} bu dosyada yok, atlandı.`,
-    sablonDuzeyYok: (sutun, liste) => ` ${sutun}: ${liste} bu dosyada yok.`,
+    sablonDuzeyYok: (sutun, liste, _sayi) => ` ${sutun}: ${liste} bu dosyada yok.`,
     kimlikSorusu: (sablondaki, sablondakiEk, yeni, yeniEk) =>
       `Kişileri tanıtan sütun hangisi: “${sablondaki}” ${sablondakiEk}, “${yeni}” ${yeniEk}?`,
     kimlikEtiketi: 'Kişileri tanıtan sütun:',
@@ -468,7 +474,7 @@ export const tr: Metinler = {
     eksikDokumuKalan: (n) => `ve ${sayi(n)} bilgi daha`,
     eksikDokumuCakisma: 'Bir kişi birden fazla bilgide eksik olabilir.',
     eksikDokumuRastgele: (n) =>
-      `Öteki ${sayi(n)} kişi, grup sayıları listeden az olduğu için rastgele seçimle dışarıda kaldı.`,
+      `Öteki ${sayi(n)} kişi, grupların toplamı gruplara alınabilecek kişi sayısından az olduğu için rastgele seçimle dışarıda kaldı.`,
     yuzde: (y) => `%${y}'${yuzdeEki(y)}`,
     yuzdeBirdenAz: "%1'inden azı",
     yuzdeDoksanDokuzdanFazla: "%99'undan fazlası",

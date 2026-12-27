@@ -155,8 +155,10 @@ fn ornekler() -> Vec<(CoreError, HataAlanlari)> {
             CoreError::ParametrelerBirdenCok {
                 sayfalar: vec![s("Veri"), s("Ayarlar")],
             },
+            // K3 (proje sahibi, 27 Aralık 2026): ayrı `sayfalar` alanı; `denenen` yalnızca
+            // `SAYFA_YOK`'ta.
             HataAlanlari {
-                denenen: vec![s("Veri"), s("Ayarlar")],
+                sayfalar: vec![s("Veri"), s("Ayarlar")],
                 ..bos()
             },
         ),
@@ -174,12 +176,14 @@ fn ornekler() -> Vec<(CoreError, HataAlanlari)> {
                 gosterge: GostergeTuru::Eksik,
                 sinir: 0.345,
                 a: 0.024,
+                p05_yeter: false,
             },
             HataAlanlari {
                 sutun: Some(s("Yas")),
                 gosterge: Some(GostergeTuru::Eksik),
                 sinir: Some(0.345),
                 a: Some(0.024),
+                p05_yeter: Some(false),
                 ..bos()
             },
         ),
@@ -219,10 +223,12 @@ fn alanlar_json_bicimi() {
             "n": null,
             "sayfa": null,
             "denenen": [],
+            "sayfalar": [],
             "ayrinti_anahtari": null,
             "gosterge": null,
             "sinir": null,
             "a": null,
+            "p05_yeter": null,
             "nokta": [],
             "virgul": [],
         })
@@ -272,11 +278,11 @@ fn parametreler_birden_cok_ayrintisi() {
     assert_eq!(e.kod(), "PARAMETRELER_BIRDEN_COK");
     assert_eq!(
         e.ayrinti_dilde(Dil::Tr),
-        "birden çok Parametreler sayfası: \"Veri\", \"Ayarlar\""
+        "birden çok Equiset ayar sayfası: \"Veri\", \"Ayarlar\""
     );
     assert_eq!(
         e.ayrinti_dilde(Dil::En),
-        "more than one Parameters sheet: \"Veri\", \"Ayarlar\""
+        "more than one Equiset settings sheet: \"Veri\", \"Ayarlar\""
     );
 }
 
@@ -288,6 +294,7 @@ fn esik_ulasilamaz_ayrintisi() {
         gosterge: GostergeTuru::Eksik,
         sinir: 0.344632768,
         a: 0.0242986,
+        p05_yeter: false,
     };
     assert_eq!(
         e.ayrinti_dilde(Dil::Tr),
@@ -302,14 +309,16 @@ fn esik_ulasilamaz_ayrintisi() {
         gosterge: GostergeTuru::Secenek(Duzey::Eksik),
         sinir: 1.0,
         a: 0.0020010,
+        p05_yeter: false,
     };
     assert_eq!(
         e.ayrinti_dilde(Dil::Tr),
         "sütun: Durum; seçenek: Eksik; sınır: 1,0000; a: 0,0020"
     );
+    // K1 (proje sahibi, 27 Aralık 2026): EN'de "option" yerine "category".
     assert_eq!(
         e.ayrinti_dilde(Dil::En),
-        "column: Durum; option: Missing; bound: 1.0000; a: 0.0020"
+        "column: Durum; category: Missing; bound: 1.0000; a: 0.0020"
     );
     let j = serde_json::to_value(e.alanlar()).unwrap();
     assert_eq!(j["sutun"], serde_json::json!("Durum"));

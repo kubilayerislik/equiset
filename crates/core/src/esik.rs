@@ -16,10 +16,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::Role;
+use crate::config::{AcceptanceProb, Role};
 use crate::encode::{Duzey, EncodedColumn, EncodedMatrix};
 use crate::error::CoreError;
 use crate::kriter::Kriter;
+use crate::math::ki_kare_yuzdelik;
 use crate::strata::StrataPlan;
 
 /// Karşılaştırmanın göreli payı: sınır > a · (1 + `GORELI_PAY`) ise reddedilir (spec §5.1).
@@ -159,11 +160,16 @@ pub fn esik_denetle(
         };
         let sinir = d * d / v_jj;
         if asar(sinir, a) && kriter.esik_denetlenebilir() {
+            // K1 (proje sahibi, 27 Aralık 2026): pₐ = 0,05'teki eşik bu sınırı aşmıyorsa
+            // hassasiyeti "0,05" yapmak bu engeli kaldırır (iletinin R3a satırı). r pₐ'ya bağlı
+            // değildir; seçili pₐ zaten 0,05 ise a o eşiktir ve sınır onu aşar.
+            let a_05 = ki_kare_yuzdelik(AcceptanceProb::P05.value(), kriter.r() as f64);
             return Err(CoreError::EsikUlasilamaz {
                 sutun: degisken.header.clone(),
                 gosterge,
                 sinir,
                 a,
+                p05_yeter: a_05.is_finite() && !asar(sinir, a_05),
             });
         }
     }

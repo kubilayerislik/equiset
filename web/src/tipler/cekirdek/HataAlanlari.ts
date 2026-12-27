@@ -40,11 +40,15 @@ n: number | null,
  */
 sayfa: string | null, 
 /**
- * Sayfa adları: `SAYFA_YOK`'ta sonuç dosyasındaki görevin iki dildeki varsayılan adı,
- * Türkçe önce, yinelenmeden (spec §4.5; katılımcı dosyasının sayfasında boş);
- * `PARAMETRELER_BIRDEN_COK`'ta Parametreler ölçütünü sağlayan sayfalar, kitap sırasıyla.
+ * Denenen sayfa adları: `SAYFA_YOK`'ta sonuç dosyasındaki görevin iki dildeki varsayılan
+ * adı, Türkçe önce, yinelenmeden (spec §4.5; katılımcı dosyasının sayfasında boş).
  */
 denenen: Array<string>, 
+/**
+ * `PARAMETRELER_BIRDEN_COK`: Parametreler ölçütünü sağlayan sayfalar, kitap sırasıyla
+ * (K3, proje sahibi 27 Aralık 2026).
+ */
+sayfalar: Array<string>, 
 /**
  * Ayrıntı metin kümesinden geldiyse `AyrintiMetinleri` alanının adı.
  */
@@ -61,6 +65,11 @@ sinir: number | null,
  * `ESIK_ULASILAMAZ`: kabul eşiği a.
  */
 a: number | null, 
+/**
+ * `ESIK_ULASILAMAZ`: sınır pₐ = 0,05'teki eşiği aşmıyor; denge hassasiyetini "0,05" yapmak
+ * bu göstergenin koyduğu engeli kaldırır (K1, iletinin R3a satırı).
+ */
+p05_yeter: boolean | null, 
 /**
  * `ONDALIK_AYIRICI_CELISKI`: ondalık için nokta kullanan örnekler.
  */

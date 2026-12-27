@@ -28,8 +28,7 @@ satırların durumu "Kesin (27 Aralık)". Tablodaki her TR metni koddakiyle harf
   "EN tekil–çoğul" durumundaki satırlarda tablo çoğul biçimi gösterir (dallı olanlarda iki biçimi de); tekil biçim
   kalıbın içindedir.
 - **Değişen yerler.** TR metnindeki yer tutucular.
-- **Durum.** "Kesin (27 Aralık)" bütün satırlarda. Ekler: "TR = EN" (iki dilde aynı); "dosyaya bugün TR yazılır"
-  (sonuç dosyası bugün her dilde `TR.excel` ile yazılır; dile göre yazım Görev 13); "**donmuş ad**" (K7: yayımla
+- **Durum.** "Kesin (27 Aralık)" bütün satırlarda. Ekler: "TR = EN" (iki dilde aynı); "**donmuş ad**" (K7: yayımla
   donar, sonraki sürümlerde değişmez); "iç hata" (yalnızca yazılım hatasında görünür); **Kn**: ilgili karar.
 
 ## Sayım
@@ -631,9 +630,9 @@ Yer: hata kutusu, Ayrıntı · error.rs.
 ## 3. Excel
 
 Makine için yazılan her şey dilden bağımsızdır: Parametreler'in A sütunundaki anahtarlar (`bicim_surumu`, `tohum`,
-`yapilandirma_json_N` …) ve JSON alan adları bu tabloda yoktur, çevrilmez (spec §4.4). Sonuç dosyasının sütun
-başlıkları ve açıklamaları bugün her dilde `TR.excel` ile yazılır; dile göre yazım Görev 13'tedir. Hücre değerleri
-(3.3) bugün de dosyanın dilinde yazılır.
+`yapilandirma_json_N` …) ve JSON alan adları bu tabloda yoktur, çevrilmez (spec §4.4). Sonuç dosyasının sayfa
+adları, sütun başlıkları, açıklamaları, test adları ve hücre değerleri (3.3) dosyanın dilinde yazılır (`config.dil`;
+Görev 13).
 
 ### 3.1 Sayfa adları
 
@@ -651,15 +650,15 @@ Yer: sonuç dosyası, sayfa adı · io/sonuc.rs, io/sayfa.rs. Okuyucu bir görev
 ### 3.2 Atama sayfasının sütun başlıkları
 
 Yer: sonuç dosyası · io/sonuc.rs. Eklenen sütunun adı girdi başlıklarıyla çakışırsa `excel.atama_eki` kullanılır
-(K11; bugün Türkçe ek yazılır, başlıklarla birlikte Görev 13'te dile göre).
+(K11; başlıklarla birlikte dosyanın dilinde, Görev 13). Çakışma da dosyanın dilindeki adlarla denetlenir.
 
 | Anahtar | Yer | TR (kesin, harfiyen) | EN (kesin) | Değişen yerler | Durum |
 |---|---|---|---|---|---|
-| `core:excel.satir_no` | Atama | Satır no | Row number | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır · **donmuş ad, okuyucu tanır** (K7) |
-| `core:excel.grup` | Atama | Grup | Group | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır · **donmuş ad, okuyucu tanır** (K7) |
-| `core:excel.tabaka` | Atama | Tabaka | Stratum | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır · **donmuş ad, okuyucu tanır** (K7) |
-| `core:excel.neden` | Atama | Atanmama nedeni | Reason not assigned | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır · **donmuş ad, okuyucu tanır** (K7) |
-| `core:excel.atama_eki` | Atama | {ad} (atama) ‖ {ad} (atama {n}) | {ad} (assignment) ‖ {ad} (assignment {n}) | `{ad}`, `{n}` | Kesin (27 Aralık) · dosyaya bugün TR yazılır · **donmuş ad, okuyucu tanır** (K7) · **K11** |
+| `core:excel.satir_no` | Atama | Satır no | Row number | — | Kesin (27 Aralık) · **donmuş ad, okuyucu tanır** (K7) |
+| `core:excel.grup` | Atama | Grup | Group | — | Kesin (27 Aralık) · **donmuş ad, okuyucu tanır** (K7) |
+| `core:excel.tabaka` | Atama | Tabaka | Stratum | — | Kesin (27 Aralık) · **donmuş ad, okuyucu tanır** (K7) |
+| `core:excel.neden` | Atama | Atanmama nedeni | Reason not assigned | — | Kesin (27 Aralık) · **donmuş ad, okuyucu tanır** (K7) |
+| `core:excel.atama_eki` | Atama | {ad} (atama) ‖ {ad} (atama {n}) | {ad} (assignment) ‖ {ad} (assignment {n}) | `{ad}`, `{n}` | Kesin (27 Aralık) · **donmuş ad, okuyucu tanır** (K7) · **K11** |
 
 ### 3.3 Makine değerleri (hücreler)
 
@@ -686,22 +685,22 @@ Yer: sonuç dosyası · io/sonuc.rs.
 
 | Anahtar | Yer | TR (kesin, harfiyen) | EN (kesin) | Değişen yerler | Durum |
 |---|---|---|---|---|---|
-| `core:excel.anahtar` | Denge, Param. | Anahtar | Key | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.ayar` | Denge, Param. | Ayar | Setting | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.deger` | Denge, Param. | Değer | Value | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.degisken` | Denge, Param. | Değişken | Variable | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.duzey` | Denge, Param. | Düzey | Category | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.deney` | Denge, Param. | Deney | Treatment | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.kontrol` | Denge, Param. | Kontrol | Control | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.smd_isareti` | Denge, Param. | \|SMD\| ≥ 0,1 | \|SMD\| ≥ 0.1 | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.p_degeri` | Denge, Param. | p-değeri | p-value | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.eksik_dk` | Denge, Param. | Eksik (D/K) | Missing (T/C) | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.welch_t` | Denge, Param. | Welch t | Welch t | — | Kesin (27 Aralık) · TR = EN · dosyaya bugün TR yazılır |
-| `core:excel.ki_kare` | Denge, Param. | Ki-kare | Chi-square | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.fisher_kesin` | Denge, Param. | Fisher kesin | Fisher exact | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.permutasyon` | Denge, Param. | Permütasyon (10.000) | Permutation (10,000) | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.kisaltma_soneki` | Denge, Param. | ␣… (kısaltıldı; tam değer yapılandırma JSON'unda) | ␣… (shortened; full value in the configuration JSON) | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.eksik_gostergesi` | Denge, Param. | {baslik} (eksik göstergesi) | {baslik} (missing indicator) | `{baslik}` | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
+| `core:excel.anahtar` | Denge, Param. | Anahtar | Key | — | Kesin (27 Aralık) |
+| `core:excel.ayar` | Denge, Param. | Ayar | Setting | — | Kesin (27 Aralık) |
+| `core:excel.deger` | Denge, Param. | Değer | Value | — | Kesin (27 Aralık) |
+| `core:excel.degisken` | Denge, Param. | Değişken | Variable | — | Kesin (27 Aralık) |
+| `core:excel.duzey` | Denge, Param. | Düzey | Category | — | Kesin (27 Aralık) |
+| `core:excel.deney` | Denge, Param. | Deney | Treatment | — | Kesin (27 Aralık) |
+| `core:excel.kontrol` | Denge, Param. | Kontrol | Control | — | Kesin (27 Aralık) |
+| `core:excel.smd_isareti` | Denge, Param. | \|SMD\| ≥ 0,1 | \|SMD\| ≥ 0.1 | — | Kesin (27 Aralık) |
+| `core:excel.p_degeri` | Denge, Param. | p-değeri | p-value | — | Kesin (27 Aralık) |
+| `core:excel.eksik_dk` | Denge, Param. | Eksik (D/K) | Missing (T/C) | — | Kesin (27 Aralık) |
+| `core:excel.welch_t` | Denge, Param. | Welch t | Welch t | — | Kesin (27 Aralık) · TR = EN |
+| `core:excel.ki_kare` | Denge, Param. | Ki-kare | Chi-square | — | Kesin (27 Aralık) |
+| `core:excel.fisher_kesin` | Denge, Param. | Fisher kesin | Fisher exact | — | Kesin (27 Aralık) |
+| `core:excel.permutasyon` | Denge, Param. | Permütasyon (10.000) | Permutation (10,000) | — | Kesin (27 Aralık) |
+| `core:excel.kisaltma_soneki` | Denge, Param. | ␣… (kısaltıldı; tam değer yapılandırma JSON'unda) | ␣… (shortened; full value in the configuration JSON) | — | Kesin (27 Aralık) |
+| `core:excel.eksik_gostergesi` | Denge, Param. | {baslik} (eksik göstergesi) | {baslik} (missing indicator) | `{baslik}` | Kesin (27 Aralık) |
 
 ### 3.5 Parametreler ve Denge raporu: Ayar sütunu (açıklamalar)
 
@@ -709,39 +708,39 @@ Yer: sonuç dosyası · io/sonuc.rs. B sütunundaki açıklamalar; A sütunundak
 
 | Anahtar | Yer | TR (kesin, harfiyen) | EN (kesin) | Değişen yerler | Durum |
 |---|---|---|---|---|---|
-| `core:excel.m` | Param., Denge | Dengesizlik ölçütü (M) | Imbalance criterion (M) | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.a` | Param., Denge | Eşik (a) | Threshold (a) | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.r` | Param., Denge | Ölçüt sıra sayısı (r) | Criterion rank (r) | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.k` | Param., Denge | Değişken sütun sayısı (k) | Number of variable columns (k) | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.p_a` | Param., Denge | Kabul olasılığı (nominal, χ² yaklaşımı) | Acceptance probability (nominal, χ² approximation) | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.cekim` | Param., Denge | Çekim sayısı | Number of draws | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.n_t` | Param., Denge | Deney grubu büyüklüğü | Treatment group size | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.n_c` | Param., Denge | Kontrol grubu büyüklüğü | Control group size | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.bicim_surumu` | Param., Denge | Biçim sürümü | Format version | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.arac_surumu` | Param., Denge | Araç sürümü | Tool version | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.dil` | Param., Denge | Dosyanın dili | File language | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.sayfalar` | Param., Denge | Sayfa adları (görev → ad) | Sheet names (role → name) | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.olusturma_zamani` | Param., Denge | Oluşturma zamanı (UTC) | Creation time (UTC) | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.girdi_dosyasi` | Param., Denge | Girdi dosyası | Input file | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.girdi_sayfasi` | Param., Denge | Girdi sayfası | Input sheet | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.baslik_satiri` | Param., Denge | Başlık satırı | Header row | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.girdi_sha256` | Param., Denge | Girdi dosyası SHA-256 | Input file SHA-256 | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.veri_ozeti_toplam` | Param., Denge | Veri özeti (toplam) SHA-256 | Data digest (total) SHA-256 | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.tohum` | Param., Denge | Başlangıç sayısı | Seed | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.k_etkin_denge` | Param., Denge | Etkin değişken sütun sayısı (denge) | Effective number of variable columns (balance) | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.r_denge` | Param., Denge | Ölçüt sıra sayısı (denge) | Criterion rank (balance) | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.sabit_sutunlar` | Param., Denge | Sabit sütunlar | Constant columns | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.eksik_ortalama` | Param., Denge | Eksik veri: ortalama ve eksik göstergesi | Missing data: mean and missing indicator | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.eksik_disarida` | Param., Denge | Eksik veri: eksik satırlar dışarıda | Missing data: rows with missing values excluded | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.n_toplam` | Param., Denge | Toplam satır sayısı | Total number of rows | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.n_uygun` | Param., Denge | Uygun katılımcı sayısı | Number of eligible participants | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.etiket_deney` | Param., Denge | Deney grubu etiketi | Treatment group label | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.etiket_kontrol` | Param., Denge | Kontrol grubu etiketi | Control group label | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.tabakalama_istenmedi` | Param., Denge | Tabakalama: istenmedi | Stratification: not requested | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.tabakalama_devre_disi` | Param., Denge | Tabakalama: istendi, devre dışı kaldı | Stratification: requested but could not be applied | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.tabakalama_etkin` | Param., Denge | Tabakalama: etkin | Stratification: active | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.atama_basliklari` | Param., Denge | Atama sayfası başlıkları | Assignment sheet headers | — | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
-| `core:excel.yapilandirma_parcasi` | Param., Denge | Yapılandırma JSON'u, parça {sira}/{sayi} — parçalar sırayla art arda birleştirilir | Configuration JSON, part {sira}/{sayi} — concatenate the parts in order | `{sira}`, `{sayi}` | Kesin (27 Aralık) · dosyaya bugün TR yazılır |
+| `core:excel.m` | Param., Denge | Dengesizlik ölçütü (M) | Imbalance criterion (M) | — | Kesin (27 Aralık) |
+| `core:excel.a` | Param., Denge | Eşik (a) | Threshold (a) | — | Kesin (27 Aralık) |
+| `core:excel.r` | Param., Denge | Ölçüt sıra sayısı (r) | Criterion rank (r) | — | Kesin (27 Aralık) |
+| `core:excel.k` | Param., Denge | Değişken sütun sayısı (k) | Number of variable columns (k) | — | Kesin (27 Aralık) |
+| `core:excel.p_a` | Param., Denge | Kabul olasılığı (nominal, χ² yaklaşımı) | Acceptance probability (nominal, χ² approximation) | — | Kesin (27 Aralık) |
+| `core:excel.cekim` | Param., Denge | Çekim sayısı | Number of draws | — | Kesin (27 Aralık) |
+| `core:excel.n_t` | Param., Denge | Deney grubu büyüklüğü | Treatment group size | — | Kesin (27 Aralık) |
+| `core:excel.n_c` | Param., Denge | Kontrol grubu büyüklüğü | Control group size | — | Kesin (27 Aralık) |
+| `core:excel.bicim_surumu` | Param., Denge | Biçim sürümü | Format version | — | Kesin (27 Aralık) |
+| `core:excel.arac_surumu` | Param., Denge | Araç sürümü | Tool version | — | Kesin (27 Aralık) |
+| `core:excel.dil` | Param., Denge | Dosyanın dili | File language | — | Kesin (27 Aralık) |
+| `core:excel.sayfalar` | Param., Denge | Sayfa adları (görev → ad) | Sheet names (role → name) | — | Kesin (27 Aralık) |
+| `core:excel.olusturma_zamani` | Param., Denge | Oluşturma zamanı (UTC) | Creation time (UTC) | — | Kesin (27 Aralık) |
+| `core:excel.girdi_dosyasi` | Param., Denge | Girdi dosyası | Input file | — | Kesin (27 Aralık) |
+| `core:excel.girdi_sayfasi` | Param., Denge | Girdi sayfası | Input sheet | — | Kesin (27 Aralık) |
+| `core:excel.baslik_satiri` | Param., Denge | Başlık satırı | Header row | — | Kesin (27 Aralık) |
+| `core:excel.girdi_sha256` | Param., Denge | Girdi dosyası SHA-256 | Input file SHA-256 | — | Kesin (27 Aralık) |
+| `core:excel.veri_ozeti_toplam` | Param., Denge | Veri özeti (toplam) SHA-256 | Data digest (total) SHA-256 | — | Kesin (27 Aralık) |
+| `core:excel.tohum` | Param., Denge | Başlangıç sayısı | Seed | — | Kesin (27 Aralık) |
+| `core:excel.k_etkin_denge` | Param., Denge | Etkin değişken sütun sayısı (denge) | Effective number of variable columns (balance) | — | Kesin (27 Aralık) |
+| `core:excel.r_denge` | Param., Denge | Ölçüt sıra sayısı (denge) | Criterion rank (balance) | — | Kesin (27 Aralık) |
+| `core:excel.sabit_sutunlar` | Param., Denge | Sabit sütunlar | Constant columns | — | Kesin (27 Aralık) |
+| `core:excel.eksik_ortalama` | Param., Denge | Eksik veri: ortalama ve eksik göstergesi | Missing data: mean and missing indicator | — | Kesin (27 Aralık) |
+| `core:excel.eksik_disarida` | Param., Denge | Eksik veri: eksik satırlar dışarıda | Missing data: rows with missing values excluded | — | Kesin (27 Aralık) |
+| `core:excel.n_toplam` | Param., Denge | Toplam satır sayısı | Total number of rows | — | Kesin (27 Aralık) |
+| `core:excel.n_uygun` | Param., Denge | Uygun katılımcı sayısı | Number of eligible participants | — | Kesin (27 Aralık) |
+| `core:excel.etiket_deney` | Param., Denge | Deney grubu etiketi | Treatment group label | — | Kesin (27 Aralık) |
+| `core:excel.etiket_kontrol` | Param., Denge | Kontrol grubu etiketi | Control group label | — | Kesin (27 Aralık) |
+| `core:excel.tabakalama_istenmedi` | Param., Denge | Tabakalama: istenmedi | Stratification: not requested | — | Kesin (27 Aralık) |
+| `core:excel.tabakalama_devre_disi` | Param., Denge | Tabakalama: istendi, devre dışı kaldı | Stratification: requested but could not be applied | — | Kesin (27 Aralık) |
+| `core:excel.tabakalama_etkin` | Param., Denge | Tabakalama: etkin | Stratification: active | — | Kesin (27 Aralık) |
+| `core:excel.atama_basliklari` | Param., Denge | Atama sayfası başlıkları | Assignment sheet headers | — | Kesin (27 Aralık) |
+| `core:excel.yapilandirma_parcasi` | Param., Denge | Yapılandırma JSON'u, parça {sira}/{sayi} — parçalar sırayla art arda birleştirilir | Configuration JSON, part {sira}/{sayi} — concatenate the parts in order | `{sira}`, `{sayi}` | Kesin (27 Aralık) |
 
 ## 4. APA
 
@@ -931,8 +930,8 @@ denetimi 0 sorun. **Fark: 0.**
 
 ## 11. Görev 13'e kalanlar
 
-- Sonuç dosyasının sütun başlıkları, Ayar sütunu ve test adları (`ExcelMetinleri`, bölüm 3.2, 3.4, 3.5) dosyanın
-  diline göre yazılır; bugün `TR.excel`. Atama sütunlarının çakışma eki (`excel.atama_eki`) başlıklarla birlikte dile
-  göre yazılır; metin kümesi iki dilde hazır, yazıcı (`io/sonuc.rs`, `atama_sutunlari`) bugün `TR.excel`'i kullanır.
+- Yapıldı (Görev 13): sonuç dosyasının sayfa adları, sütun başlıkları, Ayar sütunu, test adları ve çakışma eki
+  (`ExcelMetinleri`, `SayfaAdlari`; bölüm 3.1, 3.2, 3.4, 3.5) dosyanın dilinde yazılır (`io/sonuc.rs`,
+  `config.dil`). Türkçe dosya değişmedi (Türkçe altınlar aynı).
 - v0.5.0'ın analiz okuyucusu Atama başlıklarını ve " (atama)" / " (assignment)" ekini iki dilde tanır (Görev 20 notu).
 

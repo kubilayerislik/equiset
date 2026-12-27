@@ -10,6 +10,7 @@ use equiset_core::io::sonuc::{
     BICIM_SURUMU, JSON_HUCRE_SINIRI, SAYFA_APA_EN, SAYFA_APA_TR, SAYFA_ATAMA, SAYFA_DENGE,
     SAYFA_PARAMETRELER, sayi_metni, sonuc_yaz,
 };
+use equiset_core::metin::{EN, TR, alanlar};
 use equiset_core::{
     AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, Cell, Dil, Role,
     TabakaEtiketi, Uyari, parametreler_oku, parse_sheet, tohum_coz, tohum_metni,
@@ -674,4 +675,275 @@ fn okuma_uyarilari_once() {
         .position(|k| *k == "EKSIK_NEDENIYLE_DISARIDA")
         .expect("EKSIK_NEDENIYLE_DISARIDA");
     assert!(bos < eksik, "{kod:?}");
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dosyanın dili (plan Görev 13; spec §4.2–4.4; metin tablosu bölüm 3, K7, K11): sayfa adları,
+// başlıklar, Ayar sütunu, test adları ve çakışma eki dosyanın dilinde (`config.dil`). Makine
+// anahtarları (A sütunu, alt tablo başlıkları) ve JSON alan adları iki dilde aynıdır.
+
+/// `kucuk` senaryosunun verilen dildeki sonucu (12 + 12: bir kişi gruplara alınmaz); grup adları
+/// varsayılan çiftse dile uyar.
+fn kucuk_dilde(dil: Dil) -> AllocationResult {
+    let b = oku("ornek-kucuk.xlsx");
+    let mut c = yapilandirma(
+        &b,
+        "Katılımcılar",
+        &[Id, Numeric, Categorical, Unused, Stratum, Unused],
+        12,
+        12,
+        7,
+    );
+    c.dil = dil;
+    c.group_labels = equiset_core::dile_uyan_etiketler(&c.group_labels, dil);
+    calistir(&b, c)
+}
+
+/// Bir sayfanın bütün metin hücreleri.
+fn metin_hucreleri(bayt: &[u8], gorev: SayfaGorevi) -> Vec<String> {
+    satirlar(bayt, gorev)
+        .into_iter()
+        .flatten()
+        .filter_map(|h| match h {
+            Data::String(s) => Some(s),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn ingilizce_dosyanin_sayfa_adlari() {
+    let bayt = sonuc_yaz(&kucuk_dilde(Dil::En)).unwrap();
+    let wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(bayt.clone())).unwrap();
+    // APA sayfalarının ikisi her dilde dosyada kalır; adları her dilde aynıdır.
+    assert_eq!(
+        wb.sheet_names(),
+        vec![
+            "Assignment",
+            "Balance report",
+            "Parameters",
+            "APA Tablo",
+            "APA Table"
+        ]
+    );
+    // Parametreler'deki eşleme dosyadaki adları söyler; anahtarlar dilden bağımsız.
+    assert_eq!(
+        deger(&bayt, "sayfalar"),
+        r#"{"atama":"Assignment","denge":"Balance report","parametreler":"Parameters","apa_tr":"APA Tablo","apa_en":"APA Table"}"#
+    );
+    let p = parametreler_oku(&bayt).unwrap();
+    assert_eq!(p.sayfalar.get(&SayfaGorevi::Atama).unwrap(), "Assignment");
+}
+
+#[test]
+fn ingilizce_dosyanin_basliklari_ve_aciklamalari() {
+    let r = kucuk_dilde(Dil::En);
+    let bayt = sonuc_yaz(&r).unwrap();
+
+    // Atama: eklenen dört sütun (K7 donmuş adlar).
+    let atama = satirlar(&bayt, SayfaGorevi::Atama);
+    let n = r.sayfa.headers.len();
+    let ek: Vec<String> = atama[0][n..].iter().map(metin).collect();
+    assert_eq!(
+        ek,
+        ["Row number", "Group", "Stratum", "Reason not assigned"]
+    );
+    let grup: Vec<String> = atama[1..].iter().map(|s| metin(&s[n + 1])).collect();
+    assert!(grup.iter().any(|g| g == "Treatment") && grup.iter().any(|g| g == "Control"));
+    assert_eq!(grup.iter().filter(|g| *g == "Not assigned").count(), 1);
+    assert!(
+        atama[1..]
+            .iter()
+            .any(|s| metin(&s[n + 3]) == "Left out at random")
+    );
+
+    // Denge raporu: üç sütunun başlığı, Ayar sütunu ve tablo başlıkları.
+    let denge = satirlar(&bayt, SayfaGorevi::Denge);
+    let ilk: Vec<String> = denge[0][..3].iter().map(metin).collect();
+    assert_eq!(ilk, ["Key", "Setting", "Value"]);
+    let ayar: Vec<(String, String)> = denge[1..9]
+        .iter()
+        .map(|s| (metin(&s[0]), metin(&s[1])))
+        .collect();
+    assert_eq!(
+        ayar,
+        [
+            ("m", "Imbalance criterion (M)"),
+            ("a", "Threshold (a)"),
+            ("r", "Criterion rank (r)"),
+            ("k", "Number of variable columns (k)"),
+            ("p_a", "Acceptance probability (nominal, χ² approximation)"),
+            ("cekim", "Number of draws"),
+            ("n_t", "Treatment group size"),
+            ("n_c", "Control group size"),
+        ]
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+    );
+    let tablo: Vec<String> = denge[10].iter().map(metin).collect();
+    assert_eq!(
+        tablo,
+        [
+            "Variable",
+            "Category",
+            "Treatment",
+            "Control",
+            "SMD",
+            "|SMD| ≥ 0.1",
+            "p-value",
+            "Test",
+            "Missing (T/C)"
+        ]
+    );
+    let testler: Vec<String> = denge[11..]
+        .iter()
+        .map(|s| metin(&s[7]))
+        .filter(|t| !t.is_empty())
+        .collect();
+    assert!(!testler.is_empty());
+    for t in &testler {
+        assert!(
+            [
+                "Welch t",
+                "Chi-square",
+                "Fisher exact",
+                "Permutation (10,000)"
+            ]
+            .contains(&t.as_str()),
+            "{t}"
+        );
+    }
+
+    // Parametreler: başlık ve Ayar sütunu İngilizce; A sütunu ve değerler makine içindir.
+    let b = bloklar(&bayt);
+    let ilk: Vec<String> = b[0][0][..3].iter().map(metin).collect();
+    assert_eq!(ilk, ["Key", "Setting", "Value"]);
+    let aciklama = |anahtar: &str| -> String {
+        b[0].iter()
+            .find(|s| metin(&s[0]) == anahtar)
+            .map(|s| metin(&s[1]))
+            .unwrap_or_else(|| panic!("{anahtar}"))
+    };
+    for (anahtar, beklenen) in [
+        ("bicim_surumu", "Format version"),
+        ("dil", "File language"),
+        ("sayfalar", "Sheet names (role → name)"),
+        ("tohum", "Seed"),
+        (
+            "eksik_veri_yontemi",
+            "Missing data: mean and missing indicator",
+        ),
+        ("grup_etiketi_deney", "Treatment group label"),
+        ("tabakalama_durumu", "Stratification: active"),
+        ("atama_sutun_satir_no", "Row number"),
+        ("atama_basliklari", "Assignment sheet headers"),
+    ] {
+        assert_eq!(aciklama(anahtar), beklenen, "{anahtar}");
+    }
+    assert_eq!(deger(&bayt, "dil"), "en");
+    assert_eq!(deger(&bayt, "atama_sutun_grup"), "Group");
+    let json_satiri = b
+        .iter()
+        .flatten()
+        .find(|s| matches!(&s[0], Data::String(a) if a == "yapilandirma_json_1"))
+        .unwrap();
+    assert_eq!(
+        metin(&json_satiri[1]),
+        "Configuration JSON, part 1/1 — concatenate the parts in order"
+    );
+    let p = parametreler_oku(&bayt).unwrap();
+    assert_eq!(
+        p.atama_sutunlari.satir_no, "Row number",
+        "makine JSON'u dosyadaki başlıkları söyler"
+    );
+    assert_eq!(&p.atama_basliklari[n..], ek.as_slice());
+}
+
+/// İngilizce dosyada Türkçe Excel metni, Türkçe dosyada İngilizce Excel metni yok (iki dilde aynı
+/// olan metinler — "Welch t", "SMD", "Test" — dışında).
+#[test]
+fn dosyada_oteki_dilin_excel_metni_yok() {
+    let excel = |m: &equiset_core::metin::Metinler| -> Vec<(&'static str, String)> {
+        alanlar(m)
+            .into_iter()
+            .filter(|(ad, _)| ad.starts_with("ExcelMetinleri.") || ad.starts_with("SayfaAdlari."))
+            .collect()
+    };
+    let (tr, en) = (excel(&TR), excel(&EN));
+    assert_eq!(tr.len(), en.len());
+    let farkli: Vec<(String, String)> = tr
+        .into_iter()
+        .zip(en)
+        .filter(|((_, t), (_, e))| t != e)
+        .map(|((_, t), (_, e))| (t, e))
+        .collect();
+    assert!(farkli.len() > 50, "{}", farkli.len());
+    for (dil, yasak) in [
+        (Dil::En, farkli.iter().map(|(t, _)| t).collect::<Vec<_>>()),
+        (Dil::Tr, farkli.iter().map(|(_, e)| e).collect()),
+    ] {
+        let r = kucuk_dilde(dil);
+        let bayt = sonuc_yaz(&r).unwrap();
+        let wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(bayt.clone())).unwrap();
+        for ad in wb.sheet_names() {
+            assert!(!yasak.contains(&&ad), "{dil:?}: sayfa adı {ad}");
+        }
+        for g in [
+            SayfaGorevi::Atama,
+            SayfaGorevi::Denge,
+            SayfaGorevi::Parametreler,
+        ] {
+            for h in metin_hucreleri(&bayt, g) {
+                // Grup adları ("Deney"/"Treatment") dile uyar; öteki dilin adı kalmaz.
+                assert!(!yasak.contains(&&h), "{dil:?} {g:?}: {h}");
+            }
+        }
+    }
+}
+
+/// K11: eklenen Atama sütununun adı girdi başlığıyla çakışırsa ek dosyanın dilindedir; çakışma da
+/// dosyanın dilindeki adlarla denetlenir ("Group" İngilizce dosyada çakışır, Türkçede çakışmaz).
+#[test]
+fn cakisma_eki_dosyanin_dilinde() {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    for (c, b) in ["Kimlik", "Group", "Group (assignment)", "Row number", "Yaş"]
+        .iter()
+        .enumerate()
+    {
+        ws.write_string(0, c as u16, *b).unwrap();
+    }
+    for i in 1..=12u32 {
+        ws.write_number(i, 0, f64::from(i)).unwrap();
+        ws.write_string(i, 1, "x").unwrap();
+        ws.write_string(i, 2, "y").unwrap();
+        ws.write_number(i, 3, f64::from(i)).unwrap();
+        ws.write_number(i, 4, f64::from(20 + i * 3 % 7)).unwrap();
+    }
+    let b = wb.save_to_buffer().unwrap();
+    let roller = [Id, Unused, Unused, Unused, Numeric];
+    let ek = |dil: Dil| -> Vec<String> {
+        let mut c = yapilandirma(&b, "Sheet1", &roller, 6, 6, 1);
+        c.dil = dil;
+        let bayt = sonuc_yaz(&calistir(&b, c)).unwrap();
+        let p = parametreler_oku(&bayt).unwrap();
+        let ust: Vec<String> = satirlar(&bayt, SayfaGorevi::Atama)[0][5..]
+            .iter()
+            .map(metin)
+            .collect();
+        assert_eq!(&p.atama_basliklari[5..], ust.as_slice(), "{dil:?}");
+        ust
+    };
+    assert_eq!(
+        ek(Dil::En),
+        [
+            "Row number (assignment)",
+            "Group (assignment 2)",
+            "Stratum",
+            "Reason not assigned"
+        ]
+    );
+    assert_eq!(
+        ek(Dil::Tr),
+        ["Satır no", "Grup", "Tabaka", "Atanmama nedeni"]
+    );
 }

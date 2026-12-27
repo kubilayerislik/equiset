@@ -317,8 +317,8 @@ metin_yapilari! {
 
     /// Sonuç dosyasının sayfalarındaki görünen metinler: sütun başlıkları, Ayar sütunu ve
     /// test adları (spec §4.4: A sütunundaki anahtarlar makine içindir, burada değildir).
-    /// Dosya bugün her dilde Türkçe metinlerle yazılır (`TR.excel`); dile göre yazım plan
-    /// Görev 13'tedir. Metinler kesin (proje sahibi, 27 Aralık 2026).
+    /// Dosya kendi dilinin metinleriyle yazılır (`config.dil`; `io::sonuc`). Metinler kesin
+    /// (proje sahibi, 27 Aralık 2026).
     pub struct ExcelMetinleri {
         /// Atama sayfasına eklenen sütunların adları (makine de okur; `io::sonuc::SUTUN_*`).
         metin satir_no: &'static str;

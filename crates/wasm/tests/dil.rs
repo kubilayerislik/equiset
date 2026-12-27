@@ -81,10 +81,11 @@ fn varsayilan_etiketler_iki_dilde() {
     );
 }
 
-/// Bir atamanın TR ve EN dosyasını karşılaştırır: Parametreler'de fark yalnızca `dil` ve (adlar
-/// varsayılan çiftse) grup adlarında; `atama` bu karşılaştırmanın içindedir, bayt bayt aynı. Atama
-/// sayfasında farklı her hücre bir dile bağlı değerin ya da varsayılan grup adının iki dildeki
-/// yazımı. Her α'nın dosyasında tam bir atanmayan kişi vardır.
+/// Bir atamanın TR ve EN dosyasını karşılaştırır: Parametreler'de fark yalnızca `dil`, (adlar
+/// varsayılan çiftse) grup adları ve dosyanın dilinde yazılan adlarda (sayfa adları, eklenen Atama
+/// sütunlarının adları; plan Görev 13); `atama` bu karşılaştırmanın içindedir, bayt bayt aynı.
+/// Atama sayfasında farklı her hücre bir dile bağlı değerin, eklenen sütun adının ya da varsayılan
+/// grup adının iki dildeki yazımı. Her α'nın dosyasında tam bir atanmayan kişi vardır.
 fn karsilastir(s: &SonucView, adlar_tr: (&str, &str), adlar_en: (&str, &str)) {
     for (o, alfa) in s.sonuclar.iter().zip(Alfa::HEPSI) {
         assert_ne!(o.xlsx_tr, o.xlsx_en, "{}", o.alfa);
@@ -102,12 +103,51 @@ fn karsilastir(s: &SonucView, adlar_tr: (&str, &str), adlar_en: (&str, &str)) {
             etiket(&p_en.config.group_labels),
             (adlar_en.0.into(), adlar_en.1.into())
         );
+        // Dosyanın dilinde yazılan adlar: sayfalar ve eklenen Atama sütunları.
+        let gorevler = [
+            SayfaGorevi::Atama,
+            SayfaGorevi::Denge,
+            SayfaGorevi::Parametreler,
+            SayfaGorevi::ApaTr,
+            SayfaGorevi::ApaEn,
+        ];
+        for (p, dil) in [(&p_tr, Dil::Tr), (&p_en, Dil::En)] {
+            for g in gorevler {
+                assert_eq!(p.sayfalar[&g], g.varsayilan_ad(dil), "{dil:?} {g:?}");
+            }
+        }
+        let sutunlar = |p: &equiset_core::SonucParametreleri| {
+            let s = &p.atama_sutunlari;
+            [
+                s.satir_no.clone(),
+                s.grup.clone(),
+                s.tabaka.clone(),
+                s.neden.clone(),
+            ]
+        };
+        let ek_tr = [
+            TR.excel.satir_no,
+            TR.excel.grup,
+            TR.excel.tabaka,
+            TR.excel.neden,
+        ];
+        let ek_en = [
+            EN.excel.satir_no,
+            EN.excel.grup,
+            EN.excel.tabaka,
+            EN.excel.neden,
+        ];
+        assert_eq!(sutunlar(&p_tr), ek_tr.map(String::from));
+        assert_eq!(sutunlar(&p_en), ek_en.map(String::from));
         let mut p = p_en.clone();
         p.config.dil = Dil::Tr;
         p.config.group_labels = p_tr.config.group_labels.clone();
+        p.sayfalar = p_tr.sayfalar.clone();
+        p.atama_sutunlari = p_tr.atama_sutunlari.clone();
+        p.atama_basliklari = p_tr.atama_basliklari.clone();
         assert_eq!(p, p_tr, "{}", o.alfa);
 
-        let ceviriler = [
+        let mut ceviriler = vec![
             (TR.deger.atanmadi, EN.deger.atanmadi),
             (TR.deger.eksik_veri, EN.deger.eksik_veri),
             (TR.deger.secilmedi, EN.deger.secilmedi),
@@ -115,6 +155,7 @@ fn karsilastir(s: &SonucView, adlar_tr: (&str, &str), adlar_en: (&str, &str)) {
             (adlar_tr.0, adlar_en.0),
             (adlar_tr.1, adlar_en.1),
         ];
+        ceviriler.extend(ek_tr.into_iter().zip(ek_en));
         let (a_tr, a_en) = (atama_sayfasi(&o.xlsx_tr), atama_sayfasi(&o.xlsx_en));
         assert_eq!(a_tr.len(), a_en.len());
         let mut atanmayan = 0;

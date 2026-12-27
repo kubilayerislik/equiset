@@ -143,8 +143,7 @@ pub const EN: Metinler = Metinler {
         esik_secenek_hassasiyet: hata::esik_secenek_hassasiyet,
         esik_secenek: hata::esik_secenek,
     },
-    // Kesin (proje sahibi, 27 Aralık 2026). Dosyaya
-    // bugün yazılmaz (`TR.excel`; dile göre yazım plan Görev 13).
+    // Kesin (proje sahibi, 27 Aralık 2026). İngilizce sonuç dosyasına yazılır (`io::sonuc`).
     excel: ExcelMetinleri {
         satir_no: "Row number",
         grup: "Group",

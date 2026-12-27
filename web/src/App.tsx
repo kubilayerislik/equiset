@@ -161,7 +161,7 @@ export function App() {
       gonder(
         e.kod === ISTEMCI_HATA_KODLARI.IPTAL_EDILDI
           ? { tur: 'calismaIptal' }
-          : { tur: 'calismaHata', ...e },
+          : { tur: 'calismaHata', ...e, hassasiyet: yapilandirma.p_a },
       );
       if (adimRef.current === 4) geri();
     };

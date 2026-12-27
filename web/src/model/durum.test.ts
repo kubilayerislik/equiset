@@ -27,6 +27,7 @@ import {
 import { yapilandirmaKur } from "./yapilandirma.ts";
 import { en } from "../metin/en.ts";
 import { tr } from "../metin/tr.ts";
+import { hataGosterimi } from "../hatalar.ts";
 
 // metinler-v031.ts kalktı (Görev 7b); metinler Türkçe metin kümesinde, adlar aynı.
 const COK_SECENEK_BILGISI = tr.bilgiler.cokSecenekBilgisi;
@@ -626,15 +627,27 @@ test("calismaBitti: aynı özet ikinci kez → tekrar uyarısı (aynı metin); b
 
 // --- Çalışma ve sonuç ---
 
-// Görev 12b (proje sahibi, 27 Aralık 2026): `AZAMI_CEKIM_ASILDI` iletisi hatayı üreten
-// çalışmanın hassasiyetine göre seçilir; hatadan sonra hassasiyeti değiştirmek iletiyi değiştirmez.
-test("çalışma hatası çalışmanın hassasiyetini saklar; sonra değiştirilen hassasiyet onu değiştirmez", () => {
-  let d = uygula(oku(), { tur: "hassasiyet", p_a: "0.05" }, { tur: "calismaBasladi" });
-  d = indirge(d, { tur: "calismaHata", kod: "AZAMI_CEKIM_ASILDI", ayrinti: "" });
-  assert.equal(d.calisma.tur === "hata" ? d.calisma.hassasiyet : null, "0.05");
-  d = indirge(d, { tur: "hassasiyet", p_a: "0.001" });
-  assert.equal(d.calisma.tur === "hata" ? d.calisma.hassasiyet : null, "0.05");
-});
+// Görev 12b/12c (proje sahibi, 27 Aralık 2026): `AZAMI_CEKIM_ASILDI` iletisi hatayı üreten
+// atamanın kendi hassasiyetine göre seçilir; ekrandaki o anki hassasiyet (atama sürerken ya da
+// hatadan sonra değiştirilmiş olsa da) iletiyi değiştirmez.
+for (const [atama, ekran] of [["0.05", "0.001"], ["0.001", "0.05"]] as const) {
+  test(`çalışma hatası atamanın hassasiyetini (${atama}) saklar; sürerken ${ekran} seçmek onu değiştirmez`, () => {
+    let d = uygula(oku(), { tur: "hassasiyet", p_a: atama }, { tur: "calismaBasladi" });
+    d = uygula(
+      d,
+      { tur: "hassasiyet", p_a: ekran },
+      { tur: "calismaHata", kod: "AZAMI_CEKIM_ASILDI", ayrinti: "", hassasiyet: atama },
+    );
+    const h = d.calisma.tur === "hata" ? d.calisma : null;
+    assert.equal(h?.hassasiyet, atama);
+    assert.equal(
+      hataGosterimi(h!, "tr", { hassasiyet: h!.hassasiyet }).metin,
+      atama === "0.05" ? tr.hata.azamiCekim05 : tr.hata.metinler.AZAMI_CEKIM_ASILDI,
+    );
+    d = indirge(d, { tur: "hassasiyet", p_a: ekran });
+    assert.equal(d.calisma.tur === "hata" ? d.calisma.hassasiyet : null, atama);
+  });
+}
 
 test("çalışma geçişleri ve indirildi", () => {
   let d = uygula(oku(), { tur: "calismaBasladi" });
@@ -643,9 +656,9 @@ test("çalışma geçişleri ve indirildi", () => {
   assert.deepEqual(d.calisma, { tur: "cekim", cekim: 3, enIyiM: 1.5 });
   d = indirge(d, { tur: "calismaIptal" });
   assert.deepEqual(d.calisma, { tur: "iptal" });
-  d = uygula(d, { tur: "calismaBasladi" }, { tur: "calismaHata", kod: "KABUL_YOK", ayrinti: "" });
-  // Görev 12b: hatayla birlikte çalışmanın hassasiyeti saklanır (`AZAMI_CEKIM_ASILDI`'nın biçimi).
-  assert.deepEqual(d.calisma, { tur: "hata", kod: "KABUL_YOK", ayrinti: "", hassasiyet: d.gelismis.p_a });
+  d = uygula(d, { tur: "calismaBasladi" }, { tur: "calismaHata", kod: "KABUL_YOK", ayrinti: "", hassasiyet: "0.01" });
+  // Görev 12b: hatayla birlikte atamanın hassasiyeti saklanır (`AZAMI_CEKIM_ASILDI`'nın biçimi).
+  assert.deepEqual(d.calisma, { tur: "hata", kod: "KABUL_YOK", ayrinti: "", hassasiyet: "0.01" });
   d = bitti(d);
   assert.equal(d.calisma.tur, "bitti");
   assert.deepEqual(d.sonuc?.indirilenler, []);
@@ -1132,7 +1145,7 @@ test("calismaSuruyor: yalnız kurulum ve çekimde", () => {
   const cekim = indirge(kurulum, { tur: "calismaKurulumBitti" });
   assert.equal(calismaSuruyor(cekim), true);
   assert.equal(calismaSuruyor(indirge(cekim, { tur: "calismaIptal" })), false);
-  assert.equal(calismaSuruyor(indirge(cekim, { tur: "calismaHata", kod: "X", ayrinti: "" })), false);
+  assert.equal(calismaSuruyor(indirge(cekim, { tur: "calismaHata", kod: "X", ayrinti: "", hassasiyet: "0.01" })), false);
   assert.equal(calismaSuruyor(bitti(cekim)), false);
 });
 

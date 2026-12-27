@@ -95,9 +95,9 @@ export type Calisma =
   | { tur: "iptal" }
   /**
    * Hata nesnesi (çekirdeğin yapılı hatası ya da web hatası) olduğu gibi taşınır; `hassasiyet`
-   * hatayı üreten çalışmanın denge hassasiyetidir (`AZAMI_CEKIM_ASILDI`'nın biçimi; Görev 12b).
+   * hatayı üreten atamanın denge hassasiyetidir (`AZAMI_CEKIM_ASILDI`'nın biçimi; Görev 12b/12c).
    */
-  | ({ tur: "hata"; hassasiyet?: AcceptanceProb } & WasmIstemciHatasi);
+  | ({ tur: "hata"; hassasiyet: AcceptanceProb } & WasmIstemciHatasi);
 
 /** Çekirdeğin ürettiği üç APA tablosu biçimi. */
 export type ApaUcBicim = { tr_virgul: ApaTablosu; tr_nokta: ApaTablosu; en: ApaTablosu };
@@ -204,7 +204,8 @@ export type Eylem =
       yapilandirma: AllocationConfig;
     }
   | { tur: "calismaIptal" }
-  | ({ tur: "calismaHata" } & WasmIstemciHatasi)
+  /** `hassasiyet`: atamanın başlatıldığı yapılandırmanın `p_a`'sı (ekrandaki o anki değer değil). */
+  | ({ tur: "calismaHata"; hassasiyet: AcceptanceProb } & WasmIstemciHatasi)
   /** Sonuç ekranında α seçimi; gruplar yeniden oluşturulmaz. */
   | { tur: "alfaSec"; alfa: Alfa }
   /** Seçili α'nın dosyası indirildi. */
@@ -637,9 +638,8 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
     case "calismaIptal":
       return { ...d, calisma: { tur: "iptal" } };
     case "calismaHata": {
-      // Çalışma sürerken ayarlar değişmez (Oluşturuluyor adımı); `gelismis.p_a` çalışmanınkidir.
       const { tur: _tur, ...hata } = e;
-      return { ...d, calisma: { tur: "hata", ...hata, hassasiyet: d.gelismis.p_a } };
+      return { ...d, calisma: { tur: "hata", ...hata } };
     }
     case "alfaSec":
       return d.sonuc ? { ...d, sonAlfa: e.alfa, sonuc: { ...d.sonuc, alfa: e.alfa } } : d;

@@ -875,8 +875,8 @@ Analiz dışı: v0.5.0 analiz Excel'inin metinleri bu tabloda yoktur; kesin meti
 | `dis:dosya_adi.sonuc` | indirilen sonuç dosyası · web/src/model/dosya-adi.ts | equiset-sonuc-{ad}-{yıl}-{ay}-{gün}.xlsx ‖ -alfa-{α} eki (α ≠ 0,05) | equiset-result-{ad}-{yıl}-{ay}-{gün}.xlsx ‖ -alpha-{α} | `{ad}`, `{α}` | Kesin (27 Aralık) · **K11** |
 | `dis:dosya_adi.sablon` | indirilen şablon · dosya-adi.ts | equiset-ayarlar-{ad}.json | equiset-settings-{ad}.json | `{ad}` | Kesin (27 Aralık) · **K11** |
 | `dis:dosya_adi.bos_ad` | temizlenmiş ad boşsa · dosya-adi.ts | liste | list | — | Kesin (27 Aralık) · **K11** |
-| `dis:ornek.dosya_adi` | Dosya, örnek kart · ui/OrnekKarti.tsx | equiset-ornek.xlsx | equiset-sample.xlsx | — | Ad istekler §2'de verildi; İngilizce örnek dosya henüz yok |
-| `dis:ornek.icerik` | örnek tablo ve dosya · testdata/equiset-ornek-satirlar.json, testdata/equiset-ornek.xlsx | Türkçe başlık ve değerler | İngilizce başlık ve değerlerle ayrı, belirlenimci dosya (istekler §2) | — | Metni yok |
+| `dis:ornek.dosya_adi` | Dosya, örnek kart · ui/OrnekKarti.tsx | equiset-ornek.xlsx | equiset-sample.xlsx | — | Kesin (27 Aralık) |
+| `dis:ornek.icerik` | örnek tablo ve dosya · testdata/equiset-ornek-satirlar.json, testdata/equiset-ornek.xlsx; EN: testdata/equiset-sample-satirlar.json, testdata/equiset-sample.xlsx | Sayfa Katılımcılar; başlıklar Kimlik, Yaş, Cinsiyet, Öğrenim, İl; değerler Kadın, Erkek, Lise, Lisans, Yüksek lisans, Doktora, İstanbul, İzmir, Ankara, Bursa, Antalya | Sayfa Participants; başlıklar ID, Age, Gender, Education, City; değerler Female, Male, High school, Bachelor's, Master's, Doctorate, Istanbul, Izmir, Ankara, Bursa, Antalya. Kimlikler ("K" ön eki), yaşlar, satırlar ve boş hücreler Türkçe dosyayla aynı | — | Kesin (27 Aralık) |
 
 Dosya adları arayüzün dilinde kurulur (`sonucDosyaAdi`, `sablonDosyaAdi`, `adTemizle`; `dil` parametresi).
 

@@ -1,0 +1,860 @@
+{
+  "sayfalar": {
+    "APA Table": [
+      [
+        "s:Table 1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Baseline Characteristics of the Treatment and Control Groups",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Treatment",
+        "s:Control",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Variable",
+        "s:(n = 5)",
+        "s:(n = 5)",
+        "s:Test",
+        "s:Decision (α = .05)",
+        "s:p",
+        "s:SMD"
+      ],
+      [
+        "s:Skor, M (SD)",
+        "s:8.50 (6.45)",
+        "s:8.20 (4.67)",
+        "s:t(7.29) = 0.08",
+        "s:Not significant",
+        "s:.935",
+        "s:0.053"
+      ],
+      [
+        "s:Grup",
+        "e:",
+        "e:",
+        "s:—",
+        "s:—",
+        "s:—",
+        "e:"
+      ],
+      [
+        "s:A, n (%)",
+        "s:5 (100.0)",
+        "s:5 (100.0)",
+        "e:",
+        "e:",
+        "e:",
+        "s:—"
+      ],
+      [
+        "s:B, n (%)",
+        "s:0 (0.0)",
+        "s:0 (0.0)",
+        "e:",
+        "e:",
+        "e:",
+        "s:—"
+      ],
+      [
+        "s:Note. SMD = standardized mean difference (Treatment − Control). SMD > 0 indicates higher values in the Treatment group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. Because groups were formed by rerandomization, p values are descriptive; balance is shown by the SMD. For balanced variables, p values tend to be high; for variables not used for balancing, about α of the tests are expected to be significant even when there is no true difference. Stratified allocation was not possible. Participants not assigned to a group (n = 20) are not included in the table.",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ]
+    ],
+    "APA Tablo": [
+      [
+        "s:Tablo 1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Treatment ve Control Gruplarının Başlangıç Özellikleri",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Treatment",
+        "s:Control",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Değişken",
+        "s:(n = 5)",
+        "s:(n = 5)",
+        "s:Test",
+        "s:Karar (α = ,05)",
+        "s:p",
+        "s:SMD"
+      ],
+      [
+        "s:Skor, Ort. (SS)",
+        "s:8,50 (6,45)",
+        "s:8,20 (4,67)",
+        "s:t(7,29) = 0,08",
+        "s:Fark anlamlı değil",
+        "s:,935",
+        "s:0,053"
+      ],
+      [
+        "s:Grup",
+        "e:",
+        "e:",
+        "s:—",
+        "s:—",
+        "s:—",
+        "e:"
+      ],
+      [
+        "s:A, n (%)",
+        "s:5 (100,0)",
+        "s:5 (100,0)",
+        "e:",
+        "e:",
+        "e:",
+        "s:—"
+      ],
+      [
+        "s:B, n (%)",
+        "s:0 (0,0)",
+        "s:0 (0,0)",
+        "e:",
+        "e:",
+        "e:",
+        "s:—"
+      ],
+      [
+        "s:Not. SMD = standartlaştırılmış ortalama farkı (Treatment − Control). SMD > 0: Treatment grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğu için p değerleri betimleyicidir; dengeyi SMD gösterir. Dengelenen değişkenlerde p değerleri yükselme eğilimindedir; dengelemede kullanılmayan değişkenlerde ise gerçek bir fark olmasa da testlerin yaklaşık α oranında anlamlı çıkması beklenir. Orantılı dağıtım yapılamadı. Gruplara alınmayan 20 kişi tabloya dahil değildir.",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ]
+    ],
+    "Assignment": "416b499784af0f709f2f01c0d999940bb85401fe935dd5d224295a293b84cd47",
+    "Balance report": [
+      [
+        "s:Key",
+        "s:Setting",
+        "s:Value",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:m",
+        "s:Imbalance criterion (M)",
+        "s:9.5438039037676337e-3",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:a",
+        "s:Threshold (a)",
+        "s:1.0258658877510107e-1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:r",
+        "s:Criterion rank (r)",
+        "s:2",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:k",
+        "s:Number of variable columns (k)",
+        "s:2",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:p_a",
+        "s:Acceptance probability (nominal, χ² approximation)",
+        "s:0.05",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:cekim",
+        "s:Number of draws",
+        "s:6",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:n_t",
+        "s:Treatment group size",
+        "s:5",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:n_c",
+        "s:Control group size",
+        "s:5",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Variable",
+        "s:Category",
+        "s:Treatment",
+        "s:Control",
+        "s:SMD",
+        "s:|SMD| ≥ 0.1",
+        "s:p-value",
+        "s:Test",
+        "s:Missing (T/C)"
+      ],
+      [
+        "s:Skor",
+        "e:",
+        "s:8.500 (6.452)",
+        "s:8.200 (4.672)",
+        "f:0.05326236412913087",
+        "e:",
+        "f:0.9351515469837239",
+        "s:Welch t",
+        "s:0/0"
+      ],
+      [
+        "s:Grup",
+        "s:A",
+        "s:100.0%",
+        "s:100.0%",
+        "s:—",
+        "e:",
+        "s:—",
+        "e:",
+        "s:0/0"
+      ],
+      [
+        "s:Grup",
+        "s:B",
+        "s:0.0%",
+        "s:0.0%",
+        "s:—",
+        "e:",
+        "s:—",
+        "e:",
+        "s:0/0"
+      ]
+    ],
+    "Parameters": [
+      [
+        "s:Key",
+        "s:Setting",
+        "s:Value",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:bicim_surumu",
+        "s:Format version",
+        "s:3",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:arac_surumu",
+        "s:Tool version",
+        "s:0.3.1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:dil",
+        "s:File language",
+        "s:en",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:sayfalar",
+        "s:Sheet names (role → name)",
+        "s:{\"atama\":\"Assignment\",\"denge\":\"Balance report\",\"parametreler\":\"Parameters\",\"apa_tr\":\"APA Tablo\",\"apa_en\":\"APA Table\"}",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:olusturma_zamani",
+        "s:Creation time (UTC)",
+        "s:2023-11-14T22:13:20Z",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:girdi_dosyasi",
+        "s:Input file",
+        "s:altin.xlsx",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:girdi_sayfasi",
+        "s:Input sheet",
+        "s:Sheet1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:baslik_satiri",
+        "s:Header row",
+        "s:1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:girdi_sha256",
+        "s:Input file SHA-256",
+        "s:fc10ca4b6b170257574327cc15bd002ae9f5f291eec96c481189e4e3d4fb3f8c",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:veri_ozeti_toplam",
+        "s:Data digest (total) SHA-256",
+        "s:ec4b0ccf9fb829515122b2cecf4b39dd4d38edcab9852554f98a1dee5e329194",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:veri_ozeti_0",
+        "s:Kimlik",
+        "s:7e276c2cff71cbce892447310574b8ee9224a90d814bf322459b8329fdc1a072",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:veri_ozeti_1",
+        "s:Skor",
+        "s:1aff8591be2eb59b5d0909fdabe5634e922f38b66c9137d49d91b76c7a2137db",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:veri_ozeti_2",
+        "s:Grup",
+        "s:a72a8fd0595e38280a6c7471e198e3de0f05fa963b36f48ea7ca941b78ba116e",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:tohum",
+        "s:Seed",
+        "s:3",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:p_a",
+        "s:Acceptance probability (nominal, χ² approximation)",
+        "s:0.05",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:a",
+        "s:Threshold (a)",
+        "s:1.0258658877510107e-1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:m",
+        "s:Imbalance criterion (M)",
+        "s:9.5438039037676337e-3",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:k",
+        "s:Number of variable columns (k)",
+        "s:2",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:r",
+        "s:Criterion rank (r)",
+        "s:2",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:k_etkin_denge",
+        "s:Effective number of variable columns (balance)",
+        "s:1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:r_denge",
+        "s:Criterion rank (balance)",
+        "s:1",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:sabit_sutunlar",
+        "s:Constant columns",
+        "s:-",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:eksik_veri_yontemi",
+        "s:Missing data: mean and missing indicator",
+        "s:mean_indicator",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:n_t",
+        "s:Treatment group size",
+        "s:5",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:n_c",
+        "s:Control group size",
+        "s:5",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:n_toplam",
+        "s:Total number of rows",
+        "s:30",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:n_uygun",
+        "s:Number of eligible participants",
+        "s:30",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:grup_etiketi_deney",
+        "s:Treatment group label",
+        "s:Treatment",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:grup_etiketi_kontrol",
+        "s:Control group label",
+        "s:Control",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:cekim",
+        "s:Number of draws",
+        "s:6",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:tabakalama_durumu",
+        "s:Stratification: requested but could not be applied",
+        "s:istendi_devre_disi",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:atama_sutun_satir_no",
+        "s:Row number",
+        "s:Row number",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:atama_sutun_grup",
+        "s:Group",
+        "s:Group",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:atama_sutun_tabaka",
+        "s:Stratum",
+        "s:Stratum",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:atama_sutun_neden",
+        "s:Reason not assigned",
+        "s:Reason not assigned",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:atama_basliklari",
+        "s:Assignment sheet headers",
+        "s:[\"Kimlik\",\"Skor\",\"Grup\",\"Row number\",\"Group\",\"Stratum\",\"Reason not assigned\"]",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:index",
+        "s:baslik",
+        "s:rol",
+        "s:ondalik_ayirici",
+        "s:duzeyler",
+        "s:referans",
+        "s:doldurma_ortalamasi",
+        "s:birlestirmeler"
+      ],
+      [
+        "f:1",
+        "s:Skor",
+        "s:numeric",
+        "s:otomatik",
+        "s:[]",
+        "e:",
+        "e:",
+        "s:[]"
+      ],
+      [
+        "f:2",
+        "s:Grup",
+        "s:stratum",
+        "s:otomatik",
+        "s:[\"A\",\"B\"]",
+        "s:A",
+        "e:",
+        "s:[]"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:sira",
+        "s:etiket",
+        "s:n_s",
+        "s:m_s",
+        "s:n_t",
+        "s:n_c",
+        "s:ozgun",
+        "e:"
+      ],
+      [
+        "f:1",
+        "s:All participants",
+        "f:30",
+        "f:10",
+        "f:5",
+        "f:5",
+        "s:[[0],[1]]",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:kaynak",
+        "s:hedef",
+        "s:kaynak_etiketler",
+        "s:hedef_etiket",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:[[1],[0]]",
+        "f:0",
+        "s:[\"B\",\"A\"]",
+        "s:All participants",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:kod",
+        "s:ayrinti",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:TABAKA_BIRLESTIRILDI",
+        "s:{\"kod\":\"TABAKA_BIRLESTIRILDI\",\"ozgun\":[{\"degerler\":[\"B\"]},{\"degerler\":[\"A\"]}],\"hedef\":\"tum\"}",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:TABAKALAMA_KAPALI",
+        "s:{\"kod\":\"TABAKALAMA_KAPALI\"}",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:yapilandirma_json_1",
+        "s:Configuration JSON, part 1/1 — concatenate the parts in order",
+        "s:{\"bicim_surumu\":3,\"sayfalar\":{\"atama\":\"Assignment\",\"denge\":\"Balance report\",\"parametreler\":\"Parameters\",\"apa_tr\":\"APA Tablo\",\"apa_en\":\"APA Table\"},\"config\":{\"input_name\":\"altin.xlsx\",\"sheet\":\"Sheet1\",\"header_row\":1,\"kimlik_sutunu\":0,\"columns\":[{\"index\":0,\"header\":\"Kimlik\",\"tur\":\"kullanilamaz\",\"dengelensin\":false,\"esit_dagit\":false,\"merges\":[],\"ondalik_ayirici\":\"otomatik\",\"apa_goster\":true},{\"index\":1,\"header\":\"Skor\",\"tur\":\"sayi\",\"dengelensin\":true,\"esit_dagit\":false,\"merges\":[],\"ondalik_ayirici\":\"otomatik\",\"apa_goster\":true},{\"index\":2,\"header\":\"Grup\",\"tur\":\"secenek\",\"dengelensin\":true,\"esit_dagit\":true,\"merges\":[],\"ondalik_ayirici\":\"otomatik\",\"apa_goster\":true}],\"n_t\":5,\"n_c\":5,\"group_labels\":[\"Treatment\",\"Control\"],\"p_a\":\"0.05\",\"alfa\":\"0.05\",\"missing\":\"mean_indicator\",\"seed\":\"3\",\"created_at_unix_ms\":1700000000000,\"dil\":\"en\"},\"kriter\":{\"k\":2,\"k_etkin\":2,\"r\":2,\"k_etkin_denge\":1,\"r_denge\":1,\"sabit_sutunlar\":[],\"a\":0.10258658877510107,\"p_a\":0.05},\"atama\":{\"gruplar\":[\"atanmadi\",\"atanmadi\",\"deney\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"deney\",\"kontrol\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"atanmadi\",\"deney\",\"atanmadi\",\"kontrol\",\"atanmadi\",\"atanmadi\"],\"cekim\":6,\"m\":0.009543803903767634},\"plan\":{\"tabakalar\":[{\"etiket\":\"tum\",\"ozgun\":[[0],[1]],\"uyeler\":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29],\"n_s\":30,\"m_s\":10,\"n_t\":5,\"n_c\":5}],\"birlesmeler\":[{\"kaynak\":[[1],[0]],\"hedef\":0,\"kaynak_etiketler\":[{\"degerler\":[\"B\"]},{\"degerler\":[\"A\"]}],\"hedef_etiket\":\"tum\"}],\"etkin\":false,\"istendi\":true},\"girdi_sha256\":\"fc10ca4b6b170257574327cc15bd002ae9f5f291eec96c481189e4e3d4fb3f8c\",\"veri_ozetleri\":{\"sutunlar\":[{\"index\":0,\"baslik\":\"Kimlik\",\"sha256\":\"7e276c2cff71cbce892447310574b8ee9224a90d814bf322459b8329fdc1a072\"},{\"index\":1,\"baslik\":\"Skor\",\"sha256\":\"1aff8591be2eb59b5d0909fdabe5634e922f38b66c9137d49d91b76c7a2137db\"},{\"index\":2,\"baslik\":\"Grup\",\"sha256\":\"a72a8fd0595e38280a6c7471e198e3de0f05fa963b36f48ea7ca941b78ba116e\"}],\"toplam\":\"ec4b0ccf9fb829515122b2cecf4b39dd4d38edcab9852554f98a1dee5e329194\"},\"atama_sutunlari\":{\"satir_no\":\"Row number\",\"grup\":\"Group\",\"tabaka\":\"Stratum\",\"neden\":\"Reason not assigned\"},\"atama_basliklari\":[\"Kimlik\",\"Skor\",\"Grup\",\"Row number\",\"Group\",\"Stratum\",\"Reason not assigned\"],\"degiskenler\":[{\"source\":1,\"header\":\"Skor\",\"role\":\"numeric\",\"levels\":[],\"imputed_mean\":null,\"missing\":0},{\"source\":2,\"header\":\"Grup\",\"role\":\"stratum\",\"levels\":[\"A\",\"B\"],\"imputed_mean\":null,\"missing\":0}],\"uyarilar\":[{\"kod\":\"TABAKA_BIRLESTIRILDI\",\"ozgun\":[{\"degerler\":[\"B\"]},{\"degerler\":[\"A\"]}],\"hedef\":\"tum\"},{\"kod\":\"TABAKALAMA_KAPALI\"}]}",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ]
+    ]
+  },
+  "xlsx_sha256": "69d0b6182c323964dc7d866623120b93b131cabc22f4ed604166f1fd9b18f35f"
+}

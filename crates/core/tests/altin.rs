@@ -47,6 +47,15 @@ const A_TAB: &str = include_str!("../../../testdata/altin/1c-tabakali_600.json")
 const A_COKME: &str = include_str!("../../../testdata/altin/1c-cokme.json");
 const A_KAPALI: &str = include_str!("../../../testdata/altin/1c-kapali_bilgiler.json");
 
+// İngilizce altınlar (plan Görev 13): aynı senaryolar İngilizce arayüzde (`config.dil` İngilizce,
+// varsayılan grup adları "Treatment"/"Control"). Sayfa anahtarları İngilizce sayfa adlarıdır.
+const EN_KUCUK: &str = include_str!("../../../testdata/altin/en-ornek_kucuk.json");
+const EN_ORT: &str = include_str!("../../../testdata/altin/en-eksik_veri_ortalama.json");
+const EN_DIS: &str = include_str!("../../../testdata/altin/en-eksik_veri_disarida.json");
+const EN_TAB: &str = include_str!("../../../testdata/altin/en-tabakali_600.json");
+const EN_COKME: &str = include_str!("../../../testdata/altin/en-cokme.json");
+const EN_KAPALI: &str = include_str!("../../../testdata/altin/en-kapali_bilgiler.json");
+
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
@@ -234,6 +243,36 @@ fn tabakali_600() {
 #[test]
 fn cokme() {
     dogrula(altin_senaryolari::cokme(), Dil::Tr, A_COKME);
+}
+
+#[test]
+fn en_ornek_kucuk() {
+    dogrula(altin_senaryolari::ornek_kucuk(), Dil::En, EN_KUCUK);
+}
+
+#[test]
+fn en_eksik_veri_ortalama() {
+    dogrula(altin_senaryolari::eksik_veri_ortalama(), Dil::En, EN_ORT);
+}
+
+#[test]
+fn en_eksik_veri_disarida() {
+    dogrula(altin_senaryolari::eksik_veri_disarida(), Dil::En, EN_DIS);
+}
+
+#[test]
+fn en_tabakali_600() {
+    dogrula(altin_senaryolari::tabakali_600(), Dil::En, EN_TAB);
+}
+
+#[test]
+fn en_cokme() {
+    dogrula(altin_senaryolari::cokme(), Dil::En, EN_COKME);
+}
+
+#[test]
+fn en_kapali_bilgiler() {
+    dogrula(altin_senaryolari::kapali_bilgiler(), Dil::En, EN_KAPALI);
 }
 
 #[test]

@@ -36,7 +36,8 @@ const lisanslar = lisansEklentileri(
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), lisanslar.ana, viteSingleFile()],
-  // Dosya adımındaki örnek dosya (testdata/equiset-ornek.xlsx) `?inline` ile data: adresi olarak gömülür.
+  // Dosya adımındaki örnek dosyalar (testdata/equiset-ornek.xlsx, equiset-sample.xlsx) `?inline` ile data:
+  // adresi olarak gömülür.
   assetsInclude: ['**/*.xlsx'],
   define: {
     __EQUISET_SURUM__: JSON.stringify(surum),

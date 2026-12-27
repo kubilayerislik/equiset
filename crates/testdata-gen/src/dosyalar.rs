@@ -1,4 +1,4 @@
-//! 16 test dosyasının tanımları ve yazıcıları.
+//! 17 test dosyasının tanımları ve yazıcıları.
 
 use std::error::Error;
 use std::path::Path;
@@ -7,7 +7,7 @@ use rand_chacha::ChaCha8Rng;
 use rand_chacha::rand_core::{Rng, SeedableRng};
 use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet};
 
-use crate::{ORNEK_ADI, ORNEK_SATIRLAR_ADI, TOHUM, ornek};
+use crate::{ORNEK_ADI, ORNEK_EN_ADI, ORNEK_SATIRLAR_ADI, ORNEK_SATIRLAR_EN_ADI, TOHUM, ornek};
 
 pub(crate) type Sonuc<T = ()> = Result<T, Box<dyn Error>>;
 type Yazici = fn(&mut Workbook, &mut ChaCha8Rng, &[&'static str]) -> Sonuc;
@@ -167,7 +167,7 @@ pub fn tanimlar() -> Vec<Tanim> {
         t(
             ORNEK_ADI,
             ORNEK_DURUM,
-            ornek::BASLIKLAR.to_vec(),
+            ornek::TR.basliklar.to_vec(),
             ornek::yaz,
         ),
         t(
@@ -182,6 +182,13 @@ pub fn tanimlar() -> Vec<Tanim> {
             vec!["Kimlik", "Yaş", "Durum", "Yanıt"],
             ozel_duzeyler,
         ),
+        // Tohumu Türkçe örnek dosyanınkidir (`sira`); sona eklenir ki öteki dosyalar değişmesin.
+        t(
+            ORNEK_EN_ADI,
+            ORNEK_EN_DURUM,
+            ornek::EN.basliklar.to_vec(),
+            ornek::yaz_en,
+        ),
     ]
 }
 
@@ -191,8 +198,12 @@ const EL_DENETIMI_DURUM: &str = "Sürüm öncesi el ile kontrol listesinin (Sonu
 
 const ORNEK_DURUM: &str = "Dosya adımındaki örnek dosya (arayüze gömülü, \"Örnek dosyayı indir\"): 55 uydurma veri satırı; `Kimlik` K001–K055, `Yaş` sayısal (3 boş: 12., 29., 47. veri satırı), `Cinsiyet` (Kadın/Erkek), `Öğrenim` (Lise/Lisans/Yüksek lisans/Doktora; 2 boş: 20., 38. veri satırı), `İl` (5 il). Sayfa `Katılımcılar`.";
 
+const ORNEK_EN_DURUM: &str = "Örnek dosyanın İngilizcesi (arayüze gömülü, İngilizce arayüzde \"Download the sample file\"): `equiset-ornek.xlsx` ile aynı tohum ve aynı veri (kimlikler, sayılar, boş hücreler); sayfa `Participants`, `ID`, `Age`, `Gender` (Female/Male), `Education` (High school/Bachelor's/Master's/Doctorate), `City` (Ankara/Istanbul/Izmir/Bursa/Antalya).";
+
 /// Dosyanın sırası (1 tabanlı) `tanimlar()` içindeki konumudur; tohum `TOHUM ^ sira`.
-fn sira(ad: &str) -> u64 {
+/// İngilizce örnek dosya Türkçesinin sırasını (tohumunu) kullanır: aynı veri.
+pub fn sira(ad: &str) -> u64 {
+    let ad = if ad == ORNEK_EN_ADI { ORNEK_ADI } else { ad };
     let i = tanimlar()
         .iter()
         .position(|t| t.ad == ad)
@@ -215,18 +226,16 @@ pub fn yaz(t: &Tanim, sira: u64, yol: &Path) -> Sonuc {
     Ok(())
 }
 
-pub fn ornek_dosya() -> Sonuc<Vec<u8>> {
+/// `ad` örnek dosyalardan biridir (`ORNEK_ADI` ya da `ORNEK_EN_ADI`).
+pub fn ornek_dosya(ad: &str) -> Sonuc<Vec<u8>> {
     let tanimlar = tanimlar();
-    let t = tanimlar
-        .iter()
-        .find(|t| t.ad == ORNEK_ADI)
-        .expect("örnek tanımlı");
-    baytlar(t, sira(ORNEK_ADI))
+    let t = tanimlar.iter().find(|t| t.ad == ad).expect("örnek tanımlı");
+    baytlar(t, sira(ad))
 }
 
-pub fn ornek_satirlar_json() -> String {
+pub fn ornek_satirlar_json(dil: &ornek::Dil) -> String {
     let mut rng = ChaCha8Rng::seed_from_u64(TOHUM ^ sira(ORNEK_ADI));
-    ornek::satirlar_json(&mut rng)
+    ornek::satirlar_json(&mut rng, dil)
 }
 
 pub fn readme(tanimlar: &[Tanim]) -> String {
@@ -242,7 +251,7 @@ pub fn readme(tanimlar: &[Tanim]) -> String {
         s.push_str(&format!("| `{}` | {} |\n", t.ad, t.durum));
     }
     s.push_str(&format!(
-        "\nYan dosya: `{ORNEK_SATIRLAR_ADI}` — `{ORNEK_ADI}` dosyasının başlıkları ve ilk üç veri satırı; arayüz Dosya adımındaki örnek tabloyu derlemede buradan okur.\n"
+        "\nYan dosyalar: `{ORNEK_SATIRLAR_ADI}` ve `{ORNEK_SATIRLAR_EN_ADI}` — `{ORNEK_ADI}` ve `{ORNEK_EN_ADI}` dosyalarının başlıkları ve ilk üç veri satırı; arayüz Dosya adımındaki örnek tabloyu (arayüz diline göre) derlemede buradan okur.\n"
     ));
     s
 }

@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { en } from '../src/metin/en';
+import { tr } from '../src/metin/tr';
 import { test, expect, htmlYolu } from './yardimci';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
@@ -76,6 +78,76 @@ test('"Örnek dosyayı indir" gömülü dosyayı indirir; inen dosya önerilen a
   await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
   await expect(page.getByRole('button', { name: "Excel'i indir" })).toBeVisible();
   await expect(page.getByTestId('hata-kutusu')).toHaveCount(0);
+});
+
+/** Arayüz diline göre örnek tablo ve gömülü örnek dosya (v0.4.0, Görev 14). */
+function ornekTablosu(ad: string) {
+  return JSON.parse(readFileSync(testdata(ad), 'utf8')) as { basliklar: string[]; satirlar: string[][] };
+}
+
+async function ornekKartiniDogrula(
+  page: import('@playwright/test').Page,
+  tablo: { basliklar: string[]; satirlar: string[][] },
+) {
+  const t = page.getByTestId('ornek-karti').getByRole('table');
+  await expect(t.getByRole('columnheader')).toHaveText(tablo.basliklar);
+  const satirlar = t.locator('tbody tr');
+  await expect(satirlar).toHaveCount(4);
+  for (let i = 0; i < 3; i++) await expect(satirlar.nth(i).locator('td')).toHaveText(tablo.satirlar[i]!);
+}
+
+/** Karttaki bağlantıyla indirir; ad ve baytlar depodaki dosyayla aynı olmalı. */
+async function ornekIndir(
+  page: import('@playwright/test').Page,
+  info: import('@playwright/test').TestInfo,
+  dugme: string,
+  ad: string,
+) {
+  const indirme = page.waitForEvent('download');
+  await page.getByRole('button', { name: dugme }).click();
+  const d = await indirme;
+  expect(d.suggestedFilename()).toBe(ad);
+  const yol = info.outputPath(ad);
+  await d.saveAs(yol);
+  expect(sha256(yol)).toBe(sha256(testdata(ad)));
+  return yol;
+}
+
+test.describe('İngilizce arayüzde örnek dosya', () => {
+  test.use({ locale: 'en-US' });
+
+  test('örnek tablo İngilizce; dil değişince tablo ve indirilen dosya da değişir', async ({ page }, info) => {
+    await ac(page);
+    const en_ = ornekTablosu('equiset-sample-satirlar.json');
+    expect(en_.basliklar).toEqual(['ID', 'Age', 'Gender', 'Education', 'City']);
+    await ornekKartiniDogrula(page, en_);
+    await ornekIndir(page, info, en.ornek.indir, 'equiset-sample.xlsx');
+
+    await page.getByRole('button', { name: 'Türkçe', exact: true }).click();
+    await ornekKartiniDogrula(page, ornekTablosu('equiset-ornek-satirlar.json'));
+    await ornekIndir(page, info, tr.ornek.indir, 'equiset-ornek.xlsx');
+
+    await page.getByRole('button', { name: 'English', exact: true }).click();
+    await ornekKartiniDogrula(page, en_);
+  });
+
+  test('"Download the sample file" ile inen dosya önerilen ayarlarla Sonuç\'a kadar gider', async ({ page }, info) => {
+    await ac(page);
+    const yol = await ornekIndir(page, info, en.ornek.indir, 'equiset-sample.xlsx');
+    await page.getByTestId('dosya-girdi').setInputFiles(yol);
+    const kart = page.getByTestId('dosya-karti');
+    await expect(kart).toContainText('equiset-sample.xlsx');
+    await expect(kart).toContainText(en.dosya.ozet(55, 5));
+    await expect(kart).toContainText(en.dosya.sayfa('Participants'));
+    await expect(page.getByTestId('dosya-hatasi')).toHaveCount(0);
+    for (const n of [2, 3, 5]) {
+      await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+      await page.getByTestId('devam').click();
+      await expect(page).toHaveURL(new RegExp(`#adim-${n}$`), { timeout: 60_000 });
+    }
+    await expect(page.getByRole('button', { name: en.sonuc.excelIndir })).toBeVisible();
+    await expect(page.getByTestId('hata-kutusu')).toHaveCount(0);
+  });
 });
 
 test('küçük dosya okunur: kart kişi ve bilgi sayısını gösterir, Devam etkinleşir', async ({ page }) => {

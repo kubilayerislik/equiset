@@ -196,7 +196,10 @@ export function App() {
               uyarilar: JSON.parse(s.uyarilar) as Uyari[],
               kriter: JSON.parse(s.kriter) as KriterOzeti,
               sonuclar: { '0.05': alfaSonucu('0.05'), '0.01': alfaSonucu('0.01'), '0.001': alfaSonucu('0.001') },
-              grafik: JSON.parse(s.grafik) as GrafikDegeri[],
+              grafik: {
+                tr: JSON.parse(s.grafik_tr) as GrafikDegeri[],
+                en: JSON.parse(s.grafik_en) as GrafikDegeri[],
+              },
               eksikSayilari: s.eksik_sayilari,
             };
           } catch (h) {

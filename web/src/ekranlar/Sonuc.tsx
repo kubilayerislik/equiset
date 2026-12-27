@@ -154,7 +154,7 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
   };
   const sabit = sabitAtananlar(rapor, yapilandirma);
   const gosterilenUyarilar = ekranUyarilari(uyarilar);
-  const durumlar = bilgiDurumlari(rapor, yapilandirma, uyarilar, adlar, sabit, mt);
+  const durumlar = bilgiDurumlari(rapor, yapilandirma, uyarilar, adlar, sabit, mt, dil);
   const h = hukum(durumlar, uyarilar, kriter, mt);
   const loveGruplari = loveSatirlari(rapor, yapilandirma, sabit, mt, durum.dosya?.sema ?? null);
   const tekrar = tekrarUyarisiMetni(durum, mt);
@@ -276,14 +276,14 @@ export function Sonuc({ durum, gonder, istemci, git }: EkranOzellikleri) {
         <div className="mt-3 flex flex-col gap-4">
           <LoveGrafigi
             gruplar={loveGruplari}
-            grafik={sonuc.grafik}
+            grafik={sonuc.grafik[dil]}
             adlar={adlar}
             baslik={grafikBasligi(durumlar, farkAyrintilari(rapor, durumlar, mt), h.tur, mt)}
             ozet={h.tur === 'notr' ? null : grafikOzeti(loveGruplari, rapor, mt)}
           />
           <ApaTablosu apa={secili.apa[dil]} alfa={sonuc.alfa} onAlfa={alfaSec} />
           <h2 className="m-0 mt-2 text-base font-semibold">{m.tablo}</h2>
-          <RaporTablosu satirlar={rapor.satirlar} grafik={sonuc.grafik} adlar={adlar} />
+          <RaporTablosu satirlar={rapor.satirlar} grafik={sonuc.grafik[dil]} adlar={adlar} />
           <p data-testid="p-notu" className={`m-0 ${KUCUK}`}>
             {m.pNotu}
           </p>

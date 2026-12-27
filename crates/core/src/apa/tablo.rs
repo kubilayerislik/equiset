@@ -472,20 +472,21 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
     }
 }
 
-/// Grafik değeri: oranda "%42,0", sayısalda ortalama; tanımsız "—".
-fn grafik_degeri(o: &Ozet) -> String {
-    let b = ApaBicimi::TrVirgul;
+/// Grafik değeri: oranda "%42,0" (İngilizce "42.0%"), sayısalda ortalama; tanımsız "—".
+fn grafik_degeri(o: &Ozet, b: ApaBicimi) -> String {
     match o {
         Ozet::Sayisal { ortalama, .. } => sayi(*ortalama, 2, b),
-        Ozet::Oran { oran: Some(x), .. } if x.is_finite() => format!("%{}", yuzde(Some(*x), b)),
+        Ozet::Oran { oran: Some(x), .. } if x.is_finite() => match b {
+            ApaBicimi::En => format!("{}%", yuzde(Some(*x), b)),
+            ApaBicimi::TrVirgul | ApaBicimi::TrNokta => format!("%{}", yuzde(Some(*x), b)),
+        },
         Ozet::Oran { .. } => TANIMSIZ.to_string(),
     }
 }
 
 /// Ayrıntılı tablonun grup hücresi: sayısalda "ortalama (SS)", oranda "%42,0";
 /// ortalama ya da oran tanımsızsa "—".
-fn ayrinti_degeri(o: &Ozet) -> String {
-    let b = ApaBicimi::TrVirgul;
+fn ayrinti_degeri(o: &Ozet, b: ApaBicimi) -> String {
     match o {
         Ozet::Sayisal {
             ortalama: Some(m),
@@ -493,24 +494,25 @@ fn ayrinti_degeri(o: &Ozet) -> String {
             ..
         } if m.is_finite() => format!("{} ({})", sayi(Some(*m), 2, b), sayi(*ss, 2, b)),
         Ozet::Sayisal { .. } => TANIMSIZ.to_string(),
-        Ozet::Oran { .. } => grafik_degeri(o),
+        Ozet::Oran { .. } => grafik_degeri(o, b),
     }
 }
 
-/// Denge raporunun her satırı için ekran değerleri (aynı uzunluk ve sıra; Türkçe
-/// virgüllü biçim): grafiğin değer sütunları ve ayrıntılı tablonun hücreleri.
-pub fn grafik_degerleri(r: &AllocationResult) -> Vec<GrafikDegeri> {
-    let b = ApaBicimi::TrVirgul;
+/// Denge raporunun her satırı için ekran değerleri (aynı uzunluk ve sıra): grafiğin değer
+/// sütunları ve ayrıntılı tablonun hücreleri. Türkçe ekran `TrVirgul` ("%33,3", "0,250",
+/// ",457"), İngilizce ekran `En` ("33.3%", "0.250", ".457"; Görev 15a, proje sahibi,
+/// 27 Aralık 2026). Excel bu değerleri kullanmaz.
+pub fn grafik_degerleri(r: &AllocationResult, b: ApaBicimi) -> Vec<GrafikDegeri> {
     r.rapor
         .satirlar
         .iter()
         .map(|s| GrafikDegeri {
             fark: sayi(s.smd, SMD_BASAMAK, b),
-            kontrol: grafik_degeri(&s.kontrol),
-            deney: grafik_degeri(&s.deney),
+            kontrol: grafik_degeri(&s.kontrol, b),
+            deney: grafik_degeri(&s.deney, b),
             p: p_degeri(s.test.as_ref().and_then(|t| t.p), b),
-            deney_ozet: ayrinti_degeri(&s.deney),
-            kontrol_ozet: ayrinti_degeri(&s.kontrol),
+            deney_ozet: ayrinti_degeri(&s.deney, b),
+            kontrol_ozet: ayrinti_degeri(&s.kontrol, b),
         })
         .collect()
 }

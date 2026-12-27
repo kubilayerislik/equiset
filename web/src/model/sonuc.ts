@@ -215,12 +215,13 @@ function oranOf(s: RaporSatiri, taraf: "deney" | "kontrol"): number | null {
   return "Oran" in o ? o.Oran.oran : null;
 }
 
-function yuzde(x: number | null): string {
-  return x === null ? "—" : "%" + Math.round(x * 100);
+/** Oranın tam sayıya yuvarlanmış yüzdesi arayüzün dilinde ("%14" / "14%"). */
+function yuzde(x: number | null, dil: Dil): string {
+  return x === null ? "—" : sayiBicimle(dil, Math.round(x * 100), { yuzde: true });
 }
 
 /** `bilgi`: satırın ait olduğu bilginin adı. */
-function aciklama(s: RaporSatiri, adlar: [string, string], bilgi: string, m: Metinler): string {
+function aciklama(s: RaporSatiri, adlar: [string, string], bilgi: string, m: Metinler, dil: Dil): string {
   const deneyFazla = (s.smd as number) > 0;
   const grup = deneyFazla ? adlar[0] : adlar[1];
   const [a, b] = deneyFazla
@@ -228,8 +229,8 @@ function aciklama(s: RaporSatiri, adlar: [string, string], bilgi: string, m: Met
     : [oranOf(s, "kontrol"), oranOf(s, "deney")];
   let ilk: string;
   if (s.tur === "Sayisal") ilk = m.sonuc.farkSayisal(grup);
-  else if (s.tur === "Duzey") ilk = m.sonuc.farkDuzey(secenekAdi(s, m), grup, yuzde(a), yuzde(b));
-  else ilk = m.sonuc.farkGosterge(bilgi, grup, yuzde(a), yuzde(b));
+  else if (s.tur === "Duzey") ilk = m.sonuc.farkDuzey(secenekAdi(s, m), grup, yuzde(a, dil), yuzde(b, dil));
+  else ilk = m.sonuc.farkGosterge(bilgi, grup, yuzde(a, dil), yuzde(b, dil));
   return `${ilk} ${m.sonuc.oneri}`;
 }
 
@@ -240,6 +241,7 @@ export function bilgiDurumlari(
   adlar: [string, string],
   sabit: ReadonlySet<string> = new Set(),
   m: Metinler = tr,
+  dil: Dil = "tr",
 ): BilgiDurumu[] {
   const cokmus = uyarilar.some((u) => u.kod === "TABAKALAMA_KAPALI");
   const birlesme = uyarilar
@@ -256,7 +258,7 @@ export function bilgiDurumlari(
       degisken: c.header,
       durum: ayni ? "herkeste_ayni" : fark ? "kucuk_fark" : "dengeli",
       tabaka: tabakaMi ? (cokmus ? "cokmus" : "etkin") : "yok",
-      aciklama: fark && en !== null ? aciklama(en, adlar, c.header, m) : null,
+      aciklama: fark && en !== null ? aciklama(en, adlar, c.header, m, dil) : null,
       birlestirme: tabakaMi && !cokmus && birlesme !== "" ? birlesme : null,
     };
     return { d, smd: ayni ? null : (en?.smd ?? null) };

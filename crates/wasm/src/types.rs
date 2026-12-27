@@ -58,8 +58,11 @@ pub struct SonucView {
     pub rapor: String,
     pub uyarilar: String,
     pub kriter: String,
-    /// `GrafikDegeri[]` JSON'u (rapor satırlarıyla aynı uzunluk ve sıra).
-    pub grafik: String,
+    /// `GrafikDegeri[]` JSON'u (rapor satırlarıyla aynı uzunluk ve sıra), Türkçe ekran için
+    /// (`ApaBicimi::TrVirgul`: "%33,3", "0,250", ",457").
+    pub grafik_tr: String,
+    /// Aynısı İngilizce ekran için (`ApaBicimi::En`: "33.3%", "0.250", ".457"; Görev 15a).
+    pub grafik_en: String,
     /// `Alfa::HEPSI` sırasıyla: 0.05, 0.01, 0.001.
     pub sonuclar: Vec<SonucAlfaView>,
     /// Eksik bilgi yüzünden gruplara alınmayanların sütun başına sayısı (Görev 32). Yalnızca

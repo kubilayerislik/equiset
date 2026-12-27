@@ -273,7 +273,8 @@ const SONUC = () => ({
   rapor: 'r',
   uyarilar: 'u',
   kriter: 'k',
-  grafik: 'g',
+  grafik_tr: 'g',
+  grafik_en: 'ge',
   sonuclar: [
     { alfa: '0.05' as const, xlsx_tr: new Uint8Array([1, 2]), xlsx_en: new Uint8Array([7]), apa_tr: 'a05', apa_en: 'e05' },
     { alfa: '0.01' as const, xlsx_tr: new Uint8Array([3]), xlsx_en: new Uint8Array([8, 9]), apa_tr: 'a01', apa_en: 'e01' },

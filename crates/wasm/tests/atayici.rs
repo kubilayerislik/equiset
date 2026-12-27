@@ -214,11 +214,29 @@ fn finish_sonrasi_gecersiz_durum() {
         assert!(!apa[anahtar]["satirlar"].as_array().unwrap().is_empty());
     }
     assert_eq!(apa.as_object().unwrap().len(), 3);
-    let g: serde_json::Value = serde_json::from_str(&s.grafik).unwrap();
-    assert_eq!(
-        g.as_array().unwrap().len(),
-        r["satirlar"].as_array().unwrap().len()
-    );
+    // Ekran değerleri iki dilde (Görev 15a): aynı uzunluk; Türkçede virgül, İngilizcede nokta.
+    let g_tr: serde_json::Value = serde_json::from_str(&s.grafik_tr).unwrap();
+    let g_en: serde_json::Value = serde_json::from_str(&s.grafik_en).unwrap();
+    for g in [&g_tr, &g_en] {
+        assert_eq!(
+            g.as_array().unwrap().len(),
+            r["satirlar"].as_array().unwrap().len()
+        );
+    }
+    let farklar = |g: &serde_json::Value| -> Vec<String> {
+        g.as_array()
+            .unwrap()
+            .iter()
+            .map(|d| d["fark"].as_str().unwrap().to_string())
+            .filter(|f| f != "—")
+            .collect()
+    };
+    let (f_tr, f_en) = (farklar(&g_tr), farklar(&g_en));
+    assert!(!f_tr.is_empty());
+    for (t, e) in f_tr.iter().zip(&f_en) {
+        assert!(t.contains(',') && !t.contains('.'), "{t}");
+        assert_eq!(*e, t.replace(',', "."));
+    }
     assert_eq!(a.finish().unwrap_err().kod, "GECERSIZ_DURUM");
     assert_eq!(a.step(1).unwrap_err().kod, "GECERSIZ_DURUM");
     let h = a.kriter().unwrap_err();

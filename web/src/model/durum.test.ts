@@ -139,7 +139,7 @@ function bitti(d: Durum): Durum {
     uyarilar: [],
     kriter: { k: 0, k_etkin: 0, r: 0, k_etkin_denge: 0, r_denge: 0, sabit_sutunlar: [], a: null, p_a: 0.01 },
     sonuclar: SONUCLAR,
-    grafik: GRAFIK,
+    grafik: { tr: GRAFIK, en: GRAFIK },
     eksikSayilari: EKSIK_SAYILARI,
     yapilandirma: {} as AllocationConfig,
   });
@@ -148,7 +148,8 @@ function bitti(d: Durum): Durum {
 test("calismaBitti: üç α'nın sonuçları, grafik ve eksik sayıları sonuca geçer", () => {
   const d = bitti(oku());
   assert.equal(d.sonuc?.sonuclar, SONUCLAR);
-  assert.equal(d.sonuc?.grafik, GRAFIK);
+  assert.equal(d.sonuc?.grafik.tr, GRAFIK);
+  assert.equal(d.sonuc?.grafik.en, GRAFIK);
   assert.equal(d.sonuc?.eksikSayilari, EKSIK_SAYILARI);
 });
 

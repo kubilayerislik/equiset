@@ -77,8 +77,15 @@ test('finish: üç α (0.05, 0.01, 0.001) için xlsx ve üç biçim apa; grafik 
     assert.equal(new Set(s.sonuclar.flatMap((o) => [o.xlsx_tr.buffer, o.xlsx_en.buffer])).size, 6);
     assert.notDeepEqual(s.sonuclar[0].xlsx_tr, s.sonuclar[1].xlsx_tr);
     const rapor = JSON.parse(s.rapor) as { satirlar: unknown[] };
-    const grafik = JSON.parse(s.grafik) as unknown[];
-    assert.equal(grafik.length, rapor.satirlar.length);
+    // Ekran değerleri iki dilin biçiminde (Görev 15a).
+    const grafikTr = JSON.parse(s.grafik_tr) as { fark: string }[];
+    const grafikEn = JSON.parse(s.grafik_en) as { fark: string }[];
+    assert.equal(grafikTr.length, rapor.satirlar.length);
+    assert.equal(grafikEn.length, rapor.satirlar.length);
+    assert.deepEqual(
+      grafikEn.map((g) => g.fark),
+      grafikTr.map((g) => g.fark.replace(',', '.')),
+    );
   } finally {
     a.free();
   }

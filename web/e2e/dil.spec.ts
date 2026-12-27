@@ -212,6 +212,47 @@ test.describe('APA tablosunda varsayılan grup adları (Görev 13b)', () => {
   });
 });
 
+// Görev 15a (proje sahibi, 27 Aralık 2026): Sonuç'taki grafik ve ayrıntılı tablo değerleri arayüzün
+// dilinde. İngilizce: İngilizce APA biçimi ("33.3%", "0.250", p ".457"); Türkçe: "%33,3", "0,250", ",457".
+test.describe('Sonuç grafik ve tablo sayıları dile göre (İngilizce arayüz)', () => {
+  test.use({ locale: 'en-US' });
+
+  test('İngilizce biçimle açılır; dil değişince Türkçe biçime döner', async ({ page }) => {
+    await gruplaraGec(page);
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
+    await page.locator('summary', { hasText: en.sonuc.ayrintiliRapor }).click();
+    await page.locator('summary', { hasText: en.grafik.ayrintiliGrafik }).click();
+    const farklar = page.getByTestId('love-fark');
+    const tablo = page.getByTestId('rapor-tablosu');
+    await expect(farklar.first()).toBeVisible();
+    const denetle = async (ingilizce: boolean) => {
+      const fark = ingilizce ? /^(▲ )?\d\.\d{3}$/ : /^(▲ )?\d,\d{3}$/;
+      for (const f of await farklar.allTextContents()) if (f !== '—') expect(f).toMatch(fark);
+      const hucreler = await tablo.locator('tbody td').allTextContents();
+      const yuzdeler = hucreler.filter((h) => h.includes('%'));
+      const pler = hucreler.filter((h) => /^(< )?[.,]\d{3}$/.test(h));
+      const ortalamalar = hucreler.filter((h) => /^\d+[.,]\d{2} \(\d+[.,]\d{2}\)$/.test(h));
+      expect(yuzdeler.length).toBeGreaterThan(0);
+      expect(pler.length).toBeGreaterThan(0);
+      expect(ortalamalar.length).toBeGreaterThan(0);
+      for (const y of yuzdeler) expect(y).toMatch(ingilizce ? /^\d+\.\d%$/ : /^%\d+,\d$/);
+      for (const p of pler) expect(p).toMatch(ingilizce ? /^(< )?\.\d{3}$/ : /^(< )?,\d{3}$/);
+      for (const o of ortalamalar) expect(o).toMatch(ingilizce ? /^\d+\.\d{2} \(\d+\.\d{2}\)$/ : /^\d+,\d{2} \(\d+,\d{2}\)$/);
+    };
+    // Arayüz dili düğmesi, APA tablosunun "English" düğmesiyle karışmasın diye kendi grubundan.
+    const arayuzDili = (m: typeof tr, ad: 'Türkçe' | 'English') =>
+      page.getByRole('group', { name: m.kabuk.dil, exact: true }).getByRole('button', { name: ad, exact: true });
+    await denetle(true);
+    await arayuzDili(en, 'Türkçe').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
+    await denetle(false);
+    await arayuzDili(tr, 'English').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await denetle(true);
+  });
+});
+
 test.describe('sonuç dosyasının dili (Türkçe arayüz)', () => {
   test.use({ locale: 'tr-TR' });
   const ORNEK = ['run', '-q', '--locked', '--release', '-p', 'equiset-core', '--example', 'yeniden_uret', '--'];

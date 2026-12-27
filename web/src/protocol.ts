@@ -34,7 +34,8 @@ export type Yanit =
       rapor: string;
       uyarilar: string;
       kriter: string;
-      grafik: string;
+      grafik_tr: string;
+      grafik_en: string;
       sonuclar: SonucAlfaView[];
       eksik_sayilari: EksikSayisiView[];
     }

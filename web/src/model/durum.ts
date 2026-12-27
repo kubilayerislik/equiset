@@ -117,8 +117,11 @@ export type SonucBilgisi = {
   kriter: KriterOzeti;
   /** Her α'nın APA tabloları ve dosyası; ekran, kopyalama ve indirme `alfa`'nınkini kullanır. */
   sonuclar: Record<Alfa, AlfaSonucu>;
-  /** Denge grafiğinin değer sütunları (rapor satırlarıyla aynı sıra). */
-  grafik: GrafikDegeri[];
+  /**
+   * Denge grafiğinin ve ayrıntılı tablonun değerleri (rapor satırlarıyla aynı sıra), iki dilin
+   * biçiminde; Sonuç o anki dilinkini gösterir (Görev 15a).
+   */
+  grafik: Record<Dil, GrafikDegeri[]>;
   /**
    * Eksik bilgi yüzünden gruplara alınmayanların sütun başına sayısı (Görev 32; çekirdekten, WASM
    * sonucunun `eksik_sayilari` alanı). Yalnızca "gruplara alma" yönteminde dolar.
@@ -199,7 +202,7 @@ export type Eylem =
       uyarilar: Uyari[];
       kriter: KriterOzeti;
       sonuclar: Record<Alfa, AlfaSonucu>;
-      grafik: GrafikDegeri[];
+      grafik: Record<Dil, GrafikDegeri[]>;
       eksikSayilari: EksikSayisi[];
       yapilandirma: AllocationConfig;
     }

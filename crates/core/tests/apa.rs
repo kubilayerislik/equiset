@@ -704,17 +704,23 @@ fn tanimsiz_degerler_tire() {
         assert_eq!(metin(&h[P]), "—");
         assert_eq!(metin(&h[SMD]), "—");
     }
-    let g = grafik_degerleri(&r);
     let i = r
         .rapor
         .satirlar
         .iter()
         .position(|s| s.degisken == "Sabit")
         .unwrap();
+    let g = grafik_degerleri(&r, TrVirgul);
     assert_eq!(g[i].fark, "—");
     assert_eq!(g[i].deney, "5,00");
     assert_eq!(g[i].p, "—");
     assert_eq!(g[i].deney_ozet, "5,00 (0,00)");
+    // Görev 15a: İngilizce ekranda İngilizce APA biçimi.
+    let g = grafik_degerleri(&r, En);
+    assert_eq!(g[i].fark, "—");
+    assert_eq!(g[i].deney, "5.00");
+    assert_eq!(g[i].p, "—");
+    assert_eq!(g[i].deney_ozet, "5.00 (0.00)");
 
     let hepsi = [
         kucuk(),
@@ -746,7 +752,10 @@ fn tanimsiz_degerler_tire() {
                 }
             }
         }
-        for g in grafik_degerleri(r) {
+        for g in [TrVirgul, En]
+            .into_iter()
+            .flat_map(|b| grafik_degerleri(r, b))
+        {
             metinler.extend([
                 g.fark,
                 g.kontrol,
@@ -831,6 +840,61 @@ fn varsayilan_cift_tablonun_dilinde() {
     }
 }
 
+/// Görev 15a (proje sahibi, 27 Aralık 2026): ekran değerleri arayüzün dilinde. Türkçe ekran
+/// `TrVirgul` ("%33,3", "0,250", ",457"); İngilizce ekran `En` ("33.3%", "0.250", ".457").
+#[test]
+fn grafik_degerleri_iki_bicimde() {
+    let r = kucuk();
+    let tr = grafik_degerleri(&r, TrVirgul);
+    let en = grafik_degerleri(&r, En);
+    let oran_tr = |t: &str| t.starts_with('%') && t[1..].contains(',') && !t.contains('.');
+    let oran_en = |t: &str| t.ends_with('%') && t.contains('.') && !t.contains(',');
+    let (mut oran, mut sayisal, mut p) = (0, 0, 0);
+    for ((s, t), e) in r.rapor.satirlar.iter().zip(&tr).zip(&en) {
+        // Fark (SMD): sıfırla başlar, üç ondalık.
+        if s.smd.is_some() {
+            assert_eq!(e.fark, t.fark.replace(',', "."), "{}", t.fark);
+            assert!(
+                e.fark.trim_start_matches('−').starts_with("0.") || e.fark.starts_with("1."),
+                "{}",
+                e.fark
+            );
+        }
+        // p: başında sıfırsız.
+        if t.p != "—" {
+            assert!(t.p.contains(','), "{}", t.p);
+            assert!(
+                !e.p.starts_with('0') && e.p.contains('.') && !e.p.contains(','),
+                "{}",
+                e.p
+            );
+            assert_eq!(e.p, t.p.replace(',', "."));
+            p += 1;
+        }
+        match &s.deney {
+            Ozet::Oran { oran: Some(_), .. } => {
+                assert!(oran_tr(&t.deney), "{}", t.deney);
+                assert!(oran_en(&e.deney), "{}", e.deney);
+                assert_eq!(e.deney, format!("{}%", t.deney[1..].replace(',', ".")));
+                assert_eq!(e.deney_ozet, e.deney);
+                oran += 1;
+            }
+            Ozet::Sayisal {
+                ortalama: Some(_), ..
+            } => {
+                // Ortalama ve "ortalama (SS)".
+                assert!(t.deney_ozet.contains(',') && t.deney_ozet.contains(" ("));
+                assert_eq!(e.deney, t.deney.replace(',', "."));
+                assert_eq!(e.deney_ozet, t.deney_ozet.replace(',', "."));
+                assert!(!e.deney_ozet.contains(','), "{}", e.deney_ozet);
+                sayisal += 1;
+            }
+            _ => {}
+        }
+    }
+    assert!(oran > 0 && sayisal > 0 && p > 0, "{oran} {sayisal} {p}");
+}
+
 #[test]
 fn grafik_degerleri_sira() {
     for r in [
@@ -838,43 +902,10 @@ fn grafik_degerleri_sira() {
         eksik(MissingMethod::MeanIndicator),
         sabit_girdisi(),
     ] {
-        let g = grafik_degerleri(&r);
-        assert_eq!(g.len(), r.rapor.satirlar.len());
-        for (s, d) in r.rapor.satirlar.iter().zip(&g) {
-            // SMD üç ondalık (proje sahibinin kararı, 14 Aralık 2026).
-            assert_eq!(d.fark, sayi(s.smd, 3, TrVirgul));
-            // Ayrıntılı tablonun p'si: APA tablosuyla aynı metin; testsiz satırda "—".
-            assert_eq!(d.p, p_degeri(s.test.as_ref().and_then(|t| t.p), TrVirgul));
-            for (ozet, deger, ayrinti) in [
-                (&s.deney, &d.deney, &d.deney_ozet),
-                (&s.kontrol, &d.kontrol, &d.kontrol_ozet),
-            ] {
-                match ozet {
-                    Ozet::Oran { oran, .. } => {
-                        if oran.is_some() {
-                            assert!(deger.starts_with('%'), "{deger}");
-                            assert_eq!(*deger, format!("%{}", yuzde(*oran, TrVirgul)));
-                        } else {
-                            assert_eq!(deger, "—");
-                        }
-                        assert_eq!(ayrinti, deger);
-                    }
-                    Ozet::Sayisal { ortalama, ss, .. } => {
-                        assert_eq!(*deger, sayi(*ortalama, 2, TrVirgul));
-                        let beklenen = if ortalama.is_some() {
-                            format!(
-                                "{} ({})",
-                                sayi(*ortalama, 2, TrVirgul),
-                                sayi(*ss, 2, TrVirgul)
-                            )
-                        } else {
-                            "—".to_string()
-                        };
-                        assert_eq!(*ayrinti, beklenen);
-                    }
-                }
-            }
+        for b in [TrVirgul, En] {
+            grafik_degerleri_bicimde(&r, b);
         }
+        let g = grafik_degerleri(&r, TrVirgul);
         // APA tablosunun TrVirgul p ve SMD hücreleri ayrıntılı tablonunkilerle aynı metin (p,
         // Karar ile çelişmediği sürece; çelişirse yalnızca APA'da uzar, bkz. p_degeri_alfa).
         let t = apa_tablosu(&r, TrVirgul);
@@ -896,6 +927,56 @@ fn grafik_degerleri_sira() {
         let grafik_smd: Vec<String> = g.iter().map(|d| d.fark.clone()).collect();
         assert_eq!(apa_smd, grafik_smd);
     }
+}
+
+/// `b` biçimindeki ekran değerleri satır satır çekirdeğin biçim işlevleriyle aynı; SMD'ler aynı
+/// biçimdeki APA tablosununkilerle aynı metin.
+fn grafik_degerleri_bicimde(r: &AllocationResult, b: ApaBicimi) {
+    let yuzdeli = |oran: Option<f64>| match b {
+        En => format!("{}%", yuzde(oran, b)),
+        _ => format!("%{}", yuzde(oran, b)),
+    };
+    let g = grafik_degerleri(r, b);
+    assert_eq!(g.len(), r.rapor.satirlar.len());
+    for (s, d) in r.rapor.satirlar.iter().zip(&g) {
+        // SMD üç ondalık (proje sahibinin kararı, 14 Aralık 2026).
+        assert_eq!(d.fark, sayi(s.smd, 3, b));
+        // Ayrıntılı tablonun p'si: APA tablosuyla aynı metin; testsiz satırda "—".
+        assert_eq!(d.p, p_degeri(s.test.as_ref().and_then(|t| t.p), b));
+        for (ozet, deger, ayrinti) in [
+            (&s.deney, &d.deney, &d.deney_ozet),
+            (&s.kontrol, &d.kontrol, &d.kontrol_ozet),
+        ] {
+            match ozet {
+                Ozet::Oran { oran, .. } => {
+                    if oran.is_some() {
+                        assert_eq!(*deger, yuzdeli(*oran), "{b:?}");
+                    } else {
+                        assert_eq!(deger, "—");
+                    }
+                    assert_eq!(ayrinti, deger);
+                }
+                Ozet::Sayisal { ortalama, ss, .. } => {
+                    assert_eq!(*deger, sayi(*ortalama, 2, b));
+                    let beklenen = if ortalama.is_some() {
+                        format!("{} ({})", sayi(*ortalama, 2, b), sayi(*ss, 2, b))
+                    } else {
+                        "—".to_string()
+                    };
+                    assert_eq!(*ayrinti, beklenen);
+                }
+            }
+        }
+    }
+    let t = apa_tablosu(r, b);
+    let apa_smd: Vec<String> = t
+        .satirlar
+        .iter()
+        .map(|s| metin(&s.hucreler[SMD]))
+        .filter(|x| !x.is_empty())
+        .collect();
+    let grafik_smd: Vec<String> = g.iter().map(|d| d.fark.clone()).collect();
+    assert_eq!(apa_smd, grafik_smd, "{b:?}");
 }
 
 // ---- v0.3.1 (Görev 6): Karar sütunu, kapalı bilgiler, eksik ve dengeleme notları ----

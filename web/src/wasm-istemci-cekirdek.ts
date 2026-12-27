@@ -146,8 +146,10 @@ export type AtamaSonucu = {
   uyarilar: string;
   /** JSON metni: `KriterOzeti` (tipler/cekirdek/KriterOzeti.ts). */
   kriter: string;
-  /** JSON metni: `GrafikDegeri[]` (tipler/cekirdek/GrafikDegeri.ts). */
-  grafik: string;
+  /** JSON metni: `GrafikDegeri[]` (tipler/cekirdek/GrafikDegeri.ts), Türkçe ekranın biçiminde. */
+  grafik_tr: string;
+  /** Aynısı İngilizce ekranın biçiminde (İngilizce APA: "33.3%", "0.250", ".457"; Görev 15a). */
+  grafik_en: string;
   /**
    * Her α için (0.05, 0.01, 0.001) sonuç çalışma kitabı (`xlsx`) ve APA tabloları (`apa`,
    * JSON metni: `{ tr_virgul, tr_nokta, en }`, her biri tipler/cekirdek/ApaTablosu.ts).
@@ -225,7 +227,8 @@ export function atamaBittiYaniti(id: number, s: SonucView): [Yanit, Transferable
       rapor: s.rapor,
       uyarilar: s.uyarilar,
       kriter: s.kriter,
-      grafik: s.grafik,
+      grafik_tr: s.grafik_tr,
+      grafik_en: s.grafik_en,
       sonuclar: s.sonuclar,
       eksik_sayilari: s.eksik_sayilari,
     },
@@ -756,7 +759,8 @@ export class WasmIstemcisi {
           rapor: y.rapor,
           uyarilar: y.uyarilar,
           kriter: y.kriter,
-          grafik: y.grafik,
+          grafik_tr: y.grafik_tr,
+          grafik_en: y.grafik_en,
           sonuclar: y.sonuclar,
           eksik_sayilari: y.eksik_sayilari,
         } as never);

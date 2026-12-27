@@ -30,6 +30,7 @@ import {
   type BilgiDurumu,
 } from "./sonuc.ts";
 import { tr } from "../metin/tr.ts";
+import { en } from "../metin/en.ts";
 
 // metinler-v031.ts kalktı (Görev 7b); metinler Türkçe metin kümesinde, adlar aynı.
 const AYRINTILI_GRAFIK = tr.grafik.ayrintiliGrafik;
@@ -158,6 +159,31 @@ test("gösterge satırı hükme katılır (Eksik: <ad>)", () => {
   assert.ok(d[0].aciklama?.endsWith(SABIT));
   // Metin tablosu 7d-1: bilginin adı tırnak içinde ("Eksik: " öneki olmadan).
   assert.equal(d[0].aciklama, `“Yaş” bilgisi boş olan kişiler Deney grubunda biraz daha fazla (%20 / %14). ${SABIT}`);
+});
+
+// Görev 15 (e2e İngilizce akışında bulundu): açıklamadaki yüzdeler arayüzün dilinde yazılır;
+// İngilizce ekranda "%20" değil "20%".
+test("küçük fark açıklamasındaki yüzdeler arayüzün dilinde", () => {
+  const c = yapilandirma([
+    ["Yaş", "numeric"],
+    ["Bölüm", "categorical"],
+  ]);
+  const r = rapor([
+    sayisal("Yaş", 0.02),
+    oranli("Yaş", null, "Gosterge", 0.15, 0.2, 0.14),
+    oranli("Bölüm", "Tıp", "Duzey", 0.13, 0.14, 0.1),
+  ]);
+  const adlar: [string, string] = ["Treatment", "Control"];
+  const d = bilgiDurumlari(r, c, [], adlar, new Set(), en, "en");
+  assert.deepEqual(
+    d.map((x) => x.aciklama),
+    [
+      `People with an empty “Yaş” value are slightly more common in the Treatment group (20% / 14%). ${en.sonuc.oneri}`,
+      `The category “Tıp” is slightly more common in the Treatment group (14% / 10%). ${en.sonuc.oneri}`,
+    ],
+  );
+  const dTr = bilgiDurumlari(r, c, [], ADLAR, new Set(), tr, "tr");
+  assert.match(dTr[0].aciklama ?? "", /\(%20 \/ %14\)/);
 });
 
 test("smd: null satır hükme katılmaz; smd_isareti kullanılmaz", () => {

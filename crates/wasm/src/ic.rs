@@ -167,7 +167,8 @@ impl IcAtayici {
             rapor: json(&r.rapor)?,
             uyarilar: json(&r.uyarilar)?,
             kriter: json(&r.kriter)?,
-            grafik: json(&grafik_degerleri(&r))?,
+            grafik_tr: json(&grafik_degerleri(&r, ApaBicimi::TrVirgul))?,
+            grafik_en: json(&grafik_degerleri(&r, ApaBicimi::En))?,
             sonuclar,
             eksik_sayilari: eksik_sayilari(&r),
         })

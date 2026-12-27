@@ -172,6 +172,10 @@ madde 2). Türkçe kullanıcı için hiçbir şey değişmez; yalnızca dil seç
 
 Okuyucu her değerin iki dildeki biçimini de tanır; yazarken dosyanın dili kullanılır.
 
+Kesin İngilizce adlar (proje sahibi, 27 Aralık 2026) metin tablosunun K7 bölümündedir
+(`2026-12-24-v040-metin-tablosu.md`); aşağıdaki "EN taslak" sütununun yerini alır. Değişenler: `Row no.` →
+`Row number`, `Not randomly selected` → `Left out at random`; çakışma eki " (assignment)" / " (assignment {n})".
+
 | Değer (TR) | EN taslak | Nerede yazılır | Kim okur / karşılaştırır |
 |---|---|---|---|
 | `Parametreler` (sayfa) | `Parameters` | sonuc.rs:918 | şablon okuyucu (§4.2) |

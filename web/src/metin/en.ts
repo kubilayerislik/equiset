@@ -299,6 +299,7 @@ export const en: Metinler = {
     indir: 'Download the sample file',
   },
   apaTablosu: {
+    baslik: 'APA table',
     dilGrubu: 'Table language and decimal separator',
     trVirgul: 'Turkish, comma',
     trNokta: 'Turkish, point',

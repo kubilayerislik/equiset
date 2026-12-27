@@ -105,6 +105,72 @@ export async function genisYaziTipi(page: Page) {
   await page.addStyleTag({ content: '*{font-family: Verdana, "DejaVu Sans", sans-serif !important}' });
 }
 
+/**
+ * Ekranda görünen metinler: görünür metin düğümleri, görünür öğelerin `aria-label`, `title`,
+ * `placeholder`, `alt` öznitelikleri, metin kutularının değerleri ve belge başlığı. `lang`'ı
+ * sayfanınkinden başka bir dil olan alt ağaçlar (ör. dil düğmesindeki "Türkçe", Türkçe APA
+ * önizlemesi) atlanır: o metin bilerek o dildedir.
+ */
+async function gorunurMetinler(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sayfaDili = (document.documentElement.lang || '').toLowerCase().slice(0, 2);
+    const baskaDilde = (el: Element) =>
+      (el.closest('[lang]')?.getAttribute('lang') ?? '').toLowerCase().slice(0, 2) !== sayfaDili;
+    const gorunur = (el: Element) => el.checkVisibility({ visibilityProperty: true });
+    // Önekler Türkçe harfsiz: denetimin kendisi Türkçe harf aramaktadır.
+    const metinler: string[] = [`[document.title] ${document.title}`];
+    const gezgin = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let d = gezgin.nextNode(); d; d = gezgin.nextNode()) {
+      const metin = d.textContent?.trim();
+      const ust = d.parentElement;
+      if (!metin || !ust || ust.closest('script, style')) continue;
+      if (baskaDilde(ust) || !gorunur(ust)) continue;
+      metinler.push(metin);
+    }
+    for (const el of document.body.querySelectorAll('*')) {
+      if (baskaDilde(el) || !gorunur(el)) continue;
+      for (const a of ['aria-label', 'title', 'placeholder', 'alt']) {
+        const v = el.getAttribute(a)?.trim();
+        if (v) metinler.push(`[${a}] ${v}`);
+      }
+      if ((el instanceof HTMLInputElement && el.type !== 'file') || el instanceof HTMLTextAreaElement) {
+        if (el.value.trim()) metinler.push(`[value] ${el.value.trim()}`);
+      }
+    }
+    return metinler;
+  });
+}
+
+const TURKCE_HARF = /[çğıİöşüÇĞÖŞÜ]/;
+/**
+ * Türkçe sayı biçimleri: virgüllü ondalık (APA'nın sıfırsız ",045"'i dahil), önde yüzde işareti,
+ * "bin"/"milyon", "sn". İngilizce binlik ayırıcı ("1,234") eşleşmez.
+ */
+const TURKCE_SAYI = [
+  /\d,\d{1,2}(?!\d)/,
+  /(^|[^\d,.])0,\d/,
+  /(^|[\s(=<>])[<>]?,\d/,
+  /%\s?\d/,
+  /\d (bin|milyon)\b/,
+  /\d sn\b/,
+];
+
+/**
+ * İngilizce ekranda Türkçe kalıntı denetimi (Görev 15): görünen hiçbir metinde Türkçe harf ve
+ * Türkçe sayı biçimi (dil verilmeden çağrılan biçimlendirme işlevlerinin izi; Görev 8 M3) yoktur.
+ * Kullanıcı verisi hariç tutulmaz; çağıran İngilizce başlıklı ve değerli bir dosya kullanır.
+ */
+export async function ingilizceEkranDenetle(page: Page, ekran: string) {
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  const metinler = await gorunurMetinler(page);
+  const harfli = metinler.filter((t) => TURKCE_HARF.test(t));
+  const sayili = metinler.filter((t) => TURKCE_SAYI.some((d) => d.test(t)));
+  // Yumuşak: bir koşuda bütün ekranların bulguları birlikte görünür; test yine düşer.
+  expect.soft(harfli, `${ekran}: İngilizce ekranda Türkçe harf`).toEqual([]);
+  expect.soft(sayili, `${ekran}: İngilizce ekranda Türkçe sayı biçimi`).toEqual([]);
+  expect(metinler.length, `${ekran}: denetlenen metin sayısı`).toBeGreaterThan(5);
+}
+
 /** Sayfa genişliği ve sağ kenarı pencereyi aşan öğeler (hata iletisi için). */
 export async function tasmaOlc(page: Page) {
   return page.evaluate(() => {

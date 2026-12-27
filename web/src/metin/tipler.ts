@@ -268,6 +268,8 @@ export type Metinler = {
   };
   /** Sonuç ekranındaki APA tablosu: dil seçenekleri ve kopyalama. */
   apaTablosu: {
+    /** Sonuç'taki APA tablosu bölümünün başlığı (Görev 15). */
+    baslik: string;
     dilGrubu: string;
     trVirgul: string;
     trNokta: string;

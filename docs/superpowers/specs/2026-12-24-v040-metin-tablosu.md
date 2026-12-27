@@ -35,14 +35,14 @@ satırların durumu "Kesin (27 Aralık)". Tablodaki her TR metni koddakiyle harf
 
 | Bölüm | Satır |
 |---|---|
-| 1. Arayüz | 260 |
+| 1. Arayüz | 261 |
 | 2. Hata ve yönlendirme | 130 |
 | 3. Excel | 70 |
 | 4. APA | 22 |
 | 5. `ESIK_ULASILAMAZ` | 13 |
 | 6. Varsayılan grup adları | 4 |
 | 7. `docs/v040-istekler.md`'deki iki gözden geçirme notu | 2 |
-| Toplam (kod anahtarı) | 501 (core 177, web 324) |
+| Toplam (kod anahtarı) | 502 (core 177, web 325) |
 | 8. Metin kümelerinin dışındaki v0.3.1 metinleri (`dis:`) | 8 |
 
 ## 0. Kararlar (proje sahibi, 27 Aralık 2026)
@@ -425,6 +425,7 @@ Yer: Sonuç, APA tablosu · ui/ApaTablosu.tsx.
 
 | Anahtar | Yer | TR (kesin, harfiyen) | EN (kesin) | Değişen yerler | Durum |
 |---|---|---|---|---|---|
+| `web:apaTablosu.baslik` | Sonuç | APA tablosu | APA table | — | Kesin (27 Aralık) · **K12** |
 | `web:apaTablosu.dilGrubu` | Sonuç | Tablo dili ve ondalık ayırıcı | Table language and decimal separator | — | Kesin (27 Aralık) |
 | `web:apaTablosu.trVirgul` | Sonuç | Türkçe, virgül | Turkish, comma | — | Kesin (27 Aralık) |
 | `web:apaTablosu.trNokta` | Sonuç | Türkçe, nokta | Turkish, point | — | Kesin (27 Aralık) |
@@ -950,6 +951,10 @@ denetimi 0 sorun. **Fark: 0.**
 Görev 12b'den sonra (27 Aralık 2026; iki yeni cümle, dört anahtar): kodda 501 anahtar (core 177, web 324), tabloda
 501 satır; yinelenen 0, tabloda olup kodda olmayan 0, kodda olup tabloda olmayan 0, TR metni farklı 0, EN metni
 farklı 0; `alanlar()` denetimi 0 sorun. **Fark (TR): 0. Fark (EN): 0.**
+
+Görev 15'ten sonra (27 Aralık 2026; K12, bir anahtar: `web:apaTablosu.baslik`): kodda 502 anahtar (core 177, web
+325), tabloda 502 satır; yinelenen 0, tabloda olup kodda olmayan 0, kodda olup tabloda olmayan 0, TR metni farklı 0,
+EN metni farklı 0; `alanlar()` denetimi 0 sorun. **Fark (TR): 0. Fark (EN): 0.**
 
 ## 11. Görev 13'e kalanlar
 

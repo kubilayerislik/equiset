@@ -6,7 +6,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page, TestInfo } from '@playwright/test';
-import { test, expect, htmlYolu } from './yardimci';
+import { en } from '../src/metin/en';
+import { tr } from '../src/metin/tr';
+import type { Metinler } from '../src/metin/tipler';
+import { test, expect, htmlYolu, ingilizceEkranDenetle } from './yardimci';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
@@ -471,3 +474,117 @@ test('klavyeyle tam akış: yalnız Tab, Enter ve Boşluk ile 1→5 ve indirme',
   await d.saveAs(info.outputPath('klavye.xlsx'));
   await expect(page.getByText('İndirildi.')).toBeVisible();
 });
+
+// Görev 15: ana akış iki dilde. Her dil kendi örnek dosyasıyla; İngilizce akışta her ekranda
+// Türkçe harf ve Türkçe sayı biçimi aranır (`ingilizceEkranDenetle`; İngilizce örnek dosyada
+// Türkçe kullanıcı verisi yok). Türkçe arayüz bir kez de İngilizce tarayıcıda koşar (Görev 7a M1):
+// sayılar tarayıcının değil arayüzün dilinde biçimlenir ("20.000 kişi").
+type DilDurumu = { ad: string; locale: string; m: Metinler; dosya: string; turkceSec?: true };
+const DIL_DURUMLARI: DilDurumu[] = [
+  { ad: 'Türkçe', locale: 'tr-TR', m: tr, dosya: testdata('equiset-ornek.xlsx') },
+  { ad: 'English', locale: 'en-US', m: en, dosya: testdata('equiset-sample.xlsx') },
+  { ad: 'Türkçe arayüz, İngilizce tarayıcı', locale: 'en-US', m: tr, dosya: testdata('equiset-ornek.xlsx'), turkceSec: true },
+];
+
+const kacis = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const hukumler = (m: Metinler) =>
+  new RegExp(
+    `^(${[m.sonuc.gruplarDengeli, m.sonuc.birFark, m.sonuc.olusturuldu].map(kacis).join('|')}|${kacis(m.sonuc.cokFark(9)).replace('9', '\\d+')})$`,
+  );
+
+for (const d of DIL_DURUMLARI) {
+  test.describe(`iki dilde ana akış: ${d.ad}`, () => {
+    test.use({ locale: d.locale });
+
+    test('1→5, rapor ve indirme; Oluşturuluyor iki aşamasıyla çizilir', async ({ page }, info) => {
+      test.setTimeout(300_000);
+      const { m } = d;
+      const ingilizce = m === en;
+      const ekran = async (ad: string) => {
+        if (ingilizce) await ingilizceEkranDenetle(page, ad);
+      };
+      const devam = page.getByTestId('devam');
+      const baslik = page.getByRole('heading', { level: 1 });
+
+      await page.goto(htmlYolu);
+      if (d.turkceSec) {
+        expect(await page.evaluate(() => navigator.language)).toBe('en-US');
+        await page.getByRole('button', { name: 'Türkçe', exact: true }).click();
+        await page.reload();
+      }
+      await expect(page.locator('html')).toHaveAttribute('lang', ingilizce ? 'en' : 'tr');
+      await expect(baslik).toHaveText(m.dosya.baslik);
+      await ekran('Dosya: boş');
+
+      await page.getByTestId('dosya-girdi').setInputFiles(d.dosya);
+      await expect(page.getByTestId('dosya-karti')).toContainText(m.dosya.ozet(55, 5), { timeout: 30_000 });
+      await ekran('Dosya: dosya okunmuş kart');
+
+      await devam.click();
+      await expect(page).toHaveURL(/#adim-2$/);
+      await expect(baslik).toHaveText(m.bilgiler.baslik);
+      await ekran('Bilgiler');
+
+      await devam.click();
+      await expect(page).toHaveURL(/#adim-3$/);
+      await expect(baslik).toHaveText(m.gruplar.baslik);
+      await expect(devam).toBeEnabled({ timeout: 30_000 });
+      await expect(devam).toHaveText(m.gruplar.olustur);
+      await ekran('Gruplar');
+      await page.locator('summary', { hasText: m.gruplar.gelismis }).click();
+      await expect(page.getByRole('textbox', { name: m.gruplar.tohumBasligi })).toBeVisible();
+      await ekran('Gruplar: Gelişmiş açık');
+
+      await devam.click();
+      await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
+      await expect(baslik).toHaveText(hukumler(m));
+      await ekran('Sonuç');
+      await page.locator('summary', { hasText: m.sonuc.ayrintiliRapor }).click();
+      await page.locator('summary', { hasText: m.grafik.ayrintiliGrafik }).click();
+      await expect(page.getByTestId('rapor-tablosu')).toBeVisible();
+      await expect(page.getByTestId('love-satiri').first()).toBeVisible();
+      await expect(page.getByTestId('apa-tablo').locator('tbody tr').first()).toBeVisible();
+      await ekran('Sonuç: ayrıntılı rapor, grafik ve APA tablosu açık');
+      const indirme = page.waitForEvent('download', { timeout: 30_000 });
+      await page.getByRole('button', { name: m.sonuc.excelIndir, exact: true }).click();
+      await (await indirme).saveAs(info.outputPath(`sonuc-${m === en ? 'en' : 'tr'}.xlsx`));
+      await expect(page.getByText(m.sonuc.indirildi)).toBeVisible();
+      await ekran('Sonuç: indirildi');
+
+      // Oluşturuluyor: uzun girdi (20.000 kişi, globalSetup) kurulum ve çekim aşamasında çizilir.
+      const { yol, tohum } = iptalGirdisi();
+      await page.goto(htmlYolu);
+      await expect(page.locator('html')).toHaveAttribute('lang', ingilizce ? 'en' : 'tr');
+      await page.getByTestId('dosya-girdi').setInputFiles(yol);
+      await expect(page.getByTestId('dosya-karti')).toContainText(m.dosya.ozet(20_000, 101), { timeout: 120_000 });
+      await devam.click();
+      await expect(page).toHaveURL(/#adim-2$/);
+      await devam.click();
+      await expect(page).toHaveURL(/#adim-3$/);
+      await expect(devam).toBeEnabled({ timeout: 120_000 });
+      await page.locator('summary', { hasText: m.gruplar.gelismis }).click();
+      await page
+        .getByRole('group', { name: m.gruplar.hassasiyetEtiketi })
+        .getByRole('button', { name: m.gruplar.hassasiyetler['0.001'].ad, exact: true })
+        .click();
+      await page.getByRole('textbox', { name: m.gruplar.tohumBasligi }).fill(tohum);
+      await devam.click();
+      await expect(page).toHaveURL(/#adim-4$/);
+      const asama = page.getByTestId('asama');
+      await expect(asama).toHaveText(m.olusturuluyor.hazirlaniyor);
+      await ekran('Oluşturuluyor: kurulum');
+      await expect(asama).toHaveText(m.olusturuluyor.olusturuluyor, { timeout: 120_000 });
+      await page.locator('summary', { hasText: m.olusturuluyor.ayrintilar }).click();
+      // Deneme sayısı ve en iyi değer arayüzün dilinde (İngilizce: 1,234 ve 0.12; Türkçe: 1.234 ve 0,12).
+      await expect(page.getByTestId('ayrintilar')).toHaveText(
+        ingilizce
+          ? /^[1-9][\d,]* attempts? made · best value \d+\.\d{2}$/
+          : /^[1-9][\d.]* deneme yapıldı · en iyi değer \d+,\d{2}$/,
+        { timeout: 60_000 },
+      );
+      await ekran('Oluşturuluyor: çekim, Ayrıntılar açık');
+      await page.getByRole('button', { name: m.ortak.iptal, exact: true }).click();
+      await expect(page).toHaveURL(/#adim-3$/);
+    });
+  });
+}

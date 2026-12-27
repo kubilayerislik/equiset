@@ -3,6 +3,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
+import { en } from '../src/metin/en';
+import { tr } from '../src/metin/tr';
+import type { Metinler } from '../src/metin/tipler';
 import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc, sabitTohum } from './yardimci';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
@@ -233,4 +236,57 @@ test('APA tablosu 390 px genişlikte kendi içinde kayar, sayfa yana taşmaz', a
   const dugme = page.getByRole('group', { name: 'Tablo dili ve ondalık ayırıcı' }).getByRole('button', { name: 'Türkçe, virgül' });
   const kutu = await dugme.boundingBox();
   expect(kutu!.height).toBeLessThan(40);
+});
+
+// Görev 15 (proje sahibi, 27 Aralık 2026): APA önizlemesi arayüzün diliyle açılır; biçim seçilmediyse
+// dil değişince önizleme de değişir, seçildiyse seçim kalır. Başlık metin kümesinden ("APA table").
+test.describe('APA önizlemesinin başlangıç biçimi (İngilizce arayüz)', () => {
+  test.use({ locale: 'en-US' });
+  const ORNEK_KUCUK = path.resolve(buDizin, '..', '..', 'testdata', 'ornek-kucuk.xlsx');
+  const arayuzDili = (page: Page, m: Metinler, ad: 'Türkçe' | 'English') =>
+    page.getByRole('group', { name: m.kabuk.dil, exact: true }).getByRole('button', { name: ad, exact: true });
+  const bicim = (page: Page, m: Metinler, ad: string) =>
+    page.getByRole('group', { name: m.apaTablosu.dilGrubu }).getByRole('button', { name: ad, exact: true });
+  const apaBasligi = (page: Page) => page.locator('#apa-tablosu-baslik');
+  const EN_BASLIK = 'Baseline Characteristics of the Treatment and Control Groups';
+  const TR_BASLIK = 'Deney ve Kontrol Gruplarının Başlangıç Özellikleri';
+
+  async function ingilizceSonucaGec(page: Page) {
+    await page.goto(htmlYolu);
+    await page.getByTestId('dosya-girdi').setInputFiles(ORNEK_KUCUK);
+    await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-2$/);
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-3$/);
+    await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
+    await page.locator('summary', { hasText: en.sonuc.ayrintiliRapor }).click();
+  }
+
+  test('biçim seçilmediyse önizleme arayüzün diliyle açılır ve dil değişince değişir', async ({ page }) => {
+    await ingilizceSonucaGec(page);
+    await expect(apaBasligi(page)).toHaveText(en.apaTablosu.baslik);
+    await expect(bicim(page, en, en.apaTablosu.en)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#apa-tablosu')).toContainText(EN_BASLIK);
+    await arayuzDili(page, en, 'Türkçe').click();
+    await expect(apaBasligi(page)).toHaveText(tr.apaTablosu.baslik);
+    await expect(bicim(page, tr, tr.apaTablosu.trVirgul)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#apa-tablosu')).toContainText(TR_BASLIK);
+    await arayuzDili(page, tr, 'English').click();
+    await expect(bicim(page, en, en.apaTablosu.en)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('biçim seçildiyse dil değişince seçim kalır', async ({ page }) => {
+    await ingilizceSonucaGec(page);
+    await bicim(page, en, en.apaTablosu.trNokta).click();
+    await expect(bicim(page, en, en.apaTablosu.trNokta)).toHaveAttribute('aria-pressed', 'true');
+    await arayuzDili(page, en, 'Türkçe').click();
+    await expect(apaBasligi(page)).toHaveText(tr.apaTablosu.baslik);
+    await expect(bicim(page, tr, tr.apaTablosu.trNokta)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#apa-tablosu')).toContainText(TR_BASLIK);
+    await arayuzDili(page, tr, 'English').click();
+    await expect(bicim(page, en, en.apaTablosu.trNokta)).toHaveAttribute('aria-pressed', 'true');
+  });
 });

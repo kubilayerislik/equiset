@@ -306,6 +306,7 @@ export const tr: Metinler = {
   },
   // Sonuç ekranındaki APA tablosu (v0.3.0 tasarım §5.5).
   apaTablosu: {
+    baslik: 'APA tablosu',
     dilGrubu: 'Tablo dili ve ondalık ayırıcı',
     trVirgul: 'Türkçe, virgül',
     trNokta: 'Türkçe, nokta',

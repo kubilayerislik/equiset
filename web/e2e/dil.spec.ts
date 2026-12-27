@@ -164,6 +164,54 @@ test.describe('grup adları (İngilizce arayüz)', () => {
   });
 });
 
+test.describe('APA tablosunda varsayılan grup adları (Görev 13b)', () => {
+  test.use({ locale: 'tr-TR' });
+
+  // Proje sahibi, 27 Aralık 2026: grup adları varsayılan çiftse her APA tablosu arayüzün dilinden
+  // bağımsız olarak kendi dilinin çiftini kullanır; önizleme ve "Tabloyu kopyala" aynı kurala uyar.
+  test('önizleme ve kopyalanan tablo iki arayüz dilinde tablonun dilinin çiftini kullanır', async ({
+    page,
+    context,
+  }, info) => {
+    const chromium = info.project.name === 'chromium';
+    if (chromium) await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await gruplaraGec(page);
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
+    const rapor = (m: typeof tr) => page.locator('summary', { hasText: m.sonuc.ayrintiliRapor });
+    // Üst başlık satırının hücreleri (boş sol üst köşe td, grup sütunları th).
+    const ustBaslik = page.locator('#apa-tablosu thead tr').first().locator('> *');
+    const ileti = page.getByTestId('kopyala-iletisi');
+    const TR_BASLIK = 'Deney ve Kontrol Gruplarının Başlangıç Özellikleri';
+    const EN_BASLIK = 'Baseline Characteristics of the Treatment and Control Groups';
+
+    for (const m of [tr, en]) {
+      if (m === en) await dugme(page, 'English').click();
+      await rapor(m).click();
+      const tabloDili = (ad: string) =>
+        page.getByRole('group', { name: m.apaTablosu.dilGrubu }).getByRole('button', { name: ad, exact: true });
+      for (const [ad, baslik, cift] of [
+        [m.apaTablosu.trVirgul, TR_BASLIK, ['Deney', 'Kontrol']],
+        [m.apaTablosu.trNokta, TR_BASLIK, ['Deney', 'Kontrol']],
+        [m.apaTablosu.en, EN_BASLIK, ['Treatment', 'Control']],
+      ] as const) {
+        await tabloDili(ad).click();
+        await expect(page.locator('#apa-tablosu')).toContainText(baslik);
+        await expect(ustBaslik.nth(1)).toHaveText(cift[0]);
+        await expect(ustBaslik.nth(2)).toHaveText(cift[1]);
+        await page.getByRole('button', { name: m.apaTablosu.kopyala, exact: true }).click();
+        await expect(ileti).not.toHaveText('');
+        if (chromium) {
+          const metin = await page.evaluate(() => navigator.clipboard.readText());
+          expect(metin).toContain(baslik);
+        }
+      }
+      // Arayüz dilinin düğmesi APA tablosunun "English" düğmesiyle karışmasın: rapor kapanır.
+      await rapor(m).click();
+    }
+  });
+});
+
 test.describe('sonuç dosyasının dili (Türkçe arayüz)', () => {
   test.use({ locale: 'tr-TR' });
   const ORNEK = ['run', '-q', '--locked', '--release', '-p', 'equiset-core', '--example', 'yeniden_uret', '--'];

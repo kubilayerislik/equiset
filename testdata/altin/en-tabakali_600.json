@@ -148,7 +148,7 @@
         "e:"
       ],
       [
-        "s:Treatment ve Control Gruplarının Başlangıç Özellikleri",
+        "s:Deney ve Kontrol Gruplarının Başlangıç Özellikleri",
         "e:",
         "e:",
         "e:",
@@ -158,8 +158,8 @@
       ],
       [
         "e:",
-        "s:Treatment",
-        "s:Control",
+        "s:Deney",
+        "s:Kontrol",
         "e:",
         "e:",
         "e:",
@@ -256,7 +256,7 @@
         "s:—"
       ],
       [
-        "s:Not. SMD = standartlaştırılmış ortalama farkı (Treatment − Control). SMD > 0: Treatment grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Büyük tablolarda p değeri 10.000 permütasyonla hesaplanmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğu için p değerleri betimleyicidir; dengeyi SMD gösterir. Dengelenen değişkenlerde p değerleri yükselme eğilimindedir; dengelemede kullanılmayan değişkenlerde ise gerçek bir fark olmasa da testlerin yaklaşık α oranında anlamlı çıkması beklenir. Gruplara alınmayan 500 kişi tabloya dahil değildir.",
+        "s:Not. SMD = standartlaştırılmış ortalama farkı (Deney − Kontrol). SMD > 0: Deney grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Büyük tablolarda p değeri 10.000 permütasyonla hesaplanmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğu için p değerleri betimleyicidir; dengeyi SMD gösterir. Dengelenen değişkenlerde p değerleri yükselme eğilimindedir; dengelemede kullanılmayan değişkenlerde ise gerçek bir fark olmasa da testlerin yaklaşık α oranında anlamlı çıkması beklenir. Gruplara alınmayan 500 kişi tabloya dahil değildir.",
         "e:",
         "e:",
         "e:",
@@ -1079,5 +1079,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "693de132a1b1625986d7d44f7399d0ebec8dd564feaf119f2c8d95a0bf9c4552"
+  "xlsx_sha256": "f0ea557bf9732f80339a575ff9ba62848222c82279fc14442240e222f8da481d"
 }

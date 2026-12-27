@@ -11,7 +11,7 @@
         "e:"
       ],
       [
-        "s:Baseline Characteristics of the Deney and Kontrol Groups",
+        "s:Baseline Characteristics of the Treatment and Control Groups",
         "e:",
         "e:",
         "e:",
@@ -21,8 +21,8 @@
       ],
       [
         "e:",
-        "s:Deney",
-        "s:Kontrol",
+        "s:Treatment",
+        "s:Control",
         "e:",
         "e:",
         "e:",
@@ -110,7 +110,7 @@
         "s:0.000"
       ],
       [
-        "s:Note. SMD = standardized mean difference (Deney − Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. For larger tables, p values were computed with 10,000 permutations. Because groups were formed by rerandomization, p values are descriptive; balance is shown by the SMD. For balanced variables, p values tend to be high; for variables not used for balancing, about α of the tests are expected to be significant even when there is no true difference. Summaries were computed from participants with available data. Participants not assigned to a group (n = 24) are not included in the table.",
+        "s:Note. SMD = standardized mean difference (Treatment − Control). SMD > 0 indicates higher values in the Treatment group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. For larger tables, p values were computed with 10,000 permutations. Because groups were formed by rerandomization, p values are descriptive; balance is shown by the SMD. For balanced variables, p values tend to be high; for variables not used for balancing, about α of the tests are expected to be significant even when there is no true difference. Summaries were computed from participants with available data. Participants not assigned to a group (n = 24) are not included in the table.",
         "e:",
         "e:",
         "e:",
@@ -962,5 +962,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "d9a457f07acd90271cdf863fc63eae082a53d49c6485cf9be28e287d7e3e1e62"
+  "xlsx_sha256": "5bebd7b77261c45709358dd3a40d1886d0a5692021940e30e20d6eeadd9a5dd5"
 }

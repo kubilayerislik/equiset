@@ -3,11 +3,11 @@
 mod senaryolar;
 
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
-use equiset_core::AllocationResult;
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::apa::{ApaBicimi, ApaTablosu, Hucre, apa_tablosu};
 use equiset_core::io::sayfa::{SayfaGorevi, parametreler_sayfasi, sayfa_bul};
 use equiset_core::io::sonuc::{SAYFA_APA_EN, SAYFA_APA_TR, sonuc_yaz};
+use equiset_core::{AllocationResult, Dil};
 use senaryolar::{atayici, testdata, yapilandirma};
 use std::io::{Cursor, Read};
 
@@ -158,6 +158,63 @@ fn hucreler_modelle_ayni() {
             sayfa_izgarasi(&xlsx, SayfaGorevi::ApaEn),
             izgara(&apa_tablosu(&r, ApaBicimi::En))
         );
+    }
+}
+
+/// Görev 13b (proje sahibi, 27 Aralık 2026): varsayılan çiftte her APA sayfası kendi dilinin
+/// çiftini kullanır, dosyanın dilinden bağımsız; özel adlar iki sayfada da olduğu gibi kalır.
+#[test]
+fn apa_sayfalarinda_varsayilan_cift_sayfanin_dilinde() {
+    let b = testdata("ornek-kucuk.xlsx");
+    let roller = [Id, Numeric, Categorical, Unused, Unused, Unused];
+    let dosya = |dil: Dil, etiketler: (&str, &str)| {
+        let mut c = yapilandirma(&b, "Katılımcılar", &roller, 10, 10, 1);
+        c.dil = dil;
+        c.group_labels = (etiketler.0.into(), etiketler.1.into());
+        sonuc_yaz(&atayici(&b, c).0).unwrap()
+    };
+    let tr_baslik = |d: &str, k: &str| format!("{d} ve {k} Gruplarının Başlangıç Özellikleri");
+    let en_baslik =
+        |d: &str, k: &str| format!("Baseline Characteristics of the {d} and {k} Groups");
+    let denetle = |xlsx: &[u8], gorev: SayfaGorevi, baslik: String, d: &str, k: &str| {
+        let iz = sayfa_izgarasi(xlsx, gorev);
+        assert_eq!(iz[1][0], baslik, "{gorev:?}: başlık");
+        assert_eq!(
+            (iz[2][1].as_str(), iz[2][2].as_str()),
+            (d, k),
+            "{gorev:?}: grup sütunları"
+        );
+    };
+    for (dil, etiketler) in [
+        (Dil::Tr, ("Deney", "Kontrol")),
+        (Dil::En, ("Treatment", "Control")),
+        // Varsayılan çift dosyanın dilinden bağımsız tanınır.
+        (Dil::Tr, ("Treatment", "Control")),
+        (Dil::En, ("Deney", "Kontrol")),
+    ] {
+        let x = dosya(dil, etiketler);
+        denetle(
+            &x,
+            SayfaGorevi::ApaTr,
+            tr_baslik("Deney", "Kontrol"),
+            "Deney",
+            "Kontrol",
+        );
+        denetle(
+            &x,
+            SayfaGorevi::ApaEn,
+            en_baslik("Treatment", "Control"),
+            "Treatment",
+            "Control",
+        );
+    }
+    // Özel adlar (ve iki dilin karışık çifti) iki sayfada da olduğu gibi.
+    for (d, k) in [("Müdahale", "Bekleme"), ("Treatment", "Kontrol")] {
+        for dil in [Dil::Tr, Dil::En] {
+            let x = dosya(dil, (d, k));
+            denetle(&x, SayfaGorevi::ApaTr, tr_baslik(d, k), d, k);
+            denetle(&x, SayfaGorevi::ApaEn, en_baslik(d, k), d, k);
+        }
     }
 }
 

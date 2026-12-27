@@ -6,7 +6,7 @@
 use super::bicim::{ApaBicimi, alfa_metni, p_degeri, p_degeri_alfa, sayi, yuzde};
 use super::{ApaSatiri, ApaTablosu, GrafikDegeri, Hucre, Parca};
 use crate::balance::{Ozet, RaporSatiri, SatirTuru, TestSonucu, TestTuru};
-use crate::config::{Alfa, Role};
+use crate::config::{Alfa, Role, dile_uyan_etiketler};
 use crate::encode::Duzey;
 use crate::kriter::Grup;
 use crate::metin::{Dil, Metinler};
@@ -266,14 +266,15 @@ fn tablo_bloklari(r: &AllocationResult) -> Vec<(&[RaporSatiri], bool)> {
 }
 
 /// Denge raporundan ve kapalı bilgilerin satırlarından APA 7 tablosu; α `config.alfa`'dan.
+/// Grup adları bir dilin varsayılan çiftiyse tablo kendi dilinin çiftini kullanır (Türkçe
+/// tablolar Deney/Kontrol, İngilizce tablo Treatment/Control), dosyanın dilinden bağımsız; özel
+/// adlar olduğu gibi kalır (Görev 13b, proje sahibi, 27 Aralık 2026).
 pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
     let b = bicim;
     let dil = TabloDili::new(bicim);
     let m = &dil.metinler().apa;
-    let (deney, kontrol) = (
-        r.config.group_labels.0.as_str(),
-        r.config.group_labels.1.as_str(),
-    );
+    let etiketler = dile_uyan_etiketler(&r.config.group_labels, bicim.dil());
+    let (deney, kontrol) = (etiketler.0.as_str(), etiketler.1.as_str());
     let (tabakalar, tabaka_etkin, tabaka_cokmus) = tabaka_durumu(r);
 
     let numara = duz(m.numara);

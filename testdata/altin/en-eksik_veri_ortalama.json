@@ -130,7 +130,7 @@
         "e:"
       ],
       [
-        "s:Treatment ve Control Gruplarının Başlangıç Özellikleri",
+        "s:Deney ve Kontrol Gruplarının Başlangıç Özellikleri",
         "e:",
         "e:",
         "e:",
@@ -140,8 +140,8 @@
       ],
       [
         "e:",
-        "s:Treatment",
-        "s:Control",
+        "s:Deney",
+        "s:Kontrol",
         "e:",
         "e:",
         "e:",
@@ -229,7 +229,7 @@
         "s:0,000"
       ],
       [
-        "s:Not. SMD = standartlaştırılmış ortalama farkı (Treatment − Control). SMD > 0: Treatment grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Büyük tablolarda p değeri 10.000 permütasyonla hesaplanmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğu için p değerleri betimleyicidir; dengeyi SMD gösterir. Dengelenen değişkenlerde p değerleri yükselme eğilimindedir; dengelemede kullanılmayan değişkenlerde ise gerçek bir fark olmasa da testlerin yaklaşık α oranında anlamlı çıkması beklenir. Özetler, ilgili bilgisi olan katılımcılarla hesaplanmıştır. Gruplara alınmayan 24 kişi tabloya dahil değildir.",
+        "s:Not. SMD = standartlaştırılmış ortalama farkı (Deney − Kontrol). SMD > 0: Deney grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Büyük tablolarda p değeri 10.000 permütasyonla hesaplanmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğu için p değerleri betimleyicidir; dengeyi SMD gösterir. Dengelenen değişkenlerde p değerleri yükselme eğilimindedir; dengelemede kullanılmayan değişkenlerde ise gerçek bir fark olmasa da testlerin yaklaşık α oranında anlamlı çıkması beklenir. Özetler, ilgili bilgisi olan katılımcılarla hesaplanmıştır. Gruplara alınmayan 24 kişi tabloya dahil değildir.",
         "e:",
         "e:",
         "e:",
@@ -962,5 +962,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "4f0b32ab87e5ccbf2f9a7ee03076e7c8442e7a20a68ac7f46141d88ae1c173db"
+  "xlsx_sha256": "e7fcff9d6201736590f9b3413b106018f642db32610354ea1f8341c1d5b43880"
 }

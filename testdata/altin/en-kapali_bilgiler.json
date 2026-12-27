@@ -220,7 +220,7 @@
         "e:"
       ],
       [
-        "s:Treatment ve Control Gruplarının Başlangıç Özellikleri",
+        "s:Deney ve Kontrol Gruplarının Başlangıç Özellikleri",
         "e:",
         "e:",
         "e:",
@@ -230,8 +230,8 @@
       ],
       [
         "e:",
-        "s:Treatment",
-        "s:Control",
+        "s:Deney",
+        "s:Kontrol",
         "e:",
         "e:",
         "e:",
@@ -400,7 +400,7 @@
         "s:5,846"
       ],
       [
-        "s:Not. SMD = standartlaştırılmış ortalama farkı (Treatment − Control). SMD > 0: Treatment grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Beklenen frekansı 5'in altında hücre bulunan 2 × 2 tablolarda Fisher kesin testi kullanılmıştır. Büyük tablolarda p değeri 10.000 permütasyonla hesaplanmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğu için p değerleri betimleyicidir; dengeyi SMD gösterir. Dengelenen değişkenlerde p değerleri yükselme eğilimindedir; dengelemede kullanılmayan değişkenlerde ise gerçek bir fark olmasa da testlerin yaklaşık α oranında anlamlı çıkması beklenir. Özetler, ilgili bilgisi olan katılımcılarla hesaplanmıştır.",
+        "s:Not. SMD = standartlaştırılmış ortalama farkı (Deney − Kontrol). SMD > 0: Deney grubunda daha yüksek. Sürekli değişkenler Welch t testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır. Beklenen frekansı 5'in altında hücre bulunan 2 × 2 tablolarda Fisher kesin testi kullanılmıştır. Büyük tablolarda p değeri 10.000 permütasyonla hesaplanmıştır. Gruplar yeniden rastgeleleme ile oluşturulduğu için p değerleri betimleyicidir; dengeyi SMD gösterir. Dengelenen değişkenlerde p değerleri yükselme eğilimindedir; dengelemede kullanılmayan değişkenlerde ise gerçek bir fark olmasa da testlerin yaklaşık α oranında anlamlı çıkması beklenir. Özetler, ilgili bilgisi olan katılımcılarla hesaplanmıştır.",
         "e:",
         "e:",
         "e:",
@@ -1118,5 +1118,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "72b98b3637ca469e53578eed299648ce335ec192579352f4d136dfe097d9f1c7"
+  "xlsx_sha256": "30a47d2c57e7ce1cde4090bd064f5af18269161e44b78beee85b65706a24998d"
 }

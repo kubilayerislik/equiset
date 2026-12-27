@@ -216,22 +216,49 @@ fn ozel_adlar_iki_dilde_oldugu_gibi_kalir() {
     );
 }
 
+/// APA JSON'undaki (`ApaUcBicim`) her biçimin grup sütunlarının başlıkları.
+fn apa_grup_sutunlari(apa: &str) -> Vec<(String, String, String)> {
+    let v: serde_json::Value = serde_json::from_str(apa).unwrap();
+    let hucre = |h: &serde_json::Value| -> String {
+        h.as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["metin"].as_str().unwrap())
+            .collect()
+    };
+    ["tr_virgul", "tr_nokta", "en"]
+        .into_iter()
+        .map(|b| {
+            let ust = &v[b]["ust_baslik"];
+            (b.to_string(), hucre(&ust[1]), hucre(&ust[2]))
+        })
+        .collect()
+}
+
 #[test]
-fn apa_tablolari_dosyanin_adlariyla() {
-    let s = sonuc(Dil::Tr);
-    for o in &s.sonuclar {
-        // Varsayılan çift dile uyduğu için iki dilin APA tabloları başlıkta ayrılır.
-        assert_ne!(o.apa_tr, o.apa_en, "{}", o.alfa);
-        let (tr_d, en_d) = (VARSAYILAN_ETIKETLER_TR.0, VARSAYILAN_ETIKETLER_EN.0);
-        assert!(o.apa_tr.contains(tr_d) && !o.apa_tr.contains(en_d));
-        assert!(o.apa_en.contains(en_d) && !o.apa_en.contains(tr_d));
+fn apa_tablolari_varsayilan_ciftte_tablonun_dilinde() {
+    // Görev 13b (proje sahibi, 27 Aralık 2026): varsayılan çiftte her APA tablosu kendi dilinin
+    // çiftini kullanır, dosyanın dilinden bağımsız (önizleme ve "Tabloyu kopyala" bu JSON'dan).
+    let (tr, en) = (VARSAYILAN_ETIKETLER_TR, VARSAYILAN_ETIKETLER_EN);
+    let beklenen = |b: &str| if b == "en" { en } else { tr };
+    for s in [
+        sonuc(Dil::Tr),
+        sonuc_json(&yapilandirma_adlarla(Dil::En, en)),
+    ] {
+        for o in &s.sonuclar {
+            for apa in [&o.apa_tr, &o.apa_en] {
+                for (b, d, k) in apa_grup_sutunlari(apa) {
+                    assert_eq!((d.as_str(), k.as_str()), beklenen(&b), "{b} {}", o.alfa);
+                }
+            }
+        }
     }
-    let ozel = sonuc_json(&yapilandirma_adlarla(
-        Dil::Tr,
-        ("Uygulama", "Karşılaştırma"),
-    ));
-    for o in &ozel.sonuclar {
+    let ozel = ("Uygulama", "Karşılaştırma");
+    for o in &sonuc_json(&yapilandirma_adlarla(Dil::Tr, ozel)).sonuclar {
         assert_eq!(o.apa_tr, o.apa_en, "{}", o.alfa);
+        for (b, d, k) in apa_grup_sutunlari(&o.apa_tr) {
+            assert_eq!((d.as_str(), k.as_str()), ozel, "{b} {}", o.alfa);
+        }
     }
 }
 

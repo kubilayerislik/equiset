@@ -318,7 +318,7 @@ fn ornek_kucuk_tr_virgul() {
 
     let en = metin(&apa_tablosu(&r, En).not);
     assert!(
-        en.starts_with("Note. SMD = standardized mean difference (Deney \u{2212} Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test."),
+        en.starts_with("Note. SMD = standardized mean difference (Treatment \u{2212} Control). SMD > 0 indicates higher values in the Treatment group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test."),
         "{en}"
     );
 }
@@ -519,7 +519,7 @@ fn en_bicimi() {
     assert_eq!(metin(&en.alt_baslik[0]), "Variable");
     assert_eq!(
         metin(&en.baslik),
-        "Baseline Characteristics of the Deney and Kontrol Groups"
+        "Baseline Characteristics of the Treatment and Control Groups"
     );
     let mut p_sayisi = 0;
     for s in &en.satirlar {
@@ -789,6 +789,46 @@ fn uzun_turkce_etiketler() {
     assert!(metin(&en.not).contains(&format!(
         " SMD > 0 indicates higher values in the {d} group."
     )));
+}
+
+/// Görev 13b (proje sahibi, 27 Aralık 2026): grup adları bir dilin varsayılan çiftiyse her
+/// tablo kendi dilinin çiftini kullanır (Türkçe tablolar Deney/Kontrol, İngilizce tablo
+/// Treatment/Control); başlık, grup sütunları ve Not birlikte. Özel adlar ve karışık çiftler
+/// olduğu gibi kalır (`uzun_turkce_etiketler`).
+#[test]
+fn varsayilan_cift_tablonun_dilinde() {
+    let beklenen = |b: ApaBicimi| {
+        if b == En {
+            ("Treatment", "Control")
+        } else {
+            ("Deney", "Kontrol")
+        }
+    };
+    for etiketler in [("Deney", "Kontrol"), ("Treatment", "Control")] {
+        let r = kucuk_etiketli(etiketler);
+        for b in BICIMLER {
+            let (d, k) = beklenen(b);
+            let t = apa_tablosu(&r, b);
+            let baslik = if b == En {
+                format!("Baseline Characteristics of the {d} and {k} Groups")
+            } else {
+                format!("{d} ve {k} Gruplarının Başlangıç Özellikleri")
+            };
+            assert_eq!(metin(&t.baslik), baslik, "{etiketler:?} {b:?}");
+            assert_eq!(metin(&t.ust_baslik[1]), d, "{etiketler:?} {b:?}");
+            assert_eq!(metin(&t.ust_baslik[2]), k, "{etiketler:?} {b:?}");
+            let not = metin(&t.not);
+            assert!(not.contains(&format!("({d} \u{2212} {k})")), "{not}");
+            let (yanlis_d, _) = beklenen(if b == En { TrVirgul } else { En });
+            assert!(!not.contains(yanlis_d), "{b:?}: {not}");
+        }
+    }
+    let r = kucuk_etiketli(("Treatment", "Kontrol"));
+    for b in BICIMLER {
+        let t = apa_tablosu(&r, b);
+        assert_eq!(metin(&t.ust_baslik[1]), "Treatment", "{b:?}");
+        assert_eq!(metin(&t.ust_baslik[2]), "Kontrol", "{b:?}");
+    }
 }
 
 #[test]

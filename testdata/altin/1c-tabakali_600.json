@@ -11,7 +11,7 @@
         "e:"
       ],
       [
-        "s:Baseline Characteristics of the Deney and Kontrol Groups",
+        "s:Baseline Characteristics of the Treatment and Control Groups",
         "e:",
         "e:",
         "e:",
@@ -21,8 +21,8 @@
       ],
       [
         "e:",
-        "s:Deney",
-        "s:Kontrol",
+        "s:Treatment",
+        "s:Control",
         "e:",
         "e:",
         "e:",
@@ -119,7 +119,7 @@
         "s:—"
       ],
       [
-        "s:Note. SMD = standardized mean difference (Deney − Kontrol). SMD > 0 indicates higher values in the Deney group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. For larger tables, p values were computed with 10,000 permutations. Because groups were formed by rerandomization, p values are descriptive; balance is shown by the SMD. For balanced variables, p values tend to be high; for variables not used for balancing, about α of the tests are expected to be significant even when there is no true difference. Participants not assigned to a group (n = 500) are not included in the table.",
+        "s:Note. SMD = standardized mean difference (Treatment − Control). SMD > 0 indicates higher values in the Treatment group. Continuous variables were compared with Welch's t test and categorical variables with the chi-square test. For larger tables, p values were computed with 10,000 permutations. Because groups were formed by rerandomization, p values are descriptive; balance is shown by the SMD. For balanced variables, p values tend to be high; for variables not used for balancing, about α of the tests are expected to be significant even when there is no true difference. Participants not assigned to a group (n = 500) are not included in the table.",
         "e:",
         "e:",
         "e:",
@@ -1079,5 +1079,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "2afbb0747690f0665d2c619a4597c1261aa127c1288eeb2176c727f2e608d762"
+  "xlsx_sha256": "8c7abe574e231f570a8bbcae5444470c0e530287fd9fcd6b7c40ee6a09ed87cb"
 }

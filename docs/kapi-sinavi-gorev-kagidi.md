@@ -1,8 +1,9 @@
 # Kapı sınavı görev kâğıdı (v0.4.0)
 
-Kesin metin: proje sahibi, 28 Aralık 2026. Görev kâğıdı İngilizcedir ve sınavı yapan akademisyene basılı ya da ayrı
-bir dosya olarak verilir. Bu belgenin geri kalanı (sınav sonrası sorular, gözlemci kuralı) akademisyene verilmez.
-Sınavın kaydı ve şablonu `docs/pilot-kaydi.md`'dedir.
+Kesin metin: proje sahibi, 28 Aralık 2026. Sınav e-postayla ve gözlemcisiz yapılır. Görev kâğıdı İngilizcedir ve
+akademisyene `gorev-kagidi.pdf` olarak, HTML ve örnek dosyayla birlikte tek bir zip içinde paylaşım bağlantısıyla
+gönderilir. Bu belgenin geri kalanı (sınav sonrası sorular) akademisyene önceden verilmez; cevapları geldikten sonra
+ayrı bir e-postayla gönderilir. Sınavın kaydı ve şablonu `docs/pilot-kaydi.md`'dedir.
 
 ## Görev kâğıdı
 
@@ -37,12 +38,12 @@ Please note
 - There is no time limit. If you get stuck, write down where and why, and carry on if you can.
 - You may stop at any time.
 
-When you have finished, give us the saved file and your answers. We will then ask you a few short questions
-about your experience.
+When you have finished, please e-mail us the saved file, your answers and roughly how long it took.
+We will then send you a few short questions about your experience.
 
 ---
 
-## Sınav sonrası sorular (sözlü; kâğıtta yok)
+## Sınav sonrası sorular (kâğıtta yok; cevaplar geldikten sonra ayrı e-postayla)
 
 1. Was there a point where you were not sure what to do next? Where?
 2. Was any word or message on the screen unclear? Which one?
@@ -50,7 +51,8 @@ about your experience.
 4. Did you create the groups more than once? If so, why?
 5. If you used Equiset for a real study, what would you want to know that it did not tell you?
 
-## Gözlemci kuralı (proje sahibi uygular)
+## Gözlemci kuralı
 
-Akademisyene yardım edilmez. Bir şey sorarsa "Please do what you think is right" denir. Sorduğu an ve soru kayda
+Bu sınavda uygulanmaz (e-postayla, gözlemcisiz; proje sahibi, 28 Aralık 2026). Yüz yüze bir sınavda kural şuydu:
+akademisyene yardım edilmez; bir şey sorarsa "Please do what you think is right" denir; sorduğu an ve soru kayda
 geçer.

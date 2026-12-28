@@ -2,7 +2,7 @@
 
 ## v0.4.0 kapı sınavı (açık)
 
-Görev kâğıdı, sınav sonrası sorular ve gözlemci kuralı: `docs/kapi-sinavi-gorev-kagidi.md`.
+Görev kâğıdı ve sınav sonrası sorular: `docs/kapi-sinavi-gorev-kagidi.md`.
 
 ### Sınavdan önce
 
@@ -15,15 +15,21 @@ Görev kâğıdı, sınav sonrası sorular ve gözlemci kuralı: `docs/kapi-sina
   (Chromium, İngilizce arayüz, "Download the sample file") bayt bayt aynı; Türkçe arayüzden indirilen
   `equiset-ornek.xlsx` da `testdata/equiset-ornek.xlsx` ile aynı (`cae9d179…faf4`). Belge özelliklerinde yazar ya da
   son değiştiren boş (28 Aralık 2026).
-- **Akademisyene verilen klasör:** yalnızca `equiset-v0.4.0-rc.1.html`, `equiset-sample.xlsx` ve tek sayfalık
-  `gorev-kagidi.pdf` (yalnızca görev kâğıdının metni; PDF'in meta verisinde yalnızca başlık ve "Typst 0.15.1", yazar
-  yok).
+- **Sınav biçimi:** e-postayla, gözlemcisiz (proje sahibi, 28 Aralık 2026). Gözlemci kuralı bu sınavda uygulanmaz.
+  Sınav sonrası beş soru, akademisyenin cevapları geldikten sonra ayrı bir e-postayla gönderilir; akademisyen onları
+  önceden görmez.
+- **Akademisyene gönderilen:** paylaşım bağlantısıyla `kapi-sinavi.zip` (`.html` ekleri e-posta filtrelerinde
+  silinebildiği için). İçinde yalnızca `equiset-v0.4.0-rc.1.html`, `equiset-sample.xlsx` ve tek sayfalık
+  `gorev-kagidi.pdf` var; `.DS_Store` yok. `kapi-sinavi.zip` SHA-256
+  `4b5f2415225ed8fdeb393d89474894c2e38cc77a235ee46d9f3d98ccebe20ed4`; `gorev-kagidi.pdf` SHA-256
+  `d2a08a4826406ae86f3003d76e7a3fe6450fd295f7e3df097e4e5c8e71f3f8ba` (yalnızca görev kâğıdının metni, metni PDF'ten
+  geri okunup kesin metinle sözcük sözcük karşılaştırıldı; meta veride yalnızca başlık ve "Typst 0.15.1", yazar yok).
 - **Tarih:** _
 - **Sınav ortamı:** kimin bilgisayarı _; işletim sistemi _; tarayıcı _; tarayıcı dili _; Equiset'in açıldığı dil _.
   Öncelik akademisyenin kendi bilgisayarı ve tarayıcısıdır. Proje sahibinin bilgisayarında yapılırsa tarayıcı dili
   İngilizce olur ve Equiset'in hatırladığı dil seçimi temizlenir.
 - **Akademisyen:** alanı _; rolü _ (ad yazılmaz).
-- **Ölçüt:** Geçer: yardım almadan görevi bitirir (25 + 25, City kapalı, üç bilgi açık), 1. soruyu doğru cevaplar ve
+- **Ölçüt** ("yardım almadan" akademisyenin kendi bildirimine dayanır)**:** Geçer: yardım almadan görevi bitirir (25 + 25, City kapalı, üç bilgi açık), 1. soruyu doğru cevaplar ve
   2. sorudaki cevabı ekrandakiyle çelişmez. Takıldığı her yer bir bulgudur; bulguların v0.4.0'ı durdurup
   durdurmayacağına proje sahibi karar verir.
 - **Beklenen:** Sonuç başlığı büyük olasılıkla ▲ Küçük fark gösterecek (denemede 1.000 seed'in 995'inde). 3. soruya
@@ -36,9 +42,9 @@ Görev kâğıdı, sınav sonrası sorular ve gözlemci kuralı: `docs/kapi-sina
 
 ### Sınavdan sonra
 
-- **Süre:** _
-- **Takıldığı yerler (kendi sözleriyle):** _
-- **Sorduğu sorular (an ve soru):** _
+- **Süre (akademisyenin bildirimi):** _
+- **Takıldığı yerler (akademisyenin bildirimi, kendi sözleriyle):** _
+- **Sorduğu sorular (e-postayla sorduysa, an ve soru):** _
 - **Cevaplar:** 1. _ · 2. _ · 3. _
 - **Sınav sonrası sorulara cevaplar:** 1. _ · 2. _ · 3. _ · 4. _ · 5. _
 - **Grupları kaç kez oluşturdu:** _

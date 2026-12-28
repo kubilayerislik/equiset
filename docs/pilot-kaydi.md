@@ -10,7 +10,14 @@ Görev kâğıdı, sınav sonrası sorular ve gözlemci kuralı: `docs/kapi-sina
   dahil), yapıt `equiset-yapit` içinde `equiset-v0.4.0-rc.1.html`, SHA-256
   `2823ad0c73d96d99fffb2e690b44a336accd7acecbb4b18ac7864031ebfd0d60`. Sınav günü dosyanın SHA-256'sı bu değerle
   karşılaştırılır.
-- **Dosya:** `equiset-sample.xlsx` (sentetik, 55 kişi).
+- **Dosya:** `equiset-sample.xlsx` (sentetik, 55 kişi). SHA-256
+  `9f38bbed2d07eb736d5435d5e7070d03d96bfdc027610d1563733f2ecbe2621b`. Aday HTML'in içinden indirilen örnek dosya
+  (Chromium, İngilizce arayüz, "Download the sample file") bayt bayt aynı; Türkçe arayüzden indirilen
+  `equiset-ornek.xlsx` da `testdata/equiset-ornek.xlsx` ile aynı (`cae9d179…faf4`). Belge özelliklerinde yazar ya da
+  son değiştiren boş (28 Aralık 2026).
+- **Akademisyene verilen klasör:** yalnızca `equiset-v0.4.0-rc.1.html`, `equiset-sample.xlsx` ve tek sayfalık
+  `gorev-kagidi.pdf` (yalnızca görev kâğıdının metni; PDF'in meta verisinde yalnızca başlık ve "Typst 0.15.1", yazar
+  yok).
 - **Tarih:** _
 - **Sınav ortamı:** kimin bilgisayarı _; işletim sistemi _; tarayıcı _; tarayıcı dili _; Equiset'in açıldığı dil _.
   Öncelik akademisyenin kendi bilgisayarı ve tarayıcısıdır. Proje sahibinin bilgisayarında yapılırsa tarayıcı dili

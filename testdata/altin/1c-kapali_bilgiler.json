@@ -599,7 +599,7 @@
       [
         "s:arac_surumu",
         "s:Araç sürümü",
-        "s:0.4.0-rc.1",
+        "s:0.4.0",
         "e:",
         "e:",
         "e:",
@@ -1118,5 +1118,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "d3b9fc910771b70e3e2b203560a396959fe6678016354b3cc09b18a8c4ef2db2"
+  "xlsx_sha256": "26cacdb155ca8fbccc6c0740ac80f2f32e5ab2c5f3bee1a7ee58601ec7bde330"
 }

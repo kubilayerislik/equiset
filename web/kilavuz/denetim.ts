@@ -2,7 +2,11 @@
 
 export type Isaret = { tur: 'etiket' | 'alinti'; metin: string };
 
-export type KilavuzBasligi = { surum: string; htmlSha256: string };
+/**
+ * `yerTutucu`: başlıkta ` yer_tutucu` işareti var; SHA yayımlanacak HTML'in değil, yerel bir aday derlemenin SHA'sıdır
+ * (Görev 16, proje sahibi 28 Aralık 2026). Yayımda (Görev 19) SHA zinciri baştan kurulur ve işaret kalkar.
+ */
+export type KilavuzBasligi = { surum: string; htmlSha256: string; yerTutucu?: true };
 
 export type Metinler = {
   surum: string;
@@ -55,11 +59,13 @@ export function eksikIsaretler(
 
 export function kilavuzBasligiOku(md: string): KilavuzBasligi {
   const ilkSatir = md.split('\n', 1)[0]?.replace(/\r$/, '') ?? '';
-  const m = /^<!-- kilavuz: surum=(\S+) html_sha256=([0-9a-f]{64}) -->$/.exec(ilkSatir);
+  const m = /^<!-- kilavuz: surum=(\S+) html_sha256=([0-9a-f]{64})( yer_tutucu)? -->$/.exec(ilkSatir);
   if (!m) {
     throw new Error(
-      'kılavuzun ilk satırı "<!-- kilavuz: surum=… html_sha256=<64 küçük hex> -->" olmalı',
+      'kılavuzun ilk satırı "<!-- kilavuz: surum=… html_sha256=<64 küçük hex>[ yer_tutucu] -->" olmalı',
     );
   }
-  return { surum: m[1] as string, htmlSha256: m[2] as string };
+  const baslik: KilavuzBasligi = { surum: m[1] as string, htmlSha256: m[2] as string };
+  if (m[3] !== undefined) baslik.yerTutucu = true;
+  return baslik;
 }

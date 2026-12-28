@@ -177,8 +177,9 @@ export const en: Metinler = {
       ISTEMCI_KAPALI: 'The calculation engine is closed. Reload the page.',
       ILETI_GONDERILEMEDI: 'The file could not be sent to the calculation engine. Choose the file again.',
       IS_SURUYOR: 'Groups are already being created. Wait for it to finish or cancel it.',
-      IPTAL_EDILDI: 'Cancelled. You can change the settings and try again.',
-      OKUMA_IPTAL_EDILDI: 'Cancelled.',
+      // ABD yazımı (proje sahibi, 28 Aralık 2026).
+      IPTAL_EDILDI: 'Canceled. You can change the settings and try again.',
+      OKUMA_IPTAL_EDILDI: 'Canceled.',
       ANALIZ_YOK: 'The file’s information was not found in the calculation engine. Choose the file again.',
       WASM_BASLATILAMADI:
         'The calculation module could not be started in this browser. Update your browser and open the page again.',
@@ -213,7 +214,7 @@ export const en: Metinler = {
       `This file has Equiset settings on more than one sheet: ${liste}. Keep only one of them, delete the others and choose the file again.`,
   },
   teknik: {
-    isIptal: 'Job cancelled',
+    isIptal: 'Job canceled',
     atamaSuruyor: 'An assignment is already running',
     zamanAsimi: (ms) => `Worker was not ready within ${ms} ms`,
     kullanilamaz: (kod, ayrinti) => `Worker unavailable (${kod}): ${ayrinti}`,

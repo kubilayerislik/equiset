@@ -5,8 +5,14 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const YAYIMLANAN_SHA256 = '4d666c51b611ed21990cbb9a2f4c30aac313cbffdc3c17c9eadb5b097364e41f';
-export const KILAVUZ_SURUMU = '0.3.1';
+// YER TUTUCU (Görev 16; proje sahibi, 28 Aralık 2026): v0.4.0 yayımlanmadı. Bu SHA yayımlanacak HTML'in değil, 1d1782b'nin
+// yerel derlemesinin SHA'sıdır (`pnpm build`, web/dist/equiset-v0.3.1.html; çekirdek sürümü henüz 0.3.1) ve CI yapıtınınkiyle
+// aynı olmaz. Görev 19'da SHA zinciri v0.3.1'deki gibi baştan kurulur: sürüm commit'i → CI yapıtındaki
+// equiset-v0.4.0.html'in SHA'sı → görseller ve kılavuz → PDF (docs/surum-yayimlama.md); o zaman SHA_YER_TUTUCU false olur
+// ve kılavuzların ilk satırındaki ` yer_tutucu` işareti kalkar.
+export const YAYIMLANAN_SHA256 = '26aae7d32e767f886ee1e116fda5307c1570f618c30e8cbdaf9c884dfeb72f8b'; // yer tutucu
+export const SHA_YER_TUTUCU = true;
+export const KILAVUZ_SURUMU = '0.4.0';
 
 export const DEPO_KOKU = fileURLToPath(new URL('../../', import.meta.url));
 export const VARSAYILAN_HTML = `web/dist-kilavuz/equiset-v${KILAVUZ_SURUMU}.html`;

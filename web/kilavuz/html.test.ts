@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { kilavuzHtml, KILAVUZ_SURUMU, YAYIMLANAN_SHA256 } from './html.ts';
+import { kilavuzHtml, KILAVUZ_SURUMU, SHA_YER_TUTUCU, YAYIMLANAN_SHA256 } from './html.ts';
 
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
 const X_SHA = sha('x');
@@ -18,8 +18,11 @@ function geciciDosya(icerik: string) {
 }
 
 test('sabitler', () => {
-  assert.equal(YAYIMLANAN_SHA256, '4d666c51b611ed21990cbb9a2f4c30aac313cbffdc3c17c9eadb5b097364e41f');
-  assert.equal(KILAVUZ_SURUMU, '0.3.1');
+  // YER TUTUCU (Görev 16): yerel aday derlemenin SHA'sı; Görev 19'da CI yapıtındaki equiset-v0.4.0.html'inki yazılır
+  // ve SHA_YER_TUTUCU false olur (html.ts).
+  assert.equal(YAYIMLANAN_SHA256, '26aae7d32e767f886ee1e116fda5307c1570f618c30e8cbdaf9c884dfeb72f8b');
+  assert.equal(SHA_YER_TUTUCU, true);
+  assert.equal(KILAVUZ_SURUMU, '0.4.0');
 });
 
 test('doğru SHA kabul edilir', () => {

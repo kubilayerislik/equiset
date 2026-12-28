@@ -1175,6 +1175,12 @@ test('gorsele_yapisik_giris_kayan_sonra: önceki görsel kayıp bekliyorsa bağl
 
 test('gercek_yapisik_giris: kılavuzda en çok iki satırlık girişi olan her görsel, girişi ve başlığıyla aynı sayfada', () => {
   const typ = mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK);
+  // v0.3.1: 6.4'te iki görsel (özet 6.2, ayrıntılı grafik 6.3); APA ve teknik özet 6.4 ve 6.5 oldu.
+  yapisikGirisDenetle(typ, ['3.2', '5.1', '6.2', '6.3', '6.4', '6.5']);
+});
+
+/** En çok iki satırlık girişi olan her görsel girişi ve başlığıyla aynı sayfada; `zorunlu`: bağlı olması beklenenler. */
+function yapisikGirisDenetle(typ: string, zorunlu: string[]): string[] {
   // Görselden hemen önceki paragraf kaynakta ayrı bir blok ya da `giris` değeridir; ikisi de bulunur.
   const satirlar = typ.split('\n');
   const girisler: { no: string; basliktan: string | null }[] = [];
@@ -1221,9 +1227,9 @@ test('gercek_yapisik_giris: kılavuzda en çok iki satırlık girişi olan her g
     for (const s of sozler) assert.equal(s[1], sekil, `Şekil ${no} (PDF s. ${sekil}): giriş s. ${s[1]}`);
     if (basliktan !== null) assert.equal(olcum.basliklar[basliktan], sekil, `Şekil ${no} (PDF s. ${sekil}): başlık ${basliktan}`);
   }
-  // v0.3.1: 6.4'te iki görsel (özet 6.2, ayrıntılı grafik 6.3); APA ve teknik özet 6.4 ve 6.5 oldu.
-  for (const no of ['3.2', '5.1', '6.2', '6.3', '6.4', '6.5']) assert.ok(bagli.includes(no), `${no} bağlı değil: ${bagli.join(' ')}`);
-});
+  for (const no of zorunlu) assert.ok(bagli.includes(no), `${no} bağlı değil: ${bagli.join(' ')}`);
+  return bagli;
+}
 
 /** Belgenin sayfa sayfa boşlukları ve sınıfları. */
 const bosluklar = (typ: string): SayfaBoslugu[] => {
@@ -1661,4 +1667,79 @@ test('yontem_etiketi_yok: sürüm etiketi bu kopyada yoksa ileti etiketi ve git 
     () => mdTypst(md, { ...SECENEK, surum: '9.9.9' }),
     (h: Error) => /v9\.9\.9 etiketi/.test(h.message) && h.message.includes('git fetch --no-tags origin "refs/tags/v9.9.9:refs/tags/v9.9.9"'),
   );
+});
+
+// ---- İngilizce kılavuz (Görev 16) ----
+// Yöntem kılavuzu docs/guide.md, sürümün etiketinden; etiket yoksa ve sürüm web/package.json'ın -dev'siz hâliyse
+// çalışma ağacından (etiket.ts).
+
+const SECENEK_EN = { docsDizini: DOCS, surum: '0.4.0', depoKoku: DEPO_KOKU, dil: 'en' as const };
+const cevirEn = (md: string): string => mdTypst(md, SECENEK_EN);
+const gercekEn = (): string => cevirEn(readFileSync(path.join(DOCS, 'user-guide.md'), 'utf8'));
+
+test('en_gonderme_bicimleri: "see 4.2", "see 4.2 and 4.3", "see Section 2" bağlanır; sıradan "see" gönderme değildir', () => {
+  const md = '## 1. A\n\nx\n\n## 2. B\n\n### 2.1 C\n\nGo on (see 2.1 and 2.2), see Section 1. You will see the result.\n\n### 2.2 D\n\ny\n';
+  const typ = cevirEn(md);
+  assert.ok(typ.includes('#bkz(label("bolum-2.1"))[see~2\\.1];'), typ);
+  assert.ok(typ.includes(' and #bkz(label("bolum-2.2"))[2\\.2];'), typ);
+  assert.ok(typ.includes('#bkz(label("bolum-1"))[see~Section~1];'), typ);
+  assert.ok(typ.includes('You will see the result.'), typ);
+  assert.throws(() => cevirEn('## 1. A\n\nsee 9.9\n'), /gönderilen bölüm yok/);
+  assert.throws(() => cevirEn('## 1. A\n\nsee Section 1 and Section 2\n'), /tanınmayan gönderme/);
+});
+
+test('en_sablon_etiketleri: İngilizce gövde dilini söyler; şablon etiketleri İngilizce, Türkçe gövde Türkçe', () => {
+  const md = '## 1. A\n\n> [!TIP]\n> x\n\n## 9. Questions\n\n**Q?** A.\n';
+  const typ = cevirEn(md);
+  assert.match(typ.split('\n')[1] ?? '', /^#show: kilavuz\.with\(tarih: datetime\(year: 2026, month: 12, day: 23\), dil: "en"\)$/);
+  assert.ok(typ.includes('#kapak("0.4.0", "December 2026")'), typ);
+  assert.ok(typ.includes('#kisim("App.", "Appendices", none)'), typ);
+  const yerImleri = derle<string[]>(typ, '', 'query(heading.where(level: 1)).map(h => h.body.text)');
+  assert.deepEqual(yerImleri, ['Part I. Getting started', 'Appendices']);
+  const ustler = derle<string[]>(typ, '#show regex("TIP|İPUCU|CONTENTS|İÇİNDEKİLER|Contents"): it => [#metadata(it.text) <ust>#it]',
+    'query(<ust>).map(m => m.value)');
+  assert.deepEqual(ustler, ['Contents', 'TIP']);
+  // Bilinmeyen dil derlemeyi durdurur (şablon, `--input dil=…`).
+  assert.throws(() => derle(typ.replace(', dil: "en"', ', dil: "xx"')), /bilinmeyen dil: xx/);
+});
+
+test('en_gercek_kilavuz_derlenir: docs/user-guide.md çevrilip derlenir; 20 görsel', () => {
+  const typ = gercekEn();
+  assert.equal([...typ.matchAll(/^#sekil\(/gm)].length, 20);
+  derle(typ);
+});
+
+test('en_elle_secilen_genislikler: Figure 5.2 (%90) ve 6.1 (%91) içindeki 14 px yazı en az 6 punto basılır', () => {
+  const typ = gercekEn();
+  for (const [dosya, no, oran] of [['gruplar-gelismis', '5.2', 90], ['sonuc-karti', '6.1', 91]] as const) {
+    assert.ok(typ.includes(`${dosya}.png", "${no}", `), `Figure ${no} ${dosya} değil`);
+    assert.equal(new RegExp(`${dosya}\\.png", "[^"]+", "[^"]+", genis: (\\d+)%,`).exec(typ)?.[1], String(oran));
+    const cssGenislik = readFileSync(path.join(DOCS, 'user-guide', 'images', `${dosya}.png`)).readUInt32BE(16) / 2;
+    const punto = (14 / cssGenislik) * ((oran / 100) * 156 * (72 / 25.4) - 14);
+    assert.ok(punto >= 6, `Figure ${no}: 14 px yazı ${punto} punto (görsel ${cssGenislik} css px)`);
+  }
+});
+
+test('en_gercek_yapisik_giris: en çok iki satırlık girişi olan her görsel, girişi ve başlığıyla aynı sayfada', () => {
+  yapisikGirisDenetle(gercekEn(), []);
+});
+
+test('en_gercek_bosluklar: İngilizce kılavuzda bölüm içinde üçte birden büyük boşluk yok', () => {
+  const b = bosluklar(gercekEn());
+  assert.ok(b.length > 20, `ölçülen sayfa: ${b.length}`);
+  boslukDenetle(b);
+});
+
+test('en_gercek_gondermeler: her gönderme hedefinin gerçek sayfasını basar', () => {
+  const g = gondermeSayfalari(gercekEn());
+  assert.equal(g.length, 33);
+  for (const x of g) assert.equal(x.basilan, x.hedef, JSON.stringify(x));
+  assert.equal(g.filter((x) => x.etiket.startsWith('capa-')).length, 20);
+  assert.equal(g.filter((x) => x.etiket.startsWith('konu-')).length, 1);
+});
+
+test('en_pdf_dakika_isareti_yok: İngilizce kılavuzun PDF\'inde ′ (U+2032) yok', () => {
+  const k = toUnicodeKarakterleri(pdfDerle(gercekEn()));
+  for (const c of ['’', '0', 'F']) assert.ok(k.has(c), `${c} PDF eşlemelerinde bulunamadı`);
+  assert.equal(k.has('′'), false);
 });

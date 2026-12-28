@@ -10,18 +10,21 @@ import {
   kilavuzBasligiOku,
   type Metinler,
 } from './denetim.ts';
+import { KILAVUZ_DILLERI, dilAyari, type KilavuzDili } from './dil.ts';
 import { GORSEL_ISARETLERI, gorselIsaretleri } from './gorsel-isaretleri.ts';
-import { DEPO_KOKU, YAYIMLANAN_SHA256 } from './html.ts';
+import { DEPO_KOKU, SHA_YER_TUTUCU, YAYIMLANAN_SHA256 } from './html.ts';
 
 const DOCS = path.join(DEPO_KOKU, 'docs');
-const KILAVUZ = path.join(DOCS, 'kullanim-kilavuzu.md');
-const GORSELLER = path.join(DOCS, 'kullanim-kilavuzu', 'gorseller');
 const SHA = YAYIMLANAN_SHA256;
-const VARYANT_NOTU = '*Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*';
 
-const md = (): string => readFileSync(KILAVUZ, 'utf8');
-const metinler = (): Metinler =>
-  JSON.parse(readFileSync(path.join(GORSELLER, 'metinler.json'), 'utf8')) as Metinler;
+// İki dil (Görev 16): genel denetimler her dilin kılavuzunda, kendi metin dosyası ve görselleriyle koşar.
+const kilavuzYolu = (dil: KilavuzDili): string => path.join(DEPO_KOKU, dilAyari(dil).md);
+const gorselDizini = (dil: KilavuzDili): string => path.join(DEPO_KOKU, dilAyari(dil).gorselDizini);
+const varyantNotu = (dil: KilavuzDili): string => `*${dilAyari(dil).varyantNotu}*`;
+const mdDil = (dil: KilavuzDili): string => readFileSync(kilavuzYolu(dil), 'utf8');
+const metinlerDil = (dil: KilavuzDili): Metinler =>
+  JSON.parse(readFileSync(path.join(gorselDizini(dil), dilAyari(dil).metinDosyasi), 'utf8')) as Metinler;
+const md = (): string => mdDil('tr');
 
 type Gorsel = { alt: string; yol: string; satir: number };
 
@@ -35,58 +38,65 @@ function gorseller(metin: string): Gorsel[] {
   return sonuc;
 }
 
-test('kılavuzdaki her işaret metinler.json\'da var', () => {
-  const eksik = eksikIsaretler(isaretleriCikar(md()), metinler().ekranlar);
-  assert.deepEqual(
-    eksik,
-    [],
-    `metinler.json'da bulunmayan işaretler:\n${eksik.map((i) => `  ${i.tur}: ${i.metin}`).join('\n')}`,
-  );
-});
+for (const dil of KILAVUZ_DILLERI) {
+  const dosya = dilAyari(dil).metinDosyasi;
 
-test('SHA ve sürüm kılavuzla aynı', () => {
-  const m = metinler();
-  const baslik = kilavuzBasligiOku(md());
-  assert.deepEqual(baslik, { surum: m.surum, htmlSha256: m.html_sha256 });
-  assert.equal(baslik.htmlSha256, SHA);
-});
-
-test('görseller var, alt metinli ve artık görsel yok', () => {
-  const liste = gorseller(md());
-  assert.ok(liste.length > 0, 'kılavuzda görsel yok');
-  for (const g of liste) {
-    const tam = path.resolve(DOCS, decodeURI(g.yol));
-    assert.ok(existsSync(tam), `görsel diskte yok: ${g.yol}`);
-    assert.ok(g.alt.trim().length >= 10, `alt metni kısa ya da boş: ${g.yol}`);
-  }
-  const kullanilan = new Set(liste.map((g) => path.resolve(DOCS, decodeURI(g.yol))));
-  const diskteki = new Set(
-    readdirSync(GORSELLER)
-      .filter((d) => d.endsWith('.png'))
-      .map((d) => path.join(GORSELLER, d)),
-  );
-  const artik = [...diskteki].filter((d) => !kullanilan.has(d)).map((d) => path.basename(d));
-  const disarida = [...kullanilan].filter((d) => !diskteki.has(d)).map((d) => path.relative(DOCS, d));
-  assert.deepEqual(artik, [], `kılavuzda kullanılmayan görseller: ${artik.join(', ')}`);
-  assert.deepEqual(disarida, [], `görsel klasörü dışındaki görseller: ${disarida.join(', ')}`);
-});
-
-test('varyant görsellerinin altında birebir not var', () => {
-  const metin = md();
-  const satirlar = metin.split('\n');
-  const notlu = gorseller(metin).filter((g) => {
-    const ad = path.basename(g.yol);
-    return ad.startsWith('varyant-') || ad === 'sablon-bandi.png' || ad === 'sablon-satiri.png';
+  test(`[${dil}] kılavuzdaki her işaret ${dosya}'da var`, () => {
+    const eksik = eksikIsaretler(isaretleriCikar(mdDil(dil)), metinlerDil(dil).ekranlar);
+    assert.deepEqual(
+      eksik,
+      [],
+      `${dosya}'da bulunmayan işaretler:\n${eksik.map((i) => `  ${i.tur}: ${i.metin}`).join('\n')}`,
+    );
   });
-  assert.equal(notlu.length, 8, 'altı varyant görseli, sablon-bandi ve sablon-satiri bekleniyordu');
-  for (const g of notlu) {
-    // Art arda görsellerde (sablon-bandi + sablon-satiri) not grubun sonundadır: aradaki görsel atlanır.
-    const sonraki = satirlar
-      .slice(g.satir + 1)
-      .find((s) => s.trim() !== '' && !/^!\[[^\]]*\]\([^)]+\)\s*$/.test(s.trim()));
-    assert.equal(sonraki?.trim(), VARYANT_NOTU, `${g.yol} görselinin altında not yok ya da farklı`);
-  }
-});
+
+  test(`[${dil}] SHA ve sürüm kılavuzla aynı; yer tutucu SHA başlıkta işaretli`, () => {
+    const m = metinlerDil(dil);
+    const { yerTutucu, ...baslik } = kilavuzBasligiOku(mdDil(dil));
+    assert.deepEqual(baslik, { surum: m.surum, htmlSha256: m.html_sha256 });
+    assert.equal(baslik.htmlSha256, SHA);
+    // SHA yer tutucuysa (html.ts) kılavuzun ilk satırı bunu ` yer_tutucu` ile söyler; yayımda ikisi birlikte kalkar.
+    assert.equal(yerTutucu === true, SHA_YER_TUTUCU, 'kılavuzun ilk satırındaki yer_tutucu işareti html.ts ile tutmuyor');
+  });
+
+  test(`[${dil}] görseller var, alt metinli ve artık görsel yok`, () => {
+    const liste = gorseller(mdDil(dil));
+    const klasor = gorselDizini(dil);
+    assert.ok(liste.length > 0, 'kılavuzda görsel yok');
+    for (const g of liste) {
+      const tam = path.resolve(DOCS, decodeURI(g.yol));
+      assert.ok(existsSync(tam), `görsel diskte yok: ${g.yol}`);
+      assert.ok(g.alt.trim().length >= 10, `alt metni kısa ya da boş: ${g.yol}`);
+    }
+    const kullanilan = new Set(liste.map((g) => path.resolve(DOCS, decodeURI(g.yol))));
+    const diskteki = new Set(
+      readdirSync(klasor)
+        .filter((d) => d.endsWith('.png'))
+        .map((d) => path.join(klasor, d)),
+    );
+    const artik = [...diskteki].filter((d) => !kullanilan.has(d)).map((d) => path.basename(d));
+    const disarida = [...kullanilan].filter((d) => !diskteki.has(d)).map((d) => path.relative(DOCS, d));
+    assert.deepEqual(artik, [], `kılavuzda kullanılmayan görseller: ${artik.join(', ')}`);
+    assert.deepEqual(disarida, [], `görsel klasörü dışındaki görseller: ${disarida.join(', ')}`);
+  });
+
+  test(`[${dil}] varyant görsellerinin altında birebir not var`, () => {
+    const metin = mdDil(dil);
+    const satirlar = metin.split('\n');
+    const notlu = gorseller(metin).filter((g) => {
+      const ad = path.basename(g.yol);
+      return ad.startsWith('varyant-') || ad === 'sablon-bandi.png' || ad === 'sablon-satiri.png';
+    });
+    assert.equal(notlu.length, 8, 'altı varyant görseli, sablon-bandi ve sablon-satiri bekleniyordu');
+    for (const g of notlu) {
+      // Art arda görsellerde (sablon-bandi + sablon-satiri) not grubun sonundadır: aradaki görsel atlanır.
+      const sonraki = satirlar
+        .slice(g.satir + 1)
+        .find((s) => s.trim() !== '' && !/^!\[[^\]]*\]\([^)]+\)\s*$/.test(s.trim()));
+      assert.equal(sonraki?.trim(), varyantNotu(dil), `${g.yol} görselinin altında not yok ya da farklı`);
+    }
+  });
+}
 
 test('türü değiştir iki yönüyle anlatılır', () => {
   const satirlar = md().split('\n');
@@ -204,15 +214,17 @@ function gruplar(liste: { ad: string; aciklama: string; grup: number }[]): { adl
   return [...sonuc.values()];
 }
 
-test('isaret_sirasi: her görselin (art arda görsellerde grubun) işaretleri metinde ilk geçtikleri sırayla artar (①, ②, ③…)', () => {
-  const aciklamalar = gorselAciklamalari(md());
-  assert.equal(aciklamalar.length, Object.keys(GORSEL_ISARETLERI).length, 'her görselin işaret listesi olmalı');
-  const hatalar = gruplar(aciklamalar)
-    .map(({ adlar, aciklama }) =>
-      isaretSirasiHatasi(adlar.join(' + '), adlar.flatMap((ad) => gorselIsaretleri(ad).map((i) => i.numara)), aciklama))
-    .filter((h): h is string => h !== undefined);
-  assert.deepEqual(hatalar, []);
-});
+for (const dil of KILAVUZ_DILLERI) {
+  test(`[${dil}] isaret_sirasi: her görselin (art arda görsellerde grubun) işaretleri metinde ilk geçtikleri sırayla artar (①, ②, ③…)`, () => {
+    const aciklamalar = gorselAciklamalari(mdDil(dil));
+    assert.equal(aciklamalar.length, Object.keys(GORSEL_ISARETLERI).length, 'her görselin işaret listesi olmalı');
+    const hatalar = gruplar(aciklamalar)
+      .map(({ adlar, aciklama }) =>
+        isaretSirasiHatasi(adlar.join(' + '), adlar.flatMap((ad) => gorselIsaretleri(ad, dil).map((i) => i.numara)), aciklama))
+      .filter((h): h is string => h !== undefined);
+    assert.deepEqual(hatalar, []);
+  });
+}
 
 test('ekran okuyucu etiketi kılavuzda geçmez', () => {
   const temiz = md().split('Hangi bilgiler dengelensin?').join('');

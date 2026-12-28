@@ -516,8 +516,8 @@ Yer: hata kutusu · hatalar.ts.
 | `web:hata.metinler.ISTEMCI_KAPALI` | hata kutusu | Hesap motoru kapalı. Sayfayı yenileyin. | The calculation engine is closed. Reload the page. | — | Kesin (27 Aralık) |
 | `web:hata.metinler.ILETI_GONDERILEMEDI` | hata kutusu | Dosya hesap motoruna gönderilemedi. Dosyayı yeniden seçin. | The file could not be sent to the calculation engine. Choose the file again. | — | Kesin (27 Aralık) |
 | `web:hata.metinler.IS_SURUYOR` | hata kutusu | Gruplar zaten oluşturuluyor. Bitmesini bekleyin ya da iptal edin. | Groups are already being created. Wait for it to finish or cancel it. | — | Kesin (27 Aralık) |
-| `web:hata.metinler.IPTAL_EDILDI` | hata kutusu | İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz. | Cancelled. You can change the settings and try again. | — | Kesin (27 Aralık) |
-| `web:hata.metinler.OKUMA_IPTAL_EDILDI` | hata kutusu | İptal edildi. | Cancelled. | — | Kesin (27 Aralık) |
+| `web:hata.metinler.IPTAL_EDILDI` | hata kutusu | İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz. | Canceled. You can change the settings and try again. | — | Kesin (28 Aralık) |
+| `web:hata.metinler.OKUMA_IPTAL_EDILDI` | hata kutusu | İptal edildi. | Canceled. | — | Kesin (28 Aralık) |
 | `web:hata.metinler.ANALIZ_YOK` | hata kutusu | Dosyanın bilgileri hesap motorunda bulunamadı. Dosyayı yeniden seçin. | The file’s information was not found in the calculation engine. Choose the file again. | — | Kesin (27 Aralık) |
 | `web:hata.metinler.WASM_BASLATILAMADI` | hata kutusu | Hesaplama modülü bu tarayıcıda başlatılamadı. Tarayıcınızı güncelleyip sayfayı yeniden açın. | The calculation module could not be started in this browser. Update your browser and open the page again. | — | Kesin (27 Aralık) |
 | `web:hata.metinler.BILINMEYEN` | hata kutusu | Beklenmeyen bir hata oluştu. Sayfayı yenileyip yeniden deneyin. | An unexpected error occurred. Reload the page and try again. | — | Kesin (27 Aralık) |
@@ -546,7 +546,7 @@ Yer: hata kutusu, Ayrıntı · wasm-client.ts, worker.ts.
 
 | Anahtar | Yer | TR (kesin, harfiyen) | EN (kesin) | Değişen yerler | Durum |
 |---|---|---|---|---|---|
-| `web:teknik.isIptal` | Ayrıntı | İş iptal edildi | Job cancelled | — | Kesin (27 Aralık) |
+| `web:teknik.isIptal` | Ayrıntı | İş iptal edildi | Job canceled | — | Kesin (28 Aralık) |
 | `web:teknik.atamaSuruyor` | Ayrıntı | Bir atama zaten çalışıyor | An assignment is already running | — | Kesin (27 Aralık) |
 | `web:teknik.zamanAsimi` | Ayrıntı | Worker {ms} ms içinde hazır olmadı | Worker was not ready within {ms} ms | `{ms}` | Kesin (27 Aralık) |
 | `web:teknik.kullanilamaz` | Ayrıntı | Worker kullanılamaz ({kod}): {ayrinti} | Worker unavailable ({kod}): {ayrinti} | `{kod}`, `{ayrinti}` | Kesin (27 Aralık) |

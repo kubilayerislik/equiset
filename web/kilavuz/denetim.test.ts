@@ -78,6 +78,12 @@ test('başlık okunur', () => {
     kilavuzBasligiOku('<!-- kilavuz: surum=0.3.0 html_sha256=' + 'a'.repeat(64) + ' -->\n# X'),
     { surum: '0.3.0', htmlSha256: 'a'.repeat(64) },
   );
+  // Yer tutucu SHA (Görev 16): işaret yalnızca bu yazımla tanınır.
+  assert.deepEqual(
+    kilavuzBasligiOku('<!-- kilavuz: surum=0.4.0 html_sha256=' + 'b'.repeat(64) + ' yer_tutucu -->\n# X'),
+    { surum: '0.4.0', htmlSha256: 'b'.repeat(64), yerTutucu: true },
+  );
+  assert.throws(() => kilavuzBasligiOku('<!-- kilavuz: surum=0.4.0 html_sha256=' + 'b'.repeat(64) + ' yer tutucu -->\n'));
 });
 
 test('başlık ilk satırda değilse hata', () => {

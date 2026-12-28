@@ -12,7 +12,10 @@ import { BASKI_TARIHI, githubCapasi, kilavuzBasliklari, mdTypst } from './typst.
 const DOCS = path.join(DEPO_KOKU, 'docs');
 // Sürüm KILAVUZ_SURUMU'dur: CI yalnız bu sürümün etiketini getirir (etiket.ts); eski bir sürümde kalan test CI'da
 // yöntem kılavuzunu okuyamaz (docs/surum-yayimlama.md).
-const SECENEK = { docsDizini: DOCS, surum: KILAVUZ_SURUMU, depoKoku: DEPO_KOKU };
+// Etiketsiz okumanın uyarısı (yayım adayında her çeviride bir satır) testlerde susturulur; uyarının kendisini
+// etiket.test.ts denetler.
+const sessiz = (): void => {};
+const SECENEK = { docsDizini: DOCS, surum: KILAVUZ_SURUMU, depoKoku: DEPO_KOKU, uyar: sessiz };
 const G = 'kullanim-kilavuzu/gorseller/';
 const YONTEM = `https://github.com/kubilayerislik/equiset/blob/v${KILAVUZ_SURUMU}/docs/kilavuz.md`;
 
@@ -616,8 +619,8 @@ test('bkz_yontem_baglantisi: "bkz." ardından gelen yöntem kılavuzu bağlantı
 
 test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı başlangıç, kısım I sırası', () => {
   const md = [
-    '<!-- kilavuz: surum=0.3.1 html_sha256=' + 'a'.repeat(64) + ' -->',
-    'Bu kılavuz Equiset v0.3.1 (`equiset-v0.3.1.html`) içindir.',
+    `<!-- kilavuz: surum=${KILAVUZ_SURUMU} html_sha256=${'a'.repeat(64)} -->`,
+    `Bu kılavuz Equiset v${KILAVUZ_SURUMU} (\`equiset-v${KILAVUZ_SURUMU}.html\`) içindir.`,
     '',
     '# Equiset kullanım kılavuzu',
     '',
@@ -647,7 +650,10 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
   }
   assert.ok(typ.includes('#enum(tight: true, start: 1, [Dosyayı seçin: #etiket("Devam");.], [Bilgileri seçin.])'), typ);
   assert.doesNotMatch(typ, /kilavuz: surum/);
-  assert.ok(typ.includes('Bu kılavuz Equiset v0\\.3\\.1 (#kod("equiset-v0.3.1.html");) içindir.'), typ);
+  assert.ok(
+    typ.includes(`Bu kılavuz Equiset v${KILAVUZ_SURUMU.replace(/\./g, '\\.')} (#kod("equiset-v${KILAVUZ_SURUMU}.html");) içindir.`),
+    typ,
+  );
   assert.throws(() => cevir('## 1. A\n\n## Numarasız sonra\n'), /numarasız/);
   derle(typ);
 });
@@ -678,8 +684,8 @@ test('baski_tarihi_tek_sabit: kapaktaki ay, künyedeki baskı tarihi ve PDF tari
 // ---- Uçtan uca ----
 
 /** Görev 3'ün biçimini taşıyan küçük örnek: başlıklı görseller, kutular, çapalar, hızlı başlangıç, SSS grupları. */
-const ORNEK_MD = `<!-- kilavuz: surum=0.3.1 html_sha256=${'a'.repeat(64)} -->
-Bu kılavuz Equiset v0.3.1 (\`equiset-v0.3.1.html\`) içindir.
+const ORNEK_MD = `<!-- kilavuz: surum=${KILAVUZ_SURUMU} html_sha256=${'a'.repeat(64)} -->
+Bu kılavuz Equiset v${KILAVUZ_SURUMU} (\`equiset-v${KILAVUZ_SURUMU}.html\`) içindir.
 
 # Equiset kullanım kılavuzu
 
@@ -1675,7 +1681,7 @@ test('yontem_etiketi_yok: sürüm etiketi bu kopyada yoksa ileti etiketi ve git 
 // Yöntem kılavuzu docs/guide.md, sürümün etiketinden; etiket yoksa ve sürüm web/package.json'ın -dev'siz hâliyse
 // çalışma ağacından (etiket.ts).
 
-const SECENEK_EN = { docsDizini: DOCS, surum: '0.4.0', depoKoku: DEPO_KOKU, dil: 'en' as const };
+const SECENEK_EN = { docsDizini: DOCS, surum: KILAVUZ_SURUMU, depoKoku: DEPO_KOKU, dil: 'en' as const, uyar: sessiz };
 const cevirEn = (md: string): string => mdTypst(md, SECENEK_EN);
 const gercekEn = (): string => cevirEn(readFileSync(path.join(DOCS, 'user-guide.md'), 'utf8'));
 
@@ -1694,7 +1700,7 @@ test('en_sablon_etiketleri: İngilizce gövde dilini söyler; şablon etiketleri
   const md = '## 1. A\n\n> [!TIP]\n> x\n\n## 9. Questions\n\n**Q?** A.\n';
   const typ = cevirEn(md);
   assert.match(typ.split('\n')[1] ?? '', /^#show: kilavuz\.with\(tarih: datetime\(year: 2026, month: 12, day: 23\), dil: "en"\)$/);
-  assert.ok(typ.includes('#kapak("0.4.0", "December 2026")'), typ);
+  assert.ok(typ.includes(`#kapak("${KILAVUZ_SURUMU}", "December 2026")`), typ);
   assert.ok(typ.includes('#kisim("App.", "Appendices", none)'), typ);
   const yerImleri = derle<string[]>(typ, '', 'query(heading.where(level: 1)).map(h => h.body.text)');
   assert.deepEqual(yerImleri, ['Part I. Getting started', 'Appendices']);

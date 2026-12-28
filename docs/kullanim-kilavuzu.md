@@ -393,7 +393,7 @@ Atamayla ilgili uyarılar varsa (örneğin orantılı dağıtım yapılamadıysa
 
 Grup adları varsayılan çiftse her APA sayfası kendi dilinin adlarını kullanır: APA Tablo'da Deney ve Kontrol, APA Table'da Treatment ve Control. Kendi verdiğiniz adlar iki sayfada da aynı kalır.
 
-Atanmama nedeni iki türlüdür: "Eksik veri" ([[Gruplara alma]] seçiliyken açık bir bilgisi boş olan kişi) ya da "Rastgele seçilmedi" (grup büyüklüklerinin toplamı kişi sayısından az olduğu için rastgele dışarıda kalan kişi). Sayfaların ayrıntılı anlatımı: [docs/kilavuz.md](kilavuz.md#6-sonuç-dosyası-ve-parametreler-sayfası).
+Atanmama nedeni iki türlüdür: "Eksik veri" ([[Gruplara alma]] seçiliyken açık bir bilgisi boş olan kişi) ya da "Rastgele seçilmedi" (grupların toplamı gruplara alınabilecek kişi sayısından az olduğu için rastgele dışarıda kalan kişi). Sayfaların ayrıntılı anlatımı: [docs/kilavuz.md](kilavuz.md#6-sonuç-dosyası-ve-parametreler-sayfası).
 
 > [!WARNING]
 > **Sonuç dosyası kişisel veri içerir.** Atama sayfası katılımcı listenizin tamamını içerir: dosyanızdaki adlar, numaralar ve diğer bilgiler. Bu dosyayı katılımcı listeniz kadar özenle saklayın:

@@ -5,8 +5,8 @@ Kayıt: 27 Aralık 2026. Plan: `docs/superpowers/plans/2026-12-24-v040-ingilizce
 
 **Durum: kesin (proje sahibi, 27 Aralık 2026).** Proje sahibinin kesin metin dosyası (`v040-kesin-metinler.md`,
 SHA-256 `1df53e8995d4eca44c8e5d2806e588ae051be660cc1e75eb8bafa9eb67c50502`; depoda değil) bu tablonun taslağına
-(`0225c84`) uygulandı. Dosyada geçmeyen her satır taslağıyla kesinleşti: TR bugünkü metin, EN tablodaki taslak. Bütün
-satırların durumu "Kesin (27 Aralık)". Tablodaki her TR metni koddakiyle harfiyen aynıdır (bölüm 10).
+(`0225c84`) uygulandı. Dosyada geçmeyen her satır taslağıyla kesinleşti: TR bugünkü metin, EN tablodaki taslak. Her
+satır "Kesin (27 Aralık)" ya da "Kesin (28 Aralık)" (üç İngilizce metnin ABD yazımı, proje sahibi 28 Aralık). Tablodaki her TR metni koddakiyle harfiyen aynıdır (bölüm 10).
 
 ## Nasıl okunur
 
@@ -28,7 +28,7 @@ satırların durumu "Kesin (27 Aralık)". Tablodaki her TR metni koddakiyle harf
   "EN tekil–çoğul" durumundaki satırlarda tablo çoğul biçimi gösterir (dallı olanlarda iki biçimi de); tekil biçim
   kalıbın içindedir.
 - **Değişen yerler.** TR metnindeki yer tutucular.
-- **Durum.** "Kesin (27 Aralık)" bütün satırlarda. Ekler: "TR = EN" (iki dilde aynı); "**donmuş ad**" (K7: yayımla
+- **Durum.** Her satır "Kesin (27 Aralık)" ya da "Kesin (28 Aralık)". Ekler: "TR = EN" (iki dilde aynı); "**donmuş ad**" (K7: yayımla
   donar, sonraki sürümlerde değişmez); "iç hata" (yalnızca yazılım hatasında görünür); **Kn**: ilgili karar.
 
 ## Sayım

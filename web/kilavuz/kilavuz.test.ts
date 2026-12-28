@@ -230,3 +230,35 @@ test('ekran okuyucu etiketi kılavuzda geçmez', () => {
   const temiz = md().split('Hangi bilgiler dengelensin?').join('');
   assert.doesNotMatch(temiz, /dengelensin/);
 });
+
+// İngilizce karşılıklar (Görev 16 gözden geçirmesi, M7).
+
+test('[en] ekran okuyucu etiketi kılavuzda geçmez: anahtarın erişilebilir adı ("Balance Age") yazılmaz', () => {
+  // `bilgiler.dengelensinEtiketi`: "Balance {başlık}". "Balance report", "Balance strictness" gibi adlar başka şeydir.
+  assert.doesNotMatch(mdDil('en'), /\bBalance (ID|Age|Gender|Education|City|Pretest|Income|Branch)\b/);
+});
+
+test('[en] change type iki yönüyle anlatılır', () => {
+  const satirlar = mdDil('en').split('\n');
+  const bas = satirlar.findIndex((s) => /^#{2,4} .*change type/.test(s));
+  assert.ok(bas >= 0, '"change type" başlıklı bölüm yok');
+  const duzey = (satirlar[bas] ?? '').match(/^#+/)?.[0].length ?? 0;
+  const son = satirlar.findIndex((s, i) => {
+    if (i <= bas) return false;
+    const m = /^(#+) /.exec(s);
+    return m !== null && (m[1] ?? '').length <= duzey;
+  });
+  const bolum = bosluklariBirlestir(satirlar.slice(bas, son < 0 ? undefined : son).join('\n'));
+  for (const parca of [
+    'Pretest',
+    'school code',
+    'varyant-tur-once.png',
+    'varyant-tur-sonra.png',
+    'The scores of a short pretest from 0 to 8 have only a few different values, so the program may take this column for categories. A score is an amount; make its type Number. This way its mean is balanced between the groups.',
+    'It can also go the other way: the program takes a column with more than 10 different numbers, such as a school code, for a Number. These numbers are not an amount but names, so change its type to categories.',
+    // Türkçedeki onaylı tür önerisi kuralının karşılığı (suggest.rs).
+    'The program guesses Number for columns that contain only numbers and have more than 10 different values, and categories for those with fewer different values. If the list has fewer than 20 filled cells, the limit is half the number of filled cells. Numbers with a leading zero (e.g. 007) count as categories.',
+  ]) {
+    assert.ok(bolum.includes(parca), `"change type" bölümünde yok: ${parca}`);
+  }
+});

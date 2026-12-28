@@ -183,7 +183,7 @@ If some numbers in a column use a point and others a comma, the program does not
 
 *A copy of the sample file, changed to show this situation.*
 
-① In this copy two more categories were added to the City column: {{2 rare categories (Kars, Artvin) will be treated together as “Other”.}} Categories with one or two people are hard to balance; treating them together makes balancing easier. The suggestion is applied by default. ② If you want to keep the categories separate, press the [[Keep separate]] link. The merging is used only in the calculation: on the Assignment sheet of the Excel file, the people's original values (Kars, Artvin) stay as they are. A category in your data written exactly as “Other” (or as the Turkish “Diğer”) counts as this same “Other” category in assignments made with Equiset v0.4.0.
+① In this copy two more categories were added to the City column: {{2 rare categories (Kars, Artvin) will be treated together as “Other”.}} Categories with one or two people are hard to balance; treating them together makes balancing easier. The suggestion is applied by default. ② If you want to keep the categories separate, press the [[Keep separate]] link. The merging is used only in the calculation: on the Assignment sheet of the Excel file, the people's original values (Kars, Artvin) stay as they are. A category in your data written exactly as the Turkish “Diğer” counts as this same “Other” category; in assignments made with Equiset v0.4.0, a category written exactly as “Other” does too.
 
 **A column with the same value for everyone.** If everyone has the same value in a column, that variable does not tell the two groups apart; there is nothing to balance.
 
@@ -389,7 +389,7 @@ The [[Download Excel]] button downloads a file named `equiset-result-<file name>
 
 If the group names are the default pair, each APA sheet uses its own language's names: Deney and Kontrol in APA Tablo, Treatment and Control in APA Table. Names you gave yourself stay the same on both sheets.
 
-There are two reasons for not being assigned: "Missing data" (a person with an empty variable that is on while [[Exclude]] is selected) or "Left out at random" (a person left out at random because the total of the group sizes is smaller than the number of people). A detailed description of the sheets: [docs/guide.md](guide.md#6-the-result-file-and-the-parameters-sheet).
+There are two reasons for not being assigned: "Missing data" (a person with an empty variable that is on while [[Exclude]] is selected) or "Left out at random" (a person left out at random because the two groups together are smaller than the number of people who could be assigned). A detailed description of the sheets: [docs/guide.md](guide.md#6-the-result-file-and-the-parameters-sheet).
 
 > [!WARNING]
 > **The result file contains personal data.** The Assignment sheet contains your whole participant list: the names, numbers and other information in your file. Keep this file as carefully as your participant list:

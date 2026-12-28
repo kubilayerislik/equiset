@@ -27,7 +27,8 @@ function gez(jetonlar: Token[], ziyaret: (j: Token) => void): void {
 const jetonlar = (): Token[] => new Marked({ gfm: true }).lexer(md());
 
 test('yontem_capalari_surum_basliklarinda_var: her kilavuz.md#… çapası KILAVUZ_SURUMU başlıklarından üretilir', () => {
-  const capalar = kilavuzBasliklari(yontemKilavuzu(DEPO_KOKU, KILAVUZ_SURUMU));
+  // Etiketsiz okumanın uyarısı burada susturulur (etiket.test.ts denetler).
+  const capalar = kilavuzBasliklari(yontemKilavuzu(DEPO_KOKU, KILAVUZ_SURUMU, () => {}));
   const bulunan: string[] = [];
   const capasiz: string[] = [];
   gez(jetonlar(), (j) => {
@@ -47,7 +48,7 @@ test('yontem_capalari_surum_basliklarinda_var: her kilavuz.md#… çapası KILAV
 test('github_adresi_yalnizca_kunyede: Markdown\'da yok; Typst çıktısında görünür metin olarak yalnızca künyede', () => {
   const metin = md();
   assert.ok(!metin.includes(GITHUB), 'kılavuz Markdown\'unda GitHub adresi geçiyor');
-  const typ = mdTypst(metin, { docsDizini: DOCS, surum: KILAVUZ_SURUMU, depoKoku: DEPO_KOKU });
+  const typ = mdTypst(metin, { docsDizini: DOCS, surum: KILAVUZ_SURUMU, depoKoku: DEPO_KOKU, uyar: () => {} });
   const kunye = typ.split('\n').filter((s) => s.startsWith('#kunye('));
   assert.equal(kunye.length, 1);
   assert.ok(kunye[0]?.includes(GITHUB), 'künyede GitHub adresi yok');

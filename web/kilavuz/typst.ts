@@ -17,6 +17,8 @@ export type Secenek = {
   depoKoku: string;
   baskiTarihi?: Tarih | undefined;
   dil?: KilavuzDili | undefined;
+  /** Yöntem kılavuzu etiketsiz okununca yazılan uyarı (yontemKilavuzu); verilmezse console.warn. Testler susturur. */
+  uyar?: ((satir: string) => void) | undefined;
 };
 export type YontemBasligi = { numara: string | null; metin: string };
 
@@ -921,7 +923,7 @@ class Cevirici {
   private yontemBaslik(): Map<string, YontemBasligi> {
     if (!this.yontemBasliklari) {
       this.yontemBasliklari = kilavuzBasliklari(
-        yontemKilavuzu(this.secenek.depoKoku, this.secenek.surum, undefined, this.ayar.yontemDosyasi),
+        yontemKilavuzu(this.secenek.depoKoku, this.secenek.surum, this.secenek.uyar, this.ayar.yontemDosyasi),
       );
     }
     return this.yontemBasliklari;

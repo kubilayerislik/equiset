@@ -12,6 +12,7 @@ import { test, expect } from '../e2e/yardimci.ts';
 import type { Metinler } from './denetim.ts';
 import { dilAyari, dilOku, type KilavuzDili } from './dil.ts';
 import { ARAYUZ_METINLERI, TUR_BASLIKLARI, gorselIsaretleri, satirSecici } from './gorsel-isaretleri.ts';
+import { kirilmaIzinleri, komsuIzinleri } from './izinler.ts';
 import { DEPO_KOKU, KILAVUZ_SURUMU, kilavuzHtml } from './html.ts';
 import {
   caplariDenetle,
@@ -101,42 +102,17 @@ const DIL_PENCERELERI: Record<KilavuzDili, Partial<Record<string, number>>> = {
     'bilgiler-liste': TAM_PENCERE,
     'sablon-satiri': TAM_PENCERE,
     // 1280 px'te İngilizce yardım satırları kartı boydan boya doldurur (kırpım ~1010 px); %74 baskıda yazı 4,3
-    // punto olur. 900 px'te satırlar yeniden kırılır: paragraf içi kırılma izni (DIL_KIRILMA_IZINLERI; onaylı).
+    // punto olur. 900 px'te satırlar yeniden kırılır: paragraf içi kırılma izni (izinler.ts; onaylı).
     'gruplar-gelismis': 900,
   },
-};
-/**
- * Yalnız bir dilin görsellerinde verilen paragraf içi satır kırılması izni; Türkçe izinlerle (KIRILMA_IZINLERI) aynı
- * kural: öğeler, sıra, satır ve sütunlar aynı kalır.
- */
-const DIL_KIRILMA_IZINLERI: Record<KilavuzDili, string[]> = {
-  tr: [],
-  en: [
-    // Proje sahibi, 28 Aralık 2026 (Görev 16), yalnız bu görsel: 1280 px'te İngilizce yardım satırları baskıda 4,3 punto;
-    // 900 px'te 6 puntonun üstünde, ama bir yardım paragrafı yeniden kırılıyor.
-    'gruplar-gelismis',
-  ],
 };
 for (const [ad, pencere] of Object.entries(DIL_PENCERELERI[DIL])) {
   if (!(ad in PENCERELER)) throw new Error(`${ad}: DIL_PENCERELERI'nde bilinmeyen görsel`);
   PENCERELER[ad] = pencere as number;
 }
-/** Proje sahibinin onayladığı izin: "paragraf içi satır kırılması serbest" (öğeler, sıra, satır ve sütunlar yine aynı). */
-const KIRILMA_IZINLERI = [
-  'sonuc-karti',
-  // Görev 31 A kararları (proje sahibi, 20 Aralık 2026): 1280 px'te baskıda en küçük yazı 6 puntonun altına
-  // iniyordu.
-  'bilgiler-liste',
-  'sablon-satiri',
-  ...DIL_KIRILMA_IZINLERI[DIL],
-];
-/**
- * Kırılma izninin genişletilmiş hâli (proje sahibi, 21 Aralık 2026; yalnız bilgiler-liste ve sablon-bandi'nin
- * satırı, madde 8'den beri ayrı görsel sablon-satiri): izinle yeniden
- * kırılan yardım satırının komşusu (dikeyde ortalı "dengelenir" yazısı, anahtar, Onayla) yanından üstüne ya da
- * altına geçebilir. Öteki görsellerde denetim aynen kalır.
- */
-const KOMSU_IZINLERI = ['bilgiler-liste', 'sablon-satiri'];
+/** Paragraf içi kırılma ve komşu izinleri, yalnız bu dilin görsellerine (izinler.ts; onaylar ve nedenleri orada). */
+const KIRILMA_IZINLERI = kirilmaIzinleri(DIL);
+const KOMSU_IZINLERI = komsuIzinleri(DIL);
 const GORSEL_SAYISI = Object.keys(PENCERELER).length;
 /** playwright.kilavuz.config.ts'teki aygıt ölçeği (deviceScaleFactor). */
 const OLCEK = 2;
@@ -970,7 +946,6 @@ test(`kılavuz görselleri ve ${AYAR.metinDosyasi} (${DIL})`, async ({ page, con
   console.log(`toplam ${boyutlar.length} görsel, ${(toplam / 1024).toFixed(1)} KB`);
   if (toplam > TOPLAM_SINIR) console.log(`BÜTÇE AŞIMI: toplam ${(toplam / 1024).toFixed(1)} KB > 5 MB`);
   expect(boyutlar.length).toBe(GORSEL_SAYISI);
-  // İngilizcede 1280 px'te alınan görselin (DIL_PENCERELERI) Türkçe izni karşılaştırılmaz; o dilde sayılmaz.
-  const izinler = KIRILMA_IZINLERI.filter((ad) => DIL_PENCERELERI[DIL][ad] !== TAM_PENCERE);
-  expect(kullanilmayanIzinler(izinler, karsilastirilan), 'karşılaştırılmayan görsele verilmiş kırılma izni').toEqual([]);
+  // İzinler dil başınadır (izinler.ts): bu dilin her izni bu koşuda kullanılmış olmalı.
+  expect(kullanilmayanIzinler(KIRILMA_IZINLERI, karsilastirilan), 'karşılaştırılmayan görsele verilmiş kırılma izni').toEqual([]);
 });

@@ -4,15 +4,17 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { DEPO_KOKU } from './html.ts';
+import { DEPO_KOKU, KILAVUZ_SURUMU } from './html.ts';
 import { YAPI_IFADESI, boslukDenetle, pdfAkisi, sayfaBosluklari, type SayfaBoslugu, type Yapi } from './sayfa-bosluk.ts';
 import { typstDegerlendir, typstDerle } from './typst-derle.ts';
 import { BASKI_TARIHI, githubCapasi, kilavuzBasliklari, mdTypst } from './typst.ts';
 
 const DOCS = path.join(DEPO_KOKU, 'docs');
-const SECENEK = { docsDizini: DOCS, surum: '0.3.1', depoKoku: DEPO_KOKU };
+// Sürüm KILAVUZ_SURUMU'dur: CI yalnız bu sürümün etiketini getirir (etiket.ts); eski bir sürümde kalan test CI'da
+// yöntem kılavuzunu okuyamaz (docs/surum-yayimlama.md).
+const SECENEK = { docsDizini: DOCS, surum: KILAVUZ_SURUMU, depoKoku: DEPO_KOKU };
 const G = 'kullanim-kilavuzu/gorseller/';
-const YONTEM = 'https://github.com/kubilayerislik/equiset/blob/v0.3.1/docs/kilavuz.md';
+const YONTEM = `https://github.com/kubilayerislik/equiset/blob/v${KILAVUZ_SURUMU}/docs/kilavuz.md`;
 
 const cevir = (md: string): string => mdTypst(md, SECENEK);
 
@@ -575,7 +577,7 @@ test('tablo: GFM tablosu tablo() olur, hücrelerde kalın korunur', () => {
 
 // ---- Yöntem kılavuzu ----
 
-test('yontem_capali_ve_capasiz: çapa v0.3.1 başlığından numara alır; çapasız yalnız "Yöntem kılavuzu"', () => {
+test('yontem_capali_ve_capasiz: çapa KILAVUZ_SURUMU başlığından numara alır; çapasız yalnız "Yöntem kılavuzu"', () => {
   const md = [
     '## 4. Adım 2 · Bilgiler',
     '',
@@ -635,7 +637,7 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
   const satirlar = typ.split('\n');
   assert.equal(satirlar[0], '#import "/web/kilavuz/sablon/kilavuz.typ": *');
   assert.equal(satirlar[1], '#show: kilavuz.with(tarih: datetime(year: 2026, month: 12, day: 23))');
-  const sira = ['#kapak("0.3.1", "Aralık 2026")', '#kunye("0.3.1", "Aralık 2026", "23 Aralık 2026", "https://github.com/kubilayerislik/equiset", "' + YONTEM + '", "© 2026 ',
+  const sira = [`#kapak("${KILAVUZ_SURUMU}", "Aralık 2026")`, `#kunye("${KILAVUZ_SURUMU}", "Aralık 2026", "23 Aralık 2026", "https://github.com/kubilayerislik/equiset", "${YONTEM}", "© 2026 `,
     '#icindekiler()', '#giris("Equiset kullanım kılavuzu")[', '#bolum(none, "Hızlı başlangıç")', '#kisim("I", ', '#bolum(1, '];
   let onceki = -1;
   for (const parca of sira) {

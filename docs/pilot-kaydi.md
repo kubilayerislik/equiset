@@ -1,6 +1,6 @@
 # Pilot kaydı
 
-## v0.4.0 kapı sınavı (açık)
+## v0.4.0 kapı sınavı (geçti: 28 Aralık 2026)
 
 Görev kâğıdı ve sınav sonrası sorular: `docs/kapi-sinavi-gorev-kagidi.md`.
 
@@ -25,9 +25,11 @@ Görev kâğıdı ve sınav sonrası sorular: `docs/kapi-sinavi-gorev-kagidi.md`
   `d2a08a4826406ae86f3003d76e7a3fe6450fd295f7e3df097e4e5c8e71f3f8ba` (yalnızca görev kâğıdının metni, metni PDF'ten
   geri okunup kesin metinle sözcük sözcük karşılaştırıldı; meta veride yalnızca başlık ve "Typst 0.15.1", yazar yok).
 - **Tarih:** 28 Aralık 2026 (sonuç dosyasının oluşturma zamanı 15:13:12 UTC).
-- **Sınav ortamı:** kimin bilgisayarı bildirilmedi; işletim sistemi macOS; tarayıcı Helium (Chromium tabanlı);
-  tarayıcı dili bildirilmedi; Equiset'in açıldığı dil İngilizce (sonuç dosyasında `dil` = `en`, sayfa adları
-  İngilizce). Öncelik akademisyenin kendi bilgisayarı ve tarayıcısıdır. Proje sahibinin bilgisayarında yapılırsa
+- **Sınav ortamı:** akademisyenin kendi bilgisayarı; işletim sistemi macOS; tarayıcı Helium (Chromium tabanlı);
+  tarayıcı dili bilinmiyor; arayüz İngilizce kullanıldı (sonuç dosyasında `dil` = `en`, sayfa adları İngilizce).
+- **HTML'in SHA-256 denetimi:** yapılmadı. Doğru HTML'in kullanıldığı sonuç dosyasındaki sürümden (`0.4.0-rc.1`)
+  anlaşılıyor; zip paylaşım bağlantısıyla gönderildi.
+- **Ortam notu:** Öncelik akademisyenin kendi bilgisayarı ve tarayıcısıdır. Proje sahibinin bilgisayarında yapılırsa
   tarayıcı dili İngilizce olur ve Equiset'in hatırladığı dil seçimi temizlenir.
 - **Akademisyen:** alanı bildirilmedi; rolü bildirilmedi (ad yazılmaz).
 - **Ölçüt** ("yardım almadan" akademisyenin kendi bildirimine dayanır)**:** Geçer: yardım almadan görevi bitirir (25 + 25, City kapalı, üç bilgi açık), 1. soruyu doğru cevaplar ve
@@ -107,9 +109,15 @@ Görev kâğıdı ve sınav sonrası sorular: `docs/kapi-sinavi-gorev-kagidi.md`
   - **B3. İstek: İngilizce arayüzde Türkçe APA sayfasına gerek yok** (sınav sonrası 5. soru). Bugün her sonuç
     dosyasına iki APA sayfası birden yazılıyor. Planın "Sonraki sürümler" bölümüne yazıldı.
 - **Öteki gözlemler (bulgu değil):** 3. soruya "olduğu gibi kullanılabilir" cevabı verildi; ▲ yeniden oluşturmaya
-  yöneltmedi. Tarayıcı dili, bilgisayarın kime ait olduğu, akademisyenin alanı ve rolü ve HTML'in SHA-256 denetimi
-  bildirilmedi; programın sürümü sonuç dosyasından doğrulandı (`0.4.0-rc.1`).
-- **Kararlar:** _
+  yöneltmedi.
+- **Kararlar (proje sahibi, 28 Aralık 2026):**
+  - B1 v0.4.0'ı durdurmaz: uyarı metni var ve ikinci sonuçta her yoldan çıkıyor. Ek soruların cevabı geldiğinde
+    kayda işlenir ve sonraki sürüm için değerlendirilir. Planın "Sonraki sürümler" bölümüne: "Back to settings" ile
+    geri dönüp yeniden oluşturmada uyarı, yeniden oluşturmadan önce de çıksın.
+  - B2 v0.4.0'ı durdurmaz. Planın "Sonraki sürümler" bölümüne: APA tablosundaki Karar sütununun ve notun, p
+    değerinden eşitlik çıkarılmasını önleyecek biçimde gözden geçirilmesi.
+  - B3 v0.4.0'ı durdurmaz; zaten planın "Sonraki sürümler" bölümünde.
+  - **Kapı sınavı geçti; Görev 17 kapandı.** İngilizce asıl sözler ve ek soruların cevabı gelince ayrıca işlenir.
 
 ## v0.3.0 pilotu (kapandı: 19 Aralık 2026)
 

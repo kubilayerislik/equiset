@@ -24,11 +24,12 @@ Görev kâğıdı ve sınav sonrası sorular: `docs/kapi-sinavi-gorev-kagidi.md`
   `4b5f2415225ed8fdeb393d89474894c2e38cc77a235ee46d9f3d98ccebe20ed4`; `gorev-kagidi.pdf` SHA-256
   `d2a08a4826406ae86f3003d76e7a3fe6450fd295f7e3df097e4e5c8e71f3f8ba` (yalnızca görev kâğıdının metni, metni PDF'ten
   geri okunup kesin metinle sözcük sözcük karşılaştırıldı; meta veride yalnızca başlık ve "Typst 0.15.1", yazar yok).
-- **Tarih:** _
-- **Sınav ortamı:** kimin bilgisayarı _; işletim sistemi _; tarayıcı _; tarayıcı dili _; Equiset'in açıldığı dil _.
-  Öncelik akademisyenin kendi bilgisayarı ve tarayıcısıdır. Proje sahibinin bilgisayarında yapılırsa tarayıcı dili
-  İngilizce olur ve Equiset'in hatırladığı dil seçimi temizlenir.
-- **Akademisyen:** alanı _; rolü _ (ad yazılmaz).
+- **Tarih:** 28 Aralık 2026 (sonuç dosyasının oluşturma zamanı 15:13:12 UTC).
+- **Sınav ortamı:** kimin bilgisayarı bildirilmedi; işletim sistemi macOS; tarayıcı Helium (Chromium tabanlı);
+  tarayıcı dili bildirilmedi; Equiset'in açıldığı dil İngilizce (sonuç dosyasında `dil` = `en`, sayfa adları
+  İngilizce). Öncelik akademisyenin kendi bilgisayarı ve tarayıcısıdır. Proje sahibinin bilgisayarında yapılırsa
+  tarayıcı dili İngilizce olur ve Equiset'in hatırladığı dil seçimi temizlenir.
+- **Akademisyen:** alanı bildirilmedi; rolü bildirilmedi (ad yazılmaz).
 - **Ölçüt** ("yardım almadan" akademisyenin kendi bildirimine dayanır)**:** Geçer: yardım almadan görevi bitirir (25 + 25, City kapalı, üç bilgi açık), 1. soruyu doğru cevaplar ve
   2. sorudaki cevabı ekrandakiyle çelişmez. Takıldığı her yer bir bulgudur; bulguların v0.4.0'ı durdurup
   durdurmayacağına proje sahibi karar verir.
@@ -42,13 +43,73 @@ Görev kâğıdı ve sınav sonrası sorular: `docs/kapi-sinavi-gorev-kagidi.md`
 
 ### Sınavdan sonra
 
-- **Süre (akademisyenin bildirimi):** _
-- **Takıldığı yerler (akademisyenin bildirimi, kendi sözleriyle):** _
-- **Sorduğu sorular (e-postayla sorduysa, an ve soru):** _
-- **Cevaplar:** 1. _ · 2. _ · 3. _
-- **Sınav sonrası sorulara cevaplar:** 1. _ · 2. _ · 3. _ · 4. _ · 5. _
-- **Grupları kaç kez oluşturdu:** _
-- **Bulgular ve kararlar:** _
+- **Süre (akademisyenin bildirimi):** 2 dakika.
+- **Takıldığı yerler (akademisyenin bildirimi, kendi sözleriyle):** yok.
+- **Sorduğu sorular (e-postayla sorduysa, an ve soru):** yok.
+- **Cevaplar ve izlenim:** Aşağıdakiler proje sahibinin Türkçe özetidir. Akademisyenin İngilizce asıl sözleri
+  ayrıca gelecek; gelince her maddeye asıl söz yazılır, Türkçe özet yanında kalır.
+  - Genel izlenim: asıl söz _ · Türkçe özet: "Her şey uygun, anlaşılır ve kullanımı kolay."
+  - 1. soru (K017): asıl söz _ · Türkçe özet: "Treatment"
+  - 2. soru (yaş benzerliği): asıl söz _ · Türkçe özet: "ortalama 44 e 41 ama istatistiksel olarak eşit"
+  - 3. soru (olduğu gibi kullanır mı): asıl söz _ · Türkçe özet: "olduğu gibi kullanılabilir"
+- **Sınav sonrası sorulara cevaplar** (asıl sözler ayrıca gelecek):
+  - 1: asıl söz _ · Türkçe özet: "olmadı"
+  - 2: asıl söz _ · Türkçe özet: "yoktu"
+  - 3: asıl söz _ · Türkçe özet: "rasgele randomizasyonun dışında kaldı gruplara atanmadı"
+  - 4: asıl söz _ · Türkçe özet: "seed değiştirerek grupların değişip değişmediğini inceledim."
+  - 5: asıl söz _ · Türkçe özet: "gayet her şeyi söylüyor. Bir tek ingilizce dil kullanılırken türkçe apa
+    tablolarını görmeye gerek yok"
+- **Grupları kaç kez oluşturdu:** birden çok kez (sınav sonrası 4. cevap). Kaç kez olduğu ve gönderilen dosyanın
+  hangi denemeden olduğu bildirilmedi (B1).
+- **Sonuç dosyasının denetimi** (`equiset-result-equiset-sample-2026-12-28.xlsx`, SHA-256
+  `4217e121f45dcf37adf4ad4044bccff0e326ace0444656c78c47e2c7b953ac3a`; dosya Equiset'in yazdığı gibi, Excel'de
+  kaydedilmemiş):
+  - Parametreler: `arac_surumu` = `0.4.0-rc.1`, `bicim_surumu` = 3, girdi dosyasının SHA-256'sı örnek dosyanınkiyle
+    aynı (`9f38bbed…621b`).
+  - Gruplar 25 + 25; 5 kişi "Not assigned", nedeni "Left out at random".
+  - Age, Gender ve Education dengelendi; City dengelenmedi (yapılandırmada `dengelensin: false`). City APA
+    tablosunda "dengelemede kullanılmamıştır" dipnotuyla görünüyor (varsayılan davranış). Öteki ayarlar
+    varsayılan: denge hassasiyeti 0,01, «Gruplara al»; yapılandırma, denemede arayüzden yakalanan yapılandırmayla
+    tohum ve zaman dışında aynı.
+  - Dosyanın dili İngilizce.
+  - Atama sayfasında K017 "Treatment": 1. cevapla tutuyor.
+  - Denge raporunda Age: Treatment 43.792 (13.648), Control 41.043 (14.005). 2. cevaptaki ortalamalar (44 ve 41)
+    bununla tutuyor.
+  - Tohum `9330184861059151998` ile aday çekirdekten yeniden üretildi: 12 çekim, M = 1.0124195220746928, dosyadaki
+    değerlerle bit düzeyinde aynı. Aday HTML'le (SHA-256 `2823ad0c…0d60`) Chromium'da aynı tohumla sonuç ekranı:
+    başlık "▲ Small difference on one variable"; Age "▲ Small difference" ("Slightly higher in the Treatment group.
+    This small difference is not a problem for most studies. …"), Gender ve Education "● Balanced".
+- **Ölçüte göre sonuç: geçer.** Dosya denetimine göre görev tamam: 25 + 25, City kapalı, Age, Gender ve Education
+  açık. Akademisyenin bildirimine göre yardım almadı ve takılmadı. 1. cevap ("Treatment") gönderilen dosyadaki K017
+  ile tutuyor. 2. cevaptaki sayılar ekrandakilerle tutuyor ve cevap ekrandakiyle çelişmiyor: p değeri anlamlı fark
+  göstermiyor, Karar "Not significant". Cevap ▲'ya ve SMD'ye değinmiyor (B2).
+- **Bulgular** (her biri ayrı; durdurucu olup olmadıklarına proje sahibi, ek soruların cevabından sonra karar verir):
+  - **B1. Gruplar birden çok kez oluşturuldu.** Akademisyen tohumu değiştirerek grupları birden çok kez oluşturdu
+    (sınav sonrası 4. soru). Sınavdan önce "önemli bulgu" diye kayda yazılmıştı. Aday HTML'le (SHA-256
+    `2823ad0c…0d60`) Chromium'da yeniden üretildi (aynı dosya ve ayarlar, iki koşu: Excel indirilmeden ve
+    indirildikten sonra; ikisinde de aynı sonuç, ağ isteği yok):
+    - "Back to settings" ile Gruplar adımına dönüşte yeni bir uyarı çıkmıyor.
+    - "New seed"e basınca Gruplar adımında, tohum alanının altında şu uyarı çıkıyor: "You have already created
+      groups for this file in this session. Use a single result per study; picking the one you like can make the
+      results misleading."
+    - İkinci oluşturmanın sonuç ekranında aynı uyarı görünüyor.
+    - Kodda (`web/src/model/durum.ts`): uyarı, aynı dosya bu oturumda bir kez atandıktan sonra "New seed"e
+      basılınca ya da aynı dosya ikinci kez atanınca çıkıyor. Tohum elle yazılırsa Gruplar adımında çıkmıyor,
+      ikinci sonuç ekranında çıkıyor.
+    - Proje sahibi akademisyene uyarıyı görüp görmediğini ve kaydettiği dosyanın hangi denemeden olduğunu sordu;
+      cevap bekleniyor. 1. cevap gönderilen dosyayla tuttuğu için bu cevap başka bir denemeden gelmiş görünmüyor.
+  - **B2. 2. soruya "istatistiksel olarak eşit" cevabı.** Eşitlik p değerinden ya da Karar sütunundan çıkarılmış.
+    Yeniden üretilen sonuçta yaş satırı: SMD 0,199 (Denge raporunda 0.19874960821048893, |SMD| ≥ 0.1 işaretli),
+    p = .499 (Welch t; t(44.78) = 0.68), Karar "Not significant" (Türkçe APA sayfasında "Fark anlamlı değil").
+    APA notu buna karşı uyarıyor: "Because groups were formed by rerandomization, p values are descriptive; balance
+    is shown by the SMD." Ekrandaki ayrıntılı rapor da şunu söylüyor: "p-values are descriptive only: … Judge the
+    balance by the SMD."
+  - **B3. İstek: İngilizce arayüzde Türkçe APA sayfasına gerek yok** (sınav sonrası 5. soru). Bugün her sonuç
+    dosyasına iki APA sayfası birden yazılıyor. Planın "Sonraki sürümler" bölümüne yazıldı.
+- **Öteki gözlemler (bulgu değil):** 3. soruya "olduğu gibi kullanılabilir" cevabı verildi; ▲ yeniden oluşturmaya
+  yöneltmedi. Tarayıcı dili, bilgisayarın kime ait olduğu, akademisyenin alanı ve rolü ve HTML'in SHA-256 denetimi
+  bildirilmedi; programın sürümü sonuç dosyasından doğrulandı (`0.4.0-rc.1`).
+- **Kararlar:** _
 
 ## v0.3.0 pilotu (kapandı: 19 Aralık 2026)
 

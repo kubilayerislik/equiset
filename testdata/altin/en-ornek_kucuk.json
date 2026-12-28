@@ -347,7 +347,7 @@
       [
         "s:arac_surumu",
         "s:Tool version",
-        "s:0.3.1",
+        "s:0.4.0-rc.1",
         "e:",
         "e:",
         "e:",
@@ -826,5 +826,5 @@
       ]
     ]
   },
-  "xlsx_sha256": "07f96572eb1104d45d8fba238fa6e5b3cc22de61ca071fc599f148c41f6ba4fb"
+  "xlsx_sha256": "077fb32b4ede13ac6c56d8778fe65ecee2dc58b9e994c4552fdcce60068a99b2"
 }

@@ -128,6 +128,7 @@ export const tr: Metinler = {
     azKisiliArti: (etiket) => `${AZ_KISILI} + ${etiket}`,
     tumKatilimcilar: 'Tüm katılımcılar',
     atanmadi: 'Atanmadı',
+    gosterge: (baslik) => `Eksik: ${baslik}`,
   },
   grup: {
     varsayilanDeney: 'Deney',

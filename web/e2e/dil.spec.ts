@@ -7,12 +7,13 @@ import { readFileSync } from 'node:fs';
 import { deepStrictEqual } from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inflateRawSync } from 'node:zlib';
 import type { Page, TestInfo } from '@playwright/test';
 import { en } from '../src/metin/en';
 import { tr } from '../src/metin/tr';
 import type { AllocationConfig } from '../src/tipler/cekirdek/AllocationConfig.ts';
 import { test, expect, htmlYolu } from './yardimci';
-import { xlsxDosyasi, type Hucre } from './xlsx-uret.ts';
+import { xlsxDosyasi, xlsxUret, type Hucre } from './xlsx-uret.ts';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ornekKucuk = path.resolve(KOK, 'testdata', 'ornek-kucuk.xlsx');
@@ -162,6 +163,200 @@ test.describe('grup adları (İngilizce arayüz)', () => {
     await adlarGorunur(page, en, ['Deney', 'Grup B']);
     await dugme(page, 'Türkçe').click();
     await adlarGorunur(page, tr, ['Deney', 'Grup B']);
+  });
+});
+
+/** Sonuç fikstürünün makine JSON'u: zip girdileri, ortak metinler, `yapilandirma_json_1…` sırasıyla. */
+function makineJson(yol: string): { config: { group_labels: [string, string] } } {
+  const b = readFileSync(yol);
+  const son = b.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const girdiler = new Map<string, string>();
+  for (let i = b.readUInt32LE(son + 16), n = b.readUInt16LE(son + 10); n > 0; n--) {
+    const adBoyu = b.readUInt16LE(i + 28);
+    const yerel = b.readUInt32LE(i + 42);
+    const bas = yerel + 30 + b.readUInt16LE(yerel + 26) + b.readUInt16LE(yerel + 28);
+    const veri = b.subarray(bas, bas + b.readUInt32LE(i + 20));
+    const ad = b.toString('utf8', i + 46, i + 46 + adBoyu);
+    girdiler.set(ad, (b.readUInt16LE(i + 10) === 8 ? inflateRawSync(veri) : veri).toString('utf8'));
+    i += 46 + adBoyu + b.readUInt16LE(i + 30) + b.readUInt16LE(i + 32);
+  }
+  const coz = (s: string) =>
+    s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  const metinler = [...girdiler.get('xl/sharedStrings.xml')!.matchAll(/<si>(.*?)<\/si>/gs)].map((s) =>
+    coz([...s[1]!.matchAll(/<t[^>]*>(.*?)<\/t>/gs)].map((t) => t[1]).join('')),
+  );
+  const parcalar: string[] = [];
+  for (const [ad, xml] of girdiler) {
+    if (!ad.startsWith('xl/worksheets/')) continue;
+    for (const satir of xml.matchAll(/<row [^>]*>(.*?)<\/row>/gs)) {
+      const hucreler = [...satir[1]!.matchAll(/<c r="([A-Z]+)\d+"[^>]*t="s"[^>]*><v>(\d+)<\/v>/g)];
+      const h = new Map(hucreler.map((c) => [c[1], metinler[Number(c[2])]!]));
+      const no = h.get('A')?.match(/^yapilandirma_json_(\d+)$/)?.[1];
+      if (no) parcalar[Number(no) - 1] = h.get('C')!;
+    }
+  }
+  return JSON.parse(parcalar.join(''));
+}
+
+/** Fikstür sonuç dosyasının, birinci grup adı `ad` yapılmış sentetik kopyası (yalnız Parametreler). */
+function sonucSablonu(fikstur: string, ad: string) {
+  const json = makineJson(path.resolve(KOK, 'testdata', 'surumler', fikstur));
+  json.config.group_labels[0] = ad;
+  const satirlar: Hucre[][] = [['bicim_surumu'], ['yapilandirma_json_1', null, JSON.stringify(json)]];
+  return {
+    name: 'sonuc-sablonu.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: xlsxUret(satirlar, 'Parametreler'),
+  };
+}
+
+// Proje sahibi, 28 Aralık 2026: yasaklı grup adlı şablon (JSON ya da sonuç Excel'i) yüklenir;
+// grup adı alanı hatayı gösterir, ad değişmeden gruplar oluşturulamaz.
+test.describe('yasaklı grup adlı şablon', () => {
+  const jsonSablonu = (ad: string) => {
+    const s = JSON.parse(readFileSync(TR_SABLON, 'utf8')) as { grup_etiketleri: [string, string] };
+    s.grup_etiketleri[0] = ad;
+    return { name: 'yasakli.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(s)) };
+  };
+  const KAYNAKLAR = [
+    ['JSON şablonu, "Atanmadı"', 'Atanmadı', () => jsonSablonu('Atanmadı')],
+    ['JSON şablonu, "Not assigned"', 'Not assigned', () => jsonSablonu('Not assigned')],
+    [
+      'sürüm 2 sonuç dosyası, "Not assigned"',
+      'Not assigned',
+      () => sonucSablonu('v0.3.1-ornek-kucuk-sonuc.xlsx', 'Not assigned'),
+    ],
+    [
+      'sürüm 3 sonuç dosyası, "Atanmadı"',
+      'Atanmadı',
+      () => sonucSablonu('bicim3-ornek-kucuk-sonuc.xlsx', 'Atanmadı'),
+    ],
+  ] as const;
+
+  for (const [dilAdi, locale, m] of [
+    ['Türkçe', 'tr-TR', tr],
+    ['İngilizce', 'en-US', en],
+  ] as const) {
+    test.describe(`${dilAdi} arayüz`, () => {
+      test.use({ locale });
+
+      for (const [kaynak, ad, sablon] of KAYNAKLAR) {
+        test(`${kaynak}: ayarlar yüklenir, alan hatası, ad değişince oluşturulur`, async ({ page }) => {
+          await page.goto(htmlYolu);
+          await page.getByTestId('sablon-girdi').setInputFiles(sablon());
+          await expect(page.getByTestId('sablon-durumu')).toBeVisible();
+          await expect(page.getByTestId('sablon-hatasi')).toHaveCount(0);
+          await page.getByTestId('dosya-girdi').setInputFiles(ornekKucuk);
+          await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+          await page.getByTestId('devam').click();
+          await expect(page).toHaveURL(/#adim-2$/);
+          await page.getByTestId('devam').click();
+          await expect(page).toHaveURL(/#adim-3$/);
+          await adlarGorunur(page, m, [ad, 'Kontrol']);
+          await expect(page.getByTestId('ad-hatasi')).toHaveText(m.denetim.adYasak(ad));
+          await expect(adKutusu(page, m, 0)).toHaveAttribute('aria-invalid', 'true');
+          await expect(page.getByTestId('devam')).toHaveText(m.gruplar.olustur);
+          await expect(page.getByTestId('devam')).toBeDisabled();
+          await adKutusu(page, m, 0).fill('Grup A');
+          await expect(page.getByTestId('ad-hatasi')).toHaveCount(0);
+          await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+          await page.getByTestId('devam').click();
+          await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
+        });
+      }
+    });
+  }
+});
+
+/** Gruplar'daki "ayarları kaydet" bağlantısına basar; inen şablonun baytları. */
+async function sablonKaydet(page: Page, m: typeof tr) {
+  const indirme = page.waitForEvent('download');
+  await page.getByRole('button', { name: m.gruplar.sablonKaydet }).click();
+  const d = await indirme;
+  await expect(page.getByTestId('sablon-hatasi')).toHaveCount(0);
+  return { name: d.suggestedFilename(), mimeType: 'application/json', buffer: readFileSync(await d.path()) };
+}
+
+/** Şablonu ve `ornekKucuk`'u okur, Bilgiler'i olduğu gibi geçer (Gruplar'da Devam kapalı olabilir). */
+async function sablonlaGruplara(page: Page, sablon: Awaited<ReturnType<typeof sablonKaydet>>) {
+  await page.goto('about:blank');
+  await page.goto(htmlYolu);
+  await page.getByTestId('sablon-girdi').setInputFiles(sablon);
+  await expect(page.getByTestId('sablon-durumu')).toBeVisible();
+  await page.getByTestId('dosya-girdi').setInputFiles(ornekKucuk);
+  await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-2$/);
+  await page.getByTestId('devam').click();
+  await expect(page).toHaveURL(/#adim-3$/);
+}
+
+// Proje sahibi, 28 Aralık 2026: yasaklı ad alandayken de ayarlar kaydedilir; kaydedilebilen her
+// şablon yeniden yüklenebilmeli.
+test.describe('şablon kaydet ve yeniden yükle', () => {
+  for (const [dilAdi, locale, m, ad] of [
+    ['Türkçe', 'tr-TR', tr, 'Atanmadı'],
+    ['İngilizce', 'en-US', en, 'Not assigned'],
+  ] as const) {
+    test.describe(`${dilAdi} arayüz`, () => {
+      test.use({ locale });
+
+      test(`"${ad}" alandayken kaydedilir; yüklenince alan hatası, gruplar oluşturulamaz`, async ({ page }) => {
+        await gruplaraGec(page);
+        await adKutusu(page, m, 0).fill(ad);
+        await expect(page.getByTestId('devam')).toBeDisabled();
+        // Kaydetme bağlantısı "Gelişmiş" bölümündedir.
+        await page.locator('summary', { hasText: m.gruplar.gelismis }).click();
+        const kayit = await sablonKaydet(page, m);
+        const json = JSON.parse(kayit.buffer.toString('utf8')) as { grup_etiketleri: string[] };
+        deepStrictEqual(json.grup_etiketleri, [ad, m.grup.varsayilanKontrol]);
+
+        await sablonlaGruplara(page, kayit);
+        await adlarGorunur(page, m, [ad, m.grup.varsayilanKontrol]);
+        await expect(page.getByTestId('ad-hatasi')).toHaveText(m.denetim.adYasak(ad));
+        await expect(page.getByTestId('devam')).toBeDisabled();
+      });
+    });
+  }
+
+  test('kaydedilen şablon yüklenince ayarlar aynı gelir', async ({ page }) => {
+    const anahtar = () => page.getByRole('switch', { name: 'Cinsiyet dengelensin' });
+    const hassasiyet = () => page.getByRole('group', { name: tr.gruplar.hassasiyetEtiketi });
+    const eksik = () => page.getByRole('group', { name: tr.gruplar.eksikBasligi });
+    const gelismis = () => page.locator('summary', { hasText: tr.gruplar.gelismis }).click();
+
+    await page.goto(htmlYolu);
+    await page.getByTestId('dosya-girdi').setInputFiles(ornekKucuk);
+    await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('devam').click();
+    await expect(anahtar()).toHaveAttribute('aria-checked', 'true');
+    await anahtar().click();
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-3$/);
+    await adKutusu(page, tr, 0).fill('Grup A');
+    await adKutusu(page, tr, 1).fill('Grup B');
+    await gelismis();
+    await hassasiyet().getByRole('button').last().click();
+    await eksik().getByRole('button').last().click();
+    const ilk = await sablonKaydet(page, tr);
+
+    await page.goto('about:blank');
+    await page.goto(htmlYolu);
+    await page.getByTestId('sablon-girdi').setInputFiles(ilk);
+    await expect(page.getByTestId('sablon-durumu')).toBeVisible();
+    await page.getByTestId('dosya-girdi').setInputFiles(ornekKucuk);
+    await expect(page.getByTestId('dosya-karti')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('devam').click();
+    await expect(anahtar()).toHaveAttribute('aria-checked', 'false');
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-3$/);
+    await adlarGorunur(page, tr, ['Grup A', 'Grup B']);
+    await gelismis();
+    await expect(hassasiyet().getByRole('button').last()).toHaveAttribute('aria-pressed', 'true');
+    await expect(eksik().getByRole('button').last()).toHaveAttribute('aria-pressed', 'true');
+    // Şablonun taşıdığı bütün alanlar: yeniden kaydedilen dosya ilkiyle bayt bayt aynı.
+    const ikinci = await sablonKaydet(page, tr);
+    deepStrictEqual(ikinci.buffer.toString('utf8'), ilk.buffer.toString('utf8'));
   });
 });
 

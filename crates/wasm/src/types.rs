@@ -94,11 +94,12 @@ pub struct SonucAlfaView {
     #[serde(serialize_with = "bayt_yaz")]
     #[tsify(type = "Uint8Array")]
     pub xlsx_en: Vec<u8>,
-    /// Türkçe dosyanın grup adlarıyla APA tabloları:
+    /// APA tabloları (Türkçe dosyayla birlikte üretilen):
     /// `{ "tr_virgul": ApaTablosu, "tr_nokta": ApaTablosu, "en": ApaTablosu }` JSON'u. Biçim
-    /// kullanıcının seçimidir; yalnızca grup adları dile bağlıdır (varsayılan çift, spec §12/4).
+    /// kullanıcının seçimidir. Varsayılan grup adları dosyanın diline değil tablonun biçiminin
+    /// diline uyar (Görev 13b).
     pub apa_tr: String,
-    /// İngilizce dosyanın grup adlarıyla APA tabloları (aynı biçim).
+    /// İngilizce dosyayla birlikte üretilen APA tabloları (aynı biçim; içeriği `apa_tr` ile aynı).
     pub apa_en: String,
 }
 

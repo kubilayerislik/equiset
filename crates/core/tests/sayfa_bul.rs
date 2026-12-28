@@ -258,7 +258,7 @@ fn parametreler_yok_ayrintisi_iki_dilde() {
     );
     assert_eq!(
         e.ayrinti_dilde(equiset_core::Dil::En),
-        "No Equiset settings sheet was found: no sheet has both a bicim_surumu row and a yapilandirma_json_… row in column A (default names: \"Parametreler\" / \"Parameters\")"
+        "No Equiset settings sheet was found: no sheet has both a bicim_surumu row and a yapilandirma_json_… row in column A (default names: \"Parameters\" / \"Parametreler\")"
     );
 }
 
@@ -441,6 +441,23 @@ fn geri_donus_parameters_adini_kapsamaz() {
         e.alanlar().ayrinti_anahtari.as_deref(),
         Some("parametreler_sayfasi_yok")
     );
+}
+
+/// Spec §4.5: "ayar sayfası yok" ayrıntısında varsayılan adlar ayrıntının dilinin adıyla başlar.
+#[test]
+fn ayar_sayfasi_yok_ayrintisinda_once_dilin_adi() {
+    let e = parametreler_oku(&ad_kitabi(&["Başka"])).unwrap_err();
+    assert_eq!(
+        e.alanlar().ayrinti_anahtari.as_deref(),
+        Some("parametreler_sayfasi_yok")
+    );
+    for (dil, adlar) in [
+        (equiset_core::Dil::Tr, "\"Parametreler\" / \"Parameters\""),
+        (equiset_core::Dil::En, "\"Parameters\" / \"Parametreler\""),
+    ] {
+        let a = e.ayrinti_dilde(dil);
+        assert!(a.contains(adlar), "{dil:?}: {a}");
+    }
 }
 
 /// Görev 3 gözden geçirmesi M-1: Parametreler sayfası var ama `yapilandirma_json_` satırları

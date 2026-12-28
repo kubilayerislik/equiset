@@ -7,4 +7,12 @@ import type { YinelenenDeger } from "./YinelenenDeger";
 /**
  * Engellemeyen uyarı; `kod` serde etiketidir.
  */
-export type Uyari = { "kod": "YINELENEN_KIMLIK", sutun: string, degerler: Array<YinelenenDeger>, } | { "kod": "SABIT_SUTUN", sutun: string, } | { "kod": "BOS_SUTUN", sutun: string, } | { "kod": "COK_DUZEYLI", sutun: string, duzey_sayisi: number, } | { "kod": "NADIR_DUZEY", sutun: string, duzeyler: Array<Duzey>, } | { "kod": "BIRLESIK_HUCRE", bolge_sayisi: number, } | { "kod": "HATALI_HUCRE", sutun: string, satirlar: Array<number>, } | { "kod": "BOS_SATIR", sayi: number, } | { "kod": "YINELENEN_BASLIK", baslik: string, yeni_ad: string, } | { "kod": "HATALI_BASLIK", sutun: number, yeni_ad: string, } | { "kod": "SAYI_OLMAYAN_DEGER", sutun: string, satirlar: Array<number>, } | { "kod": "EKSIK_NEDENIYLE_DISARIDA", sayi: number, } | { "kod": "TABAKA_BIRLESTIRILDI", ozgun: Array<TabakaEtiketi>, hedef: TabakaEtiketi, } | { "kod": "TABAKALAMA_KAPALI" } | { "kod": "OLCUT_YOK" } | { "kod": "RANK_DUSUK", k_etkin_denge: number, r_denge: number, } | { "kod": "SONLU_OLMAYAN_ISTATISTIK", degisken: string, alan: string, } | { "kod": "KULLANILMAYAN_SUTUN_UYARILARI", uyari_sayisi: number, sutun_sayisi: number, } | { "kod": "KAPALI_SUTUN_ATLANDI", sutun: string, };
+export type Uyari = { "kod": "YINELENEN_KIMLIK", sutun: string, degerler: Array<YinelenenDeger>, } | { "kod": "SABIT_SUTUN", sutun: string, } | { "kod": "BOS_SUTUN", sutun: string, } | { "kod": "COK_DUZEYLI", sutun: string, duzey_sayisi: number, } | { "kod": "NADIR_DUZEY", sutun: string, duzeyler: Array<Duzey>, } | { "kod": "BIRLESIK_HUCRE", bolge_sayisi: number, } | { "kod": "HATALI_HUCRE", sutun: string, satirlar: Array<number>, } | { "kod": "BOS_SATIR", sayi: number, } | { "kod": "YINELENEN_BASLIK", baslik: string, yeni_ad: string, } | { "kod": "HATALI_BASLIK", sutun: number, yeni_ad: string, } | { "kod": "SAYI_OLMAYAN_DEGER", sutun: string, satirlar: Array<number>, } | { "kod": "EKSIK_NEDENIYLE_DISARIDA", sayi: number, } | { "kod": "TABAKA_BIRLESTIRILDI", ozgun: Array<TabakaEtiketi>, hedef: TabakaEtiketi, } | { "kod": "TABAKALAMA_KAPALI" } | { "kod": "OLCUT_YOK" } | { "kod": "RANK_DUSUK", k_etkin_denge: number, r_denge: number, } | { "kod": "SONLU_OLMAYAN_ISTATISTIK", 
+/**
+ * Sütunun başlığı; gösterge satırında "Eksik: " öneki metni kuranındır.
+ */
+degisken: string, 
+/**
+ * Satır eksik göstergesi satırı mı. Eski dosyalarda alan yoktur (ad önekiyle yazılıdır).
+ */
+gosterge: boolean, alan: string, } | { "kod": "KULLANILMAYAN_SUTUN_UYARILARI", uyari_sayisi: number, sutun_sayisi: number, } | { "kod": "KAPALI_SUTUN_ATLANDI", sutun: string, };

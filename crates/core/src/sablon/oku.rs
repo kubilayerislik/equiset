@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::{SABLON_SURUMU, Sablon};
-use crate::config::{birlestirmeleri_dogrula, etiketleri_dogrula};
+use crate::config::{birlestirmeleri_dogrula, etiket_bicimini_dogrula};
 use crate::error::{Ayrinti, ayrinti};
 use crate::io::eski::{sablon_duzeylerini_cevir, v1_sablon, v1_sablon_json};
 use crate::io::parametreler::{parametreler_coz, parametreler_ham};
@@ -113,5 +113,6 @@ fn dogrula(s: &Sablon) -> Result<(), CoreError> {
             return Err(gecersiz(ayrinti!(kimlik_dengelenemez(&c.baslik))));
         }
     }
-    etiketleri_dogrula(&s.grup_etiketleri).map_err(eslestir)
+    // Yasaklı grup adı burada reddedilmez: ayarlar yüklenir, adı Gruplar adımı gösterir.
+    etiket_bicimini_dogrula(&s.grup_etiketleri).map_err(eslestir)
 }

@@ -134,7 +134,8 @@ fn parametreler_yapisi<R: Read + Seek>(kitap: &mut Xlsx<R>, ad: &str) -> bool {
 /// okuyucu v0.3.1'deki gibi o sayfayı okur ve eksik parçayı kendi ayrıntısıyla söyler (Görev 3
 /// gözden geçirmesi M-1; "sayfa yok" demez). "Parameters" adı geri dönüşe girmez, v0.3.1 o
 /// adı tanımıyordu (proje sahibi, 26 Aralık 2026). Geri dönüş de yoksa
-/// `ParametrelerOkunamadi`; ileti iki dildeki varsayılan adı söyler.
+/// `ParametrelerOkunamadi`; ileti iki dildeki varsayılan adı, ayrıntının dilininki önce olmak
+/// üzere söyler (spec §4.5).
 pub fn parametreler_sayfasi<R: Read + Seek>(kitap: &mut Xlsx<R>) -> Result<String, CoreError> {
     let adlar = kitap.sheet_names();
     let denenen = aday_adlar(SayfaGorevi::Parametreler, None);
@@ -159,15 +160,16 @@ pub fn parametreler_sayfasi<R: Read + Seek>(kitap: &mut Xlsx<R>) -> Result<Strin
     if let Some(ad) = adlar.iter().find(|a| *a == v031_adi) {
         return Ok(ad.clone());
     }
-    Err(CoreError::ParametrelerOkunamadi(crate::error::ayrinti!(
-        parametreler_sayfasi_yok(
-            &denenen
+    Err(CoreError::ParametrelerOkunamadi(
+        crate::error::Ayrinti::metinden("parametreler_sayfasi_yok", |t| {
+            let mut sirali = denenen.clone();
+            sirali.sort_by_key(|a| *a != t.sayfa.parametreler);
+            let liste = sirali
                 .iter()
                 .map(|a| format!("\"{a}\""))
                 .collect::<Vec<_>>()
-                .join(" / "),
-            BICIM_ANAHTARI,
-            PARCA_ONEKI
-        )
-    )))
+                .join(" / ");
+            (t.ayrinti.parametreler_sayfasi_yok)(&liste, BICIM_ANAHTARI, PARCA_ONEKI)
+        }),
+    ))
 }

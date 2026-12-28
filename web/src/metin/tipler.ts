@@ -150,6 +150,8 @@ export type Metinler = {
     tumKatilimcilar: string;
     /** Atanmayanların Grup hücresi (grup adı olarak yasak). */
     atanmadi: string;
+    /** Eksik göstergesi satırının adı; çekirdeğin `deger.gosterge`'si. */
+    gosterge: (baslik: string) => string;
   };
   /**
    * Varsayılan grup adları (spec §12/4; çekirdekte `Metinler::grup`, `VARSAYILAN_ETIKETLER_TR`/`_EN`).

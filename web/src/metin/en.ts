@@ -126,6 +126,7 @@ export const en: Metinler = {
     azKisiliArti: (etiket) => `${AZ_KISILI} + ${etiket}`,
     tumKatilimcilar: 'All participants',
     atanmadi: 'Not assigned',
+    gosterge: (baslik) => `Missing: ${baslik}`,
   },
   // K6 (proje sahibi, 27 Aralık 2026): çekirdeğin `Metinler::grup`'uyla aynı (crates/core/tests/metin.rs).
   grup: {

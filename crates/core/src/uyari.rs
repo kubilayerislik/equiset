@@ -79,7 +79,11 @@ pub enum Uyari {
     /// Betimleyici bir istatistik beklenmedik biçimde NaN/±∞ çıktı ve "—" (`None`) yapıldı.
     /// `alan`: `smd`, `p`, `istatistik`, `df`, `ortalama`, `ss`, `oran`.
     SonluOlmayanIstatistik {
+        /// Sütunun başlığı; gösterge satırında "Eksik: " öneki metni kuranındır.
         degisken: String,
+        /// Satır eksik göstergesi satırı mı. Eski dosyalarda alan yoktur (ad önekiyle yazılıdır).
+        #[serde(default)]
+        gosterge: bool,
         alan: String,
     },
     /// Rolü "kullanılmayacak" olan sütunlara ait okuma uyarılarının tek satırlık özeti.
@@ -177,6 +181,7 @@ mod tests {
             },
             Uyari::SonluOlmayanIstatistik {
                 degisken: s(),
+                gosterge: false,
                 alan: s(),
             },
             Uyari::KullanilmayanSutunUyarilari {

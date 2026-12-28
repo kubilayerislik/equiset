@@ -449,6 +449,7 @@ Yer: seçenek ve tabaka adları (Bilgiler, Sonuç) · model/duzey.ts. Çekirdeğ
 | `web:deger.azKisiliArti` | Bilgiler, Sonuç | Az kişili seçenekler + {etiket} | Small categories + {etiket} | `{etiket}` | Kesin (27 Aralık) |
 | `web:deger.tumKatilimcilar` | Bilgiler, Sonuç | Tüm katılımcılar | All participants | — | Kesin (27 Aralık) |
 | `web:deger.atanmadi` | Bilgiler, Sonuç | Atanmadı | Not assigned | — | Kesin (27 Aralık) |
+| `web:deger.gosterge` | Bilgiler, Sonuç | Eksik: {baslik} | Missing: {baslik} | `{baslik}` | Kesin (28 Aralık) |
 
 ### 1.16 `lisansCercevesi`
 
@@ -594,7 +595,7 @@ Yer: hata kutusu, Ayrıntı · error.rs.
 | `core:ayrinti.sablon_surumu_yok` | Ayrıntı | sablon_surumu yok ya da sayı değil | sablon_surumu is missing or not a number | — | Kesin (27 Aralık) |
 | `core:ayrinti.gecersiz_sablon_surumu` | Ayrıntı | geçersiz sablon_surumu: {surum} | invalid sablon_surumu: {surum} | `{surum}` | Kesin (27 Aralık) |
 | `core:ayrinti.gecersiz_bicim_surumu` | Ayrıntı | geçersiz bicim_surumu: {surum} | invalid bicim_surumu: {surum} | `{surum}` | Kesin (27 Aralık) |
-| `core:ayrinti.gecersiz_durum` | Ayrıntı | atama tamamlandı; yeni atama için yeni bir Atayici oluşturun | assignment finished; create a new Atayici for a new assignment | — | Kesin (27 Aralık) |
+| `core:ayrinti.gecersiz_durum` | Ayrıntı | atama tamamlandı; yeni atama için yeni bir Atayici oluşturun | assignment finished; create a new allocator for a new assignment | — | Kesin (27 Aralık) |
 | `core:ayrinti.parametreler_sayfasi_yok` | Ayrıntı | Equiset ayar sayfası bulunamadı: hiçbir sayfanın A sütununda hem {anahtar} hem {onek}… satırı yok (varsayılan adlar: {adlar}) | No Equiset settings sheet was found: no sheet has both a {anahtar} row and a {onek}… row in column A (default names: {adlar}) | `{anahtar}`, `{onek}`, `{adlar}` | Kesin (27 Aralık) · **K4** |
 | `core:ayrinti.parametreler_birden_cok` | Ayrıntı | birden çok Equiset ayar sayfası: {adlar} | more than one Equiset settings sheet: {adlar} | `{adlar}` | Kesin (27 Aralık) · **K3** |
 | `core:ayrinti.dosya_acilamadi` | Ayrıntı | dosya açılamadı: {e} | file could not be opened: {e} | `{e}` | Kesin (27 Aralık) |

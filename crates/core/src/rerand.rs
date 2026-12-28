@@ -180,7 +180,7 @@ impl Allocator {
         config: AllocationConfig,
         bicim_surumu: u32,
     ) -> Result<Allocator, CoreError> {
-        config.dogrula()?;
+        config.dogrula_surumle(bicim_surumu)?;
         let sayfa = parse_sheet(bytes, &config.sheet, config.header_row)?;
         let (mut kodlama, mut uyarilar) = encode_surumle(&sayfa, &config, bicim_surumu)?;
         let girdi_sha256 = girdi_ozeti(bytes);

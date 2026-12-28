@@ -327,12 +327,45 @@ fn bozuk_json() {
     assert_eq!(kod(sablon_oku(b"{")), "SABLON_OKUNAMADI");
 }
 
+/// Yasaklı grup adı şablonun okunmasını engellemez (proje sahibi, 28 Aralık 2026): ayarlar
+/// yüklenir, adı Gruplar adımı ve yeni atama (`Allocator::new`) reddeder.
 #[test]
-fn atanmadi_etiketi_reddedilir() {
-    let mut s = ornek();
-    s.grup_etiketleri = ("Atanmadı".into(), "Kontrol".into());
-    let t = sablon_yaz(&s).unwrap();
-    assert_eq!(kod(sablon_oku(t.as_bytes())), "SABLON_OKUNAMADI");
+fn yasakli_grup_adli_json_sablon_okunur() {
+    for ad in ["Atanmadı", "Not assigned"] {
+        for surum in [2, SABLON_SURUMU] {
+            let mut s = ornek();
+            s.grup_etiketleri = (ad.into(), "Kontrol".into());
+            let mut v = serde_json::to_value(&s).unwrap();
+            v["sablon_surumu"] = surum.into();
+            let okunan =
+                sablon_oku(v.to_string().as_bytes()).unwrap_or_else(|e| panic!("{ad}: {e}"));
+            assert_eq!(okunan.grup_etiketleri.0, ad);
+            assert_eq!(okunan.sutunlar, s.sutunlar);
+        }
+    }
+}
+
+/// Okuyucunun öteki grup adı denetimleri yerindedir: boş, aynı, çok uzun.
+#[test]
+fn json_sablon_oteki_grup_adi_denetimleri_surer() {
+    let uzun = "x".repeat(256);
+    for (cift, neden) in [
+        ((" ", "Kontrol"), "etiket_bos"),
+        (("A", " A "), "etiketler_ayni"),
+        ((uzun.as_str(), "Kontrol"), "etiket_cok_uzun"),
+    ] {
+        let mut s = ornek();
+        s.grup_etiketleri = (cift.0.into(), cift.1.into());
+        let t = sablon_yaz(&s).unwrap();
+        okunamadi_nedeni(t.as_bytes(), neden);
+    }
+}
+
+/// `SABLON_OKUNAMADI` ve hangi denetimin reddettiği.
+fn okunamadi_nedeni(bayt: &[u8], neden: &str) {
+    let e = sablon_oku(bayt).unwrap_err();
+    assert_eq!(e.kod(), "SABLON_OKUNAMADI");
+    assert_eq!(e.alanlar().ayrinti_anahtari.as_deref(), Some(neden), "{e}");
 }
 
 #[test]
@@ -463,12 +496,29 @@ fn parametreleri_degistir_kaynak(bayt: Vec<u8>, f: impl FnOnce(&mut serde_json::
     wb.save_to_buffer().unwrap()
 }
 
+/// Sürüm 3 ve sürüm 2 (v0.3.1 fikstürü) sonuç dosyası, yasaklı grup adıyla şablon olarak okunur.
 #[test]
-fn sonuc_xlsx_atanmadi_etiketi_reddedilir() {
-    let b = parametreleri_degistir(|d| {
-        d["config"]["group_labels"][0] = "Atanmadı".into();
-    });
-    assert_eq!(kod(sablon_oku(&b)), "SABLON_OKUNAMADI");
+fn yasakli_grup_adli_sonuc_xlsx_sablon_olarak_okunur() {
+    for ad in ["Atanmadı", "Not assigned"] {
+        let degistir = |d: &mut serde_json::Value| d["config"]["group_labels"][0] = ad.into();
+        let v031 = testdata("surumler/v0.3.1-ornek-kucuk-sonuc.xlsx");
+        for b in [
+            parametreleri_degistir(degistir),
+            parametreleri_degistir_kaynak(v031, degistir),
+        ] {
+            let s = sablon_oku(&b).unwrap_or_else(|e| panic!("{ad}: {e}"));
+            assert_eq!(s.grup_etiketleri.0, ad);
+            assert_eq!(s.sutunlar.len(), 6);
+        }
+    }
+}
+
+#[test]
+fn sonuc_xlsx_oteki_grup_adi_denetimleri_surer() {
+    for (ad, neden) in [("", "etiket_bos"), ("Kontrol", "etiketler_ayni")] {
+        let b = parametreleri_degistir(|d| d["config"]["group_labels"][0] = ad.into());
+        okunamadi_nedeni(&b, neden);
+    }
 }
 
 #[test]

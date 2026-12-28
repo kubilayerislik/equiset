@@ -76,7 +76,7 @@ pub const EN: Metinler = Metinler {
         sablon_surumu_yok: "sablon_surumu is missing or not a number",
         gecersiz_sablon_surumu: ayrinti::gecersiz_sablon_surumu,
         gecersiz_bicim_surumu: ayrinti::gecersiz_bicim_surumu,
-        gecersiz_durum: "assignment finished; create a new Atayici for a new assignment",
+        gecersiz_durum: "assignment finished; create a new allocator for a new assignment",
         esik_ulasilamaz: ayrinti::esik_ulasilamaz,
         parametreler_sayfasi_yok: ayrinti::parametreler_sayfasi_yok,
         parametreler_birden_cok: ayrinti::parametreler_birden_cok,

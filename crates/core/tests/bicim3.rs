@@ -454,16 +454,13 @@ fn atanmadi_iki_dilde_yasak() {
                 );
             }
         }
-        // Şablonda da.
+        // Şablon okuyucusu reddetmez: adı Gruplar adımı gösterir (proje sahibi, 28 Aralık 2026).
         let mut v: serde_json::Value =
             serde_json::from_str(&sablon_yaz(&sablon_oku(&ornek_kucuk_xlsx()).unwrap()).unwrap())
                 .unwrap();
         v["grup_etiketleri"][1] = ad.into();
-        assert_eq!(
-            kod(sablon_oku(&serde_json::to_vec(&v).unwrap())),
-            "SABLON_OKUNAMADI",
-            "{ad}"
-        );
+        let s = sablon_oku(&serde_json::to_vec(&v).unwrap()).unwrap();
+        assert_eq!(s.grup_etiketleri.1, ad);
     }
 }
 
@@ -670,6 +667,34 @@ fn eski_surum_atamalari_ayni_uretilir() {
         atama_ayni(ad, &r, &p);
         assert_eq!(r.plan, p.plan, "{ad}");
         assert_eq!(r.kodlama.variables, p.degiskenler, "{ad}");
+    }
+}
+
+/// v0.3.1 ve öncesi yalnızca "Atanmadı" grup adını reddediyordu: grubunun adı "Not assigned"
+/// olan sürüm 1–2 dosyasının ataması yeniden üretilir. "Atanmadı" her sürümde, "Not assigned"
+/// sürüm 3'te reddedilir. Dosyalar sentetiktir (fikstürün JSON'unda grup adı değiştirilir).
+#[test]
+fn eski_surum_not_assigned_grubu_ayni_uretilir() {
+    let girdi = testdata("ornek-kucuk.xlsx");
+    for (ad, surum) in [
+        ("surumler/v0.3.0-ornek-kucuk-sonuc.xlsx", 1),
+        ("surumler/v0.3.1-ornek-kucuk-sonuc.xlsx", 2),
+    ] {
+        let mut v = makine_json(&testdata(ad));
+        v["config"]["group_labels"] = serde_json::json!(["Not assigned", "Kontrol"]);
+        let p = parametreler_oku(&parametreler_kitabi(&v)).unwrap();
+        assert_eq!(p.bicim_surumu, surum, "{ad}");
+        assert_eq!(p.config.group_labels.0, "Not assigned", "{ad}");
+        let r = yeniden_uret(&girdi, &p);
+        atama_ayni(ad, &r, &p);
+
+        let red = |etiket: &str, surum: u32| {
+            let mut c = p.config.clone();
+            c.group_labels.0 = etiket.into();
+            kod(Allocator::surumle(&girdi, c, surum))
+        };
+        assert_eq!(red("Atanmadı", surum), "GECERSIZ_YAPILANDIRMA", "{ad}");
+        assert_eq!(red("Not assigned", 3), "GECERSIZ_YAPILANDIRMA", "{ad}");
     }
 }
 

@@ -343,7 +343,7 @@ pub fn encode_surumle(
     // 1-2. Sütun eşleşmesi ve kimlik.
     sutunlari_denetle(sheet, &config.columns)?;
     // 3. Etiketler ve birleştirmeler (dosyadan bağımsız denetimler).
-    config.dogrula()?;
+    config.dogrula_surumle(bicim_surumu)?;
 
     let n_rows = sheet.rows.len();
     let HamSutunlar {

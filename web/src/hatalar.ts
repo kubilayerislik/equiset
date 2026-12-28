@@ -394,7 +394,8 @@ export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
           : 'rastgele',
     ),
   RANK_DUSUK: (_u, _a, _b, _c, m) => m.uyari.rankDusuk,
-  SONLU_OLMAYAN_ISTATISTIK: (u, _a, _b, _c, m) => m.uyari.sonluOlmayanIstatistik(u.degisken),
+  SONLU_OLMAYAN_ISTATISTIK: (u, _a, _b, _c, m) =>
+    m.uyari.sonluOlmayanIstatistik(u.gosterge ? m.deger.gosterge(u.degisken) : u.degisken),
   KULLANILMAYAN_SUTUN_UYARILARI: (u, _a, _b, _c, m) =>
     m.uyari.kullanilmayanSutunUyarilari(u.sutun_sayisi, u.uyari_sayisi),
   KAPALI_SUTUN_ATLANDI: (u, _a, _b, _c, m) => m.uyari.kapaliSutunAtlandi(u.sutun),

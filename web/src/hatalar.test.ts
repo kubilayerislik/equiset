@@ -69,7 +69,7 @@ const ORNEK_UYARILAR = {
   TABAKALAMA_KAPALI: { kod: 'TABAKALAMA_KAPALI' },
   OLCUT_YOK: { kod: 'OLCUT_YOK' },
   RANK_DUSUK: { kod: 'RANK_DUSUK', k_etkin_denge: 5, r_denge: 4 },
-  SONLU_OLMAYAN_ISTATISTIK: { kod: 'SONLU_OLMAYAN_ISTATISTIK', degisken: 'Yaş', alan: 'smd' },
+  SONLU_OLMAYAN_ISTATISTIK: { kod: 'SONLU_OLMAYAN_ISTATISTIK', degisken: 'Yaş', gosterge: false, alan: 'smd' },
   KULLANILMAYAN_SUTUN_UYARILARI: { kod: 'KULLANILMAYAN_SUTUN_UYARILARI', uyari_sayisi: 7, sutun_sayisi: 2 },
   KAPALI_SUTUN_ATLANDI: { kod: 'KAPALI_SUTUN_ATLANDI', sutun: 'Kilo' },
 } satisfies { [K in Uyari['kod']]: Extract<Uyari, { kod: K }> };
@@ -225,6 +225,13 @@ test('uyarı örnek metinleri', () => {
     uyariMetni(ORNEK_UYARILAR.KAPALI_SUTUN_ATLANDI),
     '“Kilo” sütununun ondalık ayırıcısı belirlenemediği için bu sütun APA tablosuna alınmadı. Bilgiler adımında ayırıcıyı seçerseniz tabloya girer.',
   );
+});
+
+test('sonlu olmayan istatistik uyarısında gösterge adı ekranın dilindedir', () => {
+  const u = { kod: 'SONLU_OLMAYAN_ISTATISTIK', degisken: 'Age', gosterge: true, alan: 'smd' } as const;
+  const metin = (m?: typeof en) => uyariMetni(u, undefined, undefined, undefined, m);
+  assert.equal(metin(en), 'A statistic for “Missing: Age” could not be computed and “—” was shown.');
+  assert.equal(metin(), '“Eksik: Age” için bir istatistik hesaplanamadı ve “—” gösterildi.');
 });
 
 // Genel İngilizce kuralı (proje sahibi, 27 Aralık 2026): "(rows …)" kalıplarında tek satırda

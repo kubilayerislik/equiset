@@ -742,8 +742,9 @@ fn temizle_ic(
     kati: bool,
 ) -> Result<(), CoreError> {
     for (i, satir) in satirlar.iter_mut().enumerate() {
-        // Uyarı v0.3.1'deki adı taşır (gösterge satırında "Eksik: <başlık>").
-        let degisken = satir.gorunen_ad(Dil::Tr);
+        // Uyarı başlığı ve gösterge olduğunu taşır; adı arayüz kendi dilinde kurar.
+        let degisken = satir.degisken.clone();
+        let gosterge = satir.gosterge.is_some();
         let mut kontrol = |alan: &str, yol: &str, x: &mut Option<f64>| -> Result<(), CoreError> {
             if x.is_some_and(|v| !v.is_finite()) {
                 if kati {
@@ -752,6 +753,7 @@ fn temizle_ic(
                 *x = None;
                 uyarilar.push(Uyari::SonluOlmayanIstatistik {
                     degisken: degisken.clone(),
+                    gosterge,
                     alan: alan.to_string(),
                 });
             }
@@ -878,13 +880,37 @@ mod tests {
             vec![
                 Uyari::SonluOlmayanIstatistik {
                     degisken: "Yaş".into(),
+                    gosterge: false,
                     alan: "smd".into()
                 },
                 Uyari::SonluOlmayanIstatistik {
                     degisken: "Yaş".into(),
+                    gosterge: false,
                     alan: "p".into()
                 },
             ]
+        );
+    }
+
+    /// Gösterge satırının uyarısı adı dile göre kurmaz: başlığı ve gösterge olduğunu taşır,
+    /// metni arayüz kendi dilinde kurar.
+    #[test]
+    fn gosterge_uyarisi_dile_bagli_ad_tasimaz() {
+        let mut s = satir(Some(f64::NAN), Some(0.5));
+        s.degisken = "Age".into();
+        s.tur = SatirTuru::Gosterge;
+        s.gosterge = Some(GostergeSatiri { sutun: 0 });
+        let mut r = rapor(s);
+        let mut u = Vec::new();
+        temizle_ic(&mut r.satirlar, &mut u, false).unwrap();
+        assert_eq!(
+            serde_json::to_value(&u).unwrap(),
+            serde_json::json!([{
+                "kod": "SONLU_OLMAYAN_ISTATISTIK",
+                "degisken": "Age",
+                "gosterge": true,
+                "alan": "smd"
+            }])
         );
     }
 

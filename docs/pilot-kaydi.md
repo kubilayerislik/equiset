@@ -118,6 +118,12 @@ Görev kâğıdı ve sınav sonrası sorular: `docs/kapi-sinavi-gorev-kagidi.md`
     değerinden eşitlik çıkarılmasını önleyecek biçimde gözden geçirilmesi.
   - B3 v0.4.0'ı durdurmaz; zaten planın "Sonraki sürümler" bölümünde.
   - **Kapı sınavı geçti; Görev 17 kapandı.** İngilizce asıl sözler ve ek soruların cevabı gelince ayrıca işlenir.
+- **Sınavdan sonraki kod değişiklikleri:**
+  - Görev 19'un gözden geçirme düzeltme turu (A grubu; proje sahibi, 28 Aralık 2026). Nadir hata yollarındaki
+    metinleri ve görünmeyen bir doğrulama kuralını ("Not assigned" grup adı yasağının eski sürüm dosyalarında
+    uygulanışı) değiştirir. Görünür bir değişiklik de var: grup adında "Atanmadı" ya da "Not assigned" olan bir
+    şablon artık reddedilmiyor; ayarlar yükleniyor ve hata Gruplar adımında, grup adı alanında görünüyor. Proje
+    sahibinin kararı: yeniden sınav gerekmez.
 
 ## v0.3.0 pilotu (kapandı: 19 Aralık 2026)
 

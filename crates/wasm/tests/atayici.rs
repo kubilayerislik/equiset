@@ -107,7 +107,7 @@ fn finish_uc_alfa_doner() {
         );
         assert_eq!(parametreler_oku(&o.xlsx_tr).unwrap().config.alfa, alfa);
         // APA tabloları o α ile: üç biçim, Karar başlığında α'nın metni.
-        // Türkçe dosyanın adlarıyla (Türkçe yapılandırma: adlar değişmez).
+        // Varsayılan grup adları biçimin dilinden gelir (Görev 13b); beklenen aynı işlevle kurulur.
         let apa: serde_json::Value = serde_json::from_str(&o.apa_tr).unwrap();
         assert_eq!(apa.as_object().unwrap().len(), 3);
         let beklenen =

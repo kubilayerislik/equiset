@@ -190,7 +190,13 @@ impl AllocationConfig {
     /// Dosyaya bakmadan yapılabilen denetimler: grup etiketleri, kimlik, sütun alanları ve
     /// birleştirmeler.
     pub fn dogrula(&self) -> Result<(), CoreError> {
-        etiketleri_dogrula(&self.group_labels)?;
+        self.dogrula_surumle(crate::io::sonuc::BICIM_SURUMU)
+    }
+
+    /// `dogrula`, verilen `bicim_surumu`'nun grup adı kuralıyla (yeniden üretim:
+    /// `Allocator::surumle`).
+    pub(crate) fn dogrula_surumle(&self, bicim_surumu: u32) -> Result<(), CoreError> {
+        etiketleri_dogrula_surumle(&self.group_labels, bicim_surumu)?;
         let gecersiz = |a: Ayrinti| Err(CoreError::GecersizYapilandirma(a));
         if !CREATED_AT_ARALIGI.contains(&self.created_at_unix_ms) {
             return gecersiz(ayrinti!(olusturma_zamani));
@@ -222,8 +228,38 @@ impl AllocationConfig {
     }
 }
 
-/// Grup etiketi kuralları (yapılandırma ve ayar şablonu ortak kullanır).
+/// Grup etiketi kuralları, yasaklı adlar dahil (ayar şablonu yalnızca
+/// `etiket_bicimini_dogrula`'yı uygular).
 pub fn etiketleri_dogrula(etiketler: &(String, String)) -> Result<(), CoreError> {
+    etiketleri_dogrula_surumle(etiketler, crate::io::sonuc::BICIM_SURUMU)
+}
+
+/// `etiketleri_dogrula`, verilen `bicim_surumu`'nun yasak adlarıyla: 1–2'de yalnızca
+/// "Atanmadı" (v0.3.1 ve öncesi başka adı reddetmiyordu), 3'te `YASAK_GRUP_ADLARI`.
+fn etiketleri_dogrula_surumle(
+    etiketler: &(String, String),
+    bicim_surumu: u32,
+) -> Result<(), CoreError> {
+    etiket_bicimini_dogrula(etiketler)?;
+    let yasaklar = if bicim_surumu >= 3 {
+        &YASAK_GRUP_ADLARI[..]
+    } else {
+        &YASAK_GRUP_ADLARI[..1]
+    };
+    for etiket in [etiketler.0.trim(), etiketler.1.trim()] {
+        if let Some(yasak) = yasaklar.iter().find(|y| **y == etiket) {
+            return Err(CoreError::GecersizYapilandirma(ayrinti!(etiket_ayrilmis(
+                yasak
+            ))));
+        }
+    }
+    Ok(())
+}
+
+/// Yasaklı ad dışındaki grup etiketi kuralları: boş, aynı, çok uzun. Ayar şablonu yalnızca
+/// bunları uygular; yasaklı adlı şablon yüklenir, adı Gruplar adımı gösterir ve yeni atama
+/// reddeder (proje sahibi, 28 Aralık 2026).
+pub(crate) fn etiket_bicimini_dogrula(etiketler: &(String, String)) -> Result<(), CoreError> {
     let gecersiz = |a: Ayrinti| Err(CoreError::GecersizYapilandirma(a));
     let (l_t, l_c) = (etiketler.0.trim(), etiketler.1.trim());
     if l_t.is_empty() || l_c.is_empty() {
@@ -236,11 +272,6 @@ pub fn etiketleri_dogrula(etiketler: &(String, String)) -> Result<(), CoreError>
         let birim = etiket.encode_utf16().count();
         if birim > GRUP_ETIKETI_SINIRI {
             return gecersiz(ayrinti!(etiket_cok_uzun(deney, birim, GRUP_ETIKETI_SINIRI)));
-        }
-    }
-    for etiket in [l_t, l_c] {
-        if let Some(yasak) = YASAK_GRUP_ADLARI.iter().find(|y| **y == etiket) {
-            return gecersiz(ayrinti!(etiket_ayrilmis(yasak)));
         }
     }
     Ok(())

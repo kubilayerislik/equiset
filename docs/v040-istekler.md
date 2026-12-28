@@ -49,10 +49,12 @@ taşındı (24 Aralık 2026). v0.3.1'de kod değişikliği yok.
 
 ### 4.1 Ulaşılamayan denge eşiği (proje sahibi, 22 Aralık 2026)
 
-**Durum:** kısmen uygulandı. (a) yalnızca kanıtlanabilen durum için yapıldı: tek bir sütun eşiği tek başına
-aşıyorsa çekilişten önce `ESIK_ULASILAMAZ` iletisi çıkar (proje sahibinin kararı, 24 Aralık 2026; plan, Görev 6 ve
-12b). Proje sahibi ertelediği için yapılmayanlar: kanıtlanamayan durumlar, (b) yöntem düzeyinde çözüm ve kapsam
-ölçümü; ölçümden sonra ayrıca ele alınacak, sürümü belli değil (v0.4.0 tasarımı, karar 6). Küçük tabakaları
+**Durum:** kısmen uygulandı. (a) yalnızca kanıtlanabilen durum için yapıldı (proje sahibinin kararı, 24 Aralık
+2026; plan, Görev 6 ve 12b): tek bir 0/1 sütun (eksik göstergesi ya da kukla sütun) eşiği tek başına aşıyorsa
+çekilişten önce `ESIK_ULASILAMAZ` iletisi çıkar. Tabakalı tasarımlarda denetim yalnızca tek bir tabakada değişen
+sütunlara uygulanır; ölçüt sayısal olarak kararsızsa (yakın doğrusal bağımlılık ya da en küçük tekil değer en
+büyüğünün 10⁻⁴'ünden küçük) denetim yapılmaz (spec §5.1–5.2). Proje sahibi ertelediği için yapılmayanlar:
+kanıtlanamayan durumlar, (b) yöntem düzeyinde çözüm ve kapsam ölçümü; ölçümden sonra ayrıca ele alınacak, sürümü belli değil (v0.4.0 tasarımı, karar 6). Küçük tabakaları
 birleştirme v050 planında duruyor.
 
 Karar proje sahibinde. Seçenekler:

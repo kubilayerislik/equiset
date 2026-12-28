@@ -1,7 +1,7 @@
 // Vite eklentisi (tasarım §12): bildirim metnini derlemenin gerçek modül listesinden ürettirir, betiğe düz
 // dize olarak gömer ve aynı baytları ayrı dosya olarak yazar. Üretici hata verirse derleme durur.
 // İngilizce arayüzün metni (çerçevesi İngilizce; Görev 7b) `uretEn` verilirse ikinci sanal modüle
-// gömülür; ayrı dosya Türkçe metindir.
+// gömülür ve ikinci bir ayrı dosyaya yazılır.
 import type { Plugin } from 'vite';
 import { betikDizesi } from './bildirim.ts';
 
@@ -67,8 +67,10 @@ export function lisansEklentileri(
         const yerlesen = yerlestir(YER_TUTUCU, metin);
         if (yerlesen !== 1) throw new Error(`lisans metni betikte ${yerlesen} yere yerleşti, beklenen 1`);
         if (uretEn) {
-          const yerlesenEn = yerlestir(YER_TUTUCU_EN, uretEn(liste));
+          const metinEn = uretEn(liste);
+          const yerlesenEn = yerlestir(YER_TUTUCU_EN, metinEn);
           if (yerlesenEn !== 1) throw new Error(`İngilizce lisans metni betikte ${yerlesenEn} yere yerleşti, beklenen 1`);
+          this.emitFile({ type: 'asset', fileName: `equiset-v${surum}-third-party-licenses.txt`, source: metinEn });
         }
         this.emitFile({ type: 'asset', fileName: `equiset-v${surum}-ucuncu-taraf-lisanslari.txt`, source: metin });
       },

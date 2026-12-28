@@ -62,6 +62,14 @@ test('penceredeki metin ayrı dosyayla aynıdır; adresler düz metindir', async
   for (const ad of ['axe-core', 'nalgebra']) expect(dosya).not.toContain(ad);
 });
 
+test('İngilizce penceredeki metin İngilizce ayrı dosyayla aynıdır', async ({ page }) => {
+  await page.goto(htmlYolu);
+  await page.getByRole('button', { name: 'English', exact: true }).click();
+  await page.getByRole('button', { name: 'Licenses', exact: true }).click();
+  const dosya = readFileSync(HTML.replace(/\.html$/, '-third-party-licenses.txt'), 'utf8');
+  expect(await metniOku(page)).toEqual({ metin: dosya, dugumler: ['#text'] });
+});
+
 test('klavyeyle açılır, kaydırılır ve kapanır; odak bağlantıya döner', async ({ page }) => {
   await page.goto(htmlYolu);
   await baglanti(page).focus();

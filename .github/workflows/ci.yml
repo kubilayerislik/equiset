@@ -106,14 +106,16 @@ jobs:
         run: pnpm ci:yerel
 
       # Lisans dosyasını derleme yazar. `if-no-files-found` yalnız hiçbir dosya yoksa durur; bu dosya ayrıca denetlenir.
-      - name: Üçüncü taraf lisans dosyası var ve boş değil
+      - name: Üçüncü taraf lisans dosyaları var ve boş değil
         run: |
           set -euo pipefail
           # Sürümün tek kaynağı crates/core/Cargo.toml; ilk `version` satırı [package] bölümündedir.
           surum="$(awk -F'"' '/^version *=/{print $2; exit}' crates/core/Cargo.toml)"
-          dosya="web/dist/equiset-v${surum}-ucuncu-taraf-lisanslari.txt"
-          test -s "$dosya" || { echo "::error::$dosya yok ya da boş"; exit 1; }
-          sha256sum "$dosya"
+          for ek in ucuncu-taraf-lisanslari third-party-licenses; do
+            dosya="web/dist/equiset-v${surum}-${ek}.txt"
+            test -s "$dosya" || { echo "::error::$dosya yok ya da boş"; exit 1; }
+            sha256sum "$dosya"
+          done
 
       # HTML yalnızca burada derlenir. e2e işleri ve `e2e-sayisi` aynı dosyaları bu iç yapıttan alır;
       # `equiset-yapit` bütün e2e işleri geçtikten sonra `e2e-sayisi` işinde bu dosyalardan yüklenir.
@@ -125,6 +127,7 @@ jobs:
             web/dist/equiset-v*.html
             web/dist/equiset-v*.html.sha256
             web/dist/equiset-v*-ucuncu-taraf-lisanslari.txt
+            web/dist/equiset-v*-third-party-licenses.txt
             web/dist/olcum-boyut.json
           if-no-files-found: error
           retention-days: 14
@@ -248,6 +251,7 @@ jobs:
             web/dist/equiset-v*.html
             web/dist/equiset-v*.html.sha256
             web/dist/equiset-v*-ucuncu-taraf-lisanslari.txt
+            web/dist/equiset-v*-third-party-licenses.txt
           if-no-files-found: error
           retention-days: 14
 

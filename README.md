@@ -89,7 +89,7 @@ Karar 1 ölçütü ve sayısal işlevler R ile çapraz denetlenir; beklenen değ
 
 Yalnızca `docs/superpowers/**` değiştiren commit'lerde CI koşmaz. Yerelde aynı adımlar `pnpm ci:yerel` ile çalışır; yavaş testler `EQUISET_YAVAS=1` ile eklenir.
 
-Yapıtlar 14 gün saklanır: `equiset-yapit` (`equiset-v*.html`, `.html.sha256` ve `equiset-v*-ucuncu-taraf-lisanslari.txt`) ve başarısızlıkta `test-results` (Playwright izleri).
+Yapıtlar 14 gün saklanır: `equiset-yapit` (`equiset-v*.html`, `.html.sha256`, `equiset-v*-ucuncu-taraf-lisanslari.txt` ve `equiset-v*-third-party-licenses.txt`) ve başarısızlıkta `test-results` (Playwright izleri).
 
 ## Lisans
 
@@ -98,4 +98,4 @@ Yapıtlar 14 gün saklanır: `equiset-yapit` (`equiset-v*.html`, `.html.sha256` 
 - Kod: MIT ([LICENSE](LICENSE))
 - Belgeler ve kullanım kılavuzu (`docs/`): CC BY 4.0 ([docs/LICENSE](docs/LICENSE))
 - İstisna: `docs/kullanim-kilavuzu/yazitipleri/` altındaki Inter yazı tipi dosyaları SIL Open Font License 1.1 altında kalır ([OFL.txt](docs/kullanim-kilavuzu/yazitipleri/OFL.txt))
-- HTML'e giren üçüncü taraf yazılımların bildirimleri derlemede üretilir (`web/lisanslar/`): uygulamadaki "Lisanslar" penceresinde ve `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt` dosyasında aynı metin vardır
+- HTML'e giren üçüncü taraf yazılımların bildirimleri derlemede üretilir (`web/lisanslar/`): uygulamadaki "Lisanslar" penceresinde ve `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt` dosyasında aynı metin vardır; İngilizce pencerenin metni `equiset-v<sürüm>-third-party-licenses.txt` dosyasındadır

@@ -18,10 +18,8 @@ function geciciDosya(icerik: string) {
 }
 
 test('sabitler', () => {
-  // YER TUTUCU (Görev 16): yerel aday derlemenin SHA'sı; Görev 19'da CI yapıtındaki equiset-v0.4.0.html'inki yazılır
-  // ve SHA_YER_TUTUCU false olur (html.ts).
-  assert.equal(YAYIMLANAN_SHA256, '26aae7d32e767f886ee1e116fda5307c1570f618c30e8cbdaf9c884dfeb72f8b');
-  assert.equal(SHA_YER_TUTUCU, true);
+  assert.equal(YAYIMLANAN_SHA256, '6ea0967cd9e9977c9d354dbfebe37dcd14aa169af5bd2c6b3cfdbd999965b0d2');
+  assert.equal(SHA_YER_TUTUCU, false);
   assert.equal(KILAVUZ_SURUMU, '0.4.0');
 });
 

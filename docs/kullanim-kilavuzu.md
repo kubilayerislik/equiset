@@ -1,4 +1,4 @@
-<!-- kilavuz: surum=0.4.0 html_sha256=26aae7d32e767f886ee1e116fda5307c1570f618c30e8cbdaf9c884dfeb72f8b yer_tutucu -->
+<!-- kilavuz: surum=0.4.0 html_sha256=6ea0967cd9e9977c9d354dbfebe37dcd14aa169af5bd2c6b3cfdbd999965b0d2 -->
 Bu kılavuz Equiset v0.4.0 (`equiset-v0.4.0.html`) içindir.
 
 # Equiset kullanım kılavuzu

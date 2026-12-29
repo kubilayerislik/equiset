@@ -40,7 +40,7 @@ v0.3.1 → v0.4.0 (İngilizce) → v0.5.0 (analiz modu) → v1.0.0
 
 ### v0.4.0 — Türkçe ve İngilizce arayüz
 
-- **Durum (28 Aralık 2026):** `v040` dalında uygulandı; henüz yayımlanmadı. Kapı sınavı bekliyor (aday
+- **Durum (29 Aralık 2026):** `v040` dalında uygulandı; kapı sınavı geçti (28 Aralık), yayım bekleniyor (sınav adayı
   `0.4.0-rc.1`, commit `0c1ee4e`).
 - **Kapsam:** `docs/v040-istekler.md` §1–2.
   - İki dilde arayüz, ekrandaki sayılar, varsayılan grup adları, dosya adları, örnek dosya.

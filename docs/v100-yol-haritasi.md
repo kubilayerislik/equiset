@@ -40,7 +40,8 @@ v0.3.1 → v0.4.0 (İngilizce) → v0.5.0 (analiz modu) → v1.0.0
 
 ### v0.4.0 — Türkçe ve İngilizce arayüz
 
-- **Durum (29 Aralık 2026):** `v040` dalında uygulandı; kapı sınavı geçti (28 Aralık), yayım bekleniyor (sınav adayı
+- **Durum (31 Aralık 2026):** yayımlandı. Etiket `v0.4.0` (`32d79b6`), GitHub Release ve Zenodo kaydı (sürüm DOI
+  10.5281/zenodo.25814225, kavram DOI 10.5281/zenodo.25814224). Kapı sınavı 28 Aralık'ta geçti (sınav adayı
   `0.4.0-rc.1`, commit `0c1ee4e`).
 - **Kapsam:** `docs/v040-istekler.md` §1–2.
   - İki dilde arayüz, ekrandaki sayılar, varsayılan grup adları, dosya adları, örnek dosya.

@@ -16,6 +16,7 @@ authors:
     affiliation: Fenerbahçe University
     orcid: "https://orcid.org/0000-0002-0744-4435"
 version: 0.4.0
+doi: 10.5281/zenodo.25814224
 date-released: "2026-12-31"
 license: MIT
 repository-code: "https://github.com/kubilayerislik/equiset"

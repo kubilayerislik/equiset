@@ -1,5 +1,7 @@
 # Equiset
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25814224.svg)](https://doi.org/10.5281/zenodo.25814224)
+
 [English](#english) · [Türkçe](#türkçe)
 
 ## English
@@ -51,9 +53,10 @@ Equiset makes no network requests. The list you open is read in your browser and
 
 ### How to cite
 
-Erişlik, K. (2026). *Equiset* (Version 0.4.0) [Computer software]. https://github.com/kubilayerislik/equiset
+Erişlik, K. (2026). *Equiset* (Version 0.4.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25814225
 
-Citation details are also in [CITATION.cff](CITATION.cff).
+To cite all versions, use the concept DOI [10.5281/zenodo.25814224](https://doi.org/10.5281/zenodo.25814224). Citation
+details are also in [CITATION.cff](CITATION.cff).
 
 ## Türkçe
 
@@ -104,8 +107,9 @@ Equiset hiçbir ağ isteği yapmaz. Açtığınız liste tarayıcınızda okunur
 
 ### Nasıl atıf yapılır
 
-Erişlik, K. (2026). *Equiset* (Sürüm 0.4.0) [Bilgisayar yazılımı]. https://github.com/kubilayerislik/equiset
+Erişlik, K. (2026). *Equiset* (Sürüm 0.4.0) [Bilgisayar yazılımı]. Zenodo. https://doi.org/10.5281/zenodo.25814225
 
+Bütün sürümlere atıf için kavram DOI'sini kullanın: [10.5281/zenodo.25814224](https://doi.org/10.5281/zenodo.25814224).
 Atıf bilgileri [CITATION.cff](CITATION.cff) dosyasında da vardır.
 
 ## Development / Geliştirme

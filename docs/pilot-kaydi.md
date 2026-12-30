@@ -124,6 +124,8 @@ Görev kâğıdı ve sınav sonrası sorular: `docs/kapi-sinavi-gorev-kagidi.md`
     uygulanışı) değiştirir. Görünür bir değişiklik de var: grup adında "Atanmadı" ya da "Not assigned" olan bir
     şablon artık reddedilmiyor; ayarlar yükleniyor ve hata Gruplar adımında, grup adı alanında görünüyor. Proje
     sahibinin kararı: yeniden sınav gerekmez.
+  - Görev 19c (30 Aralık 2026): Kapı sınavından sonra dil ve tema seçimi tek bir ayarlar düğmesinde toplandı. Sınav
+    görevinin akışına dokunmadığı için yeniden sınav gerekmez (proje sahibinin kararı, 30 Aralık).
 
 ## v0.3.0 pilotu (kapandı: 19 Aralık 2026)
 

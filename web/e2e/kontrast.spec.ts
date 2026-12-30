@@ -1,13 +1,19 @@
 // Kontrast denetimi (tasarım §7–§8): axe-core `color-contrast` (WCAG 2 AA), iki temada, hata ve
-// uyarı kutusu olan her ekranda. Koyu tema iki yoldan: tema düğmesi ve sistem ayarıyla ilk açılış.
+// uyarı kutusu olan her ekranda ve ayarlar paneli açıkken. Koyu tema iki yoldan: ayarlar panelindeki tema
+// seçimi ve sistem ayarıyla ilk açılış.
 // İhlal testi kırar (düğüm seçicisi, ön/arka plan rengi ve oranla). `incomplete` (axe'nin karar
 // veremediği düğümler) kırmaz; sayılıp `test-results/olcumler/kontrast-<motor>.json`a yazılır.
+// Görev 15: aynı yol Türkçe ve İngilizce arayüzde (İngilizce: `en-US` tarayıcı); kullanılan metinler
+// metin kümelerinden okunur. Fikstür dosyalarının başlıkları ve değerleri (kullanıcı verisi) değişmez.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { test, expect, htmlYolu } from './yardimci';
+import { en } from '../src/metin/en';
+import { tr } from '../src/metin/tr';
+import type { Metinler } from '../src/metin/tipler';
+import { test, expect, htmlYolu, ayarlariAc, ayarlariKapat, ayarlarPaneli, dilSec } from './yardimci';
 import { belirsizDosya, kimlikDosyasi } from './fikstur/bilgiler.ts';
 import { xlsxDosyasi, type Hucre } from './xlsx-uret.ts';
 
@@ -21,7 +27,7 @@ type Durum = { ekran: string; tema: Tema; ihlal: number; belirsiz: number; belir
 
 /** Her kipin kayıtları ayrı tutulur: yeniden denemede çiftlenmez (kip başına test başında sıfırlanır). */
 const kayitlar = new Map<string, Durum[]>();
-const BEKLENEN_DURUM = 19;
+const BEKLENEN_DURUM = 21;
 /** Temaya göre gövde arka planı: iki temanın gerçekten farklı boyandığı kanıtlanır. */
 const govdeRenkleri: Partial<Record<Tema, string>> = {};
 const ihlalMetinleri: string[] = [];
@@ -76,14 +82,19 @@ const KIPLER: Kip[] = [
   { ad: 'koyu tema, sistem ayarıyla ilk açılış', tema: 'koyu', sistemKoyu: true, dugme: false },
 ];
 
-async function temayiKur(page: Page, kip: Kip) {
+async function temayiKur(page: Page, kip: Kip, m: Metinler) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: kip.sistemKoyu ? 'dark' : 'light', reducedMotion: 'reduce' });
   await page.goto(htmlYolu);
   await expect(page.getByTestId('birakma-alani')).toBeVisible();
+  // Dil ayarlar panelinin dil listesinden seçilir; seçim `localStorage`'da kalır, testin sonraki açılışları da o dilde.
+  if (m === en) await dilSec(page, 'en');
+  await expect(page.locator('html')).toHaveAttribute('lang', m === en ? 'en' : 'tr');
   if (kip.dugme) {
     const bgOnce = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    await page.getByRole('button', { name: 'Koyu tema' }).click();
+    await ayarlariAc(page);
+    await ayarlarPaneli(page).getByRole('button', { name: m.kabuk.koyu, exact: true }).click();
+    await ayarlariKapat(page);
     await expect
       .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
       .not.toBe(bgOnce);
@@ -117,31 +128,66 @@ function kucukFarkDosyasi() {
   return xlsxDosyasi('kucuk-fark.xlsx', satirlar);
 }
 
-async function yeniDosyayaGec(page: Page) {
-  await page.getByRole('button', { name: 'Yeni dosyayla başla' }).click();
-  await page.getByTestId('yeni-dosya-onayi').getByRole('button', { name: 'Yeni dosyaya geç' }).click();
+async function yeniDosyayaGec(page: Page, m: Metinler) {
+  await page.getByRole('button', { name: m.sonuc.yeniDosya }).click();
+  await page.getByTestId('yeni-dosya-onayi').getByRole('button', { name: m.yeniDosyaOnayi.gec }).click();
   await adim(page, 1);
   await expect(page.getByTestId('birakma-alani')).toBeVisible();
 }
 
-for (const kip of KIPLER) {
-  test(`kontrast: bütün kutulu ekranlar, ${kip.ad}`, async ({ page }, info) => {
+/** Worker yapıcısı istisna atar: `WORKER_ACILAMADI` hata sınıfıdır, kutuda "Hata kodu" satırı var (hatalar.spec.ts). */
+async function workerAcilamaz(page: Page) {
+  await page.addInitScript(() => {
+    (window as unknown as { Worker: unknown }).Worker = function Engelli() {
+      throw new Error('Worker engellendi (test)');
+    };
+  });
+}
+
+const kacis = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** "▲ Bir bilgide küçük fark var" ya da "▲ N bilgide küçük fark var" (dilin metniyle). */
+const kucukFarkHukmu = (m: Metinler) =>
+  new RegExp(`^(${kacis(m.sonuc.birFark)}|${kacis(m.sonuc.cokFark(9)).replace('9', '\\d+')})$`);
+
+const DURUMLAR = [tr, en].flatMap((m) => KIPLER.map((kip) => ({ m, kip })));
+
+for (const { m, kip } of DURUMLAR) {
+  const ingilizce = m === en;
+  const kipAdi = ingilizce ? `${kip.ad}, English` : kip.ad;
+  test(`kontrast: bütün kutulu ekranlar, ${kipAdi}`, async ({ page }, info) => {
     test.setTimeout(480_000);
     const t = kip.tema;
-    const d = (a: string) => denetle(page, kip.ad, `${a} — ${kip.ad}`, t);
+    const d = (a: string) => denetle(page, kipAdi, `${a} — ${kipAdi}`, t);
+    const gelismis = () => page.locator('summary', { hasText: m.gruplar.gelismis }).click();
+    const hassasiyet = (p: '0.05' | '0.001') =>
+      page
+        .getByRole('group', { name: m.gruplar.hassasiyetEtiketi })
+        .getByRole('button', { name: m.gruplar.hassasiyetler[p].ad, exact: true })
+        .click();
+    const tohum = () => page.getByRole('textbox', { name: m.gruplar.tohumBasligi });
+    const esitDagit = (baslik: string) =>
+      page
+        .locator(`[data-testid="bilgi-satiri"][data-baslik="${baslik}"]`)
+        .getByRole('checkbox', { name: m.bilgiler.esitDagitEtiketi })
+        .check();
     ihlalMetinleri.length = 0;
-    kayitlar.set(kip.ad, []);
+    kayitlar.set(kipAdi, []);
     try {
-      await temayiKur(page, kip);
+      await temayiKur(page, kip, m);
 
       // 1. Dosya
       await d('Dosya: boş ekran');
+      // Ayarlar paneli açık (Görev 19c): tema düğmeleri, dil listesi.
+      await ayarlariAc(page);
+      await d('Dosya: ayarlar paneli açık');
+      await ayarlariKapat(page);
       await page.getByTestId('dosya-girdi').setInputFiles({
         name: 'notlar.txt',
         mimeType: 'text/plain',
         buffer: Buffer.from('bu bir Excel dosyası değil'),
       });
-      await expect(page.getByTestId('dosya-hatasi').locator('code')).toHaveText('OKUNAMADI');
+      // OKUNAMADI yönlendirmedir (spec §7): kod satırı yok.
+      await expect(page.getByTestId('dosya-hatasi')).toContainText(m.hata.metinler.OKUNAMADI);
       await d('Dosya: OKUNAMADI hata kutusu');
 
       await dosyaOku(page, belirsizDosya());
@@ -150,71 +196,70 @@ for (const kip of KIPLER) {
       await devam(page).click();
       await adim(page, 2);
       await expect(page.getByTestId('ayirici-sorusu')).toBeVisible();
-      const celiski = page.getByTestId('hata-kutusu').filter({ has: page.locator('code', { hasText: 'ONDALIK_AYIRICI_CELISKI' }) });
+      const celiski = page.getByTestId('hata-kutusu').filter({ hasText: m.hata.ondalikCeliski('Puan') });
       await expect(celiski).toBeVisible();
       await expect(celiski).toHaveClass(/bg-danger-bg/);
       await d('Bilgiler: ondalık ayırıcı sorusu (warning) ve çelişki (danger)');
 
-      await page.getByTestId('ayirici-sorusu').getByRole('button', { name: '12,5' }).click();
-      await page.getByRole('switch', { name: 'Puan dengelensin' }).click();
+      // İkinci düğme ondalık okunuştur ("12,5" / "12.5").
+      await page.getByTestId('ayirici-sorusu').getByRole('button').nth(1).click();
+      await page.getByRole('switch', { name: m.bilgiler.dengelensinEtiketi('Puan') }).click();
       await expect(devam(page)).toBeEnabled();
       await devam(page).click();
       await adim(page, 3);
 
       // 3. Gruplar: geçersiz ad (danger), Gelişmiş açık.
       await expect(devam(page)).toBeEnabled({ timeout: 30_000 });
-      await page.getByRole('textbox', { name: 'Birinci grubun adı' }).fill('Atanmadı');
+      const birinciAd = page.getByRole('textbox', { name: m.gruplar.grupAdiEtiketi(0), exact: true });
+      await birinciAd.fill(m.deger.atanmadi);
       await expect(page.getByTestId('ad-hatasi')).toBeVisible();
       await d('Gruplar: geçersiz grup adı (danger)');
-      await page.getByRole('textbox', { name: 'Birinci grubun adı' }).fill('Deney');
-      await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-      await expect(page.getByRole('group', { name: 'Bilgisi eksik kişiler' })).toBeVisible();
+      await birinciAd.fill(m.grup.varsayilanDeney);
+      await gelismis();
+      await expect(page.getByRole('group', { name: m.gruplar.eksikBasligi })).toBeVisible();
       await d('Gruplar: Gelişmiş açık');
 
       // 5. Sonuç: dengeli, rapor, tekrar uyarısı, yeni dosya onayı.
-      await page.getByRole('button', { name: 'Geri' }).click();
+      await page.getByRole('button', { name: m.ortak.geri, exact: true }).click();
       await adim(page, 2);
-      await page.getByRole('button', { name: 'Geri' }).click();
+      await page.getByRole('button', { name: m.ortak.geri, exact: true }).click();
       await adim(page, 1);
       await dosyaOku(page, TABAKALI);
       await devam(page).click();
       await adim(page, 2);
-      await page
-        .locator('[data-testid="bilgi-satiri"][data-baslik="İl"]')
-        .getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' })
-        .check();
+      await esitDagit('İl');
       await devam(page).click();
       await adim(page, 3);
-      await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-      await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261211');
+      await gelismis();
+      await tohum().fill('20261211');
       await olustur(page);
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('● Gruplar dengeli');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(m.sonuc.gruplarDengeli);
       await d('Sonuç: dengeli');
-      await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
-      await page.locator('summary', { hasText: 'Ayrıntılı grafik' }).click();
+      await page.locator('summary', { hasText: m.sonuc.ayrintiliRapor }).click();
+      await page.locator('summary', { hasText: m.grafik.ayrintiliGrafik }).click();
       await expect(page.getByTestId('love-satiri').first()).toBeVisible();
       await expect(page.getByTestId('rapor-tablosu')).toBeVisible();
       await d('Sonuç: ayrıntılı rapor açık (Love grafiği, tablo)');
       const apa = page.locator('#apa-tablosu');
       await apa.scrollIntoViewIfNeeded();
-      await expect(apa.getByRole('heading', { name: 'APA tablosu' })).toBeVisible();
+      await expect(apa.locator('#apa-tablosu-baslik')).toBeVisible();
       await expect(page.getByTestId('apa-tablo').locator('tbody tr').first()).toBeVisible();
       await expect(page.getByTestId('love-grafigi')).toBeVisible();
       await d('Sonuç: ayrıntılı rapor açık, APA tablosu');
 
-      await page.getByRole('button', { name: 'Ayarlara dön' }).click();
+      await page.getByRole('button', { name: m.sonuc.ayarlaraDon }).click();
       await adim(page, 3);
-      await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-      await page.getByRole('button', { name: 'Yeni sayı' }).click();
-      await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261213');
+      await gelismis();
+      await page.getByRole('button', { name: m.gruplar.yeniSayi }).click();
+      await tohum().fill('20261213');
       await expect(page.getByTestId('tekrar-uyarisi')).toBeVisible();
       await d('Gruplar: tekrar uyarısı (warning)');
       await olustur(page);
 
-      await page.getByRole('button', { name: 'Yeni dosyayla başla' }).click();
+      await page.getByRole('button', { name: m.sonuc.yeniDosya }).click();
       await expect(page.getByTestId('yeni-dosya-onayi')).toBeVisible();
       await d('Sonuç: yeni dosya onayı');
-      await page.getByTestId('yeni-dosya-onayi').getByRole('button', { name: 'Yeni dosyaya geç' }).click();
+      await page.getByTestId('yeni-dosya-onayi').getByRole('button', { name: m.yeniDosyaOnayi.gec }).click();
       await adim(page, 1);
 
       // Küçük fark (warning rozetleri).
@@ -223,46 +268,43 @@ for (const kip of KIPLER) {
       await adim(page, 2);
       await devam(page).click();
       await adim(page, 3);
-      await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-      await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,05', exact: true }).click();
-      await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261211');
+      await gelismis();
+      await hassasiyet('0.05');
+      await tohum().fill('20261211');
       await olustur(page);
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(/küçük fark var$/);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(kucukFarkHukmu(m));
       await d('Sonuç: küçük fark (warning rozetleri)');
-      await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+      await page.locator('summary', { hasText: m.sonuc.ayrintiliRapor }).click();
       await expect(page.getByTestId('ozet-satiri').first()).toBeVisible();
       await d('Sonuç: küçük fark, ayrıntılı rapor açık, grafik özeti');
-      await page.locator('summary', { hasText: 'Ayrıntılı grafik' }).click();
+      await page.locator('summary', { hasText: m.grafik.ayrintiliGrafik }).click();
       await expect(page.getByTestId('love-satiri').first()).toBeVisible();
       await d('Sonuç: küçük fark, ayrıntılı rapor açık');
 
       // Uyarı listesi kodlarıyla (TABAKALAMA_KAPALI): her seçenekte yalnız 2 kişi.
-      await yeniDosyayaGec(page);
+      await yeniDosyayaGec(page, m);
       const kod: Hucre[][] = [['Kimlik', 'Yaş', 'Kod']];
       for (let k = 0; k < 20; k++) kod.push([`K${String(k + 1).padStart(3, '0')}`, 20 + ((k * 7) % 30), `S${Math.floor(k / 2)}`]);
       await dosyaOku(page, xlsxDosyasi('tabakalama-kapali.xlsx', kod));
       await devam(page).click();
       await adim(page, 2);
-      await page
-        .locator('[data-testid="bilgi-satiri"][data-baslik="Kod"]')
-        .getByRole('checkbox', { name: 'Her seçeneği gruplara orantılı dağıt' })
-        .check();
+      await esitDagit('Kod');
       await devam(page).click();
       await adim(page, 3);
       await expect(devam(page)).toBeEnabled({ timeout: 30_000 });
-      await page.getByRole('spinbutton', { name: 'Birinci grubun kişi sayısı' }).fill('5');
-      await page.getByRole('spinbutton', { name: 'İkinci grubun kişi sayısı' }).fill('5');
-      await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-      await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,05', exact: true }).click();
-      await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill('20261212');
+      await page.getByRole('spinbutton', { name: m.gruplar.grupSayisiEtiketi(0) }).fill('5');
+      await page.getByRole('spinbutton', { name: m.gruplar.grupSayisiEtiketi(1) }).fill('5');
+      await gelismis();
+      await hassasiyet('0.05');
+      await tohum().fill('20261212');
       await olustur(page);
       const kodSatiri = page.locator('[data-testid="durum-satiri"][data-baslik="Kod"]');
-      const uyariRozeti = kodSatiri.getByText('· orantılı dağıtılamadı');
+      const uyariRozeti = kodSatiri.getByText(m.sonuc.orantiliDagitilamadi);
       await expect(uyariRozeti).toBeVisible();
       await expect(uyariRozeti).toHaveClass(/bg-warning-bg/);
       await expect(uyariRozeti).toHaveClass(/text-warning/);
       await d('Sonuç: uyarı (warning) durum satırı');
-      await page.locator('summary', { hasText: 'Ayrıntılı denge raporu' }).click();
+      await page.locator('summary', { hasText: m.sonuc.ayrintiliRapor }).click();
       await expect(page.getByTestId('uyari-listesi')).toContainText('TABAKALAMA_KAPALI');
       await d('Sonuç: ayrıntılı rapor açık, uyarı listesi kodlarıyla');
 
@@ -283,27 +325,35 @@ for (const kip of KIPLER) {
       await page.goto(htmlYolu);
       await expect(page.getByTestId('birakma-alani')).toBeVisible();
       const yol = process.env.EQUISET_IPTAL_YOL;
-      const tohum = process.env.EQUISET_IPTAL_TOHUM;
-      expect(yol && tohum, 'globalSetup iptal girdisini üretmeli').toBeTruthy();
+      const iptalTohumu = process.env.EQUISET_IPTAL_TOHUM;
+      expect(yol && iptalTohumu, 'globalSetup iptal girdisini üretmeli').toBeTruthy();
       await dosyaOku(page, yol!, 120_000);
       await devam(page).click();
       await adim(page, 2);
       await devam(page).click();
       await adim(page, 3);
       await expect(devam(page)).toBeEnabled({ timeout: 120_000 });
-      await page.locator('summary', { hasText: 'Gelişmiş' }).click();
-      await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,001', exact: true }).click();
-      await page.getByRole('textbox', { name: 'Başlangıç sayısı' }).fill(tohum!);
+      await gelismis();
+      await hassasiyet('0.001');
+      await tohum().fill(iptalTohumu!);
       await devam(page).click();
       await adim(page, 4);
-      await expect(page.getByTestId('asama')).toHaveText('Dosya hazırlanıyor…');
+      await expect(page.getByTestId('asama')).toHaveText(m.olusturuluyor.hazirlaniyor);
       await d('Oluşturuluyor: kurulum aşaması');
-      await page.getByRole('button', { name: 'İptal' }).click();
+      await page.getByRole('button', { name: m.ortak.iptal, exact: true }).click();
       await adim(page, 3);
+
+      // Hata sınıfı kutu "Hata kodu" satırıyla (Görev 9 m4): kod satırı da kutunun renginde denetlenir.
+      // Worker engeli bu sayfada kalıcıdır; testin son adımıdır.
+      await workerAcilamaz(page);
+      await page.goto(htmlYolu);
+      const hataKutusu = page.getByTestId('hata-kutusu').filter({ hasText: m.hata.metinler.WORKER_ACILAMADI });
+      await expect(hataKutusu.getByTestId('hata-kodu')).toHaveText(m.hataKutusu.hataKodu('WORKER_ACILAMADI'));
+      await d('Dosya: hata sınıfı kutu, Hata kodu satırı (WORKER_ACILAMADI)');
     } finally {
       kaydet(info.project.name, info.config.rootDir);
     }
-    expect(kayitlar.get(kip.ad), `${kip.ad}: denetlenen durum sayısı`).toHaveLength(BEKLENEN_DURUM);
+    expect(kayitlar.get(kipAdi), `${kipAdi}: denetlenen durum sayısı`).toHaveLength(BEKLENEN_DURUM);
     if (govdeRenkleri.acik && govdeRenkleri.koyu)
       expect(govdeRenkleri.acik, 'açık ve koyu gövde arka planı farklı olmalı').not.toBe(govdeRenkleri.koyu);
     expect(ihlalMetinleri, 'color-contrast ihlali olmamalı').toEqual([]);

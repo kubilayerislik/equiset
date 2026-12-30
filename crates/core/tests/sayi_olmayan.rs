@@ -45,6 +45,7 @@ fn yapilandirma(p: &ParsedSheet, roller: &[Role]) -> AllocationConfig {
         missing: MissingMethod::MeanIndicator,
         seed: 1,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 

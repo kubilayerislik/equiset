@@ -51,6 +51,7 @@ fn yapilandirma() -> AllocationConfig {
         missing: MissingMethod::MeanIndicator,
         seed: 1,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -72,7 +73,7 @@ fn gecersiz_mi(e: &CoreError) {
 
 fn birlesme(from: &[&str], to: &str) -> LevelMerge {
     LevelMerge {
-        from: from.iter().map(|s| s.to_string()).collect(),
+        from: from.iter().map(|s| (*s).into()).collect(),
         to: to.into(),
     }
 }
@@ -219,12 +220,20 @@ fn kodlama_rolu_eslemesi() {
 
 #[test]
 fn atanmadi_etiketi_reddedilir() {
-    for etiketler in [("Atanmadı", "Kontrol"), ("Deney", "Atanmadı")] {
-        let mut c = yapilandirma();
-        c.group_labels = (etiketler.0.into(), etiketler.1.into());
-        let e = kurulum_hatasi(KUCUK, c);
-        gecersiz_mi(&e);
-        assert!(e.ayrinti().contains("Atanmadı"), "{}", e.ayrinti());
+    // Yeni atama (`Allocator::new`) iki dildeki adı da reddeder; şablon okuyucusu reddetmediği
+    // için tek kapı budur.
+    for ad in ["Atanmadı", "Not assigned"] {
+        for etiketler in [(ad, "Kontrol"), ("Deney", ad)] {
+            let mut c = yapilandirma();
+            c.group_labels = (etiketler.0.into(), etiketler.1.into());
+            let e = kurulum_hatasi(KUCUK, c);
+            gecersiz_mi(&e);
+            assert_eq!(
+                e.alanlar().ayrinti_anahtari.as_deref(),
+                Some("etiket_ayrilmis")
+            );
+            assert!(e.ayrinti().contains(ad), "{}", e.ayrinti());
+        }
     }
 }
 

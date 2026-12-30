@@ -50,6 +50,7 @@ pub fn yapilandirma(
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -448,6 +449,7 @@ pub fn kapali_senaryo(s: KapaliSecenek) -> AllocationResult {
         missing: s.missing,
         seed: 20_261_217,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     };
     atayici(&bayt, c).0
 }

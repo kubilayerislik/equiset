@@ -1,5 +1,5 @@
-<!-- kilavuz: surum=0.3.1 html_sha256=4d666c51b611ed21990cbb9a2f4c30aac313cbffdc3c17c9eadb5b097364e41f -->
-Bu kılavuz Equiset v0.3.1 (`equiset-v0.3.1.html`) içindir.
+<!-- kilavuz: surum=0.4.0 html_sha256=5e78a333a265dd9c716f1220d5b83d11868f755a4e5756dc296dbf002594c06d -->
+Bu kılavuz Equiset v0.4.0 (`equiset-v0.4.0.html`) içindir.
 
 # Equiset kullanım kılavuzu
 
@@ -45,7 +45,7 @@ Bir sütunun kişileri tanıtması iyi olur: öğrenci numarası ya da sizin ver
 
 ## 3. Adım 1 · Dosya
 
-Equiset'i açınca ilk ekran [[Katılımcı listenizi seçin]] başlıklı Dosya ekranıdır. Ekranın en üstünde beş küçük nokta ve kaçıncı adımda olduğunuz yazar ({{Adım 1 / 5}}). Her nokta bir adımdır (Dosya, Bilgiler, Gruplar, Oluşturuluyor, Sonuç); bulunduğunuz adımın noktası uzun ve mavidir. Yine en üstte güneş ve ay simgeli küçük bir düğme var: ekranı açık ya da koyu renklere çevirir. Bu seçim yalnızca görünüşü değiştirir; bu kılavuzdaki görüntüler açık renklerle alındı.
+Equiset'i açınca ilk ekran [[Katılımcı listenizi seçin]] başlıklı Dosya ekranıdır. Ekranın en üstünde beş küçük nokta ve kaçıncı adımda olduğunuz yazar ({{Adım 1 / 5}}). Her nokta bir adımdır (Dosya, Bilgiler, Gruplar, Oluşturuluyor, Sonuç); bulunduğunuz adımın noktası uzun ve mavidir. Yine en üstte, sağda çark (⚙) simgeli bir düğme vardır; Equiset'in her ekranında aynı yerde durur ve tema ile dil seçimini açar.
 
 ![Dosya ekranı: dosya bırakma alanı, örnek kart, önceki ayarları kullanma bağlantısı ve Devam düğmesi](kullanim-kilavuzu/gorseller/dosya-ekrani.png "Adım 1: Dosya ekranı")
 
@@ -67,6 +67,14 @@ Kişi sayısını kendi listenizle karşılaştırın. Tutmuyorsa sayfa ya da ba
   ② Başlıklar ilk satırda değilse, [[Başlık satırı: 1 · değiştir]] satırındaki [[değiştir]] ile başlıkların bulunduğu satırın numarasını yazın.
 
 ③ [[Başka dosya]] ile başka bir dosya seçebilirsiniz. ④ Her şey doğruysa [[Devam]] düğmesine basın.
+
+<!-- sayfa-sonu -->
+
+### 3.1 Tema ve dil
+
+Çark düğmesine basınca küçük bir panel açılır. [[Tema]] satırında [[Açık]] ya da [[Koyu]]'yu seçerek ekranı açık ya da koyu renklere çevirirsiniz. Bu seçim yalnızca görünüşü değiştirir; bu kılavuzdaki görüntüler açık renklerle alındı. Dünya simgeli [[Dil]] satırındaki listeden programın dilini seçersiniz; diller kendi adlarıyla yazılır ({{Türkçe}}, {{English}}). Equiset tarayıcınızın diliyle açılır (tarayıcınız Türkçe ya da İngilizce değilse İngilizce) ve iki seçimi de hatırlar. Dil, ekrandaki ve Excel dosyasındaki yazıları değiştirir; atamayı değiştirmez. Paneli kapatmak için Esc tuşuna basın ya da panelin dışına tıklayın.
+
+![Tema ve dil paneli: Açık ve Koyu düğmeleriyle Tema satırı, dünya simgeli Dil satırı ve dil listesi](kullanim-kilavuzu/gorseller/tema-ve-dil-paneli.png "Tema ve dil paneli")
 
 ## 4. Adım 2 · Bilgiler
 
@@ -181,7 +189,7 @@ Bir sütunda bazı sayılar nokta, bazıları virgül kullanıyorsa program soru
 
 *Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*
 
-① Bu kopyada İl sütununa iki seçenek daha eklendi: {{Az görülen 2 seçenek (Kars, Artvin) “Diğer” adıyla birlikte ele alınacak.}} Bir ya da iki kişilik seçenekleri dengelemek zordur; birlikte ele almak dengeyi kolaylaştırır. Öneri varsayılan olarak uygulanır. ② Seçenekleri ayrı tutmak isterseniz [[Ayrı tut]] bağlantısına basın. Birleştirme yalnızca hesapta kullanılır: Excel'in Atama sayfasında kişilerin özgün değerleri (Kars, Artvin) olduğu gibi kalır.
+① Bu kopyada İl sütununa iki seçenek daha eklendi: {{Az görülen 2 seçenek (Kars, Artvin) “Diğer” adıyla birlikte ele alınacak.}} Bir ya da iki kişilik seçenekleri dengelemek zordur; birlikte ele almak dengeyi kolaylaştırır. Öneri varsayılan olarak uygulanır. ② Seçenekleri ayrı tutmak isterseniz [[Ayrı tut]] bağlantısına basın. Birleştirme yalnızca hesapta kullanılır: Excel'in Atama sayfasında kişilerin özgün değerleri (Kars, Artvin) olduğu gibi kalır. Verinizde tam olarak “Diğer” diye yazılmış bir seçenek varsa o da bu “Diğer” ile aynı seçenek sayılır; v0.4.0 ile yapılan atamalarda tam olarak “Other” diye yazılmış bir seçenek için de böyledir.
 
 **Herkeste aynı değeri olan sütun.** Bir sütunda herkesin değeri aynıysa o bilgi iki grubu ayırt etmez; dengelenecek bir şey yoktur.
 
@@ -191,7 +199,7 @@ Bir sütunda bazı sayılar nokta, bazıları virgül kullanıyorsa program soru
 
 Bu kopyaya herkeste aynı değeri olan bir Şube sütunu eklendi. ① Satırda {{Herkeste aynı değer.}} yazar. ② Anahtar kapalı ve soluktur; açılamaz. ③ Altta bir bilgi kutusu çıkar: {{“Şube” sütununda herkeste aynı değer var; bu sütun dengelemeye bir şey katmaz.}} Bir şey yapmanız gerekmez.
 
-Bir sütunda tek bir değerin yanında boş hücreler de varsa (örneğin yalnızca “Evet” yazılmış bir Burs sütunu) boş hücreler eksik sayılır; boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın.
+Bir sütunda tek bir değerin yanında boş hücreler de varsa (örneğin yalnızca “Evet” yazılmış bir Burs sütunu) boş hücreler eksik sayılır; boşlar başka bir değer anlamına geliyorsa (örneğin “Hayır” ya da 0) bunu dosyaya açıkça yazın.
 
 **Kimlik numarasına benzeyen sütun.** Bazı sütunlarda her kişinin değeri başkadır, ama bu sütunlar kişileri tanıtan sütun değildir: TC kimlik numarası, telefon numarası, uzun öğrenci numaraları ya da küçük bir listede ad soyad ve e-posta gibi. Program iki tür sütunu kimlik numarasına benzer sayar: bütün değerleri birbirinden farklı, ondalıksız ve en az 9 basamaklı sayı sütunlarını; her seçeneği yalnızca bir kişide geçen seçenek sütunlarını. Böyle bir sütun kapalı gelir, yani dengelenmez. Kapalı satırlarda bilginin APA tablosunda gösterilip gösterilmeyeceğini seçen bir kutu vardır; bu sütunda kutu işaretsiz gelir ve satırda nedeni yazar: {{Bu sütundaki her değer yalnızca bir kişide geçiyor; tabloda gösterilirse kişiler tanınabilir. Bu yüzden kapalı başladı.}} İki nedeni var. Rastgele bir numarayı dengelemek gruplara anlamsız bir koşul ekler ve gerçek bilgilerin dengesini zayıflatır. Bu sütundaki her değer yalnızca bir kişide geçtiği için sütun tabloda gösterilirse kişiler tanınabilir; APA tablosu ise makalenize girer. Program yanıldıysa ikisini de değiştirebilirsiniz: anahtarı açarsanız bilgi dengelenir ve tabloya girer; anahtarı kapalı bırakıp kutuyu işaretlerseniz bilgi dengelenmez ama tabloda gösterilir. Önceki bir çalışmanın ayarlarını kullandığınızda her sütun o ayarlarda kaydedilen seçimle gelir.
 
@@ -251,7 +259,7 @@ Başlığın altında kaç kişinin gruplara ayrılabileceği yazar: {{55 kişi 
 <!-- çapa: eksik-kisiler -->
 ② [[Bilgisi eksik kişiler]]: açık bilgilerden birinde boş hücresi olan kişilere ne olacağını seçer. Hangisinin ne zaman uygun olduğu: [docs/kilavuz.md](kilavuz.md#4-eksik-veri-yöntemleri).
 
-- [[Gruplara al]] (varsayılan): {{Eksik sayılar ortalamayla tamamlanır; eksik seçenekler “Eksik” olarak ayrı tutulur. Herkes gruplara alınabilir.}} Boş hücreler yalnızca hesapta doldurulur; Excel'deki değerler değişmez.
+- [[Gruplara al]] (varsayılan): {{Eksik sayılar ortalamayla tamamlanır; eksik seçenekler “Eksik” olarak ayrı tutulur. Herkes gruplara alınabilir.}} Boş hücreler yalnızca hesapta doldurulur; Excel'deki değerler değişmez. Verinizde tam olarak “Eksik” diye yazılmış bir seçenek varsa, boş hücrelerle aynı “Eksik” seçeneği sayılır; v0.4.0 ile yapılan atamalarda tam olarak “Missing” diye yazılmış seçenek de öyle.
 - [[Gruplara alma]]: açık bilgilerinden birinde boş hücresi olan kişiler hiçbir gruba alınmaz. Excel'de bu kişilerin grubu "Atanmadı" olur. Bu seçenekte ekranın üstündeki kişi sayısı azalır ve kaç kişinin bu nedenle dışarıda kalacağı yazar.
 
 <!-- çapa: baslangic-sayisi -->
@@ -282,7 +290,7 @@ Bu bölümdeki görüntüler ve sayılar [[Başlangıç sayısı]] 20261216 ile 
 
 ② Grupların kişi sayıları: {{Deney 27 kişi · Kontrol 27 kişi · gruba alınmayan 1}}
 
-[[Gruplara alma]] seçiliyse ve bilgisi eksik kişi varsa, bu satırın altında kaç kişinin hangi bilgiler eksik olduğu için gruplara alınmadığı yazar; örneğin: {{Eksik bilgi yüzünden 5 kişi (listenin %9'u) gruplara alınmadı: Yaş 3, Öğrenim 2.}} Grup sayıları listeden az olduğu için rastgele dışarıda kalan kişiler de varsa aynı satırın sonunda ayrıca yazar: {{Öteki 2 kişi, grup sayıları listeden az olduğu için rastgele seçimle dışarıda kaldı.}}
+[[Gruplara alma]] seçiliyse ve bilgisi eksik kişi varsa, bu satırın altında kaç kişinin hangi bilgiler eksik olduğu için gruplara alınmadığı yazar; örneğin: {{Eksik bilgi yüzünden 5 kişi (listenin %9'u) gruplara alınmadı: Yaş 3, Öğrenim 2.}} Grupların toplamı gruplara alınabilecek kişi sayısından az olduğu için rastgele dışarıda kalan kişiler de varsa aynı satırın sonunda ayrıca yazar: {{Öteki 2 kişi, grupların toplamı gruplara alınabilecek kişi sayısından az olduğu için rastgele seçimle dışarıda kaldı.}}
 
 ③ [[Excel'i indir]]: sonuç dosyasını indirir (bkz. 7. bölüm). İndirince düğmenin altında {{İndirildi.}} yazar.
 
@@ -357,7 +365,7 @@ Grafiğin altında, makalenize koyabileceğiniz APA 7 biçiminde bir tablo var.
 
 ① [[Anlamlılık düzeyi (α)]]: Karar sütununun hangi düzeye göre yazılacağını seçer: [[0,05]] (varsayılan), [[0,01]] ya da [[0,001]]. Bu seçim yalnızca APA tablolarını değiştirir; gruplar değişmez. Excel'in APA sayfaları indirdiğiniz andaki düzeyle yazılır.
 
-② Tablonun dilini ve ondalık ayırıcısını seçin: [[Türkçe, virgül]], [[Türkçe, nokta]] ya da [[English]]. Bu seçim yalnızca ekrandaki tabloyu ve kopyalanan tabloyu değiştirir.
+② Tablonun dilini ve ondalık ayırıcısını seçin: [[Türkçe, virgül]], [[Türkçe, nokta]] ya da [[English]]. Türkçe arayüzde tablo [[Türkçe, virgül]] ile açılır. Bu seçim yalnızca ekrandaki tabloyu ve kopyalanan tabloyu değiştirir.
 
 ③ [[Tabloyu kopyala]]: tabloyu biçimiyle panoya alır. Word'e yapıştırınca eğik yazılar ve çizgiler korunur.
 
@@ -379,7 +387,7 @@ Atamayla ilgili uyarılar varsa (örneğin orantılı dağıtım yapılamadıysa
 
 ## 7. Excel çıktısı
 
-[[Excel'i indir]] düğmesi `equiset-sonuc-<dosya adı>-<tarih>.xlsx` adında bir dosya indirir. Örnek dosyada adı `equiset-sonuc-equiset-ornek-2026-12-16.xlsx` olur. APA tablosu için 0,05 dışında bir anlamlılık düzeyi seçtiyseniz dosya adının sonuna bu düzey de eklenir; örneğin 0,01 için `-alfa-0.01`. Dosyada beş sayfa var:
+[[Excel'i indir]] düğmesi `equiset-sonuc-<dosya adı>-<tarih>.xlsx` adında bir dosya indirir. Örnek dosyada adı `equiset-sonuc-equiset-ornek-2026-12-16.xlsx` olur. APA tablosu için 0,05 dışında bir anlamlılık düzeyi seçtiyseniz dosya adının sonuna bu düzey de eklenir; örneğin 0,01 için `-alfa-0.01`. Dosya, indirdiğiniz andaki arayüz dilinde yazılır; Türkçe arayüzde beş sayfası vardır:
 
 | Sayfa | Ne için? |
 | --- | --- |
@@ -389,7 +397,9 @@ Atamayla ilgili uyarılar varsa (örneğin orantılı dağıtım yapılamadıysa
 | **APA Tablo** | APA tablosu, Türkçe, ondalık virgül. |
 | **APA Table** | APA tablosu, İngilizce, ondalık nokta. |
 
-Atanmama nedeni iki türlüdür: "Eksik veri" ([[Gruplara alma]] seçiliyken açık bir bilgisi boş olan kişi) ya da "Rastgele seçilmedi" (grup büyüklüklerinin toplamı kişi sayısından az olduğu için rastgele dışarıda kalan kişi). Sayfaların ayrıntılı anlatımı: [docs/kilavuz.md](kilavuz.md#6-sonuç-dosyası-ve-parametreler-sayfası).
+Grup adları varsayılan çiftse her APA sayfası kendi dilinin adlarını kullanır: APA Tablo'da Deney ve Kontrol, APA Table'da Treatment ve Control. Kendi verdiğiniz adlar iki sayfada da aynı kalır.
+
+Atanmama nedeni iki türlüdür: "Eksik veri" ([[Gruplara alma]] seçiliyken açık bir bilgisi boş olan kişi) ya da "Rastgele seçilmedi" (grupların toplamı gruplara alınabilecek kişi sayısından az olduğu için rastgele dışarıda kalan kişi). Sayfaların ayrıntılı anlatımı: [docs/kilavuz.md](kilavuz.md#6-sonuç-dosyası-ve-parametreler-sayfası).
 
 > [!WARNING]
 > **Sonuç dosyası kişisel veri içerir.** Atama sayfası katılımcı listenizin tamamını içerir: dosyanızdaki adlar, numaralar ve diğer bilgiler. Bu dosyayı katılımcı listeniz kadar özenle saklayın:
@@ -407,7 +417,7 @@ Ayar dosyası (bkz. 8.2) kişilerin satırlarını içermez. İçinde yalnızca 
 
 Equiset aynı girdiden her zaman aynı sonucu üretir. Bir atamayı (örneğin bir hakemin ya da denetçinin isteğiyle) yeniden üretmek için beş şey aynı olmalıdır:
 
-1. Aynı Equiset dosyası: bu atama için `equiset-v0.3.1.html`. Kullandığınız HTML dosyasını sonuç dosyasıyla birlikte saklayın.
+1. Aynı Equiset dosyası: bu atama için `equiset-v0.4.0.html`. Kullandığınız HTML dosyasını sonuç dosyasıyla birlikte saklayın.
 2. Aynı katılımcı dosyası (aynı sayfa ve başlık satırı).
 3. Bilgiler adımındaki aynı ayarlar: açık bilgiler, türleri, orantılı dağıtma kutuları, ondalık ve "Diğer" seçimleri.
 4. Gruplar adımındaki aynı ayarlar: grup adları, kişi sayıları, denge hassasiyeti, bilgisi eksik kişiler.
@@ -444,7 +454,7 @@ Bilgiler ekranında ayarlar sütun adlarına göre uygulanır ve listenin üstü
 
 **Bir sütun kapalı geliyor.** Program bazı sütunları kendiliğinden kapalı getirir: kişileri tanıtan sütunu, tarih sütunlarını, herkeste aynı değeri olan sütunları ve çok sayıda farklı yazı değeri olan sütunları (örneğin ad soyad). Dengelemek istediğiniz bir bilgi kapalıysa anahtarını açın ve türünü denetleyin.
 
-**{{… farklı seçenek var}} uyarısı çıkıyor.** Program bir bilgiyi dengelerken her seçeneği ayrı bir denge koşulu sayar; 23 seçenekli bir sütun yirmiden fazla ayrı koşul demektir. Koşul sayısı arttıkça program her birini daha az sıkı tutabilir ve her bilgi, bu sütun da dahil, daha gevşek dengelenir. Az kişili seçenekleri dosyanızda birleştirin (örneğin “Diğer” altında) ya da bu bilgiyi kapalı bırakın.
+**{{… farklı seçenek var}} uyarısı çıkıyor.** Program bir bilgiyi dengelerken her seçeneği ayrı bir denge koşulu sayar; 23 seçenekli bir sütun yirmiden fazla ayrı koşul demektir. Koşul sayısı arttıkça program her birini daha az sıkı tutabilir ve her bilgi, bu sütun da dahil, daha gevşek dengelenir. Bu bilgiyi açmadan önce az kişili seçenekleri dosyanızda birleştirmeyi düşünün (örneğin “Diğer” altında) ya da bu bilgiyi kapalı bırakın.
 
 **Kişileri tanıtan bir sütun bulunamadı diyor.** Program kişileri tanıtan bir sütun bulamadıysa kişiler Excel satır numarasıyla tanınır. Böyle bir sütununuz varsa [[değiştir]] ya da seç bağlantısıyla onu seçin.
 
@@ -456,7 +466,9 @@ Bilgiler ekranında ayarlar sütun adlarına göre uygulanır ve listenin üstü
 
 ### Gruplar ve sonuç
 
-**Yeterince dengeli gruplar bulunamadı diyor.** Program seçtiğiniz denge hassasiyetiyle bir atama bulamadı. [[Gelişmiş]] bölümünde denge hassasiyetini [[0,05]] yapın ya da daha az bilgiyi açık bırakın, sonra yeniden deneyin.
+**Hiçbir atama istenen dengeye ulaşamaz diyor.** Seçtiğiniz bilgilerden birinde bir değer çok az kişide var (örneğin birkaç boş hücre ya da birkaç kişinin seçtiği bir seçenek). Bu kişiler iki gruba yeterince eşit bölünemiyor; bu yüzden seçtiğiniz denge hassasiyetiyle hiçbir atama kabul edilemez. Program bunu grupları aramaya başlamadan söyler. İleti hangi bilgide sorun olduğunu ve neler yapabileceğinizi yazar; örneğin denge hassasiyetini 0,05 yapmak ya da bu bilgiyi kapatmak. İletideki önerilerden birini uygulayıp grupları yeniden oluşturun. Aynı sorun başka bilgilerde de varsa ileti onları da sayar.
+
+**Yeterince dengeli gruplar bulunamadı diyor.** Program seçtiğiniz denge hassasiyetiyle bir atama bulamadı. İleti önce denge hassasiyetini “0,05” yapmanızı önerir: [[Gelişmiş]] bölümünde [[0,05]] seçip grupları yeniden oluşturun. Sorun sürerse az kişili seçeneği ya da boş hücresi olan bilgileri kapatmayı deneyin. Gruplar zaten 0,05 ile oluşturulduysa ileti “0,05” önerisini vermez, yalnızca bu bilgileri kapatmayı önerir.
 
 **Grup adıyla ilgili bir hata var.** Grup adları boş olamaz, birbirinin aynı olamaz ve "Atanmadı" olamaz. Alanın altındaki yazı hangisi olduğunu söyler.
 

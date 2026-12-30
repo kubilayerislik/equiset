@@ -25,7 +25,8 @@ import type { BalanceReport } from './tipler/cekirdek/BalanceReport';
 import type { GrafikDegeri } from './tipler/cekirdek/GrafikDegeri';
 import type { KriterOzeti } from './tipler/cekirdek/KriterOzeti';
 import type { Uyari } from './tipler/cekirdek/Uyari';
-import { ISTEMCI_HATA_KODLARI, WasmIstemcisi, type WasmIstemciHatasi } from './wasm-client';
+import { ISTEMCI_HATA_KODLARI, WasmIstemcisi, ikiDilde, type WasmIstemciHatasi } from './wasm-client';
+import { useDil } from './metin/baglam';
 import { HataKutusu } from './ui/HataKutusu';
 import { Kabuk } from './ui/Kabuk';
 
@@ -64,7 +65,12 @@ export type EkranOzellikleri = {
 };
 
 export function App() {
-  const [durum, gonder] = useReducer(indirge, undefined, () => baslangicDurumu(yeniTohum()));
+  const [dil] = useDil();
+  const [durum, gonder] = useReducer(indirge, undefined, () => baslangicDurumu(yeniTohum(), dil));
+  // Durum arayüzün dilini izler: yapılandırmanın `dil`i ve varsayılan grup adları (spec §4.1, §12/4).
+  useEffect(() => {
+    gonder({ tur: 'dilDegisti', dil });
+  }, [dil]);
   const [adim, setAdim] = useState<Adim>(1);
   const [wasmHatasi, setWasmHatasi] = useState<WasmIstemciHatasi | null>(null);
   const gecmis = useRef<AdimGecmisi | null>(null);
@@ -155,7 +161,7 @@ export function App() {
       gonder(
         e.kod === ISTEMCI_HATA_KODLARI.IPTAL_EDILDI
           ? { tur: 'calismaIptal' }
-          : { tur: 'calismaHata', kod: e.kod, ayrinti: e.ayrinti },
+          : { tur: 'calismaHata', ...e, hassasiyet: yapilandirma.p_a },
       );
       if (adimRef.current === 4) geri();
     };
@@ -171,7 +177,7 @@ export function App() {
         (s) => {
           // İptal istendikten sonra gelen sonuç (iptal mesajı kabulden sonra işlendi) atılır.
           if (iptalIstendi.current) {
-            bitmedi({ kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ayrinti: 'İş iptal edildi' });
+            bitmedi({ kod: ISTEMCI_HATA_KODLARI.IPTAL_EDILDI, ...ikiDilde((m) => m.teknik.isIptal) });
             return;
           }
           // Worker yanıtı çözülemezse iş hata olarak biter (Oluşturuluyor'da takılı kalınmasın).
@@ -180,18 +186,24 @@ export function App() {
             const alfaSonucu = (alfa: Alfa): AlfaSonucu => {
               const o = s.sonuclar.find((x) => x.alfa === alfa);
               if (!o) throw new Error(`α = ${alfa} sonucu yok`);
-              return { apa: JSON.parse(o.apa) as ApaUcBicim, xlsx: o.xlsx };
+              return {
+                apa: { tr: JSON.parse(o.apa_tr) as ApaUcBicim, en: JSON.parse(o.apa_en) as ApaUcBicim },
+                xlsx: { tr: o.xlsx_tr, en: o.xlsx_en },
+              };
             };
             cozulmus = {
               rapor: JSON.parse(s.rapor) as BalanceReport,
               uyarilar: JSON.parse(s.uyarilar) as Uyari[],
               kriter: JSON.parse(s.kriter) as KriterOzeti,
               sonuclar: { '0.05': alfaSonucu('0.05'), '0.01': alfaSonucu('0.01'), '0.001': alfaSonucu('0.001') },
-              grafik: JSON.parse(s.grafik) as GrafikDegeri[],
+              grafik: {
+                tr: JSON.parse(s.grafik_tr) as GrafikDegeri[],
+                en: JSON.parse(s.grafik_en) as GrafikDegeri[],
+              },
               eksikSayilari: s.eksik_sayilari,
             };
           } catch (h) {
-            bitmedi({ kod: 'IC_HATA', ayrinti: `Atama sonucu çözülemedi: ${String(h)}` });
+            bitmedi({ kod: 'IC_HATA', ...ikiDilde((m) => m.teknik.sonucCozulemedi(String(h))) });
             return;
           }
           gonder({ tur: 'calismaBitti', ...cozulmus, yapilandirma });
@@ -218,7 +230,7 @@ export function App() {
 
   const ust = wasmHatasi && (
     <div className="mb-4">
-      <HataKutusu tur="hata" {...hataGosterimi(wasmHatasi.kod, wasmHatasi.ayrinti)} />
+      <HataKutusu tur="hata" {...hataGosterimi(wasmHatasi, dil)} />
     </div>
   );
 

@@ -83,6 +83,35 @@ test('sonuç ve hata yanıtları kimliğe göre eşlenir', { timeout: 2000 }, as
   assert.deepEqual(await reddedilir(s2), { kod: 'OKUNAMADI', ayrinti: 'bozuk' });
 });
 
+test('çekirdeğin yapılı hatası alanları ve iki dildeki ayrıntısıyla reddedilir', { timeout: 2000 }, async () => {
+  const k = new SahteKanal();
+  const i = await WasmIstemcisi.baslat(ac(k));
+  const s = i.incele(new ArrayBuffer(1));
+  const { id } = k.gonderilenler[1] as { id: number };
+  const alanlar = {
+    satir: 12,
+    sutun: 'C',
+    ornekler: [],
+    n_t: null,
+    n_c: null,
+    n: null,
+    sayfa: null,
+    denenen: [],
+    sayfalar: [],
+    ayrinti_anahtari: null,
+    gosterge: null,
+    sinir: null,
+    a: null,
+    p05_yeter: null,
+    diger_sutunlar: [],
+    nokta: [],
+    virgul: [],
+  };
+  const ayrinti = { tr: 'satır: 12, sütun: C, uzunluk: 40000', en: 'row: 12, column: C, length: 40000' };
+  k.ilet({ tur: 'hata', id, kod: 'HUCRE_COK_UZUN', alanlar, ayrinti });
+  assert.deepEqual(await reddedilir(s), { kod: 'HUCRE_COK_UZUN', alanlar, ayrinti });
+});
+
 test('postMessage istisnası biçimli retle sonuçlanır, bekleyen kayıt sızmaz', { timeout: 2000 }, async () => {
   const k = new SahteKanal();
   const i = await WasmIstemcisi.baslat(ac(k));
@@ -244,11 +273,12 @@ const SONUC = () => ({
   rapor: 'r',
   uyarilar: 'u',
   kriter: 'k',
-  grafik: 'g',
+  grafik_tr: 'g',
+  grafik_en: 'ge',
   sonuclar: [
-    { alfa: '0.05' as const, xlsx: new Uint8Array([1, 2]), apa: 'a05' },
-    { alfa: '0.01' as const, xlsx: new Uint8Array([3]), apa: 'a01' },
-    { alfa: '0.001' as const, xlsx: new Uint8Array([4, 5, 6]), apa: 'a001' },
+    { alfa: '0.05' as const, xlsx_tr: new Uint8Array([1, 2]), xlsx_en: new Uint8Array([7]), apa_tr: 'a05', apa_en: 'e05' },
+    { alfa: '0.01' as const, xlsx_tr: new Uint8Array([3]), xlsx_en: new Uint8Array([8, 9]), apa_tr: 'a01', apa_en: 'e01' },
+    { alfa: '0.001' as const, xlsx_tr: new Uint8Array([4, 5, 6]), xlsx_en: new Uint8Array([10]), apa_tr: 'a001', apa_en: 'e001' },
   ],
   // Görev 32: sütun başına eksik sayıları Worker'dan istemciye olduğu gibi geçer.
   eksik_sayilari: [
@@ -257,19 +287,23 @@ const SONUC = () => ({
   ],
 });
 
-test('atamaBittiYaniti: üç xlsx tamponu aktarılır, sıra korunur', () => {
+test('atamaBittiYaniti: her α için iki dilin xlsx tamponu aktarılır, sıra korunur', () => {
   const s = SONUC();
-  const tamponlar = s.sonuclar.map((o) => o.xlsx.buffer);
+  const tamponlar = s.sonuclar.flatMap((o) => [o.xlsx_tr.buffer, o.xlsx_en.buffer]);
   const [y, aktar] = atamaBittiYaniti(7, s);
   assert.deepEqual(y, { tur: 'atamaBitti', id: 7, ...SONUC() });
-  assert.equal(aktar.length, 3);
+  assert.equal(aktar.length, 6);
   tamponlar.forEach((t, i) => assert.equal(aktar[i], t));
-  assert.equal(new Set(aktar).size, 3);
+  assert.equal(new Set(aktar).size, 6);
   // Aktarım listesi gerçekten geçerli: structuredClone tamponları ayırır.
   const kopya = structuredClone(y, { transfer: aktar });
   assert.deepEqual(
-    kopya.tur === 'atamaBitti' && kopya.sonuclar.map((o) => [...o.xlsx]),
-    [[1, 2], [3], [4, 5, 6]],
+    kopya.tur === 'atamaBitti' && kopya.sonuclar.map((o) => [[...o.xlsx_tr], [...o.xlsx_en]]),
+    [
+      [[1, 2], [7]],
+      [[3], [8, 9]],
+      [[4, 5, 6], [10]],
+    ],
   );
   assert.ok(tamponlar.every((t) => t.byteLength === 0));
 });
@@ -400,13 +434,42 @@ test('isci_bozuldu_istemciyi_kapatir', { timeout: 2000 }, async () => {
 });
 
 test('isci_hata_yaniti_tipli_ve_olumcul', () => {
-  // Çekirdeğin tipli hatası: olağan hata yanıtı.
+  // Web tarafının tipli hatası (ör. ANALIZ_YOK): olağan hata yanıtı.
   assert.deepEqual(isciHataYaniti(3, { kod: 'KABUL_YOK', ayrinti: 'a' }), {
     tur: 'hata',
     id: 3,
     kod: 'KABUL_YOK',
     ayrinti: 'a',
   });
+  // WASM'ın attığı yapılı hata `{ kod, alanlar, ayrinti_tr, ayrinti_en }`: ayrıntı iki dilde taşınır.
+  const alanlar = {
+    satir: null,
+    sutun: null,
+    ornekler: [],
+    n_t: 1,
+    n_c: 5,
+    n: null,
+    sayfa: null,
+    denenen: [],
+    sayfalar: [],
+    ayrinti_anahtari: null,
+    gosterge: null,
+    sinir: null,
+    a: null,
+    p05_yeter: null,
+    diger_sutunlar: [],
+    nokta: [],
+    virgul: [],
+  };
+  assert.deepEqual(
+    isciHataYaniti(4, { kod: 'GRUP_COK_KUCUK', alanlar, ayrinti_tr: 'n_t: 1, n_c: 5', ayrinti_en: 'n_t: 1, n_c: 5 (en)' }),
+    { tur: 'hata', id: 4, kod: 'GRUP_COK_KUCUK', alanlar, ayrinti: { tr: 'n_t: 1, n_c: 5', en: 'n_t: 1, n_c: 5 (en)' } },
+  );
+  // Görev 4 gözden geçirmesi M1: eksik (undefined) alanlar boş sayılır.
+  assert.deepEqual(
+    isciHataYaniti(5, { kod: 'GRUP_COK_KUCUK', alanlar: { n_t: 1, n_c: 5 }, ayrinti_tr: '', ayrinti_en: '' }),
+    { tur: 'hata', id: 5, kod: 'GRUP_COK_KUCUK', alanlar, ayrinti: { tr: '', en: '' } },
+  );
   // WASM tuzağı ve diğer biçimsiz istisnalar: Worker bozuk sayılır.
   const tuzak = new Error('unreachable');
   tuzak.name = 'RuntimeError';

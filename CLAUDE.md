@@ -4,7 +4,7 @@
 - Hiçbir ağ isteği yapılmaz.
 - Aynı girdi + aynı tohum + aynı sürüm = bit düzeyinde aynı sonuç.
 - Gerçek katılımcı verisi depoya girmez; testler sentetik veriyle yapılır.
-- Arayüz metinleri Türkçe.
+- Arayüz metinleri Türkçe ve İngilizce.
 
 # Çalışma kuralları (proje sahibi, 17 Aralık 2026)
 - Şu işlemler proje sahibinin açık onayı olmadan yapılmaz: bir PR'ı main'e birleştirmek, main'e doğrudan push,

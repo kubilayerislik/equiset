@@ -42,6 +42,7 @@ fn yapilandirma(
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -91,8 +92,8 @@ fn tabaka_sayilari_tam() {
     assert_eq!(g.len(), s.kodlama.persons.len());
     for t in &s.plan.tabakalar {
         let say = |h: Grup| t.uyeler.iter().filter(|&&p| g[p as usize] == h).count();
-        assert_eq!(say(Grup::Deney), t.n_t as usize, "{}", t.etiket);
-        assert_eq!(say(Grup::Kontrol), t.n_c as usize, "{}", t.etiket);
+        assert_eq!(say(Grup::Deney), t.n_t as usize, "{:?}", t.etiket);
+        assert_eq!(say(Grup::Kontrol), t.n_c as usize, "{:?}", t.etiket);
     }
     assert_eq!(gruplar_say(g, Grup::Deney), 100);
     assert_eq!(gruplar_say(g, Grup::Kontrol), 100);
@@ -222,7 +223,7 @@ fn eksik_tabaka_degeri_atanir() {
         let eksik_duzey = degisken
             .levels
             .iter()
-            .position(|l| l == equiset_core::DUZEY_EKSIK)
+            .position(|l| *l == equiset_core::Duzey::Eksik)
             .expect("Eksik düzeyi yok") as u32;
         for satir in eksik_satirlar {
             let p = s
@@ -240,7 +241,7 @@ fn eksik_tabaka_degeri_atanir() {
                 .expect("kişi hiçbir tabakada değil");
             // Tabaka, özgün anahtarı Eksik düzeyi olan bir bileşimi içerir
             // (kendi tabakası ya da birleşmenin kaynağı olarak).
-            assert!(t.ozgun.contains(&vec![eksik_duzey]), "{}", t.etiket);
+            assert!(t.ozgun.contains(&vec![eksik_duzey]), "{:?}", t.etiket);
             let g = s.atama.gruplar[p];
             let say = |h: Grup| {
                 t.uyeler

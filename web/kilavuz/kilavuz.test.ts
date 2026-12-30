@@ -10,18 +10,21 @@ import {
   kilavuzBasligiOku,
   type Metinler,
 } from './denetim.ts';
+import { KILAVUZ_DILLERI, dilAyari, type KilavuzDili } from './dil.ts';
 import { GORSEL_ISARETLERI, gorselIsaretleri } from './gorsel-isaretleri.ts';
-import { DEPO_KOKU, YAYIMLANAN_SHA256 } from './html.ts';
+import { DEPO_KOKU, SHA_YER_TUTUCU, YAYIMLANAN_SHA256 } from './html.ts';
 
 const DOCS = path.join(DEPO_KOKU, 'docs');
-const KILAVUZ = path.join(DOCS, 'kullanim-kilavuzu.md');
-const GORSELLER = path.join(DOCS, 'kullanim-kilavuzu', 'gorseller');
 const SHA = YAYIMLANAN_SHA256;
-const VARYANT_NOTU = '*Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.*';
 
-const md = (): string => readFileSync(KILAVUZ, 'utf8');
-const metinler = (): Metinler =>
-  JSON.parse(readFileSync(path.join(GORSELLER, 'metinler.json'), 'utf8')) as Metinler;
+// İki dil (Görev 16): genel denetimler her dilin kılavuzunda, kendi metin dosyası ve görselleriyle koşar.
+const kilavuzYolu = (dil: KilavuzDili): string => path.join(DEPO_KOKU, dilAyari(dil).md);
+const gorselDizini = (dil: KilavuzDili): string => path.join(DEPO_KOKU, dilAyari(dil).gorselDizini);
+const varyantNotu = (dil: KilavuzDili): string => `*${dilAyari(dil).varyantNotu}*`;
+const mdDil = (dil: KilavuzDili): string => readFileSync(kilavuzYolu(dil), 'utf8');
+const metinlerDil = (dil: KilavuzDili): Metinler =>
+  JSON.parse(readFileSync(path.join(gorselDizini(dil), dilAyari(dil).metinDosyasi), 'utf8')) as Metinler;
+const md = (): string => mdDil('tr');
 
 type Gorsel = { alt: string; yol: string; satir: number };
 
@@ -35,58 +38,65 @@ function gorseller(metin: string): Gorsel[] {
   return sonuc;
 }
 
-test('kılavuzdaki her işaret metinler.json\'da var', () => {
-  const eksik = eksikIsaretler(isaretleriCikar(md()), metinler().ekranlar);
-  assert.deepEqual(
-    eksik,
-    [],
-    `metinler.json'da bulunmayan işaretler:\n${eksik.map((i) => `  ${i.tur}: ${i.metin}`).join('\n')}`,
-  );
-});
+for (const dil of KILAVUZ_DILLERI) {
+  const dosya = dilAyari(dil).metinDosyasi;
 
-test('SHA ve sürüm kılavuzla aynı', () => {
-  const m = metinler();
-  const baslik = kilavuzBasligiOku(md());
-  assert.deepEqual(baslik, { surum: m.surum, htmlSha256: m.html_sha256 });
-  assert.equal(baslik.htmlSha256, SHA);
-});
-
-test('görseller var, alt metinli ve artık görsel yok', () => {
-  const liste = gorseller(md());
-  assert.ok(liste.length > 0, 'kılavuzda görsel yok');
-  for (const g of liste) {
-    const tam = path.resolve(DOCS, decodeURI(g.yol));
-    assert.ok(existsSync(tam), `görsel diskte yok: ${g.yol}`);
-    assert.ok(g.alt.trim().length >= 10, `alt metni kısa ya da boş: ${g.yol}`);
-  }
-  const kullanilan = new Set(liste.map((g) => path.resolve(DOCS, decodeURI(g.yol))));
-  const diskteki = new Set(
-    readdirSync(GORSELLER)
-      .filter((d) => d.endsWith('.png'))
-      .map((d) => path.join(GORSELLER, d)),
-  );
-  const artik = [...diskteki].filter((d) => !kullanilan.has(d)).map((d) => path.basename(d));
-  const disarida = [...kullanilan].filter((d) => !diskteki.has(d)).map((d) => path.relative(DOCS, d));
-  assert.deepEqual(artik, [], `kılavuzda kullanılmayan görseller: ${artik.join(', ')}`);
-  assert.deepEqual(disarida, [], `görsel klasörü dışındaki görseller: ${disarida.join(', ')}`);
-});
-
-test('varyant görsellerinin altında birebir not var', () => {
-  const metin = md();
-  const satirlar = metin.split('\n');
-  const notlu = gorseller(metin).filter((g) => {
-    const ad = path.basename(g.yol);
-    return ad.startsWith('varyant-') || ad === 'sablon-bandi.png' || ad === 'sablon-satiri.png';
+  test(`[${dil}] kılavuzdaki her işaret ${dosya}'da var`, () => {
+    const eksik = eksikIsaretler(isaretleriCikar(mdDil(dil)), metinlerDil(dil).ekranlar);
+    assert.deepEqual(
+      eksik,
+      [],
+      `${dosya}'da bulunmayan işaretler:\n${eksik.map((i) => `  ${i.tur}: ${i.metin}`).join('\n')}`,
+    );
   });
-  assert.equal(notlu.length, 8, 'altı varyant görseli, sablon-bandi ve sablon-satiri bekleniyordu');
-  for (const g of notlu) {
-    // Art arda görsellerde (sablon-bandi + sablon-satiri) not grubun sonundadır: aradaki görsel atlanır.
-    const sonraki = satirlar
-      .slice(g.satir + 1)
-      .find((s) => s.trim() !== '' && !/^!\[[^\]]*\]\([^)]+\)\s*$/.test(s.trim()));
-    assert.equal(sonraki?.trim(), VARYANT_NOTU, `${g.yol} görselinin altında not yok ya da farklı`);
-  }
-});
+
+  test(`[${dil}] SHA ve sürüm kılavuzla aynı; yer tutucu SHA başlıkta işaretli`, () => {
+    const m = metinlerDil(dil);
+    const { yerTutucu, ...baslik } = kilavuzBasligiOku(mdDil(dil));
+    assert.deepEqual(baslik, { surum: m.surum, htmlSha256: m.html_sha256 });
+    assert.equal(baslik.htmlSha256, SHA);
+    // SHA yer tutucuysa (html.ts) kılavuzun ilk satırı bunu ` yer_tutucu` ile söyler; yayımda ikisi birlikte kalkar.
+    assert.equal(yerTutucu === true, SHA_YER_TUTUCU, 'kılavuzun ilk satırındaki yer_tutucu işareti html.ts ile tutmuyor');
+  });
+
+  test(`[${dil}] görseller var, alt metinli ve artık görsel yok`, () => {
+    const liste = gorseller(mdDil(dil));
+    const klasor = gorselDizini(dil);
+    assert.ok(liste.length > 0, 'kılavuzda görsel yok');
+    for (const g of liste) {
+      const tam = path.resolve(DOCS, decodeURI(g.yol));
+      assert.ok(existsSync(tam), `görsel diskte yok: ${g.yol}`);
+      assert.ok(g.alt.trim().length >= 10, `alt metni kısa ya da boş: ${g.yol}`);
+    }
+    const kullanilan = new Set(liste.map((g) => path.resolve(DOCS, decodeURI(g.yol))));
+    const diskteki = new Set(
+      readdirSync(klasor)
+        .filter((d) => d.endsWith('.png'))
+        .map((d) => path.join(klasor, d)),
+    );
+    const artik = [...diskteki].filter((d) => !kullanilan.has(d)).map((d) => path.basename(d));
+    const disarida = [...kullanilan].filter((d) => !diskteki.has(d)).map((d) => path.relative(DOCS, d));
+    assert.deepEqual(artik, [], `kılavuzda kullanılmayan görseller: ${artik.join(', ')}`);
+    assert.deepEqual(disarida, [], `görsel klasörü dışındaki görseller: ${disarida.join(', ')}`);
+  });
+
+  test(`[${dil}] varyant görsellerinin altında birebir not var`, () => {
+    const metin = mdDil(dil);
+    const satirlar = metin.split('\n');
+    const notlu = gorseller(metin).filter((g) => {
+      const ad = path.basename(g.yol);
+      return ad.startsWith('varyant-') || ad === 'sablon-bandi.png' || ad === 'sablon-satiri.png';
+    });
+    assert.equal(notlu.length, 8, 'altı varyant görseli, sablon-bandi ve sablon-satiri bekleniyordu');
+    for (const g of notlu) {
+      // Art arda görsellerde (sablon-bandi + sablon-satiri) not grubun sonundadır: aradaki görsel atlanır.
+      const sonraki = satirlar
+        .slice(g.satir + 1)
+        .find((s) => s.trim() !== '' && !/^!\[[^\]]*\]\([^)]+\)\s*$/.test(s.trim()));
+      assert.equal(sonraki?.trim(), varyantNotu(dil), `${g.yol} görselinin altında not yok ya da farklı`);
+    }
+  });
+}
 
 test('türü değiştir iki yönüyle anlatılır', () => {
   const satirlar = md().split('\n');
@@ -204,17 +214,51 @@ function gruplar(liste: { ad: string; aciklama: string; grup: number }[]): { adl
   return [...sonuc.values()];
 }
 
-test('isaret_sirasi: her görselin (art arda görsellerde grubun) işaretleri metinde ilk geçtikleri sırayla artar (①, ②, ③…)', () => {
-  const aciklamalar = gorselAciklamalari(md());
-  assert.equal(aciklamalar.length, Object.keys(GORSEL_ISARETLERI).length, 'her görselin işaret listesi olmalı');
-  const hatalar = gruplar(aciklamalar)
-    .map(({ adlar, aciklama }) =>
-      isaretSirasiHatasi(adlar.join(' + '), adlar.flatMap((ad) => gorselIsaretleri(ad).map((i) => i.numara)), aciklama))
-    .filter((h): h is string => h !== undefined);
-  assert.deepEqual(hatalar, []);
-});
+for (const dil of KILAVUZ_DILLERI) {
+  test(`[${dil}] isaret_sirasi: her görselin (art arda görsellerde grubun) işaretleri metinde ilk geçtikleri sırayla artar (①, ②, ③…)`, () => {
+    const aciklamalar = gorselAciklamalari(mdDil(dil));
+    assert.equal(aciklamalar.length, Object.keys(GORSEL_ISARETLERI).length, 'her görselin işaret listesi olmalı');
+    const hatalar = gruplar(aciklamalar)
+      .map(({ adlar, aciklama }) =>
+        isaretSirasiHatasi(adlar.join(' + '), adlar.flatMap((ad) => gorselIsaretleri(ad, dil).map((i) => i.numara)), aciklama))
+      .filter((h): h is string => h !== undefined);
+    assert.deepEqual(hatalar, []);
+  });
+}
 
 test('ekran okuyucu etiketi kılavuzda geçmez', () => {
   const temiz = md().split('Hangi bilgiler dengelensin?').join('');
   assert.doesNotMatch(temiz, /dengelensin/);
+});
+
+// İngilizce karşılıklar (Görev 16 gözden geçirmesi, M7).
+
+test('[en] ekran okuyucu etiketi kılavuzda geçmez: anahtarın erişilebilir adı ("Balance Age") yazılmaz', () => {
+  // `bilgiler.dengelensinEtiketi`: "Balance {başlık}". "Balance report", "Balance strictness" gibi adlar başka şeydir.
+  assert.doesNotMatch(mdDil('en'), /\bBalance (ID|Age|Gender|Education|City|Pretest|Income|Branch)\b/);
+});
+
+test('[en] change type iki yönüyle anlatılır', () => {
+  const satirlar = mdDil('en').split('\n');
+  const bas = satirlar.findIndex((s) => /^#{2,4} .*change type/.test(s));
+  assert.ok(bas >= 0, '"change type" başlıklı bölüm yok');
+  const duzey = (satirlar[bas] ?? '').match(/^#+/)?.[0].length ?? 0;
+  const son = satirlar.findIndex((s, i) => {
+    if (i <= bas) return false;
+    const m = /^(#+) /.exec(s);
+    return m !== null && (m[1] ?? '').length <= duzey;
+  });
+  const bolum = bosluklariBirlestir(satirlar.slice(bas, son < 0 ? undefined : son).join('\n'));
+  for (const parca of [
+    'Pretest',
+    'school code',
+    'varyant-tur-once.png',
+    'varyant-tur-sonra.png',
+    'The scores of a short pretest from 0 to 8 have only a few different values, so the program may take this column for categories. A score is an amount; make its type Number. This way its mean is balanced between the groups.',
+    'It can also go the other way: the program takes a column with more than 10 different numbers, such as a school code, for a Number. These numbers are not an amount but names, so change its type to categories.',
+    // Türkçedeki onaylı tür önerisi kuralının karşılığı (suggest.rs).
+    'The program guesses Number for columns that contain only numbers and have more than 10 different values, and categories for those with fewer different values. If the list has fewer than 20 filled cells, the limit is half the number of filled cells. Numbers with a leading zero (e.g. 007) count as categories.',
+  ]) {
+    assert.ok(bolum.includes(parca), `"change type" bölümünde yok: ${parca}`);
+  }
 });

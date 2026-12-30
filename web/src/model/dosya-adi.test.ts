@@ -43,6 +43,19 @@ test("sonucDosyaAdi yerel tarihi kullanır (TZ=Europe/Istanbul)", () => {
 // Spec §6.1 "Dosya adı": α 0,05'te ad değişmez; başka α'da ek konur, ekte nokta kullanılır.
 const GUN = new Date(2026, 11, 11, 12, 0, 0).getTime();
 
+// K11 (proje sahibi, 27 Aralık 2026): dosya adları arayüzün dilinde.
+test("İngilizce arayüzde dosya adları İngilizce", () => {
+  assert.equal(sonucDosyaAdi("Liste 1.xlsx", GUN, "0.05", "en"), "equiset-result-Liste 1-2026-12-11.xlsx");
+  assert.equal(sonucDosyaAdi("Liste 1.xlsx", GUN, "0.01", "en"), "equiset-result-Liste 1-2026-12-11-alpha-0.01.xlsx");
+  assert.equal(sonucDosyaAdi("???.xlsx", GUN, "0.001", "en"), "equiset-result-list-2026-12-11-alpha-0.001.xlsx");
+  assert.equal(sablonDosyaAdi("Liste 1.xlsx", "en"), "equiset-settings-Liste 1.json");
+  assert.equal(sablonDosyaAdi("???.xlsx", "en"), "equiset-settings-list.json");
+  assert.equal(adTemizle("", "en"), "list");
+  // Türkçe (varsayılan) değişmez.
+  assert.equal(sonucDosyaAdi("Liste 1.xlsx", GUN, "0.01", "tr"), "equiset-sonuc-Liste 1-2026-12-11-alfa-0.01.xlsx");
+  assert.equal(sablonDosyaAdi("???.xlsx", "tr"), "equiset-ayarlar-liste.json");
+});
+
 test("sonucDosyaAdi α eki: 0.05 eksiz, 0.01 ve 0.001 noktalı ek", () => {
   assert.equal(sonucDosyaAdi("Liste 1.xlsx", GUN, "0.05"), "equiset-sonuc-Liste 1-2026-12-11.xlsx");
   assert.equal(sonucDosyaAdi("Liste 1.xlsx", GUN, "0.01"), "equiset-sonuc-Liste 1-2026-12-11-alfa-0.01.xlsx");

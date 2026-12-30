@@ -4,16 +4,12 @@
 //! düşmeyen hücre; "—": değer düşmesi gerekirken tanımsız.
 
 use super::bicim::{ApaBicimi, alfa_metni, p_degeri, p_degeri_alfa, sayi, yuzde};
-use super::metinler::{
-    DIPNOT_KAPALI_EN, DIPNOT_KAPALI_TR, KARAR_ANLAMLI_EN, KARAR_ANLAMLI_TR, KARAR_ANLAMSIZ_EN,
-    KARAR_ANLAMSIZ_TR, KARAR_BASLIK_EN, KARAR_BASLIK_TR, NOT_EKSIK_EN, NOT_EKSIK_TR, NOT_P_EN,
-    NOT_P_TR, SAYI_SATIRI_EN, SAYI_SATIRI_TR,
-};
 use super::{ApaSatiri, ApaTablosu, GrafikDegeri, Hucre, Parca};
 use crate::balance::{Ozet, RaporSatiri, SatirTuru, TestSonucu, TestTuru};
-use crate::config::{Alfa, Role};
-use crate::encode::{DUZEY_DIGER, DUZEY_EKSIK};
+use crate::config::{Alfa, Role, dile_uyan_etiketler};
+use crate::encode::Duzey;
 use crate::kriter::Grup;
+use crate::metin::{Dil, Metinler};
 use crate::rerand::AllocationResult;
 use crate::uyari::Uyari;
 
@@ -69,24 +65,24 @@ fn duz(metin: &str) -> Hucre {
     Kurucu::default().duz(metin).bitir()
 }
 
-/// Dile göre sabit metinler.
-struct Dil {
-    en: bool,
+/// Tablonun dili: metin kümesi (`metinler()`).
+struct TabloDili {
+    dil: Dil,
 }
 
-impl Dil {
-    fn sec(&self, tr: &'static str, en: &'static str) -> &'static str {
-        if self.en { en } else { tr }
+impl TabloDili {
+    fn new(bicim: ApaBicimi) -> Self {
+        Self { dil: bicim.dil() }
     }
 
-    /// Seçenek adı: çekirdeğin ayırdığı düzey adları (`DUZEY_EKSIK`, `DUZEY_DIGER`)
-    /// İngilizcede çevrilir; kullanıcının düzey adları olduğu gibi kalır.
-    fn duzey_adi<'a>(&self, ad: &'a str) -> &'a str {
-        match ad {
-            DUZEY_EKSIK if self.en => "Missing",
-            DUZEY_DIGER if self.en => "Other",
-            _ => ad,
-        }
+    fn metinler(&self) -> &'static Metinler {
+        self.dil.metinler()
+    }
+
+    /// Seçenek adı: çekirdeğin ayırdığı (işaretli) düzeyler tablonun dilinde yazılır;
+    /// kullanıcının düzey adları olduğu gibi kalır.
+    fn duzey_adi<'a>(&self, d: &'a Duzey) -> std::borrow::Cow<'a, str> {
+        d.goster(self.dil)
     }
 }
 
@@ -111,7 +107,7 @@ fn ozet_n(o: &Ozet) -> u32 {
 }
 
 /// Test hücresi; `n_toplam` ki-karenin *N*'si.
-fn test_hucresi(t: Option<&TestSonucu>, n_toplam: u32, b: ApaBicimi, dil: &Dil) -> Hucre {
+fn test_hucresi(t: Option<&TestSonucu>, n_toplam: u32, b: ApaBicimi, dil: &TabloDili) -> Hucre {
     let Some(t) = t else {
         return duz(TANIMSIZ);
     };
@@ -134,11 +130,11 @@ fn test_hucresi(t: Option<&TestSonucu>, n_toplam: u32, b: ApaBicimi, dil: &Dil) 
                 sayi(Some(x), 2, b)
             ))
             .bitir(),
-        (TestTuru::FisherKesin, _, _) => duz(dil.sec("Fisher kesin testi", "Fisher's exact test")),
+        (TestTuru::FisherKesin, _, _) => duz(dil.metinler().apa.fisher),
         (TestTuru::Permutasyon, _, Some(df)) => duz(&format!(
             "χ²({}), {}",
             sayi(Some(df), 0, b),
-            dil.sec("permütasyon", "permutation")
+            dil.metinler().apa.permutasyon
         )),
         _ => duz(TANIMSIZ),
     }
@@ -151,11 +147,12 @@ fn p_hucresi(t: Option<&TestSonucu>, alfa: Alfa, b: ApaBicimi) -> Hucre {
 
 /// Karar hücresi (§6.2): ham *p* < α → anlamlı, aksi anlamlı değil; *p* tanımsızsa "—".
 /// Yalnızca testli satırlarda çağrılır.
-fn karar_hucresi(t: Option<&TestSonucu>, alfa: Alfa, dil: &Dil) -> Hucre {
+fn karar_hucresi(t: Option<&TestSonucu>, alfa: Alfa, dil: &TabloDili) -> Hucre {
+    let m = &dil.metinler().apa;
     match t.and_then(|t| t.p).filter(|p| p.is_finite() && *p >= 0.0) {
         None => duz(TANIMSIZ),
-        Some(p) if p < alfa.value() => duz(dil.sec(KARAR_ANLAMLI_TR, KARAR_ANLAMLI_EN)),
-        Some(_) => duz(dil.sec(KARAR_ANLAMSIZ_TR, KARAR_ANLAMSIZ_EN)),
+        Some(p) if p < alfa.value() => duz(m.karar_anlamli),
+        Some(_) => duz(m.karar_anlamsiz),
     }
 }
 
@@ -269,24 +266,21 @@ fn tablo_bloklari(r: &AllocationResult) -> Vec<(&[RaporSatiri], bool)> {
 }
 
 /// Denge raporundan ve kapalı bilgilerin satırlarından APA 7 tablosu; α `config.alfa`'dan.
+/// Grup adları bir dilin varsayılan çiftiyse tablo kendi dilinin çiftini kullanır (Türkçe
+/// tablolar Deney/Kontrol, İngilizce tablo Treatment/Control), dosyanın dilinden bağımsız; özel
+/// adlar olduğu gibi kalır (Görev 13b, proje sahibi, 27 Aralık 2026).
 pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
     let b = bicim;
-    let dil = Dil {
-        en: bicim == ApaBicimi::En,
-    };
-    let (deney, kontrol) = (
-        r.config.group_labels.0.as_str(),
-        r.config.group_labels.1.as_str(),
-    );
+    let dil = TabloDili::new(bicim);
+    let m = &dil.metinler().apa;
+    let etiketler = dile_uyan_etiketler(&r.config.group_labels, bicim.dil());
+    let (deney, kontrol) = (etiketler.0.as_str(), etiketler.1.as_str());
     let (tabakalar, tabaka_etkin, tabaka_cokmus) = tabaka_durumu(r);
 
-    let numara = duz(dil.sec("Tablo 1", "Table 1"));
-    let baslik_metni = if dil.en {
-        format!("Baseline Characteristics of the {deney} and {kontrol} Groups")
-    } else {
-        format!("{deney} ve {kontrol} Gruplarının Başlangıç Özellikleri")
-    };
-    let baslik = Kurucu::default().italik(&baslik_metni).bitir();
+    let numara = duz(m.numara);
+    let baslik = Kurucu::default()
+        .italik(&(m.baslik)(deney, kontrol))
+        .bitir();
     let ust_baslik = [
         Vec::new(),
         duz(deney),
@@ -305,12 +299,12 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
             .bitir()
     };
     let alt_baslik = [
-        duz(dil.sec("Değişken", "Variable")),
+        duz(m.degisken),
         n_hucresi(r.rapor.genel.n_t),
         n_hucresi(r.rapor.genel.n_c),
         duz("Test"),
         Kurucu::default()
-            .duz(dil.sec(KARAR_BASLIK_TR, KARAR_BASLIK_EN))
+            .duz(m.karar_baslik)
             .duz(" (")
             .italik("α")
             .duz(&format!(" = {})", alfa_metni(alfa, b)))
@@ -337,7 +331,7 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
                     satirlar.push(ApaSatiri {
                         girinti: false,
                         hucreler: [
-                            ad.isaretli(dil.sec(SAYI_SATIRI_TR, SAYI_SATIRI_EN)).bitir(),
+                            ad.isaretli(m.sayi_satiri).bitir(),
                             ozet_hucresi(&s.deney, b),
                             ozet_hucresi(&s.kontrol, b),
                             test_hucresi(t, 0, b, &dil),
@@ -349,10 +343,7 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
                 }
                 SatirTuru::Gosterge => {
                     eksik_var = true;
-                    let ad = Kurucu::default()
-                        .duz(dil.sec("Eksik", "Missing"))
-                        .isaretli(", *n* (%)")
-                        .bitir();
+                    let ad = Kurucu::default().duz(m.eksik).isaretli(", *n* (%)").bitir();
                     satirlar.push(ApaSatiri {
                         girinti: true,
                         hucreler: [
@@ -367,7 +358,7 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
                     });
                 }
                 SatirTuru::Duzey => {
-                    if s.duzey.as_deref() == Some(DUZEY_EKSIK) {
+                    if s.duzey == Some(Duzey::Eksik) {
                         eksik_var = true;
                     }
                     // Blok tek değişkenin seçenekleridir; test ilk seçenek satırındadır.
@@ -402,7 +393,12 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
                         });
                     }
                     let ad = Kurucu::default()
-                        .duz(dil.duzey_adi(s.duzey.as_deref().unwrap_or("")))
+                        .duz(
+                            &s.duzey
+                                .as_ref()
+                                .map(|d| dil.duzey_adi(d))
+                                .unwrap_or_default(),
+                        )
                         .isaretli(", *n* (%)")
                         .bitir();
                     satirlar.push(ApaSatiri {
@@ -423,65 +419,31 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
     }
 
     // Not.
-    let mut not = Kurucu::default().italik(dil.sec("Not.", "Note.")).duz(" ");
+    let mut not = Kurucu::default().italik(m.not_etiketi).duz(" ");
     not = not
-        .duz(dil.sec(
-            "SMD = standartlaştırılmış ortalama farkı (",
-            "SMD = standardized mean difference (",
-        ))
+        .duz(m.not_smd)
         .duz(&format!("{deney} \u{2212} {kontrol})."));
-    not = if dil.en {
-        not.duz(&format!(
-            " SMD > 0 indicates higher values in the {deney} group."
-        ))
-    } else {
-        not.duz(&format!(" SMD > 0: {deney} grubunda daha yüksek."))
-    };
-    not = not.isaretli(dil.sec(
-        " Sürekli değişkenler Welch *t* testiyle, kategorik değişkenler ki-kare testiyle karşılaştırılmıştır.",
-        " Continuous variables were compared with Welch's *t* test and categorical variables with the chi-square test.",
-    ));
+    // Grup adı kullanıcı metnidir: '*' yorumlanmaz.
+    not = not.duz(&(m.not_smd_yonu)(deney));
+    not = not.isaretli(m.not_testler);
     if fisher {
-        not = not.isaretli(dil.sec(
-            " Beklenen frekansı 5'in altında hücre bulunan 2 × 2 tablolarda Fisher kesin testi kullanılmıştır.",
-            " Fisher's exact test was used for 2 × 2 tables with expected cell frequencies below 5.",
-        ));
+        not = not.isaretli(m.not_fisher);
     }
     if let Some(sayi_b) = permutasyon {
-        let bm = tam(sayi_b, b);
-        not = if dil.en {
-            not.isaretli(&format!(
-                " For larger tables, *p* values were computed with {bm} permutations."
-            ))
-        } else {
-            not.isaretli(&format!(
-                " Büyük tablolarda *p* değeri {bm} permütasyonla hesaplanmıştır."
-            ))
-        };
+        not = not.isaretli(&(m.not_permutasyon)(&tam(sayi_b, b)));
     }
     // Birleşik Not cümlesi (§7.5, §10/4) ve eksik cümlesi (§7.3).
-    not = not.duz(" ").isaretli(dil.sec(NOT_P_TR, NOT_P_EN));
+    not = not.duz(" ").isaretli(m.not_p);
     if eksik_var {
-        not = not.duz(" ").duz(dil.sec(NOT_EKSIK_TR, NOT_EKSIK_EN));
+        not = not.duz(" ").duz(m.not_eksik);
     }
     if tabaka_cokmus {
-        not = not.duz(dil.sec(
-            " Orantılı dağıtım yapılamadı.",
-            " Stratified allocation was not possible.",
-        ));
+        not = not.duz(m.not_orantili_yapilamadi);
     }
     let k = atanmayan_sayisi(r);
     if k > 0 {
-        let km = sayi(Some(k as f64), 0, b);
-        not = if dil.en {
-            not.isaretli(&format!(
-                " Participants not assigned to a group (*n* = {km}) are not included in the table."
-            ))
-        } else {
-            not.duz(&format!(
-                " Gruplara alınmayan {km} kişi tabloya dahil değildir."
-            ))
-        };
+        // Türkçe metinde '*' yoktur: `isaretli` v0.3.1'deki `duz` ile aynı parçaları verir.
+        not = not.isaretli(&(m.not_atanmayan)(&sayi(Some(k as f64), 0, b)));
     }
 
     // Dipnotlar harf sırasıyla (ilk görünüş sırası).
@@ -492,11 +454,8 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
         .map(|(d, harf)| {
             let k = Kurucu::default().ust(harf).duz(" ");
             match d {
-                Dipnot::Tabaka => k.duz(dil.sec(
-                    "Bu değişkenler tabakalama için kullanılmıştır; her tabakada katılımcılar gruplara, grup büyüklükleriyle orantılı olarak dağıtılmıştır (yuvarlama nedeniyle en fazla bir kişilik fark olabilir).",
-                    "These variables were used for stratification; within each stratum, participants were allocated in proportion to group sizes (allowing a difference of at most one participant due to rounding).",
-                )),
-                Dipnot::Kapali => k.duz(dil.sec(DIPNOT_KAPALI_TR, DIPNOT_KAPALI_EN)),
+                Dipnot::Tabaka => k.duz(m.dipnot_tabaka),
+                Dipnot::Kapali => k.duz(m.dipnot_kapali),
             }
             .bitir()
         })
@@ -513,20 +472,21 @@ pub fn apa_tablosu(r: &AllocationResult, bicim: ApaBicimi) -> ApaTablosu {
     }
 }
 
-/// Grafik değeri: oranda "%42,0", sayısalda ortalama; tanımsız "—".
-fn grafik_degeri(o: &Ozet) -> String {
-    let b = ApaBicimi::TrVirgul;
+/// Grafik değeri: oranda "%42,0" (İngilizce "42.0%"), sayısalda ortalama; tanımsız "—".
+fn grafik_degeri(o: &Ozet, b: ApaBicimi) -> String {
     match o {
         Ozet::Sayisal { ortalama, .. } => sayi(*ortalama, 2, b),
-        Ozet::Oran { oran: Some(x), .. } if x.is_finite() => format!("%{}", yuzde(Some(*x), b)),
+        Ozet::Oran { oran: Some(x), .. } if x.is_finite() => match b {
+            ApaBicimi::En => format!("{}%", yuzde(Some(*x), b)),
+            ApaBicimi::TrVirgul | ApaBicimi::TrNokta => format!("%{}", yuzde(Some(*x), b)),
+        },
         Ozet::Oran { .. } => TANIMSIZ.to_string(),
     }
 }
 
 /// Ayrıntılı tablonun grup hücresi: sayısalda "ortalama (SS)", oranda "%42,0";
 /// ortalama ya da oran tanımsızsa "—".
-fn ayrinti_degeri(o: &Ozet) -> String {
-    let b = ApaBicimi::TrVirgul;
+fn ayrinti_degeri(o: &Ozet, b: ApaBicimi) -> String {
     match o {
         Ozet::Sayisal {
             ortalama: Some(m),
@@ -534,24 +494,25 @@ fn ayrinti_degeri(o: &Ozet) -> String {
             ..
         } if m.is_finite() => format!("{} ({})", sayi(Some(*m), 2, b), sayi(*ss, 2, b)),
         Ozet::Sayisal { .. } => TANIMSIZ.to_string(),
-        Ozet::Oran { .. } => grafik_degeri(o),
+        Ozet::Oran { .. } => grafik_degeri(o, b),
     }
 }
 
-/// Denge raporunun her satırı için ekran değerleri (aynı uzunluk ve sıra; Türkçe
-/// virgüllü biçim): grafiğin değer sütunları ve ayrıntılı tablonun hücreleri.
-pub fn grafik_degerleri(r: &AllocationResult) -> Vec<GrafikDegeri> {
-    let b = ApaBicimi::TrVirgul;
+/// Denge raporunun her satırı için ekran değerleri (aynı uzunluk ve sıra): grafiğin değer
+/// sütunları ve ayrıntılı tablonun hücreleri. Türkçe ekran `TrVirgul` ("%33,3", "0,250",
+/// ",457"), İngilizce ekran `En` ("33.3%", "0.250", ".457"; Görev 15a, proje sahibi,
+/// 27 Aralık 2026). Excel bu değerleri kullanmaz.
+pub fn grafik_degerleri(r: &AllocationResult, b: ApaBicimi) -> Vec<GrafikDegeri> {
     r.rapor
         .satirlar
         .iter()
         .map(|s| GrafikDegeri {
             fark: sayi(s.smd, SMD_BASAMAK, b),
-            kontrol: grafik_degeri(&s.kontrol),
-            deney: grafik_degeri(&s.deney),
+            kontrol: grafik_degeri(&s.kontrol, b),
+            deney: grafik_degeri(&s.deney, b),
             p: p_degeri(s.test.as_ref().and_then(|t| t.p), b),
-            deney_ozet: ayrinti_degeri(&s.deney),
-            kontrol_ozet: ayrinti_degeri(&s.kontrol),
+            deney_ozet: ayrinti_degeri(&s.deney, b),
+            kontrol_ozet: ayrinti_degeri(&s.kontrol, b),
         })
         .collect()
 }

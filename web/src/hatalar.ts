@@ -1,9 +1,27 @@
-// Bütün hata ve uyarı metinleri (tasarım §8, yerleşim B). Arayüzde sabit metinle hata yazılmaz.
-// Metinler sorunu ve kullanıcının yapacağı şeyi söyler; istatistik terimi içermez.
+// Hata ve uyarı metinlerinin kurulumu (tasarım §8, yerleşim B). Metinlerin kendisi metin
+// kümesindedir (`metin/tr.ts`, `metin/en.ts`: `hata`, `uyari`); burada yalnızca hangi metnin hangi
+// alanlarla kurulacağı vardır. Metin kümesi verilmezse Türkçe.
+import type { AcceptanceProb } from './tipler/cekirdek/AcceptanceProb';
+import type { HataAlanlari } from './tipler/cekirdek/HataAlanlari';
 import type { HataKodu } from './tipler/cekirdek/HataKodu';
 import type { MissingMethod } from './tipler/cekirdek/MissingMethod';
+import type { TabakaEtiketi } from './tipler/cekirdek/TabakaEtiketi';
 import type { Uyari } from './tipler/cekirdek/Uyari';
-import type { ISTEMCI_HATA_KODLARI, WasmIstemciHatasi } from './wasm-istemci-cekirdek';
+import { duzeyAdi, tabakaEtiketiAdi, tabakaEtiketiEsit } from './model/duzey.ts';
+import { en } from './metin/en.ts';
+import type { Metinler } from './metin/tipler.ts';
+import { tr } from './metin/tr.ts';
+import {
+  alanlariTamamla,
+  bosAlanlar,
+  cekirdekHatasiMi,
+  type CekirdekHatasi,
+  type HataAyrintisi,
+  type ISTEMCI_HATA_KODLARI,
+  type WasmIstemciHatasi,
+} from './wasm-istemci-cekirdek.ts';
+
+export { bosAlanlar };
 
 /** Çekirdekte olmayan, yalnız web tarafının ürettiği kodlar. */
 export type WebKodu =
@@ -13,149 +31,249 @@ export type WebKodu =
   | 'BILINMEYEN'
   | 'OKUMA_IPTAL_EDILDI';
 
-const HUCRE_SINIRI = "Excel'in hücre sınırını (32.767 karakter) aşıyor. Hücreyi kısaltıp dosyayı yeniden seçin.";
-const DENGE_BULUNAMADI = 'Yeterince dengeli gruplar bulunamadı.';
+/** Kod başına Türkçe genel ileti (`Metinler.hata.metinler`). */
+export const HATA_METINLERI: Record<HataKodu | WebKodu, string> = tr.hata.metinler;
 
-export const HATA_METINLERI: Record<HataKodu | WebKodu, string> = {
-  // Çekirdek kodları
-  OKUNAMADI: 'Dosya okunamadı. Dosyanın açılabilen bir Excel dosyası olduğunu denetleyip yeniden seçin.',
-  BOS_DOSYA: 'Dosya boş. İçinde veri olan bir dosya seçin.',
-  YAZILAMADI: 'Sonuç dosyası oluşturulamadı. Yeniden deneyin; sorun sürerse sayfayı yenileyin.',
-  SAYFA_YOK: 'Seçilen sayfa dosyada bulunamadı. Dosyayı yeniden seçip sayfayı listeden seçin.',
-  BASLIK_SATIRI_GECERSIZ:
-    'Başlık satırı olarak seçilen satır sayfadaki verinin dışında kalıyor. Başlıkların bulunduğu satırı seçin.',
-  SUTUN_YAPILANDIRMASI_UYUMSUZ:
-    'Dosyadaki sütunlar ayarlarla uyuşmuyor; dosya ayarlar yapıldıktan sonra değişmiş olabilir. Dosyayı yeniden seçip ayarları denetleyin.',
-  BIRDEN_FAZLA_KIMLIK: 'Birden fazla sütun kimlik olarak seçilmiş. Yalnızca bir sütunu kimlik olarak bırakın.',
-  GRUP_BUYUKLUGU_ASIMI: 'İki grubun toplamı gruplara alınabilecek kişi sayısını aşıyor. Grup büyüklüklerini azaltın.',
-  GRUP_COK_KUCUK: 'Her grupta en az 2 kişi olmalı. Grup büyüklüklerini artırın.',
-  AZAMI_CEKIM_ASILDI: `${DENGE_BULUNAMADI} Denge hassasiyetini “0,05” yapın ya da dengelenecek bilgi sayısını azaltın.`,
-  KABUL_YOK: `${DENGE_BULUNAMADI} Denge hassasiyetini “0,05” yapıp yeniden deneyin.`,
-  GECERSIZ_YAPILANDIRMA: 'Ayarlardan biri geçersiz. Başlangıç sayısını ve diğer ayarları denetleyin.',
-  ONDALIK_AYIRICI_CELISKI:
-    'Bir sütunda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.',
-  ONDALIK_AYIRICI_BELIRSIZ:
-    'Bir sütundaki sayılarda ondalık ayırıcının nokta mı virgül mü olduğu anlaşılamadı. Sütunun ayarından birini seçin.',
-  DEGISKEN_SAYISI_COK_FAZLA:
-    'Dengelenecek bilgi sayısı çok fazla. Bazı bilgileri kapatın ya da çok seçenekli sütunlarda az kişili seçenekleri birleştirin.',
-  MATRIS_COK_BUYUK: 'Veri bu araç için çok büyük. Kişi sayısını ya da dengelenecek bilgi sayısını azaltın.',
-  HUCRE_COK_UZUN: `Bir hücre ${HUCRE_SINIRI}`,
-  BICIM_SURUMU_YENI:
-    "Bu sonuç dosyası Equiset'in daha yeni bir sürümüyle oluşturulmuş. Equiset'in güncel sürümünü kullanın.",
-  PARAMETRELER_OKUNAMADI: 'Bu Excel dosyasında Equiset ayarları bulunamadı.',
-  SABLON_SURUMU_YENI:
-    "Bu ayar dosyası Equiset'in daha yeni bir sürümüyle oluşturulmuş. Equiset'in güncel sürümünü kullanın.",
-  SABLON_OKUNAMADI: 'Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.',
-  IC_HATA: 'Beklenmeyen bir iç hata oluştu. Sayfayı yenileyip yeniden deneyin; sorun sürerse alttaki kodla bildirin.',
-  GECERSIZ_DURUM: 'Gruplar oluşturulurken bir sorun çıktı. Gruplar oluşturmayı yeniden başlatın.',
-  // Web kodları
-  WORKER_ACILAMADI: 'Hesap motoru başlatılamadı. Sayfayı yenileyin; sorun sürerse tarayıcınızı güncelleyin.',
-  WORKER_HATASI: 'Hesap motoru beklenmedik biçimde durdu. Sayfayı yenileyip yeniden deneyin.',
-  BASLATMA_ZAMAN_ASIMI: 'Hesap motoru zamanında başlamadı. Sayfayı yenileyin.',
-  ISTEMCI_KAPALI: 'Hesap motoru kapalı. Sayfayı yenileyin.',
-  ILETI_GONDERILEMEDI: 'Dosya hesap motoruna gönderilemedi. Dosyayı yeniden seçin.',
-  IS_SURUYOR: 'Gruplar zaten oluşturuluyor. Bitmesini bekleyin ya da iptal edin.',
-  IPTAL_EDILDI: 'İptal edildi. Ayarları değiştirip yeniden deneyebilirsiniz.',
-  /** Dosya ekranında okuma iptali (atama iptali `IPTAL_EDILDI`, tasarım §5.4). */
-  OKUMA_IPTAL_EDILDI: 'İptal edildi.',
-  ANALIZ_YOK: 'Dosyanın bilgileri hesap motorunda bulunamadı. Dosyayı yeniden seçin.',
-  WASM_BASLATILAMADI:
-    'Hesaplama modülü bu tarayıcıda başlatılamadı. Tarayıcınızı güncelleyip sayfayı yeniden açın.',
-  BILINMEYEN: 'Beklenmeyen bir hata oluştu. Sayfayı yenileyip yeniden deneyin.',
-};
-
-const sayi = (n: number | string) => Number(n).toLocaleString('tr-TR');
-
-/** Ayrıntıdaki sayılarla ya da adlarla biçimlenen iletiler (çekirdek `ayrinti()` biçimleri). */
-function ozelMetin(kod: string, ayrinti: string): string | undefined {
-  switch (kod) {
-    case 'HUCRE_COK_UZUN': {
-      // "satır: N, sütun: C, uzunluk: L"
-      const m = /satır: (\d+)(?:, sütun: ([A-Z]+))?/.exec(ayrinti);
-      if (!m) return undefined;
-      return m[2]
-        ? `${m[1]}. satırın ${m[2]} sütunundaki hücre ${HUCRE_SINIRI}`
-        : `${m[1]}. satırdaki bir hücre ${HUCRE_SINIRI}`;
-    }
-    case 'ONDALIK_AYIRICI_CELISKI': {
-      // "sütun: <ad>; nokta örnekleri: ...; virgül örnekleri: ..." (ad ";" içerebilir: açgözlü eşleşme)
-      const m = /^sütun: (.*); nokta örnekleri: /.exec(ayrinti);
-      if (!m) return undefined;
-      // Tasarım §5.2: Devam nedeniyle ("… bu bilgiyi kapatın ya da dosyayı düzeltin.") aynı öneri.
-      return `“${m[1]}” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.`;
-    }
-    case 'ONDALIK_AYIRICI_BELIRSIZ': {
-      // "sütun: <ad>; örnekler: ..." (ad ";" içerebilir: açgözlü eşleşme)
-      const m = /^sütun: (.*); örnekler: /.exec(ayrinti);
-      if (!m) return undefined;
-      return `“${m[1]}” sütunundaki sayıların nasıl okunacağı belirsiz; Bilgiler ekranında bu sütun için bir seçim yapın.`;
-    }
-    case 'GRUP_COK_KUCUK': {
-      const m = /n_t: (\d+), n_c: (\d+)/.exec(ayrinti);
-      if (!m) return undefined;
-      return `Gruplar ${sayi(m[1]!)} ve ${sayi(m[2]!)} kişi olarak ayarlanmış; her grupta en az 2 kişi olmalı. Grup büyüklüklerini artırın.`;
-    }
-    case 'GRUP_BUYUKLUGU_ASIMI': {
-      const m = /n_t: (\d+), n_c: (\d+), n: (\d+)/.exec(ayrinti);
-      if (!m) return undefined;
-      const toplam = Number(m[1]) + Number(m[2]);
-      return `Gruplar ${sayi(m[1]!)} ve ${sayi(m[2]!)} kişi olarak ayarlanmış; toplam ${sayi(toplam)} kişi, gruplara alınabilecek ${sayi(m[3]!)} kişiyi aşıyor. Grup büyüklüklerini azaltın.`;
-    }
-    default:
-      return undefined;
-  }
-}
+const METINLER: Record<keyof HataAyrintisi, Metinler> = { tr, en };
 
 /**
- * İstemciden ya da çekirdekten gelen yakalanmış değeri `{ kod, ayrinti }`'ya çevirir; `kod`
+ * Kodun sınıfı (spec §7). Ölçüt (proje sahibi, 24 Aralık 2026): kullanıcının kendi dosyası ya da
+ * seçimiyle düzeltebileceği her durum yönlendirmedir (kod gösterilmez); düzeltemeyeceği ya da hiç
+ * ulaşamayacağı durumlar hatadır (kutu "Hata kodu: …" gösterir).
+ */
+export type HataSinifi = 'hata' | 'yonlendirme';
+
+/**
+ * Hatanın alanlarda olmayan bağlamı (arayüzün bildiği): `hassasiyet` hatayı üreten çalışmanın denge
+ * hassasiyeti (`AZAMI_CEKIM_ASILDI`; Görev 12b). Verilmezse bilinmiyor sayılır.
+ */
+export type HataBaglami = { hassasiyet?: AcceptanceProb };
+
+/** Bir kodun tablo satırı: sınıfı ve iletisi (arayüzün metin kümesi ve çekirdeğin alanlarıyla). */
+export type HataTablosuSatiri = {
+  tur: HataSinifi;
+  metin: (m: Metinler, a: HataAlanlari, b?: HataBaglami) => string;
+};
+
+/** Alanı gerektirmeyen ileti: kodun genel metni. */
+const genel =
+  (kod: HataKodu | WebKodu) =>
+  (m: Metinler): string =>
+    m.hata.metinler[kod];
+
+/**
+ * Alanlardan (sayı, ad) biçimlenen ileti (spec §6); ayrıntı metni ayrıştırılmaz. Gereken alan
+ * yoksa (`null` ya da eksik) genel metin kullanılır.
+ */
+const alanli =
+  (kod: HataKodu | WebKodu, f: (m: Metinler, a: HataAlanlari) => string | undefined) =>
+  (m: Metinler, a: HataAlanlari): string =>
+    f(m, a) ?? m.hata.metinler[kod];
+
+const hata = (kod: HataKodu | WebKodu): HataTablosuSatiri => ({ tur: 'hata', metin: genel(kod) });
+const yonlendirme = (kod: HataKodu | WebKodu): HataTablosuSatiri => ({ tur: 'yonlendirme', metin: genel(kod) });
+
+/**
+ * Bütün kodların tablosu (spec §7'nin gözden geçirilmiş listesi; Görev 9). Yeni kod eklenince tip
+ * denetimi bu tabloyu ister; `hatalar.test.ts` sınıfları spec'teki listelerle karşılaştırır.
+ */
+export const HATA_TABLOSU: Record<HataKodu | WebKodu, HataTablosuSatiri> = {
+  // Çekirdek kodları
+  OKUNAMADI: yonlendirme('OKUNAMADI'),
+  BOS_DOSYA: yonlendirme('BOS_DOSYA'),
+  YAZILAMADI: hata('YAZILAMADI'),
+  // Spec §4.5: sonuç dosyasında (denenen dolu) görevin iki dildeki varsayılan adı; katılımcı
+  // dosyasında seçilen sayfa (genel metin).
+  SAYFA_YOK: {
+    tur: 'hata',
+    metin: alanli('SAYFA_YOK', (m, a) =>
+      a.denenen?.length ? m.hata.sayfaYok(a.denenen[0]!, a.denenen[1] ?? null) : undefined,
+    ),
+  },
+  BASLIK_SATIRI_GECERSIZ: yonlendirme('BASLIK_SATIRI_GECERSIZ'),
+  SUTUN_YAPILANDIRMASI_UYUMSUZ: hata('SUTUN_YAPILANDIRMASI_UYUMSUZ'),
+  BIRDEN_FAZLA_KIMLIK: hata('BIRDEN_FAZLA_KIMLIK'),
+  GRUP_BUYUKLUGU_ASIMI: {
+    tur: 'yonlendirme',
+    metin: alanli('GRUP_BUYUKLUGU_ASIMI', (m, a) =>
+      a.n_t == null || a.n_c == null || a.n == null
+        ? undefined
+        : m.hata.grupBuyukluguAsimi(a.n_t, a.n_c, a.n_t + a.n_c, a.n),
+    ),
+  },
+  GRUP_COK_KUCUK: {
+    tur: 'yonlendirme',
+    metin: alanli('GRUP_COK_KUCUK', (m, a) =>
+      a.n_t == null || a.n_c == null ? undefined : m.hata.grupCokKucuk(a.n_t, a.n_c),
+    ),
+  },
+  // Görev 12b (proje sahibi, 27 Aralık 2026): çalışmanın hassasiyeti zaten 0,05 ise "0,05 yapın"
+  // önerisiz biçim; öteki hassasiyetlerde (ya da bilinmiyorsa) genel metin.
+  AZAMI_CEKIM_ASILDI: {
+    tur: 'yonlendirme',
+    metin: (m, _a, b) =>
+      b?.hassasiyet === '0.05' ? m.hata.azamiCekim05 : m.hata.metinler.AZAMI_CEKIM_ASILDI,
+  },
+  KABUL_YOK: hata('KABUL_YOK'),
+  GECERSIZ_YAPILANDIRMA: hata('GECERSIZ_YAPILANDIRMA'),
+  ONDALIK_AYIRICI_CELISKI: {
+    tur: 'yonlendirme',
+    metin: alanli('ONDALIK_AYIRICI_CELISKI', (m, a) => (a.sutun == null ? undefined : m.hata.ondalikCeliski(a.sutun))),
+  },
+  ONDALIK_AYIRICI_BELIRSIZ: {
+    tur: 'yonlendirme',
+    metin: alanli('ONDALIK_AYIRICI_BELIRSIZ', (m, a) =>
+      a.sutun == null ? undefined : m.hata.ondalikBelirsiz(a.sutun),
+    ),
+  },
+  DEGISKEN_SAYISI_COK_FAZLA: yonlendirme('DEGISKEN_SAYISI_COK_FAZLA'),
+  MATRIS_COK_BUYUK: yonlendirme('MATRIS_COK_BUYUK'),
+  HUCRE_COK_UZUN: {
+    tur: 'yonlendirme',
+    metin: alanli('HUCRE_COK_UZUN', (m, a) => {
+      if (a.satir == null) return undefined;
+      return a.sutun != null ? m.hata.hucreSatirSutun(a.satir, a.sutun) : m.hata.hucreSatir(a.satir);
+    }),
+  },
+  BICIM_SURUMU_YENI: hata('BICIM_SURUMU_YENI'),
+  PARAMETRELER_OKUNAMADI: hata('PARAMETRELER_OKUNAMADI'),
+  // Proje sahibi, 25 Aralık 2026 (spec §4.2): sayfaların adı ve birini silme önerisi.
+  PARAMETRELER_BIRDEN_COK: {
+    tur: 'yonlendirme',
+    metin: alanli('PARAMETRELER_BIRDEN_COK', (m, a) =>
+      a.sayfalar?.length ? m.hata.parametrelerBirdenCok(veListesi(a.sayfalar, m)) : undefined,
+    ),
+  },
+  SABLON_SURUMU_YENI: yonlendirme('SABLON_SURUMU_YENI'),
+  SABLON_OKUNAMADI: yonlendirme('SABLON_OKUNAMADI'),
+  // K1 (proje sahibi, 27 Aralık 2026): ilk engelleyen göstergenin türüne göre R1 (eksik
+  // göstergesi), R2 ("Eksik" seçeneği), R3a/R3b (başka bir seçenek; "0,05" önerisi yalnızca
+  // `p05_yeter` doğruysa: çekirdek onu engelleyen bütün bilgiler için hesaplar). Sütun ya da
+  // gösterge yoksa genel metin (R0). Görev 12b: engelleyen başka bilgiler (`diger_sutunlar`) de
+  // varsa sonuna liste cümlesi eklenir.
+  ESIK_ULASILAMAZ: {
+    tur: 'yonlendirme',
+    metin: alanli('ESIK_ULASILAMAZ', (m, a) => {
+      const g = a.gosterge;
+      if (a.sutun == null || g == null) return undefined;
+      let ileti: string;
+      const d = g === 'eksik' ? null : g.secenek;
+      if (d === null) ileti = m.hata.esikEksik(a.sutun);
+      else if (typeof d === 'object' && d.ozel === 'eksik') ileti = m.hata.esikEksikSecenek(a.sutun);
+      else {
+        const ad = duzeyAdi(d, m);
+        ileti =
+          a.p05_yeter === true ? m.hata.esikSecenekHassasiyet(a.sutun, ad) : m.hata.esikSecenek(a.sutun, ad);
+      }
+      const diger = a.diger_sutunlar ?? [];
+      return diger.length > 0 ? `${ileti} ${m.hata.esikDiger(liste(diger, m))}` : ileti;
+    }),
+  },
+  IC_HATA: hata('IC_HATA'),
+  GECERSIZ_DURUM: hata('GECERSIZ_DURUM'),
+  // Web kodları
+  WORKER_ACILAMADI: hata('WORKER_ACILAMADI'),
+  WORKER_HATASI: hata('WORKER_HATASI'),
+  BASLATMA_ZAMAN_ASIMI: hata('BASLATMA_ZAMAN_ASIMI'),
+  ISTEMCI_KAPALI: hata('ISTEMCI_KAPALI'),
+  ILETI_GONDERILEMEDI: hata('ILETI_GONDERILEMEDI'),
+  IS_SURUYOR: yonlendirme('IS_SURUYOR'),
+  IPTAL_EDILDI: yonlendirme('IPTAL_EDILDI'),
+  OKUMA_IPTAL_EDILDI: yonlendirme('OKUMA_IPTAL_EDILDI'),
+  ANALIZ_YOK: hata('ANALIZ_YOK'),
+  WASM_BASLATILAMADI: hata('WASM_BASLATILAMADI'),
+  BILINMEYEN: hata('BILINMEYEN'),
+};
+
+const tabloSatiri = (kod: string): HataTablosuSatiri =>
+  (HATA_TABLOSU as Record<string, HataTablosuSatiri | undefined>)[kod] ?? HATA_TABLOSU.BILINMEYEN;
+
+/**
+ * İstemciden ya da çekirdekten gelen yakalanmış değeri hata nesnesine çevirir: çekirdeğin
+ * yapılı hatası (alanlar, iki dilde ayrıntı) olduğu gibi kalır; başka tipli hata
+ * `{ kod, ayrinti }` olur (web katmanının iki dilli ayrıntısı `ayrintiEn` ile korunur); `kod`
  * taşımayan her değer (ör. beklenmeyen bir `Error`) `BILINMEYEN` olur.
  */
 export function hataNesnesi(h: unknown): WasmIstemciHatasi {
   if (h && typeof h === 'object' && 'kod' in h) {
-    const { kod, ayrinti } = h as { kod: unknown; ayrinti?: unknown };
-    return { kod: String(kod), ayrinti: String(ayrinti ?? '') };
+    const { kod, ayrinti, alanlar, ayrintiEn } = h as {
+      kod: unknown;
+      ayrinti?: unknown;
+      alanlar?: unknown;
+      ayrintiEn?: unknown;
+    };
+    if (alanlar && typeof alanlar === 'object' && ayrinti && typeof ayrinti === 'object') {
+      const { tr: t, en: e } = ayrinti as { tr?: unknown; en?: unknown };
+      return {
+        kod: String(kod) as HataKodu,
+        alanlar: alanlariTamamla(alanlar),
+        ayrinti: { tr: String(t ?? ''), en: String(e ?? '') },
+      } satisfies CekirdekHatasi;
+    }
+    return {
+      kod: String(kod),
+      ayrinti: String(ayrinti ?? ''),
+      ...(typeof ayrintiEn === 'string' ? { ayrintiEn } : {}),
+    };
   }
   return { kod: 'BILINMEYEN', ayrinti: String(h) };
 }
 
-export type HataGosterimi = { metin: string; kod: string; teknik: string | null };
+export type HataGosterimi = { metin: string; kod: string; sinif: HataSinifi; teknik: string | null };
 
 /**
- * Ayrıntısı ekranda gösterilmeyen kodlar: istatistik simgeleri (r/K/N) ya da iç sayılar taşır
- * (`AZAMI_CEKIM_ASILDI`, `DEGISKEN_SAYISI_COK_FAZLA`).
+ * Ayrıntısı ekranda gösterilmeyen kodlar: istatistik simgeleri (r/K/N, sınır ve a) ya da iç
+ * sayılar taşır (`AZAMI_CEKIM_ASILDI`, `DEGISKEN_SAYISI_COK_FAZLA`, `ESIK_ULASILAMAZ`).
  */
-const TEKNIGI_GIZLI: ReadonlySet<string> = new Set(['AZAMI_CEKIM_ASILDI', 'DEGISKEN_SAYISI_COK_FAZLA']);
+const TEKNIGI_GIZLI: ReadonlySet<string> = new Set([
+  'AZAMI_CEKIM_ASILDI',
+  'DEGISKEN_SAYISI_COK_FAZLA',
+  'ESIK_ULASILAMAZ',
+]);
 
 /**
- * Yerleşim B için hata gösterimi: Türkçe cümle, gri kod ve (varsa) gri "Ayrıntı" olarak
- * gösterilecek ham teknik ayrıntı (ör. `SABLON_OKUNAMADI`'nın İngilizce serde iletisi).
+ * Yerleşim B için hata gösterimi: `dil`deki cümle, kod, sınıf (spec §7; kod yalnızca hata
+ * sınıfında gösterilir) ve (varsa) gri "Ayrıntı" olarak gösterilecek teknik ayrıntı (ör.
+ * `SABLON_OKUNAMADI`'nın serde iletisi). Cümle `HATA_TABLOSU`'ndan kurulur: çekirdeğin hatasında
+ * alanlardan, ayrıntı `dil`e göre seçilir (spec §6); web tarafının hatasında alan yoktur, ayrıntı
+ * tektir ya da (web katmanı kendi kurduysa) `ayrintiEn` ile iki dildedir. Bilinmeyen kod
+ * `BILINMEYEN`'in satırını alır, kendi kodunu korur. `baglam` alanlarda olmayan, arayüzün bildiği
+ * bilgidir (çalışmanın hassasiyeti; Görev 12b).
  */
-export function hataGosterimi(kod: string, ayrinti: string): HataGosterimi {
-  const metinler: Record<string, string> = HATA_METINLERI;
-  const ozel = ozelMetin(kod, ayrinti);
-  const metin = ozel ?? metinler[kod] ?? HATA_METINLERI.BILINMEYEN;
-  // Özel biçim ayrıntıyı zaten cümleye çevirdiyse ayrıca gösterilmez.
-  const teknik = ozel !== undefined || TEKNIGI_GIZLI.has(kod) || !ayrinti ? null : ayrinti;
-  return { metin, kod, teknik };
+export function hataGosterimi(
+  h: WasmIstemciHatasi,
+  dil: keyof HataAyrintisi = 'tr',
+  baglam: HataBaglami = {},
+): HataGosterimi {
+  const { kod } = h;
+  const m = METINLER[dil];
+  const satir = tabloSatiri(kod);
+  const cekirdek = cekirdekHatasiMi(h);
+  const metin = satir.metin(m, cekirdek ? alanlariTamamla(h.alanlar) : bosAlanlar(), baglam);
+  const ayrinti = cekirdek ? h.ayrinti[dil] : dil === 'en' ? (h.ayrintiEn ?? h.ayrinti) : h.ayrinti;
+  // Alanlar cümleye çevrildiyse (genel metinden ayrı bir cümle) ayrıntı ayrıca gösterilmez.
+  const genelMetin = (m.hata.metinler as Record<string, string | undefined>)[kod];
+  const alanlardan = genelMetin !== undefined && metin !== genelMetin;
+  const teknik = (cekirdek && alanlardan) || TEKNIGI_GIZLI.has(kod) || !ayrinti ? null : ayrinti;
+  return { metin, kod, sinif: satir.tur, teknik };
 }
 
-const tirnak = (s: string) => `“${s}”`;
 const kisalt = (s: string, n = 30) => {
   const k = Array.from(s);
   return k.length > n ? `${k.slice(0, n).join('')}…` : s;
 };
 
 /** En çok `sinir` öğe; kalanlar "ve N satır daha" ile özetlenir. */
-function satirListesi(satirlar: number[], sinir = 10): string {
+function satirListesi(satirlar: number[], m: Metinler, sinir = 10): string {
   const ilk = satirlar.slice(0, sinir).join(', ');
   const kalan = satirlar.length - sinir;
-  return kalan > 0 ? `${ilk} ve ${sayi(kalan)} satır daha` : ilk;
+  return kalan > 0 ? m.uyari.satirKalan(ilk, kalan) : ilk;
 }
 
 /** "“a”, “b” ve “c”" */
-export function veListesi(ogeler: string[]): string {
-  const t = ogeler.map(tirnak);
-  return t.length <= 1 ? (t[0] ?? '') : `${t.slice(0, -1).join(', ')} ve ${t[t.length - 1]}`;
+export function veListesi(ogeler: string[], m: Metinler = tr): string {
+  const t = ogeler.map(m.uyari.tirnak);
+  return t.length <= 1 ? (t[0] ?? '') : `${t.slice(0, -1).join(', ')}${m.uyari.ve}${t[t.length - 1]}`;
 }
 
 /** Uyarı metninin çalıştığı çalıştırmanın bilgisi (çekirdek uyarısında olmayan veriler). */
@@ -170,121 +288,48 @@ export type UyariBaglami = {
  * Boşsa ya da verilmezse bilgi adı yazılmaz. Sonuç ekranı çöken tabaka satırının altında da
  * bu cümleyi (o sütunla) gösterir.
  */
-export function tabakalamaKapaliMetni(bilgiler: string[] = []): string {
-  const coklu = bilgiler.length > 1;
-  const bas =
-    bilgiler.length === 0
-      ? 'Orantılı dağıtım yapılamadı'
-      : `${veListesi(bilgiler)} ${coklu ? 'bilgilerine' : 'bilgisine'} göre orantılı dağıtım yapılamadı`;
-  const bunlar = coklu ? 'Bu bilgiler' : 'Bu bilgi';
-  return `${bas}: bazı seçenekler çok az kişide olduğu için gruplar ${coklu ? 'bu bilgilere' : 'bu bilgiye'} göre bölünemedi. ${bunlar} yine de diğerleriyle birlikte dengelendi. Orantılı dağıtım gerekiyorsa az kişili seçenekleri birleştirmeyi ya da “orantılı dağıt” kutusunu daha az bilgide işaretlemeyi deneyin.`;
+export function tabakalamaKapaliMetni(bilgiler: string[] = [], m: Metinler = tr): string {
+  return m.uyari.tabakalamaKapali(veListesi(bilgiler, m), bilgiler.length);
 }
 
-/** Bilgiler ekranında herkeste aynı değer olan sütunun anahtarının yanındaki metin. */
-export const SABIT_SUTUN_ACIKLAMASI = "Herkeste aynı değer.";
-
-/** Bilgiler ekranında hiç değeri olmayan sütunun anahtarının yanındaki metin. */
-export const BOS_SUTUN_ACIKLAMASI = "Hiç değer yok; dengelemeye katılamaz.";
-
-/**
- * Bilgiler ekranında kapalı (dengelenmeyen) sayı sütununda ondalık ayırıcı çelişkisi: Devam'ı
- * kilitlemez; ayırıcı seçilirse sütun APA tablosuna girer (tasarım §7.1).
- */
-export const kapaliCeliskiMetni = (sutun: string) =>
-  `“${sutun}” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor. Bu bilgi dengelenmiyor; APA tablosunda yer alması için ondalık ayırıcıyı seçin. Seçime uymayan sayılar boş sayılır.`;
-
-/** Sonuç ekranında herkeste aynı değer olan bilginin durum etiketi (seçili kalmışsa). */
-export const HERKESTE_AYNI_ETIKETI = "— Herkeste aynı";
-
-/** Dosya ekranındaki örnek kart (v0.3.0, proje sahibi 14 Aralık 2026): yalnız dosya seçilmeden görünür. */
-export const ORNEK_METINLERI = {
-  baslik: 'Dosyanız şöyle görünmeli',
-  devami: '…',
-  kurallar: ['İlk satırda başlıklar', 'Her satırda bir kişi', 'Her sütunda bir bilgi'],
-  indir: 'Örnek dosyayı indir',
-  dosyaAdi: 'equiset-ornek.xlsx',
-} as const;
-
-/** Sonuç ekranındaki APA tablosu (v0.3.0 tasarım §5.5): düğme, dil seçenekleri ve kopyalama iletileri. */
-export const APA_METINLERI = {
-  dilGrubu: 'Tablo dili ve ondalık ayırıcı',
-  trVirgul: 'Türkçe, virgül',
-  trNokta: 'Türkçe, nokta',
-  en: 'English',
-  kopyala: 'Tabloyu kopyala',
-  kopyalandi: 'Tablo kopyalandı.',
-  /** Pano ve `execCommand` başarısızsa; tablo seçili kalır. */
-  secildi: (kisayol: string) => `Tablo seçildi; ${kisayol} ile kopyalayın.`,
-} as const;
-
-/**
- * Denge grafiği (v0.3.0 tasarım §6): başlık cümlesi, yönerge, şerit, eksen ve yön yazıları.
- * Grafik aynalıdır (Görev 27): SMD deney − kontrol; pozitif fark solda (deney), negatif sağda (kontrol).
- * Satırın ekran okuyucu metni `metinler-v031.ts`'te (`GRAFIK_OKUNAN`).
- */
-export const GRAFIK_METINLERI = {
-  hepsiYakin: 'Bütün bilgilerde iki grup birbirine çok yakın.',
-  disinda: (ogeler: string) => `${ogeler} dışında bütün bilgilerde iki grup birbirine çok yakın.`,
-  cokFark: (k: number) => `${k} bilgide gruplar arasında küçük fark var; ayrıntı aşağıda.`,
-  karsilastirmaYok: 'Dengelenecek bilgi olmadığı için grafikte karşılaştırma yok.',
-  /** Üç ya da daha fazla farklı seçenek: "Eğitim (3 seçenek)". */
-  secenekSayisi: (n: number) => `${n} seçenek`,
-  eksik: 'eksik',
-  yonerge:
-    'Nokta ortadaki çizgiye ne kadar yakınsa iki grup o bilgide o kadar benzer. Gölgeli alan: ihmal edilebilir fark.',
-  serit: 'ihmal edilebilir fark (±0,1)',
-  eksenAdi: 'Standartlaştırılmış ortalama farkı',
-  yon: (grup: string) => `${grup} grubunda daha fazla`,
-  fark: 'Fark',
-  tabloBaglantisi: 'Aynı bilgiler aşağıdaki tabloda',
-  grafikAdi: 'Denge grafiği',
-} as const;
-
-/** Bilgi adsız `TABAKALAMA_KAPALI` metni. */
+/** Bilgi adsız `TABAKALAMA_KAPALI` metni (Türkçe). */
 export const TABAKALAMA_KAPALI_METNI = tabakalamaKapaliMetni();
-
-/** Çekirdeğin birleşik tabaka etiketleri (crates/core/src/strata.rs `ETIKET_KUCUK`). */
-const KUCUKLER = 'Az kişili seçenekler';
-const KUCUKLER_ARTI = KUCUKLER + ' + ';
-
-/**
- * Tabakalama tek tabakaya çöktüğünde (hedef "Tüm katılımcılar") birleştirme uyarısının metni.
- * `TABAKALAMA_KAPALI` ile aynı uyarı listesinde yan yana çıktığı için aynı cümle yinelenmez;
- * yalnız orantılı dağıtılamadığını ve nedenini söyler.
- */
-const BIRLESTIRME_COKTU = 'Seçeneklerde gruplara bölünecek kadar kişi olmadığı için bu bilgi orantılı dağıtılamadı.';
 
 /**
  * `TABAKA_BIRLESTIRILDI` için düz cümle ("tabaka" kelimesi geçmez); Sonuç ekranı ve uyarı
- * listesi aynı cümleyi kullanır. Hedef "Az kişili seçenekler": az kişili seçenekler kendi aralarında
- * birleşti. Hedef "Az kişili seçenekler + X": az kişili seçenekler X'e katıldı; çekirdek X'i
- * `ozgun`'un sonuna da yazar, ama X'te az kişi olduğu söylenmez. Başka hedef (çökmede
- * "Tüm katılımcılar") → `null`.
+ * listesi aynı cümleyi kullanır. Metin etiketlerin yapısından kurulur (spec §4.3), çekirdeğin
+ * metni ayrıştırılmaz. Hedef `kucuk`: az kişili seçenekler kendi aralarında birleşti. Hedef
+ * `kucuk_arti` (X): az kişili seçenekler X'e katıldı; çekirdek X'i `ozgun`'un sonuna da yazar,
+ * ama X'te az kişi olduğu söylenmez. Başka hedef (çökmede `tum`) → `null`.
  */
-export function birlestirmeMetni(u: { ozgun: string[]; hedef: string }): string | null {
+export function birlestirmeMetni(
+  u: { ozgun: TabakaEtiketi[]; hedef: TabakaEtiketi },
+  m: Metinler = tr,
+): string | null {
   let kucukler = u.ozgun;
   let ortak: string | null = null;
-  if (u.hedef.startsWith(KUCUKLER_ARTI)) {
-    ortak = u.hedef.slice(KUCUKLER_ARTI.length);
-    const i = kucukler.lastIndexOf(ortak);
+  const hedef = u.hedef;
+  if (typeof hedef === 'object' && 'kucuk_arti' in hedef) {
+    const katilinan: TabakaEtiketi = { degerler: hedef.kucuk_arti };
+    ortak = tabakaEtiketiAdi(katilinan, m);
+    let i = kucukler.length - 1;
+    while (i >= 0 && !tabakaEtiketiEsit(kucukler[i]!, katilinan)) i--;
     if (i >= 0) kucukler = [...kucukler.slice(0, i), ...kucukler.slice(i + 1)];
-  } else if (u.hedef !== KUCUKLER) {
+  } else if (hedef !== 'kucuk') {
     return null;
   }
   if (kucukler.length === 0) return null;
-  const tek = kucukler.length === 1;
-  const neden = `${veListesi(kucukler)} ${tek ? 'seçeneğinde' : 'seçeneklerinde'} az kişi olduğu için`;
-  if (ortak !== null) return `${neden} ${tirnak(ortak)} ile birlikte orantılı dağıtıldı.`;
-  const ad = tirnak(KUCUKLER);
-  return tek
-    ? `${neden} bu seçenek ${ad} adıyla ayrı olarak orantılı dağıtıldı.`
-    : `${neden} bu seçenekler ${ad} adıyla birlikte orantılı dağıtıldı.`;
+  const liste = veListesi(
+    kucukler.map((e) => tabakaEtiketiAdi(e, m)),
+    m,
+  );
+  return m.uyari.birlestirme(liste, kucukler.length === 1, ortak);
 }
 
-function liste(ogeler: string[], sinir = 10): string {
-  const ilk = ogeler.slice(0, sinir).map(tirnak).join(', ');
+function liste(ogeler: string[], m: Metinler, sinir = 10): string {
+  const ilk = ogeler.slice(0, sinir).map(m.uyari.tirnak).join(', ');
   const kalan = ogeler.length - sinir;
-  return kalan > 0 ? `${ilk} ve ${sayi(kalan)} tane daha` : ilk;
+  return kalan > 0 ? m.uyari.listeKalan(ilk, kalan) : ilk;
 }
 
 /**
@@ -295,86 +340,85 @@ export type SayiOlmayanAyrinti = { sayi: number; ornek: string; tekDeger: boolea
 
 type UyariBicimi<K extends Uyari['kod']> = (
   u: Extract<Uyari, { kod: K }>,
-  adlar?: [string, string],
-  ayrinti?: SayiOlmayanAyrinti,
-  baglam?: UyariBaglami,
+  adlar: [string, string] | undefined,
+  ayrinti: SayiOlmayanAyrinti | undefined,
+  baglam: UyariBaglami | undefined,
+  m: Metinler,
 ) => string;
 
 export const UYARI_METINLERI: { [K in Uyari['kod']]: UyariBicimi<K> } = {
-  YINELENEN_KIMLIK: (u) => {
+  YINELENEN_KIMLIK: (u, _adlar, _ayrinti, _baglam, m) => {
     const ornekler = u.degerler
       .slice(0, 5)
-      .map((d) => `${tirnak(d.deger)} (satır ${satirListesi(d.satirlar)})`)
+      .map((d) => m.uyari.kimlikOrnegi(d.deger, satirListesi(d.satirlar, m), d.satirlar.length))
       .join(', ');
-    const kalan = u.degerler.length > 5 ? ` ve ${sayi(u.degerler.length - 5)} değer daha` : '';
-    return `${tirnak(u.sutun)} sütununda aynı kimlik birden çok kez geçiyor: ${ornekler}${kalan}. Kimlikleri düzeltip dosyayı yeniden seçin.`;
+    return m.uyari.yinelenenKimlik(u.sutun, ornekler, Math.max(0, u.degerler.length - 5));
   },
-  SABIT_SUTUN: (u) => `${tirnak(u.sutun)} sütununda herkeste aynı değer var; bu sütun dengelemeye bir şey katmaz.`,
-  BOS_SUTUN: (u) => `${tirnak(u.sutun)} sütununda hiç değer yok.`,
-  COK_DUZEYLI: (u) =>
-    `${tirnak(u.sutun)} sütununda ${sayi(u.duzey_sayisi)} farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirin ya da bu bilgiyi kapalı bırakın.`,
-  NADIR_DUZEY: (u) =>
-    `${tirnak(u.sutun)} sütununda çok az kişide görülen seçenekler var: ${liste(u.duzeyler)}. Bunları birleştirmeyi düşünün.`,
-  BIRLESIK_HUCRE: (u) =>
-    `Dosyada ${u.bolge_sayisi === 1 ? 'bir' : sayi(u.bolge_sayisi)} birleştirilmiş alan var. Birleştirilen alandaki değer, alanın kapsadığı bütün hücrelere yazıldı. Bu doğru değilse birleştirmeyi Excel'de kaldırıp her satıra kendi değerini yazın.`,
-  HATALI_HUCRE: (u) =>
-    `${tirnak(u.sutun)} sütununda Excel hata değeri içeren hücreler eksik sayıldı (satır ${satirListesi(u.satirlar)}).`,
-  BOS_SATIR: (u) => `${sayi(u.sayi)} boş satır atlandı.`,
-  YINELENEN_BASLIK: (u) =>
-    `${tirnak(u.baslik)} başlığı birden çok sütunda geçiyor; bu sütuna ${tirnak(u.yeni_ad)} adı verildi.`,
-  HATALI_BASLIK: (u) => `${u.sutun}. sütunun başlığı okunamadı; ${tirnak(u.yeni_ad)} adı verildi.`,
+  SABIT_SUTUN: (u, _a, _b, _c, m) => m.uyari.sabitSutun(u.sutun),
+  BOS_SUTUN: (u, _a, _b, _c, m) => m.uyari.bosSutun(u.sutun),
+  COK_DUZEYLI: (u, _a, _b, _c, m) => m.uyari.cokDuzeyli(u.sutun, u.duzey_sayisi),
+  NADIR_DUZEY: (u, _a, _b, _c, m) =>
+    m.uyari.nadirDuzey(
+      u.sutun,
+      liste(
+        u.duzeyler.map((d) => duzeyAdi(d, m)),
+        m,
+      ),
+    ),
+  BIRLESIK_HUCRE: (u, _a, _b, _c, m) => m.uyari.birlesikHucre(u.bolge_sayisi),
+  HATALI_HUCRE: (u, _a, _b, _c, m) => m.uyari.hataliHucre(u.sutun, satirListesi(u.satirlar, m), u.satirlar.length),
+  BOS_SATIR: (u, _a, _b, _c, m) => m.uyari.bosSatir(u.sayi),
+  YINELENEN_BASLIK: (u, _a, _b, _c, m) => m.uyari.yinelenenBaslik(u.baslik, u.yeni_ad),
+  HATALI_BASLIK: (u, _a, _b, _c, m) => m.uyari.hataliBaslik(u.sutun, u.yeni_ad),
   // `ayrinti` (okuma sırasında bilinen sayı, örnek) varsa tasarım §5.2 cümlesi; yoksa satır listesi.
-  SAYI_OLMAYAN_DEGER: (u, _adlar, ayrinti) => {
-    if (!ayrinti) {
-      return `${tirnak(u.sutun)} sütununda sayı olmayan değerler eksik sayıldı (satır ${satirListesi(u.satirlar)}).`;
-    }
-    const ne = ayrinti.tekDeger
-      ? `${tirnak(kisalt(ayrinti.ornek))} yazıyor`
-      : `sayı olmayan bir değer yazıyor (örneğin ${tirnak(kisalt(ayrinti.ornek))})`;
-    const disarida =
-      ayrinti.eksik === 'exclude_rows'
-        ? ' Bilgisi eksik kişiler gruplara alınmayacağı için bu kişiler de dışarıda kalacak.'
-        : '';
-    return `${sayi(ayrinti.sayi)} kişide ${tirnak(u.sutun)} yerine ${ne}. Bu kişilerin ${tirnak(u.sutun)} bilgisi boş sayılacak.${disarida}`;
-  },
-  EKSIK_NEDENIYLE_DISARIDA: (u, adlar) =>
-    adlar
-      ? `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için ${tirnak(adlar[0])} ya da ${tirnak(adlar[1])} grubuna alınmadı.`
-      : `${sayi(u.sayi)} kişinin bazı bilgileri eksik olduğu için gruplara alınmadı.`,
-  TABAKA_BIRLESTIRILDI: (u) => birlestirmeMetni(u) ?? BIRLESTIRME_COKTU,
-  TABAKALAMA_KAPALI: (_u, _adlar, _ayrinti, baglam) => tabakalamaKapaliMetni(baglam?.tabakaSutunlari),
-  OLCUT_YOK: (_u, _adlar, _ayrinti, baglam) => {
-    const ilk = !baglam
-      ? 'Dengelenecek ek bir bilgi kalmadığı için gruplar ek bir denge araması yapılmadan oluşturuldu.'
-      : baglam.tabakaSutunlari.length > 0 && baglam.tabakalamaEtkin !== false
-        ? 'Dengelenecek ek bir bilgi kalmadı. Gruplar seçtiğiniz bilgilere göre orantılı dağıtıldı; geri kalanı rastgele belirlendi.'
-        : 'Dengelenecek bir bilgi kalmadığı için gruplar yalnızca rastgele oluşturuldu.';
-    return `${ilk} Seçtiğiniz bilgiler ya herkeste aynı ya da orantılı dağıtılan bilgilerle zaten belirleniyor. Başka bilgilerin de dengelenmesini istiyorsanız Bilgiler adımından ekleyin.`;
-  },
-  RANK_DUSUK: () =>
-    'Seçtiğiniz bilgilerden bazıları birbirini tekrarlıyor: biri bilinince diğeri de biliniyor. Bunlar dengelemeye bir kez katıldı; bu sonucu etkilemez. İsterseniz tekrarlayan bilgilerden birini kapatabilirsiniz.',
-  SONLU_OLMAYAN_ISTATISTIK: (u) => `${tirnak(u.degisken)} için bir istatistik hesaplanamadı ve “—” gösterildi.`,
-  KULLANILMAYAN_SUTUN_UYARILARI: (u) =>
-    `Kullanılmayan ${sayi(u.sutun_sayisi)} sütunda ${sayi(u.uyari_sayisi)} okuma uyarısı var.`,
-  KAPALI_SUTUN_ATLANDI: (u) =>
-    `${tirnak(u.sutun)} sütununun ondalık ayırıcısı belirlenemediği için bu sütun APA tablosuna alınmadı. Bilgiler adımında ayırıcıyı seçerseniz tabloya girer.`,
+  SAYI_OLMAYAN_DEGER: (u, _adlar, ayrinti, _baglam, m) =>
+    ayrinti
+      ? m.uyari.sayiOlmayan(
+          u.sutun,
+          ayrinti.sayi,
+          kisalt(ayrinti.ornek),
+          ayrinti.tekDeger,
+          ayrinti.eksik === 'exclude_rows',
+        )
+      : m.uyari.sayiOlmayanSatirlar(u.sutun, satirListesi(u.satirlar, m), u.satirlar.length),
+  EKSIK_NEDENIYLE_DISARIDA: (u, adlar, _ayrinti, _baglam, m) =>
+    m.uyari.eksikNedeniyleDisarida(u.sayi, adlar?.[0] ?? null, adlar?.[1] ?? null),
+  TABAKA_BIRLESTIRILDI: (u, _a, _b, _c, m) => birlestirmeMetni(u, m) ?? m.uyari.birlestirmeCoktu,
+  TABAKALAMA_KAPALI: (_u, _adlar, _ayrinti, baglam, m) => tabakalamaKapaliMetni(baglam?.tabakaSutunlari, m),
+  OLCUT_YOK: (_u, _adlar, _ayrinti, baglam, m) =>
+    m.uyari.olcutYok(
+      !baglam
+        ? 'baglamsiz'
+        : baglam.tabakaSutunlari.length > 0 && baglam.tabakalamaEtkin !== false
+          ? 'orantili'
+          : 'rastgele',
+    ),
+  RANK_DUSUK: (_u, _a, _b, _c, m) => m.uyari.rankDusuk,
+  SONLU_OLMAYAN_ISTATISTIK: (u, _a, _b, _c, m) =>
+    m.uyari.sonluOlmayanIstatistik(u.gosterge ? m.deger.gosterge(u.degisken) : u.degisken),
+  KULLANILMAYAN_SUTUN_UYARILARI: (u, _a, _b, _c, m) =>
+    m.uyari.kullanilmayanSutunUyarilari(u.sutun_sayisi, u.uyari_sayisi),
+  KAPALI_SUTUN_ATLANDI: (u, _a, _b, _c, m) => m.uyari.kapaliSutunAtlandi(u.sutun),
 };
 
 /**
- * Uyarının düz Türkçe metni; `adlar` iki grubun adıdır (yalnız grup anan uyarılar kullanır),
- * `ayrinti` sayı olmayan değerlerin sayısı ve örneğidir (yalnız `SAYI_OLMAYAN_DEGER`).
+ * Uyarının düz metni; `adlar` iki grubun adıdır (yalnız grup anan uyarılar kullanır),
+ * `ayrinti` sayı olmayan değerlerin sayısı ve örneğidir (yalnız `SAYI_OLMAYAN_DEGER`), `m`
+ * arayüzün metin kümesi (verilmezse Türkçe).
  */
 export function uyariMetni(
   u: Uyari,
   adlar?: [string, string],
   ayrinti?: SayiOlmayanAyrinti,
   baglam?: UyariBaglami,
+  m: Metinler = tr,
 ): string {
   const bicim = UYARI_METINLERI[u.kod] as (
     u: Uyari,
-    adlar?: [string, string],
-    ayrinti?: SayiOlmayanAyrinti,
-    baglam?: UyariBaglami,
+    adlar: [string, string] | undefined,
+    ayrinti: SayiOlmayanAyrinti | undefined,
+    baglam: UyariBaglami | undefined,
+    m: Metinler,
   ) => string;
-  return bicim(u, adlar, ayrinti, baglam);
+  return bicim(u, adlar, ayrinti, baglam, m);
 }

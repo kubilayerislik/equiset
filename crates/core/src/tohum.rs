@@ -13,7 +13,7 @@ pub fn tohum_metni(t: u64) -> String {
 /// Ondalık metni tohuma çevirir. Yalnızca ASCII rakamlar; `"0"` dışında baştaki
 /// sıfır, boşluk, işaret ve `u64` aralığı dışı reddedilir.
 pub fn tohum_coz(s: &str) -> Result<u64, CoreError> {
-    let gecersiz = || CoreError::GecersizYapilandirma(format!("tohum geçersiz: {s}"));
+    let gecersiz = || CoreError::GecersizYapilandirma(crate::error::ayrinti!(tohum_gecersiz(s)));
     if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) || (s.len() > 1 && s.starts_with('0'))
     {
         return Err(gecersiz());
@@ -31,6 +31,8 @@ pub(crate) mod seed_serde {
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
         let metin = String::deserialize(d)?;
-        tohum_coz(&metin).map_err(serde::de::Error::custom)
+        // İleti iki dilde yazılsın diye tohum gömülür (`error::gomulu_tohum`); Türkçesi
+        // v0.3.1'deki `CoreError` metniyle aynıdır.
+        tohum_coz(&metin).map_err(|_| serde::de::Error::custom(crate::error::gomulu_tohum(&metin)))
     }
 }

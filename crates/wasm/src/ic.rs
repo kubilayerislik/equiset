@@ -3,9 +3,9 @@
 
 use equiset_core::apa::{ApaBicimi, ApaTablosu, apa_tablosu, grafik_degerleri};
 use equiset_core::{
-    Alfa, AllocationConfig, AllocationResult, Allocator, CoreError, KalanKisiIstegi, MissingMethod,
-    ParsedSheet, Sablon, SheetSchema, alfa_ile, kalan_kisi, sablon_eslestir, sablon_oku,
-    sablon_yaz, sonlu_denetle, sonuc_yaz,
+    Alfa, AllocationConfig, AllocationResult, Allocator, Ayrinti, CoreError, Dil, KalanKisiIstegi,
+    MissingMethod, ParsedSheet, Sablon, SheetSchema, alfa_ile, dile_uyan_etiketler, kalan_kisi,
+    sablon_eslestir, sablon_oku, sablon_yaz, sonlu_denetle_yapili, sonuc_yaz,
 };
 use serde::Serialize;
 
@@ -24,15 +24,24 @@ pub const GECERSIZ_DURUM: &str = "GECERSIZ_DURUM";
 
 fn json<T: Serialize + ?Sized>(t: &T) -> Result<String, WasmHata> {
     // Son savunma hattı: serde_json NaN/∞'yi sessizce `null` yazar.
-    sonlu_denetle(t).map_err(|e| WasmHata::from(CoreError::IcHata(e)))?;
-    serde_json::to_string(t).map_err(|e| WasmHata::from(CoreError::IcHata(e.to_string())))
+    sonlu_denetle_yapili(t).map_err(|e| {
+        WasmHata::from(CoreError::IcHata(
+            e.ayrinti("sonlu_degil", |_, ileti| ileti.to_string()),
+        ))
+    })?;
+    serde_json::to_string(t).map_err(|e| WasmHata::from(CoreError::IcHata(Ayrinti::ham(e))))
 }
 
 fn gecersiz_durum() -> WasmHata {
     WasmHata::yeni(
         GECERSIZ_DURUM,
-        "atama tamamlandı; yeni atama için yeni bir Atayici oluşturun",
+        Ayrinti::metinden("gecersiz_durum", |m| m.ayrinti.gecersiz_durum.into()),
     )
+}
+
+/// serde çözümleme iletisiyle `GECERSIZ_YAPILANDIRMA`.
+fn gecersiz_yapilandirma(e: impl std::fmt::Display) -> WasmHata {
+    WasmHata::from(CoreError::GecersizYapilandirma(Ayrinti::ham(e)))
 }
 
 /// Şema analizi: `SheetSchema`'nın `serde_json` metni.
@@ -62,8 +71,8 @@ impl IcSayfaAnalizi {
     /// `KalanKisiIstegi` JSON'undan `KalanKisi` JSON'u. Çözümleme hatası
     /// `GECERSIZ_YAPILANDIRMA` olur.
     pub fn kalan_kisi(&self, istek_json: &str) -> Result<String, WasmHata> {
-        let istek: KalanKisiIstegi = serde_json::from_str(istek_json)
-            .map_err(|e| WasmHata::from(CoreError::GecersizYapilandirma(e.to_string())))?;
+        let istek: KalanKisiIstegi =
+            serde_json::from_str(istek_json).map_err(gecersiz_yapilandirma)?;
         json(&kalan_kisi(&self.sayfa, &istek.columns, istek.missing)?)
     }
 
@@ -103,8 +112,7 @@ pub fn sablon_yapilandirmadan_json(config_json: &str, alfa: &str) -> Result<Stri
 /// Yapılandırma JSON metnini çekirdeğin serde biçimiyle çözer. Çözümleme hatası (bozuk
 /// JSON, sayı tohum, bilinmeyen alan/enum) `GECERSIZ_YAPILANDIRMA` olur.
 pub fn yapilandirma_coz(config_json: &str) -> Result<AllocationConfig, WasmHata> {
-    serde_json::from_str(config_json)
-        .map_err(|e| WasmHata::from(CoreError::GecersizYapilandirma(e.to_string())))
+    serde_json::from_str(config_json).map_err(gecersiz_yapilandirma)
 }
 
 /// Adım adım atayıcı. Sonuç dosyasına tarayıcının metni değil, çözülmüş yapılandırmanın
@@ -153,13 +161,14 @@ impl IcAtayici {
         // ekran ve indirme seçili α'nınkini kullanır (tasarım §6.1).
         let sonuclar = Alfa::HEPSI
             .into_iter()
-            .map(|alfa| alfa_sonucu(&alfa_ile(&r, alfa)))
+            .map(|alfa| alfa_sonucu(alfa_ile(&r, alfa)))
             .collect::<Result<_, _>>()?;
         Ok(SonucView {
             rapor: json(&r.rapor)?,
             uyarilar: json(&r.uyarilar)?,
             kriter: json(&r.kriter)?,
-            grafik: json(&grafik_degerleri(&r))?,
+            grafik_tr: json(&grafik_degerleri(&r, ApaBicimi::TrVirgul))?,
+            grafik_en: json(&grafik_degerleri(&r, ApaBicimi::En))?,
             sonuclar,
             eksik_sayilari: eksik_sayilari(&r),
         })
@@ -184,17 +193,32 @@ fn eksik_sayilari(r: &AllocationResult) -> Vec<EksikSayisiView> {
         .collect()
 }
 
-/// `r.config.alfa` ile yazılmış sonuç dosyası ve üç APA biçimi.
-fn alfa_sonucu(r: &AllocationResult) -> Result<SonucAlfaView, WasmHata> {
+/// `r.config.alfa` ile yazılmış sonuç dosyası ve üç APA biçimi, iki dilde.
+fn alfa_sonucu(mut r: AllocationResult) -> Result<SonucAlfaView, WasmHata> {
+    let (xlsx_tr, apa_tr) = dilde(&mut r, Dil::Tr)?;
+    let (xlsx_en, apa_en) = dilde(&mut r, Dil::En)?;
     Ok(SonucAlfaView {
         alfa: alfa_metni(r.config.alfa),
-        xlsx: sonuc_yaz(r)?,
-        apa: json(&ApaUcBicim {
-            tr_virgul: apa_tablosu(r, ApaBicimi::TrVirgul),
-            tr_nokta: apa_tablosu(r, ApaBicimi::TrNokta),
-            en: apa_tablosu(r, ApaBicimi::En),
-        })?,
+        xlsx_tr,
+        xlsx_en,
+        apa_tr,
+        apa_en,
     })
+}
+
+/// Aynı atamanın verilen dildeki sonuç dosyası ve APA tabloları (spec §4.1, §12/4): `config.dil`
+/// değişir; grup adları bir dilin varsayılan çiftiyse o dilin çiftine döner, değilse olduğu gibi
+/// kalır. Atama (kim hangi grupta) değişmez. Dil atamadan sonra değişebildiği için (Sonuç
+/// ekranında dil seçimi) iki dil `finish`te birlikte yazılır; arayüz o anki dilinkini kullanır.
+fn dilde(r: &mut AllocationResult, dil: Dil) -> Result<(Vec<u8>, String), WasmHata> {
+    r.config.dil = dil;
+    r.config.group_labels = dile_uyan_etiketler(&r.config.group_labels, dil);
+    let apa = json(&ApaUcBicim {
+        tr_virgul: apa_tablosu(r, ApaBicimi::TrVirgul),
+        tr_nokta: apa_tablosu(r, ApaBicimi::TrNokta),
+        en: apa_tablosu(r, ApaBicimi::En),
+    })?;
+    Ok((sonuc_yaz(r)?, apa))
 }
 
 /// α'nın yapılandırmadaki serde yazımı (`"0.05"` gibi).
@@ -209,5 +233,5 @@ fn alfa_metni(alfa: Alfa) -> String {
 /// `"0.05" | "0.01" | "0.001"` metnini çözer; başka her metin `GECERSIZ_YAPILANDIRMA` olur.
 fn alfa_coz(alfa: &str) -> Result<Alfa, WasmHata> {
     serde_json::from_value(serde_json::Value::String(alfa.into()))
-        .map_err(|e| WasmHata::from(CoreError::GecersizYapilandirma(format!("alfa: {e}"))))
+        .map_err(|e| gecersiz_yapilandirma(format!("alfa: {e}")))
 }

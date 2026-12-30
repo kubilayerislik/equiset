@@ -4,6 +4,7 @@
 mod senaryolar;
 
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
+use equiset_core::io::sayfa::parametreler_sayfasi;
 use equiset_core::io::sonuc::{SAYFA_PARAMETRELER, sonuc_yaz};
 use equiset_core::{
     AcceptanceProb, Alfa, AllocationConfig, CoreError, LevelMerge, MissingMethod, OndalikAyirici,
@@ -188,7 +189,7 @@ fn v2_dogrulama_kurallari() {
 fn v2_json_alanlari() {
     let t = sablon_yaz(&ornek()).unwrap();
     let v: serde_json::Value = serde_json::from_str(&t).unwrap();
-    assert_eq!(v["sablon_surumu"], 2);
+    assert_eq!(v["sablon_surumu"], 3);
     assert_eq!(v["kimlik_sutunu"], "No");
     assert_eq!(v["alfa"], "0.01");
     assert_eq!(v["sutunlar"][0]["tur"], "kullanilamaz");
@@ -219,11 +220,11 @@ fn gecersiz_birlestirme_reddedilir() {
 }
 
 #[test]
-fn sablon_surumu_3_reddedilir() {
-    let b = json_degistir(|v| v["sablon_surumu"] = 3.into());
+fn sablon_surumu_4_reddedilir() {
+    let b = json_degistir(|v| v["sablon_surumu"] = 4.into());
     match sablon_oku(&b).unwrap_err() {
         CoreError::SablonSurumuYeni { surum, desteklenen } => {
-            assert_eq!((surum, desteklenen), (3, 2))
+            assert_eq!((surum, desteklenen), (4, 3))
         }
         e => panic!("beklenmeyen hata: {e:?}"),
     }
@@ -298,7 +299,7 @@ fn yapilandirmadan_alanlar() {
     let mut c = kucuk_config();
     c.columns[2].esit_dagit = true;
     let s = Sablon::yapilandirmadan(&c, Alfa::A05);
-    assert_eq!(s.sablon_surumu, 2);
+    assert_eq!(s.sablon_surumu, 3);
     assert_eq!(s.kimlik_sutunu.as_deref(), Some("Kimlik"));
     let alanlar: Vec<(Option<Tur>, bool, bool)> = s
         .sutunlar
@@ -326,12 +327,45 @@ fn bozuk_json() {
     assert_eq!(kod(sablon_oku(b"{")), "SABLON_OKUNAMADI");
 }
 
+/// Yasaklı grup adı şablonun okunmasını engellemez (proje sahibi, 28 Aralık 2026): ayarlar
+/// yüklenir, adı Gruplar adımı ve yeni atama (`Allocator::new`) reddeder.
 #[test]
-fn atanmadi_etiketi_reddedilir() {
-    let mut s = ornek();
-    s.grup_etiketleri = ("Atanmadı".into(), "Kontrol".into());
-    let t = sablon_yaz(&s).unwrap();
-    assert_eq!(kod(sablon_oku(t.as_bytes())), "SABLON_OKUNAMADI");
+fn yasakli_grup_adli_json_sablon_okunur() {
+    for ad in ["Atanmadı", "Not assigned"] {
+        for surum in [2, SABLON_SURUMU] {
+            let mut s = ornek();
+            s.grup_etiketleri = (ad.into(), "Kontrol".into());
+            let mut v = serde_json::to_value(&s).unwrap();
+            v["sablon_surumu"] = surum.into();
+            let okunan =
+                sablon_oku(v.to_string().as_bytes()).unwrap_or_else(|e| panic!("{ad}: {e}"));
+            assert_eq!(okunan.grup_etiketleri.0, ad);
+            assert_eq!(okunan.sutunlar, s.sutunlar);
+        }
+    }
+}
+
+/// Okuyucunun öteki grup adı denetimleri yerindedir: boş, aynı, çok uzun.
+#[test]
+fn json_sablon_oteki_grup_adi_denetimleri_surer() {
+    let uzun = "x".repeat(256);
+    for (cift, neden) in [
+        ((" ", "Kontrol"), "etiket_bos"),
+        (("A", " A "), "etiketler_ayni"),
+        ((uzun.as_str(), "Kontrol"), "etiket_cok_uzun"),
+    ] {
+        let mut s = ornek();
+        s.grup_etiketleri = (cift.0.into(), cift.1.into());
+        let t = sablon_yaz(&s).unwrap();
+        okunamadi_nedeni(t.as_bytes(), neden);
+    }
+}
+
+/// `SABLON_OKUNAMADI` ve hangi denetimin reddettiği.
+fn okunamadi_nedeni(bayt: &[u8], neden: &str) {
+    let e = sablon_oku(bayt).unwrap_err();
+    assert_eq!(e.kod(), "SABLON_OKUNAMADI");
+    assert_eq!(e.alanlar().ayrinti_anahtari.as_deref(), Some(neden), "{e}");
 }
 
 #[test]
@@ -406,8 +440,10 @@ fn yeni_bicim_surumu() {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
     ws.set_name(SAYFA_PARAMETRELER).unwrap();
+    // Sayfa içeriğinden tanınır: A sütununda `bicim_surumu` (spec §4.2).
+    ws.write_string(0, 0, "bicim_surumu").unwrap();
     ws.write_string(1, 0, "yapilandirma_json_1").unwrap();
-    ws.write_string(1, 2, "{\"bicim_surumu\":3}").unwrap();
+    ws.write_string(1, 2, "{\"bicim_surumu\":4}").unwrap();
     let b = wb.save_to_buffer().unwrap();
     assert_eq!(kod(sablon_oku(&b)), "SABLON_SURUMU_YENI");
 }
@@ -424,7 +460,8 @@ fn parametreleri_degistir(f: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
 fn parametreleri_degistir_kaynak(bayt: Vec<u8>, f: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
     use calamine::{Reader, Xlsx, open_workbook_from_rs};
     let mut kaynak: Xlsx<_> = open_workbook_from_rs(std::io::Cursor::new(bayt)).unwrap();
-    let a = kaynak.worksheet_range(SAYFA_PARAMETRELER).unwrap();
+    let ad = parametreler_sayfasi(&mut kaynak).unwrap();
+    let a = kaynak.worksheet_range(&ad).unwrap();
     let mut parcalar: Vec<(u32, String)> = a
         .rows()
         .filter_map(|s| {
@@ -446,9 +483,12 @@ fn parametreleri_degistir_kaynak(bayt: Vec<u8>, f: impl FnOnce(&mut serde_json::
     let ws = wb.add_worksheet();
     ws.set_name(SAYFA_PARAMETRELER).unwrap();
     ws.write_string(0, 0, "Anahtar").unwrap();
+    // Sayfa içeriğinden tanınır: A sütununda `bicim_surumu` (spec §4.2).
+    ws.write_string(1, 0, "bicim_surumu").unwrap();
     for (i, parca) in karakterler.chunks(30_000).enumerate() {
-        let satir = i as u32 + 1;
-        ws.write_string(satir, 0, format!("yapilandirma_json_{satir}"))
+        let no = i as u32 + 1;
+        let satir = no + 1;
+        ws.write_string(satir, 0, format!("yapilandirma_json_{no}"))
             .unwrap();
         ws.write_string(satir, 2, parca.iter().collect::<String>())
             .unwrap();
@@ -456,12 +496,29 @@ fn parametreleri_degistir_kaynak(bayt: Vec<u8>, f: impl FnOnce(&mut serde_json::
     wb.save_to_buffer().unwrap()
 }
 
+/// Sürüm 3 ve sürüm 2 (v0.3.1 fikstürü) sonuç dosyası, yasaklı grup adıyla şablon olarak okunur.
 #[test]
-fn sonuc_xlsx_atanmadi_etiketi_reddedilir() {
-    let b = parametreleri_degistir(|d| {
-        d["config"]["group_labels"][0] = "Atanmadı".into();
-    });
-    assert_eq!(kod(sablon_oku(&b)), "SABLON_OKUNAMADI");
+fn yasakli_grup_adli_sonuc_xlsx_sablon_olarak_okunur() {
+    for ad in ["Atanmadı", "Not assigned"] {
+        let degistir = |d: &mut serde_json::Value| d["config"]["group_labels"][0] = ad.into();
+        let v031 = testdata("surumler/v0.3.1-ornek-kucuk-sonuc.xlsx");
+        for b in [
+            parametreleri_degistir(degistir),
+            parametreleri_degistir_kaynak(v031, degistir),
+        ] {
+            let s = sablon_oku(&b).unwrap_or_else(|e| panic!("{ad}: {e}"));
+            assert_eq!(s.grup_etiketleri.0, ad);
+            assert_eq!(s.sutunlar.len(), 6);
+        }
+    }
+}
+
+#[test]
+fn sonuc_xlsx_oteki_grup_adi_denetimleri_surer() {
+    for (ad, neden) in [("", "etiket_bos"), ("Kontrol", "etiketler_ayni")] {
+        let b = parametreleri_degistir(|d| d["config"]["group_labels"][0] = ad.into());
+        okunamadi_nedeni(&b, neden);
+    }
 }
 
 #[test]

@@ -10,17 +10,47 @@ use serde::ser::{
     SerializeTupleStruct, SerializeTupleVariant,
 };
 
-/// `t` içindeki ilk sonlu olmayan `f64`/`f32` için yolu (`"satirlar[3].smd"`) içeren hata döner.
+use crate::error::Ayrinti;
+use crate::metin::{Metinler, TR};
+
+/// `t` içindeki ilk sonlu olmayan `f64`/`f32` için yolu (`"satirlar[3].smd"`) içeren hata döner
+/// (Türkçe metin; iki dilde ayrıntı için `sonlu_denetle_yapili`).
 pub fn sonlu_denetle<T: Serialize + ?Sized>(t: &T) -> Result<(), String> {
-    t.serialize(Denetci { yol: String::new() }).map_err(|e| e.0)
+    sonlu_denetle_yapili(t).map_err(|e| e.ileti(&TR))
 }
 
-#[derive(Debug)]
-struct Hata(String);
+/// `sonlu_denetle`'nin yapılı hatası.
+pub fn sonlu_denetle_yapili<T: Serialize + ?Sized>(t: &T) -> Result<(), Hata> {
+    t.serialize(Denetci { yol: String::new() })
+}
+
+/// Sonlu değer denetiminin hatası.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Hata {
+    /// İlk sonlu olmayan sayı ve değerdeki yolu (kökse boş).
+    SonluDegil { x: f64, yol: String },
+    /// Serileştirmenin kendi iletisi (`ser::Error::custom`).
+    Serilestirme(String),
+}
+
+impl Hata {
+    /// Verilen dildeki ileti; serileştirme iletisi her dilde aynıdır.
+    pub fn ileti(&self, m: &Metinler) -> String {
+        match self {
+            Hata::SonluDegil { x, yol } => (m.ayrinti.sonlu_degil)(*x, yol),
+            Hata::Serilestirme(s) => s.clone(),
+        }
+    }
+
+    /// İki dilde ayrıntı: `f` her dilin iletisini o dilin kalıbıyla sarar.
+    pub fn ayrinti(&self, anahtar: &'static str, f: impl Fn(&Metinler, &str) -> String) -> Ayrinti {
+        Ayrinti::metinden(anahtar, |m| f(m, &self.ileti(m)))
+    }
+}
 
 impl Display for Hata {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.ileti(&TR))
     }
 }
 
@@ -28,7 +58,7 @@ impl std::error::Error for Hata {}
 
 impl ser::Error for Hata {
     fn custom<T: Display>(msg: T) -> Self {
-        Hata(msg.to_string())
+        Hata::Serilestirme(msg.to_string())
     }
 }
 
@@ -48,8 +78,10 @@ fn sonlu_mu(x: f64, yol: &str) -> Result<(), Hata> {
     if x.is_finite() {
         Ok(())
     } else {
-        let yer = if yol.is_empty() { "(kök)" } else { yol };
-        Err(Hata(format!("sonlu olmayan sayı ({x}) yolu: {yer}")))
+        Err(Hata::SonluDegil {
+            x,
+            yol: yol.to_string(),
+        })
     }
 }
 

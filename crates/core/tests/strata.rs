@@ -4,8 +4,9 @@ mod ortak;
 
 use equiset_core::Role::{Id, Numeric, Stratum, Unused};
 use equiset_core::{
-    AcceptanceProb, Alfa, AllocationConfig, Cell, EncodedMatrix, MissingMethod, ParsedRow,
-    ParsedSheet, Role, StrataPlan, Uyari, VariableEncoding, encode, parse_sheet, tabakalari_kur,
+    AcceptanceProb, Alfa, AllocationConfig, Cell, Dil, Duzey, EncodedMatrix, MissingMethod,
+    ParsedRow, ParsedSheet, Role, StrataPlan, TabakaEtiketi, Uyari, VariableEncoding, encode,
+    parse_sheet, tabakalari_kur,
 };
 use ortak::{kimlik, sutunlar};
 use proptest::prelude::*;
@@ -31,6 +32,7 @@ fn yapilandirma(p: &ParsedSheet, roller: &[Role], n_t: u32, n_c: u32) -> Allocat
         missing: MissingMethod::MeanIndicator,
         seed: 1,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -90,7 +92,9 @@ fn matris_boyutlardan(boyutlar: &[u32]) -> EncodedMatrix {
             anahtarlar.push(vec![s as u32]);
         }
     }
-    let adlar: Vec<String> = (0..boyutlar.len()).map(|s| format!("S{s}")).collect();
+    let adlar: Vec<Duzey> = (0..boyutlar.len())
+        .map(|s| Duzey::Deger(format!("S{s}")))
+        .collect();
     let mut m = matris(&[], &[]);
     let n = anahtarlar.len();
     m.persons = (0..n as u32).collect();
@@ -112,15 +116,16 @@ fn kur(m: &EncodedMatrix, n_t: u32, n_c: u32, tohum: u64) -> (StrataPlan, Vec<Uy
     tabakalari_kur(m, n_t, n_c, tohum).unwrap()
 }
 
+/// Etiketin Türkçe metni (v0.3.1'de dosyaya yazılan).
+fn tr(e: &TabakaEtiketi) -> String {
+    e.goster(Dil::Tr)
+}
+
 #[test]
 fn tabakali_600_il_dagilimi_ve_birlesme() {
     // tabakali-600: İl tabaka; n_t = n_c = 50 (m = 100 < N = 600)
     let (p, u) = plan("tabakali-600.xlsx", il_tabaka_rolleri(), 50, 50, 7);
-    let n: Vec<(String, u32)> = p
-        .tabakalar
-        .iter()
-        .map(|t| (t.etiket.clone(), t.n_s))
-        .collect();
+    let n: Vec<(String, u32)> = p.tabakalar.iter().map(|t| (tr(&t.etiket), t.n_s)).collect();
     // Trabzon (6·50 < 600) küçük; "Az kişili seçenekler" (6) yine küçük → en küçük normal (Bursa, 24) ile birleşir
     assert_eq!(
         n,
@@ -139,8 +144,18 @@ fn tabakali_600_il_dagilimi_ve_birlesme() {
     );
     assert_eq!(p.birlesmeler.len(), u.len());
     let b = &p.birlesmeler[0];
-    assert_eq!(b.hedef_etiket, "Az kişili seçenekler + Bursa");
-    assert_eq!(b.kaynak_etiketler, ["Trabzon", "Bursa"]);
+    assert_eq!(tr(&b.hedef_etiket), "Az kişili seçenekler + Bursa");
+    assert_eq!(
+        b.hedef_etiket,
+        TabakaEtiketi::KucukArti(vec!["Bursa".into()])
+    );
+    assert_eq!(
+        b.kaynak_etiketler,
+        [
+            TabakaEtiketi::Degerler(vec!["Trabzon".into()]),
+            TabakaEtiketi::Degerler(vec!["Bursa".into()])
+        ]
+    );
     // Kimlik etiketten bağımsız: özgün düzey dizini demetleri ve son plandaki sıra.
     assert_eq!(b.kaynak, [vec![4u32], vec![3u32]]);
     assert_eq!(b.hedef, 3);
@@ -178,7 +193,7 @@ fn herkes_ataniyorsa_ms_ns() {
     let (p, _) = kur(&m, 9, 9, 3);
     assert!(p.etkin);
     for t in &p.tabakalar {
-        assert_eq!(t.m_s, t.n_s, "{}", t.etiket);
+        assert_eq!(t.m_s, t.n_s, "{:?}", t.etiket);
     }
 }
 
@@ -189,7 +204,7 @@ fn esit_olmayan_gruplar_orantili() {
     assert!(p.etkin);
     for t in &p.tabakalar {
         let sapma = (i64::from(t.n_t) * 100 - 30 * i64::from(t.m_s)).abs();
-        assert!(sapma < 100, "{}: n_t={} m_s={}", t.etiket, t.n_t, t.m_s);
+        assert!(sapma < 100, "{:?}: n_t={} m_s={}", t.etiket, t.n_t, t.m_s);
         assert_eq!(t.n_t + t.n_c, t.m_s);
     }
     assert_eq!(p.tabakalar.iter().map(|t| t.n_t).sum::<u32>(), 30);
@@ -246,10 +261,15 @@ fn eksik_tabaka_degeri_ayri_tabaka() {
     let (pl, _) = tabakalari_kur(&m, 6, 6, 4).unwrap();
     assert!(pl.etkin);
     assert_eq!(pl.tabakalar.len(), 3);
-    let eksik = pl.tabakalar.iter().find(|t| t.etiket == "Eksik").unwrap();
+    let eksik = pl
+        .tabakalar
+        .iter()
+        .find(|t| t.etiket == TabakaEtiketi::Degerler(vec![Duzey::Eksik]))
+        .unwrap();
+    assert_eq!(tr(&eksik.etiket), "Eksik");
     assert_eq!(eksik.n_s, 6);
     assert_eq!(eksik.uyeler, [20, 21, 22, 23, 24, 25]);
-    let a = pl.tabakalar.iter().find(|t| t.etiket == "a").unwrap();
+    let a = pl.tabakalar.iter().find(|t| tr(&t.etiket) == "a").unwrap();
     assert_eq!(a.uyeler, (0..10).collect::<Vec<_>>());
     let mut tum: Vec<u32> = pl.tabakalar.iter().flat_map(|t| t.uyeler.clone()).collect();
     tum.sort_unstable();
@@ -281,7 +301,7 @@ fn tabaka_sutunu_yoksa_tek_tabaka() {
     assert!(u.is_empty() && p.birlesmeler.is_empty());
     assert_eq!(p.tabakalar.len(), 1);
     let t = &p.tabakalar[0];
-    assert_eq!(t.etiket, "Tüm katılımcılar");
+    assert_eq!(t.etiket, TabakaEtiketi::Tum);
     assert_eq!((t.n_s, t.m_s, t.n_t, t.n_c), (7, 5, 2, 3));
     assert_eq!(t.uyeler, (0..7).collect::<Vec<_>>());
 }
@@ -331,7 +351,7 @@ fn cok_sutunlu_etiket() {
         &[&["Kadın", "Erkek"], &["Ankara", "İzmir"]],
     );
     let (p, _) = kur(&m, 4, 4, 1);
-    let e: Vec<&str> = p.tabakalar.iter().map(|t| t.etiket.as_str()).collect();
+    let e: Vec<String> = p.tabakalar.iter().map(|t| tr(&t.etiket)).collect();
     assert_eq!(
         e,
         [
@@ -387,17 +407,21 @@ fn cokme_etiketi_istendi_ve_birlesmeler() {
     assert!(p.istendi);
     assert!(!p.etkin);
     assert_eq!(p.tabakalar.len(), 1);
-    assert_eq!(p.tabakalar[0].etiket, "Tüm katılımcılar");
+    assert_eq!(p.tabakalar[0].etiket, TabakaEtiketi::Tum);
     assert!(!p.birlesmeler.is_empty());
     for b in &p.birlesmeler {
         assert_eq!(b.hedef, 0);
-        assert_eq!(b.hedef_etiket, "Tüm katılımcılar");
+        assert_eq!(b.hedef_etiket, TabakaEtiketi::Tum);
         assert!(!b.kaynak.is_empty());
     }
     assert!(u.contains(&Uyari::TabakalamaKapali));
-    assert!(u.iter().any(
-        |x| matches!(x, Uyari::TabakaBirlestirildi { hedef, .. } if hedef == "Tüm katılımcılar")
-    ));
+    assert!(u.iter().any(|x| matches!(
+        x,
+        Uyari::TabakaBirlestirildi {
+            hedef: TabakaEtiketi::Tum,
+            ..
+        }
+    )));
 }
 
 #[test]
@@ -429,7 +453,8 @@ fn plan_json_gidis_donus() {
     for b in v["birlesmeler"].as_array().unwrap() {
         assert!(b["hedef"].as_u64().is_some());
         assert!(b["kaynak"][0][0].as_u64().is_some());
-        assert!(b["kaynak_etiketler"][0].is_string());
+        // Etiketler yapıdır (sürüm 3): özgün tabaka `{"degerler": [...]}`.
+        assert!(b["kaynak_etiketler"][0]["degerler"].is_array());
     }
     assert!(v["istendi"].is_boolean());
 }

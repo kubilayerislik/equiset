@@ -6,11 +6,13 @@ Planda bulunmayan yöntemsel öneriler "Öneri — gözden geçirilecek" başlı
 
 Formüllerde şu gösterim kullanılır: T deney grubu, C kontrol grubu, n_T ve n_C grup büyüklükleri, N havuzdaki kişi sayısı, K denge ölçütüne giren sütun sayısı.
 
+Bu kılavuzun İngilizcesi `docs/guide.md` dosyasındadır.
+
 ---
 
 ## 1. Araç ne yapar, ne yapmaz
 
-**Ne yapar.** Equiset, katılımcı listesi içeren bir Excel dosyasını (xlsx, xls, xlsb ya da ods) deney ve kontrol grubuna ayırır. Ayırma tabakalı yeniden rastgeleleme ile yapılır: rastgele atamalar, önceden belirlenen bir denge ölçütünü sağlayan ilk atama bulunana kadar tekrarlanır. Sonuç beş sayfalı bir Excel dosyası olarak indirilir (Atama, Denge raporu, Parametreler, APA Tablo, APA Table). Deney bittikten sonra aynı dosyaya bir sonuç sütunu eklenerek analiz modunda randomizasyon testi yapılabilir (v1.0).
+**Ne yapar.** Equiset, katılımcı listesi içeren bir Excel dosyasını (xlsx, xls, xlsb ya da ods) deney ve kontrol grubuna ayırır. Ayırma tabakalı yeniden rastgeleleme ile yapılır: rastgele atamalar, önceden belirlenen bir denge ölçütünü sağlayan ilk atama bulunana kadar tekrarlanır. Sonuç beş sayfalı bir Excel dosyası olarak indirilir (Atama, Denge raporu, Parametreler, APA Tablo, APA Table). Deney bittikten sonra aynı dosyaya bir sonuç sütunu eklenerek analiz modunda randomizasyon testi yapılabilir (v0.5.0).
 
 **Verileriniz bilgisayarınızdan çıkmaz.** Equiset tek bir HTML dosyasıdır (`equiset-v<sürüm>.html`). Çift tıklanınca tarayıcıda internet olmadan açılır. Hiçbir ağ isteği yapmaz; dosyanız yalnızca tarayıcının belleğinde işlenir ve hiçbir yere gönderilmez.
 
@@ -21,7 +23,7 @@ Formüllerde şu gösterim kullanılır: T deney grubu, C kontrol grubu, n_T ve 
 - İki grup (deney ve kontrol). Grup büyüklükleri ayrı ayrı girilir; toplamları katılımcı sayısından az olabilir, kalanlar rastgele seçilir ve "Atanmadı" olarak işaretlenir.
 - Bir ya da birkaç kategorik sütunla tabakalama.
 - Denge raporu: her değişken için grup ortalamaları ya da oranları, SMD ve p-değeri.
-- Deney sonrası analiz: randomizasyon testi ve güven aralığı (v1.0).
+- Deney sonrası analiz: randomizasyon testi ve güven aralığı (v0.5.0).
 
 **Ne yapmaz (v1).**
 
@@ -72,7 +74,7 @@ m_s tabakadaki deney + kontrol sayısı, m = n_T + n_C, S_s ise tabakadaki tüm 
 
 M ≥ 0'dır; gruplar ortalamalarda tam eşitse M = 0 olur.
 
-**Değişken matrisinin kurulması.** Sayısal sütunlar olduğu gibi alınır. Kategorik bir sütun L düzeye sahipse L − 1 kukla (0/1) sütuna çevrilir. Toplam sütun sayısı K'dır. Görülme sıklığı %5'in altında kalan nadir düzeyler için Equiset bu düzeylerin "Diğer" altında birleştirilmesini önerir; çok düzeyli kategorikler K'yı büyütür ve kabulü zorlaştırır.
+**Değişken matrisinin kurulması.** Sayısal sütunlar olduğu gibi alınır. Kategorik bir sütun L düzeye sahipse L − 1 kukla (0/1) sütuna çevrilir. Toplam sütun sayısı K'dır. Görülme sıklığı %5'in altında kalan nadir düzeyler için Equiset bu düzeylerin "Diğer" altında birleştirilmesini önerir; çok düzeyli kategorikler K'yı büyütür ve kabulü zorlaştırır. Veride tam olarak "Diğer" yazılmış bir seçenek birleştirmenin hedefiyle aynı sayılır; v0.4.0 dosyalarında tam olarak "Other" yazılmış seçenek de aynı sayılır. v0.3.1 ve öncesinin dosyalarında yalnızca Türkçe ad tanınır; böylece eski atamalar aynı yeniden üretilir.
 
 **Tabaka değişkenleri ölçütte kalır.** Tabaka değişkenlerinin kuklaları değişken listesinden çıkarılmaz. Normal tabakalarda bu değişkenler tabaka içinde sabittir; d'de ve V'de sıfır yön oluşturur ve sözde ters onları kendiliğinden dışarıda bırakır. Birleştirilmiş "Küçük tabakalar" tabakasında (2.6) ise bu kuklalar tabaka içinde değişir ve ölçüt onları da dengeler.
 
@@ -86,7 +88,7 @@ Rastgele atamada, örneklem yeterince büyük ve fark vektörü yaklaşık norma
 
 Bir çekim M ≤ a ise kabul edilir, değilse yeni bir çekim yapılır. a ve r Parametreler sayfasına yazılır.
 
-**Gerçek kabul oranı.** χ²(r) bir yaklaşımdır; küçük örneklemlerde ya da seyrek kukla sütunlarda gerçek kabul oranı p_a'dan biraz sapabilir. Equiset'in doğrulama testleri, tabakalı ve tabakasız senaryolarda kabul oranının p_a'nın ±%20'si içinde kaldığını en az 200 kabulle ölçerek denetler. Bu sapma randomizasyon testinin geçerliliğini bozmaz: analiz modu aynı a eşiğini Parametreler sayfasından okur ve atama sürecini birebir taklit eder (2.11).
+**Gerçek kabul oranı.** χ²(r) bir yaklaşımdır; küçük örneklemlerde ya da seyrek kukla sütunlarda gerçek kabul oranı p_a'dan sapabilir. Az sayıda 1 içeren 0/1 sütunlarda (eksik göstergeleri, az kişili seçenekler) gerçek kabul oranı p_a'nın çok altında kalabilir. Bazı tasarımlarda hiçbir atama kabul edilemez; nedeni M ≥ d_j² / V_jj eşitsizliğidir: böyle bir sütun iki gruba tam orantılı bölünemiyorsa d_j sıfır olamaz ve M'nin altına bir taban koyar. Örneğin tabakasız, eşit gruplarda ve herkes gruplara alındığında tek bir boş hücre M'nin altına 1'lik bir taban koyar; eşik a ise p_a = 0,001'de r ≤ 8 için, p_a = 0,01'de r ≤ 6 için 1'in altındadır. 60 kişilik bir örnekte (30'ar kişilik iki grup, herkes gruplara alındı) üç boş hücre yaklaşık 0,345'lik bir taban koydu: 0,001 ve 0,01'de hiç atama kabul edilmedi, 0,05'te çekimlerin yaklaşık %1'i kabul edildi. Equiset'in doğrulama testleri, sınanan tabakalı ve tabakasız senaryolarda kabul oranının p_a'nın ±%20'si içinde kaldığını en az 200 kabulle ölçerek denetler; bu sonuç yalnızca sınanan senaryolar için geçerlidir. Bu sapma randomizasyon testinin geçerliliğini bozmaz: analiz modu aynı a eşiğini Parametreler sayfasından okur ve atama sürecini birebir taklit eder (2.11).
 
 ### 2.5 Kabul olasılığı p_a
 
@@ -99,7 +101,7 @@ p_a küçüldükçe kabul edilen atamalar daha dengeli olur. Morgan ve Rubin (20
 
 Sonuç değişkeninin denge değişkenleriyle açıklanan varyans oranı R² ise, etki tahmininin varyansı da 100 · (1 − v_a) · R² oranında azalır (Morgan ve Rubin, 2012).
 
-**Azami çekim.** Equiset en çok 1.000.000 çekim yapar. Bu sınır aşılırsa iş durur, hata ve öneri gösterilir. χ²(r) yaklaşımı geçerliyse bu neredeyse olanaksızdır (p_a = 0,001 iken bile ortalama 1.000 çekim yeterlidir); sınırın aşılması genellikle yaklaşımın bozulduğunu gösterir: örneğin örneklem K'ya göre çok küçüktür ya da çok sayıda seyrek kukla sütun vardır.
+**Ön denetim ve azami çekim.** Equiset (v0.4.0'dan beri) çekilişe başlamadan 0/1 sütunlara (eksik göstergeleri ve kategorik değişkenlerin kukla sütunları) bakar: 2.4'teki taban yüzünden hiçbir atamanın kabul edilemeyeceği kesinse çekim yapmadan bunu bilginin adıyla bildirir (`ESIK_ULASILAMAZ`). Tabakalı tasarımlarda denetim yalnızca bir tabakanın içinde değişen, öteki tabakalarda sabit olan sütunlara uygulanır; tabakalama sütunları denetlenmez. Ölçüt sayısal olarak kararsızsa denetim yapılmaz: 2.3'teki sözde ters, yakın doğrusal bağımlılık yüzünden bir yönü sıfır saydıysa ya da V'nin tutulan en küçük tekil değeri en büyüğünün 10⁻⁴'ünden küçükse. Denetimin yapılmadığı ya da sonucun kesin olmadığı durumlarda Equiset en çok 1.000.000 çekim yapar; bu sınır aşılırsa iş durur, hata ve öneri gösterilir. χ²(r) yaklaşımı geçerliyse sınıra ulaşılması beklenmez (p_a = 0,001 iken bile ortalama 1.000 çekim yeterlidir); sınırın aşılması gerçek kabul oranının p_a'nın çok altında kaldığını gösterir: örneğin örneklem K'ya göre çok küçüktür ya da az sayıda 1 içeren 0/1 sütunlar vardır (bkz. 2.4).
 
 ### 2.6 Tabakalama ve orantılı paylaştırma
 
@@ -150,11 +152,12 @@ Denge değişkenlerinde eksik değer varsa kullanıcı her atamada iki yöntemde
 
 Randomizasyon testi, p-değerini bir dağılım varsayımından değil, atama mekanizmasının kendisinden hesaplar (Fisher, 1935; Imbens ve Rubin, 2015). Keskin sıfır hipotezi altında (hiçbir katılımcıda müdahalenin etkisi yok) her katılımcının sonucu hangi gruba atanırsa atansın aynı olurdu. O hâlde aynı mekanizmanın üretebileceği başka atamalarla gözlenen sonuçlar yeniden gruplanabilir ve gözlenen etkinin bu dağılımda ne kadar uç olduğuna bakılabilir.
 
-Yeniden rastgelelemede "aynı mekanizma", aynı tabakalar ve aynı a eşiğiyle kabul edilebilir atamalardır. Equiset analiz modunda B adet kabul edilebilir atama üretir (varsayılan B = 2.000) ve p-değerini
+Yeniden rastgelelemede "aynı mekanizma", aynı tabakalar ve aynı a eşiğiyle kabul edilebilir atamalardır. Equiset analiz modunda B = 10.000 kabul edilebilir atama üretir (B sabittir) ve p-değerini eşit kuyruklu, iki yönlü olarak
 
-    p = (1 + #{ |τ_b| ≥ |τ̂| }) / (1 + B)
+    p₊ = (1 + #{ τ_b ≥ τ̂ }) / (B + 1),   p₋ = (1 + #{ τ_b ≤ τ̂ }) / (B + 1)
+    p = min(1, 2 · min(p₊, p₋))
 
-olarak hesaplar; τ̂ gözlenen ortalama farkı, τ_b ise b. atamadaki farktır. Bu test atama sürecini birebir taklit ettiği için yeniden rastgelelemede de geçerlidir (Morgan ve Rubin, 2012). %95 güven aralığı, sabit toplamsal etki varsayımıyla (etkinin her katılımcıda aynı τ0 olduğu varsayımı) testin tersine çevrilmesiyle bulunur. Analiz modu Faz 1'den sonra ayrıca belgelenecektir.
+biçiminde hesaplar; τ̂ gözlenen ortalama farkı, τ_b ise b. atamadaki farktır. Bu test atama sürecini birebir taklit ettiği için yeniden rastgelelemede de geçerlidir (Morgan ve Rubin, 2012). %95 güven aralığı, sabit toplamsal etki varsayımıyla (etkinin her katılımcıda aynı τ0 olduğu varsayımı) testin tersine çevrilmesiyle bulunur. Analiz modu v0.5.0 ile gelecektir; bu bölüm o sürümde ayrıntılı olarak belgelenecektir.
 
 ---
 
@@ -162,13 +165,13 @@ olarak hesaplar; τ̂ gözlenen ortalama farkı, τ_b ise b. atamadaki farktır.
 
 ### 3.1 Seçenekler
 
-| p_a | Ortalama çekim sayısı | Analizde gereken yaklaşık çekim (B = 2.000) |
+| p_a | Ortalama çekim sayısı | Analizde gereken yaklaşık çekim (B = 10.000) |
 | --- | --- | --- |
-| 0,05 | 20 | 40.000 |
-| 0,01 (ön seçili) | 100 | 200.000 |
-| 0,001 | 1.000 | 2.000.000 |
+| 0,05 | 20 | 200.000 |
+| 0,01 (ön seçili) | 100 | 1.000.000 |
+| 0,001 | 1.000 | 10.000.000 |
 
-Ortalama çekim sayısı 1 / p_a'dır. Bu bir ortalamadır; tek bir çalıştırmada kabul daha erken ya da daha geç gelebilir. Analiz modunda B kabul edilebilir atama gerektiği için yaklaşık B / p_a çekim yapılır.
+Ortalama çekim sayısı 1 / p_a'dır. Bu bir ortalamadır; tek bir çalıştırmada kabul daha erken ya da daha geç gelebilir. Analiz modunda B kabul edilebilir atama gerektiği için yaklaşık B / p_a çekim yapılır. Gerçek kabul oranı p_a'nın altındaysa daha fazla çekim gerekir (bkz. 2.4).
 
 ### 3.2 Denge ile hesap süresi arasındaki ödünleşim
 
@@ -186,15 +189,15 @@ p_a küçüldükçe kabul edilen atama daha dengeli olur, ama hem atama hem anal
 
 > **Öneri — gözden geçirilecek:** K ile denge arasındaki bu ödünleşim nedeniyle, sonucu öngörmesi beklenmeyen değişkenleri ölçüte koymamak ve nadir düzeyleri birleştirmek, sonucu öngören değişkenlerde dengeyi artırır. Sonucu öngören bir değişkeni ölçütten çıkarmak ise o değişkenin sağladığı R² kazancını kaybettirir (etki tahminindeki varyans azalması 100 · (1 − v_a) · R² olduğu için; Morgan ve Rubin, 2012). Hangi değişkenlerin sonucu öngördüğü önceki çalışmalara ya da kurama dayanarak, atamadan önce belirlenmelidir.
 
-Atama aşamasında süre genellikle sorun değildir: 1.000 katılımcı ve 15 değişkenle atama birkaç saniyede biter. Asıl yük analizdedir: p_a = 0,001 ile analiz 2 milyon çekim gerektirir ve saniyelerden dakikalara uzayabilir (ilerleme çubuğu ve iptal düğmesi vardır; B düşürülebilir).
+Atama aşamasında süre genellikle sorun değildir: 1.000 katılımcı ve 15 değişkenle atama birkaç saniyede biter. Asıl yük analizdedir: p_a = 0,001 ile analiz 10 milyon çekim gerektirir ve uzun sürebilir (ilerleme çubuğu ve iptal düğmesi vardır).
 
 ### 3.3 p_a analizde değiştirilemez
 
-p_a tasarımın parçasıdır: kabul edilebilir atamalar kümesini o belirler. Randomizasyon testi geçerli olmak için atamada kullanılan p_a ile aynı kümeden çekim yapmak zorundadır. Bu yüzden analiz modu p_a'yı Parametreler sayfasından okur ve değiştirilmesine izin vermez. Değiştirilebilen tek şey B'dir.
+p_a tasarımın parçasıdır: kabul edilebilir atamalar kümesini o belirler. Randomizasyon testi geçerli olmak için atamada kullanılan p_a ile aynı kümeden çekim yapmak zorundadır. Bu yüzden analiz modu p_a'yı Parametreler sayfasından okur ve değiştirilmesine izin vermez. B de sabittir.
 
 ### 3.4 Varsayılan neden 0,01?
 
-> **Öneri — gözden geçirilecek:** 0,01, denge kazancının büyük kısmını makul bir hesap yüküyle sağlayan orta noktadır. Morgan ve Rubin'in (2012) varyans azalması formülüne göre (3.2'deki tablo) 0,01, 0,001'in sağladığı azalmanın tipik K değerlerinde büyük kısmını sağlar; 0,001 ise yaklaşık 5–10 puanlık ek azalma için atama ve analiz yükünü 10 kat artırır (B = 2.000 için 200.000 yerine 2.000.000 çekim). Li, Ding ve Rubin (2018) de yeniden rastgelelemenin kazancını p_a'nın işlevi olarak asimptotik olarak inceler ve p_a küçüldükçe ek kazancın azaldığını gösterir. Öneri: K küçükse (yaklaşık 10'un altında) ya da analizde uzun hesap kabul edilemiyorsa 0,05; denge değişkenlerinin sonucu güçlü biçimde öngördüğü ve analiz süresinin sorun olmadığı çalışmalarda 0,001; diğer durumlarda 0,01. Seçim her durumda çalıştırmadan önce yapılır ve gerekçesi ön kayda yazılır (bkz. 5.2). K sınırları kaynakta yoktur; bunlar yazarın önerisidir.
+> **Öneri — gözden geçirilecek:** 0,01, denge kazancının büyük kısmını makul bir hesap yüküyle sağlayan orta noktadır. Morgan ve Rubin'in (2012) varyans azalması formülüne göre (3.2'deki tablo) 0,01, 0,001'in sağladığı azalmanın tipik K değerlerinde büyük kısmını sağlar; 0,001 ise yaklaşık 5–10 puanlık ek azalma için atama ve analiz yükünü 10 kat artırır (B = 10.000 için 1.000.000 yerine 10.000.000 çekim). Li, Ding ve Rubin (2018) de yeniden rastgelelemenin kazancını p_a'nın işlevi olarak asimptotik olarak inceler ve p_a küçüldükçe ek kazancın azaldığını gösterir. Öneri: K küçükse (yaklaşık 10'un altında) ya da analizde uzun hesap kabul edilemiyorsa 0,05; denge değişkenlerinin sonucu güçlü biçimde öngördüğü ve analiz süresinin sorun olmadığı çalışmalarda 0,001; diğer durumlarda 0,01. Seçim her durumda çalıştırmadan önce yapılır ve gerekçesi ön kayda yazılır (bkz. 5.2). K sınırları kaynakta yoktur; bunlar yazarın önerisidir.
 
 ---
 
@@ -205,7 +208,7 @@ Denge değişkenlerinde eksik değer varsa kullanıcı her atamada iki yöntemde
 ### 4.1 Ortalama + eksik göstergesi (varsayılan)
 
 - **Sayısal sütun:** eksik hücreye o sütunun ortalaması yazılır ve sütun için ayrıca bir "eksik" gösterge sütunu (eksikse 1, değilse 0) eklenir.
-- **Kategorik sütun:** "Eksik" ayrı bir düzey olur ve diğer düzeyler gibi kukla sütuna çevrilir.
+- **Kategorik sütun:** "Eksik" ayrı bir düzey olur ve diğer düzeyler gibi kukla sütuna çevrilir. Veride tam olarak "Eksik" yazılmış bir seçenek, boş hücrelerin "Eksik" seçeneğiyle aynı sayılır; v0.4.0 dosyalarında tam olarak "Missing" yazılmış seçenek de aynı sayılır. v0.3.1 ve öncesinin dosyalarında yalnızca Türkçe ad tanınır; böylece eski atamalar aynı yeniden üretilir.
 
 **Örneklem açısından sonuç.** Kimse dışarıda kalmaz; bütün katılımcılar atanır. Gösterge sütunları denge ölçütüne girer, yani K artar; ama bunun karşılığında eksiklik deseni de gruplar arasında dengelenir: örneğin geliri eksik olanlar iki gruba benzer oranda dağılır.
 
@@ -264,7 +267,9 @@ Gerçek bir hata, atamanın içeriğine bakmadan tanımlanabilen bir sorundur: y
 
 Her çalıştırma tek bir Excel dosyası üretir; dosyada beş sayfa vardır: **Atama**, **Denge raporu**, **Parametreler**, **APA Tablo** ve **APA Table**. Dosyayı açıp denetlemek için Excel yeterlidir; Equiset'e geri yüklemek gerekmez. Aynı girdi, aynı ayarlar, aynı başlangıç sayısı, aynı α ve aynı Equiset sürümü her seferinde aynı dosyayı verir.
 
-**Dosyanın adı.** İndirilen dosyanın adı `equiset-sonuc-<dosya adı>-<tarih>.xlsx` biçimindedir: `<dosya adı>` girdi dosyasının uzantısız ve dosya adında kullanılamayan karakterlerden temizlenmiş adı, `<tarih>` grupların oluşturulduğu gün (yerel saatle, YYYY-AA-GG). APA tablosu için 0,05 dışında bir anlamlılık düzeyi (α) seçildiyse adın sonuna α eklenir; ekte virgül değil nokta kullanılır: α 0,01'de `equiset-sonuc-<dosya adı>-<tarih>-alfa-0.01.xlsx`, α 0,001'de `equiset-sonuc-<dosya adı>-<tarih>-alfa-0.001.xlsx`. α 0,05'te ek yoktur. Böylece aynı çalıştırmanın farklı α ile indirilen dosyaları adından ayırt edilir. Ekli adla inen dosya da önceki çalışmanın ayarları olarak yüklenebilir; α'sı Parametreler sayfasından okunur, addan değil. Şablonun (`equiset-ayarlar-<dosya adı>.json`) adı α'ya göre değişmez.
+Dosya, indirildiği andaki arayüz dilinde yazılır: Türkçe arayüzde sayfalar Atama, Denge raporu ve Parametreler, İngilizce arayüzde Assignment, Balance report ve Parameters adını alır. İki APA sayfasının adı iki dilde de aynıdır. Atama dile göre değişmez.
+
+**Dosyanın adı.** İndirilen dosyanın adı `equiset-sonuc-<dosya adı>-<tarih>.xlsx` biçimindedir: `<dosya adı>` girdi dosyasının uzantısız ve dosya adında kullanılamayan karakterlerden temizlenmiş adı, `<tarih>` grupların oluşturulduğu gün (yerel saatle, YYYY-AA-GG). APA tablosu için 0,05 dışında bir anlamlılık düzeyi (α) seçildiyse adın sonuna α eklenir; ekte virgül değil nokta kullanılır: α 0,01'de `equiset-sonuc-<dosya adı>-<tarih>-alfa-0.01.xlsx`, α 0,001'de `equiset-sonuc-<dosya adı>-<tarih>-alfa-0.001.xlsx`. α 0,05'te ek yoktur. Böylece aynı çalıştırmanın farklı α ile indirilen dosyaları adından ayırt edilir. Ekli adla inen dosya da önceki çalışmanın ayarları olarak yüklenebilir; α'sı Parametreler sayfasından okunur, addan değil. Şablonun (`equiset-ayarlar-<dosya adı>.json`) adı α'ya göre değişmez. İngilizce arayüzde aynı adlar `equiset-result-<dosya adı>-<tarih>.xlsx`, `-alpha-0.01` eki ve `equiset-settings-<dosya adı>.json` biçimindedir.
 
 > **Önemli:** Sonuç dosyasını Excel'de açıp kaydetmeyin. Excel dosyayı yeniden yazar; metin olarak saklanan kritik değerleri (başlangıç sayısı, a, M, özetler) ve sayfaların biçimini değiştirebilir. Özgün dosyanın değiştirilmemiş bir kopyasını arşivleyin; incelemek ve düzenlemek için ayrı bir kopya kullanın. **Parametreler sayfası çalıştırmanın denetim kaydıdır**; arşivlenen dosyada olduğu gibi kalmalıdır.
 
@@ -279,7 +284,7 @@ Atama sayfası girdi dosyanızın sayfasıdır: bütün sütunlar özgün sıras
 | **Tabaka** | Katılımcının atandığı tabakanın etiketi. Tabakalama kullanılmadıysa ya da tek tabakaya inildiyse "Tüm katılımcılar"; Eksik veri nedeniyle atanmayan kişilerde boş ("Rastgele seçilmedi" olanlar tabaka etiketini korur). |
 | **Atanmama nedeni** | Atanmayan kişilerde nedeni; atananlarda boş (aşağıya bakın). |
 
-Bu adlar girdi dosyanızdaki bir başlıkla çakışırsa eklenen sütunun adına "(atama)" eklenir (örneğin "Grup (atama)"; o da doluysa "Grup (atama 2)"). Gerçek adlar Parametreler sayfasında yazılıdır.
+Bu adlar girdi dosyanızdaki bir başlıkla çakışırsa eklenen sütunun adına "(atama)" eklenir (örneğin "Grup (atama)"; o da doluysa "Grup (atama 2)"). İngilizce dosyada bu adlar Row number, Group, Stratum ve Reason not assigned, ek ise "(assignment)" olur. Gerçek adlar Parametreler sayfasında yazılıdır.
 
 **Atanmama nedenleri**
 
@@ -290,7 +295,7 @@ Bu adlar girdi dosyanızdaki bir başlıkla çakışırsa eklenen sütunun adın
 
 ### 6.2 Denge raporu sayfası
 
-Sayfanın üstünde genel satırlar yer alır: M (kabul edilen atamanın dengesizlik ölçütü), eşik a, ölçütün sıra sayısı r, değişken sütun sayısı k, p_a, çekim sayısı ve grup büyüklükleri n_T ve n_C. M, atama sırasında hesaplanan değerdir; rapor onu yeniden hesaplamaz. **p_a nominaldir:** χ² yaklaşımına dayanır ve küçük ya da eşit olmayan gruplarda gerçekleşen kabul oranı bundan biraz farklı olabilir.
+Sayfanın üstünde genel satırlar yer alır: M (kabul edilen atamanın dengesizlik ölçütü), eşik a, ölçütün sıra sayısı r, değişken sütun sayısı k, p_a, çekim sayısı ve grup büyüklükleri n_T ve n_C. M, atama sırasında hesaplanan değerdir; rapor onu yeniden hesaplamaz. **p_a nominaldir:** χ² yaklaşımına dayanır ve küçük ya da eşit olmayan gruplarda gerçekleşen kabul oranı bundan farklı olabilir (bkz. 2.4).
 
 Altındaki tabloda her denge değişkeni (ve kategorik değişkenin her düzeyi) için bir satır vardır. Sütunlar: Değişken, Düzey, Deney, Kontrol, SMD, |SMD| ≥ 0,1, p-değeri, Test ve Eksik (D/K).
 
@@ -313,19 +318,19 @@ Başlıca satırlar:
 - **Sütun ayarları:** sayfanın sonundaki yapılandırma JSON'unda her sütun için dört ayrı alan vardır: türü (`tur`: `sayi`, `secenek` ya da `kullanilamaz`), dengelenip dengelenmediği (`dengelensin`), her seçeneğinin gruplara orantılı dağıtılıp dağıtılmadığı, yani tabaka olup olmadığı (`esit_dagit`; yalnızca dengelenen bir seçenek sütununda açık olabilir) ve dengelenmeyen sütunun APA tablosunda gösterilip gösterilmediği (`apa_goster`; dengelenen sütunda ve kimlikte her zaman `true`). Kişileri tanıtan sütun ayrıca `kimlik_sutunu` alanında yazılıdır; bu sütun dengelenmez ve APA tablosuna girmez. APA tablosunun anlamlılık düzeyi `alfa` alanındadır.
 - **Değişkenler:** dengelenen her sütunun ölçütteki yeri (`rol`: `numeric` sayısal, `categorical` kategorik, `stratum` tabaka; yukarıdaki alanlardan türetilir), ondalık ayırıcısı, düzey sırası, referans düzey, doldurma ortalaması ve nadir düzey birleştirmeleri.
 - **Uyarılar:** çalıştırma sırasında üretilen bütün uyarılar, kodlarıyla. Önce dosya okunurken üretilen uyarılar gelir (hatalı hücre, yinelenen başlık, birleştirilmiş hücre vb.), ardından kodlama ve atama uyarıları. Kullanılan sütunların (kimlik sütunu, dengelenen sütunlar ve dengelenmeyip yalnızca APA tablosuna giren sütunlar) okuma uyarıları eksiksiz yazılır; öteki sütunların okuma uyarıları ise tek satırda (`KULLANILMAYAN_SUTUN_UYARILARI`: kaç uyarı, kaç sütun) özetlenir. Gerekçe: sonuç dosyası atamanın denetim kaydıdır; kullanılan bir sütunda bir hücrenin hatalı okunması atamayı etkileyebilir ve izi dosyada kalmalıdır.
-- **Yapılandırma (JSON):** sayfanın sonunda, yeniden üretim için gereken bütün bilgiyi içeren makine kaydı. Excel'in hücre sınırını aşmamak için gerekirse sıralı parçalara bölünür; parçalar sırayla art arda eklenerek birleştirilir. Bu kayıt Faz 4'teki analiz modunun okuduğu kayıttır.
+- **Yapılandırma (JSON):** sayfanın sonunda, yeniden üretim için gereken bütün bilgiyi içeren makine kaydı. Excel'in hücre sınırını aşmamak için gerekirse sıralı parçalara bölünür; parçalar sırayla art arda eklenerek birleştirilir. Bu kayıt analiz modunun (v0.5.0) okuduğu kayıttır.
 
 **Kısaltılmış hücreler.** Ekranda okunmak için gösterilen çok uzun hücreler (örneğin pek çok uyarı içeren bir liste) 30.000 UTF-16 biriminden (yaklaşık karakter) sonra kesilir ve sonuna "… (kısaltıldı; tam değer yapılandırma JSON'unda)" eklenir. Kesilmeyen tam değer her zaman JSON kaydındadır.
 
-**p_a ile ilgili not.** Parametreler ve Denge raporu sayfalarında p_a "nominal" olarak adlandırılır: kabul eşiği χ² yaklaşımından türetilir, yaklaşım küçük ya da eşit olmayan gruplarda tam tutmayabilir.
+**p_a ile ilgili not.** Parametreler ve Denge raporu sayfalarında p_a "nominal" olarak adlandırılır: kabul eşiği χ² yaklaşımından türetilir, yaklaşım küçük ya da eşit olmayan gruplarda ya da az sayıda 1 içeren 0/1 sütunlarda (bkz. 2.4) tam tutmayabilir.
 
 ### 6.4 Yeniden üretim için gereken sürüm
 
-Faz 1'de doldurulacak: eski bir atamayı yeniden üretmek için o atamayı üreten `equiset-v<sürüm>.html` dosyasının gerektiği; arşivden doğru sürümün nasıl bulunacağı; analiz modunun farklı sürümde açılınca uyarması.
+Eski bir atamayı yeniden üretmek için o atamayı üreten `equiset-v<sürüm>.html` dosyası gerekir (bkz. 2.9). Atamayı üreten sürüm, sonuç dosyasının Parametreler sayfasında yazar. Her sürümün HTML dosyası GitHub'daki Releases sayfasında, o sürümün altında durur.
 
 ### 6.5 SHA-256 ile doğrulama
 
-Faz 1'de doldurulacak: her sürümle yayımlanan `equiset-v<sürüm>.html.sha256` özetiyle kendi kopyanızı doğrulama (Windows, macOS komutları); girdi dosyasının özetinin Parametreler sayfasındaki değerle karşılaştırılması.
+Her sürümle birlikte HTML dosyasının SHA-256 özeti de yayımlanır. Kendi kopyanızın özetini hesaplayıp yayımlanan özetle karşılaştırarak dosyanın değişmediğini doğrulayabilirsiniz: Windows'ta komut isteminde `certutil -hashfile equiset-v0.4.0.html SHA256`, macOS'ta Terminal'de `shasum -a 256 equiset-v0.4.0.html` yazın. Çıkan değer yayımlanan özetle aynı olmalıdır (eski Windows sürümlerinde değer büyük harflerle ve aralarında boşluklarla yazılabilir; karşılaştırırken bunları dikkate almayın). Girdi dosyanızın özetini de aynı komutla hesaplayıp Parametreler sayfasındaki değerle karşılaştırabilirsiniz.
 
 ### 6.6 APA tablosu
 
@@ -334,7 +339,8 @@ Sonuç dosyasında Parametreler sayfasından sonra iki sayfa daha bulunur: **APA
 - **Tabloya giren sütunlar:** kimlik sütunu dışındaki bütün sayı ve seçenek sütunları, dengelenmeyenler de dahil. Dengelenmeyenler bir dipnotla işaretlenir; Denge raporu sayfasında ve denge grafiğinde yer almazlar. Tarih sütunları ile sayı olarak okunmayan ve 20'den fazla farklı değeri olan sütunlar tabloya yalnızca dengelendiklerinde girer; dengelenmediklerinde türleri "kullanılamaz"dır. Boş ve herkeste aynı olan sütunlar ile ondalık ayırıcısı belirlenemeyen ve dengelenmeyen sayı sütunları tabloya hiç girmez.
 - **"APA tablosunda göster" kutusu:** Bilgiler ekranında dengelenmeyen (kapalı) her sayı ve seçenek satırında bulunur. Kutu kapatılan sütun tabloya, Parametreler sayfasındaki veri özetlerine ve tam yazılan okuma uyarılarına girmez; atamayı etkilemez. Dengelenen bilgiler her zaman tablodadır, kişileri tanıtan sütun hiçbir zaman. Kimlik numarasına benzeyen sütunlar (bütün dolu hücreler ondalıksız tam sayı, hepsi birbirinden farklı ve her biri en az 9 basamaklı, baştaki sıfırlar dahil: TC kimlik numarası, telefon, uzun öğrenci numarası) kapalı başlar ve kutuları kapalı gelir; satırda nedeni yazar. Kural temkinlidir: gelir gibi 5–6 basamaklı gerçek miktarlar yakalanmaz. Aynı şekilde, önerilen türü seçenek olan bir sütunda dolu hücrelerin hepsi farklıysa, yani her seçenek yalnızca bir kişiye aitse (ad soyad, e-posta, "+90 …" biçiminde telefon), sütun yine kimlik benzeri sayılır: kapalı başlar, kutusu kapalı gelir ve satırda nedeni yazar; böylece katılımcı adları yayımlanacak tabloda satır satır görünmez. Bu ikinci kural en az iki dolu hücre ister; tek dolu hücreli sütun ya da tek değer ve boş hücrelerden oluşan sütun etkilenmez. Küçük bir listede gerçek bir özellik de her değeri farklı çıkabilir (örneğin üç kişi, üç ayrı şube); o sütun da kapalı ve tabloda gizli başlar, çünkü her seçeneği tek kişide olan sütun tabloda anlamsız, tek kişilik satırlar üretir ve kişiyi tanınır kılar. Kullanıcı isterse açabilir. Sütunu açmak ya da kutuyu işaretlemek öneriyi geçersiz kılar. Seçim şablona ve Parametreler sayfasına (`apa_goster`) yazılır; şablon ya da sonuç dosyası kendi kaydettiği seçimle açılır. Bu alanın olmadığı eski dosyalarda sütunlar gösterilir.
 - **Anlamlılık düzeyi (α) ve Karar sütunu:** α, Sonuç ekranında tablonun üstünde seçilir: 0,05 (varsayılan), 0,01 ya da 0,001. Karar sütunu yuvarlanmamış *p* değerini α ile karşılaştırır. α yalnızca APA tablolarını değiştirir; atama, M, a, Denge raporu ve grafik aynı kalır. İndirilen Excel dosyası seçili α ile yazılır ve α, Parametreler sayfasındaki JSON kaydına ve şablona geçer.
-- **Dil seçimi:** ekranda Türkçe virgül, Türkçe nokta ve English seçeneklerinden biri seçilir. Seçim yalnızca ekranı ve kopyalamayı etkiler; Excel dosyasındaki iki sayfayı değiştirmez.
+- **Dil seçimi:** ekranda Türkçe virgül, Türkçe nokta ve English seçeneklerinden biri seçilir. Tablo arayüzün diliyle açılır (Türkçe arayüzde "Türkçe, virgül", İngilizce arayüzde "English"); biçimi kendiniz seçmediyseniz dil değişince tablo da arayüzü izler. Seçim yalnızca ekranı ve kopyalamayı etkiler; Excel dosyasındaki iki sayfayı değiştirmez.
+- **APA sayfalarında grup adları:** grup adları varsayılan çiftse (Deney/Kontrol ya da İngilizce Treatment/Control), her APA sayfası dosyanın dilinden bağımsız olarak başlıkta, sütun başlıklarında ve notta kendi dilinin çiftini kullanır: "APA Tablo"da Deney/Kontrol, "APA Table"da Treatment/Control. Kullanıcının verdiği adlar iki sayfada da olduğu gibi kalır. Ekrandaki önizleme ve "Tabloyu kopyala" da aynı kurala uyar.
 - **Tabloyu kopyala:** düğme tabloyu biçimiyle panoya alır; Word'e yapıştırınca italikler ve çizgiler korunur. Tarayıcı panoya yazmaya izin vermezse yedek yol çalışır: tablo seçilip tarayıcının kopyalama komutuyla kopyalanır; o da olmazsa tablo seçili bırakılır ve Ctrl+C / Cmd+C ile kopyalanabilir.
 - ***p* yazımı:** üç ondalık yazılır (yuvarlanınca α'ya eşit görünen *p*, Karar ile çelişmesin diye α'dan ayrılana kadar en çok altı ondalıkla yazılır; altı ondalıkta da eşit görünüyorsa ve *p* α'dan küçükse eşitsizlik yazılır, ör. "< .05"), 1'in altında baştaki sıfır yazılmaz (ör. ".049", ".735"). .001'in altı "< .001", üç ondalıkta 1'e yuvarlanan değer "1.000" yazılır (Türkçe virgüllü biçimde ",049", "< ,001", "1,000"). ".000" hiç yazılmaz; tanımsız değer "—" olur.
 - **SMD yazımı:** üç ondalık (ör. "0,049", "−0,074"); APA tablosunda ve Sonuç ekranındaki ayrıntılı tabloda aynı metin görünür; grafiğin Fark sütunu aynı metni işaretsiz yazar (bkz. 6.7). *t*, χ², *M* ve *SD* iki ondalık, yüzdeler bir ondalık yazılır.
@@ -355,21 +361,21 @@ Ayrıntılı denge raporundaki grafik kendi başına okunacak biçimde tasarlanm
 
 ## 7. Kullanım adımları
 
-*Faz 1'de doldurulacak.* Sihirbaz adımlarının başlıkları:
+Ekranların adım adım anlatımı kullanım kılavuzundadır: [Equiset kullanım kılavuzu](https://github.com/kubilayerislik/equiset/releases/tag/v0.4.0). Sihirbaz adımlarının başlıkları:
 
-1. **Dosya** — Faz 1'de doldurulacak.
-2. **Bilgiler** ("Hangi bilgiler dengelensin?") — Faz 1'de doldurulacak.
-3. **Gruplar** (grup adları ve kişi sayıları; Gelişmiş: denge hassasiyeti, bilgisi eksik kişiler, başlangıç sayısı) — Faz 1'de doldurulacak.
-4. **Oluşturuluyor** — Faz 1'de doldurulacak.
-5. **Sonuç** — Faz 1'de doldurulacak.
+1. **Dosya**
+2. **Bilgiler** ("Hangi bilgiler dengelensin?")
+3. **Gruplar** (grup adları ve kişi sayıları; Gelişmiş: denge hassasiyeti, bilgisi eksik kişiler, başlangıç sayısı)
+4. **Oluşturuluyor**
+5. **Sonuç**
 
-**Dosya adımındaki örnek kart.** Dosya seçilmeden önce "Dosyanız şöyle görünmeli" başlıklı küçük bir örnek tablo görünür. Kart üç kuralı hatırlatır: ilk satırda başlıklar, her satırda bir kişi, her sütunda bir bilgi. "Örnek dosyayı indir" düğmesi aynı yapıda bir `equiset-ornek.xlsx` dosyası indirir (ağ isteği yapılmaz; dosya sayfanın içindedir). Örnek dosyadaki veriler uydurmadır; aracı denemek için kullanılabilir.
+**Dosya adımındaki örnek kart.** Dosya seçilmeden önce "Dosyanız şöyle görünmeli" başlıklı küçük bir örnek tablo görünür. Kart üç kuralı hatırlatır: ilk satırda başlıklar, her satırda bir kişi, her sütunda bir bilgi. "Örnek dosyayı indir" düğmesi aynı yapıda bir `equiset-ornek.xlsx` dosyası indirir (İngilizce arayüzde `equiset-sample.xlsx`; ağ isteği yapılmaz; dosya sayfanın içindedir). Örnek dosyadaki veriler uydurmadır; aracı denemek için kullanılabilir.
 
 Denge hassasiyeti: 0,05, 0,01 (varsayılan) ya da 0,001; bu değer çekimin kabul eşiğidir (p_a) ve tablodaki p değerleriyle karıştırılmamalıdır. Değer küçüldükçe gruplar birbirine daha çok benzer, atama daha uzun sürebilir. Ekranda başlık "Denge hassasiyeti (pₐ)" olarak yazılır; seçeneklerin altındaki açıklama seçilen değere göre değişir: 0,05 için "Rastgele atamaların en dengeli %5'i kadar dengeli bir atama aranır.", 0,01 için "%1'i", 0,001 için "%0,1'i".
 
 Arayüzdeki adlar: p_a "Denge hassasiyeti" olarak seçilir (seçenekler yalnızca sayısal değerle yazılır: 0,05, 0,01, 0,001; 0,01 ön seçili); eksik veri yöntemi "Gruplara al" (eksiklik göstergesi, varsayılan) ya da "Gruplara alma" (eksik satırlar dışarıda kalır); tohum "Başlangıç sayısı"; tabakalama "Her seçeneği gruplara orantılı dağıt"; bir sütunun dengelenip dengelenmeyeceği Bilgiler adımındaki anahtarla, türü (sayı ya da seçenek) "türü değiştir" ile, kimlik sütunu "Kişileri tanıtan sütun" ile belirlenir. Anahtarı kapatmak sayı ve seçenek sütunlarında türü değiştirmez; sütun türüyle APA tablosunda kalır. Tarih sütunları ile sayı olarak okunmayan ve 20'den fazla farklı değeri olan sütunlar ise yalnızca açıkken seçenek sayılır, kapatılınca türleri yeniden "kullanılamaz" olur. Boş ve herkeste aynı olan sütunlar açılamaz.
 
-**Analiz modu** — Faz 1'de doldurulacak.
+**Analiz modu** v0.5.0 ile gelecektir.
 
 **ISO 8601 tarih metinleri.** Excel'de gerçek tarih olarak saklanan hücreler doğrudan tarih sayılır. Bazı dosyalarda tarih hücresi ISO 8601 metni olarak okunur; çekirdek bu metinlerden yalnızca şu iki biçimi tarih olarak kabul eder:
 
@@ -380,7 +386,7 @@ Yıl dört; ay, gün, saat, dakika ve saniye ikişer basamaktır; ayırıcılar 
 
 Bu kurallara uymayan her ISO tarih metni (`2025-01-01T12:00` gibi saniyesiz saat, `2025-1-1` gibi tek basamaklı ay ve gün, başında ya da sonunda boşluk olan metinler, `2025-01-01T12:00:00Z` gibi saat dilimi eki içeren metinler) tarih sayılmaz; kırpılmış **metin** olarak ele alınır. Bu okuma yalnızca ISO 8601 tarih metni olarak okunan hücreler için geçerlidir; düz metin hücrelerdeki `01.01.2025` ya da `2025/01/01` gibi yazımlar da zaten tarih değil, metin sayılır.
 
-**Açılış sorunları ve geçici çözümler** — Faz 1'de doldurulacak (Faz 0 elle denetim bulgularına göre, örneğin ağ paylaşımından ya da e-posta ekinden açılan dosyalar için).
+**Açılış sorunları ve geçici çözümler** için kullanım kılavuzunun "Sık sorulan sorular ve sorun giderme" bölümüne (Ek A) bakın.
 
 ---
 

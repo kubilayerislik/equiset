@@ -15,17 +15,24 @@ pub use types::{
 use tsify::Ts;
 use wasm_bindgen::prelude::*;
 
-/// `{ kod, ayrinti }` nesnesini JS değerine çevirir (atılacak hata).
+/// `{ kod, alanlar, ayrinti_tr, ayrinti_en }` nesnesini JS değerine çevirir (atılacak hata).
+/// Boş alan (`Option::None`) `null` olur (TS tipi `T | null`).
 fn hata_degeri(h: WasmHata) -> JsValue {
-    match serde_wasm_bindgen::to_value(&h) {
+    let ser = serde_wasm_bindgen::Serializer::new().serialize_missing_as_null(true);
+    match serde::Serialize::serialize(&h, &ser) {
         Ok(v) => v,
         Err(se) => se.into(),
     }
 }
 
-/// core hatasını JS'e atılacak `{ kod, ayrinti }` nesnesine çevirir.
+/// core hatasını JS'e atılacak hata nesnesine çevirir.
 fn hata(e: equiset_core::CoreError) -> JsValue {
     hata_degeri(WasmHata::from(&e))
+}
+
+/// Serileştirme hatası: ayrıntı alttaki iletidir (iki dilde aynı).
+fn serilestirme_hatasi(kod: &str, e: impl std::fmt::Display) -> JsValue {
+    hata_degeri(WasmHata::yeni(kod, equiset_core::Ayrinti::ham(e)))
 }
 
 /// Çalışma kitabını okur; sayfa adları, boyutları ve ilk satırlar.
@@ -33,25 +40,17 @@ fn hata(e: equiset_core::CoreError) -> JsValue {
 pub fn inspect(bytes: &[u8]) -> Result<Ts<InspectResult>, JsValue> {
     let sonuc = InspectResult::from(equiset_core::inspect(bytes).map_err(hata)?);
     // Serileştirme yalnızca JS'te temsil edilemeyen bir değerde (ör. 2^53 üstü
-    // tamsayı) başarısız olur; atılan değer yine `{ kod, ayrinti }` biçimindedir.
-    Ts::from_rust(&sonuc).map_err(|e| {
-        hata_degeri(WasmHata {
-            kod: "OKUNAMADI".into(),
-            ayrinti: e.to_string(),
-        })
-    })
+    // tamsayı) başarısız olur; atılan değer yine yapılı hata nesnesidir.
+    Ts::from_rust(&sonuc).map_err(|e| serilestirme_hatasi("OKUNAMADI", e))
 }
 
-/// Sınır değerini JS'e çevirir; serileştirme hatası da `{ kod, ayrinti }` olarak atılır.
+/// Sınır değerini JS'e çevirir; serileştirme hatası da yapılı hata nesnesi olarak atılır.
 fn ts<T: serde::Serialize + tsify::Tsify>(t: &T) -> Result<Ts<T>, JsValue> {
     // `Option::None` JS'te `undefined` değil `null` olmalı (TS tipi `T | null`).
     let ser = serde_wasm_bindgen::Serializer::new().serialize_missing_as_null(true);
-    t.serialize(&ser).map(Ts::new_unchecked).map_err(|e| {
-        hata_degeri(WasmHata {
-            kod: "IC_HATA".into(),
-            ayrinti: e.to_string(),
-        })
-    })
+    t.serialize(&ser)
+        .map(Ts::new_unchecked)
+        .map_err(|e| serilestirme_hatasi("IC_HATA", e))
 }
 
 /// Sayfanın sütun türü önerileri: `SheetSchema`'nın JSON metni.

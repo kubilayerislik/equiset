@@ -65,17 +65,27 @@ test('finish: üç α (0.05, 0.01, 0.001) için xlsx ve üç biçim apa; grafik 
     const s = a.finish();
     assert.deepEqual(s.sonuclar.map((o) => o.alfa), ['0.05', '0.01', '0.001']);
     for (const o of s.sonuclar) {
-      assert.ok(o.xlsx instanceof Uint8Array && o.xlsx.length > 0);
-      const apa = JSON.parse(o.apa) as Record<string, { satirlar: unknown[] }>;
+      for (const x of [o.xlsx_tr, o.xlsx_en]) assert.ok(x instanceof Uint8Array && x.length > 0);
+      // Aynı atamanın iki dildeki dosyası (Görev 11): içerik farklı.
+      assert.notDeepEqual(o.xlsx_tr, o.xlsx_en);
+      const apa = JSON.parse(o.apa_tr) as Record<string, { satirlar: unknown[] }>;
+      assert.equal(typeof o.apa_en, 'string');
       assert.deepEqual(Object.keys(apa).sort(), ['en', 'tr_nokta', 'tr_virgul']);
       for (const t of Object.values(apa)) assert.ok(t.satirlar.length > 0);
     }
-    // Üç ayrı tampon (worker üçünü de aktarır) ve farklı içerik.
-    assert.equal(new Set(s.sonuclar.map((o) => o.xlsx.buffer)).size, 3);
-    assert.notDeepEqual(s.sonuclar[0].xlsx, s.sonuclar[1].xlsx);
+    // Altı ayrı tampon (worker hepsini aktarır) ve α'lar arasında farklı içerik.
+    assert.equal(new Set(s.sonuclar.flatMap((o) => [o.xlsx_tr.buffer, o.xlsx_en.buffer])).size, 6);
+    assert.notDeepEqual(s.sonuclar[0].xlsx_tr, s.sonuclar[1].xlsx_tr);
     const rapor = JSON.parse(s.rapor) as { satirlar: unknown[] };
-    const grafik = JSON.parse(s.grafik) as unknown[];
-    assert.equal(grafik.length, rapor.satirlar.length);
+    // Ekran değerleri iki dilin biçiminde (Görev 15a).
+    const grafikTr = JSON.parse(s.grafik_tr) as { fark: string }[];
+    const grafikEn = JSON.parse(s.grafik_en) as { fark: string }[];
+    assert.equal(grafikTr.length, rapor.satirlar.length);
+    assert.equal(grafikEn.length, rapor.satirlar.length);
+    assert.deepEqual(
+      grafikEn.map((g) => g.fark),
+      grafikTr.map((g) => g.fark.replace(',', '.')),
+    );
   } finally {
     a.free();
   }
@@ -151,6 +161,38 @@ test('sablonYapilandirmadan -> sablonYaz -> sablonOku gidiş-dönüşü; sablonE
   // Şablona parametre olarak verilen α yazılır; geçersiz α GECERSIZ_YAPILANDIRMA atar.
   assert.equal(JSON.parse(sablonYapilandirmadan(YAPILANDIRMA, '0.001')).alfa, '0.001');
   assert.throws(() => sablonYapilandirmadan(YAPILANDIRMA, '0.02'), { kod: 'GECERSIZ_YAPILANDIRMA' });
+  // Atılan hata yapıdır: kod, alanlar (boş alan `null`) ve iki dilde ayrıntı (spec §6).
+  const ayniEtiket = JSON.stringify({ ...JSON.parse(sablon), grup_etiketleri: ['A', 'A'] });
+  let atilan: unknown;
+  try {
+    sablonYaz(ayniEtiket);
+  } catch (h) {
+    atilan = h;
+  }
+  assert.deepEqual(atilan, {
+    kod: 'SABLON_OKUNAMADI',
+    alanlar: {
+      satir: null,
+      sutun: null,
+      ornekler: [],
+      n_t: null,
+      n_c: null,
+      n: null,
+      sayfa: null,
+      denenen: [],
+      sayfalar: [],
+      ayrinti_anahtari: 'etiketler_ayni',
+      gosterge: null,
+      sinir: null,
+      a: null,
+      p05_yeter: null,
+      diger_sutunlar: [],
+      nokta: [],
+      virgul: [],
+    },
+    ayrinti_tr: 'Grup etiketleri aynı olamaz',
+    ayrinti_en: 'Group labels cannot be the same',
+  });
   const s = new SayfaAnalizi(new Uint8Array(readFileSync(KUCUK)), 'Katılımcılar', 1);
   try {
     const e = JSON.parse(s.sablonEslestir(sablon));

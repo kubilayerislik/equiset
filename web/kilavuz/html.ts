@@ -5,8 +5,12 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const YAYIMLANAN_SHA256 = '4d666c51b611ed21990cbb9a2f4c30aac313cbffdc3c17c9eadb5b097364e41f';
-export const KILAVUZ_SURUMU = '0.3.1';
+// v0.4.0: Görev 19c'nin (ayarlar düğmesi) commit'i 0611b65'in CI yapıtındaki (koşu 52768290886) equiset-v0.4.0.html'in
+// SHA'sı. Zincirin sırası docs/surum-yayimlama.md'dedir. SHA_YER_TUTUCU yalnız yayımdan önceki taslaklarda true olur; o
+// zaman kılavuzların ilk satırında ` yer_tutucu` işareti de bulunur.
+export const YAYIMLANAN_SHA256 = '5e78a333a265dd9c716f1220d5b83d11868f755a4e5756dc296dbf002594c06d';
+export const SHA_YER_TUTUCU: boolean = false;
+export const KILAVUZ_SURUMU = '0.4.0';
 
 export const DEPO_KOKU = fileURLToPath(new URL('../../', import.meta.url));
 export const VARSAYILAN_HTML = `web/dist-kilavuz/equiset-v${KILAVUZ_SURUMU}.html`;

@@ -2,8 +2,8 @@
 // çekirdeğin parçalarından olduğu gibi çizilir (italik <i>, üst simge <sup>, yalnız numara kalın);
 // sayılar burada biçimlenmez.
 import { useRef, useState, type ReactNode } from 'react';
-import { APA_METINLERI as M } from '../hatalar';
-import { ALFA_ETIKETI, alfaMetni } from '../metinler-v031';
+import { useDil, useMetinler } from '../metin/baglam';
+import type { Dil as ArayuzDili } from '../metin/tipler';
 import { kopyalaKisayolu, tabloHtml, tabloMetni } from '../model/kopyala';
 import type { ApaUcBicim } from '../model/durum';
 import type { Alfa } from '../tipler/cekirdek/Alfa';
@@ -12,16 +12,16 @@ import { Bolumlu } from './Bolumlu';
 
 type Dil = keyof ApaUcBicim;
 
-const SECENEKLER: { deger: Dil; icerik: string }[] = [
-  { deger: 'tr_virgul', icerik: M.trVirgul },
-  { deger: 'tr_nokta', icerik: M.trNokta },
-  { deger: 'en', icerik: M.en },
-];
+const ALFA_DEGERLERI: Alfa[] = ['0.05', '0.01', '0.001'];
 
-const ALFALAR = (['0.05', '0.01', '0.001'] satisfies Alfa[]).map((a) => ({ deger: a, icerik: alfaMetni(a) }));
+/**
+ * Kullanıcının oturumda seçtiği tablo biçimi (sayfa yenilenene kadar); yapılandırmaya ve dosyaya
+ * girmez. Seçim yoksa önizleme arayüzün diliyle açılır ve dil değişince onunla değişir (Görev 15,
+ * proje sahibi, 27 Aralık 2026): İngilizce arayüzde "English", Türkçe arayüzde "Türkçe, virgül".
+ */
+let sonSecim: Dil | null = null;
 
-/** Oturum içindeki son dil seçimi (sayfa yenilenene kadar); yapılandırmaya ve dosyaya girmez. */
-let sonDil: Dil = 'tr_virgul';
+const arayuzBicimi = (arayuz: ArayuzDili): Dil => (arayuz === 'en' ? 'en' : 'tr_virgul');
 
 function Hucre({ parcalar }: { parcalar: Parca[] }) {
   return (
@@ -71,14 +71,25 @@ async function panoyaYaz(html: string, metin: string, kaynak: HTMLElement | null
 
 /** `apa`: seçili α'nın tabloları; α seçimi durumda tutulur (indirme ve şablon da onu kullanır). */
 export function ApaTablosu({ apa, alfa, onAlfa }: { apa: ApaUcBicim; alfa: Alfa; onAlfa: (alfa: Alfa) => void }) {
-  const [dil, setDil] = useState<Dil>(sonDil);
+  const mt = useMetinler();
+  const M = mt.apaTablosu;
+  const ALFA_ETIKETI = mt.sonuc.alfaEtiketi;
+  const SECENEKLER: { deger: Dil; icerik: string }[] = [
+    { deger: 'tr_virgul', icerik: M.trVirgul },
+    { deger: 'tr_nokta', icerik: M.trNokta },
+    { deger: 'en', icerik: M.en },
+  ];
+  const ALFALAR = ALFA_DEGERLERI.map((a) => ({ deger: a, icerik: mt.sonuc.alfa(a) }));
+  const [arayuz] = useDil();
+  const [secim, setSecim] = useState<Dil | null>(sonSecim);
+  const dil = secim ?? arayuzBicimi(arayuz);
   const [ileti, setIleti] = useState('');
   const tabloRef = useRef<HTMLDivElement>(null);
   const t = apa[dil];
 
   function dilSec(d: Dil) {
-    sonDil = d;
-    setDil(d);
+    sonSecim = d;
+    setSecim(d);
     setIleti('');
   }
 
@@ -97,7 +108,7 @@ export function ApaTablosu({ apa, alfa, onAlfa }: { apa: ApaUcBicim; alfa: Alfa;
   return (
     <section id="apa-tablosu" aria-labelledby="apa-tablosu-baslik" className="flex flex-col gap-3">
       <h2 id="apa-tablosu-baslik" tabIndex={-1} className="m-0 mt-2 text-base font-semibold">
-        APA tablosu
+        {M.baslik}
       </h2>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="text-[15px] font-medium">{ALFA_ETIKETI}</span>

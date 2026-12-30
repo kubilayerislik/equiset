@@ -5,12 +5,21 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Marked, type Token, type Tokens, type TokenizerExtension } from 'marked';
+import { dilAyari, type DilAyari, type KilavuzDili, type Kisim } from './dil.ts';
 import { calismaAgaciUyarisi, dusmeIletisi, etiketKarari, paketSurumu } from './etiket.ts';
-import { BASLIK_YORUMU, CAPA_YORUMU, baglantiHedefi, isaretUzantilari, type IsaretJetonu } from './md.ts';
+import { BASLIK_YORUMU, CAPA_YORUMU, SAYFA_SONU_YORUMU, baglantiHedefi, isaretUzantilari, type IsaretJetonu } from './md.ts';
 
 export type Tarih = { yil: number; ay: number; gun: number };
-/** `baskiTarihi` verilmezse BASKI_TARIHI. */
-export type Secenek = { docsDizini: string; surum: string; depoKoku: string; baskiTarihi?: Tarih | undefined };
+/** `baskiTarihi` verilmezse BASKI_TARIHI; `dil` verilmezse Türkçe (dil.ts). */
+export type Secenek = {
+  docsDizini: string;
+  surum: string;
+  depoKoku: string;
+  baskiTarihi?: Tarih | undefined;
+  dil?: KilavuzDili | undefined;
+  /** Yöntem kılavuzu etiketsiz okununca yazılan uyarı (yontemKilavuzu); verilmezse console.warn. Testler susturur. */
+  uyar?: ((satir: string) => void) | undefined;
+};
 export type YontemBasligi = { numara: string | null; metin: string };
 
 const DEPO_URL = 'https://github.com/kubilayerislik/equiset';
@@ -18,12 +27,9 @@ const DEPO_URL = 'https://github.com/kubilayerislik/equiset';
  * Kılavuzun baskı tarihi; tarihin tek kaynağı (saat okunmaz). Kapak ve künyedeki ay, künyedeki "Bu baskı"
  * satırı ve PDF'in belge tarihi bundan türer. Kılavuz yeniden basılınca güncellenir (docs/surum-yayimlama.md).
  */
-export const BASKI_TARIHI: Tarih = { yil: 2026, ay: 12, gun: 23 };
-const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-/** Künyedeki telif ve lisans cümlesi (LICENSE, docs/LICENSE); yılı telif yılıdır, baskı tarihinden türemez. */
-const LISANS_CUMLESI =
-  '© 2026 Kubilay Erişlik. Bu kılavuz CC BY 4.0 lisansıyla paylaşılmıştır. Equiset MIT lisanslıdır.';
-const VARYANT_NOTU = 'Örnek dosyanın bu durumu göstermek için değiştirilmiş bir kopyası.';
+export const BASKI_TARIHI: Tarih = { yil: 2026, ay: 12, gun: 31 };
+// Ay adları, künyedeki telif ve lisans cümlesi (yılı telif yılıdır, baskı tarihinden türemez), değiştirilmiş kopya
+// notu ve kısımlar dile göre dil.ts'tedir.
 /** Bu piksel genişliğinden dar görseller (tek satırlık görüntüler) dar şekil olur. */
 const GENIS_ESIGI = 1400;
 /**
@@ -38,24 +44,21 @@ const SEKIL_ORANLARI = new Map([
   ['sonuc-karti.png', 91],
 ]);
 
+/**
+ * İngilizce kılavuzda farklı elle seçilen oranlar (Görev 16). Gelişmiş bölümü: İngilizce yardım satırları uzun, görsel
+ * Türkçedekinden geniş (900 px pencerede ~810 px); %74'te 14 px'lik yazı 5,4 punto olur, %90'da 6 puntonun üstündedir.
+ */
+const DIL_SEKIL_ORANLARI: Record<KilavuzDili, Map<string, number>> = {
+  tr: new Map(),
+  en: new Map([['gruplar-gelismis.png', 90]]),
+};
+
 /** Şablondaki `#sekil`in `genis` değeri: elle seçilen oran ("90%") ya da piksel genişliğine göre "true"/"false". */
-export function sekilGenisi(dosya: string, piksel: number): string {
-  const oran = SEKIL_ORANLARI.get(dosya);
+export function sekilGenisi(dosya: string, piksel: number, dil: KilavuzDili = 'tr'): string {
+  const oran = DIL_SEKIL_ORANLARI[dil].get(dosya) ?? SEKIL_ORANLARI.get(dosya);
   return oran === undefined ? String(piksel >= GENIS_ESIGI) : `${oran}%`;
 }
 
-type Kisim = { no: string; ad: string; tanitim: string | null; bolumler: number[] };
-const KISIMLAR: Kisim[] = [
-  { no: 'I', ad: 'Başlarken', tanitim: "Equiset'in ne yaptığı ve katılımcı listenizin nasıl hazırlanacağı.", bolumler: [1, 2] },
-  { no: 'II', ad: 'Adım adım', tanitim: 'Dosyayı seçmekten sonucu okumaya kadar programın beş ekranı.', bolumler: [3, 4, 5, 6] },
-  {
-    no: 'III',
-    ad: 'Sonuçlar ve sonrası',
-    tanitim: 'Excel çıktısını okumak, atamayı yeniden üretmek ve ayarları yeniden kullanmak.',
-    bolumler: [7, 8],
-  },
-  { no: 'Ek', ad: 'Ekler', tanitim: null, bolumler: [9, 10] },
-];
 /** Ek bölümler: 9 → Ek A (SSS), 10 → Ek B (sözlük). */
 const EKLER: Record<number, string> = { 9: 'A', 10: 'B' };
 const SSS_BOLUMU = 'A';
@@ -136,64 +139,98 @@ const isaretUzantisi: TokenizerExtension = {
   },
 };
 
-// "bkz." ile numara arasında satır sonu da olabilir (Markdown'da yumuşak satır sonu); büyük B de tanınır.
-// Alt bölüm numarası cümle sonu noktasıyla bitebilir ("bkz. 4.2."), ama "4.2.1" ya da "4.21" değil.
-const BKZ_BAS = /^[Bb]kz\.\s+(\d+)(?:\.(\d+)(?!\d|\.\d)|\.\s+bölüm(?![\p{L}\p{N}]))/u;
-/** "bkz. 4.2 ve 4.3", "bkz. 4.2, 4.3": sonraki her alt bölüm numarası da ayrı bir göndermedir. */
-const BKZ_DEVAM = /^(\s*,\s*|\s+ve\s+)(\d+)\.(\d+)(?!\d|\.\d)/u;
-const BKZ_TIRNAK = /^,\s+(?:"([^"]+)"|“([^”]+)”)/u;
 /**
- * Rakamla devam etmeyen izinli biçimler: düz metin "bkz. yöntem kılavuzu" ve ardından yöntem kılavuzu
- * bağlantısı gelen "bkz. [docs/kilavuz.md](kilavuz.md#…)" ("bkz. Yöntem kılavuzu, §N" olarak dizilir).
+ * Bir dilin gönderme dilbilgisi. `bas`: ilk hedef (1. grup bölüm, 2. grup alt bölüm, ya da 3. grup bütün bölüm);
+ * `devam`: sonraki alt bölüm numarası (1. grup ayırıcı); `yontem`: gönderme sayılmayan izinli biçimler;
+ * `aday`: tokenizer'ın baktığı yer (`start`), `zorunlu`: bu yerde gönderme olmalı, tanınmazsa hata.
  */
-const BKZ_YONTEM = /^[Bb]kz\.\s+(?:yöntem kılavuzu|\[docs\/kilavuz\.md\]\(kilavuz\.md[#)])/u;
-const BICIM =
-  '"bkz. 4.2", "bkz. 4.2 ve 4.3", "bkz. 2. bölüm", "bkz. 4.4, "…"", "bkz. yöntem kılavuzu" ya da "bkz. [docs/kilavuz.md](kilavuz.md#…)"';
+type GondermeDilbilgisi = {
+  aday: RegExp;
+  zorunlu: RegExp;
+  bas: RegExp;
+  devam: RegExp;
+  sonrakiNumara: RegExp;
+  yontem: RegExp;
+  bicim: string;
+};
 
-const bkzUzantisi: TokenizerExtension = {
-  name: 'bkz',
-  level: 'inline',
-  start(src: string): number | undefined {
-    const i = src.search(/[Bb]kz\./);
-    return i < 0 ? undefined : i;
+const BKZ_TIRNAK = /^,\s+(?:"([^"]+)"|“([^”]+)”)/u;
+
+const GONDERMELER: Record<KilavuzDili, GondermeDilbilgisi> = {
+  // "bkz." ile numara arasında satır sonu da olabilir (Markdown'da yumuşak satır sonu); büyük B de tanınır.
+  // Alt bölüm numarası cümle sonu noktasıyla bitebilir ("bkz. 4.2."), ama "4.2.1" ya da "4.21" değil.
+  // "bkz. 4.2 ve 4.3", "bkz. 4.2, 4.3": sonraki her alt bölüm numarası da ayrı bir göndermedir. Rakamla devam
+  // etmeyen izinli biçimler: düz metin "bkz. yöntem kılavuzu" ve ardından yöntem kılavuzu bağlantısı gelen
+  // "bkz. [docs/kilavuz.md](kilavuz.md#…)" ("bkz. Yöntem kılavuzu, §N" olarak dizilir).
+  tr: {
+    aday: /[Bb]kz\./,
+    zorunlu: /^[Bb]kz\./,
+    bas: /^[Bb]kz\.\s+(\d+)(?:\.(\d+)(?!\d|\.\d)|\.\s+bölüm(?![\p{L}\p{N}]))/u,
+    devam: /^(\s*,\s*|\s+ve\s+)(\d+)\.(\d+)(?!\d|\.\d)/u,
+    sonrakiNumara: /^(?:\s*,\s*|\s+ve\s+)\d/u,
+    yontem: /^[Bb]kz\.\s+(?:yöntem kılavuzu|\[docs\/kilavuz\.md\]\(kilavuz\.md[#)])/u,
+    bicim:
+      '"bkz. 4.2", "bkz. 4.2 ve 4.3", "bkz. 2. bölüm", "bkz. 4.4, "…"", "bkz. yöntem kılavuzu" ya da "bkz. [docs/kilavuz.md](kilavuz.md#…)"',
   },
-  tokenizer(src: string): BkzJetonu | undefined {
-    if (!/^[Bb]kz\./.test(src) || BKZ_YONTEM.test(src)) return undefined;
-    const m = BKZ_BAS.exec(src);
-    if (!m) throw new Error(`tanınmayan gönderme: "${src.slice(0, 24)}…" (biçim: ${BICIM})`);
-    const parcalar: BkzParcasi[] = [];
-    let uzunluk = 0;
-    const ekle = (ham: string, ayirici: string, bolum: string, alt: string | null): void => {
-      uzunluk += ham.length;
-      const capa = CAPA_YORUMU.exec(src.slice(uzunluk));
-      uzunluk += capa?.[0].length ?? 0;
-      parcalar.push({ ayirici, metin: ham.slice(ayirici.length), bolum, alt, konu: null, capa: capa?.[1] ?? null });
-    };
-    ekle(m[0], '', m[1] as string, m[2] ?? null);
-    if (m[2] !== undefined) {
-      for (let d = BKZ_DEVAM.exec(src.slice(uzunluk)); d; d = BKZ_DEVAM.exec(src.slice(uzunluk))) {
-        ekle(d[0], d[1] as string, d[2] as string, d[3] as string);
-      }
-    }
-    const tirnak = BKZ_TIRNAK.exec(src.slice(uzunluk));
-    if (tirnak) {
-      const son = parcalar.at(-1) as BkzParcasi;
-      if (son.capa !== null) throw new Error(`göndermede hem çapa hem tırnaklı başlık olamaz: "${src.slice(0, uzunluk)}…"`);
-      son.metin += tirnak[0];
-      son.konu = (tirnak[1] ?? tirnak[2]) as string;
-      uzunluk += tirnak[0].length;
-    }
-    // Tanınan biçimin ardından bir numara daha geliyorsa ("bkz. 2. bölüm ve 3. bölüm") sessizce düz
-    // metin kalmasın.
-    if (/^(?:\s*,\s*|\s+ve\s+)\d/u.test(src.slice(uzunluk))) {
-      throw new Error(`tanınmayan gönderme: "${src.slice(0, 40)}…" (biçim: ${BICIM})`);
-    }
-    return { type: 'bkz', raw: src.slice(0, uzunluk), parcalar };
+  // İngilizcede "see" sıradan bir sözcüktür: yalnızca ardından rakam, "Section N" ya da yöntem kılavuzu bağlantısı
+  // gelen "see" gönderme sayılır. "see 4.2", "see 4.2 and 4.3", "see Section 2", "see 4.4, "…"".
+  en: {
+    aday: /(?<![\p{L}\p{N}])[Ss]ee\s+(?=\d|[Ss]ection\s+\d)/u,
+    zorunlu: /^[Ss]ee\s+(?=\d|[Ss]ection\s+\d)/u,
+    bas: /^[Ss]ee\s+(?:(\d+)\.(\d+)(?!\d|\.\d)|[Ss]ection\s+(\d+)(?![\d]|\.\d))/u,
+    devam: /^(\s*,\s*|\s+and\s+)(\d+)\.(\d+)(?!\d|\.\d)/u,
+    sonrakiNumara: /^(?:\s*,\s*|\s+and\s+)(?:\d|[Ss]ection\s+\d)/u,
+    yontem: /^[Ss]ee\s+(?:the method guide|\[docs\/guide\.md\]\(guide\.md[#)])/u,
+    bicim: '"see 4.2", "see 4.2 and 4.3", "see Section 2", "see 4.4, "…"" or "see [docs/guide.md](guide.md#…)"',
   },
 };
 
-function lexerOlustur(): Marked {
-  return new Marked({ gfm: true, extensions: [...isaretUzantilari(), isaretUzantisi, bkzUzantisi] });
+function bkzUzantisi(g: GondermeDilbilgisi): TokenizerExtension {
+  return {
+    name: 'bkz',
+    level: 'inline',
+    start(src: string): number | undefined {
+      const i = src.search(g.aday);
+      return i < 0 ? undefined : i;
+    },
+    tokenizer(src: string): BkzJetonu | undefined {
+      if (!g.zorunlu.test(src) || g.yontem.test(src)) return undefined;
+      const m = g.bas.exec(src);
+      if (!m) throw new Error(`tanınmayan gönderme: "${src.slice(0, 24)}…" (biçim: ${g.bicim})`);
+      const parcalar: BkzParcasi[] = [];
+      let uzunluk = 0;
+      const ekle = (ham: string, ayirici: string, bolum: string, alt: string | null): void => {
+        uzunluk += ham.length;
+        const capa = CAPA_YORUMU.exec(src.slice(uzunluk));
+        uzunluk += capa?.[0].length ?? 0;
+        parcalar.push({ ayirici, metin: ham.slice(ayirici.length), bolum, alt, konu: null, capa: capa?.[1] ?? null });
+      };
+      ekle(m[0], '', (m[1] ?? m[3]) as string, m[2] ?? null);
+      if (m[2] !== undefined) {
+        for (let d = g.devam.exec(src.slice(uzunluk)); d; d = g.devam.exec(src.slice(uzunluk))) {
+          ekle(d[0], d[1] as string, d[2] as string, d[3] as string);
+        }
+      }
+      const tirnak = BKZ_TIRNAK.exec(src.slice(uzunluk));
+      if (tirnak) {
+        const son = parcalar.at(-1) as BkzParcasi;
+        if (son.capa !== null) throw new Error(`göndermede hem çapa hem tırnaklı başlık olamaz: "${src.slice(0, uzunluk)}…"`);
+        son.metin += tirnak[0];
+        son.konu = (tirnak[1] ?? tirnak[2]) as string;
+        uzunluk += tirnak[0].length;
+      }
+      // Tanınan biçimin ardından bir numara daha geliyorsa ("bkz. 2. bölüm ve 3. bölüm") sessizce düz
+      // metin kalmasın.
+      if (g.sonrakiNumara.test(src.slice(uzunluk))) {
+        throw new Error(`tanınmayan gönderme: "${src.slice(0, 40)}…" (biçim: ${g.bicim})`);
+      }
+      return { type: 'bkz', raw: src.slice(0, uzunluk), parcalar };
+    },
+  };
+}
+
+function lexerOlustur(dil: KilavuzDili): Marked {
+  return new Marked({ gfm: true, extensions: [...isaretUzantilari(), isaretUzantisi, bkzUzantisi(GONDERMELER[dil])] });
 }
 
 // ---- Kaçışlar ----
@@ -222,6 +259,9 @@ function metinKacis(s: string): string {
       .replace(/\r?\n/g, ' ')
       .replace(/[\\#*_`$@<>[\]~=\-+/]/g, '\\$&')
       .replace(/(?<!\p{L})([Bb]kz\.) +/gu, '$1~')
+      // İngilizce gönderme: "see 4.2", "see Section 2" bölünmez.
+      .replace(/(?<![\p{L}\p{N}])([Ss]ee) +(?=\d|[Ss]ection +\d)/gu, '$1~')
+      .replace(/(?<![\p{L}\p{N}])([Ss]ection) +(?=\d)/gu, '$1~')
       // Rakamdan sonraki nokta her yerde kaçar: kalın, eğik ya da bağlantı içeriği "1. adım" ile
       // başlasa da Typst onu numaralı liste sanmaz.
       .replace(/(\d)\./g, '$1\\.')
@@ -273,7 +313,8 @@ type Bolum = { sayi: number | null; gorunen: string | null; sekil: number };
 type Yer = { bolum: string | null; alt: string | null };
 
 class Cevirici {
-  private readonly lexer = lexerOlustur();
+  private readonly lexer: Marked;
+  private readonly ayar: DilAyari;
   /** "4" → "4", "9" → "A", "4.2" → "4.2": gönderme anahtarı → şablon etiketi soneki. */
   private readonly hedefler = new Map<string, string>();
   /** "4.4" (ve bütün bölüm için "4") → o bölümde kalın girişle başlayan paragraflar. */
@@ -291,6 +332,13 @@ class Cevirici {
 
   constructor(secenek: Secenek) {
     this.secenek = secenek;
+    this.ayar = dilAyari(secenek.dil ?? 'tr');
+    this.lexer = lexerOlustur(this.ayar.dil);
+  }
+
+  /** `v<sürüm>` etiketindeki yöntem kılavuzunun GitHub adresi (Türkçede docs/kilavuz.md, İngilizcede docs/guide.md). */
+  private yontemUrl(): string {
+    return `${DEPO_URL}/blob/v${this.secenek.surum}/docs/${this.ayar.yontemDosyasi}`;
   }
 
   cevir(md: string): string {
@@ -336,7 +384,7 @@ class Cevirici {
           }
           numaraliGoruldu = true;
           const sayi = Number(m[1]);
-          const yeniKisim = KISIMLAR.find((k) => k.bolumler.includes(sayi));
+          const yeniKisim = this.ayar.kisimlar.find((k) => k.bolumler.includes(sayi));
           if (!yeniKisim) throw new Error(`${sayi}. bölüm hiçbir kısma ait değil: ${metin}`);
           if (yeniKisim !== kisim) {
             kisim = yeniKisim;
@@ -345,7 +393,7 @@ class Cevirici {
           }
           const ek = EKLER[sayi];
           this.bolum = { sayi, gorunen: ek ?? String(sayi), sekil: 0 };
-          const adim = /^(Adım [^·]+?)\s*·\s*(.+)$/.exec(m[2] as string);
+          const adim = this.ayar.adimBasligi.exec(m[2] as string);
           const ad = adim ? (adim[2] as string) : (m[2] as string);
           const no = ek ? dizgi(ek) : String(sayi);
           const ust = adim ? `, ust: ${dizgi(adim[1] as string)}` : '';
@@ -393,19 +441,20 @@ class Cevirici {
       }
     }
 
-    const yontemUrl = `${DEPO_URL}/blob/v${this.secenek.surum}/docs/kilavuz.md`;
     const surum = dizgi(this.secenek.surum);
     const { yil, ay, gun } = this.secenek.baskiTarihi ?? BASKI_TARIHI;
     if (new Date(Date.UTC(yil, ay - 1, gun)).getUTCMonth() !== ay - 1) {
       throw new Error(`geçersiz baskı tarihi: ${yil}-${ay}-${gun}`);
     }
-    const ayYil = `${AYLAR[ay - 1]} ${yil}`;
+    const ayYil = `${this.ayar.aylar[ay - 1]} ${yil}`;
+    // Türkçe gövde dilini yazmaz (şablonun varsayılanı); öbür diller `dil:` ile söyler (typst-derle.ts okur).
+    const dilEki = this.ayar.dil === 'tr' ? '' : `, dil: ${dizgi(this.ayar.typstDili)}`;
     const bas = [
       '#import "/web/kilavuz/sablon/kilavuz.typ": *',
-      `#show: kilavuz.with(tarih: datetime(year: ${yil}, month: ${ay}, day: ${gun}))`,
+      `#show: kilavuz.with(tarih: datetime(year: ${yil}, month: ${ay}, day: ${gun})${dilEki})`,
       '',
       `#kapak(${surum}, ${dizgi(ayYil)})`,
-      `#kunye(${surum}, ${dizgi(ayYil)}, ${dizgi(`${gun} ${ayYil}`)}, ${dizgi(DEPO_URL)}, ${dizgi(yontemUrl)}, ${dizgi(LISANS_CUMLESI)})`,
+      `#kunye(${surum}, ${dizgi(ayYil)}, ${dizgi(`${gun} ${ayYil}`)}, ${dizgi(DEPO_URL)}, ${dizgi(this.yontemUrl())}, ${dizgi(this.ayar.lisansCumlesi)})`,
     ];
     // Giriş içindekilerden sonra ilk gövde sayfasını açar; Hızlı başlangıç aynı sayfada sürer.
     bas.push('#icindekiler()');
@@ -577,6 +626,10 @@ class Cevirici {
         return { cikti: this.tablo(j as Tokens.Table), atla: 0 };
       case 'code':
         throw new Error(`kod bloğu desteklenmez: ${j.raw.slice(0, 60)}`);
+      case 'html':
+        // Kendi satırındaki sayfa sonu yorumu (md.ts); başka HTML ve yorumlar desteklenmez.
+        if (j.raw.trim() === SAYFA_SONU_YORUMU) return { cikti: '#pagebreak(weak: true)\n', atla: 0 };
+        throw new Error(`desteklenmeyen Markdown öğesi (${j.type}): ${j.raw.slice(0, 60)}`);
       default:
         throw new Error(`desteklenmeyen Markdown öğesi (${j.type}): ${j.raw.slice(0, 60)}`);
     }
@@ -615,7 +668,7 @@ class Cevirici {
     let degistirilmis = false;
     if (sonraki?.type === 'paragraph') {
       const icerik = (sonraki as Tokens.Paragraph).tokens;
-      if (icerik.length === 1 && icerik[0]?.type === 'em' && (icerik[0] as Tokens.Em).text.trim() === VARYANT_NOTU) {
+      if (icerik.length === 1 && icerik[0]?.type === 'em' && (icerik[0] as Tokens.Em).text.trim() === this.ayar.varyantNotu) {
         degistirilmis = true;
         atla = k - i;
       }
@@ -640,7 +693,7 @@ class Cevirici {
     }
 
     const yol = `/${goreli.split(path.sep).join('/')}`;
-    const ekler = [`genis: ${sekilGenisi(path.basename(mutlak), pngGenisligi(mutlak))}`];
+    const ekler = [`genis: ${sekilGenisi(path.basename(mutlak), pngGenisligi(mutlak), this.ayar.dil)}`];
     if (degistirilmis) ekler.push('degistirilmis: true');
     ekler.push(`alt-metni: ${dizgi(g.text)}`);
     if (giris) ekler.push(`giris: [${giris.metin}]`);
@@ -846,13 +899,15 @@ class Cevirici {
   }
 
   private baglanti(l: Tokens.Link): string {
-    const yontem = /^kilavuz\.md(?:#(.+))?$/.exec(l.href);
-    const temel = `${DEPO_URL}/blob/v${this.secenek.surum}/docs/kilavuz.md`;
-    if (l.href.startsWith('kilavuz.md')) {
+    const dosya = this.ayar.yontemDosyasi;
+    const yontem = l.href.startsWith(dosya) ? /^[^#]+(?:#(.+))?$/.exec(l.href) : null;
+    const temel = this.yontemUrl();
+    if (yontem && l.href.split('#')[0] !== dosya) throw new Error(`tanınmayan bağlantı: ${l.raw}`);
+    if (yontem) {
       // Bağlantı metni yerine "Yöntem kılavuzu, §N" yazılır; başka bir metin sessizce kaybolmasın.
       const metin = duzMetin(l.tokens);
-      if (!yontem || metin !== 'docs/kilavuz.md') {
-        throw new Error(`yöntem kılavuzu bağlantısı "[docs/kilavuz.md](kilavuz.md#<çapa>)" biçiminde olmalı: ${l.raw}`);
+      if (metin !== `docs/${dosya}`) {
+        throw new Error(`yöntem kılavuzu bağlantısı "[docs/${dosya}](${dosya}#<çapa>)" biçiminde olmalı: ${l.raw}`);
       }
     }
     if (yontem) {
@@ -860,7 +915,7 @@ class Cevirici {
       const capa = decodeURIComponent(yontem[1]);
       const baslik = this.yontemBaslik().get(capa);
       if (!baslik) {
-        throw new Error(`yöntem kılavuzu çapası v${this.secenek.surum}:docs/kilavuz.md başlıklarında yok: #${capa}`);
+        throw new Error(`yöntem kılavuzu çapası v${this.secenek.surum}:docs/${dosya} başlıklarında yok: #${capa}`);
       }
       const numara = baslik.numara === null ? 'none' : dizgi(baslik.numara);
       return `#yontem(${numara}, ${dizgi(`${temel}#${encodeURIComponent(capa)}`)});`;
@@ -871,7 +926,9 @@ class Cevirici {
 
   private yontemBaslik(): Map<string, YontemBasligi> {
     if (!this.yontemBasliklari) {
-      this.yontemBasliklari = kilavuzBasliklari(yontemKilavuzu(this.secenek.depoKoku, this.secenek.surum));
+      this.yontemBasliklari = kilavuzBasliklari(
+        yontemKilavuzu(this.secenek.depoKoku, this.secenek.surum, this.secenek.uyar, this.ayar.yontemDosyasi),
+      );
     }
     return this.yontemBasliklari;
   }
@@ -880,15 +937,16 @@ class Cevirici {
 // ---- Yardımcılar ----
 
 /**
- * `v<surum>` etiketindeki docs/kilavuz.md (etiket kuralı: etiket.ts). Etiket bu kopyada yoksa ve `surum`
- * web/package.json sürümünün `-dev`'siz hâline eşitse (yayım adayı) çalışma ağacındaki docs/kilavuz.md
- * okunur ve `uyar` ile bir uyarı satırı yazılır. Öteki durumlarda etiketi ve onu getiren komutu yazan bir
+ * `v<surum>` etiketindeki docs/kilavuz.md (İngilizce kılavuzda `dosya` = guide.md; etiket kuralı: etiket.ts). Etiket
+ * bu kopyada yoksa ve `surum` web/package.json sürümünün `-dev`'siz hâline eşitse (yayım adayı) çalışma ağacındaki
+ * dosya okunur ve `uyar` ile bir uyarı satırı yazılır. Öteki durumlarda etiketi ve onu getiren komutu yazan bir
  * hata verir.
  */
 export function yontemKilavuzu(
   depoKoku: string,
   surum: string,
   uyar: (satir: string) => void = (s) => console.warn(`uyarı: ${s}`),
+  dosya = 'kilavuz.md',
 ): string {
   const etiket = `v${surum}`;
   const etiketVar =
@@ -896,8 +954,8 @@ export function yontemKilavuzu(
       .status === 0;
   const karar = etiketKarari(etiketVar, surum, paketSurumu(depoKoku));
   if (karar === 'calisma-agaci') {
-    uyar(calismaAgaciUyarisi(surum));
-    return readFileSync(path.join(depoKoku, 'docs', 'kilavuz.md'), 'utf8');
+    uyar(calismaAgaciUyarisi(surum).replace('docs/kilavuz.md', `docs/${dosya}`));
+    return readFileSync(path.join(depoKoku, 'docs', dosya), 'utf8');
   }
   if (karar === 'dus') {
     throw new Error(
@@ -906,14 +964,14 @@ export function yontemKilavuzu(
     );
   }
   try {
-    return execFileSync('git', ['-C', depoKoku, 'show', `${etiket}:docs/kilavuz.md`], {
+    return execFileSync('git', ['-C', depoKoku, 'show', `${etiket}:docs/${dosya}`], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch (hata: unknown) {
     const ayrinti = String((hata as { stderr?: unknown }).stderr || (hata as Error).message).trim();
     throw new Error(
-      `${etiket} etiketindeki docs/kilavuz.md okunamadı; ${etiket} etiketi bu kopyada olmayabilir. ` +
+      `${etiket} etiketindeki docs/${dosya} okunamadı; ${etiket} etiketi bu kopyada olmayabilir. ` +
         `Etiketi getirin: git fetch --no-tags origin "refs/tags/${etiket}:refs/tags/${etiket}" (git: ${ayrinti})`,
     );
   }

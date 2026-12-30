@@ -43,6 +43,7 @@ fn yapilandirma(
         missing: eksik,
         seed: 1,
         created_at_unix_ms: 1_700_000_000_000,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -104,7 +105,7 @@ fn kalan_kisi_bilinmeyen_alan() {
 fn girdi_ozeti_parametrelerle_ayni() {
     let mut a = atayici_yeni(KUCUK, &serde_json::to_string(&kucuk()).unwrap()).unwrap();
     assert!(a.step(u32::MAX).unwrap().kabul);
-    let xlsx = a.finish().unwrap().sonuclar.swap_remove(0).xlsx;
+    let xlsx = a.finish().unwrap().sonuclar.swap_remove(0).xlsx_tr;
     let p = equiset_core::parametreler_oku(&xlsx).unwrap();
     let ozet = girdi_ozeti_metni(KUCUK);
     assert_eq!(ozet.len(), 64);
@@ -119,10 +120,10 @@ fn sablon_xlsx_gidis() {
     let sonuclar = a.finish().unwrap().sonuclar;
     // Sonuç dosyasından okunan şablon o dosyanın α'sını taşır.
     for (o, alfa) in sonuclar.iter().zip(Alfa::HEPSI) {
-        let sablon: Sablon = serde_json::from_str(&sablon_oku_json(&o.xlsx).unwrap()).unwrap();
+        let sablon: Sablon = serde_json::from_str(&sablon_oku_json(&o.xlsx_tr).unwrap()).unwrap();
         assert_eq!(sablon.alfa, alfa);
     }
-    let sablon_json = sablon_oku_json(&sonuclar[0].xlsx).unwrap();
+    let sablon_json = sablon_oku_json(&sonuclar[0].xlsx_tr).unwrap();
     let sablon: Sablon = serde_json::from_str(&sablon_json).unwrap();
     assert_eq!(sablon.sutunlar.len(), 6);
     let s = IcSayfaAnalizi::yeni(KUCUK, SAYFA, 1).unwrap();
@@ -166,7 +167,7 @@ fn sablon_hata_kodlari() {
     assert_eq!(sablon_oku_json(b"{").unwrap_err().kod, "SABLON_OKUNAMADI");
     let sablon =
         sablon_yapilandirmadan_json(&serde_json::to_string(&kucuk()).unwrap(), "0.05").unwrap();
-    let yeni = sablon.replace("\"sablon_surumu\":2", "\"sablon_surumu\":3");
+    let yeni = sablon.replace("\"sablon_surumu\":3", "\"sablon_surumu\":4");
     assert_ne!(yeni, sablon);
     assert_eq!(
         sablon_oku_json(yeni.as_bytes()).unwrap_err().kod,

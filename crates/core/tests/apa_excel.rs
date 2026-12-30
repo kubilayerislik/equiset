@@ -3,10 +3,11 @@
 mod senaryolar;
 
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
-use equiset_core::AllocationResult;
 use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::apa::{ApaBicimi, ApaTablosu, Hucre, apa_tablosu};
+use equiset_core::io::sayfa::{SayfaGorevi, parametreler_sayfasi, sayfa_bul};
 use equiset_core::io::sonuc::{SAYFA_APA_EN, SAYFA_APA_TR, sonuc_yaz};
+use equiset_core::{AllocationResult, Dil};
 use senaryolar::{atayici, testdata, yapilandirma};
 use std::io::{Cursor, Read};
 
@@ -68,9 +69,10 @@ fn hucre_metni(d: Option<&Data>) -> String {
     }
 }
 
-fn sayfa_izgarasi(xlsx: &[u8], sayfa: &str) -> Vec<[String; S]> {
+fn sayfa_izgarasi(xlsx: &[u8], gorev: SayfaGorevi) -> Vec<[String; S]> {
     let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx.to_vec())).unwrap();
-    let r = wb.worksheet_range(sayfa).unwrap();
+    let sayfa = sayfa_bul(&wb, gorev, None).unwrap();
+    let r = wb.worksheet_range(&sayfa).unwrap();
     assert_eq!(r.start(), Some((0, 0)), "{sayfa}: A1'den başlamalı");
     let (son_satir, son_sutun) = r.end().unwrap();
     assert!(son_sutun <= 6, "{sayfa}: G sütunundan öteye taşma");
@@ -149,13 +151,70 @@ fn hucreler_modelle_ayni() {
     for r in [kucuk(), tabakali()] {
         let xlsx = sonuc_yaz(&r).unwrap();
         assert_eq!(
-            sayfa_izgarasi(&xlsx, SAYFA_APA_TR),
+            sayfa_izgarasi(&xlsx, SayfaGorevi::ApaTr),
             izgara(&apa_tablosu(&r, ApaBicimi::TrVirgul))
         );
         assert_eq!(
-            sayfa_izgarasi(&xlsx, SAYFA_APA_EN),
+            sayfa_izgarasi(&xlsx, SayfaGorevi::ApaEn),
             izgara(&apa_tablosu(&r, ApaBicimi::En))
         );
+    }
+}
+
+/// Görev 13b (proje sahibi, 27 Aralık 2026): varsayılan çiftte her APA sayfası kendi dilinin
+/// çiftini kullanır, dosyanın dilinden bağımsız; özel adlar iki sayfada da olduğu gibi kalır.
+#[test]
+fn apa_sayfalarinda_varsayilan_cift_sayfanin_dilinde() {
+    let b = testdata("ornek-kucuk.xlsx");
+    let roller = [Id, Numeric, Categorical, Unused, Unused, Unused];
+    let dosya = |dil: Dil, etiketler: (&str, &str)| {
+        let mut c = yapilandirma(&b, "Katılımcılar", &roller, 10, 10, 1);
+        c.dil = dil;
+        c.group_labels = (etiketler.0.into(), etiketler.1.into());
+        sonuc_yaz(&atayici(&b, c).0).unwrap()
+    };
+    let tr_baslik = |d: &str, k: &str| format!("{d} ve {k} Gruplarının Başlangıç Özellikleri");
+    let en_baslik =
+        |d: &str, k: &str| format!("Baseline Characteristics of the {d} and {k} Groups");
+    let denetle = |xlsx: &[u8], gorev: SayfaGorevi, baslik: String, d: &str, k: &str| {
+        let iz = sayfa_izgarasi(xlsx, gorev);
+        assert_eq!(iz[1][0], baslik, "{gorev:?}: başlık");
+        assert_eq!(
+            (iz[2][1].as_str(), iz[2][2].as_str()),
+            (d, k),
+            "{gorev:?}: grup sütunları"
+        );
+    };
+    for (dil, etiketler) in [
+        (Dil::Tr, ("Deney", "Kontrol")),
+        (Dil::En, ("Treatment", "Control")),
+        // Varsayılan çift dosyanın dilinden bağımsız tanınır.
+        (Dil::Tr, ("Treatment", "Control")),
+        (Dil::En, ("Deney", "Kontrol")),
+    ] {
+        let x = dosya(dil, etiketler);
+        denetle(
+            &x,
+            SayfaGorevi::ApaTr,
+            tr_baslik("Deney", "Kontrol"),
+            "Deney",
+            "Kontrol",
+        );
+        denetle(
+            &x,
+            SayfaGorevi::ApaEn,
+            en_baslik("Treatment", "Control"),
+            "Treatment",
+            "Control",
+        );
+    }
+    // Özel adlar (ve iki dilin karışık çifti) iki sayfada da olduğu gibi.
+    for (d, k) in [("Müdahale", "Bekleme"), ("Treatment", "Kontrol")] {
+        for dil in [Dil::Tr, Dil::En] {
+            let x = dosya(dil, (d, k));
+            denetle(&x, SayfaGorevi::ApaTr, tr_baslik(d, k), d, k);
+            denetle(&x, SayfaGorevi::ApaEn, en_baslik(d, k), d, k);
+        }
     }
 }
 
@@ -400,14 +459,14 @@ fn apa_excel_yedi_sutun_iki_sayfa() {
         let r = equiset_core::alfa_ile(&r, alfa);
         let xlsx = sonuc_yaz(&r).unwrap();
         for (sayfa, b, baslik) in [
-            (SAYFA_APA_TR, ApaBicimi::TrVirgul, "Karar (α = "),
-            (SAYFA_APA_EN, ApaBicimi::En, "Decision (α = "),
+            (SayfaGorevi::ApaTr, ApaBicimi::TrVirgul, "Karar (α = "),
+            (SayfaGorevi::ApaEn, ApaBicimi::En, "Decision (α = "),
         ] {
             let t = apa_tablosu(&r, b);
             let izg = sayfa_izgarasi(&xlsx, sayfa);
-            assert_eq!(izg, izgara(&t), "{sayfa}");
+            assert_eq!(izg, izgara(&t), "{sayfa:?}");
             // Alt başlık (4. satır): Değişken, deney, kontrol, Test, Karar, p, SMD.
-            assert!(izg[3][4].starts_with(baslik), "{sayfa}: {:?}", izg[3]);
+            assert!(izg[3][4].starts_with(baslik), "{sayfa:?}: {:?}", izg[3]);
             assert_eq!(izg[3][5], "p");
             assert_eq!(izg[3][6], "SMD");
             // Kapalı bilgilerin satırlarında Karar dolu.
@@ -425,9 +484,10 @@ fn apa_excel_yedi_sutun_iki_sayfa() {
 }
 
 /// Sayfanın tam dökümü (hücre türüyle).
-fn dokum(xlsx: &[u8], sayfa: &str) -> Vec<Vec<String>> {
+fn dokum(xlsx: &[u8], gorev: SayfaGorevi) -> Vec<Vec<String>> {
     let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx.to_vec())).unwrap();
-    let r = wb.worksheet_range(sayfa).unwrap();
+    let sayfa = sayfa_bul(&wb, gorev, None).unwrap();
+    let r = wb.worksheet_range(&sayfa).unwrap();
     r.rows()
         .map(|s| s.iter().map(|h| format!("{h:?}")).collect())
         .collect()
@@ -438,9 +498,8 @@ fn parametreler(xlsx: &[u8]) -> (Vec<Vec<String>>, serde_json::Value) {
     let mut json = String::new();
     let mut diger = Vec::new();
     let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx.to_vec())).unwrap();
-    let r = wb
-        .worksheet_range(equiset_core::io::sonuc::SAYFA_PARAMETRELER)
-        .unwrap();
+    let ad = parametreler_sayfasi(&mut wb).unwrap();
+    let r = wb.worksheet_range(&ad).unwrap();
     for s in r.rows() {
         if s[0].to_string().starts_with("yapilandirma_json_") {
             json.push_str(&s[2].to_string());
@@ -462,8 +521,8 @@ fn alfa_atamayi_ve_denge_sayfasini_degistirmez() {
     assert_eq!(json0["config"]["alfa"], "0.05");
     json0["config"]["alfa"] = serde_json::Value::Null;
     for (x, beklenen) in dosyalar.iter().zip(["0.05", "0.01", "0.001"]) {
-        for sayfa in ["Atama", "Denge raporu"] {
-            assert_eq!(dokum(x, sayfa), dokum(&dosyalar[0], sayfa), "{sayfa}");
+        for sayfa in [SayfaGorevi::Atama, SayfaGorevi::Denge] {
+            assert_eq!(dokum(x, sayfa), dokum(&dosyalar[0], sayfa), "{sayfa:?}");
         }
         let (diger, mut json) = parametreler(x);
         assert_eq!(diger, diger0);
@@ -473,7 +532,7 @@ fn alfa_atamayi_ve_denge_sayfasini_degistirmez() {
     }
     // APA sayfaları α'ya göre değişir.
     assert_ne!(
-        dokum(&dosyalar[0], SAYFA_APA_TR),
-        dokum(&dosyalar[1], SAYFA_APA_TR)
+        dokum(&dosyalar[0], SayfaGorevi::ApaTr),
+        dokum(&dosyalar[1], SayfaGorevi::ApaTr)
     );
 }

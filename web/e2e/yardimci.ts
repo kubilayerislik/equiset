@@ -83,6 +83,43 @@ export const test = temel.extend<{ denetim: Denetim; beklenenCspIhlali: string |
 
 export { expect };
 
+/** Üst çubuğun sağındaki ayarlar (çark) düğmesi ve paneli (Görev 19c; proje sahibi, 30 Aralık 2026). */
+export const ayarlarDugmesi = (page: Page) => page.getByTestId('ayarlar-dugmesi');
+export const ayarlarPaneli = (page: Page) => page.getByTestId('ayarlar-paneli');
+
+/** Ayarlar panelini (kapalıysa) çark düğmesiyle açar. */
+export async function ayarlariAc(page: Page) {
+  const dugme = ayarlarDugmesi(page);
+  if ((await dugme.getAttribute('aria-expanded')) !== 'true') await dugme.click();
+  await expect(dugme).toHaveAttribute('aria-expanded', 'true');
+  await expect(ayarlarPaneli(page)).toBeVisible();
+}
+
+/** Ayarlar panelini Escape ile kapatır. */
+export async function ayarlariKapat(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(ayarlarDugmesi(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(ayarlarPaneli(page)).toBeHidden();
+}
+
+/** Arayüz dilini ayarlar panelindeki açılır listeden seçer; panel sonra kapanır. */
+export async function dilSec(page: Page, kod: 'tr' | 'en') {
+  await ayarlariAc(page);
+  await ayarlarPaneli(page).getByRole('combobox').selectOption(kod);
+  await expect(page.locator('html')).toHaveAttribute('lang', kod);
+  await ayarlariKapat(page);
+}
+
+/** Temayı ayarlar panelinden seçer (ilk düğme Açık, ikincisi Koyu; adlar dile göre); panel sonra kapanır. */
+export async function temaSec(page: Page, tema: 'acik' | 'koyu') {
+  await ayarlariAc(page);
+  const dugme = ayarlarPaneli(page).getByRole('group').getByRole('button').nth(tema === 'acik' ? 0 : 1);
+  await dugme.click();
+  await expect(dugme).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('html')).toHaveAttribute('data-tema', tema);
+  await ayarlariKapat(page);
+}
+
 /**
  * Sonucu atamaya bağlı e2e testlerinin sabit başlangıç sayısı (Görev 29). Tohumsuz test her
  * koşuda başka bir atama görür; Görev 27'de bir satırın ▲ alıp almaması koşudan koşuya değişti.
@@ -103,6 +140,72 @@ export async function sabitTohum(page: Page, tohum = SABIT_TOHUM) {
  */
 export async function genisYaziTipi(page: Page) {
   await page.addStyleTag({ content: '*{font-family: Verdana, "DejaVu Sans", sans-serif !important}' });
+}
+
+/**
+ * Ekranda görünen metinler: görünür metin düğümleri, görünür öğelerin `aria-label`, `title`,
+ * `placeholder`, `alt` öznitelikleri, metin kutularının değerleri ve belge başlığı. `lang`'ı
+ * sayfanınkinden başka bir dil olan alt ağaçlar (ör. dil düğmesindeki "Türkçe", Türkçe APA
+ * önizlemesi) atlanır: o metin bilerek o dildedir.
+ */
+async function gorunurMetinler(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sayfaDili = (document.documentElement.lang || '').toLowerCase().slice(0, 2);
+    const baskaDilde = (el: Element) =>
+      (el.closest('[lang]')?.getAttribute('lang') ?? '').toLowerCase().slice(0, 2) !== sayfaDili;
+    const gorunur = (el: Element) => el.checkVisibility({ visibilityProperty: true });
+    // Önekler Türkçe harfsiz: denetimin kendisi Türkçe harf aramaktadır.
+    const metinler: string[] = [`[document.title] ${document.title}`];
+    const gezgin = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let d = gezgin.nextNode(); d; d = gezgin.nextNode()) {
+      const metin = d.textContent?.trim();
+      const ust = d.parentElement;
+      if (!metin || !ust || ust.closest('script, style')) continue;
+      if (baskaDilde(ust) || !gorunur(ust)) continue;
+      metinler.push(metin);
+    }
+    for (const el of document.body.querySelectorAll('*')) {
+      if (baskaDilde(el) || !gorunur(el)) continue;
+      for (const a of ['aria-label', 'title', 'placeholder', 'alt']) {
+        const v = el.getAttribute(a)?.trim();
+        if (v) metinler.push(`[${a}] ${v}`);
+      }
+      if ((el instanceof HTMLInputElement && el.type !== 'file') || el instanceof HTMLTextAreaElement) {
+        if (el.value.trim()) metinler.push(`[value] ${el.value.trim()}`);
+      }
+    }
+    return metinler;
+  });
+}
+
+const TURKCE_HARF = /[çğıİöşüÇĞÖŞÜ]/;
+/**
+ * Türkçe sayı biçimleri: virgüllü ondalık (APA'nın sıfırsız ",045"'i dahil), önde yüzde işareti,
+ * "bin"/"milyon", "sn". İngilizce binlik ayırıcı ("1,234") eşleşmez.
+ */
+const TURKCE_SAYI = [
+  /\d,\d{1,2}(?!\d)/,
+  /(^|[^\d,.])0,\d/,
+  /(^|[\s(=<>])[<>]?,\d/,
+  /%\s?\d/,
+  /\d (bin|milyon)\b/,
+  /\d sn\b/,
+];
+
+/**
+ * İngilizce ekranda Türkçe kalıntı denetimi (Görev 15): görünen hiçbir metinde Türkçe harf ve
+ * Türkçe sayı biçimi (dil verilmeden çağrılan biçimlendirme işlevlerinin izi; Görev 8 M3) yoktur.
+ * Kullanıcı verisi hariç tutulmaz; çağıran İngilizce başlıklı ve değerli bir dosya kullanır.
+ */
+export async function ingilizceEkranDenetle(page: Page, ekran: string) {
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  const metinler = await gorunurMetinler(page);
+  const harfli = metinler.filter((t) => TURKCE_HARF.test(t));
+  const sayili = metinler.filter((t) => TURKCE_SAYI.some((d) => d.test(t)));
+  // Yumuşak: bir koşuda bütün ekranların bulguları birlikte görünür; test yine düşer.
+  expect.soft(harfli, `${ekran}: İngilizce ekranda Türkçe harf`).toEqual([]);
+  expect.soft(sayili, `${ekran}: İngilizce ekranda Türkçe sayı biçimi`).toEqual([]);
+  expect(metinler.length, `${ekran}: denetlenen metin sayısı`).toBeGreaterThan(5);
 }
 
 /** Sayfa genişliği ve sağ kenarı pencereyi aşan öğeler (hata iletisi için). */

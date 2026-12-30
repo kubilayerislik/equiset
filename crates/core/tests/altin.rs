@@ -14,26 +14,31 @@
 //! Yenileme kuralı için `testdata/altin/README.md`. Yerelde `EQUISET_ALTIN_GUNCELLE=1`
 //! yazar; anlamsal döküm değişmişse ayrıca `EQUISET_ALTIN_ANLAMSAL=1` gerekir.
 
-mod ortak;
+mod altin_senaryolari;
 
+use altin_senaryolari::{
+    AltinSenaryo, COKME, KAPALI, KAPALI_SAYFA, ata, dilde, kapali_yapilandirma,
+};
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
-use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
-use equiset_core::io::sonuc::{
-    SAYFA_APA_EN, SAYFA_APA_TR, SAYFA_ATAMA, SAYFA_DENGE, SAYFA_PARAMETRELER, sonuc_yaz,
-};
+use equiset_core::io::sayfa::{SayfaGorevi, parametreler_sayfasi, sayfa_bul};
+use equiset_core::io::sonuc::sonuc_yaz;
 use equiset_core::{
-    AcceptanceProb, Alfa, AllocationConfig, AllocationResult, Allocator, ColumnSpec, Grup,
-    MissingMethod, Role, Tur, Uyari, Value as Deger, analyze_sheet, interpret, parse_sheet,
+    Alfa, AllocationConfig, AllocationResult, Dil, Grup, Tur, Uyari, Value as Deger, analyze_sheet,
+    interpret, parametreler_oku,
 };
-use ortak::{kimlik, sutunlar};
 use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::io::Cursor;
 
-const TABAKALI: &[u8] = include_bytes!("../../../testdata/tabakali-600.xlsx");
-const KUCUK: &[u8] = include_bytes!("../../../testdata/ornek-kucuk.xlsx");
-const EKSIK: &[u8] = include_bytes!("../../../testdata/eksik-veri.xlsx");
+/// Altın dökümdeki sayfalar, sırasıyla; anahtar dosyanın dilindeki varsayılan sayfa adıdır.
+const GOREVLER: [SayfaGorevi; 5] = [
+    SayfaGorevi::Atama,
+    SayfaGorevi::Denge,
+    SayfaGorevi::Parametreler,
+    SayfaGorevi::ApaTr,
+    SayfaGorevi::ApaEn,
+];
 
 const A_KUCUK: &str = include_str!("../../../testdata/altin/1c-ornek_kucuk.json");
 const A_ORT: &str = include_str!("../../../testdata/altin/1c-eksik_veri_ortalama.json");
@@ -41,6 +46,15 @@ const A_DIS: &str = include_str!("../../../testdata/altin/1c-eksik_veri_disarida
 const A_TAB: &str = include_str!("../../../testdata/altin/1c-tabakali_600.json");
 const A_COKME: &str = include_str!("../../../testdata/altin/1c-cokme.json");
 const A_KAPALI: &str = include_str!("../../../testdata/altin/1c-kapali_bilgiler.json");
+
+// İngilizce altınlar (plan Görev 13): aynı senaryolar İngilizce arayüzde (`config.dil` İngilizce,
+// varsayılan grup adları "Treatment"/"Control"). Sayfa anahtarları İngilizce sayfa adlarıdır.
+const EN_KUCUK: &str = include_str!("../../../testdata/altin/en-ornek_kucuk.json");
+const EN_ORT: &str = include_str!("../../../testdata/altin/en-eksik_veri_ortalama.json");
+const EN_DIS: &str = include_str!("../../../testdata/altin/en-eksik_veri_disarida.json");
+const EN_TAB: &str = include_str!("../../../testdata/altin/en-tabakali_600.json");
+const EN_COKME: &str = include_str!("../../../testdata/altin/en-cokme.json");
+const EN_KAPALI: &str = include_str!("../../../testdata/altin/en-kapali_bilgiler.json");
 
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
@@ -64,13 +78,14 @@ fn hucre(d: &Data) -> String {
     }
 }
 
-fn dokum(xlsx: &[u8], sayfa: &str) -> Vec<Vec<String>> {
+/// Görevin sayfasının dökümü; sayfa ürünün bulma işleviyle bulunur (spec §4.2).
+fn dokum(xlsx: &[u8], gorev: SayfaGorevi) -> Vec<Vec<String>> {
     let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx.to_vec())).unwrap();
-    let r = wb.worksheet_range(sayfa).unwrap();
+    let ad = sayfa_bul(&wb, gorev, None).unwrap();
+    let r = wb.worksheet_range(&ad).unwrap();
     r.rows().map(|s| s.iter().map(hucre).collect()).collect()
 }
 
-const COKME: &[u8] = include_bytes!("../../../testdata/altin/cokme-girdi.xlsx");
 /// Donmuş girdinin SHA-256'sı; sapma bağımlılık değil girdi sapmasıdır.
 const COKME_SHA256: &str = "fc10ca4b6b170257574327cc15bd002ae9f5f291eec96c481189e4e3d4fb3f8c";
 
@@ -106,76 +121,58 @@ fn cokme_girdisi() -> Vec<u8> {
     wb.save_to_buffer().unwrap()
 }
 
-struct Senaryo {
-    ad: &'static str,
-    bayt: Vec<u8>,
-    sayfa: &'static str,
-    roller: Vec<Role>,
-    n_t: u32,
-    n_c: u32,
-    p_a: AcceptanceProb,
-    eksik: MissingMethod,
-    tohum: u64,
-}
-
-/// Rol listesiyle kurulan senaryonun yapılandırması (α = 0,05).
-fn yapilandirma(s: &Senaryo) -> AllocationConfig {
-    let p = parse_sheet(&s.bayt, s.sayfa, 1).unwrap();
-    assert_eq!(p.headers.len(), s.roller.len(), "{}", s.ad);
-    AllocationConfig {
-        input_name: "altin.xlsx".into(),
-        sheet: s.sayfa.into(),
-        header_row: 1,
-        kimlik_sutunu: kimlik(&s.roller),
-        columns: sutunlar(&p.headers, &s.roller),
-        n_t: s.n_t,
-        n_c: s.n_c,
-        group_labels: ("Deney".into(), "Kontrol".into()),
-        p_a: s.p_a,
-        alfa: Alfa::A05,
-        missing: s.eksik,
-        seed: s.tohum,
-        created_at_unix_ms: 1_700_000_000_000,
-    }
-}
-
-/// Atamayı sonuna kadar koşturur.
-fn ata(ad: &str, bayt: &[u8], c: AllocationConfig) -> AllocationResult {
-    let mut a = Allocator::new(bayt, c).unwrap();
-    assert!(a.step(u32::MAX).unwrap().accepted, "{ad}");
-    a.finish().unwrap()
-}
-
+/// Sonuç dosyasının altın dökümü. Sayfa anahtarları dosyanın dilindeki varsayılan sayfa adlarıdır
+/// (Türkçe altınlarda "Atama", "Denge raporu", …; İngilizcelerde "Assignment", "Balance report", …).
 fn uret(ad: &str, bayt: &[u8], c: AllocationConfig) -> Value {
+    let dil = c.dil;
     let sonuc = ata(ad, bayt, c);
     let xlsx = sonuc_yaz(&sonuc).unwrap();
-    let atama = dokum(&xlsx, SAYFA_ATAMA);
+    // Görev 9: birden çok uyan Parametreler sayfası reddi altın dosyaları etkilemez;
+    // varsayılan adlı sayfa bulunur ve makine JSON'u okunur.
+    let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx.clone())).unwrap();
+    assert_eq!(
+        parametreler_sayfasi(&mut wb).unwrap(),
+        SayfaGorevi::Parametreler.varsayilan_ad(dil),
+        "{ad}"
+    );
+    assert_eq!(parametreler_oku(&xlsx).unwrap().config.dil, dil, "{ad}");
     let mut sayfalar = Map::new();
-    sayfalar.insert(
-        SAYFA_ATAMA.into(),
-        json!(sha(serde_json::to_string(&atama).unwrap().as_bytes())),
-    );
-    sayfalar.insert(SAYFA_DENGE.into(), json!(dokum(&xlsx, SAYFA_DENGE)));
-    sayfalar.insert(
-        SAYFA_PARAMETRELER.into(),
-        json!(dokum(&xlsx, SAYFA_PARAMETRELER)),
-    );
-    sayfalar.insert(SAYFA_APA_TR.into(), json!(dokum(&xlsx, SAYFA_APA_TR)));
-    sayfalar.insert(SAYFA_APA_EN.into(), json!(dokum(&xlsx, SAYFA_APA_EN)));
+    for g in GOREVLER {
+        let d = dokum(&xlsx, g);
+        let deger = if g == SayfaGorevi::Atama {
+            json!(sha(serde_json::to_string(&d).unwrap().as_bytes()))
+        } else {
+            json!(d)
+        };
+        sayfalar.insert(g.varsayilan_ad(dil).into(), deger);
+    }
     json!({ "xlsx_sha256": sha(&xlsx), "sayfalar": Value::Object(sayfalar) })
 }
 
-#[cfg(not(target_family = "wasm"))]
-fn yol(ad: &str) -> std::path::PathBuf {
-    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join(format!("../../testdata/altin/1c-{ad}.json"))
+/// Altın dosyanın adı (uzantısız): Türkçe `1c-<ad>`, İngilizce `en-<ad>`.
+fn dosya_adi(ad: &str, dil: Dil) -> String {
+    match dil {
+        Dil::Tr => format!("1c-{ad}"),
+        Dil::En => format!("en-{ad}"),
+    }
 }
 
-fn dogrula(s: &Senaryo, gomulu: &str) {
-    dogrula_yapilandirma(s.ad, &s.bayt, yapilandirma(s), gomulu);
+#[cfg(not(target_family = "wasm"))]
+fn yol(dosya: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../../testdata/altin/{dosya}.json"))
+}
+
+/// Senaryoyu verilen arayüz dilinde koşturup altınla karşılaştırır (İngilizcede grup adları
+/// varsayılan çiftse İngilizce çifte döner; `altin_senaryolari::dilde`).
+fn dogrula(s: AltinSenaryo, dil: Dil, gomulu: &str) {
+    dogrula_yapilandirma(s.ad, s.bayt, dilde(&s.config, dil), gomulu);
 }
 
 fn dogrula_yapilandirma(ad: &str, bayt: &[u8], c: AllocationConfig, gomulu: &str) {
+    let dil = c.dil;
+    let dosya = dosya_adi(ad, dil);
+    let ad = dosya.as_str();
     let yeni = uret(ad, bayt, c);
     #[cfg(not(target_family = "wasm"))]
     if std::env::var("EQUISET_ALTIN_GUNCELLE").as_deref() == Ok("1") {
@@ -206,13 +203,7 @@ fn dogrula_yapilandirma(ad: &str, bayt: &[u8], c: AllocationConfig, gomulu: &str
         "{}: altın dosya boş; EQUISET_ALTIN_GUNCELLE=1 ile üretin",
         ad
     );
-    for sayfa in [
-        SAYFA_ATAMA,
-        SAYFA_DENGE,
-        SAYFA_PARAMETRELER,
-        SAYFA_APA_TR,
-        SAYFA_APA_EN,
-    ] {
+    for sayfa in GOREVLER.map(|g| g.varsayilan_ad(dil)) {
         assert_eq!(
             yeni["sayfalar"][sayfa], beklenen["sayfalar"][sayfa],
             "{}: '{}' sayfasının anlamsal dökümü altından farklı (bu bir hatadır)",
@@ -231,88 +222,57 @@ fn dogrula_yapilandirma(ad: &str, bayt: &[u8], c: AllocationConfig, gomulu: &str
 
 #[test]
 fn ornek_kucuk() {
-    dogrula(
-        &Senaryo {
-            ad: "ornek_kucuk",
-            bayt: KUCUK.to_vec(),
-            sayfa: "Katılımcılar",
-            roller: vec![Id, Numeric, Categorical, Unused, Unused, Unused],
-            n_t: 10,
-            n_c: 10,
-            p_a: AcceptanceProb::P05,
-            eksik: MissingMethod::MeanIndicator,
-            tohum: 1,
-        },
-        A_KUCUK,
-    );
-}
-
-fn eksik_senaryo(ad: &'static str, eksik: MissingMethod) -> Senaryo {
-    Senaryo {
-        ad,
-        bayt: EKSIK.to_vec(),
-        sayfa: "Sheet1",
-        roller: vec![Id, Numeric, Numeric, Categorical, Unused, Unused, Unused],
-        n_t: 8,
-        n_c: 8,
-        p_a: AcceptanceProb::P01,
-        eksik,
-        tohum: 7,
-    }
+    dogrula(altin_senaryolari::ornek_kucuk(), Dil::Tr, A_KUCUK);
 }
 
 #[test]
 fn eksik_veri_ortalama() {
-    dogrula(
-        &eksik_senaryo("eksik_veri_ortalama", MissingMethod::MeanIndicator),
-        A_ORT,
-    );
+    dogrula(altin_senaryolari::eksik_veri_ortalama(), Dil::Tr, A_ORT);
 }
 
 #[test]
 fn eksik_veri_disarida() {
-    dogrula(
-        &eksik_senaryo("eksik_veri_disarida", MissingMethod::ExcludeRows),
-        A_DIS,
-    );
+    dogrula(altin_senaryolari::eksik_veri_disarida(), Dil::Tr, A_DIS);
 }
 
 #[test]
 fn tabakali_600() {
-    dogrula(
-        &Senaryo {
-            ad: "tabakali_600",
-            bayt: TABAKALI.to_vec(),
-            sayfa: "Sheet1",
-            roller: vec![
-                Id, Numeric, Numeric, Numeric, Unused, Unused, Stratum, Unused,
-            ],
-            n_t: 50,
-            n_c: 50,
-            p_a: AcceptanceProb::P01,
-            eksik: MissingMethod::MeanIndicator,
-            tohum: 20_261_211,
-        },
-        A_TAB,
-    );
+    dogrula(altin_senaryolari::tabakali_600(), Dil::Tr, A_TAB);
 }
 
 #[test]
 fn cokme() {
-    dogrula(
-        &Senaryo {
-            ad: "cokme",
-            bayt: COKME.to_vec(),
-            sayfa: "Sheet1",
-            roller: vec![Id, Numeric, Stratum],
-            n_t: 5,
-            n_c: 5,
-            p_a: AcceptanceProb::P05,
-            eksik: MissingMethod::MeanIndicator,
-            tohum: 3,
-        },
-        A_COKME,
-    );
+    dogrula(altin_senaryolari::cokme(), Dil::Tr, A_COKME);
+}
+
+#[test]
+fn en_ornek_kucuk() {
+    dogrula(altin_senaryolari::ornek_kucuk(), Dil::En, EN_KUCUK);
+}
+
+#[test]
+fn en_eksik_veri_ortalama() {
+    dogrula(altin_senaryolari::eksik_veri_ortalama(), Dil::En, EN_ORT);
+}
+
+#[test]
+fn en_eksik_veri_disarida() {
+    dogrula(altin_senaryolari::eksik_veri_disarida(), Dil::En, EN_DIS);
+}
+
+#[test]
+fn en_tabakali_600() {
+    dogrula(altin_senaryolari::tabakali_600(), Dil::En, EN_TAB);
+}
+
+#[test]
+fn en_cokme() {
+    dogrula(altin_senaryolari::cokme(), Dil::En, EN_COKME);
+}
+
+#[test]
+fn en_kapali_bilgiler() {
+    dogrula(altin_senaryolari::kapali_bilgiler(), Dil::En, EN_KAPALI);
 }
 
 #[test]
@@ -341,12 +301,10 @@ fn cokme_girdisi_uret() {
 // Kaygı puanı (gruba bağlı kurulmuş, p < α) kapalı; Kayıt tarihi kullanılamaz. Eksik veri yöntemi
 // "dışarıda bırak": kapalı sütundaki boş hücre kimseyi atamadan çıkarmamalı.
 
-const KAPALI: &[u8] = include_bytes!("../../../testdata/altin/kapali-girdi.xlsx");
+// Girdi (`KAPALI`, `KAPALI_SAYFA`) ve yapılandırma (`kapali_yapilandirma`): `altin_senaryolari`.
 /// Donmuş girdinin SHA-256'sı (bkz. `cokme-girdi.xlsx` ile aynı kural).
 const KAPALI_SHA256: &str = "52ef59eede065b266ac4d1d9093f45f888587ce38e14ddd35d5f28d325cd5ab5";
-const KAPALI_SAYFA: &str = "Katılımcılar";
 const KAPALI_N: u32 = 40;
-const KAPALI_TOHUM: u64 = 20_261_218;
 const KAPALI_KAYGI: &str = "Kaygı puanı";
 
 /// Nadir seçenekler: Van, Kars, Muş birer kişi (40 kişide %5'in altı; öneri "Diğer"e birleştirir,
@@ -427,41 +385,6 @@ fn kapali_girdisi(kaygi: Option<&[f64]>) -> Vec<u8> {
     wb.save_to_buffer().unwrap()
 }
 
-/// Yapılandırma, arayüzün izlediği yoldan: türler ve kimlik dosyanın önerisinden
-/// (`analyze_sheet`), birleştirme yok; yalnızca Yaş ve Cinsiyet dengelenir. α = 0,01.
-fn kapali_yapilandirma(bayt: &[u8]) -> AllocationConfig {
-    let sema = analyze_sheet(bayt, KAPALI_SAYFA, 1).unwrap();
-    let columns = sema
-        .columns
-        .iter()
-        .map(|c| ColumnSpec {
-            index: c.index,
-            header: c.header.clone(),
-            tur: c.tur,
-            dengelensin: matches!(c.header.as_str(), "Yaş" | "Cinsiyet"),
-            esit_dagit: false,
-            merges: vec![],
-            ondalik_ayirici: Default::default(),
-            apa_goster: true,
-        })
-        .collect();
-    AllocationConfig {
-        input_name: "altin.xlsx".into(),
-        sheet: KAPALI_SAYFA.into(),
-        header_row: 1,
-        kimlik_sutunu: sema.kimlik_onerisi,
-        columns,
-        n_t: 20,
-        n_c: 20,
-        group_labels: ("Deney".into(), "Kontrol".into()),
-        p_a: AcceptanceProb::P05,
-        alfa: Alfa::A01,
-        missing: MissingMethod::ExcludeRows,
-        seed: KAPALI_TOHUM,
-        created_at_unix_ms: 1_700_000_000_000,
-    }
-}
-
 /// Satır sırasıyla gruplar (`kodlama.persons` → satır).
 fn satir_gruplari(r: &AllocationResult) -> Vec<Grup> {
     let mut g = vec![Grup::Atanmadi; r.sayfa.rows.len()];
@@ -473,12 +396,7 @@ fn satir_gruplari(r: &AllocationResult) -> Vec<Grup> {
 
 #[test]
 fn kapali_bilgiler() {
-    dogrula_yapilandirma(
-        "kapali_bilgiler",
-        KAPALI,
-        kapali_yapilandirma(KAPALI),
-        A_KAPALI,
-    );
+    dogrula(altin_senaryolari::kapali_bilgiler(), Dil::Tr, A_KAPALI);
 }
 
 /// Senaryonun kurgusu: önerilen türler, eksik sayıları, nadir seçenek önerisi, α.
@@ -516,11 +434,7 @@ fn kapali_bilgiler_kurgusu() {
     let sehir = &sema.columns[4];
     assert_eq!(
         sehir.rare_merge.as_ref().map(|m| m.from.clone()),
-        Some(vec![
-            "Van".to_string(),
-            "Kars".to_string(),
-            "Muş".to_string()
-        ]),
+        Some(vec!["Van".into(), "Kars".into(), "Muş".into()]),
         "Şehir'de nadir seçenek önerisi olmalı (kapalıyken uygulanmaz)"
     );
     let c = kapali_yapilandirma(KAPALI);
@@ -545,8 +459,8 @@ fn kapali_bilgiler_atamayi_degistirmez() {
     assert_eq!(tam.kodlama.persons.len() as u32, KAPALI_N);
     assert!(tam.atama.gruplar.iter().all(|g| *g != Grup::Atanmadi));
     let tam_xlsx = sonuc_yaz(&tam).unwrap();
-    let tam_atama = dokum(&tam_xlsx, SAYFA_ATAMA);
-    let tam_denge = dokum(&tam_xlsx, SAYFA_DENGE);
+    let tam_atama = dokum(&tam_xlsx, SayfaGorevi::Atama);
+    let tam_denge = dokum(&tam_xlsx, SayfaGorevi::Denge);
 
     // Donmuş dosyanın "Kaygı puanı" bu atamanın gruplarına bağlı.
     let gruplar = satir_gruplari(&tam);
@@ -583,8 +497,8 @@ fn kapali_bilgiler_atamayi_degistirmez() {
             s
         })
         .collect();
-    assert_eq!(tam_atama_st_siz, dokum(&sutunsuz_xlsx, SAYFA_ATAMA));
-    assert_eq!(tam_denge, dokum(&sutunsuz_xlsx, SAYFA_DENGE));
+    assert_eq!(tam_atama_st_siz, dokum(&sutunsuz_xlsx, SayfaGorevi::Atama));
+    assert_eq!(tam_denge, dokum(&sutunsuz_xlsx, SayfaGorevi::Denge));
 
     // (2) Aynı dosya, bütün kapalı bilgiler kullanılamaz: Atama sayfası bayt dökümüyle aynı.
     let mut c = kapali_yapilandirma(KAPALI);
@@ -601,11 +515,13 @@ fn kapali_bilgiler_atamayi_degistirmez() {
     let kapalisiz_xlsx = sonuc_yaz(&kapalisiz).unwrap();
     assert_eq!(
         sha(serde_json::to_string(&tam_atama).unwrap().as_bytes()),
-        sha(serde_json::to_string(&dokum(&kapalisiz_xlsx, SAYFA_ATAMA))
-            .unwrap()
-            .as_bytes())
+        sha(
+            serde_json::to_string(&dokum(&kapalisiz_xlsx, SayfaGorevi::Atama))
+                .unwrap()
+                .as_bytes()
+        )
     );
-    assert_eq!(tam_denge, dokum(&kapalisiz_xlsx, SAYFA_DENGE));
+    assert_eq!(tam_denge, dokum(&kapalisiz_xlsx, SayfaGorevi::Denge));
 }
 
 #[test]

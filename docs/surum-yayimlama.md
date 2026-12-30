@@ -11,7 +11,7 @@ v0.2.0 ve v0.3.0 yayımlanırken izlenen sıra. Her yeni sürümde maddeler sır
   - Sınır: dalın açık bir PR'ı varken yalnızca belge değiştiren bir push yine `pull_request` koşusunu başlatır,
     çünkü PR'ın farkında kod da vardır.
 - [ ] Yapıtla elle denetim: CI'ın koştuğu son commit'in koşusundan CI yapıtı (`equiset-yapit`) indirilir. Yapıt
-  `e2e-sayisi` işinde, üç tarayıcının e2e'si ve sayı koruması geçtikten sonra yüklenir. `equiset-v<sürüm>.html` ve `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt` dosyalarının SHA-256'ları ve koşunun bağlantısı kayda yazılır. Elle denetim bu HTML dosyasının kendisiyle Safari, Chrome ve Edge'de yapılır (v0.3.0 için `docs/faz2-kapi.md`, "v0.3.0 yayın öncesi elle denetim").
+  `e2e-sayisi` işinde, üç tarayıcının e2e'si ve sayı koruması geçtikten sonra yüklenir. `equiset-v<sürüm>.html`, `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt` ve `equiset-v<sürüm>-third-party-licenses.txt` dosyalarının SHA-256'ları ve koşunun bağlantısı kayda yazılır. Elle denetim bu HTML dosyasının kendisiyle Safari, Chrome ve Edge'de yapılır (v0.3.0 için `docs/faz2-kapi.md`, "v0.3.0 yayın öncesi elle denetim").
 
 ### Derleme üçüncü taraf bildiriminde durursa
 
@@ -36,14 +36,14 @@ Derleme, lisansı eksik ya da izinli listede olmayan paketi adıyla yazar ve dur
 - [ ] PR `main`'e birleştirme commit'iyle birleştirilir.
 - [ ] Birleştirme commit'ine açıklamalı etiket konur: `git tag -a v<sürüm> -m "Equiset v<sürüm> — <kısa özet>"`, ardından `git push origin v<sürüm>`.
 - [ ] Etiketin R doğrulaması (`dogrulama.yml`, `v*` etiketlerinde koşar) ve CI'ı yeşil.
-- [ ] Etiketin CI yapıtındaki `equiset-v<sürüm>.html` ve `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt` dosyalarının SHA-256'ları, elle denetlenen yapıttakilerle aynı.
+- [ ] Etiketin CI yapıtındaki `equiset-v<sürüm>.html`, `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt` ve `equiset-v<sürüm>-third-party-licenses.txt` dosyalarının SHA-256'ları, elle denetlenen yapıttakilerle aynı.
 
 ## Release
 
-- [ ] Taslak Release açılır: etiket `v<sürüm>`, elle denetlenen `equiset-v<sürüm>.html` (ve yapıttaki `.html.sha256`), aynı yapıttaki `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt`, sürüm notu.
+- [ ] Taslak Release açılır: etiket `v<sürüm>`, elle denetlenen `equiset-v<sürüm>.html` (ve yapıttaki `.html.sha256`), aynı yapıttaki `equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt` ve `equiset-v<sürüm>-third-party-licenses.txt`, sürüm notu (dosya listesinde iki lisans dosyası da yazar).
 - [ ] Release yayımlanır.
 - [ ] Yayımlanan `equiset-v<sürüm>.html` Release'ten yeniden indirilir (`gh release download v<sürüm> -p 'equiset-v<sürüm>.html' -D <geçici klasör>`); SHA-256'sı denetlenen dosyanınkiyle aynı. Sonuç kayda yazılır.
-- [ ] Üçüncü taraf lisans dosyası da Release'ten yeniden indirilir (`gh release download v<sürüm> -p 'equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt' -D <geçici klasör>`); `shasum -a 256` çıktısı kayıttaki SHA-256 ile aynı. Uygulamadaki "Lisanslar" penceresi aynı metni gösterir; bunu CI denetler (`web/e2e/lisanslar.spec.ts`).
+- [ ] İki üçüncü taraf lisans dosyası da Release'ten yeniden indirilir (`gh release download v<sürüm> -p 'equiset-v<sürüm>-ucuncu-taraf-lisanslari.txt' -p 'equiset-v<sürüm>-third-party-licenses.txt' -D <geçici klasör>`); `shasum -a 256` çıktıları kayıttaki SHA-256'larla aynı. Uygulamadaki "Lisanslar" penceresi arayüz diline göre aynı metni gösterir; bunu CI denetler (`web/e2e/lisanslar.spec.ts`).
 - [ ] Kullanım kılavuzu yayımlanan dosyayla tutarlı: `metinler.json`'daki SHA, Release'teki SHA ile aynı.
   - **Sıra (v0.3.1'den beri).** Kılavuz Release'ten sonra değil, yayımdan önce, SHA zincirinin "kılavuz commit'i"
     adımında üretilir (yukarıda, "Birleştirme ve etiket"). Görseller sürüm commit'inin CI yapıtından alınır. Release'ten
@@ -53,6 +53,7 @@ Derleme, lisansı eksik ya da izinli listede olmayan paketi adıyla yazar ve dur
     - `web/kilavuz/typst.ts` içindeki `BASKI_TARIHI` (tarihin tek kaynağı: kapak ve künyedeki ay ve yıl, künyedeki "Bu baskı" satırı ve PDF'in belge tarihi bundan türer) ile `web/kilavuz/typst.test.ts` içinde beklenen tarihler;
     - `web/kilavuz/typst.test.ts` içindeki sabit `0.3.0` değerleri (`SECENEK`, `YONTEM` ve beklenen çıktılar) ile `web/kilavuz/html.test.ts` içindeki sürüm. CI yalnızca `KILAVUZ_SURUMU` etiketini getirir; eski sürümde kalan test CI'da etiketi bulamaz.
   - PDF: `pnpm kilavuz:pdf` (`web/dist-kilavuz/equiset-kullanim-kilavuzu-v<sürüm>.pdf`); PDF Release'e eklenir, SHA-256'sı sürüm notuna yazılır.
+  - İngilizce kılavuz (v0.4.0'dan beri; Görev 16): görseller ve `texts.json` `EQUISET_KILAVUZ_DIL=en EQUISET_HTML=<aynı dosya> pnpm kilavuz:gorseller` (İngilizce arayüz ve `equiset-sample.xlsx`; çıktı `docs/user-guide/images/`), PDF `pnpm kilavuz:pdf en` (`web/dist-kilavuz/equiset-user-guide-v<sürüm>.pdf`). `docs/user-guide.md`'nin ilk satırı Türkçe kılavuzunkiyle aynı sürüm ve SHA'yı taşır. Yayımdan önceki taslaklarda SHA bir yer tutucudur (yerel aday derleme; ilk satırda ` yer_tutucu`, `web/kilavuz/html.ts`'te `SHA_YER_TUTUCU = true`); kılavuz commit'inde CI yapıtının SHA'sı yazılır, işaret iki dosyada da kalkar ve `SHA_YER_TUTUCU` `false` olur; iki PDF de Release'e eklenir, ikisinin SHA-256'sı sürüm notuna yazılır. Yöntem kılavuzunun İngilizcesi `docs/guide.md`'dir; İngilizce kılavuzun bağlantıları onun başlıklarına gider. `pnpm test:unit` iki dilin denetimlerini birlikte koşar.
 - [ ] Kılavuz bir sürüm içinde yeniden basılırsa künyedeki baskı tarihi güncellenir, Release'teki PDF değiştirilir ve katılımcılara bildirilir. Baskı tarihi: `web/kilavuz/typst.ts` içindeki `BASKI_TARIHI`.
 
 ## Sonra

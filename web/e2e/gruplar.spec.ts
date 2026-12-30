@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
+import { tr } from '../src/metin/tr';
 import { test, expect, htmlYolu } from './yardimci';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
@@ -253,7 +254,7 @@ test('Kopyala: panoya yazar; pano yoksa alanın metni seçilir', async ({ page }
     .toEqual([0, deger.length, true]);
 });
 
-test('şablon kaydet: equiset-ayarlar-ornek-kucuk.json, sablon_surumu 2, başlangıç sayısı yok', async ({ page }) => {
+test('şablon kaydet: equiset-ayarlar-ornek-kucuk.json, sablon_surumu 3, başlangıç sayısı yok', async ({ page }) => {
   await gruplaraGec(page, ORNEK_KUCUK);
   await gelismisAc(page);
   const deger = await tohum(page).inputValue();
@@ -263,8 +264,39 @@ test('şablon kaydet: equiset-ayarlar-ornek-kucuk.json, sablon_surumu 2, başlan
   expect(d.suggestedFilename()).toBe('equiset-ayarlar-ornek-kucuk.json');
   const metin = await readFile(await d.path(), 'utf8');
   const json = JSON.parse(metin) as Record<string, unknown>;
-  expect(json.sablon_surumu).toBe(2);
+  expect(json.sablon_surumu).toBe(3);
+  // Dil şablona yazılmaz (spec §4.1).
+  expect(metin).not.toContain('"dil"');
   expect(metin).not.toContain('"seed"');
   expect(metin).not.toContain(deger);
   expect(json.grup_etiketleri).toEqual(['Deney', 'Kontrol']);
+});
+
+// Görev 12c: Gruplar, hatayla saklanan hassasiyeti hata gösterimine geçirir. Azami çekim hatası gerçek
+// veriyle üretilmez; `atamaBaslat` iletisi Worker'a gitmez, yerine Worker'dan o hata gelmiş sayılır.
+test('AZAMI_CEKIM_ASILDI: 0,05 ile yapılan atamanın hatası kısa biçimde; sonra hassasiyet değişse de öyle', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const asil = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, m: unknown, ...geri: unknown[]) {
+      const istek = m as { tur?: string; id?: number };
+      if (istek.tur !== 'atamaBaslat') return (asil as (...a: unknown[]) => void).call(this, m, ...geri);
+      const data = { tur: 'hata', id: istek.id, kod: 'AZAMI_CEKIM_ASILDI', alanlar: {}, ayrinti: { tr: '', en: '' } };
+      setTimeout(() => this.dispatchEvent(new MessageEvent('message', { data })));
+    } as typeof Worker.prototype.postMessage;
+  });
+  await gruplaraGec(page, ORNEK_KUCUK);
+  await gelismisAc(page);
+  const hassasiyet = page.getByRole('group', { name: 'Denge hassasiyeti' });
+  await hassasiyet.getByRole('button', { name: '0,05', exact: true }).click();
+  await page.getByTestId('devam').click();
+
+  const kutu = page.getByTestId('hata-kutusu');
+  await expect(kutu).toContainText(tr.hata.azamiCekim05);
+  await expect(page).toHaveURL(/#adim-3$/);
+  await gelismisAc(page);
+  await hassasiyet.getByRole('button', { name: '0,001', exact: true }).click();
+  await expect(hassasiyet.getByRole('button', { name: '0,001', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(kutu).toContainText(tr.hata.azamiCekim05);
 });

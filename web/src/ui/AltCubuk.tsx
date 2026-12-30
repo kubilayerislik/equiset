@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useMetinler } from '../metin/baglam';
 
 type Ozellikler = {
   /** Verilirse "Geri" düğmesi gösterilir. */
@@ -14,6 +15,7 @@ type Ozellikler = {
  * cümleyle yazar; dar ekranda neden alt satıra iner.
  */
 export function AltCubuk({ geri, devamMetni, devamNedeni, onDevam }: Ozellikler) {
+  const m = useMetinler().ortak;
   const nedenKimligi = useId();
   const pasif = devamNedeni !== null;
   return (
@@ -24,7 +26,7 @@ export function AltCubuk({ geri, devamMetni, devamNedeni, onDevam }: Ozellikler)
           onClick={geri}
           className="rounded-full bg-surface-2 px-[22px] py-[11px] font-medium text-ink"
         >
-          Geri
+          {m.geri}
         </button>
       )}
       <span className="flex-1" />

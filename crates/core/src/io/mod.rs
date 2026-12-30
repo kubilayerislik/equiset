@@ -4,6 +4,7 @@ pub(crate) mod eski;
 pub mod parametreler;
 pub mod parse;
 pub mod read;
+pub mod sayfa;
 pub mod sonuc;
 
 pub use parametreler::{SonucParametreleri, parametreler_oku};

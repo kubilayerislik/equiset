@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use equiset_core::{
-    AllocationResult, Ayirici, DUZEY_EKSIK, Grup, Role, Tur, Value, interpret_with, level_key,
+    AllocationResult, Ayirici, Dil, Duzey, Grup, Role, Tur, Value, interpret_with, level_key,
 };
 
 #[path = "../tests/senaryolar/mod.rs"]
@@ -128,7 +128,11 @@ fn yaz_ham(dizin: &std::path::Path, ad: &str, s: &AllocationResult) {
                     d => panic!("ham.csv: sayısal sütunda beklenmeyen değer: {d:?}"),
                 }
             } else {
-                let k = level_key(&interpret_with(c, None)).unwrap_or_else(|| DUZEY_EKSIK.into());
+                // Düzeyin Türkçe adı (eksik: "Eksik"); R betikleri bu metinleri okur.
+                let k = level_key(&interpret_with(c, None))
+                    .unwrap_or(Duzey::Eksik)
+                    .goster(Dil::Tr)
+                    .into_owned();
                 guvenli(&k);
                 write!(o, ",{k}").unwrap();
             }
@@ -160,7 +164,12 @@ fn main() {
                 "tabakali_birlesik: birleşme beklenir"
             );
             for m in &s.plan.birlesmeler {
-                println!("birleşme: {:?} -> {}", m.kaynak_etiketler, m.hedef_etiket);
+                let kaynak: Vec<String> = m
+                    .kaynak_etiketler
+                    .iter()
+                    .map(|e| e.goster(Dil::Tr))
+                    .collect();
+                println!("birleşme: {kaynak:?} -> {}", m.hedef_etiket.goster(Dil::Tr));
             }
         }
         yaz(&dizin, sen.ad, s, &sen.maske, sen.bosluk);

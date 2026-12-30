@@ -1,17 +1,13 @@
 // Bilgiler ekranı (tasarım §5.2, §6.3): kişileri tanıtan sütun, dengelenecek bilgilerin seçimi,
 // tür, tabaka, ondalık ayırıcı sorusu, "Diğer" birleştirmesi, şablon eşleştirmesi ve kimlik sorusu.
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import type { EkranOzellikleri } from '../App';
-import {
-  BOS_SUTUN_ACIKLAMASI,
-  SABIT_SUTUN_ACIKLAMASI,
-  hataGosterimi,
-  kapaliCeliskiMetni,
-  uyariMetni,
-  veListesi,
-} from '../hatalar';
+import { bosAlanlar, hataGosterimi, uyariMetni, veListesi } from '../hatalar';
+import { useDil, useMetinler } from '../metin/baglam';
+import type { Dil, Metinler, Parca } from '../metin/tipler';
 import {
   apaKutusuVar,
+  bilgiUyarilari,
   cokSecenekBilgisi,
   devamNedeni,
   kilitNedeni,
@@ -22,19 +18,10 @@ import {
   type Durum,
   type Eylem,
 } from '../model/durum';
-import { baslikSoruEki, ondalikSorusu, sayiOkunusu } from '../model/sayi-okunusu';
+import { baslikSoruEki, ondalikOkunuslari, ondalikSorusu } from '../model/sayi-okunusu';
 import { sayiOlmayanUyarisi } from '../model/sayi-olmayan';
+import { duzeyAdi } from '../model/duzey';
 import { digerBirlestirmeleri, sutunTuru } from '../model/yapilandirma';
-import {
-  ANAHTAR_DURUMU,
-  APA_GOSTER_ETIKETI,
-  BILGILER_ALT_SATIRI,
-  ESIT_DAGIT_ETIKETI,
-  ESIT_DAGIT_YARDIMI,
-  KULLANILAMAZ_TURU,
-  TUMU_DURUMU,
-  TUR_YARDIMI,
-} from '../metinler-v031';
 import type { ColumnSchema } from '../tipler/cekirdek/ColumnSchema';
 import type { OndalikAyirici } from '../tipler/cekirdek/OndalikAyirici';
 import type { Uyari } from '../tipler/cekirdek/Uyari';
@@ -61,11 +48,21 @@ function uyariSutunu(u: Uyari): string | null {
   return 'sutun' in u && typeof u.sutun === 'string' ? u.sutun : null;
 }
 
+/** Düz ve kalın parçalardan metin. */
+function Parcalar({ parcalar }: { parcalar: Parca[] }) {
+  return (
+    <>
+      {parcalar.map((p, i) => (typeof p === 'string' ? <Fragment key={i}>{p}</Fragment> : <b key={i}>{p.kalin}</b>))}
+    </>
+  );
+}
+
 function Rozet({ durum }: { durum: BilgiAyari['durum'] }) {
+  const m = useMetinler().bilgiler;
   if (durum === 'normal') return null;
   return (
     <span data-testid="rozet" className="ml-1.5 inline-block rounded-full bg-info-bg px-2 py-0.5 align-[1px] text-xs font-normal text-info">
-      {durum === 'yeni' ? 'Yeni' : 'Gözden geçirin'}
+      {durum === 'yeni' ? m.rozetYeni : m.rozetGozden}
     </span>
   );
 }
@@ -76,39 +73,37 @@ type Secenek = { ayirici: OndalikAyirici; metin: string };
  * Belirsiz ayırıcı sorusu ve iki seçenek. Metin ve düğmeler örneğin iki okunuşudur; okunuş
  * üretilemezse (beklenmeyen örnek) genel soru ve "Nokta"/"Virgül" düğmeleri.
  */
-function ayiriciSorusu(baslik: string, ornek: string | undefined): { metin: string; secenekler: Secenek[] } {
+function ayiriciSorusu(
+  baslik: string,
+  ornek: string | undefined,
+  m: Metinler,
+  dil: Dil,
+): { metin: string; secenekler: Secenek[] } {
   if (ornek !== undefined) {
-    try {
-      const metin = ondalikSorusu(baslik, ornek);
+    const o = ondalikOkunuslari(ornek, dil);
+    if (o) {
       const noktali = ornek.includes('.');
-      const binlik = sayiOkunusu(ornek, noktali ? 'virgul' : 'nokta');
-      const ondalik = sayiOkunusu(ornek, noktali ? 'nokta' : 'virgul');
-      if (binlik && ondalik)
-        return {
-          metin,
-          secenekler: [
-            { ayirici: noktali ? 'virgul' : 'nokta', metin: binlik.okunus },
-            { ayirici: noktali ? 'nokta' : 'virgul', metin: ondalik.okunus },
-          ],
-        };
-    } catch {
-      // Aşağıdaki genel soruya düşülür.
+      return {
+        metin: ondalikSorusu(baslik, ornek, m, dil),
+        secenekler: [
+          { ayirici: noktali ? 'virgul' : 'nokta', metin: o.binlik.okunus },
+          { ayirici: noktali ? 'nokta' : 'virgul', metin: o.ondalik.okunus },
+        ],
+      };
     }
   }
   return {
-    metin:
-      ornek !== undefined
-        ? `${baslik} sütununda ${ornek} yazıyor. Ondalık ayırıcı hangisi?`
-        : `${baslik} sütunundaki sayılarda ondalık ayırıcı hangisi?`,
+    metin: m.bilgiler.ondalikGenel(baslik, ornek),
     secenekler: [
-      { ayirici: 'nokta', metin: 'Nokta' },
-      { ayirici: 'virgul', metin: 'Virgül' },
+      { ayirici: 'nokta', metin: m.bilgiler.nokta },
+      { ayirici: 'virgul', metin: m.bilgiler.virgul },
     ],
   };
 }
 
 function AyiriciSorusu({ b, ornek, gonder }: { b: BilgiAyari; ornek: string | undefined; gonder: Gonder }) {
-  const { metin, secenekler } = ayiriciSorusu(b.baslik, ornek);
+  const [dil] = useDil();
+  const { metin, secenekler } = ayiriciSorusu(b.baslik, ornek, useMetinler(), dil);
   return (
     <div data-testid="ayirici-sorusu" className="rounded-[14px] bg-warning-bg px-4 py-3.5 text-[15px] text-warning">
       <p className="m-0">{metin}</p>
@@ -134,17 +129,16 @@ function AyiriciSorusu({ b, ornek, gonder }: { b: BilgiAyari; ornek: string | un
  * seçilirse sütun APA tablosuna girer, seçime uymayan sayılar boş sayılır (tasarım §7.1).
  */
 function KapaliCeliski({ b, gonder }: { b: BilgiAyari; gonder: Gonder }) {
+  const m = useMetinler().bilgiler;
   const secenekler: Secenek[] = [
-    { ayirici: 'nokta', metin: 'Nokta' },
-    { ayirici: 'virgul', metin: 'Virgül' },
+    { ayirici: 'nokta', metin: m.nokta },
+    { ayirici: 'virgul', metin: m.virgul },
   ];
   return (
     <div data-testid="kapali-celiski" className="rounded-[14px] bg-warning-bg px-4 py-3.5 text-[15px] text-warning">
-      <p className="m-0">{kapaliCeliskiMetni(b.baslik)}</p>
-      <code data-testid="hata-kodu" className="mt-1 block select-text font-mono text-xs">
-        ONDALIK_AYIRICI_CELISKI
-      </code>
-      <div role="group" aria-label={`${b.baslik} ondalık ayırıcı`} className="mt-2.5 flex flex-wrap gap-2">
+      {/* Yönlendirme (spec §7): kod gösterilmez. */}
+      <p className="m-0">{m.kapaliCeliski(b.baslik)}</p>
+      <div role="group" aria-label={m.ayiriciGrubu(b.baslik)} className="mt-2.5 flex flex-wrap gap-2">
         {secenekler.map((s) => (
           <button
             key={s.ayirici}
@@ -162,12 +156,13 @@ function KapaliCeliski({ b, gonder }: { b: BilgiAyari; gonder: Gonder }) {
 }
 
 function DigerOnerisi({ durum, b, gonder }: { durum: Durum; b: BilgiAyari; gonder: Gonder }) {
+  const mt = useMetinler();
   const birlestirmeler = digerBirlestirmeleri(durum, b.index);
   if (birlestirmeler.length === 0) return null;
-  const cumleler = birlestirmeler.map((m) => {
-    const ozet = `Az görülen ${m.from.length} seçenek (${m.from.join(', ')})`;
-    return b.digerBirlestir ? `${ozet} “${m.to}” adıyla birlikte ele alınacak.` : `${ozet} ayrı tutulacak.`;
-  });
+  const ad = (d: Parameters<typeof duzeyAdi>[0]) => duzeyAdi(d, mt);
+  const cumleler = birlestirmeler.map((m) =>
+    mt.bilgiler.digerOnerisi(m.from.length, m.from.map(ad).join(', '), b.digerBirlestir ? ad(m.to) : null),
+  );
   return (
     <p data-testid="diger-onerisi" className="m-0 text-sm text-ink-2">
       {cumleler.join(' ')}
@@ -177,7 +172,7 @@ function DigerOnerisi({ durum, b, gonder }: { durum: Durum; b: BilgiAyari; gonde
         className={`${BAG} text-sm`}
         onClick={() => gonder({ tur: 'digerDegistir', index: b.index, birlestir: !b.digerBirlestir })}
       >
-        {b.digerBirlestir ? 'Ayrı tut' : 'Birleştir'}
+        {b.digerBirlestir ? mt.bilgiler.ayriTut : mt.bilgiler.birlestir}
       </button>
     </p>
   );
@@ -199,6 +194,9 @@ function BilgiSatiri({
   /** Onay düğmesi kalkınca odak satırın anahtarına taşınır. */
   onOnayla: (index: number) => void;
 }) {
+  const mt = useMetinler();
+  const m = mt.bilgiler;
+  const [dil] = useDil();
   const kategorik = b.tur === 'secenek';
   const kilit = kilitNedeni(durum, b.index);
   // Kimlik sorusundaki iki sütun soruyla onaylanır; o sürede ayrıca onay istenmez.
@@ -213,25 +211,24 @@ function BilgiSatiri({
   // Kapalı ve önerisi kullanılamaz olan sütun yapılandırmaya `kullanilamaz` gider; tür yazısı da
   // bunu söyler (metin tablosu bölüm 4, 1. gözlem).
   const kullanilamaz = sutunTuru(b) === 'kullanilamaz';
-  const tur = kullanilamaz ? KULLANILAMAZ_TURU : kategorik ? `${sutun?.distinct ?? 0} seçenek` : 'Sayı';
+  const tur = kullanilamaz ? m.kullanilamazTuru : kategorik ? m.secenekSayisi(sutun?.distinct ?? 0) : m.sayi;
   const diger = digerBirlestirmeleri(durum, b.index).length > 0;
-  const cokSecenek = cokSecenekBilgisi(durum, b);
+  const cokSecenek = cokSecenekBilgisi(durum, b, mt);
   // "APA tablosunda göster" yalnız kapalı satırda (§13); kimlik benzeri sütunda neden satırı.
   const apaKutusu = apaKutusuVar(durum, b);
-  const apaNedeni = kimlikBenzeriNedeni(durum, b);
+  const apaNedeni = kimlikBenzeriNedeni(durum, b, mt);
   // Tek değer + boş hücreli sütun (Görev 31a): boşların eksik sayıldığını söyleyen ileti.
-  const tekDegerBos = tekDegerBosIletisi(durum, b);
+  const tekDegerBos = tekDegerBosIletisi(durum, b, mt);
   // "Diğer" önerisi varken aynı seçenekleri anan nadir düzey uyarısı yinelenmez; çok seçenek
   // bilgisi görünürken aynı sütunun çok düzeyli uyarısı da yinelenmez.
   // Sayı olmayan değer uyarısı sütunun şimdiki türüne göre sütun verisinden kurulur; şemadaki
   // kopyası (yalnız önerilen tür sayıysa gelir) yinelenmesin diye burada elenir. Metin o anki
   // eksik veri yöntemiyle kurulur (Görev 33).
   const sayiOlmayan = sayiOlmayanUyarisi(sutun, b, durum.gelismis.eksik);
-  const gosterilenUyarilar = uyarilar.filter(
-    (u) =>
-      !(diger && u.kod === 'NADIR_DUZEY') &&
-      !(cokSecenek && u.kod === 'COK_DUZEYLI') &&
-      u.kod !== 'SAYI_OLMAYAN_DEGER',
+  // B2(a): kapalı seçenek sütununun çok seçenek uyarısı (çekirdeğin şemasında olmayanlar) burada
+  // eklenir; açıkken yerine çok seçenek bilgisi çıkar, aynı uyarı iki kez gösterilmez.
+  const gosterilenUyarilar = bilgiUyarilari(durum, b, uyarilar, mt).filter(
+    (u) => !(diger && u.kod === 'NADIR_DUZEY') && u.kod !== 'SAYI_OLMAYAN_DEGER',
   );
 
   const altlar = [
@@ -246,10 +243,13 @@ function BilgiSatiri({
       <HataKutusu
         key="celiski"
         tur="hata"
-        {...hataGosterimi(
-          'ONDALIK_AYIRICI_CELISKI',
-          `sütun: ${b.baslik}; nokta örnekleri: ${celiski.nokta.join(', ')}; virgül örnekleri: ${celiski.virgul.join(', ')}`,
-        )}
+        {...hataGosterimi({
+          kod: 'ONDALIK_AYIRICI_CELISKI',
+          // Çekirdeğin bu hatadaki alanları (spec §6): sütun, nokta ve virgül örnekleri.
+          alanlar: { ...bosAlanlar(), sutun: b.baslik, nokta: celiski.nokta, virgul: celiski.virgul },
+          // İleti alanlardan kurulur; ayrıntı ayrıca gösterilmez.
+          ayrinti: { tr: '', en: '' },
+        }, dil)}
       />
     ),
     b.acik && kategorik && <DigerOnerisi key="diger" durum={durum} b={b} gonder={gonder} />,
@@ -265,12 +265,12 @@ function BilgiSatiri({
     ),
     sayiOlmayan && (
       <p key="sayi-olmayan" data-testid="sutun-uyarisi" className={`m-0 ${BILGI_KUTUSU}`}>
-        {uyariMetni(sayiOlmayan.uyari, undefined, sayiOlmayan.ayrinti)}
+        {uyariMetni(sayiOlmayan.uyari, undefined, sayiOlmayan.ayrinti, undefined, mt)}
       </p>
     ),
     ...gosterilenUyarilar.map((u, i) => (
       <p key={`uyari-${i}`} data-testid="sutun-uyarisi" className={`m-0 ${BILGI_KUTUSU}`}>
-        {uyariMetni(u)}
+        {uyariMetni(u, undefined, undefined, undefined, mt)}
       </p>
     )),
   ].filter(Boolean);
@@ -280,7 +280,7 @@ function BilgiSatiri({
       data-testid="bilgi-satiri"
       data-baslik={b.baslik}
       data-index={b.index}
-      className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 border-b border-line py-3.5"
+      className="flex flex-wrap content-start items-center gap-x-3.5 gap-y-2.5 border-b border-line py-3.5"
     >
       <div className="min-w-0 flex-1">
         <div className="font-medium break-words">
@@ -296,11 +296,11 @@ function BilgiSatiri({
               {' · '}
               <button
                 type="button"
-                aria-label={`türü değiştir: ${b.baslik}`}
+                aria-label={m.turuDegistirEtiketi(b.baslik)}
                 className={`${BAG} text-sm`}
                 onClick={() => gonder({ tur: 'turDegistir', index: b.index, yeniTur: kategorik ? 'sayi' : 'secenek' })}
               >
-                türü değiştir
+                {m.turuDegistir}
               </button>
             </>
           )}
@@ -315,10 +315,10 @@ function BilgiSatiri({
                   aria-describedby={`esit-dagit-yardimi-${b.index}`}
                   onChange={(e) => gonder({ tur: 'tabakaDegistir', index: b.index, tabaka: e.currentTarget.checked })}
                 />
-                {ESIT_DAGIT_ETIKETI}
+                {m.esitDagitEtiketi}
               </label>
               <span id={`esit-dagit-yardimi-${b.index}`} data-testid="esit-dagit-yardimi" className="mt-0.5 block">
-                {ESIT_DAGIT_YARDIMI}
+                {m.esitDagitYardimi}
               </span>
             </>
           )}
@@ -335,7 +335,7 @@ function BilgiSatiri({
                     gonder({ tur: 'apaGosterDegistir', index: b.index, goster: e.currentTarget.checked })
                   }
                 />
-                {APA_GOSTER_ETIKETI}
+                {m.apaGosterEtiketi}
               </label>
             </>
           )}
@@ -344,27 +344,27 @@ function BilgiSatiri({
       {onayBekliyor && (
         <button
           type="button"
-          aria-label={`Onayla: ${b.baslik}`}
+          aria-label={m.onaylaEtiketi(b.baslik)}
           className={IKINCIL_DUGME}
           onClick={() => onOnayla(b.index)}
         >
-          Onayla
+          {m.onayla}
         </button>
       )}
       {kilit && (
         <span id={`sabit-${b.index}`} data-testid="sabit-aciklama" className="min-w-0 flex-1 text-right text-sm text-ink-2">
-          {kilit === 'bos' ? BOS_SUTUN_ACIKLAMASI : SABIT_SUTUN_ACIKLAMASI}
+          {kilit === 'bos' ? m.bosSutunAciklamasi : m.sabitSutunAciklamasi}
         </span>
       )}
       {/* Görünür durum yazısı (metin tablosu a); 900 pikselin altında gizli. Ekran okuyucu durumu
           anahtarın aria-checked'inden duyar, yazı yinelenmesin diye aria-hidden. */}
       <span data-testid="anahtar-durumu" aria-hidden="true" className="hidden text-sm text-ink-2 min-[900px]:inline">
 
-        {ANAHTAR_DURUMU(b.acik)}
+        {m.anahtarDurumu(b.acik)}
       </span>
       <Anahtar
         acik={b.acik}
-        etiket={`${b.baslik} dengelensin`}
+        etiket={m.dengelensinEtiketi(b.baslik)}
         disabled={kilit !== null && !b.acik}
         aciklamaKimligi={kilit ? `sabit-${b.index}` : undefined}
         onDegis={(acik) => gonder({ tur: acik ? 'bilgiAc' : 'bilgiKapa', index: b.index })}
@@ -376,6 +376,8 @@ function BilgiSatiri({
 
 /** Şablon eşleşmesinin özeti: yeni bilgi sayısı, dosyada olmayanlar, bulunamayan düzeyler. */
 function SablonBandi({ durum }: { durum: Durum }) {
+  const mt = useMetinler();
+  const m = mt.bilgiler;
   const e = durum.sablon?.eslesme;
   if (!e) return null;
   // Çakışma sorusunun yeni kimlik sütunu soruyla onaylanır; sayıma girmez.
@@ -385,29 +387,24 @@ function SablonBandi({ durum }: { durum: Durum }) {
   const gozden = e.sutunlar.filter((s) => s.durum === 'gozden_gecir' && !soruda(s.baslik)).length;
   return (
     <div data-testid="sablon-bandi" className="mb-3.5 rounded-[14px] bg-info-bg px-4 py-3 text-[15px] text-info">
-      Önceki ayarlar uygulandı.
-      {yeni > 0 && gozden === 0 && (
-        <>
-          {' '}
-          Bu dosyada <b>{yeni} yeni bilgi</b> var; gözden geçirip onaylayın.
-        </>
-      )}
-      {yeni === 0 && gozden > 0 && (
-        <>
-          {' '}
-          <b>{gozden} bilgiyi</b> gözden geçirip onaylayın.
-        </>
-      )}
-      {yeni > 0 && gozden > 0 && (
-        <>
-          {' '}
-          Bu dosyada <b>{yeni} yeni bilgi</b> var ve <b>{gozden} bilgi</b> gözden geçirilmeli; onaylayın.
-        </>
-      )}
-      {e.dosyada_olmayan.length > 0 && ` ${veListesi(e.dosyada_olmayan)} bu dosyada yok, atlandı.`}
+      {m.sablonUygulandi}
+      {(yeni > 0 || gozden > 0) && ' '}
+      {yeni > 0 && gozden === 0 && <Parcalar parcalar={m.sablonYeni(yeni)} />}
+      {yeni === 0 && gozden > 0 && <Parcalar parcalar={m.sablonGozden(gozden)} />}
+      {yeni > 0 && gozden > 0 && <Parcalar parcalar={m.sablonYeniVeGozden(yeni, gozden)} />}
+      {e.dosyada_olmayan.length > 0 && m.sablonDosyadaYok(veListesi(e.dosyada_olmayan, mt))}
       {e.bulunamayan_duzeyler
         .filter((d) => d.duzeyler.length > 0)
-        .map((d) => ` ${d.sutun}: ${veListesi(d.duzeyler)} bu dosyada yok.`)
+        .map((d) =>
+          m.sablonDuzeyYok(
+            d.sutun,
+            veListesi(
+              d.duzeyler.map((x) => duzeyAdi(x, mt)),
+              mt,
+            ),
+            d.duzeyler.length,
+          ),
+        )
         .join('')}
     </div>
   );
@@ -415,14 +412,12 @@ function SablonBandi({ durum }: { durum: Durum }) {
 
 /** Şablonla dosyanın farklı kimlik önerdiği durumda tek düz soru ve iki düğme. */
 function KimlikSorusu({ durum, onSec }: { durum: Durum; onSec: (index: number) => void }) {
+  const m = useMetinler().bilgiler;
   const s = durum.kimlikSorusu;
   if (!s) return null;
   return (
     <div data-testid="kimlik-sorusu" className="mb-3.5 rounded-[14px] bg-warning-bg px-4 py-3.5 text-[15px] text-warning">
-      <p className="m-0">
-        Kişileri tanıtan sütun hangisi: “{s.sablondaki}” {baslikSoruEki(s.sablondaki)}, “{s.yeni}”{' '}
-        {baslikSoruEki(s.yeni)}?
-      </p>
+      <p className="m-0">{m.kimlikSorusu(s.sablondaki, baslikSoruEki(s.sablondaki), s.yeni, baslikSoruEki(s.yeni))}</p>
       <div className="mt-2.5 flex flex-wrap gap-2">
         {[
           { ad: s.sablondaki, index: s.sablondakiIndex },
@@ -459,6 +454,8 @@ function KimlikSatiri({
   degistirRef: RefObject<HTMLButtonElement | null>;
   onOnayla: (index: number) => void;
 }) {
+  const mt = useMetinler();
+  const m = mt.bilgiler;
   const [secimAcik, setSecimAcik] = useState(false);
   const kimlik = durum.bilgiler.find((b) => b.index === durum.kimlik) ?? null;
 
@@ -484,46 +481,46 @@ function KimlikSatiri({
   if (!durum.kimlikSorusu) {
     metin = kimlik ? (
       <>
-        Kişileri tanıtan sütun: <b className="font-semibold break-words text-ink">{kimlik.baslik}</b>
+        {m.kimlikEtiketi} <b className="font-semibold break-words text-ink">{kimlik.baslik}</b>
         {!kimlik.onaylandi && <Rozet durum={kimlik.durum} />}
         {' · '}
         <button
           type="button"
           ref={degistirRef}
-          aria-label="Kişileri tanıtan sütunu değiştir"
+          aria-label={m.kimlikDegistirEtiketi}
           className={`${BAG} text-sm`}
           onMouseDown={tutAcik}
           onClick={() => setSecimAcik(true)}
         >
-          değiştir
+          {m.degistir}
         </button>
         {!kimlik.onaylandi && (
           <>
             {' '}
             <button
               type="button"
-              aria-label={`Onayla: ${kimlik.baslik}`}
+              aria-label={m.onaylaEtiketi(kimlik.baslik)}
               className={`${IKINCIL_DUGME} ml-1`}
               onClick={() => onOnayla(kimlik.index)}
             >
-              Onayla
+              {m.onayla}
             </button>
           </>
         )}
       </>
     ) : (
       <>
-        Kişileri tanıtan bir sütun bulunamadı; kişiler Excel satır numarasıyla tanınacak.
+        {m.kimlikYok}
         {' · '}
         <button
           type="button"
           ref={degistirRef}
-          aria-label="Kişileri tanıtan sütunu seç"
+          aria-label={m.kimlikSecEtiketi}
           className={`${BAG} text-sm`}
           onMouseDown={tutAcik}
           onClick={() => setSecimAcik(true)}
         >
-          seç
+          {m.sec}
         </button>
       </>
     );
@@ -536,7 +533,7 @@ function KimlikSatiri({
         <div className="mt-1.5">
           <select
             data-testid="kimlik-secimi"
-            aria-label="Kişileri tanıtan sütun"
+            aria-label={m.kimlikSecimi}
             autoFocus
             value={durum.kimlik === null ? YOK : String(durum.kimlik)}
             onChange={(e) => secildi(e.currentTarget.value)}
@@ -544,7 +541,7 @@ function KimlikSatiri({
             onBlur={() => setSecimAcik(false)}
             className="max-w-full rounded-lg border border-line-strong bg-surface px-2 py-1 text-ink"
           >
-            <option value={YOK}>Yok (Excel satır numarası)</option>
+            <option value={YOK}>{m.kimlikYokSecenegi}</option>
             {durum.bilgiler.map((b) => (
               <option key={b.index} value={String(b.index)}>
                 {b.baslik}
@@ -556,7 +553,7 @@ function KimlikSatiri({
       {kimlik &&
         uyarilar.map((u, i) => (
           <p key={i} data-testid="sutun-uyarisi" className={`m-0 mt-1.5 ${BILGI_KUTUSU}`}>
-            {uyariMetni(u)}
+            {uyariMetni(u, undefined, undefined, undefined, mt)}
           </p>
         ))}
     </div>
@@ -564,13 +561,15 @@ function KimlikSatiri({
 }
 
 export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
+  const mt = useMetinler();
+  const m = mt.bilgiler;
   const sema = durum.dosya?.sema;
   const liste = durum.bilgiler.filter((b) => b.index !== durum.kimlik);
   // Kilitli (boş ya da herkeste aynı) sütunlar "Tümü"ne sayılmaz (açılamazlar).
   const adaylar = liste.filter((b) => kilitNedeni(durum, b.index) === null);
   const acikSayisi = adaylar.filter((b) => b.acik).length;
   const hepsiAcik = adaylar.length > 0 && acikSayisi === adaylar.length;
-  const tumuMetni = TUMU_DURUMU(acikSayisi, adaylar.length);
+  const tumuMetni = m.tumuDurumu(acikSayisi, adaylar.length);
 
   // Uyarılar sütunlarına dağıtılır; sütunsuz (ya da listede olmayan sütunu anan) uyarılar üstte.
   const sutunUyarilari = new Map<string, Uyari[]>();
@@ -613,20 +612,20 @@ export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
   return (
     <>
       <h1 className="mb-2 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-bold tracking-[-0.02em]">
-        Hangi bilgiler dengelensin?
+        {m.baslik}
       </h1>
       <p data-testid="bilgiler-alt-satiri" className="mb-2 text-[17px] text-ink-2">
-        {BILGILER_ALT_SATIRI}
+        {m.altSatir}
       </p>
       <p data-testid="tur-yardimi" className="mb-7 text-[15px] text-ink-2">
-        {TUR_YARDIMI}
+        {m.turYardimi}
       </p>
       <SablonBandi durum={durum} />
       {genel.length > 0 && (
         <div data-testid="genel-uyarilar" className="mb-3.5 rounded-[14px] bg-info-bg px-4 py-3 text-[15px] text-info">
           {genel.map((u, i) => (
             <p key={i} className="m-0">
-              {uyariMetni(u)}
+              {uyariMetni(u, undefined, undefined, undefined, mt)}
             </p>
           ))}
         </div>
@@ -645,13 +644,13 @@ export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
             <span data-testid="tumu-durumu">{tumuMetni}</span>
             <Anahtar
               acik={hepsiAcik}
-              etiket="Tüm bilgileri aç ya da kapat"
+              etiket={m.tumunuAcKapa}
               disabled={adaylar.length === 0}
               onDegis={() => gonder({ tur: 'tumunuAcKapa' })}
             />
           </div>
         </div>
-        <div ref={listeRef} data-testid="bilgi-listesi" className="grid grid-cols-1 items-start gap-x-8 min-[900px]:grid-cols-2">
+        <div ref={listeRef} data-testid="bilgi-listesi" className="grid grid-cols-1 gap-x-8 min-[900px]:grid-cols-2">
           {liste.map((b) => (
             <BilgiSatiri
               key={b.index}
@@ -665,7 +664,7 @@ export function Bilgiler({ durum, gonder, git, geri }: EkranOzellikleri) {
           ))}
         </div>
       </div>
-      <AltCubuk geri={geri} devamMetni="Devam" devamNedeni={devamNedeni(durum, 2)} onDevam={() => git(3)} />
+      <AltCubuk geri={geri} devamMetni={mt.ortak.devam} devamNedeni={devamNedeni(durum, 2, mt)} onDevam={() => git(3)} />
     </>
   );
 }

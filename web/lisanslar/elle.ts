@@ -2,6 +2,10 @@
 // Ad ve sürüm birebir eşleşmelidir: paket güncellenince kayıt kullanılmaz kalır ve derleme durur. O zaman
 // gerekçe yeni sürümde yeniden denetlenir, sonra sürüm değiştirilir.
 import type { ElleKayit } from './bildirim.ts';
+import { tr } from '../src/metin/tr.ts';
+
+/** Rust standart kitaplığı bölümlerinin kimlik adları (Türkçe metin kümesinden; `bilesenler.ts` ile aynı). */
+const STD_ADI = tr.lisansCercevesi;
 
 export const ELLE: ElleKayit[] = [
   {
@@ -17,7 +21,7 @@ export const ELLE: ElleKayit[] = [
   },
   {
     tur: 'gomulu',
-    ad: 'Rust standart kitaplığı, library/compiler-builtins/libm',
+    ad: STD_ADI.rustStdBolum('library/compiler-builtins/libm'),
     surum: '1.100.1',
     lisans: 'MIT',
     gerekce:
@@ -26,7 +30,7 @@ export const ELLE: ElleKayit[] = [
       "Metin, rust-lang/compiler-builtins deposunun libm/LICENSE.txt'idir: libm 0.2.16 crate'iyle yayımlanan kopya " +
       '(SHA-256 3823dda7cf046602f4b4e77ec8e227863dc4736037cc85bb33d9f19febe16bb7), web/lisanslar/rust/ altında. ' +
       'Araç zinciri değişince STD listesiyle birlikte yeniden denetlenir.',
-    kaynak: { paket: 'Rust standart kitaplığı', surum: '1.100.1', dosya: 'compiler-builtins-libm-LICENSE.txt' },
+    kaynak: { paket: STD_ADI.rustStd, surum: '1.100.1', dosya: 'compiler-builtins-libm-LICENSE.txt' },
   },
   {
     tur: 'bolum',

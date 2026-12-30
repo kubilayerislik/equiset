@@ -1940,34 +1940,8 @@ var olan yapısal bir durum. PR #15'i engellemez; kod değişikliği yok.
 
 ## Yayım sonrası
 
-- [ ] **Ulaşılamayan denge eşiği** (proje sahibi, 22 Aralık 2026). Sonraki sürümde ele alınır. Karar proje
-  sahibinde. Seçenekler:
-  - (a) Atamadan önce eşiğin ulaşılamaz olduğunu saptayıp sütunu adıyla söyleyen ileti. Mevcut atamaları değiştirmez.
-  - (b) Yöntem düzeyinde çözüm: küçük göstergeleri orantılı dağıtmak ya da eşiği randomizasyon dağılımından kalibre
-    etmek. Atamaları ve altın dosyaları değiştirir.
-  - Kapsam ölçülecek: tek sayıda kişisi olan iki değerli seçenekler (örneğin 31/29), M'deyken ve az bilgi
-    dengelenirken aynı etkiyi gösterebilir. v050'deki §5.6 notu (ön çekimde "hiç kabul çıkmadı") bu ölçümle
-    birlikte ele alınır.
-  - Örnek (elle denetim, 23 Aralık 2026; B2): "türü değiştir" ile 34 seçenekli olan Yaş açıkken kabul 52.552
-    çekişte geldi (p_a = 0,01).
-
-**Elle denetim bulguları** (proje sahibi, 23 Aralık 2026). v0.4.0'a bırakıldı; v0.3.1'de kod değişikliği yok.
-v0.4.0 başlarken `docs/v040-istekler.md`'ye taşınır.
-- [ ] **B1. Bilgiler'deki iki sütunlu ızgara.** Kısa bir kartın altında, yanındaki uzun kartın (ör. Burs'un uyarı
-  kutusu) yüksekliği kadar boşluk kalıyor. v0.3.0'dan beri var. Seçenekler v0.4.0 tasarımında değerlendirilecek:
-  - kartları sütun sütun dizmek (okuma ve klavye sırası değişir);
-  - ayırıcıyı içeriğin hemen altına almak;
-  - tek sütun.
-- [ ] **B2. Çok seçenekli bilgi.** "türü değiştir" ile seçeneğe çevrilen Yaş 34 seçenekli oldu, hiçbir uyarı
-  çıkmadı. Sonuç'taki grafik ve iki tablo onlarca satıra uzadı.
-  - (a) "türü değiştir" sonrası 20'den fazla seçenekli olan sütunda da mevcut çok seçenek uyarısı çıksın;
-  - (b) ayrıntılı grafikte çok seçenekli bilgiler kapalı başlasın.
-  - Bu ayarla kabul 52.552 çekişte geldi (p_a = 0,01); "Ulaşılamayan denge eşiği" maddesinin kapsam ölçümüne örnek
-    olarak eklendi.
-- [ ] **B3. Hata iletisinin altındaki gri `AZAMI_CEKIM_ASILDI` kodu.** v0.3.0'dan beri bilinçli, ama kullanıcıya
-  anlamsız görünüyor. "Ulaşılamayan denge eşiği" maddesindeki yeni iletiyle birlikte ele alınır. Seçenekler:
-  - kodu "Hata kodu: …" etiketiyle göstermek;
-  - hata olmayan yönlendirme iletilerinde hiç göstermemek.
+- [x] **Taşındı (24 Aralık 2026).** "Ulaşılamayan denge eşiği" ve elle denetim bulguları B1–B3,
+  `docs/v040-istekler.md` §4'e taşındı; orada v0.4.0 tasarımında ele alınır.
 
 ## Ertelenenler (düşük öncelik)
 

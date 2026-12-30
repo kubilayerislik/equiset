@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::cell::Cell;
 use crate::config::{LevelMerge, Role, Tur};
-use crate::encode::{build_levels, level_key, rare_suggestion};
+use crate::encode::{Duzey, build_levels, level_key, rare_suggestion};
 use crate::error::CoreError;
 use crate::io::{ParsedSheet, parse_sheet};
 use crate::schema::{Ayirici, OndalikCikarim, Value, interpret_with, ondalik_cikar};
@@ -47,7 +47,7 @@ pub struct ColumnSchema {
     pub missing: u32,
     pub distinct: u32,
     /// `build_levels` sırasıyla (eksik düzey hariç); sayısal önerilen sütunda boş.
-    pub levels: Vec<(String, u32)>,
+    pub levels: Vec<(Duzey, u32)>,
     pub rare_merge: Option<LevelMerge>,
     /// Sütundaki sayı metinlerinin ondalık ayırıcı çıkarımı (bütün satırlar).
     pub ondalik: OndalikCikarim,
@@ -82,8 +82,9 @@ fn kimlik_metni(c: &Cell) -> Option<String> {
         Cell::String(s) | Cell::DateTimeIso(s) | Cell::DurationIso(s) => s.trim().to_string(),
         Cell::Float(f) | Cell::DateTime(f) => (f + 0.0).to_string(),
         Cell::Int(i) => i.to_string(),
-        Cell::Bool(true) => "DOĞRU".to_string(),
-        Cell::Bool(false) => "YANLIŞ".to_string(),
+        // Kimlik karşılaştırması içindir; arayüz dilinden bağımsız tek metin (parse.rs ile aynı).
+        Cell::Bool(true) => crate::metin::TR.deger.dogru.to_string(),
+        Cell::Bool(false) => crate::metin::TR.deger.yanlis.to_string(),
     };
     (!m.is_empty()).then_some(m)
 }
@@ -130,6 +131,10 @@ fn kimlik_benzeri_mi(sheet: &ParsedSheet, j: usize) -> bool {
 /// Ekranda gösterilecek en çok satır sayısı (`SayiOlmayanDeger` metnindeki liste uzunluğu).
 pub const SAYI_OLMAYAN_SATIR_SINIRI: usize = 10;
 const ORNEK_UZUNLUGU: usize = 30;
+
+/// Bu sayıdan fazla farklı değeri olan metin sütunu seçenek önerilmez ("çok seçenek"). Arayüzdeki
+/// aynı adlı sabit bununla eşit tutulur (web/src/model/sonuc.ts; birim testi denetler).
+pub const COK_SECENEK_ESIGI: u32 = 20;
 
 #[derive(Default)]
 struct SayiOlmayan {
@@ -234,12 +239,12 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             .filter_map(level_key)
             .collect::<std::collections::HashSet<_>>()
             .len() as u32;
-        let keys: Vec<Option<String>> = values.iter().map(level_key).collect();
+        let keys: Vec<Option<Duzey>> = values.iter().map(level_key).collect();
         let n = keys.iter().flatten().count() as u32;
         let missing = n_rows - n;
-        let mut seen: HashMap<&str, ()> = HashMap::new();
+        let mut seen: HashMap<&Duzey, ()> = HashMap::new();
         for k in keys.iter().flatten() {
-            seen.insert(k.as_str(), ());
+            seen.insert(k, ());
         }
         let d = seen.len() as u32;
 
@@ -333,7 +338,7 @@ pub fn suggest(sheet: &ParsedSheet) -> SheetSchema {
             role = Role::Numeric;
         } else if tarih_var {
             role = Role::Unused;
-        } else if d <= 20 {
+        } else if d <= COK_SECENEK_ESIGI {
             role = Role::Categorical;
         } else {
             role = Role::Unused;

@@ -4,7 +4,10 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use equiset_core::{Cell, inspect, parse_sheet};
-use equiset_testdata_gen::{ORNEK_ADI, ORNEK_SATIRLAR_ADI, ornek_dosya, ornek_satirlar_json};
+use equiset_testdata_gen::{
+    ORNEK_ADI, ORNEK_EN_ADI, ORNEK_SATIRLAR_ADI, ORNEK_SATIRLAR_EN_ADI, ornek_dosya,
+    ornek_dosya_en, ornek_satirlar_json, ornek_satirlar_json_en,
+};
 
 const BASLIKLAR: [&str; 5] = ["Kimlik", "Yaş", "Cinsiyet", "Öğrenim", "İl"];
 
@@ -156,4 +159,116 @@ fn uret_ornek_dosyayi_ve_satirlari_yazar() {
     );
     let readme = std::fs::read_to_string(d.path().join("README.md")).unwrap();
     assert!(readme.contains(ORNEK_ADI) && readme.contains(ORNEK_SATIRLAR_ADI));
+}
+
+// İngilizce örnek dosya (v0.4.0, Görev 14): Türkçe dosyayla aynı sentetik veri; yalnız sayfa
+// adı, başlıklar ve seçenek adları İngilizce.
+
+const BASLIKLAR_EN: [&str; 5] = ["ID", "Age", "Gender", "Education", "City"];
+
+/// Sütun başına Türkçe → İngilizce seçenek adları (Kimlik ve Yaş çevrilmez).
+const CEVIRI: [&[(&str, &str)]; 5] = [
+    &[],
+    &[],
+    &[("Kadın", "Female"), ("Erkek", "Male")],
+    &[
+        ("Lise", "High school"),
+        ("Lisans", "Bachelor's"),
+        ("Yüksek lisans", "Master's"),
+        ("Doktora", "Doctorate"),
+    ],
+    &[
+        ("Ankara", "Ankara"),
+        ("İstanbul", "Istanbul"),
+        ("İzmir", "Izmir"),
+        ("Bursa", "Bursa"),
+        ("Antalya", "Antalya"),
+    ],
+];
+
+fn sayfa_en() -> equiset_core::ParsedSheet {
+    let b = ornek_dosya_en();
+    let w = inspect(&b).unwrap();
+    assert_eq!(w.sheets.len(), 1);
+    assert_eq!(w.sheets[0].name, "Participants");
+    parse_sheet(&b, &w.sheets[0].name, 1).unwrap()
+}
+
+/// Türkçe hücrenin İngilizce karşılığı: boş ve sayı aynı kalır, seçenek adı çevrilir.
+fn cevir(c: &Cell, sutun_no: usize) -> Cell {
+    match c {
+        Cell::String(t) if !CEVIRI[sutun_no].is_empty() => Cell::String(
+            CEVIRI[sutun_no]
+                .iter()
+                .find(|(tr, _)| tr == t)
+                .unwrap_or_else(|| panic!("çevirisi yok: {t}"))
+                .1
+                .to_string(),
+        ),
+        diger => diger.clone(),
+    }
+}
+
+#[test]
+fn ingilizce_dosya_turkcesiyle_ayni_veri() {
+    let (tr, en) = (sayfa(), sayfa_en());
+    assert_eq!(en.headers, BASLIKLAR_EN);
+    assert_eq!(en.rows.len(), tr.rows.len());
+    for (c, baslik) in BASLIKLAR_EN.iter().enumerate() {
+        let beklenen: Vec<Cell> = sutun(&tr, c).iter().map(|h| cevir(h, c)).collect();
+        assert_eq!(sutun(&en, c), beklenen, "{baslik}");
+    }
+}
+
+#[test]
+fn ingilizce_iki_calistirmada_ayni_bayt_ve_depodakiyle_ayni() {
+    assert_eq!(ornek_dosya_en(), ornek_dosya_en());
+    assert_eq!(ORNEK_EN_ADI, "equiset-sample.xlsx");
+    assert_eq!(
+        std::fs::read(testdata(ORNEK_EN_ADI)).unwrap(),
+        ornek_dosya_en(),
+        "testdata yeniden üretilmeli"
+    );
+    assert_eq!(
+        std::fs::read_to_string(testdata(ORNEK_SATIRLAR_EN_ADI)).unwrap(),
+        ornek_satirlar_json_en()
+    );
+}
+
+#[test]
+fn ingilizce_ornek_tablo_ilk_uc_satirla_ayni() {
+    let s = sayfa_en();
+    let dizi = |h: Vec<String>| {
+        h.iter()
+            .map(|t| format!("\"{t}\""))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let satirlar: Vec<String> = s.rows[..3]
+        .iter()
+        .map(|r| format!("    [{}]", dizi(r.cells.iter().map(metin).collect())))
+        .collect();
+    let beklenen = format!(
+        "{{\n  \"basliklar\": [{}],\n  \"satirlar\": [\n{}\n  ]\n}}\n",
+        dizi(BASLIKLAR_EN.iter().map(|t| t.to_string()).collect()),
+        satirlar.join(",\n")
+    );
+    assert_eq!(ornek_satirlar_json_en(), beklenen);
+}
+
+#[test]
+fn uret_ingilizce_dosyayi_ve_satirlari_yazar() {
+    let d = tempfile::tempdir().unwrap();
+    let yollar = equiset_testdata_gen::uret(d.path()).unwrap();
+    assert!(yollar.contains(&d.path().join(ORNEK_EN_ADI)));
+    assert_eq!(
+        std::fs::read(d.path().join(ORNEK_EN_ADI)).unwrap(),
+        ornek_dosya_en()
+    );
+    assert_eq!(
+        std::fs::read_to_string(d.path().join(ORNEK_SATIRLAR_EN_ADI)).unwrap(),
+        ornek_satirlar_json_en()
+    );
+    let readme = std::fs::read_to_string(d.path().join("README.md")).unwrap();
+    assert!(readme.contains(ORNEK_EN_ADI) && readme.contains(ORNEK_SATIRLAR_EN_ADI));
 }

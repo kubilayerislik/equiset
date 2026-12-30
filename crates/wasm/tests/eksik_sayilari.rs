@@ -63,6 +63,7 @@ fn yapilandirma(b: &[u8], n: u32, eksik: MissingMethod) -> AllocationConfig {
         missing: eksik,
         seed: 7,
         created_at_unix_ms: 1_700_000_000_000,
+        dil: equiset_core::Dil::Tr,
     }
 }
 

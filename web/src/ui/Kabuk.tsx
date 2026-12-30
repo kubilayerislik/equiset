@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Adim } from '../model/durum';
 import { AdimGostergesi } from './AdimGostergesi';
+import { Ayarlar } from './Ayarlar';
 import { Lisanslar } from './Lisanslar';
-import { TemaDugmesi } from './TemaDugmesi';
 
 type Gecis = 'ileri' | 'geri' | null;
 
@@ -15,9 +15,11 @@ function hareketAzaltildi(): boolean {
 }
 
 /**
- * Uygulama kabuğu (tasarım §5.0): üst çubuk (sol "Equiset", sağda adım göstergesi ve tema
- * düğmesi), en çok 1.120 px içerik, altta "Lisanslar" bağlantısı (§12). Adım değişince yönlü kayma + solma (≈200 ms; hareketi
- * azalt açıksa yok), sayfa başa kayar ve odak ekranın `h1`'ine taşınır. Aynı adımda yeniden
+ * Uygulama kabuğu (tasarım §5.0): üst çubuk (sol "Equiset", sağda adım göstergesi ve en sağda
+ * ayarlar (çark) düğmesi; Görev 19c, proje sahibi 30 Aralık 2026: düğme beş ekranda da aynı yerde,
+ * dar ekranda da üst satırın sağında kalır), en çok 1.120 px içerik, altta
+ * "Lisanslar" bağlantısı (§12). Adım değişince yönlü kayma + solma (≈200 ms; hareketi azalt
+ * açıksa yok), sayfa başa kayar ve odak ekranın `h1`'ine taşınır. Aynı adımda yeniden
  * çizimde efekt, kaydırma ya da odak değişikliği olmaz.
  */
 export function Kabuk({ adim, ust, children }: { adim: Adim; ust?: ReactNode; children: ReactNode }) {
@@ -42,11 +44,11 @@ export function Kabuk({ adim, ust, children }: { adim: Adim; ust?: ReactNode; ch
 
   return (
     <div className="mx-auto flex min-h-screen max-w-[1120px] flex-col px-[clamp(16px,4vw,48px)] pt-[clamp(20px,4vw,48px)] pb-20">
-      <header className="mb-9 flex flex-wrap items-center justify-between gap-3">
+      <header className="mb-9 flex items-center justify-between gap-3">
         <div className="font-semibold tracking-[-0.01em]">Equiset</div>
-        <div className="flex flex-wrap items-center justify-end gap-[18px]">
+        <div className="flex items-center gap-[18px]">
           <AdimGostergesi adim={adim} />
-          <TemaDugmesi />
+          <Ayarlar />
         </div>
       </header>
       {ust}

@@ -1666,7 +1666,8 @@ test('lisans_dosyalari: kökte MIT, docs/ altında CC BY 4.0 metni; README ikisi
   // creativecommons.org'daki resmî metin, bayt bayt.
   assert.equal(createHash('sha256').update(readFileSync(path.join(DOCS, 'LICENSE'))).digest('hex'),
     '9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411');
-  const bolum = /\n## Lisans\n([\s\S]*?)(?=\n## |$)/.exec(oku('README.md'))?.[1] ?? '';
+  // v0.4.0 README'si iki dilli: Türkçe bölümün "### Lisanslar" alt başlığı.
+  const bolum = /\n### Lisanslar\n([\s\S]*?)(?=\n##+ |$)/.exec(oku('README.md'))?.[1] ?? '';
   for (const yol of ['LICENSE', 'docs/LICENSE', 'docs/kullanim-kilavuzu/yazitipleri/OFL.txt']) {
     assert.ok(bolum.includes(`](${yol})`), `README Lisans bölümünde bağlantı yok: ${yol}`);
     oku(yol);

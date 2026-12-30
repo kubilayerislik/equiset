@@ -71,7 +71,14 @@ pnpm build
 # Birim testleri build'den sonra koşar: wasm-baglama.test.ts derlenmiş WASM paketini yükler.
 adim 12/14 "birim testleri"
 pnpm test:unit
+# scripts/atif-denetimi.test.mjs: .zenodo.json ↔ CITATION.cff ↔ crates/core/Cargo.toml (her yerde koşar).
 node --test scripts/*.test.mjs
+# CITATION.cff şema doğrulaması; CI'da ayrı adımda zorunludur (.github/cffconvert-requirements.txt).
+if command -v cffconvert >/dev/null 2>&1; then
+  cffconvert --validate -i CITATION.cff
+else
+  echo "cffconvert yok; CITATION.cff doğrulaması atlandı (CI'da zorunlu)."
+fi
 
 adim 13/14 "tip denetimi"
 pnpm --filter @equiset/web exec tsc --noEmit

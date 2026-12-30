@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: Equiset
+abstract: >-
+  Equiset assigns the participants in an Excel list to two balanced groups for
+  a randomized experiment, using stratified rerandomization with a Mahalanobis
+  distance criterion. It is a single HTML file, available in English and
+  Turkish, that runs in a web browser and makes no network requests, so the
+  data never leave the user's computer. The HTML file and the user guides
+  (CC BY 4.0) are attached to each release on GitHub; the method guide is in
+  the source repository.
+authors:
+  - family-names: Erişlik
+    given-names: Kubilay
+    affiliation: Fenerbahçe University
+    orcid: "https://orcid.org/0000-0002-0744-4435"
+version: 0.4.0
+date-released: "2026-12-31"
+license: MIT
+repository-code: "https://github.com/kubilayerislik/equiset"
+keywords:
+  - rerandomization
+  - stratified randomization
+  - Mahalanobis distance
+  - random assignment
+  - covariate balance
+  - experimental design

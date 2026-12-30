@@ -9,10 +9,11 @@
 Equiset divides the people in an Excel list into two balanced groups for a study (for example a treatment and a
 control group). It uses stratified rerandomization with the Mahalanobis distance criterion: it draws random
 assignments until it finds one in which the groups are balanced on the variables you choose. The result is an Excel
-file with the assignment, a balance report and APA tables. The same file, seed and version always give the same
-assignment.
+file with the assignment, a balance report and APA tables. The same file, settings, seed and Equiset version always
+give the same assignment.
 
 Equiset is a single HTML file that opens in your web browser. It needs no installation and no internet connection.
+The interface is available in English and Turkish. It works in current versions of Chrome, Edge, Firefox and Safari.
 
 ### Download
 
@@ -31,14 +32,14 @@ spaces in between; ignore these when comparing).
 
 ### Guides
 
-- User guide: [English](docs/user-guide.md) · [Türkçe](docs/kullanim-kilavuzu.md)
+- User guide (PDF): [English](https://github.com/kubilayerislik/equiset/releases/download/v0.4.0/equiset-user-guide-v0.4.0.pdf) · [Türkçe](https://github.com/kubilayerislik/equiset/releases/download/v0.4.0/equiset-kullanim-kilavuzu-v0.4.0.pdf)
 - Method guide: [English](docs/guide.md) · [Türkçe](docs/kilavuz.md)
 
 ### Your data stay on your computer
 
 Equiset makes no network requests. The list you open is read in your browser and is not sent anywhere.
 
-### Licences
+### Licenses
 
 © 2026 Kubilay Erişlik
 
@@ -61,9 +62,10 @@ Citation details are also in [CITATION.cff](CITATION.cff).
 Equiset, bir Excel listesindeki kişileri bir çalışma için iki dengeli gruba ayırır (örneğin deney ve kontrol grubu).
 Mahalanobis uzaklığı ölçütüyle tabakalı yeniden randomizasyon kullanır: seçtiğiniz bilgilerde grupların dengeli olduğu
 bir atama bulana kadar rastgele atamalar çeker. Sonuç bir Excel dosyasıdır: atama, denge raporu ve APA tabloları. Aynı
-dosya, aynı tohum ve aynı sürüm her zaman aynı atamayı verir.
+dosya, aynı ayarlar, aynı başlangıç sayısı ve aynı Equiset sürümü her zaman aynı atamayı verir.
 
-Equiset, web tarayıcınızda açılan tek bir HTML dosyasıdır. Kurulum ve internet bağlantısı gerektirmez.
+Equiset, web tarayıcınızda açılan tek bir HTML dosyasıdır. Kurulum ve internet bağlantısı gerektirmez. Arayüzü Türkçe
+ve İngilizcedir. Chrome, Edge, Firefox ve Safari'nin güncel sürümlerinde çalışır.
 
 ### İndirme
 
@@ -82,7 +84,7 @@ boşluklarla yazılabilir; karşılaştırırken bunları dikkate almayın).
 
 ### Kılavuzlar
 
-- Kullanım kılavuzu: [Türkçe](docs/kullanim-kilavuzu.md) · [English](docs/user-guide.md)
+- Kullanım kılavuzu (PDF): [Türkçe](https://github.com/kubilayerislik/equiset/releases/download/v0.4.0/equiset-kullanim-kilavuzu-v0.4.0.pdf) · [English](https://github.com/kubilayerislik/equiset/releases/download/v0.4.0/equiset-user-guide-v0.4.0.pdf)
 - Yöntem kılavuzu: [Türkçe](docs/kilavuz.md) · [English](docs/guide.md)
 
 ### Verileriniz bilgisayarınızda kalır
@@ -121,6 +123,7 @@ Sürümler depodaki dosyalardan okunur:
 - binaryen (wasm-opt): `tools.env` içindeki `BINARYEN_VERSION` (version_134; macOS'ta `brew install binaryen`). `BINARYEN_RELEASE_TAG` (version_134.a) GitHub sürüm etiketidir; CI arşivi bundan indirir ve açmadan önce `BINARYEN_SHA256` ile doğrular, sürüm denetimi yalnızca `BINARYEN_VERSION` ile yapılır
 - Typst: `tools.env` içindeki `TYPST_VERSION` (v0.15.1); resmî sürüm arşivi, `tools.env`'deki SHA-256 ile doğrulanarak kurulur (aşağıda "Typst kurulumu"). Kullanım kılavuzu PDF'ini dizer (`pnpm kilavuz:pdf`); şablon testleri (`pnpm test:unit`) de gerektirir. Derleme sistem yazı tiplerini kullanmaz, yalnız `docs/kullanim-kilavuzu/yazitipleri/` altındaki Inter'i ve Typst'e gömülü Libertinus Serif'i kullanır; ağ isteği yapmaz. Başka bir sürüm bulunursa `pnpm kilavuz:pdf` durur
 - wasm-bindgen CLI: ayrıca kurulmaz; wasm-pack derleme sırasında `Cargo.lock`'taki `wasm-bindgen` sürümüne uyan CLI'yi kendisi indirir (ilk derlemede ağ gerekir)
+- Python ve cffconvert: Python `tools.env` içindeki `PYTHON_VERSION` (3.12.16); cffconvert ve bütün bağımlılıkları `.github/cffconvert-requirements.txt` içinde sürüm ve SHA-256 ile sabittir. Yalnızca `CITATION.cff` doğrulaması için gerekir; yerelde yoksa adım atlanır, CI'da zorunludur
 
 #### Typst kurulumu
 

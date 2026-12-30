@@ -639,8 +639,8 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
   const typ = cevir(md);
   const satirlar = typ.split('\n');
   assert.equal(satirlar[0], '#import "/web/kilavuz/sablon/kilavuz.typ": *');
-  assert.equal(satirlar[1], '#show: kilavuz.with(tarih: datetime(year: 2026, month: 12, day: 29))');
-  const sira = [`#kapak("${KILAVUZ_SURUMU}", "Aralık 2026")`, `#kunye("${KILAVUZ_SURUMU}", "Aralık 2026", "29 Aralık 2026", "https://github.com/kubilayerislik/equiset", "${YONTEM}", "© 2026 `,
+  assert.equal(satirlar[1], '#show: kilavuz.with(tarih: datetime(year: 2026, month: 12, day: 31))');
+  const sira = [`#kapak("${KILAVUZ_SURUMU}", "Aralık 2026")`, `#kunye("${KILAVUZ_SURUMU}", "Aralık 2026", "31 Aralık 2026", "https://github.com/kubilayerislik/equiset", "${YONTEM}", "© 2026 `,
     '#icindekiler()', '#giris("Equiset kullanım kılavuzu")[', '#bolum(none, "Hızlı başlangıç")', '#kisim("I", ', '#bolum(1, '];
   let onceki = -1;
   for (const parca of sira) {
@@ -660,9 +660,9 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
 
 test('baski_tarihi_tek_sabit: kapaktaki ay, künyedeki baskı tarihi ve PDF tarihi aynı sabitten gelir', () => {
   const md = '## 1. A\n\nx\n';
-  assert.deepEqual(BASKI_TARIHI, { yil: 2026, ay: 12, gun: 29 });
+  assert.deepEqual(BASKI_TARIHI, { yil: 2026, ay: 12, gun: 31 });
   const durumlar = [
-    { tarih: undefined, ayYil: 'Aralık 2026', tam: '29 Aralık 2026', pdf: '20261229' },
+    { tarih: undefined, ayYil: 'Aralık 2026', tam: '31 Aralık 2026', pdf: '20261231' },
     { tarih: { yil: 2027, ay: 2, gun: 5 }, ayYil: 'Şubat 2027', tam: '5 Şubat 2027', pdf: '20270205' },
   ];
   for (const { tarih, ayYil, tam, pdf } of durumlar) {
@@ -1723,7 +1723,7 @@ test('en_gonderme_bicimleri: "see 4.2", "see 4.2 and 4.3", "see Section 2" bağl
 test('en_sablon_etiketleri: İngilizce gövde dilini söyler; şablon etiketleri İngilizce, Türkçe gövde Türkçe', () => {
   const md = '## 1. A\n\n> [!TIP]\n> x\n\n## 9. Questions\n\n**Q?** A.\n';
   const typ = cevirEn(md);
-  assert.match(typ.split('\n')[1] ?? '', /^#show: kilavuz\.with\(tarih: datetime\(year: 2026, month: 12, day: 29\), dil: "en"\)$/);
+  assert.match(typ.split('\n')[1] ?? '', /^#show: kilavuz\.with\(tarih: datetime\(year: 2026, month: 12, day: 31\), dil: "en"\)$/);
   assert.ok(typ.includes(`#kapak("${KILAVUZ_SURUMU}", "December 2026")`), typ);
   assert.ok(typ.includes('#kisim("App.", "Appendices", none)'), typ);
   const yerImleri = derle<string[]>(typ, '', 'query(heading.where(level: 1)).map(h => h.body.text)');

@@ -77,8 +77,10 @@ jobs:
       # CITATION.cff şema doğrulaması (Görev 19, Zenodo maddeleri 4 ve 5). Python sürümü tools.env'deki
       # PYTHON_VERSION (3.12.16; başka sürüme geçilmez, yoksa adım düşer). cffconvert, bütün bağımlılıkları ve
       # docopt'u derleyen setuptools .github/cffconvert-requirements.txt'te sürüm ve SHA-256 ile sabittir.
-      # Kurulum derleme yalıtımı olmadan yapılır: önce setuptools aynı dosyadan (kısıt, hash'li), sonra dosyanın
-      # tamamı; --require-hashes sabitlenmemiş ya da hash'i tutmayan her pakette kurulumu durdurur. Kurulan her
+      # Kurulum derleme yalıtımı olmadan yapılır: önce setuptools (aynı dosyadaki girdisi, hash satırlarıyla
+      # birlikte geçici bir gereksinim dosyasına alınır; venv'in pip'i 25.0.1, kısıt dosyasındaki hash'i
+      # okumaz), sonra dosyanın tamamı; --require-hashes sabitlenmemiş ya da hash'i tutmayan her pakette
+      # kurulumu durdurur. Kurulan her
       # paketin sha256'sı pip raporundan günlüğe yazılır ve dosyadakiyle karşılaştırılır. Bu adım atlanamaz:
       # kurulum ya da doğrulama düşerse iş kırmızı olur.
       - uses: actions/setup-python@v7
@@ -91,10 +93,15 @@ jobs:
           python --version
           test "$(python -c 'import platform; print(platform.python_version())')" = "$PYTHON_VERSION"
           gereksinim=.github/cffconvert-requirements.txt
-          derleme_araci="$(grep -oE '^setuptools==[^ ]+' "$gereksinim")"
+          derleme_araci="$RUNNER_TEMP/cffconvert-derleme-araci.txt"
+          # setuptools girdisi ve ardından gelen bütün --hash devam satırları.
+          awk '/^setuptools==/{p=1} p{print; if ($0 !~ /\\$/) exit}' "$gereksinim" > "$derleme_araci"
+          cat "$derleme_araci"
+          grep -q -- '--hash=sha256:' "$derleme_araci"
           python -m venv "$RUNNER_TEMP/cffconvert"
           py="$RUNNER_TEMP/cffconvert/bin/python"
-          "$py" -m pip install -v --no-cache-dir --require-hashes --no-deps -c "$gereksinim" "$derleme_araci" \
+          "$py" -m pip --version
+          "$py" -m pip install -v --no-cache-dir --require-hashes --no-deps -r "$derleme_araci" \
             --report "$RUNNER_TEMP/pip-rapor-1.json"
           "$py" -m pip install -v --no-cache-dir --require-hashes --no-build-isolation -r "$gereksinim" \
             --report "$RUNNER_TEMP/pip-rapor-2.json"

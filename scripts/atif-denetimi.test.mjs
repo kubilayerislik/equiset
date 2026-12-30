@@ -109,8 +109,12 @@ test('CI: cffconvert adımı sabit dosyadan --require-hashes ve --no-build-isola
   assert.ok(i >= 0, 'adım yok');
   const adim = yml.slice(i, yml.indexOf('\n\n', i));
   assert.match(adim, /gereksinim=\.github\/cffconvert-requirements\.txt/);
-  // Derleme aracı (setuptools) aynı dosyadan, hash'i kısıt olarak verilerek önce kurulur.
-  assert.match(adim, /pip install [^\n]*--require-hashes --no-deps -c "\$gereksinim" "\$derleme_araci"/);
+  // Derleme aracı (setuptools) önce kurulur: girdisi hash satırlarıyla geçici bir gereksinim dosyasına
+  // alınır. Kısıt dosyası (-c) kullanılmaz; venv'in pip'i 25.0.1 kısıttaki hash'i okumaz (CI a0c3794).
+  assert.match(adim, /awk '\/\^setuptools==\/\{p=1\} p\{print; if \(\$0 !~ \/\\\\\$\/\) exit\}' "\$gereksinim" > "\$derleme_araci"/);
+  assert.match(adim, /grep -q -- '--hash=sha256:' "\$derleme_araci"/);
+  assert.match(adim, /pip install [^\n]*--require-hashes --no-deps -r "\$derleme_araci"/);
+  assert.doesNotMatch(adim, /pip install [^\n]* -c /);
   assert.match(adim, /pip install [^\n]*--require-hashes --no-build-isolation -r "\$gereksinim"/);
   assert.doesNotMatch(adim, /pip install(?![^\n]*--require-hashes)/);
   assert.match(adim, /paket, hepsi dosyadaki sha256 ile kuruldu/);

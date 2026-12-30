@@ -1,7 +1,7 @@
 # cffconvert, bütün bağımlılıkları ve docopt'u (yalnız sdist) derleyen setuptools; sürüm ve SHA-256 ile sabit
 # (Görev 19, Zenodo maddeleri 4 ve 5). Python sürümü: tools.env içindeki PYTHON_VERSION (3.12.16).
 # CI iki adımda, derleme yalıtımı olmadan kurar (.github/workflows/ci.yml, "cffconvert ile ..." adımı):
-#   1) pip install --require-hashes --no-deps -c <bu dosya> setuptools==<bu dosyadaki sürüm>
+#   1) pip install --require-hashes --no-deps -r <bu dosyadaki setuptools girdisi, hash satırlarıyla>
 #   2) pip install --require-hashes --no-build-isolation -r <bu dosya>
 # Üretim (depo dışında; girdi iki satır: "cffconvert==2.0.0" ve derleme aracı olarak "setuptools"):
 #   uv pip compile girdi.txt --generate-hashes --universal --python-version 3.12.16 --no-header --no-annotate

@@ -13,6 +13,7 @@ import type { HataKodu } from '../tipler/cekirdek/HataKodu.ts';
 import type { MissingMethod } from '../tipler/cekirdek/MissingMethod.ts';
 import type { TestTuru } from '../tipler/cekirdek/TestTuru.ts';
 import type { WebKodu } from '../hatalar.ts';
+import type { DILLER } from './dil.ts';
 
 /** Metnin bir parçası: düz metin ya da kalın yazılan bölüm. */
 export type Parca = string | { kalin: string };
@@ -38,8 +39,11 @@ export type LisansCercevesi = {
   yolsuzBolum: string;
 };
 
-/** Arayüzün dili; çekirdeğin `Dil` tipiyle aynı değerler (`tipler/cekirdek/Dil.ts`). */
-export type Dil = 'tr' | 'en';
+/**
+ * Arayüzün dili: dil tablosundaki kodlar (`dil.ts`, `DILLER`); çekirdeğin `Dil` tipiyle aynı
+ * değerler (`tipler/cekirdek/Dil.ts`).
+ */
+export type Dil = (typeof DILLER)[number]['kod'];
 
 /** Seçenekli ayarın adı ve seçilince altında görünen açıklaması. */
 export type SecenekMetni = { ad: string; aciklama: string };
@@ -60,12 +64,17 @@ export type Metinler = {
     /** Adım göstergesinin noktalarındaki adlar (sırayla 1–5). */
     adimAdlari: readonly [string, string, string, string, string];
     adim: (n: number, toplam: number) => string;
-    /** Dil düğmesinin erişilebilir adı. */
+    /**
+     * Çark düğmesinin erişilebilir adı ve `title`'ı. "Ayarlar" değil: o sözcük çalışma ayarları için de geçer
+     * (proje sahibi, 30 Aralık 2026).
+     */
+    temaVeDil: string;
+    /** Ayarlar panelindeki tema satırının etiketi ve seçeneklerin adları. */
+    tema: string;
+    acik: string;
+    koyu: string;
+    /** Ayarlar panelindeki dil satırının etiketi (açılır listenin adı). */
     dil: string;
-    /** Tema düğmesinin erişilebilir adı. */
-    gorunum: string;
-    acikTema: string;
-    koyuTema: string;
   };
   hataKutusu: {
     /** Teknik ayrıntının katlı bölümü. */

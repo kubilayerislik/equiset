@@ -1181,9 +1181,32 @@ test('gorsele_yapisik_giris_kayan_sonra: önceki görsel kayıp bekliyorsa bağl
   assert.equal(baslik, b[0], 'başlık görselden koptu');
 });
 
+// Görev 19c (proje sahibi, 30 Aralık 2026): "3.1 Tema ve dil" yeni sayfadan başlar. Kendi satırındaki
+// `<!-- sayfa-sonu -->` yorumu (GitHub'da görünmez) yalnızca o yerde zayıf bir sayfa sonu olur; başka hiçbir şey değişmez.
+test('sayfa_sonu_isareti: kendi satırındaki <!-- sayfa-sonu --> #pagebreak(weak: true) olur; başka yorum yine hata', () => {
+  const md = '## 1. A\n\nBir.\n\n### 1.1 B\n\nİki.\n';
+  const isaretli = '## 1. A\n\nBir.\n\n<!-- sayfa-sonu -->\n\n### 1.1 B\n\nİki.\n';
+  const duz = cevir(md);
+  const sonlu = cevir(isaretli);
+  assert.equal((sonlu.match(/#pagebreak\(weak: true\)/g) ?? []).length, 1);
+  // Sayfa sonu altbölüm başlığından hemen önce; işaret dışında çıktı aynı.
+  assert.match(sonlu, /#pagebreak\(weak: true\)\n+#altbolum\("1\.1", "B"\)/);
+  assert.equal(sonlu.replace(/#pagebreak\(weak: true\)\n+/, ''), duz);
+  assert.doesNotMatch(duz, /pagebreak/);
+  // Satır içinde ya da başka biçimde yazılan yorum desteklenmez.
+  assert.throws(() => cevir('## 1. A\n\nBir <!-- sayfa-sonu --> iki.\n'), /desteklenmeyen satır içi öğe \(html\)/);
+  assert.throws(() => cevir('## 1. A\n\n<!-- sayfa sonu -->\n\nx\n'), /desteklenmeyen Markdown öğesi \(html\)/);
+  // Derlenen PDF'te B yeni sayfada başlar.
+  const sayfa = derle<Record<string, number>>(sonlu, '', 'query(heading.where(level: 3)).map(h => (h.body.text.split(" ").last(), h.location().page())).to-dict()');
+  const onceki = derle<Record<string, number>>(duz, '', 'query(heading.where(level: 3)).map(h => (h.body.text.split(" ").last(), h.location().page())).to-dict()');
+  assert.equal(sayfa?.B, (onceki?.B as number) + 1);
+});
+
 test('gercek_yapisik_giris: kılavuzda en çok iki satırlık girişi olan her görsel, girişi ve başlığıyla aynı sayfada', () => {
   const typ = mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK);
   // v0.3.1: 6.4'te iki görsel (özet 6.2, ayrıntılı grafik 6.3); APA ve teknik özet 6.4 ve 6.5 oldu.
+  // Görev 19c: tema ve dil paneli görseli §3'ün sonunda, 3.1'de (Şekil 3.3; girişi uzun paragraf, bağlanmaz);
+  // dosya-yuklendi 3.2'de kalır.
   yapisikGirisDenetle(typ, ['3.2', '5.1', '6.2', '6.3', '6.4', '6.5']);
 });
 
@@ -1222,8 +1245,9 @@ function yapisikGirisDenetle(typ: string, zorunlu: string[]): string[] {
       ' gorseller: query(image).map(i => i.location().page()),' +
       ' basliklar: query(heading.where(level: 3)).map(h => (h.body.text.split(" ").first(), h.location().page())).to-dict())') as Olcum;
   const numaralar = [...typ.matchAll(/^#sekil\("[^"]+", "([^"]+)"/gm)].map((m) => m[1] as string);
-  assert.equal(numaralar.length, 20);
-  assert.equal(olcum.gorseller.length, 20);
+  // Görev 19c: §3'te tema ve dil paneli görseli (21).
+  assert.equal(numaralar.length, 21);
+  assert.equal(olcum.gorseller.length, 21);
   const bagli: string[] = [];
   for (const { no, basliktan } of girisler) {
     const sozler = olcum.sozler.filter((s) => s[0] === no);
@@ -1711,9 +1735,9 @@ test('en_sablon_etiketleri: İngilizce gövde dilini söyler; şablon etiketleri
   assert.throws(() => derle(typ.replace(', dil: "en"', ', dil: "xx"')), /bilinmeyen dil: xx/);
 });
 
-test('en_gercek_kilavuz_derlenir: docs/user-guide.md çevrilip derlenir; 20 görsel', () => {
+test('en_gercek_kilavuz_derlenir: docs/user-guide.md çevrilip derlenir; 21 görsel', () => {
   const typ = gercekEn();
-  assert.equal([...typ.matchAll(/^#sekil\(/gm)].length, 20);
+  assert.equal([...typ.matchAll(/^#sekil\(/gm)].length, 21);
   derle(typ);
 });
 

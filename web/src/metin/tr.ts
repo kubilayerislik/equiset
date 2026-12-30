@@ -25,10 +25,11 @@ export const tr: Metinler = {
   kabuk: {
     adimAdlari: ['Dosya', 'Bilgiler', 'Gruplar', 'Oluşturuluyor', 'Sonuç'],
     adim: (n, toplam) => `Adım ${n} / ${toplam}`,
+    temaVeDil: 'Tema ve dil',
+    tema: 'Tema',
+    acik: 'Açık',
+    koyu: 'Koyu',
     dil: 'Dil',
-    gorunum: 'Görünüm',
-    acikTema: 'Açık tema',
-    koyuTema: 'Koyu tema',
   },
   hataKutusu: {
     ayrinti: 'Ayrıntı',

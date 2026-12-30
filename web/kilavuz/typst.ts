@@ -7,7 +7,7 @@ import path from 'node:path';
 import { Marked, type Token, type Tokens, type TokenizerExtension } from 'marked';
 import { dilAyari, type DilAyari, type KilavuzDili, type Kisim } from './dil.ts';
 import { calismaAgaciUyarisi, dusmeIletisi, etiketKarari, paketSurumu } from './etiket.ts';
-import { BASLIK_YORUMU, CAPA_YORUMU, baglantiHedefi, isaretUzantilari, type IsaretJetonu } from './md.ts';
+import { BASLIK_YORUMU, CAPA_YORUMU, SAYFA_SONU_YORUMU, baglantiHedefi, isaretUzantilari, type IsaretJetonu } from './md.ts';
 
 export type Tarih = { yil: number; ay: number; gun: number };
 /** `baskiTarihi` verilmezse BASKI_TARIHI; `dil` verilmezse Türkçe (dil.ts). */
@@ -626,6 +626,10 @@ class Cevirici {
         return { cikti: this.tablo(j as Tokens.Table), atla: 0 };
       case 'code':
         throw new Error(`kod bloğu desteklenmez: ${j.raw.slice(0, 60)}`);
+      case 'html':
+        // Kendi satırındaki sayfa sonu yorumu (md.ts); başka HTML ve yorumlar desteklenmez.
+        if (j.raw.trim() === SAYFA_SONU_YORUMU) return { cikti: '#pagebreak(weak: true)\n', atla: 0 };
+        throw new Error(`desteklenmeyen Markdown öğesi (${j.type}): ${j.raw.slice(0, 60)}`);
       default:
         throw new Error(`desteklenmeyen Markdown öğesi (${j.type}): ${j.raw.slice(0, 60)}`);
     }

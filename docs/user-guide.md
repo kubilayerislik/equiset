@@ -1,4 +1,4 @@
-<!-- kilavuz: surum=0.4.0 html_sha256=6ea0967cd9e9977c9d354dbfebe37dcd14aa169af5bd2c6b3cfdbd999965b0d2 -->
+<!-- kilavuz: surum=0.4.0 html_sha256=653e9a651119b98f42364b64c0da5e57a50630ef9160bb5be22d67436c05f6a7 yer_tutucu -->
 This guide is for Equiset v0.4.0 (`equiset-v0.4.0.html`).
 
 # Equiset user guide
@@ -45,7 +45,7 @@ If you like, try the sample file first. The [[Download the sample file]] link on
 
 ## 3. Step 1 · File
 
-When you open Equiset, the first screen is the File screen, headed [[Choose your participant list]]. At the top of the screen there are five small dots and the step you are on ({{Step 1 of 5}}). Each dot is a step (File, Variables, Groups, Creating, Result); the dot of the step you are on is long and blue. Also at the top there is a small button with a sun and moon symbol: it switches the screen to light or dark colors. This choice changes only the appearance; the pictures in this guide were taken with light colors.
+When you open Equiset, the first screen is the File screen, headed [[Choose your participant list]]. At the top of the screen there are five small dots and the step you are on ({{Step 1 of 5}}). Each dot is a step (File, Variables, Groups, Creating, Result); the dot of the step you are on is long and blue. Also at the top, on the right, there is a button with a gear (⚙) symbol; it stays in the same place on every screen of Equiset and opens the theme and language choices.
 
 ![File screen: the area for dropping the file, the sample card, the link for using previous settings and the Continue button](user-guide/images/dosya-ekrani.png "Step 1: File screen")
 
@@ -53,8 +53,6 @@ When you open Equiset, the first screen is the File screen, headed [[Choose your
 - ② The [[Your file should look like this]] card is shown until a file is chosen.
 - ③ [[Use settings from a previous study]]: for reusing settings you saved earlier (see 8.2).
 - ④ Until you choose a file, the [[Continue]] button stays faded; the reason is written next to it: {{Choose a file first.}}
-
-At the top of every screen there are also two buttons, [[Türkçe]] and [[English]], that choose the language of the program. Equiset opens in your browser's language (English if it is neither Turkish nor English) and remembers your choice. The language changes the texts on the screen and in the Excel file, not the assignment.
 
 Once the file has been read, the screen looks like this:
 
@@ -69,6 +67,14 @@ Compare the number of people with your own list. If it does not match, the sheet
   ② If the headers are not in the first row, use [[change]] on the [[Header row: 1 · change]] line to enter the number of the row that contains the headers.
 
 ③ With [[Another file]] you can choose a different file. ④ If everything is correct, press [[Continue]].
+
+<!-- sayfa-sonu -->
+
+### 3.1 Theme and language
+
+When you press the gear button, a small panel opens. In the [[Theme]] row, choose [[Light]] or [[Dark]] to switch the screen to light or dark colors. This choice changes only the appearance; the pictures in this guide were taken with light colors. In the [[Language]] row with the globe symbol, choose the language of the program from the list; each language is written in its own name ({{Türkçe}}, {{English}}). Equiset opens in your browser's language (English if it is neither Turkish nor English) and remembers both choices. The language changes the texts on the screen and in the Excel file, not the assignment. To close the panel, press Esc or click outside the panel.
+
+![Theme and language panel: the Theme row with the Light and Dark buttons, the Language row with the globe symbol and the language list](user-guide/images/tema-ve-dil-paneli.png "Theme and language panel")
 
 ## 4. Step 2 · Variables
 

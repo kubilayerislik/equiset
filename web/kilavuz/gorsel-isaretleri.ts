@@ -41,6 +41,8 @@ function isaretler(dil: KilavuzDili): Readonly<Record<string, readonly Isaret[]>
       { secici: `${tid('ornek-karti')} ul`, numara: 2, yer: 'sol' },
       { secici: `role=button[name="${m.ornek.indir}"]`, numara: 3, yer: 'sol' },
     ],
+    // Görev 19c: işaretsiz (metin paneli adlarıyla anlatır).
+    'tema-ve-dil-paneli': [],
     'dosya-yuklendi': [
       { secici: tid('dosya-karti'), numara: 1, yer: 'sol' },
       { secici: `role=button[name="${m.dosya.baslikSatiriDegistir}"]`, numara: 2, yer: 'sag' },

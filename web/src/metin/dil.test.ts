@@ -1,10 +1,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DIL_ANAHTARI, dilOku, dilYaz, tarayiciDili } from "./dil.ts";
+import { DILLER, DIL_ANAHTARI, dilOku, dilYaz, tarayiciDili } from "./dil.ts";
 
 function depo(kayit: Record<string, string>): Pick<Storage, "getItem"> {
   return { getItem: (k) => (k in kayit ? kayit[k] : null) };
 }
+
+// Görev 19c (proje sahibi, 30 Aralık 2026): diller tek bir dil tablosundan gelir (kod + kendi dilindeki ad).
+test("dil tablosu: her dil koduyla ve kendi dilindeki adıyla, sırayla", () => {
+  assert.deepEqual(
+    DILLER.map((d) => [d.kod, d.ad]),
+    [
+      ["tr", "Türkçe"],
+      ["en", "English"],
+    ],
+  );
+  assert.equal(new Set(DILLER.map((d) => d.kod)).size, DILLER.length, "kodlar benzersiz");
+});
+
+test("tablodaki her dil kayıtlı seçim olarak tanınır", () => {
+  for (const d of DILLER) {
+    assert.equal(dilOku(depo({ "equiset.dil": d.kod }), ["de-DE"]), d.kod);
+    assert.equal(tarayiciDili([`${d.kod}-XX`]), d.kod);
+  }
+});
 
 test("anahtar equiset.dil", () => {
   assert.equal(DIL_ANAHTARI, "equiset.dil");

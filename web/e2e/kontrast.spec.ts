@@ -1,5 +1,6 @@
 // Kontrast denetimi (tasarım §7–§8): axe-core `color-contrast` (WCAG 2 AA), iki temada, hata ve
-// uyarı kutusu olan her ekranda. Koyu tema iki yoldan: tema düğmesi ve sistem ayarıyla ilk açılış.
+// uyarı kutusu olan her ekranda ve ayarlar paneli açıkken. Koyu tema iki yoldan: ayarlar panelindeki tema
+// seçimi ve sistem ayarıyla ilk açılış.
 // İhlal testi kırar (düğüm seçicisi, ön/arka plan rengi ve oranla). `incomplete` (axe'nin karar
 // veremediği düğümler) kırmaz; sayılıp `test-results/olcumler/kontrast-<motor>.json`a yazılır.
 // Görev 15: aynı yol Türkçe ve İngilizce arayüzde (İngilizce: `en-US` tarayıcı); kullanılan metinler
@@ -12,7 +13,7 @@ import type { Page } from '@playwright/test';
 import { en } from '../src/metin/en';
 import { tr } from '../src/metin/tr';
 import type { Metinler } from '../src/metin/tipler';
-import { test, expect, htmlYolu } from './yardimci';
+import { test, expect, htmlYolu, ayarlariAc, ayarlariKapat, ayarlarPaneli, dilSec } from './yardimci';
 import { belirsizDosya, kimlikDosyasi } from './fikstur/bilgiler.ts';
 import { xlsxDosyasi, type Hucre } from './xlsx-uret.ts';
 
@@ -26,7 +27,7 @@ type Durum = { ekran: string; tema: Tema; ihlal: number; belirsiz: number; belir
 
 /** Her kipin kayıtları ayrı tutulur: yeniden denemede çiftlenmez (kip başına test başında sıfırlanır). */
 const kayitlar = new Map<string, Durum[]>();
-const BEKLENEN_DURUM = 20;
+const BEKLENEN_DURUM = 21;
 /** Temaya göre gövde arka planı: iki temanın gerçekten farklı boyandığı kanıtlanır. */
 const govdeRenkleri: Partial<Record<Tema, string>> = {};
 const ihlalMetinleri: string[] = [];
@@ -86,12 +87,14 @@ async function temayiKur(page: Page, kip: Kip, m: Metinler) {
   await page.emulateMedia({ colorScheme: kip.sistemKoyu ? 'dark' : 'light', reducedMotion: 'reduce' });
   await page.goto(htmlYolu);
   await expect(page.getByTestId('birakma-alani')).toBeVisible();
-  // Dil düğmesiyle seçilir; seçim `localStorage`'da kalır, testin sonraki açılışları da o dilde.
-  if (m === en) await page.getByRole('button', { name: 'English', exact: true }).click();
+  // Dil ayarlar panelinin dil listesinden seçilir; seçim `localStorage`'da kalır, testin sonraki açılışları da o dilde.
+  if (m === en) await dilSec(page, 'en');
   await expect(page.locator('html')).toHaveAttribute('lang', m === en ? 'en' : 'tr');
   if (kip.dugme) {
     const bgOnce = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    await page.getByRole('button', { name: m.kabuk.koyuTema }).click();
+    await ayarlariAc(page);
+    await ayarlarPaneli(page).getByRole('button', { name: m.kabuk.koyu, exact: true }).click();
+    await ayarlariKapat(page);
     await expect
       .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
       .not.toBe(bgOnce);
@@ -174,6 +177,10 @@ for (const { m, kip } of DURUMLAR) {
 
       // 1. Dosya
       await d('Dosya: boş ekran');
+      // Ayarlar paneli açık (Görev 19c): tema düğmeleri, dil listesi.
+      await ayarlariAc(page);
+      await d('Dosya: ayarlar paneli açık');
+      await ayarlariKapat(page);
       await page.getByTestId('dosya-girdi').setInputFiles({
         name: 'notlar.txt',
         mimeType: 'text/plain',

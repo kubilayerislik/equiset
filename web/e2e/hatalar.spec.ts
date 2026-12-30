@@ -4,10 +4,8 @@
 import type { Page } from '@playwright/test';
 import { en } from '../src/metin/en';
 import { tr } from '../src/metin/tr';
-import { test, expect, htmlYolu } from './yardimci';
+import { test, expect, htmlYolu, dilSec } from './yardimci';
 import { xlsxSayfalarUret } from './xlsx-uret';
-
-const dugme = (page: Page, ad: 'Türkçe' | 'English') => page.getByRole('button', { name: ad, exact: true });
 
 /** Worker yapıcısı istisna atar: istemci `WORKER_ACILAMADI` ile açılamaz (hata sınıfı). */
 async function workerAcilamaz(page: Page) {
@@ -36,7 +34,7 @@ test('hata sınıfı: kutu kodu "Hata kodu: X" etiketiyle, kutunun renginde ve t
   expect(renkler.kod).toBe(renkler.metin);
   expect(renkler.kod).toBe(renkler.kutu);
 
-  await dugme(page, 'English').click();
+  await dilSec(page, 'en');
   const kutuEn = page.getByTestId('hata-kutusu').filter({ hasText: en.hata.metinler.WORKER_ACILAMADI });
   await expect(kutuEn.getByTestId('hata-kodu')).toHaveText('Error code: WORKER_ACILAMADI');
 });
@@ -53,7 +51,7 @@ test('yönlendirme: kod satırı DOM\'da yok (iki dilde)', async ({ page }) => {
   await expect(hata.getByTestId('hata-kodu')).toHaveCount(0);
   await expect(hata.locator('code')).toHaveCount(0);
   await expect(hata).not.toContainText('OKUNAMADI');
-  await dugme(page, 'English').click();
+  await dilSec(page, 'en');
   await expect(hata).toContainText(en.hata.metinler.OKUNAMADI);
   await expect(hata.locator('code')).toHaveCount(0);
 });
@@ -81,6 +79,6 @@ test('birden çok Parametreler sayfası: yönlendirme, iki sayfanın adı ve bir
   await expect(hata).toContainText(tr.hata.parametrelerBirdenCok('“Veri” ve “Ayarlar”'));
   await expect(hata.locator('code')).toHaveCount(0);
   await expect(hata.getByTestId('hata-ayrinti')).toHaveCount(0);
-  await dugme(page, 'English').click();
+  await dilSec(page, 'en');
   await expect(hata).toContainText(en.hata.parametrelerBirdenCok('“Veri” and “Ayarlar”'));
 });

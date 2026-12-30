@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 import { en } from '../src/metin/en';
 import { tr } from '../src/metin/tr';
 import type { Metinler } from '../src/metin/tipler';
-import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc, sabitTohum } from './yardimci';
+import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc, sabitTohum, dilSec } from './yardimci';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const TABAKALI = path.resolve(buDizin, '..', '..', 'testdata', 'tabakali-600.xlsx');
@@ -243,8 +243,6 @@ test('APA tablosu 390 px genişlikte kendi içinde kayar, sayfa yana taşmaz', a
 test.describe('APA önizlemesinin başlangıç biçimi (İngilizce arayüz)', () => {
   test.use({ locale: 'en-US' });
   const ORNEK_KUCUK = path.resolve(buDizin, '..', '..', 'testdata', 'ornek-kucuk.xlsx');
-  const arayuzDili = (page: Page, m: Metinler, ad: 'Türkçe' | 'English') =>
-    page.getByRole('group', { name: m.kabuk.dil, exact: true }).getByRole('button', { name: ad, exact: true });
   const bicim = (page: Page, m: Metinler, ad: string) =>
     page.getByRole('group', { name: m.apaTablosu.dilGrubu }).getByRole('button', { name: ad, exact: true });
   const apaBasligi = (page: Page) => page.locator('#apa-tablosu-baslik');
@@ -270,11 +268,11 @@ test.describe('APA önizlemesinin başlangıç biçimi (İngilizce arayüz)', ()
     await expect(apaBasligi(page)).toHaveText(en.apaTablosu.baslik);
     await expect(bicim(page, en, en.apaTablosu.en)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#apa-tablosu')).toContainText(EN_BASLIK);
-    await arayuzDili(page, en, 'Türkçe').click();
+    await dilSec(page, 'tr');
     await expect(apaBasligi(page)).toHaveText(tr.apaTablosu.baslik);
     await expect(bicim(page, tr, tr.apaTablosu.trVirgul)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#apa-tablosu')).toContainText(TR_BASLIK);
-    await arayuzDili(page, tr, 'English').click();
+    await dilSec(page, 'en');
     await expect(bicim(page, en, en.apaTablosu.en)).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -282,11 +280,11 @@ test.describe('APA önizlemesinin başlangıç biçimi (İngilizce arayüz)', ()
     await ingilizceSonucaGec(page);
     await bicim(page, en, en.apaTablosu.trNokta).click();
     await expect(bicim(page, en, en.apaTablosu.trNokta)).toHaveAttribute('aria-pressed', 'true');
-    await arayuzDili(page, en, 'Türkçe').click();
+    await dilSec(page, 'tr');
     await expect(apaBasligi(page)).toHaveText(tr.apaTablosu.baslik);
     await expect(bicim(page, tr, tr.apaTablosu.trNokta)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#apa-tablosu')).toContainText(TR_BASLIK);
-    await arayuzDili(page, tr, 'English').click();
+    await dilSec(page, 'en');
     await expect(bicim(page, en, en.apaTablosu.trNokta)).toHaveAttribute('aria-pressed', 'true');
   });
 });

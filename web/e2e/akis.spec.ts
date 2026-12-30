@@ -9,7 +9,7 @@ import type { Locator, Page, TestInfo } from '@playwright/test';
 import { en } from '../src/metin/en';
 import { tr } from '../src/metin/tr';
 import type { Metinler } from '../src/metin/tipler';
-import { test, expect, htmlYolu, ingilizceEkranDenetle } from './yardimci';
+import { test, expect, htmlYolu, ingilizceEkranDenetle, dilSec } from './yardimci';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
@@ -509,7 +509,7 @@ for (const d of DIL_DURUMLARI) {
       await page.goto(htmlYolu);
       if (d.turkceSec) {
         expect(await page.evaluate(() => navigator.language)).toBe('en-US');
-        await page.getByRole('button', { name: 'Türkçe', exact: true }).click();
+        await dilSec(page, 'tr');
         await page.reload();
       }
       await expect(page.locator('html')).toHaveAttribute('lang', ingilizce ? 'en' : 'tr');

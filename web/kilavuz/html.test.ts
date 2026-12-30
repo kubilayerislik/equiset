@@ -18,8 +18,8 @@ function geciciDosya(icerik: string) {
 }
 
 test('sabitler', () => {
-  assert.equal(YAYIMLANAN_SHA256, '6ea0967cd9e9977c9d354dbfebe37dcd14aa169af5bd2c6b3cfdbd999965b0d2');
-  assert.equal(SHA_YER_TUTUCU, false);
+  assert.equal(YAYIMLANAN_SHA256, '653e9a651119b98f42364b64c0da5e57a50630ef9160bb5be22d67436c05f6a7');
+  assert.equal(SHA_YER_TUTUCU, true);
   assert.equal(KILAVUZ_SURUMU, '0.4.0');
 });
 

@@ -1,4 +1,4 @@
-<!-- kilavuz: surum=0.4.0 html_sha256=6ea0967cd9e9977c9d354dbfebe37dcd14aa169af5bd2c6b3cfdbd999965b0d2 -->
+<!-- kilavuz: surum=0.4.0 html_sha256=653e9a651119b98f42364b64c0da5e57a50630ef9160bb5be22d67436c05f6a7 yer_tutucu -->
 Bu kılavuz Equiset v0.4.0 (`equiset-v0.4.0.html`) içindir.
 
 # Equiset kullanım kılavuzu
@@ -45,7 +45,7 @@ Bir sütunun kişileri tanıtması iyi olur: öğrenci numarası ya da sizin ver
 
 ## 3. Adım 1 · Dosya
 
-Equiset'i açınca ilk ekran [[Katılımcı listenizi seçin]] başlıklı Dosya ekranıdır. Ekranın en üstünde beş küçük nokta ve kaçıncı adımda olduğunuz yazar ({{Adım 1 / 5}}). Her nokta bir adımdır (Dosya, Bilgiler, Gruplar, Oluşturuluyor, Sonuç); bulunduğunuz adımın noktası uzun ve mavidir. Yine en üstte güneş ve ay simgeli küçük bir düğme var: ekranı açık ya da koyu renklere çevirir. Bu seçim yalnızca görünüşü değiştirir; bu kılavuzdaki görüntüler açık renklerle alındı.
+Equiset'i açınca ilk ekran [[Katılımcı listenizi seçin]] başlıklı Dosya ekranıdır. Ekranın en üstünde beş küçük nokta ve kaçıncı adımda olduğunuz yazar ({{Adım 1 / 5}}). Her nokta bir adımdır (Dosya, Bilgiler, Gruplar, Oluşturuluyor, Sonuç); bulunduğunuz adımın noktası uzun ve mavidir. Yine en üstte, sağda çark (⚙) simgeli bir düğme vardır; Equiset'in her ekranında aynı yerde durur ve tema ile dil seçimini açar.
 
 ![Dosya ekranı: dosya bırakma alanı, örnek kart, önceki ayarları kullanma bağlantısı ve Devam düğmesi](kullanim-kilavuzu/gorseller/dosya-ekrani.png "Adım 1: Dosya ekranı")
 
@@ -53,8 +53,6 @@ Equiset'i açınca ilk ekran [[Katılımcı listenizi seçin]] başlıklı Dosya
 - ② [[Dosyanız şöyle görünmeli]] kartı, dosya seçilene kadar görünür.
 - ③ [[Önceki bir çalışmanın ayarlarını kullan]]: daha önce kaydettiğiniz ayarları yeniden kullanmak içindir (bkz. 8.2).
 - ④ Dosya seçmeden [[Devam]] düğmesi soluk kalır; yanında nedeni yazar: {{Önce bir dosya seçin.}}
-
-Her ekranın üstünde programın dilini seçen iki düğme de vardır: [[Türkçe]] ve [[English]]. Equiset tarayıcınızın diliyle açılır (tarayıcınız Türkçe ya da İngilizce değilse İngilizce) ve seçiminizi hatırlar. Dil, ekrandaki ve Excel dosyasındaki yazıları değiştirir; atamayı değiştirmez.
 
 Dosya okununca ekran şöyle görünür:
 
@@ -69,6 +67,14 @@ Kişi sayısını kendi listenizle karşılaştırın. Tutmuyorsa sayfa ya da ba
   ② Başlıklar ilk satırda değilse, [[Başlık satırı: 1 · değiştir]] satırındaki [[değiştir]] ile başlıkların bulunduğu satırın numarasını yazın.
 
 ③ [[Başka dosya]] ile başka bir dosya seçebilirsiniz. ④ Her şey doğruysa [[Devam]] düğmesine basın.
+
+<!-- sayfa-sonu -->
+
+### 3.1 Tema ve dil
+
+Çark düğmesine basınca küçük bir panel açılır. [[Tema]] satırında [[Açık]] ya da [[Koyu]]'yu seçerek ekranı açık ya da koyu renklere çevirirsiniz. Bu seçim yalnızca görünüşü değiştirir; bu kılavuzdaki görüntüler açık renklerle alındı. Dünya simgeli [[Dil]] satırındaki listeden programın dilini seçersiniz; diller kendi adlarıyla yazılır ({{Türkçe}}, {{English}}). Equiset tarayıcınızın diliyle açılır (tarayıcınız Türkçe ya da İngilizce değilse İngilizce) ve iki seçimi de hatırlar. Dil, ekrandaki ve Excel dosyasındaki yazıları değiştirir; atamayı değiştirmez. Paneli kapatmak için Esc tuşuna basın ya da panelin dışına tıklayın.
+
+![Tema ve dil paneli: Açık ve Koyu düğmeleriyle Tema satırı, dünya simgeli Dil satırı ve dil listesi](kullanim-kilavuzu/gorseller/tema-ve-dil-paneli.png "Tema ve dil paneli")
 
 ## 4. Adım 2 · Bilgiler
 

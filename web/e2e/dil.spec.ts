@@ -12,7 +12,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { en } from '../src/metin/en';
 import { tr } from '../src/metin/tr';
 import type { AllocationConfig } from '../src/tipler/cekirdek/AllocationConfig.ts';
-import { test, expect, htmlYolu } from './yardimci';
+import { test, expect, htmlYolu, ayarlarDugmesi, ayarlariAc, ayarlarPaneli, dilSec } from './yardimci';
 import { xlsxDosyasi, xlsxUret, type Hucre } from './xlsx-uret.ts';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -20,22 +20,27 @@ const ornekKucuk = path.resolve(KOK, 'testdata', 'ornek-kucuk.xlsx');
 /** Türkçe şablon: grup adları "Deney" / "Kontrol" (v0.3.0). */
 const TR_SABLON = path.resolve(KOK, 'testdata', 'surumler', 'v0.3.0-sablon.json');
 
-const dugme = (page: Page, ad: 'Türkçe' | 'English') => page.getByRole('button', { name: ad, exact: true });
+/** Çark düğmesinin adı arayüzün dilinde; panelin dil listesi seçili dili gösterir (panel sonra kapanır). */
+async function dilListesiGosterir(page: Page, m: typeof tr, kod: 'tr' | 'en') {
+  await expect(ayarlarDugmesi(page)).toHaveAccessibleName(m.kabuk.temaVeDil);
+  await ayarlariAc(page);
+  await expect(ayarlarPaneli(page).getByRole('combobox', { name: m.kabuk.dil, exact: true })).toHaveValue(kod);
+  await page.keyboard.press('Escape');
+  await expect(ayarlarPaneli(page)).toBeHidden();
+}
 
 async function ingilizceGorunur(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(en.dosya.baslik);
   await expect(page.getByTestId('adim-gostergesi')).toContainText(en.kabuk.adim(1, 5));
-  await expect(dugme(page, 'English')).toHaveAttribute('aria-pressed', 'true');
-  await expect(dugme(page, 'Türkçe')).toHaveAttribute('aria-pressed', 'false');
+  await dilListesiGosterir(page, en, 'en');
 }
 
 async function turkceGorunur(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr.dosya.baslik);
   await expect(page.getByTestId('adim-gostergesi')).toContainText(tr.kabuk.adim(1, 5));
-  await expect(dugme(page, 'Türkçe')).toHaveAttribute('aria-pressed', 'true');
-  await expect(dugme(page, 'English')).toHaveAttribute('aria-pressed', 'false');
+  await dilListesiGosterir(page, tr, 'tr');
 }
 
 test.describe('tarayıcı dili İngilizce (en-US)', () => {
@@ -45,18 +50,17 @@ test.describe('tarayıcı dili İngilizce (en-US)', () => {
     await page.goto(htmlYolu);
     expect(await page.evaluate(() => navigator.language)).toBe('en-US');
     await ingilizceGorunur(page);
-    await expect(page.getByRole('group', { name: en.kabuk.dil })).toBeVisible();
   });
 
   test('seçim yeniden yüklemede korunur', async ({ page }) => {
     await page.goto(htmlYolu);
     await ingilizceGorunur(page);
-    await dugme(page, 'Türkçe').click();
+    await dilSec(page, 'tr');
     await turkceGorunur(page);
     expect(await page.evaluate(() => localStorage.getItem('equiset.dil'))).toBe('tr');
     await page.reload();
     await turkceGorunur(page);
-    await dugme(page, 'English').click();
+    await dilSec(page, 'en');
     await ingilizceGorunur(page);
     await page.reload();
     await ingilizceGorunur(page);
@@ -67,10 +71,10 @@ test.describe('tarayıcı dili İngilizce (en-US)', () => {
     await page.getByTestId('dosya-girdi').setInputFiles(ornekKucuk);
     const kart = page.getByTestId('dosya-karti');
     await expect(kart).toContainText(en.dosya.ozet(25, 6));
-    await dugme(page, 'Türkçe').click();
+    await dilSec(page, 'tr');
     await expect(kart).toContainText(tr.dosya.ozet(25, 6));
     await expect(kart).toContainText('ornek-kucuk.xlsx');
-    await dugme(page, 'English').click();
+    await dilSec(page, 'en');
     await expect(kart).toContainText(en.dosya.ozet(25, 6));
   });
 
@@ -85,7 +89,7 @@ test.describe('tarayıcı dili İngilizce (en-US)', () => {
     await page.goto(htmlYolu);
     await ingilizceGorunur(page);
     // Seçim yalnız bu oturumda geçerli: tıklama çalışır, yeniden yüklemede tarayıcı diline dönülür.
-    await dugme(page, 'Türkçe').click();
+    await dilSec(page, 'tr');
     await turkceGorunur(page);
     await page.reload();
     await ingilizceGorunur(page);
@@ -99,7 +103,6 @@ test.describe('tarayıcı dili Türkçe (tr-TR)', () => {
   test('ilk açılış Türkçe ve <html lang="tr">', async ({ page }) => {
     await page.goto(htmlYolu);
     await turkceGorunur(page);
-    await expect(page.getByRole('group', { name: tr.kabuk.dil })).toBeVisible();
   });
 });
 
@@ -146,9 +149,9 @@ test.describe('grup adları (İngilizce arayüz)', () => {
   test('varsayılan adlar dile uyar; Türkçe şablonun varsayılan çifti İngilizceye döner', async ({ page }) => {
     await gruplaraGec(page, TR_SABLON);
     await adlarGorunur(page, en, EN_CIFT);
-    await dugme(page, 'Türkçe').click();
+    await dilSec(page, 'tr');
     await adlarGorunur(page, tr, TR_CIFT);
-    await dugme(page, 'English').click();
+    await dilSec(page, 'en');
     await adlarGorunur(page, en, EN_CIFT);
   });
 
@@ -161,7 +164,7 @@ test.describe('grup adları (İngilizce arayüz)', () => {
       buffer: Buffer.from(JSON.stringify(sablon)),
     });
     await adlarGorunur(page, en, ['Deney', 'Grup B']);
-    await dugme(page, 'Türkçe').click();
+    await dilSec(page, 'tr');
     await adlarGorunur(page, tr, ['Deney', 'Grup B']);
   });
 });
@@ -382,7 +385,7 @@ test.describe('APA tablosunda varsayılan grup adları (Görev 13b)', () => {
     const EN_BASLIK = 'Baseline Characteristics of the Treatment and Control Groups';
 
     for (const m of [tr, en]) {
-      if (m === en) await dugme(page, 'English').click();
+      if (m === en) await dilSec(page, 'en');
       await rapor(m).click();
       const tabloDili = (ad: string) =>
         page.getByRole('group', { name: m.apaTablosu.dilGrubu }).getByRole('button', { name: ad, exact: true });
@@ -436,15 +439,11 @@ test.describe('Sonuç grafik ve tablo sayıları dile göre (İngilizce arayüz)
       for (const p of pler) expect(p).toMatch(ingilizce ? /^(< )?\.\d{3}$/ : /^(< )?,\d{3}$/);
       for (const o of ortalamalar) expect(o).toMatch(ingilizce ? /^\d+\.\d{2} \(\d+\.\d{2}\)$/ : /^\d+,\d{2} \(\d+,\d{2}\)$/);
     };
-    // Arayüz dili düğmesi, APA tablosunun "English" düğmesiyle karışmasın diye kendi grubundan.
-    const arayuzDili = (m: typeof tr, ad: 'Türkçe' | 'English') =>
-      page.getByRole('group', { name: m.kabuk.dil, exact: true }).getByRole('button', { name: ad, exact: true });
+    // Arayüz dili ayarlar panelinin dil listesinden (APA tablosunun "English" düğmesinden ayrı).
     await denetle(true);
-    await arayuzDili(en, 'Türkçe').click();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
+    await dilSec(page, 'tr');
     await denetle(false);
-    await arayuzDili(tr, 'English').click();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await dilSec(page, 'en');
     await denetle(true);
   });
 
@@ -487,8 +486,7 @@ test.describe('Sonuç grafik ve tablo sayıları dile göre (İngilizce arayüz)
     expect(enListe.some((c) => /\d+\.\d%/.test(c))).toBe(true);
     for (const c of enListe) expect(c).not.toMatch(/%\d|\d,\d/);
 
-    await page.getByRole('group', { name: en.kabuk.dil, exact: true }).getByRole('button', { name: 'Türkçe', exact: true }).click();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
+    await dilSec(page, 'tr');
     const trDegerler = new RegExp(`\\(${tr.grup.varsayilanDeney} %?\\d+(,\\d+)? · ${tr.grup.varsayilanKontrol} %?\\d+(,\\d+)?\\)$`);
     const trListe = await cumleler.allTextContents();
     expect(trListe.length).toBe(enListe.length);
@@ -541,10 +539,10 @@ test.describe('sonuç dosyasının dili (Türkçe arayüz)', () => {
     const sayilar = page.getByTestId('grup-sayilari');
     await expect(sayilar).toContainText(tr.sonuc.grupSayilari('Deney', 12, 'Kontrol', 12));
     const trDosyasi = await indir(page, info, tr, 'sonuc-tr.xlsx');
-    await dugme(page, 'English').click();
+    await dilSec(page, 'en');
     await expect(sayilar).toContainText(en.sonuc.grupSayilari(en.grup.varsayilanDeney, 12, en.grup.varsayilanKontrol, 12));
     const enDosyasi = await indir(page, info, en, 'sonuc-en.xlsx');
-    await dugme(page, 'Türkçe').click();
+    await dilSec(page, 'tr');
     await expect(sayilar).toContainText(tr.sonuc.grupSayilari('Deney', 12, 'Kontrol', 12));
     const trYeniden = await indir(page, info, tr, 'sonuc-tr-2.xlsx');
 

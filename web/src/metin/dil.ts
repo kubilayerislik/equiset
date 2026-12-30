@@ -5,11 +5,20 @@ import type { Dil } from './tipler.ts';
 
 export const DIL_ANAHTARI = 'equiset.dil';
 
-/** Dil düğmesindeki adlar: her dil kendi dilinde yazılır, arayüzün diline bağlı değildir. */
-export const DIL_ADLARI: Record<Dil, string> = { tr: 'Türkçe', en: 'English' };
+/**
+ * Dil tablosu (Görev 19c; proje sahibi, 30 Aralık 2026): arayüzün dilleri, sırayla, kodu ve kendi
+ * dilindeki adıyla. Ad arayüzün diline bağlı değildir: ayarlar panelindeki dil listesi bu adları
+ * gösterir, okuyan kendi dilini bulur. `Dil` tipi bu tablodan çıkar (`tipler.ts`). Yeni bir dil:
+ * buraya bir satır ve o dilin metin kümesi (`<kod>.ts`; `baglam.tsx`'teki `METINLER`'e eklenir,
+ * eksikse `tsc` durur). Görünür yazı denetimi (`gorunur-yazi.test.ts`) dil adlarını buradan tanır.
+ */
+export const DILLER = [
+  { kod: 'tr', ad: 'Türkçe' },
+  { kod: 'en', ad: 'English' },
+] as const;
 
 function dilMi(x: unknown): x is Dil {
-  return x === 'tr' || x === 'en';
+  return DILLER.some((d) => d.kod === x);
 }
 
 /**

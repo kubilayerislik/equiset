@@ -7,6 +7,12 @@
 //
 // İzin listesinin ölçütü (proje sahibi, 27 Aralık 2026): Yalnızca her dilde aynı yazılan simgeler ve
 // özel adlar. İki dilde aynı yazılan sözcükler de metin kümesine girer (ör. `sonuc.tabloTest`, "Test").
+//
+// Dil adları (Görev 19c; proje sahibi, 30 Aralık 2026): her dil kendi dilinde yazılır ("Türkçe",
+// "English") ve tek bir dil tablosundan gelir (`metin/dil.ts`, `DILLER`). Denetim dil adlarını bu
+// tablodan tanır, yalnızca ayarlar panelinde (`ui/Ayarlar.tsx`; düzeltme turu kararı 3, 30 Aralık);
+// izin listesinde dil adı bulunmaz. Başka bir ekran dosyasında dil adı ancak metin kümesinden gelir
+// (ör. APA tablosunun "English" seçeneği `apaTablosu.en`): o dosyalar dil tablosunu içe aktarmaz.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -14,6 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseSync } from "vite";
+import { DILLER } from "./dil.ts";
 
 /**
  * İzin listesi: yalnızca her dilde aynı yazılan simgeler ve özel adlar. `dosya` `web/src`'ye göre;
@@ -31,6 +38,20 @@ const IZINLI: readonly { dosya: string; metinler: readonly string[]; neden: stri
     neden: "ürün adı",
   },
 ];
+
+/** Dil tablosundaki adlar: her dilde kendi yazımıyla görünür, metin kümesine girmez. */
+const DIL_ADLARI = new Set<string>(DILLER.map((d) => d.ad));
+/** Dil adlarının dil tablosundan tanındığı tek ekran dosyası: ayarlar paneli. */
+const DIL_ADI_DOSYASI = "ui/Ayarlar.tsx";
+
+/** İzin listesinde olmayan ve (yalnız ayarlar panelinde) dil tablosundaki ad olmayan bulgular. */
+function izinsizler(bulgular: readonly Bulgu[]): Bulgu[] {
+  return bulgular.filter(
+    (b) =>
+      !(b.dosya === DIL_ADI_DOSYASI && DIL_ADLARI.has(b.metin)) &&
+      !IZINLI.some((i) => i.dosya === b.dosya && i.metinler.includes(b.metin)),
+  );
+}
 
 const DIZINLER = ["ekranlar", "ui"];
 const OZNITELIKLER = new Set(["aria-label", "title", "placeholder", "alt"]);
@@ -160,13 +181,49 @@ test("görünür yazı: alt klasörlerdeki ekran dosyaları da taranır", () => 
   }
 });
 
+test("görünür yazı: dil adları dil tablosundan yalnız ayarlar panelinde tanınır; tabloda olmayan dil adı tanınmaz", () => {
+  const kaynak = [
+    "export const S = () => (",
+    "  <select>",
+    '    <option lang="tr">Türkçe</option>',
+    '    <option lang="en">English</option>',
+    '    <option lang="de">Deutsch</option>',
+    "  </select>",
+    ");",
+  ].join("\n");
+  const ayarlar = gorunurYazilar(kaynak, "ui/Ayarlar.tsx");
+  assert.deepEqual(
+    ayarlar.map((b) => b.metin),
+    ["Türkçe", "English", "Deutsch"],
+  );
+  assert.deepEqual(
+    izinsizler(ayarlar).map((b) => b.metin),
+    ["Deutsch"],
+  );
+  // Başka bir ekran dosyasında dil adı tanınmaz: metin kümesinden gelmelidir.
+  for (const dosya of ["ui/ApaTablosu.tsx", "ekranlar/Dosya.tsx", "ui/Ornek.tsx"])
+    assert.deepEqual(
+      izinsizler(gorunurYazilar(kaynak, dosya)).map((b) => b.metin),
+      ["Türkçe", "English", "Deutsch"],
+      dosya,
+    );
+  // Dil adları izin listesine yazılmaz: tablodan tanınır.
+  for (const i of IZINLI)
+    for (const metin of i.metinler) assert.ok(!DIL_ADLARI.has(metin), `izin listesinde dil adı: ${i.dosya}: ${metin}`);
+});
+
+test("görünür yazı: dil tablosunu yalnız ayarlar paneli içe aktarır; başka ekranlardaki dil adları metin kümesinden", () => {
+  const dosyalar = ekranDosyalari();
+  assert.ok(dosyalar.includes(DIL_ADI_DOSYASI), `${DIL_ADI_DOSYASI} taranmalı`);
+  const aktaranlar = dosyalar.filter((d) => /\bDILLER\b/.test(readFileSync(join(SRC, d), "utf8")));
+  assert.deepEqual(aktaranlar, [DIL_ADI_DOSYASI]);
+});
+
 test("görünür yazı: ekran dosyalarında metin kümesi dışında yazılmış görünür yazı yok (izin listesi hariç)", () => {
   const dosyalar = ekranDosyalari();
   assert.ok(dosyalar.length > 10, `taranan dosya sayısı: ${dosyalar.length}`);
   const bulgular = dosyalar.flatMap((dosya) => gorunurYazilar(readFileSync(join(SRC, dosya), "utf8"), dosya));
-  const izinsiz = bulgular.filter(
-    (b) => !IZINLI.some((i) => i.dosya === b.dosya && i.metinler.includes(b.metin)),
-  );
+  const izinsiz = izinsizler(bulgular);
   assert.deepEqual(
     izinsiz.map((b) => `${b.dosya}:${b.satir}: ${b.metin}`),
     [],

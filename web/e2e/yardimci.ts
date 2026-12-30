@@ -83,6 +83,43 @@ export const test = temel.extend<{ denetim: Denetim; beklenenCspIhlali: string |
 
 export { expect };
 
+/** Üst çubuğun sağındaki ayarlar (çark) düğmesi ve paneli (Görev 19c; proje sahibi, 30 Aralık 2026). */
+export const ayarlarDugmesi = (page: Page) => page.getByTestId('ayarlar-dugmesi');
+export const ayarlarPaneli = (page: Page) => page.getByTestId('ayarlar-paneli');
+
+/** Ayarlar panelini (kapalıysa) çark düğmesiyle açar. */
+export async function ayarlariAc(page: Page) {
+  const dugme = ayarlarDugmesi(page);
+  if ((await dugme.getAttribute('aria-expanded')) !== 'true') await dugme.click();
+  await expect(dugme).toHaveAttribute('aria-expanded', 'true');
+  await expect(ayarlarPaneli(page)).toBeVisible();
+}
+
+/** Ayarlar panelini Escape ile kapatır. */
+export async function ayarlariKapat(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(ayarlarDugmesi(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(ayarlarPaneli(page)).toBeHidden();
+}
+
+/** Arayüz dilini ayarlar panelindeki açılır listeden seçer; panel sonra kapanır. */
+export async function dilSec(page: Page, kod: 'tr' | 'en') {
+  await ayarlariAc(page);
+  await ayarlarPaneli(page).getByRole('combobox').selectOption(kod);
+  await expect(page.locator('html')).toHaveAttribute('lang', kod);
+  await ayarlariKapat(page);
+}
+
+/** Temayı ayarlar panelinden seçer (ilk düğme Açık, ikincisi Koyu; adlar dile göre); panel sonra kapanır. */
+export async function temaSec(page: Page, tema: 'acik' | 'koyu') {
+  await ayarlariAc(page);
+  const dugme = ayarlarPaneli(page).getByRole('group').getByRole('button').nth(tema === 'acik' ? 0 : 1);
+  await dugme.click();
+  await expect(dugme).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('html')).toHaveAttribute('data-tema', tema);
+  await ayarlariKapat(page);
+}
+
 /**
  * Sonucu atamaya bağlı e2e testlerinin sabit başlangıç sayısı (Görev 29). Tohumsuz test her
  * koşuda başka bir atama görür; Görev 27'de bir satırın ▲ alıp almaması koşudan koşuya değişti.

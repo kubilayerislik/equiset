@@ -24,10 +24,11 @@ export const en: Metinler = {
   kabuk: {
     adimAdlari: ['File', 'Variables', 'Groups', 'Creating', 'Result'],
     adim: (n, toplam) => `Step ${n} of ${toplam}`,
+    temaVeDil: 'Theme and language',
+    tema: 'Theme',
+    acik: 'Light',
+    koyu: 'Dark',
     dil: 'Language',
-    gorunum: 'Appearance',
-    acikTema: 'Light theme',
-    koyuTema: 'Dark theme',
   },
   hataKutusu: {
     ayrinti: 'Details',

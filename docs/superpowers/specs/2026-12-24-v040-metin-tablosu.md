@@ -28,21 +28,22 @@ satır "Kesin (27 Aralık)" ya da "Kesin (28 Aralık)" (üç İngilizce metnin A
   "EN tekil–çoğul" durumundaki satırlarda tablo çoğul biçimi gösterir (dallı olanlarda iki biçimi de); tekil biçim
   kalıbın içindedir.
 - **Değişen yerler.** TR metnindeki yer tutucular.
-- **Durum.** Her satır "Kesin (27 Aralık)" ya da "Kesin (28 Aralık)". Ekler: "TR = EN" (iki dilde aynı); "**donmuş ad**" (K7: yayımla
+- **Durum.** Her satır "Kesin (27 Aralık)", "Kesin (28 Aralık)" ya da "Kesin (30 Aralık)" (ayarlar düğmesi ve
+  paneli, Görev 19c). Ekler: "TR = EN" (iki dilde aynı); "**donmuş ad**" (K7: yayımla
   donar, sonraki sürümlerde değişmez); "iç hata" (yalnızca yazılım hatasında görünür); **Kn**: ilgili karar.
 
 ## Sayım
 
 | Bölüm | Satır |
 |---|---|
-| 1. Arayüz | 262 |
+| 1. Arayüz | 264 |
 | 2. Hata ve yönlendirme | 130 |
 | 3. Excel | 70 |
 | 4. APA | 22 |
 | 5. `ESIK_ULASILAMAZ` | 13 |
 | 6. Varsayılan grup adları | 4 |
 | 7. `docs/v040-istekler.md`'deki iki gözden geçirme notu | 2 |
-| Toplam (kod anahtarı) | 503 (core 177, web 326) |
+| Toplam (kod anahtarı) | 505 (core 177, web 328) |
 | 8. Metin kümelerinin dışındaki v0.3.1 metinleri (`dis:`) | 8 |
 
 ## 0. Kararlar (proje sahibi, 27 Aralık 2026)
@@ -107,16 +108,19 @@ Yer: ortak (birçok ekran).
 
 ### 1.2 `kabuk`
 
-Yer: üst çubuk · App.tsx, ui/DilDugmesi.tsx.
+Yer: üst çubuk · App.tsx, ui/Ayarlar.tsx (ayarlar düğmesi ve paneli; Görev 19c, proje sahibi 30 Aralık 2026). Dil
+adları ("Türkçe", "English") metin kümesinde değil, dil tablosundadır (`web/src/metin/dil.ts`, `DILLER`): her dil
+kendi dilinde yazılır.
 
 | Anahtar | Yer | TR (kesin, harfiyen) | EN (kesin) | Değişen yerler | Durum |
 |---|---|---|---|---|---|
 | `web:kabuk.adimAdlari` | üst çubuk | Dosya ‖ Bilgiler ‖ Gruplar ‖ Oluşturuluyor ‖ Sonuç | File ‖ Variables ‖ Groups ‖ Creating ‖ Result | — | Kesin (27 Aralık) |
 | `web:kabuk.adim` | üst çubuk | Adım {n} / {toplam} | Step {n} of {toplam} | `{n}`, `{toplam}` | Kesin (27 Aralık) |
-| `web:kabuk.dil` | üst çubuk | Dil | Language | — | Kesin (27 Aralık) |
-| `web:kabuk.gorunum` | üst çubuk | Görünüm | Appearance | — | Kesin (27 Aralık) |
-| `web:kabuk.acikTema` | üst çubuk | Açık tema | Light theme | — | Kesin (27 Aralık) |
-| `web:kabuk.koyuTema` | üst çubuk | Koyu tema | Dark theme | — | Kesin (27 Aralık) |
+| `web:kabuk.temaVeDil` | üst çubuk: çark düğmesi (erişilebilir ad ve title; "Ayarlar" çalışma ayarlarıyla karışmasın diye) | Tema ve dil | Theme and language | — | Kesin (30 Aralık) |
+| `web:kabuk.tema` | ayarlar paneli | Tema | Theme | — | Kesin (30 Aralık) |
+| `web:kabuk.acik` | ayarlar paneli: tema | Açık | Light | — | Kesin (30 Aralık) |
+| `web:kabuk.koyu` | ayarlar paneli: tema | Koyu | Dark | — | Kesin (30 Aralık) |
+| `web:kabuk.dil` | ayarlar paneli: dil listesi | Dil | Language | — | Kesin (30 Aralık) |
 
 ### 1.3 `lisanslar`
 

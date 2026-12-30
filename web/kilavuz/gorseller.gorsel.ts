@@ -68,6 +68,9 @@ const PENCERELER: Record<string, number> = {
   'dosya-ekrani': 900,
   'dosya-ornek-karti': 900,
   'dosya-yuklendi': 900,
+  // Görev 19c (proje sahibi, 30 Aralık 2026): açık tema ve dil paneli. 1280 px'te panelin solunda ve altında sayfa
+  // zemini kalır (başlık ve bırakma alanı kırpımın dışında).
+  'tema-ve-dil-paneli': TAM_PENCERE,
   // v0.3.1'in yardım satırları yeniden kırılır: kırılma ve komşu izinli (KIRILMA_IZINLERI, KOMSU_IZINLERI).
   'bilgiler-liste': 1040,
   'bilgiler-esit-dagit': TAM_PENCERE,
@@ -374,9 +377,11 @@ async function goruntu(
     const basilan = (daireCapi(png, merkez, (olcu.cap / 2 + olcu.hale * 0.75) * olcek, vurgu) * baski) / png.genislik;
     return { numara: i.numara, basilan };
   });
-  caplariDenetle(ad, caplar);
+  // İşaret listesi bilerek boş olan görsel (gorsel-isaretleri.ts'te `[]`; Görev 19c: tema-ve-dil-paneli) çap
+  // denetiminden geçmez; listede olmayan görsel gorselIsaretleri'nde zaten hatadır.
+  if (isaretler.length > 0) caplariDenetle(ad, caplar);
   console.log(
-    `${ad}: işaret ${olcu.cap.toFixed(2)} css px, ölçek ${(baski / clip.width).toFixed(4)} pt/px, baskıda ${caplar.map((c) => c.basilan.toFixed(2)).join(', ')} pt`,
+    `${ad}: işaret ${olcu.cap.toFixed(2)} css px, ölçek ${(baski / clip.width).toFixed(4)} pt/px, baskıda ${caplar.map((c) => c.basilan.toFixed(2)).join(', ') || 'işaretsiz'} pt`,
   );
   await isaretleriKaldir(page);
   if (PENCERELER[ad] !== TAM_PENCERE) await page.setViewportSize({ width: TAM_PENCERE, height: PENCERE_YUKSEKLIGI });
@@ -654,6 +659,25 @@ test(`kılavuz görselleri ve ${AYAR.metinDosyasi} (${DIL})`, async ({ page, con
     ornekKarti,
     { ogeler: [ornekKarti], pay: DAR_PAY },
   );
+
+  // Tema ve dil paneli (Görev 19c; proje sahibi, 30 Aralık 2026): çark düğmesiyle açılan panel; kırpım adım
+  // göstergesini, çarkı ve paneli alır. Panelin metinleri (Tema, Açık, Koyu, Dil, dil adları) yalnız panel açıkken
+  // görünür: ayrı bir metin kaydı.
+  const cark = page.getByTestId('ayarlar-dugmesi');
+  const panel = page.getByTestId('ayarlar-paneli');
+  await cark.click();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('combobox', { name: M.kabuk.dil, exact: true })).toHaveValue(DIL);
+  await expect(panel.getByRole('button', { name: M.kabuk.acik, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await metinKaydet(page, 'tema-ve-dil');
+  await goruntu(
+    page,
+    'tema-ve-dil-paneli',
+    panel,
+    { ogeler: [page.getByTestId('adim-gostergesi'), cark, panel], pay: { x: 24, y: 6 }, sayfa: true },
+  );
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
 
   await dosyaYukle(page, ORNEK_YOLU);
   const kart = page.getByTestId('dosya-karti');

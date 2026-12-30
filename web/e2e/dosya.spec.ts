@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { en } from '../src/metin/en';
 import { tr } from '../src/metin/tr';
-import { test, expect, htmlYolu } from './yardimci';
+import { test, expect, htmlYolu, dilSec } from './yardimci';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
@@ -123,11 +123,11 @@ test.describe('İngilizce arayüzde örnek dosya', () => {
     await ornekKartiniDogrula(page, en_);
     await ornekIndir(page, info, en.ornek.indir, 'equiset-sample.xlsx');
 
-    await page.getByRole('button', { name: 'Türkçe', exact: true }).click();
+    await dilSec(page, 'tr');
     await ornekKartiniDogrula(page, ornekTablosu('equiset-ornek-satirlar.json'));
     await ornekIndir(page, info, tr.ornek.indir, 'equiset-ornek.xlsx');
 
-    await page.getByRole('button', { name: 'English', exact: true }).click();
+    await dilSec(page, 'en');
     await ornekKartiniDogrula(page, en_);
   });
 

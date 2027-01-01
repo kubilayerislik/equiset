@@ -6,6 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 E2E_PROJECTS="${E2E_PROJECTS:-chromium webkit}"
+# CI'daki gibi artımlı derleme kapalı: target/debug/incremental yerelde birikip GB'larca yer tutuyordu.
+export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
 
 adim() {
   echo

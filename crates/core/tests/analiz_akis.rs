@@ -1173,18 +1173,47 @@ fn k3b_uc_secenekli_ucu_de_gizli() {
 #[ignore = "yavaş: CI istatistik işinde --ignored ile koşar"]
 fn k3b_eksik_gostergesi_gizli() {
     let (s, atama) = k3b_senaryosu();
-    let y = atama_sayisi(atama, "Eksik: Y", None);
-    let z = atama_sayisi(atama, "Eksik: Z", None);
+    let y = gosterge_sayisi(atama, "Y");
+    let z = gosterge_sayisi(atama, "Z");
     assert!(y.0.min(y.1) < 10, "{y:?}");
     assert!(z.0.min(z.1) >= 10, "{z:?}");
-    assert!(
-        !gosteriliyor(s, "Eksik: Y", None),
-        "Y göstergesi gösteriliyor"
-    );
-    assert!(
-        gosteriliyor(s, "Eksik: Z", None),
-        "Z göstergesi gösterilmiyor"
-    );
+    assert!(!gosterge_gosteriliyor(s, "Y"), "Y göstergesi gösteriliyor");
+    assert!(gosterge_gosteriliyor(s, "Z"), "Z göstergesi gösterilmiyor");
+    // Sayı satırları (S2 ile korunur) ikisinde de gösterilir: gösterge satırıyla karışmaz.
+    for x in ["Y", "Z"] {
+        assert!(
+            s.analiz_ornegi_dengesi
+                .as_ref()
+                .unwrap()
+                .satirlar
+                .iter()
+                .any(|r| r.tur == SatirTuru::Sayisal && r.degisken == x),
+            "{x} sayı satırı yok"
+        );
+    }
+}
+
+/// Eksik göstergesi satırı yapısıyla tanınır (v0.4.0, biçim 3): `tur = Gosterge`, `gosterge`
+/// alanı dolu ve `degisken` ait olduğu sütunun başlığı. "Eksik: <başlık>" görünen addır
+/// (`gorunen_ad`), arayüz diline bağlıdır; aramada kullanılmaz.
+fn gosterge_sayisi(atama: &BalanceReport, baslik: &str) -> (u32, u32) {
+    secenek_sayilari(
+        atama
+            .satirlar
+            .iter()
+            .find(|a| a.tur == SatirTuru::Gosterge && a.gosterge.is_some() && a.degisken == baslik)
+            .unwrap_or_else(|| panic!("{baslik}: gösterge satırı yok")),
+    )
+}
+
+/// Analiz sonucunda `baslik` sütununun eksik göstergesi satırı var mı (yapıyla: `tur` ve sütun).
+fn gosterge_gosteriliyor(s: &AnalizSonucu, baslik: &str) -> bool {
+    s.analiz_ornegi_dengesi
+        .as_ref()
+        .expect("denge yok")
+        .satirlar
+        .iter()
+        .any(|r| r.tur == SatirTuru::Gosterge && r.degisken == baslik)
 }
 
 /// Kararlar madde 1: τ̂ tanımsızken (Deney'in hepsi ayrıldı; gruplar < 10, dışarıda 10) denge de

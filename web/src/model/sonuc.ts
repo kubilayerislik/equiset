@@ -6,16 +6,20 @@ import type { KriterOzeti } from "../tipler/cekirdek/KriterOzeti.ts";
 import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
-import { birlestirmeMetni, GRAFIK_METINLERI } from "../hatalar.ts";
-import { GRAFIK_DEGER_YOK, GRAFIK_OKUNAN, GRAFIK_OKUNAN_AYNI, OZET_GOSTERGE_ETIKETI } from "../metinler-v031.ts";
+import { birlestirmeMetni } from "../hatalar.ts";
+import { sayiBicimle } from "../metin/sayi.ts";
+import type { Dil, Metinler } from "../metin/tipler.ts";
+import { tr, yuzdeEki } from "../metin/tr.ts";
+import { duzeyAdi } from "./duzey.ts";
+
+export { yuzdeEki };
 
 /** |SMD| bu değerden küçük değilse "küçük fark" (çekirdekteki `SMD_ESIGI`). */
 const SMD_ESIGI = 0.1;
 /** Bu sayıdan fazla düzeyli değişkenler Love grafiğinde katlı başlar. */
 const KATLAMA_DUZEY = 8;
-
-const ONERI =
-  "Bu küçük fark çoğu çalışma için sorun değildir. Bu bilgi sizin için çok önemliyse, sonraki çalışmada “Her seçeneği gruplara orantılı dağıt” seçeneğini kullanın.";
+/** Bu sayıdan fazla seçenek "çok seçenek"tir (çekirdekteki `COK_SECENEK_ESIGI`). */
+export const COK_SECENEK_ESIGI = 20;
 
 export type BilgiDurumu = {
   degisken: string;
@@ -45,6 +49,58 @@ export type LoveGrup = {
   maxSira: number | null;
   satirlar: LoveSatiri[];
 };
+
+/** Bir sütunun eksik sayısı (WASM sonucundaki `eksik_sayilari` öğesi; `bilgi` dosyadaki başlık). */
+export type EksikSayisi = { bilgi: string; sayi: number };
+
+/** Dökümde yazılan en çok sütun sayısı; kalanlar "ve N bilgi daha" olur. */
+const EKSIK_DOKUM_SINIRI = 5;
+
+/**
+ * `pay / payda` yüzdesi, tam sayıya yuvarlanıp ekiyle: "%43'ü". Sıfıra yuvarlanan sıfırdan büyük
+ * oran "%1'inden azı", 100'e yuvarlanan ama herkesi kapsamayan oran "%99'undan fazlası" yazılır.
+ */
+export function yuzdeMetni(pay: number, payda: number, m: Metinler = tr): string {
+  const y = Math.round((pay * 100) / payda);
+  if (y === 0 && pay > 0) return m.sonuc.yuzdeBirdenAz;
+  if (y === 100 && pay < payda) return m.sonuc.yuzdeDoksanDokuzdanFazla;
+  return m.sonuc.yuzde(y);
+}
+
+/**
+ * Sonuç kartında "gruba alınmayan N" satırının altındaki döküm (Görev 32). Eksik bilgi yüzünden kimse
+ * dışarıda değilse (ya da yöntem "gruplara alma" değilse; o zaman uyarı da sayılar da yoktur) `null`.
+ * - Toplam `EKSIK_NEDENIYLE_DISARIDA` uyarısının sayısıdır; yüzdenin paydası listedeki satır sayısı.
+ * - Sütunlar eksik sayısına göre azalan sırada (eşitlikte dosya sırası), en çok 5; kalanlar
+ *   "ve N bilgi daha".
+ * - Sütun sayılarının toplamı dışarıda kalanlardan büyükse "Bir kişi birden fazla bilgide…" eklenir.
+ * - Rastgele seçimle dışarıda kalan da varsa (`disarida` > eksik yüzünden dışarıda kalan) onun cümlesi
+ *   aynı satırın sonuna eklenir.
+ */
+export function eksikDokumu(g: {
+  eksikSayilari: EksikSayisi[];
+  uyarilar: Uyari[];
+  /** Listedeki bütün satırlar. */
+  toplam: number;
+  /** Gruplara alınmayan bütün kişiler (eksik veri ve rastgele seçim). */
+  disarida: number;
+}, m: Metinler = tr): string | null {
+  const s = m.sonuc;
+  const uyari = g.uyarilar.find((u) => u.kod === "EKSIK_NEDENIYLE_DISARIDA");
+  const kisi = uyari?.kod === "EKSIK_NEDENIYLE_DISARIDA" ? uyari.sayi : 0;
+  if (kisi === 0 || g.eksikSayilari.length === 0) return null;
+  // `sort` kararlıdır: eşit sayılar dosya sırasını korur.
+  const sirali = [...g.eksikSayilari].sort((x, y) => y.sayi - x.sayi);
+  const yazilan = sirali.slice(0, EKSIK_DOKUM_SINIRI).map((e) => `${e.bilgi} ${m.ortak.sayi(e.sayi)}`);
+  const kalan = sirali.length - EKSIK_DOKUM_SINIRI;
+  const liste = kalan > 0 ? `${yazilan.join(", ")} ${s.eksikDokumuKalan(kalan)}` : yazilan.join(", ");
+  const parcalar = [s.eksikDokumu(kisi, yuzdeMetni(kisi, g.toplam, m), liste)];
+  const sutunToplami = g.eksikSayilari.reduce((t, e) => t + e.sayi, 0);
+  if (sutunToplami > kisi) parcalar.push(s.eksikDokumuCakisma);
+  const rastgele = g.disarida - kisi;
+  if (rastgele > 0) parcalar.push(s.eksikDokumuRastgele(rastgele));
+  return parcalar.join(" ");
+}
 
 /**
  * Sonuç ekranında gösterilecek uyarılar. Tabakalama tek tabakaya çöktüyse (`TABAKALAMA_KAPALI`)
@@ -115,13 +171,19 @@ function dengelenenler(config: AllocationConfig): ColumnSpec[] {
   return config.columns.filter((c) => c.dengelensin);
 }
 
-/** Bir bilginin rapor satırları: kendi satırları ve eksik göstergesi ("Eksik: <ad>"). */
+/**
+ * Bir bilginin rapor satırları: kendi satırları ve eksik göstergesi. Gösterge satırının
+ * `degisken`'i de bilginin adıdır; türünden tanınır (spec §4.3).
+ */
 function satirlari(rapor: BalanceReport, ad: string): { kendi: RaporSatiri[]; gosterge: RaporSatiri[] } {
   return {
     kendi: rapor.satirlar.filter((s) => s.tur !== "Gosterge" && s.degisken === ad),
-    gosterge: rapor.satirlar.filter((s) => s.tur === "Gosterge" && s.degisken === "Eksik: " + ad),
+    gosterge: rapor.satirlar.filter((s) => s.tur === "Gosterge" && s.degisken === ad),
   };
 }
+
+/** Düzey satırının seçenek adı; düzey yoksa boş. */
+const secenekAdi = (s: RaporSatiri, m: Metinler = tr): string => (s.duzey === null ? "" : duzeyAdi(s.duzey, m));
 
 /** En büyük |SMD|'li satır (eşitlikte ilk); tanımlı SMD yoksa `null`. */
 function enBuyuk(satirlar: RaporSatiri[]): RaporSatiri | null {
@@ -153,23 +215,23 @@ function oranOf(s: RaporSatiri, taraf: "deney" | "kontrol"): number | null {
   return "Oran" in o ? o.Oran.oran : null;
 }
 
-function yuzde(x: number | null): string {
-  return x === null ? "—" : "%" + Math.round(x * 100);
+/** Oranın tam sayıya yuvarlanmış yüzdesi arayüzün dilinde ("%14" / "14%"). */
+function yuzde(x: number | null, dil: Dil): string {
+  return x === null ? "—" : sayiBicimle(dil, Math.round(x * 100), { yuzde: true });
 }
 
-/** `bilgi`: satırın ait olduğu bilginin adı (eksik göstergesinde "Eksik: " öneki olmadan). */
-function aciklama(s: RaporSatiri, adlar: [string, string], bilgi: string): string {
+/** `bilgi`: satırın ait olduğu bilginin adı. */
+function aciklama(s: RaporSatiri, adlar: [string, string], bilgi: string, m: Metinler, dil: Dil): string {
   const deneyFazla = (s.smd as number) > 0;
   const grup = deneyFazla ? adlar[0] : adlar[1];
   const [a, b] = deneyFazla
     ? [oranOf(s, "deney"), oranOf(s, "kontrol")]
     : [oranOf(s, "kontrol"), oranOf(s, "deney")];
   let ilk: string;
-  if (s.tur === "Sayisal") ilk = `${grup} grubunda biraz daha yüksek.`;
-  else if (s.tur === "Duzey")
-    ilk = `“${s.duzey ?? ""}” seçeneği ${grup} grubunda biraz daha fazla (${yuzde(a)} / ${yuzde(b)}).`;
-  else ilk = `“${bilgi}” bilgisi boş olan kişiler ${grup} grubunda biraz daha fazla (${yuzde(a)} / ${yuzde(b)}).`;
-  return `${ilk} ${ONERI}`;
+  if (s.tur === "Sayisal") ilk = m.sonuc.farkSayisal(grup);
+  else if (s.tur === "Duzey") ilk = m.sonuc.farkDuzey(secenekAdi(s, m), grup, yuzde(a, dil), yuzde(b, dil));
+  else ilk = m.sonuc.farkGosterge(bilgi, grup, yuzde(a, dil), yuzde(b, dil));
+  return `${ilk} ${m.sonuc.oneri}`;
 }
 
 export function bilgiDurumlari(
@@ -178,10 +240,12 @@ export function bilgiDurumlari(
   uyarilar: Uyari[],
   adlar: [string, string],
   sabit: ReadonlySet<string> = new Set(),
+  m: Metinler = tr,
+  dil: Dil = "tr",
 ): BilgiDurumu[] {
   const cokmus = uyarilar.some((u) => u.kod === "TABAKALAMA_KAPALI");
   const birlesme = uyarilar
-    .flatMap((u) => (u.kod === "TABAKA_BIRLESTIRILDI" ? [birlestirmeMetni(u) ?? ""] : []))
+    .flatMap((u) => (u.kod === "TABAKA_BIRLESTIRILDI" ? [birlestirmeMetni(u, m) ?? ""] : []))
     .filter((m) => m !== "")
     .join(" ");
   const ogeler = dengelenenler(config).map((c) => {
@@ -194,7 +258,7 @@ export function bilgiDurumlari(
       degisken: c.header,
       durum: ayni ? "herkeste_ayni" : fark ? "kucuk_fark" : "dengeli",
       tabaka: tabakaMi ? (cokmus ? "cokmus" : "etkin") : "yok",
-      aciklama: fark && en !== null ? aciklama(en, adlar, c.header) : null,
+      aciklama: fark && en !== null ? aciklama(en, adlar, c.header, m, dil) : null,
       birlestirme: tabakaMi && !cokmus && birlesme !== "" ? birlesme : null,
     };
     return { d, smd: ayni ? null : (en?.smd ?? null) };
@@ -206,21 +270,16 @@ export function bilgiDurumlari(
   ).map((o) => o.d);
 }
 
-export function hukum(durumlar: BilgiDurumu[], uyarilar: Uyari[], kriter: KriterOzeti): Hukum {
+export function hukum(durumlar: BilgiDurumu[], uyarilar: Uyari[], kriter: KriterOzeti, m: Metinler = tr): Hukum {
+  const s = m.sonuc;
   if (uyarilar.some((u) => u.kod === "OLCUT_YOK") || kriter.r === 0) {
     const tabakaEtkin = durumlar.some((d) => d.tabaka === "etkin");
-    return {
-      baslik: "● Gruplar oluşturuldu",
-      tur: "notr",
-      alt: tabakaEtkin
-        ? "Seçilen bilgiler orantılı dağıtıldı; ek denge araması yapılmadı."
-        : "Gruplar rastgele oluşturuldu; dengelenecek bilgi bulunmadı.",
-    };
+    return { baslik: s.olusturuldu, tur: "notr", alt: tabakaEtkin ? s.orantiliEkAramaYok : s.rastgele };
   }
   const k = durumlar.filter((d) => d.durum === "kucuk_fark").length;
-  if (k === 0) return { baslik: "● Gruplar dengeli", tur: "iyi", alt: null };
-  if (k === 1) return { baslik: "▲ Bir bilgide küçük fark var", tur: "dikkat", alt: null };
-  return { baslik: `▲ ${k} bilgide küçük fark var`, tur: "dikkat", alt: null };
+  if (k === 0) return { baslik: s.gruplarDengeli, tur: "iyi", alt: null };
+  if (k === 1) return { baslik: s.birFark, tur: "dikkat", alt: null };
+  return { baslik: s.cokFark(k), tur: "dikkat", alt: null };
 }
 
 /**
@@ -229,7 +288,7 @@ export function hukum(durumlar: BilgiDurumu[], uyarilar: Uyari[], kriter: Kriter
  * düzey yazılır (iki düzeyin |SMD|'si eşittir). Sayısal bilginin kendi satırı farklıysa ad tek
  * başına yazılır; yalnız eksik göstergesi farklıysa "(eksik)".
  */
-export function farkAyrintilari(rapor: BalanceReport, durumlar: BilgiDurumu[]): FarkAyrintisi[] {
+export function farkAyrintilari(rapor: BalanceReport, durumlar: BilgiDurumu[], m: Metinler = tr): FarkAyrintisi[] {
   return durumlar
     .filter((d) => d.durum === "kucuk_fark")
     .map((d) => {
@@ -239,14 +298,14 @@ export function farkAyrintilari(rapor: BalanceReport, durumlar: BilgiDurumu[]): 
       const sayisalFark = kendi.some((s) => s.tur === "Sayisal" && isaretli(s.smd));
       return {
         degisken: d.degisken,
-        secenekler: gorulen.filter((s) => isaretli(s.smd)).map((s) => s.duzey ?? ""),
+        secenekler: gorulen.filter((s) => isaretli(s.smd)).map((s) => secenekAdi(s, m)),
         gosterge: !sayisalFark && gosterge.some((s) => isaretli(s.smd)),
       };
     });
 }
 
-function ogeMetni(a: FarkAyrintisi): string {
-  const M = GRAFIK_METINLERI;
+function ogeMetni(a: FarkAyrintisi, m: Metinler): string {
+  const M = m.grafik;
   const parcalar: string[] = [];
   if (a.secenekler.length >= 3) parcalar.push(M.secenekSayisi(a.secenekler.length));
   else parcalar.push(...a.secenekler);
@@ -263,16 +322,17 @@ export function grafikBasligi(
   durumlar: BilgiDurumu[],
   ayrinti: FarkAyrintisi[],
   hukumTuru: Hukum["tur"],
+  m: Metinler = tr,
 ): string {
-  const M = GRAFIK_METINLERI;
+  const M = m.grafik;
   if (hukumTuru === "notr") return M.karsilastirmaYok;
   const farkli = durumlar.filter((d) => d.durum === "kucuk_fark");
   if (farkli.length === 0) return M.hepsiYakin;
   if (farkli.length >= 3) return M.cokFark(farkli.length);
   const ogeler = farkli.map((d) =>
-    ogeMetni(ayrinti.find((a) => a.degisken === d.degisken) ?? { degisken: d.degisken, secenekler: [], gosterge: false }),
+    ogeMetni(ayrinti.find((a) => a.degisken === d.degisken) ?? { degisken: d.degisken, secenekler: [], gosterge: false }, m),
   );
-  return M.disinda(ogeler.join(" ve "));
+  return M.disinda(ogeler.join(m.uyari.ve));
 }
 
 function loveSatiri(etiket: string, s: RaporSatiri, sira: number): LoveSatiri {
@@ -283,8 +343,18 @@ export function loveSatirlari(
   rapor: BalanceReport,
   config: AllocationConfig,
   sabit: ReadonlySet<string> = new Set(),
+  m: Metinler = tr,
+  sema: SheetSchema | null = null,
 ): LoveGrup[] {
   const sira = (s: RaporSatiri) => rapor.satirlar.indexOf(s);
+  /**
+   * "Çok seçenek" sayımı (B2(b); proje sahibinin kararı 1, 26 Aralık): B2(a) ve "kullanılamaz"
+   * önerisiyle aynı sayım, şemadaki farklı değer sayısı (boş hücreler hariç); şema yoksa eksik
+   * seçeneği dışındaki düzey satırları.
+   */
+  const secenekSayisi = (c: ColumnSpec, duzeyler: RaporSatiri[]) =>
+    sema?.columns.find((x) => x.index === c.index)?.distinct ??
+    duzeyler.filter((s) => !(typeof s.duzey === "object" && s.duzey?.ozel === "eksik")).length;
   const gruplar = dengelenenler(config)
     .filter((c) => !sabit.has(c.header))
     .map((c): LoveGrup => {
@@ -294,17 +364,20 @@ export function loveSatirlari(
       const satirlar: LoveSatiri[] = [];
       if (duzeyler.length === 2) {
         // Çekirdek iki düzeyin ikisini de yazar; |SMD|'leri eşittir, ilki gösterilir.
-        satirlar.push(loveSatiri(`${ad} · ${duzeyler[0].duzey ?? ""}`, duzeyler[0], sira(duzeyler[0])));
+        satirlar.push(loveSatiri(`${ad} · ${secenekAdi(duzeyler[0], m)}`, duzeyler[0], sira(duzeyler[0])));
       } else {
-        for (const s of kendi) satirlar.push(loveSatiri(s.tur === "Duzey" ? (s.duzey ?? "") : ad, s, sira(s)));
+        for (const s of kendi) satirlar.push(loveSatiri(s.tur === "Duzey" ? secenekAdi(s, m) : ad, s, sira(s)));
       }
-      for (const s of gosterge) satirlar.push(loveSatiri(`${ad} · eksik`, s, sira(s)));
+      for (const s of gosterge) satirlar.push(loveSatiri(`${ad} · ${m.grafik.eksik}`, s, sira(s)));
       const tum = [...kendi, ...gosterge];
       const en = enBuyuk(tum);
       return {
         degisken: ad,
         tabaka: c.esit_dagit,
-        katli: duzeyler.length > KATLAMA_DUZEY && !tum.some((s) => isaretli(s.smd)),
+        // Çok seçenekli bilgi küçük farkı olsa da katlı başlar (yalnız görünüm).
+        katli:
+          secenekSayisi(c, duzeyler) > COK_SECENEK_ESIGI ||
+          (duzeyler.length > KATLAMA_DUZEY && !tum.some((s) => isaretli(s.smd))),
         duzeySayisi: duzeyler.length,
         maxSmd: en?.smd ?? null,
         maxSira: en === null ? null : sira(en),
@@ -333,9 +406,9 @@ export type OzetSatiri = { etiket: string; deneyFazla: boolean; sira: number };
 export type GrafikOzeti = { satirlar: OzetSatiri[]; kalan: number; yakin: number; orantiliFark: boolean };
 
 /** Özet satırının adı: "İl · İstanbul", "Yaş" ya da eksik göstergesinde "“Yaş” bilgisi boş olanlar". */
-function ozetEtiketi(degisken: string, s: RaporSatiri | undefined): string {
-  if (s?.tur === "Gosterge") return OZET_GOSTERGE_ETIKETI(degisken);
-  if (s?.tur === "Duzey") return `${degisken} · ${s.duzey ?? ""}`;
+function ozetEtiketi(degisken: string, s: RaporSatiri | undefined, m: Metinler): string {
+  if (s?.tur === "Gosterge") return m.grafik.ozetGostergeEtiketi(degisken);
+  if (s?.tur === "Duzey") return `${degisken} · ${secenekAdi(s, m)}`;
   return degisken;
 }
 
@@ -344,7 +417,7 @@ function ozetEtiketi(degisken: string, s: RaporSatiri | undefined): string {
  * sırada (`loveSatirlari`). Orantılı dağıtılan bilgilerin ▲ satırları özete girmez (Görev 24c);
  * ayrıntılı grafikte kendi başlıkları altında kalır. Başlık cümlesi de onları saymaz.
  */
-export function grafikOzeti(gruplar: LoveGrup[], rapor: BalanceReport): GrafikOzeti {
+export function grafikOzeti(gruplar: LoveGrup[], rapor: BalanceReport, m: Metinler = tr): GrafikOzeti {
   const farkli: OzetSatiri[] = [];
   let yakin = 0;
   let orantiliFark = false;
@@ -352,7 +425,7 @@ export function grafikOzeti(gruplar: LoveGrup[], rapor: BalanceReport): GrafikOz
     for (const s of g.satirlar) {
       if (s.isaret && g.tabaka) orantiliFark = true;
       else if (s.isaret)
-        farkli.push({ etiket: ozetEtiketi(g.degisken, rapor.satirlar[s.sira]), deneyFazla: (s.smd as number) > 0, sira: s.sira });
+        farkli.push({ etiket: ozetEtiketi(g.degisken, rapor.satirlar[s.sira], m), deneyFazla: (s.smd as number) > 0, sira: s.sira });
       else if (s.smd !== null && Number.isFinite(s.smd)) yakin++;
     }
   return {
@@ -363,15 +436,9 @@ export function grafikOzeti(gruplar: LoveGrup[], rapor: BalanceReport): GrafikOz
   };
 }
 
-/** Türkçe sayı: ondalık virgül, binlik nokta, eksi "−"; `null` ya da sonlu değilse "—". */
-export function sayiBicim(x: number | null, basamak: number): string {
-  if (x === null || !Number.isFinite(x)) return "—";
-  const metin = Math.abs(x).toFixed(basamak);
-  const [tam, ondalik] = metin.split(".");
-  const gruplu = tam.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  const govde = ondalik === undefined ? gruplu : `${gruplu},${ondalik}`;
-  const sifir = /^[0.,]*$/.test(govde);
-  return x < 0 && !sifir ? "−" + govde : govde;
+/** Sabit basamaklı sayı (`sayiBicimle`); `null` ya da sonlu değilse "—". */
+export function sayiBicim(x: number | null, basamak: number, dil: Dil = "tr"): string {
+  return x === null ? "—" : sayiBicimle(dil, x, { ondalik: basamak });
 }
 
 /** Love grafiği ekseninin yarı genişliği (tasarım §5.5.1): en az 0,2; daha büyük |SMD| varsa 0,05'in katına yuvarlanarak genişler. */
@@ -386,12 +453,15 @@ export function eksenSiniri(gruplar: LoveGrup[]): number {
  * Eksen etiketi metni, işaretsiz (grafik aynalı, Görev 27: iki yanda da sıfırdan uzaklık): |v|;
  * 0,1'in katıysa 1, değilse 2 ondalık (ör. "0,45"); 0 için "0".
  */
-export function eksenEtiketMetni(v: number): string {
+export function eksenEtiketi(v: number, dil: Dil): string {
   if (v === 0) return "0";
   const m = Math.abs(v);
   const onda = Math.abs(m * 10 - Math.round(m * 10)) < 1e-9 ? 1 : 2;
-  return sayiBicim(m, onda);
+  return sayiBicim(m, onda, dil);
 }
+
+/** `eksenEtiketi`nin Türkçesi (tek bağımsız değişkenli: `map`'e doğrudan verilir). */
+export const eksenEtiketMetni = (v: number): string => eksenEtiketi(v, "tr");
 
 /**
  * Grafiğin yanındaki Fark sütunu için çekirdeğin SMD metninin mutlak değeri (Görev 27): baştaki
@@ -413,21 +483,19 @@ export function grafikOkunan(
   adlar: [string, string],
   kucukFark: boolean,
   degerler: [string, string] | null,
+  m: Metinler = tr,
 ): string {
+  const M = m.grafik;
   const mutlak = farkMutlak(fark);
   const tanimli = /\d/.test(mutlak);
-  const yon = !tanimli
-    ? null
-    : /^[0.,]+$/.test(mutlak)
-      ? GRAFIK_OKUNAN_AYNI
-      : GRAFIK_METINLERI.yon(mutlak === fark ? adlar[0] : adlar[1]);
-  const oku = (d: string) => (d === "—" ? GRAFIK_DEGER_YOK : d);
-  return GRAFIK_OKUNAN(
+  const yon = !tanimli ? null : /^[0.,]+$/.test(mutlak) ? M.okunanAyni : M.yon(mutlak === fark ? adlar[0] : adlar[1]);
+  const oku = (d: string) => (d === "—" ? M.degerYok : d);
+  return M.okunan(
     ad,
     tanimli ? mutlak : null,
     yon,
     kucukFark,
-    degerler === null ? null : [adlar[0], oku(degerler[0]), adlar[1], oku(degerler[1])],
+    degerler === null ? null : M.okunanDegerler(adlar[0], oku(degerler[0]), adlar[1], oku(degerler[1])),
   );
 }
 

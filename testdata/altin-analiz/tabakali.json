@@ -1,5 +1,5 @@
 {
-  "girdi_sha256": "d5a5ca983d21a3c2d501252754a0aae98e92d2376f99d5d388b7f9add0868096",
+  "girdi_sha256": "d57235bca042b6cd497569ec413c744176162a46f0e9b7862daa4ff2991e4bbf",
   "sayfalar": {
     "Analiz örneğinde denge": [
       [
@@ -67,7 +67,7 @@
       [
         "s:arac_surumu",
         "s:Araç sürümü",
-        "s:0.3.1-dev"
+        "s:0.4.0"
       ],
       [
         "s:atama_zamani",
@@ -840,7 +840,7 @@
         "kontrol": 28
       }
     },
-    "surum": "0.3.1-dev",
+    "surum": "0.4.0",
     "tabakalar": [
       {
         "atanan": {
@@ -895,5 +895,5 @@
     ],
     "tau_yok": null
   },
-  "xlsx_sha256": "ce36314a92472f1e4847e53ac7bb29184b2bddfe068e1836c1785d61fc162b35"
+  "xlsx_sha256": "a5b60faba318ca2b35603797275569b558827b89b08782088033d343819b106f"
 }

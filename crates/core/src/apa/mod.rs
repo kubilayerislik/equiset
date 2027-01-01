@@ -2,7 +2,6 @@
 //! olduğu gibi çizer; sayıları kendileri biçimlemez.
 
 mod bicim;
-pub mod metinler;
 mod tablo;
 
 use serde::Serialize;
@@ -52,8 +51,9 @@ pub struct ApaTablosu {
     pub dipnotlar: Vec<Hucre>,
 }
 
-/// Denge raporunun bir satırının ekran değerleri (Türkçe virgüllü biçim): denge
-/// grafiğinin değer sütunları ve Sonuç ekranındaki ayrıntılı tablonun hücreleri.
+/// Denge raporunun bir satırının ekran değerleri: denge grafiğinin değer sütunları ve
+/// Sonuç ekranındaki ayrıntılı tablonun hücreleri. Örnekler Türkçe virgüllü biçimdedir;
+/// İngilizce ekranda İngilizce APA biçimi ("42.0%", "34.12", ".049"; Görev 15a).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct GrafikDegeri {

@@ -21,6 +21,7 @@ fn yapilandirma(seed: u64) -> AllocationConfig {
         missing: MissingMethod::MeanIndicator,
         seed,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -64,6 +65,30 @@ fn gecersiz_tohum_reddedilir() {
     }
 }
 
+/// JSON'daki geçersiz tohumun serde iletisi iki dilde ayrıntı olur (Görev 7b): Türkçesi
+/// v0.3.1'deki metin, İngilizcesinde Türkçe harf yok.
+#[test]
+fn gecersiz_tohum_iletisi_iki_dilde() {
+    let taban = serde_json::to_string(&yapilandirma(1)).unwrap();
+    let j = taban.replace("\"seed\":\"1\"", "\"seed\":\"12a\"");
+    let e = serde_json::from_str::<AllocationConfig>(&j).unwrap_err();
+    let a = equiset_core::Ayrinti::ham(&e);
+    assert!(
+        a.tr.starts_with("geçersiz yapılandırma: tohum geçersiz: 12a"),
+        "{}",
+        a.tr
+    );
+    assert!(
+        a.en.starts_with("invalid configuration: invalid seed: 12a"),
+        "{}",
+        a.en
+    );
+    assert_eq!(
+        a.tr.replace("geçersiz yapılandırma: tohum geçersiz", ""),
+        a.en.replace("invalid configuration: invalid seed", "")
+    );
+}
+
 #[test]
 fn tohum_coz_ve_metni() {
     assert_eq!(tohum_metni(0), "0");
@@ -72,7 +97,7 @@ fn tohum_coz_ve_metni() {
     assert_eq!(tohum_coz("18446744073709551615").unwrap(), u64::MAX);
     let e = tohum_coz("12a").unwrap_err();
     assert_eq!(e.kod(), "GECERSIZ_YAPILANDIRMA");
-    assert!(matches!(&e, CoreError::GecersizYapilandirma(m) if m == "tohum geçersiz: 12a"));
+    assert!(matches!(&e, CoreError::GecersizYapilandirma(m) if m.tr == "tohum geçersiz: 12a"));
 }
 
 #[test]

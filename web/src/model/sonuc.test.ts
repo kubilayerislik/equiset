@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { AllocationConfig } from "../tipler/cekirdek/AllocationConfig.ts";
+import type { Duzey } from "../tipler/cekirdek/Duzey.ts";
 import type { BalanceReport } from "../tipler/cekirdek/BalanceReport.ts";
 import type { KriterOzeti } from "../tipler/cekirdek/KriterOzeti.ts";
 import type { RaporSatiri } from "../tipler/cekirdek/RaporSatiri.ts";
@@ -8,6 +10,9 @@ import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
 import {
   bilgiDurumlari,
   ekranUyarilari,
+  eksikDokumu,
+  yuzdeEki,
+  yuzdeMetni,
   sabitAtananlar,
   sabitSutunlar,
   eksenSiniri,
@@ -21,17 +26,21 @@ import {
   hukum,
   loveSatirlari,
   sayiBicim,
+  COK_SECENEK_ESIGI,
   type BilgiDurumu,
 } from "./sonuc.ts";
-import {
-  AYRINTILI_GRAFIK,
-  GRAFIK_ISARET_ACIKLAMASI,
-  OZET_DEGERLERI,
-  OZET_GOSTERGE_ETIKETI,
-  OZET_KALAN,
-  OZET_ORANTILI,
-  OZET_YAKIN,
-} from "../metinler-v031.ts";
+import { tr } from "../metin/tr.ts";
+import { en } from "../metin/en.ts";
+
+// metinler-v031.ts kalktı (Görev 7b); metinler Türkçe metin kümesinde, adlar aynı.
+const AYRINTILI_GRAFIK = tr.grafik.ayrintiliGrafik;
+const GRAFIK_ISARET_ACIKLAMASI = tr.grafik.isaretAciklamasi;
+const OZET_DEGERLERI = (adlar: [string, string], deney: string, kontrol: string) =>
+  tr.grafik.ozetDegerleri(adlar[0], deney, adlar[1], kontrol);
+const OZET_GOSTERGE_ETIKETI = tr.grafik.ozetGostergeEtiketi;
+const OZET_KALAN = tr.grafik.ozetKalan;
+const OZET_ORANTILI = tr.grafik.ozetOrantili;
+const OZET_YAKIN = tr.grafik.ozetYakin;
 
 /** Testlerin sütun kısaltması (v0.3.0 rol adları; çekirdekte artık serileştirilmiyor). */
 type Role = "id" | "unused" | "numeric" | "categorical" | "stratum";
@@ -66,6 +75,7 @@ function yapilandirma(sutunlar: [string, Role][]): AllocationConfig {
     missing: "mean_indicator",
     seed: "1",
     created_at_unix_ms: 0,
+    dil: "tr",
   };
 }
 
@@ -73,6 +83,7 @@ function sayisal(degisken: string, smd: number | null, isaret = false): RaporSat
   return {
     degisken,
     duzey: null,
+    gosterge: null,
     tur: "Sayisal",
     deney: { Sayisal: { n: 10, ortalama: 1, ss: 1 } },
     kontrol: { Sayisal: { n: 10, ortalama: 1, ss: 1 } },
@@ -86,7 +97,7 @@ function sayisal(degisken: string, smd: number | null, isaret = false): RaporSat
 
 function oranli(
   degisken: string,
-  duzey: string | null,
+  duzey: Duzey | null,
   tur: "Duzey" | "Gosterge",
   smd: number | null,
   pt = 0.5,
@@ -95,6 +106,8 @@ function oranli(
   return {
     degisken,
     duzey,
+    // Gösterge satırında `degisken` bilginin adıdır; sütun dizini burada önemsiz.
+    gosterge: tur === "Gosterge" ? { sutun: 0 } : null,
     tur,
     deney: { Oran: { n: 100, sayi: Math.round(pt * 100), oran: pt } },
     kontrol: { Oran: { n: 100, sayi: Math.round(pc * 100), oran: pc } },
@@ -137,7 +150,7 @@ test("gösterge satırı hükme katılır (Eksik: <ad>)", () => {
     ["Yaş", "numeric"],
     ["Kimlik", "id"],
   ]);
-  const r = rapor([sayisal("Yaş", 0.02), oranli("Eksik: Yaş", null, "Gosterge", 0.15, 0.2, 0.14)]);
+  const r = rapor([sayisal("Yaş", 0.02), oranli("Yaş", null, "Gosterge", 0.15, 0.2, 0.14)]);
   const d = bilgiDurumlari(r, c, [], ADLAR);
   assert.equal(d.length, 1);
   assert.equal(d[0].degisken, "Yaş");
@@ -146,6 +159,31 @@ test("gösterge satırı hükme katılır (Eksik: <ad>)", () => {
   assert.ok(d[0].aciklama?.endsWith(SABIT));
   // Metin tablosu 7d-1: bilginin adı tırnak içinde ("Eksik: " öneki olmadan).
   assert.equal(d[0].aciklama, `“Yaş” bilgisi boş olan kişiler Deney grubunda biraz daha fazla (%20 / %14). ${SABIT}`);
+});
+
+// Görev 15 (e2e İngilizce akışında bulundu): açıklamadaki yüzdeler arayüzün dilinde yazılır;
+// İngilizce ekranda "%20" değil "20%".
+test("küçük fark açıklamasındaki yüzdeler arayüzün dilinde", () => {
+  const c = yapilandirma([
+    ["Yaş", "numeric"],
+    ["Bölüm", "categorical"],
+  ]);
+  const r = rapor([
+    sayisal("Yaş", 0.02),
+    oranli("Yaş", null, "Gosterge", 0.15, 0.2, 0.14),
+    oranli("Bölüm", "Tıp", "Duzey", 0.13, 0.14, 0.1),
+  ]);
+  const adlar: [string, string] = ["Treatment", "Control"];
+  const d = bilgiDurumlari(r, c, [], adlar, new Set(), en, "en");
+  assert.deepEqual(
+    d.map((x) => x.aciklama),
+    [
+      `People with an empty “Yaş” value are slightly more common in the Treatment group (20% / 14%). ${en.sonuc.oneri}`,
+      `The category “Tıp” is slightly more common in the Treatment group (14% / 10%). ${en.sonuc.oneri}`,
+    ],
+  );
+  const dTr = bilgiDurumlari(r, c, [], ADLAR, new Set(), tr, "tr");
+  assert.match(dTr[0].aciklama ?? "", /\(%20 \/ %14\)/);
 });
 
 test("smd: null satır hükme katılmaz; smd_isareti kullanılmaz", () => {
@@ -209,7 +247,7 @@ test("TABAKALAMA_KAPALI → cokmus, birleştirme metni yok", () => {
   const c = yapilandirma([["İl", "stratum"]]);
   const r = rapor([oranli("İl", "Bursa", "Duzey", 0.3)]);
   const u: Uyari[] = [
-    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "Trabzon"], hedef: "Az kişili seçenekler" },
+    { kod: "TABAKA_BIRLESTIRILDI", ozgun: [{ degerler: ["Bursa"] }, { degerler: ["Trabzon"] }], hedef: "kucuk" },
     { kod: "TABAKALAMA_KAPALI" },
   ];
   const d = bilgiDurumlari(r, c, u, ADLAR);
@@ -222,7 +260,11 @@ test("TABAKA_BIRLESTIRILDI → birleştirme metni", () => {
   const c = yapilandirma([["İl", "stratum"]]);
   const r = rapor([oranli("İl", "Bursa", "Duzey", 0)]);
   const u: Uyari[] = [
-    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "Trabzon", "Rize"], hedef: "Az kişili seçenekler" },
+    {
+      kod: "TABAKA_BIRLESTIRILDI",
+      ozgun: [{ degerler: ["Bursa"] }, { degerler: ["Trabzon"] }, { degerler: ["Rize"] }],
+      hedef: "kucuk",
+    },
   ];
   const d = bilgiDurumlari(r, c, u, ADLAR);
   assert.equal(d[0].tabaka, "etkin");
@@ -237,7 +279,7 @@ test("başka uyarılar birleştirme metnini etkilemez", () => {
   const r = rapor([oranli("İl", "Bursa", "Duzey", 0)]);
   const u: Uyari[] = [
     { kod: "SABIT_SUTUN", sutun: "Şube" },
-    { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["Bursa", "İzmir"], hedef: "Az kişili seçenekler + İzmir" },
+    { kod: "TABAKA_BIRLESTIRILDI", ozgun: [{ degerler: ["Bursa"] }, { degerler: ["İzmir"] }], hedef: { kucuk_arti: ["İzmir"] } },
   ];
   assert.equal(
     bilgiDurumlari(r, c, u, ADLAR)[0].birlestirme,
@@ -307,7 +349,7 @@ test("Love: katlama, 2 düzey, gösterge, sıralama, tabaka sonda", () => {
     oranli("Cinsiyet", "Erkek", "Duzey", 0.08),
     oranli("Cinsiyet", "Kadın", "Duzey", -0.08),
     sayisal("Yaş", 0.01),
-    oranli("Eksik: Yaş", null, "Gosterge", 0.02),
+    oranli("Yaş", null, "Gosterge", 0.02),
   ]);
   const g = loveSatirlari(r, c);
   assert.deepEqual(
@@ -339,6 +381,63 @@ test("Love: katlama, 2 düzey, gösterge, sıralama, tabaka sonda", () => {
   );
 });
 
+test("Love: 20'den fazla seçenekli bilgi küçük farkı olsa da katlı (B2(b)); 20 seçenekli, farklıysa açık", () => {
+  const c = yapilandirma([
+    ["Yirmi", "categorical"],
+    ["Yirmibir", "categorical"],
+  ]);
+  const duzeyler = (degisken: string, n: number) =>
+    Array.from({ length: n }, (_, i) => oranli(degisken, `D${i + 1}`, "Duzey", i === 0 ? 0.3 : 0.01));
+  const g = loveSatirlari(rapor([...duzeyler("Yirmi", 20), ...duzeyler("Yirmibir", 21)]), c);
+  assert.deepEqual(
+    g.map((x) => [x.degisken, x.duzeySayisi, x.katli]).sort(),
+    [
+      ["Yirmi", 20, false],
+      ["Yirmibir", 21, true],
+    ],
+  );
+});
+
+test("Love: 20'lik sayıma eksik seçeneği girmez; sayım şemadaki farklı değer sayısı (karar 1)", () => {
+  const c = yapilandirma([
+    ["Yirmi", "categorical"],
+    ["Yirmibir", "categorical"],
+  ]);
+  // Yirmi: 20 değer + eksik seçeneği (21 satır); Yirmibir: 21 değer. İkisinde de ilk satır ▲.
+  const satir = (degisken: string, d: Duzey, i: number) => oranli(degisken, d, "Duzey", i === 0 ? 0.3 : 0.01);
+  const yirmi = [...Array.from({ length: 20 }, (_, i) => satir("Yirmi", `D${i + 1}`, i)), satir("Yirmi", { ozel: "eksik" }, 20)];
+  const yirmibir = Array.from({ length: 21 }, (_, i) => satir("Yirmibir", `D${i + 1}`, i));
+  const r = rapor([...yirmi, ...yirmibir]);
+  const katli = (g: ReturnType<typeof loveSatirlari>) => g.map((x) => [x.degisken, x.katli]).sort();
+  // Şemasız: eksik seçeneği sayılmaz.
+  assert.deepEqual(katli(loveSatirlari(r, c)), [
+    ["Yirmi", false],
+    ["Yirmibir", true],
+  ]);
+  // Şemadaki `distinct` (boş hücreler hariç) kullanılır; birleştirmeden önceki sayı.
+  const sema = (yirmiDistinct: number) =>
+    ({
+      columns: [
+        { index: 0, distinct: yirmiDistinct },
+        { index: 1, distinct: 21 },
+      ],
+    }) as unknown as Parameters<typeof loveSatirlari>[4];
+  assert.deepEqual(katli(loveSatirlari(r, c, new Set(), tr, sema(20))), [
+    ["Yirmi", false],
+    ["Yirmibir", true],
+  ]);
+  assert.deepEqual(katli(loveSatirlari(r, c, new Set(), tr, sema(25))), [
+    ["Yirmi", true],
+    ["Yirmibir", true],
+  ]);
+});
+
+// TS eşiği çekirdeğin sabitiyle aynı kalır.
+test("çok seçenek eşiği çekirdekteki COK_SECENEK_ESIGI ile aynı", () => {
+  const kaynak = readFileSync(new URL("../../../crates/core/src/schema/suggest.rs", import.meta.url), "utf8");
+  assert.equal(Number(kaynak.match(/pub const COK_SECENEK_ESIGI: u32 = (\d+);/)?.[1]), COK_SECENEK_ESIGI);
+});
+
 test("grafikOzeti: yalnız küçük farklı satırlar, grafik sırasıyla; etiketler; en çok 10; yakın satır sayısı", () => {
   const c = yapilandirma([
     ["İl", "stratum"],
@@ -356,7 +455,7 @@ test("grafikOzeti: yalnız küçük farklı satırlar, grafik sırasıyla; etike
     oranli("Cinsiyet", "Erkek", "Duzey", 0.2),
     oranli("Cinsiyet", "Kadın", "Duzey", -0.2),
     sayisal("Yaş", -0.15),
-    oranli("Eksik: Yaş", null, "Gosterge", 0.11),
+    oranli("Yaş", null, "Gosterge", 0.11),
     sayisal("Not", null),
   ]);
   const g = loveSatirlari(r, c);
@@ -494,7 +593,7 @@ test("eksenSiniri: en az 0,2; aşan |SMD| 0,05 katına; negatif, null ve sonlu o
 });
 
 test("ekranUyarilari: TABAKALAMA_KAPALI varsa TABAKA_BIRLESTIRILDI gizlenir, ötekiler kalır", () => {
-  const birlesti: Uyari = { kod: "TABAKA_BIRLESTIRILDI", ozgun: ["A", "B"], hedef: "Tüm katılımcılar" };
+  const birlesti: Uyari = { kod: "TABAKA_BIRLESTIRILDI", ozgun: [{ degerler: ["A"] }, { degerler: ["B"] }], hedef: "tum" };
   const kapali: Uyari = { kod: "TABAKALAMA_KAPALI" };
   const rank: Uyari = { kod: "RANK_DUSUK", k_etkin_denge: 3, r_denge: 2 };
   assert.deepEqual(ekranUyarilari([birlesti, kapali, rank]), [kapali, rank]);
@@ -555,7 +654,7 @@ function duzeySayili(degisken: string, duzey: string, t: number, c: number): Rap
 
 function gostergeSayili(degisken: string, t: number, c: number): RaporSatiri {
   return {
-    ...oranli("Eksik: " + degisken, null, "Gosterge", 0),
+    ...oranli(degisken, null, "Gosterge", 0),
     deney: { Oran: { n: 10, sayi: t, oran: t / 10 } },
     kontrol: { Oran: { n: 10, sayi: c, oran: c / 10 } },
   };
@@ -778,13 +877,13 @@ test("farkAyrintilari: |SMD| ≥ 0,1 olan seçenekler ve gösterge; iki düzeyde
     oranli("Eğitim", "Lise", "Duzey", 0.02),
     oranli("Eğitim", "Lisans", "Duzey", 0.12),
     oranli("Eğitim", "Doktora", "Duzey", -0.11),
-    oranli("Eksik: Eğitim", null, "Gosterge", 0.15),
+    oranli("Eğitim", null, "Gosterge", 0.15),
     oranli("Sigara", "Evet", "Duzey", -0.2),
     oranli("Sigara", "Hayır", "Duzey", 0.2),
     sayisal("Yaş", 0.01),
-    oranli("Eksik: Yaş", null, "Gosterge", 0.13),
+    oranli("Yaş", null, "Gosterge", 0.13),
     sayisal("Gelir", -0.3),
-    oranli("Eksik: Gelir", null, "Gosterge", 0.13),
+    oranli("Gelir", null, "Gosterge", 0.13),
     sayisal("Boy", 0.01),
   ]);
   const d = bilgiDurumlari(r, c, [], ADLAR);
@@ -802,7 +901,7 @@ test("grafikBasligi ve Sonuç kartı aynı bilgi kümesine dayanır: kart 'iyi' 
   const senaryolar: Senaryo[] = [
     { ad: "dengeli", sutunlar: [["Yaş", "numeric"], ["Bölüm", "categorical"]], satirlar: [sayisal("Yaş", 0.02), oranli("Bölüm", "A", "Duzey", 0.05), oranli("Bölüm", "B", "Duzey", -0.05)] },
     { ad: "bir sayısal fark", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", -0.12)] },
-    { ad: "gösterge farkı", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", 0.02), oranli("Eksik: Yaş", null, "Gosterge", 0.15)] },
+    { ad: "gösterge farkı", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", 0.02), oranli("Yaş", null, "Gosterge", 0.15)] },
     { ad: "eşikte (0,1)", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", 0.1)] },
     { ad: "eşiğin altında (0,0999)", sutunlar: [["Yaş", "numeric"]], satirlar: [sayisal("Yaş", -0.0999)] },
     { ad: "tabakada büyük SMD sayılmaz", sutunlar: [["İl", "stratum"], ["Yaş", "numeric"]], satirlar: [oranli("İl", "A", "Duzey", 0.5), oranli("İl", "B", "Duzey", -0.5), sayisal("Yaş", 0.03)] },
@@ -834,4 +933,129 @@ test("grafikBasligi ve Sonuç kartı aynı bilgi kümesine dayanır: kart 'iyi' 
     else iyiDegil++;
   }
   assert.ok(iyi >= 3 && iyiDegil >= 3);
+});
+
+// --- Görev 32: eksik veri yüzünden dışarıda kalanlar satırı ---
+
+/**
+ * 1'den 99'a her tam yüzdenin ekli yazımı, elle yazılmış tablo (proje sahibi kararı, 20 Aralık 2026):
+ * ek üreten işlevden ya da bir kuraldan türetilmez.
+ */
+const YUZDE_TABLOSU: Record<number, string> = {
+  1: "%1'i", 2: "%2'si", 3: "%3'ü", 4: "%4'ü", 5: "%5'i", 6: "%6'sı", 7: "%7'si", 8: "%8'i", 9: "%9'u",
+  10: "%10'u", 11: "%11'i", 12: "%12'si", 13: "%13'ü", 14: "%14'ü", 15: "%15'i", 16: "%16'sı", 17: "%17'si",
+  18: "%18'i", 19: "%19'u", 20: "%20'si", 21: "%21'i", 22: "%22'si", 23: "%23'ü", 24: "%24'ü", 25: "%25'i",
+  26: "%26'sı", 27: "%27'si", 28: "%28'i", 29: "%29'u", 30: "%30'u", 31: "%31'i", 32: "%32'si", 33: "%33'ü",
+  34: "%34'ü", 35: "%35'i", 36: "%36'sı", 37: "%37'si", 38: "%38'i", 39: "%39'u", 40: "%40'ı", 41: "%41'i",
+  42: "%42'si", 43: "%43'ü", 44: "%44'ü", 45: "%45'i", 46: "%46'sı", 47: "%47'si", 48: "%48'i", 49: "%49'u",
+  50: "%50'si", 51: "%51'i", 52: "%52'si", 53: "%53'ü", 54: "%54'ü", 55: "%55'i", 56: "%56'sı", 57: "%57'si",
+  58: "%58'i", 59: "%59'u", 60: "%60'ı", 61: "%61'i", 62: "%62'si", 63: "%63'ü", 64: "%64'ü", 65: "%65'i",
+  66: "%66'sı", 67: "%67'si", 68: "%68'i", 69: "%69'u", 70: "%70'i", 71: "%71'i", 72: "%72'si", 73: "%73'ü",
+  74: "%74'ü", 75: "%75'i", 76: "%76'sı", 77: "%77'si", 78: "%78'i", 79: "%79'u", 80: "%80'i", 81: "%81'i",
+  82: "%82'si", 83: "%83'ü", 84: "%84'ü", 85: "%85'i", 86: "%86'sı", 87: "%87'si", 88: "%88'i", 89: "%89'u",
+  90: "%90'ı", 91: "%91'i", 92: "%92'si", 93: "%93'ü", 94: "%94'ü", 95: "%95'i", 96: "%96'sı", 97: "%97'si",
+  98: "%98'i", 99: "%99'u",
+};
+
+test("yuzdeMetni: 1'den 99'a her tam yüzde elle yazılmış tablodaki ekle", () => {
+  assert.equal(Object.keys(YUZDE_TABLOSU).length, 99);
+  for (let n = 1; n <= 99; n++) assert.equal(yuzdeMetni(n, 100), YUZDE_TABLOSU[n], String(n));
+  assert.equal(yuzdeEki(100), "ü");
+});
+
+test("yuzdeMetni: tam sayıya yuvarlanır; sıfıra yuvarlanan %1'inden azı, 100'e yuvarlanan (herkes değilse) %99'undan fazlası", () => {
+  assert.equal(yuzdeMetni(26, 60), "%43'ü");
+  assert.equal(yuzdeMetni(42, 120), "%35'i");
+  assert.equal(yuzdeMetni(24, 60), "%40'ı");
+  assert.equal(yuzdeMetni(30, 60), "%50'si");
+  assert.equal(yuzdeMetni(6, 100), "%6'sı");
+  assert.equal(yuzdeMetni(1, 200), "%1'i");
+  assert.equal(yuzdeMetni(4, 1000), "%1'inden azı");
+  assert.equal(yuzdeMetni(996, 1000), "%99'undan fazlası");
+  assert.equal(yuzdeMetni(60, 60), "%100'ü");
+});
+
+const eksikUyarisi = (sayi: number): Uyari => ({ kod: "EKSIK_NEDENIYLE_DISARIDA", sayi });
+
+test("eksikDokumu: Burs 24, Yaş 3, bir kişi ikisinde eksik; 17/17 → rastgele cümlesi yok", () => {
+  assert.equal(
+    eksikDokumu({
+      eksikSayilari: [{ bilgi: "Yaş", sayi: 3 }, { bilgi: "Burs", sayi: 24 }],
+      uyarilar: [eksikUyarisi(26)],
+      toplam: 60,
+      disarida: 26,
+    }),
+    "Eksik bilgi yüzünden 26 kişi (listenin %43'ü) gruplara alınmadı: Burs 24, Yaş 3. Bir kişi birden fazla bilgide eksik olabilir.",
+  );
+});
+
+test("eksikDokumu: 12/12 → iki neden birlikte, rastgele cümlesi aynı satırın sonunda", () => {
+  assert.equal(
+    eksikDokumu({
+      eksikSayilari: [{ bilgi: "Yaş", sayi: 3 }, { bilgi: "Burs", sayi: 24 }],
+      uyarilar: [eksikUyarisi(26)],
+      toplam: 60,
+      disarida: 36,
+    }),
+    "Eksik bilgi yüzünden 26 kişi (listenin %43'ü) gruplara alınmadı: Burs 24, Yaş 3. Bir kişi birden fazla bilgide eksik olabilir. Öteki 10 kişi, grupların toplamı gruplara alınabilecek kişi sayısından az olduğu için rastgele seçimle dışarıda kaldı.",
+  );
+});
+
+test("eksikDokumu: eksik yüzünden kimse dışarıda değilse ya da başka yöntemde satır yok", () => {
+  // Kimse dışarıda değil.
+  assert.equal(eksikDokumu({ eksikSayilari: [], uyarilar: [], toplam: 60, disarida: 0 }), null);
+  // Yalnızca rastgele dışarıda kalanlar (başka yöntem: sayılar boş, uyarı yok).
+  assert.equal(eksikDokumu({ eksikSayilari: [], uyarilar: [], toplam: 60, disarida: 20 }), null);
+});
+
+test("eksikDokumu: tek sütun, çakışma yok → ek cümle yok", () => {
+  assert.equal(
+    eksikDokumu({ eksikSayilari: [{ bilgi: "Burs", sayi: 24 }], uyarilar: [eksikUyarisi(24)], toplam: 60, disarida: 24 }),
+    "Eksik bilgi yüzünden 24 kişi (listenin %40'ı) gruplara alınmadı: Burs 24.",
+  );
+});
+
+test("eksikDokumu: çakışmasız eksikler (toplam = dışarıda kalan) → ek cümle yok", () => {
+  assert.equal(
+    eksikDokumu({
+      eksikSayilari: [{ bilgi: "Yaş", sayi: 3 }, { bilgi: "Burs", sayi: 23 }],
+      uyarilar: [eksikUyarisi(26)],
+      toplam: 60,
+      disarida: 26,
+    }),
+    "Eksik bilgi yüzünden 26 kişi (listenin %43'ü) gruplara alınmadı: Burs 23, Yaş 3.",
+  );
+});
+
+test("eksikDokumu: altıdan fazla sütun → azalan sıra (eşitlikte dosya sırası), en çok 5, \"ve N bilgi daha\"", () => {
+  const eksikSayilari = [
+    { bilgi: "A", sayi: 1 },
+    { bilgi: "B", sayi: 5 },
+    { bilgi: "C", sayi: 2 },
+    { bilgi: "D", sayi: 5 },
+    { bilgi: "E", sayi: 1 },
+    { bilgi: "F", sayi: 3 },
+    { bilgi: "G", sayi: 1 },
+  ];
+  assert.equal(
+    eksikDokumu({ eksikSayilari, uyarilar: [eksikUyarisi(10)], toplam: 60, disarida: 10 }),
+    "Eksik bilgi yüzünden 10 kişi (listenin %17'si) gruplara alınmadı: B 5, D 5, F 3, C 2, A 1 ve 2 bilgi daha. Bir kişi birden fazla bilgide eksik olabilir.",
+  );
+  // Girdi değişmez.
+  assert.deepEqual(eksikSayilari.map((e) => e.bilgi), ["A", "B", "C", "D", "E", "F", "G"]);
+});
+
+test("eksikDokumu: %1'inden azı, %99'undan fazlası ve binlik ayırıcı", () => {
+  assert.equal(
+    eksikDokumu({ eksikSayilari: [{ bilgi: "Yaş", sayi: 4 }], uyarilar: [eksikUyarisi(4)], toplam: 1000, disarida: 4 }),
+    "Eksik bilgi yüzünden 4 kişi (listenin %1'inden azı) gruplara alınmadı: Yaş 4.",
+  );
+  assert.equal(
+    eksikDokumu({ eksikSayilari: [{ bilgi: "Yaş", sayi: 996 }], uyarilar: [eksikUyarisi(996)], toplam: 1000, disarida: 996 }),
+    "Eksik bilgi yüzünden 996 kişi (listenin %99'undan fazlası) gruplara alınmadı: Yaş 996.",
+  );
+  assert.equal(
+    eksikDokumu({ eksikSayilari: [{ bilgi: "Gelir", sayi: 1500 }], uyarilar: [eksikUyarisi(1500)], toplam: 2000, disarida: 1500 }),
+    "Eksik bilgi yüzünden 1.500 kişi (listenin %75'i) gruplara alınmadı: Gelir 1.500.",
+  );
 });

@@ -4,15 +4,20 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { DEPO_KOKU } from './html.ts';
+import { DEPO_KOKU, KILAVUZ_SURUMU } from './html.ts';
 import { YAPI_IFADESI, boslukDenetle, pdfAkisi, sayfaBosluklari, type SayfaBoslugu, type Yapi } from './sayfa-bosluk.ts';
 import { typstDegerlendir, typstDerle } from './typst-derle.ts';
 import { BASKI_TARIHI, githubCapasi, kilavuzBasliklari, mdTypst } from './typst.ts';
 
 const DOCS = path.join(DEPO_KOKU, 'docs');
-const SECENEK = { docsDizini: DOCS, surum: '0.3.0', depoKoku: DEPO_KOKU };
+// Sürüm KILAVUZ_SURUMU'dur: CI yalnız bu sürümün etiketini getirir (etiket.ts); eski bir sürümde kalan test CI'da
+// yöntem kılavuzunu okuyamaz (docs/surum-yayimlama.md).
+// Etiketsiz okumanın uyarısı (yayım adayında her çeviride bir satır) testlerde susturulur; uyarının kendisini
+// etiket.test.ts denetler.
+const sessiz = (): void => {};
+const SECENEK = { docsDizini: DOCS, surum: KILAVUZ_SURUMU, depoKoku: DEPO_KOKU, uyar: sessiz };
 const G = 'kullanim-kilavuzu/gorseller/';
-const YONTEM = 'https://github.com/kubilayerislik/equiset/blob/v0.3.0/docs/kilavuz.md';
+const YONTEM = `https://github.com/kubilayerislik/equiset/blob/v${KILAVUZ_SURUMU}/docs/kilavuz.md`;
 
 const cevir = (md: string): string => mdTypst(md, SECENEK);
 
@@ -575,7 +580,7 @@ test('tablo: GFM tablosu tablo() olur, hücrelerde kalın korunur', () => {
 
 // ---- Yöntem kılavuzu ----
 
-test('yontem_capali_ve_capasiz: çapa v0.3.0 başlığından numara alır; çapasız yalnız "Yöntem kılavuzu"', () => {
+test('yontem_capali_ve_capasiz: çapa KILAVUZ_SURUMU başlığından numara alır; çapasız yalnız "Yöntem kılavuzu"', () => {
   const md = [
     '## 4. Adım 2 · Bilgiler',
     '',
@@ -614,8 +619,8 @@ test('bkz_yontem_baglantisi: "bkz." ardından gelen yöntem kılavuzu bağlantı
 
 test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı başlangıç, kısım I sırası', () => {
   const md = [
-    '<!-- kilavuz: surum=0.3.0 html_sha256=' + 'a'.repeat(64) + ' -->',
-    'Bu kılavuz Equiset v0.3.0 (`equiset-v0.3.0.html`) içindir.',
+    `<!-- kilavuz: surum=${KILAVUZ_SURUMU} html_sha256=${'a'.repeat(64)} -->`,
+    `Bu kılavuz Equiset v${KILAVUZ_SURUMU} (\`equiset-v${KILAVUZ_SURUMU}.html\`) içindir.`,
     '',
     '# Equiset kullanım kılavuzu',
     '',
@@ -634,8 +639,8 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
   const typ = cevir(md);
   const satirlar = typ.split('\n');
   assert.equal(satirlar[0], '#import "/web/kilavuz/sablon/kilavuz.typ": *');
-  assert.equal(satirlar[1], '#show: kilavuz.with(tarih: datetime(year: 2026, month: 12, day: 17))');
-  const sira = ['#kapak("0.3.0", "Aralık 2026")', '#kunye("0.3.0", "Aralık 2026", "17 Aralık 2026", "https://github.com/kubilayerislik/equiset", "' + YONTEM + '", "© 2026 ',
+  assert.equal(satirlar[1], '#show: kilavuz.with(tarih: datetime(year: 2026, month: 12, day: 31))');
+  const sira = [`#kapak("${KILAVUZ_SURUMU}", "Aralık 2026")`, `#kunye("${KILAVUZ_SURUMU}", "Aralık 2026", "31 Aralık 2026", "https://github.com/kubilayerislik/equiset", "${YONTEM}", "© 2026 `,
     '#icindekiler()', '#giris("Equiset kullanım kılavuzu")[', '#bolum(none, "Hızlı başlangıç")', '#kisim("I", ', '#bolum(1, '];
   let onceki = -1;
   for (const parca of sira) {
@@ -645,16 +650,19 @@ test('belge_duzeni: içe aktarma, kapak, künye, içindekiler, giriş, hızlı b
   }
   assert.ok(typ.includes('#enum(tight: true, start: 1, [Dosyayı seçin: #etiket("Devam");.], [Bilgileri seçin.])'), typ);
   assert.doesNotMatch(typ, /kilavuz: surum/);
-  assert.ok(typ.includes('Bu kılavuz Equiset v0\\.3\\.0 (#kod("equiset-v0.3.0.html");) içindir.'), typ);
+  assert.ok(
+    typ.includes(`Bu kılavuz Equiset v${KILAVUZ_SURUMU.replace(/\./g, '\\.')} (#kod("equiset-v${KILAVUZ_SURUMU}.html");) içindir.`),
+    typ,
+  );
   assert.throws(() => cevir('## 1. A\n\n## Numarasız sonra\n'), /numarasız/);
   derle(typ);
 });
 
 test('baski_tarihi_tek_sabit: kapaktaki ay, künyedeki baskı tarihi ve PDF tarihi aynı sabitten gelir', () => {
   const md = '## 1. A\n\nx\n';
-  assert.deepEqual(BASKI_TARIHI, { yil: 2026, ay: 12, gun: 17 });
+  assert.deepEqual(BASKI_TARIHI, { yil: 2026, ay: 12, gun: 31 });
   const durumlar = [
-    { tarih: undefined, ayYil: 'Aralık 2026', tam: '17 Aralık 2026', pdf: '20261217' },
+    { tarih: undefined, ayYil: 'Aralık 2026', tam: '31 Aralık 2026', pdf: '20261231' },
     { tarih: { yil: 2027, ay: 2, gun: 5 }, ayYil: 'Şubat 2027', tam: '5 Şubat 2027', pdf: '20270205' },
   ];
   for (const { tarih, ayYil, tam, pdf } of durumlar) {
@@ -676,8 +684,8 @@ test('baski_tarihi_tek_sabit: kapaktaki ay, künyedeki baskı tarihi ve PDF tari
 // ---- Uçtan uca ----
 
 /** Görev 3'ün biçimini taşıyan küçük örnek: başlıklı görseller, kutular, çapalar, hızlı başlangıç, SSS grupları. */
-const ORNEK_MD = `<!-- kilavuz: surum=0.3.0 html_sha256=${'a'.repeat(64)} -->
-Bu kılavuz Equiset v0.3.0 (\`equiset-v0.3.0.html\`) içindir.
+const ORNEK_MD = `<!-- kilavuz: surum=${KILAVUZ_SURUMU} html_sha256=${'a'.repeat(64)} -->
+Bu kılavuz Equiset v${KILAVUZ_SURUMU} (\`equiset-v${KILAVUZ_SURUMU}.html\`) içindir.
 
 # Equiset kullanım kılavuzu
 
@@ -784,9 +792,9 @@ test('gercek_kilavuz_derlenir: docs/kullanim-kilavuzu.md ve örnek md çevrilip 
   derle(mdTypst(ORNEK_MD, SECENEK));
 });
 
-test('elle_secilen_genislikler: 5.2 (%90) ve 6.1 (%91) içindeki 14 px yazı en az 6 punto basılır', () => {
+test('elle_secilen_genislikler: 5.2 (%74) ve 6.1 (%91) içindeki 14 px yazı en az 6 punto basılır', () => {
   const typ = mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK);
-  for (const [dosya, no, oran] of [['gruplar-gelismis', '5.2', 90], ['sonuc-karti', '6.1', 91]] as const) {
+  for (const [dosya, no, oran] of [['gruplar-gelismis', '5.2', 74], ['sonuc-karti', '6.1', 91]] as const) {
     assert.ok(typ.includes(`${dosya}.png", "${no}", `), `Şekil ${no} ${dosya} değil`);
     assert.equal(new RegExp(`${dosya}\\.png", "[^"]+", "[^"]+", genis: (\\d+)%,`).exec(typ)?.[1], String(oran));
     // PNG'nin gerçek genişliği (IHDR), aygıt ölçeği 2 ile CSS pikseline çevrilir; karttaki iç pay iki yanda 7 pt.
@@ -807,7 +815,7 @@ test('kontrol_listesi_yeri: kutu, 5. bölümün girişindeki Önemli kutusunun h
   ]);
   // Maddelerin metni değişmez: beş madde, her biri bir kutucukla.
   assert.deepEqual([...kutular.matchAll(/#kontrol-maddesi\[#strong\[([^\]]+)\]/g)].map((m) => m[1]),
-    ['Açık bilgiler:', 'Türler:', 'Eşit dağıtma kutuları:', 'Grup büyüklükleri:', 'Denge hassasiyeti:']);
+    ['Açık bilgiler:', 'Türler:', 'Orantılı dağıtma kutuları:', 'Grup büyüklükleri:', 'Denge hassasiyeti:']);
 });
 
 test('bolum_sonu_yalniz_kalmaz: 4. bölümün son paragrafı tek başına değil; 5.1\'de ②\'nin listesi ve ③ bölünmez', () => {
@@ -1173,8 +1181,37 @@ test('gorsele_yapisik_giris_kayan_sonra: önceki görsel kayıp bekliyorsa bağl
   assert.equal(baslik, b[0], 'başlık görselden koptu');
 });
 
+// Görev 19c (proje sahibi, 30 Aralık 2026): "3.1 Tema ve dil" yeni sayfadan başlar. Kendi satırındaki
+// `<!-- sayfa-sonu -->` yorumu (GitHub'da görünmez) yalnızca o yerde zayıf bir sayfa sonu olur; başka hiçbir şey değişmez.
+test('sayfa_sonu_isareti: kendi satırındaki <!-- sayfa-sonu --> #pagebreak(weak: true) olur; başka yorum yine hata', () => {
+  const md = '## 1. A\n\nBir.\n\n### 1.1 B\n\nİki.\n';
+  const isaretli = '## 1. A\n\nBir.\n\n<!-- sayfa-sonu -->\n\n### 1.1 B\n\nİki.\n';
+  const duz = cevir(md);
+  const sonlu = cevir(isaretli);
+  assert.equal((sonlu.match(/#pagebreak\(weak: true\)/g) ?? []).length, 1);
+  // Sayfa sonu altbölüm başlığından hemen önce; işaret dışında çıktı aynı.
+  assert.match(sonlu, /#pagebreak\(weak: true\)\n+#altbolum\("1\.1", "B"\)/);
+  assert.equal(sonlu.replace(/#pagebreak\(weak: true\)\n+/, ''), duz);
+  assert.doesNotMatch(duz, /pagebreak/);
+  // Satır içinde ya da başka biçimde yazılan yorum desteklenmez.
+  assert.throws(() => cevir('## 1. A\n\nBir <!-- sayfa-sonu --> iki.\n'), /desteklenmeyen satır içi öğe \(html\)/);
+  assert.throws(() => cevir('## 1. A\n\n<!-- sayfa sonu -->\n\nx\n'), /desteklenmeyen Markdown öğesi \(html\)/);
+  // Derlenen PDF'te B yeni sayfada başlar.
+  const sayfa = derle<Record<string, number>>(sonlu, '', 'query(heading.where(level: 3)).map(h => (h.body.text.split(" ").last(), h.location().page())).to-dict()');
+  const onceki = derle<Record<string, number>>(duz, '', 'query(heading.where(level: 3)).map(h => (h.body.text.split(" ").last(), h.location().page())).to-dict()');
+  assert.equal(sayfa?.B, (onceki?.B as number) + 1);
+});
+
 test('gercek_yapisik_giris: kılavuzda en çok iki satırlık girişi olan her görsel, girişi ve başlığıyla aynı sayfada', () => {
   const typ = mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK);
+  // v0.3.1: 6.4'te iki görsel (özet 6.2, ayrıntılı grafik 6.3); APA ve teknik özet 6.4 ve 6.5 oldu.
+  // Görev 19c: tema ve dil paneli görseli §3'ün sonunda, 3.1'de (Şekil 3.3; girişi uzun paragraf, bağlanmaz);
+  // dosya-yuklendi 3.2'de kalır.
+  yapisikGirisDenetle(typ, ['3.2', '5.1', '6.2', '6.3', '6.4', '6.5']);
+});
+
+/** En çok iki satırlık girişi olan her görsel girişi ve başlığıyla aynı sayfada; `zorunlu`: bağlı olması beklenenler. */
+function yapisikGirisDenetle(typ: string, zorunlu: string[]): string[] {
   // Görselden hemen önceki paragraf kaynakta ayrı bir blok ya da `giris` değeridir; ikisi de bulunur.
   const satirlar = typ.split('\n');
   const girisler: { no: string; basliktan: string | null }[] = [];
@@ -1208,8 +1245,9 @@ test('gercek_yapisik_giris: kılavuzda en çok iki satırlık girişi olan her g
       ' gorseller: query(image).map(i => i.location().page()),' +
       ' basliklar: query(heading.where(level: 3)).map(h => (h.body.text.split(" ").first(), h.location().page())).to-dict())') as Olcum;
   const numaralar = [...typ.matchAll(/^#sekil\("[^"]+", "([^"]+)"/gm)].map((m) => m[1] as string);
-  assert.equal(numaralar.length, 18);
-  assert.equal(olcum.gorseller.length, 18);
+  // Görev 19c: §3'te tema ve dil paneli görseli (21).
+  assert.equal(numaralar.length, 21);
+  assert.equal(olcum.gorseller.length, 21);
   const bagli: string[] = [];
   for (const { no, basliktan } of girisler) {
     const sozler = olcum.sozler.filter((s) => s[0] === no);
@@ -1221,8 +1259,9 @@ test('gercek_yapisik_giris: kılavuzda en çok iki satırlık girişi olan her g
     for (const s of sozler) assert.equal(s[1], sekil, `Şekil ${no} (PDF s. ${sekil}): giriş s. ${s[1]}`);
     if (basliktan !== null) assert.equal(olcum.basliklar[basliktan], sekil, `Şekil ${no} (PDF s. ${sekil}): başlık ${basliktan}`);
   }
-  for (const no of ['3.2', '5.1', '6.2', '6.3', '6.4']) assert.ok(bagli.includes(no), `${no} bağlı değil: ${bagli.join(' ')}`);
-});
+  for (const no of zorunlu) assert.ok(bagli.includes(no), `${no} bağlı değil: ${bagli.join(' ')}`);
+  return bagli;
+}
 
 /** Belgenin sayfa sayfa boşlukları ve sınıfları. */
 const bosluklar = (typ: string): SayfaBoslugu[] => {
@@ -1520,7 +1559,7 @@ test('gercek_gondermeler: kılavuzdaki her gönderme hedefinin gerçek sayfasın
   const g = gondermeSayfalari(mdTypst(readFileSync(path.join(DOCS, 'kullanim-kilavuzu.md'), 'utf8'), SECENEK));
   assert.equal(g.length, 33);
   for (const x of g) assert.equal(x.basilan, x.hedef, JSON.stringify(x));
-  assert.equal(g.filter((x) => x.etiket.startsWith('capa-')).length, 21);
+  assert.equal(g.filter((x) => x.etiket.startsWith('capa-')).length, 20);
   assert.equal(g.filter((x) => x.etiket.startsWith('konu-')).length, 1);
 });
 
@@ -1627,7 +1666,8 @@ test('lisans_dosyalari: kökte MIT, docs/ altında CC BY 4.0 metni; README ikisi
   // creativecommons.org'daki resmî metin, bayt bayt.
   assert.equal(createHash('sha256').update(readFileSync(path.join(DOCS, 'LICENSE'))).digest('hex'),
     '9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411');
-  const bolum = /\n## Lisans\n([\s\S]*?)(?=\n## |$)/.exec(oku('README.md'))?.[1] ?? '';
+  // v0.4.0 README'si iki dilli: Türkçe bölümün "### Lisanslar" alt başlığı.
+  const bolum = /\n### Lisanslar\n([\s\S]*?)(?=\n##+ |$)/.exec(oku('README.md'))?.[1] ?? '';
   for (const yol of ['LICENSE', 'docs/LICENSE', 'docs/kullanim-kilavuzu/yazitipleri/OFL.txt']) {
     assert.ok(bolum.includes(`](${yol})`), `README Lisans bölümünde bağlantı yok: ${yol}`);
     oku(yol);
@@ -1660,4 +1700,79 @@ test('yontem_etiketi_yok: sürüm etiketi bu kopyada yoksa ileti etiketi ve git 
     () => mdTypst(md, { ...SECENEK, surum: '9.9.9' }),
     (h: Error) => /v9\.9\.9 etiketi/.test(h.message) && h.message.includes('git fetch --no-tags origin "refs/tags/v9.9.9:refs/tags/v9.9.9"'),
   );
+});
+
+// ---- İngilizce kılavuz (Görev 16) ----
+// Yöntem kılavuzu docs/guide.md, sürümün etiketinden; etiket yoksa ve sürüm web/package.json'ın -dev'siz hâliyse
+// çalışma ağacından (etiket.ts).
+
+const SECENEK_EN = { docsDizini: DOCS, surum: KILAVUZ_SURUMU, depoKoku: DEPO_KOKU, dil: 'en' as const, uyar: sessiz };
+const cevirEn = (md: string): string => mdTypst(md, SECENEK_EN);
+const gercekEn = (): string => cevirEn(readFileSync(path.join(DOCS, 'user-guide.md'), 'utf8'));
+
+test('en_gonderme_bicimleri: "see 4.2", "see 4.2 and 4.3", "see Section 2" bağlanır; sıradan "see" gönderme değildir', () => {
+  const md = '## 1. A\n\nx\n\n## 2. B\n\n### 2.1 C\n\nGo on (see 2.1 and 2.2), see Section 1. You will see the result.\n\n### 2.2 D\n\ny\n';
+  const typ = cevirEn(md);
+  assert.ok(typ.includes('#bkz(label("bolum-2.1"))[see~2\\.1];'), typ);
+  assert.ok(typ.includes(' and #bkz(label("bolum-2.2"))[2\\.2];'), typ);
+  assert.ok(typ.includes('#bkz(label("bolum-1"))[see~Section~1];'), typ);
+  assert.ok(typ.includes('You will see the result.'), typ);
+  assert.throws(() => cevirEn('## 1. A\n\nsee 9.9\n'), /gönderilen bölüm yok/);
+  assert.throws(() => cevirEn('## 1. A\n\nsee Section 1 and Section 2\n'), /tanınmayan gönderme/);
+});
+
+test('en_sablon_etiketleri: İngilizce gövde dilini söyler; şablon etiketleri İngilizce, Türkçe gövde Türkçe', () => {
+  const md = '## 1. A\n\n> [!TIP]\n> x\n\n## 9. Questions\n\n**Q?** A.\n';
+  const typ = cevirEn(md);
+  assert.match(typ.split('\n')[1] ?? '', /^#show: kilavuz\.with\(tarih: datetime\(year: 2026, month: 12, day: 31\), dil: "en"\)$/);
+  assert.ok(typ.includes(`#kapak("${KILAVUZ_SURUMU}", "December 2026")`), typ);
+  assert.ok(typ.includes('#kisim("App.", "Appendices", none)'), typ);
+  const yerImleri = derle<string[]>(typ, '', 'query(heading.where(level: 1)).map(h => h.body.text)');
+  assert.deepEqual(yerImleri, ['Part I. Getting started', 'Appendices']);
+  const ustler = derle<string[]>(typ, '#show regex("TIP|İPUCU|CONTENTS|İÇİNDEKİLER|Contents"): it => [#metadata(it.text) <ust>#it]',
+    'query(<ust>).map(m => m.value)');
+  assert.deepEqual(ustler, ['Contents', 'TIP']);
+  // Bilinmeyen dil derlemeyi durdurur (şablon, `--input dil=…`).
+  assert.throws(() => derle(typ.replace(', dil: "en"', ', dil: "xx"')), /bilinmeyen dil: xx/);
+});
+
+test('en_gercek_kilavuz_derlenir: docs/user-guide.md çevrilip derlenir; 21 görsel', () => {
+  const typ = gercekEn();
+  assert.equal([...typ.matchAll(/^#sekil\(/gm)].length, 21);
+  derle(typ);
+});
+
+test('en_elle_secilen_genislikler: Figure 5.2 (%90) ve 6.1 (%91) içindeki 14 px yazı en az 6 punto basılır', () => {
+  const typ = gercekEn();
+  for (const [dosya, no, oran] of [['gruplar-gelismis', '5.2', 90], ['sonuc-karti', '6.1', 91]] as const) {
+    assert.ok(typ.includes(`${dosya}.png", "${no}", `), `Figure ${no} ${dosya} değil`);
+    assert.equal(new RegExp(`${dosya}\\.png", "[^"]+", "[^"]+", genis: (\\d+)%,`).exec(typ)?.[1], String(oran));
+    const cssGenislik = readFileSync(path.join(DOCS, 'user-guide', 'images', `${dosya}.png`)).readUInt32BE(16) / 2;
+    const punto = (14 / cssGenislik) * ((oran / 100) * 156 * (72 / 25.4) - 14);
+    assert.ok(punto >= 6, `Figure ${no}: 14 px yazı ${punto} punto (görsel ${cssGenislik} css px)`);
+  }
+});
+
+test('en_gercek_yapisik_giris: en çok iki satırlık girişi olan her görsel, girişi ve başlığıyla aynı sayfada', () => {
+  yapisikGirisDenetle(gercekEn(), []);
+});
+
+test('en_gercek_bosluklar: İngilizce kılavuzda bölüm içinde üçte birden büyük boşluk yok', () => {
+  const b = bosluklar(gercekEn());
+  assert.ok(b.length > 20, `ölçülen sayfa: ${b.length}`);
+  boslukDenetle(b);
+});
+
+test('en_gercek_gondermeler: her gönderme hedefinin gerçek sayfasını basar', () => {
+  const g = gondermeSayfalari(gercekEn());
+  assert.equal(g.length, 33);
+  for (const x of g) assert.equal(x.basilan, x.hedef, JSON.stringify(x));
+  assert.equal(g.filter((x) => x.etiket.startsWith('capa-')).length, 20);
+  assert.equal(g.filter((x) => x.etiket.startsWith('konu-')).length, 1);
+});
+
+test('en_pdf_dakika_isareti_yok: İngilizce kılavuzun PDF\'inde ′ (U+2032) yok', () => {
+  const k = toUnicodeKarakterleri(pdfDerle(gercekEn()));
+  for (const c of ['’', '0', 'F']) assert.ok(k.has(c), `${c} PDF eşlemelerinde bulunamadı`);
+  assert.equal(k.has('′'), false);
 });

@@ -13,7 +13,7 @@ use equiset_core::analiz::{
     analiz_ornegi_dengesi, grup_ozetleri, hedges_g, tasarim_kur, tau,
 };
 use equiset_core::{
-    AcceptanceProb, Alfa, AllocationConfig, Allocator, MissingMethod, Ozet, Role, SatirTuru,
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, Dil, MissingMethod, Ozet, Role, SatirTuru,
     sonuc_yaz,
 };
 use ortak::{kimlik, sutunlar};
@@ -60,6 +60,7 @@ fn tasarim(etiketler: &[Option<&str>], n_t: u32, n_c: u32, dengeli: bool) -> Tas
         missing: MissingMethod::ExcludeRows,
         seed: 20_261_220,
         created_at_unix_ms: 0,
+        dil: Dil::Tr,
     };
     let mut a = Allocator::new(&girdi, config).unwrap();
     assert!(a.step(u32::MAX).unwrap().accepted);
@@ -74,7 +75,7 @@ fn tabaka(t: &Tasarim, etiket: &str) -> usize {
         .plan
         .tabakalar
         .iter()
-        .position(|tb| tb.etiket == etiket)
+        .position(|tb| tb.etiket.goster(Dil::Tr) == etiket)
         .unwrap_or_else(|| panic!("tabaka yok: {etiket}"))
 }
 
@@ -351,7 +352,7 @@ fn denge_dusen_tabaka_disarida() {
     let tb = rapor
         .satirlar
         .iter()
-        .find(|s| s.degisken == "Tabaka" && s.duzey.as_deref() == Some("B"))
+        .find(|s| s.degisken == "Tabaka" && s.duzey.as_ref().is_some_and(|d| *d == "B"))
         .expect("Tabaka = B satırı");
     for g in [&tb.deney, &tb.kontrol] {
         assert!(matches!(g, Ozet::Oran { sayi: 0, .. }), "{g:?}");

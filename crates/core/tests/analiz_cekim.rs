@@ -19,7 +19,7 @@ use equiset_core::analiz::{
 };
 use equiset_core::math::ki_kare_ust;
 use equiset_core::{
-    AcceptanceProb, Alfa, AllocationConfig, Allocator, Grup, MissingMethod, Role, sonuc_yaz,
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, Dil, Grup, MissingMethod, Role, sonuc_yaz,
 };
 use ortak::{kimlik, sutunlar};
 use rust_xlsxwriter::Workbook;
@@ -115,6 +115,7 @@ fn girdi_ve_yapilandirma(
         missing: MissingMethod::ExcludeRows,
         seed: tohum,
         created_at_unix_ms: 0,
+        dil: Dil::Tr,
     };
     (girdi, config)
 }

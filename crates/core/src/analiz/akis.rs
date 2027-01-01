@@ -45,7 +45,6 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::VERSION;
 use crate::analiz::cekim::{KosulluCekici, OnCekim};
 use crate::analiz::cikarim::{
     Aralik, PDegerleri, ayrilma_p_degerleri, en_kucuk_p, epsilon, guven_araligi, mc_se, p_degerleri,
@@ -66,6 +65,7 @@ use crate::apa::yuvarla_metin;
 use crate::balance::{BalanceReport, Ozet, SatirTuru};
 use crate::config::Role;
 use crate::rng::analiz_tohumu;
+use crate::{Dil, VERSION};
 
 /// Ayrılma testinin toleransı (proje sahibi, 20 Aralık 2026): ayrılma farkı oranlar farkıdır
 /// (|fark| ≤ 1), bu yüzden ölçek çarpanı yoktur.
@@ -355,7 +355,7 @@ impl AnalizOrnegiDengesi {
             }
             satirlar.push(DengeSatiri {
                 degisken: s.degisken.clone(),
-                duzey: s.duzey.clone(),
+                duzey: s.duzey.as_ref().map(|d| d.goster(Dil::Tr).into_owned()),
                 tur: s.tur,
                 smd_atama: a.smd.map(smd_yuvarla),
                 smd: s.smd.map(smd_yuvarla),
@@ -954,7 +954,7 @@ impl Analiz {
             .iter()
             .enumerate()
             .map(|(s, tb)| TabakaSatiri {
-                etiket: tb.etiket.clone(),
+                etiket: tb.etiket.goster(Dil::Tr),
                 m_s: o.m_s[s],
                 w_s: f64::from(o.m_s[s]) / m_top as f64,
                 atanan: tabaka_atanan[s],

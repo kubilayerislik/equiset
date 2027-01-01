@@ -74,6 +74,66 @@ jobs:
           "$RUNNER_TEMP/typst/typst" --version
           echo "$RUNNER_TEMP/typst" >> "$GITHUB_PATH"
 
+      # CITATION.cff şema doğrulaması (Görev 19, Zenodo maddeleri 4 ve 5). Python sürümü tools.env'deki
+      # PYTHON_VERSION (3.12.16; başka sürüme geçilmez, yoksa adım düşer). cffconvert, bütün bağımlılıkları ve
+      # docopt'u derleyen setuptools .github/cffconvert-requirements.txt'te sürüm ve SHA-256 ile sabittir.
+      # Kurulum derleme yalıtımı olmadan yapılır: önce setuptools (aynı dosyadaki girdisi, hash satırlarıyla
+      # birlikte geçici bir gereksinim dosyasına alınır; venv'in pip'i 25.0.1, kısıt dosyasındaki hash'i
+      # okumaz), sonra dosyanın tamamı; --require-hashes sabitlenmemiş ya da hash'i tutmayan her pakette
+      # kurulumu durdurur. Kurulan her
+      # paketin sha256'sı pip raporundan günlüğe yazılır ve dosyadakiyle karşılaştırılır. Bu adım atlanamaz:
+      # kurulum ya da doğrulama düşerse iş kırmızı olur.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: cffconvert ile CITATION.cff doğrulaması
+        run: |
+          set -euo pipefail
+          python --version
+          test "$(python -c 'import platform; print(platform.python_version())')" = "$PYTHON_VERSION"
+          gereksinim=.github/cffconvert-requirements.txt
+          derleme_araci="$RUNNER_TEMP/cffconvert-derleme-araci.txt"
+          # setuptools girdisi ve ardından gelen bütün --hash devam satırları.
+          awk '/^setuptools==/{p=1} p{print; if ($0 !~ /\\$/) exit}' "$gereksinim" > "$derleme_araci"
+          cat "$derleme_araci"
+          grep -q -- '--hash=sha256:' "$derleme_araci"
+          python -m venv "$RUNNER_TEMP/cffconvert"
+          py="$RUNNER_TEMP/cffconvert/bin/python"
+          "$py" -m pip --version
+          "$py" -m pip install -v --no-cache-dir --require-hashes --no-deps -r "$derleme_araci" \
+            --report "$RUNNER_TEMP/pip-rapor-1.json"
+          "$py" -m pip install -v --no-cache-dir --require-hashes --no-build-isolation -r "$gereksinim" \
+            --report "$RUNNER_TEMP/pip-rapor-2.json"
+          # Kurulan her paket: ad, sürüm, sha256; hepsi dosyada olmalı ve dosyadaki her paket kurulmuş olmalı.
+          "$py" - "$gereksinim" "$RUNNER_TEMP/pip-rapor-1.json" "$RUNNER_TEMP/pip-rapor-2.json" <<'PY'
+          import json, re, sys
+          metin = open(sys.argv[1]).read().replace('\\\n', ' ')
+          dosya = {}
+          for satir in metin.splitlines():
+              m = re.match(r'^([A-Za-z0-9._-]+)==(\S+)', satir)
+              if m:
+                  dosya[re.sub(r'[-_.]+', '-', m[1]).lower()] = (m[2], set(re.findall(r'sha256:([0-9a-f]{64})', satir)))
+          kurulan = {}
+          for rapor in sys.argv[2:]:
+              for p in json.load(open(rapor))['install']:
+                  ad = re.sub(r'[-_.]+', '-', p['metadata']['name']).lower()
+                  h = p['download_info'].get('archive_info', {}).get('hashes', {}).get('sha256')
+                  print(f"{ad}=={p['metadata']['version']} sha256:{h} {p['download_info']['url'].rsplit('/', 1)[-1]}")
+                  surum, hashler = dosya.get(ad, (None, set()))
+                  if p['metadata']['version'] != surum or h not in hashler:
+                      sys.exit(f'HATA: {ad} dosyadaki sürüm ve sha256 ile kurulmadı')
+                  kurulan[ad] = h
+          eksik = sorted(set(dosya) - set(kurulan))
+          if eksik:
+              sys.exit(f'HATA: kurulmayan paketler: {eksik}')
+          print(f'{len(kurulan)} paket, hepsi dosyadaki sha256 ile kuruldu.')
+          PY
+          "$RUNNER_TEMP/cffconvert/bin/cffconvert" --version
+          "$RUNNER_TEMP/cffconvert/bin/cffconvert" --validate -i CITATION.cff
+          # Yerel betik (CI adımları) de aynı aracı bulsun.
+          echo "$RUNNER_TEMP/cffconvert/bin" >> "$GITHUB_PATH"
+
       # Node 26'da Corepack yoktur; pnpm sürümü package.json'daki packageManager alanından gelir.
       - uses: pnpm/action-setup@v6
 
@@ -87,14 +147,11 @@ jobs:
 
       # checkout sığ ve etiketsizdir; kılavuz testleri yöntem kılavuzunu (docs/kilavuz.md) kılavuzun
       # anlattığı sürümün etiketinden okur. Sürüm web/kilavuz/html.ts'teki KILAVUZ_SURUMU'ndan gelir.
+      # Etiket kuralı (Görev 31; web/kilavuz/etiket.ts, testi etiket.test.ts): etiket varsa getirilir; yoksa
+      # ve KILAVUZ_SURUMU web/package.json sürümünün -dev'siz hâline eşitse uyarı yazılır, yöntem kılavuzu
+      # çalışma ağacından okunur; öteki durumlarda adım düşer.
       - name: Kılavuz sürümünün etiketi
-        run: |
-          set -euo pipefail
-          S="$(node --input-type=module -e "import { KILAVUZ_SURUMU } from './web/kilavuz/html.ts'; console.log(KILAVUZ_SURUMU)")" \
-            || { echo "::error::KILAVUZ_SURUMU web/kilavuz/html.ts'ten okunamadı"; exit 1; }
-          [[ "$S" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-            || { echo "::error::KILAVUZ_SURUMU sürüm biçiminde değil: '$S'"; exit 1; }
-          git fetch --no-tags --depth=1 origin "refs/tags/v${S}:refs/tags/v${S}"
+        run: node web/kilavuz/etiket.ts
 
       # Yerel betikle aynı adımlar; e2e (14. adım) burada atlanır ve tarayıcı başına `e2e` işlerinde
       # bu işin derlediği HTML ile koşar. Betik, üretilen TS tiplerini (`pnpm tipler`) yeniden üretir ve
@@ -109,14 +166,16 @@ jobs:
         run: pnpm ci:yerel
 
       # Lisans dosyasını derleme yazar. `if-no-files-found` yalnız hiçbir dosya yoksa durur; bu dosya ayrıca denetlenir.
-      - name: Üçüncü taraf lisans dosyası var ve boş değil
+      - name: Üçüncü taraf lisans dosyaları var ve boş değil
         run: |
           set -euo pipefail
           # Sürümün tek kaynağı crates/core/Cargo.toml; ilk `version` satırı [package] bölümündedir.
           surum="$(awk -F'"' '/^version *=/{print $2; exit}' crates/core/Cargo.toml)"
-          dosya="web/dist/equiset-v${surum}-ucuncu-taraf-lisanslari.txt"
-          test -s "$dosya" || { echo "::error::$dosya yok ya da boş"; exit 1; }
-          sha256sum "$dosya"
+          for ek in ucuncu-taraf-lisanslari third-party-licenses; do
+            dosya="web/dist/equiset-v${surum}-${ek}.txt"
+            test -s "$dosya" || { echo "::error::$dosya yok ya da boş"; exit 1; }
+            sha256sum "$dosya"
+          done
 
       # HTML yalnızca burada derlenir. e2e işleri ve `e2e-sayisi` aynı dosyaları bu iç yapıttan alır;
       # `equiset-yapit` bütün e2e işleri geçtikten sonra `e2e-sayisi` işinde bu dosyalardan yüklenir.
@@ -128,6 +187,7 @@ jobs:
             web/dist/equiset-v*.html
             web/dist/equiset-v*.html.sha256
             web/dist/equiset-v*-ucuncu-taraf-lisanslari.txt
+            web/dist/equiset-v*-third-party-licenses.txt
             web/dist/olcum-boyut.json
           if-no-files-found: error
           retention-days: 14
@@ -251,6 +311,7 @@ jobs:
             web/dist/equiset-v*.html
             web/dist/equiset-v*.html.sha256
             web/dist/equiset-v*-ucuncu-taraf-lisanslari.txt
+            web/dist/equiset-v*-third-party-licenses.txt
           if-no-files-found: error
           retention-days: 14
 

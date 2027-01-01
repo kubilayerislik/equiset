@@ -62,7 +62,7 @@
       [
         "s:arac_surumu",
         "s:Araç sürümü",
-        "s:0.3.1-dev"
+        "s:0.4.0"
       ],
       [
         "s:atama_zamani",
@@ -352,7 +352,7 @@
         "kontrol": 0
       }
     },
-    "surum": "0.3.1-dev",
+    "surum": "0.4.0",
     "tabakalar": [
       {
         "atanan": {
@@ -371,5 +371,5 @@
     ],
     "tau_yok": "TumTabakalarDustu"
   },
-  "xlsx_sha256": "a9efe0a7bc38c913caa917aa338faab45410627e521725f976c508142186d836"
+  "xlsx_sha256": "e4d9f94eab71936835aa3fad02b7bc49c05bd44525bffac6e0cc0a53690b1a4a"
 }

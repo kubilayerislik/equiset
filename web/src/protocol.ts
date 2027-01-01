@@ -1,6 +1,7 @@
 // Ana sayfa <-> Worker mesaj protokolü (ayrılmış birleşim).
-import type { InspectResult, SonucAlfaView } from './generated/wasm-pkg/equiset_wasm';
+import type { EksikSayisiView, InspectResult, SonucAlfaView } from './generated/wasm-pkg/equiset_wasm';
 import type { Alfa } from './tipler/cekirdek/Alfa';
+import type { WasmIstemciHatasi } from './wasm-istemci-cekirdek';
 
 export type Istek =
   | { tur: 'baslat'; wasm: ArrayBuffer }
@@ -22,10 +23,25 @@ export type Yanit =
   /** `atamaBaslat`ta `new Atayici` döndükten sonra, ilk dilimden önce. */
   | { tur: 'kurulumBitti'; id: number }
   | { tur: 'ilerleme'; id: number; cekim: number; enIyiM: number | null; kabul: boolean }
-  /** `sonuclar`: her α için sonuç dosyası ve APA tabloları (0.05, 0.01, 0.001); üç xlsx tamponu aktarılır. */
-  | { tur: 'atamaBitti'; id: number; rapor: string; uyarilar: string; kriter: string; grafik: string; sonuclar: SonucAlfaView[] }
+  /**
+   * `sonuclar`: her α için sonuç dosyası (iki dilde) ve APA tabloları (0.05, 0.01, 0.001); altı xlsx
+   * tamponu aktarılır.
+   * `eksik_sayilari`: eksik bilgi yüzünden gruplara alınmayanların sütun başına sayısı (Görev 32).
+   */
+  | {
+      tur: 'atamaBitti';
+      id: number;
+      rapor: string;
+      uyarilar: string;
+      kriter: string;
+      grafik_tr: string;
+      grafik_en: string;
+      sonuclar: SonucAlfaView[];
+      eksik_sayilari: EksikSayisiView[];
+    }
   | { tur: 'iptalEdildi'; id: number }
-  | { tur: 'hata'; id: number | null; kod: string; ayrinti: string }
+  /** Tipli hata: çekirdeğin yapılı hatası ya da Worker'ın kendi hatası (`WasmIstemciHatasi`). */
+  | ({ tur: 'hata'; id: number | null } & WasmIstemciHatasi)
   /** WASM tuzağı ya da biçimsiz istisna: Worker kendini kapatır; istemci WORKER_HATASI ile çöker. */
   | { tur: 'isciBozuldu'; ayrinti: string }
   | { tur: 'cspIhlali'; yonerge: string; engellenen: string };

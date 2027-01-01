@@ -1535,17 +1535,22 @@ fn k3e_cokmus_tasarim() {
         let tamamlayici = buyuk == 1 && buyuk < kucuk.len();
         for (r, &k) in atamada.iter().zip(&kucuk) {
             let gosterilmeli = !k && !tamamlayici;
+            // Düzeyin Türkçe görünen adı (analiz sonucundaki `duzey` metni).
+            let duzey = r
+                .duzey
+                .as_ref()
+                .map(|d| d.goster(equiset_core::Dil::Tr).into_owned());
             let sonucta = dg
                 .satirlar
                 .iter()
-                .any(|s| s.degisken == sutun && s.duzey == r.duzey);
+                .any(|s| s.degisken == sutun && s.duzey == duzey);
             let sayfada = izgara.iter().any(|s| {
                 s.first().and_then(metin) == Some(sutun)
-                    && s.get(1).and_then(metin) == r.duzey.as_deref()
+                    && s.get(1).and_then(metin) == duzey.as_deref()
             });
             let jsonda = json_satirlari
                 .iter()
-                .any(|s| s["degisken"] == sutun && s["duzey"].as_str() == r.duzey.as_deref());
+                .any(|s| s["degisken"] == sutun && s["duzey"].as_str() == duzey.as_deref());
             assert_eq!(
                 (sonucta, sayfada, jsonda),
                 (gosterilmeli, gosterilmeli, gosterilmeli),

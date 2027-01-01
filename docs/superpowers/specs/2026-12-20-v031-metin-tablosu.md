@@ -41,6 +41,57 @@ maddeler bu tabloya eklenir.
 - **Bölüm 4.**
   - 1. gözlem düzeltilir: kapalı ve kullanılamaz sütunda tür yazısı "kullanılamaz" olur.
   - 2. gözlem bilinçli davranış olarak kalır.
+- **Kilitli satırın açıklaması (Görev 33; proje sahibi, 20 Aralık 2026).** `SABIT_SUTUN_ACIKLAMASI` kısaltılır:
+  - eski: "Herkeste aynı değer var; dengelemeye katılamaz."
+  - yeni: "Herkeste aynı değer."
+
+  Bu karar, ilk kısaltma kararının ("Herkeste aynı; dengelemeye katılamaz.") yerini alır.
+
+  Gerekçe: Dar satırda eski metin 3–4 satıra kırılıyordu.
+- **Kesinleşen üç metin** (proje sahibi, 22 Aralık 2026). Bugünkü hâlleriyle kesin olarak onaylandı; kaynak
+  `web/src/metinler-v031.ts`.
+  - **`GRAFIK_OKUNAN`** (Görev 27; birlikte kullanılan `GRAFIK_OKUNAN_AYNI` ve `GRAFIK_DEGER_YOK` dahil). Grafik
+    satırının ekran okuyucu metni; örnekler:
+    - "İl, İstanbul: küçük fark; fark 0,170; Kontrol grubunda daha fazla (Deney %22,2, Kontrol %29,6)."
+    - "Yaş: fark hesaplanamadı (Deney 44,08, Kontrol değer yok)."
+  - **`TEK_DEGER_BOS_ILETISI`** (Görev 31a): "“{sütun}” sütununda tek bir değer (“{değer}”) ve boş hücreler var.
+    Boş hücreler eksik sayılır. Boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın."
+  - **`EKSIK_DOKUMU` ve ekleri** (Görev 32):
+    - `EKSIK_DOKUMU`: "Eksik bilgi yüzünden {N} kişi (listenin {yüzde}) gruplara alınmadı: {liste}."
+    - `EKSIK_DOKUMU_KALAN`: "ve {N} bilgi daha".
+    - `EKSIK_DOKUMU_CAKISMA`: "Bir kişi birden fazla bilgide eksik olabilir."
+    - `EKSIK_DOKUMU_RASTGELE`: "Öteki {N} kişi, grup sayıları listeden az olduğu için rastgele seçimle dışarıda
+      kaldı."
+  - İki metin için çeviri sırasında gözden geçirilecek notlar `docs/v040-istekler.md`'de.
+- **Kullanım kılavuzu, 5. bölüm, kontrol listesi** (Görev 31 A, seçenek A; proje sahibi, 20 Aralık 2026). Madde adları
+  aynı kalır. Bu değişiklik, 5. bölümün kısa bir son sayfayla bitmemesi için yapıldı (`kilavuz-a` `8961da3`).
+  1. **Açık bilgiler.**
+     - eski: "yalnızca sonucu etkileyebileceğini düşündüğünüz bilgiler açık olsun. Gereğinden çok bilgi açmak dengeyi
+       zorlaştırır (bkz. 4.1)."
+     - yeni: "yalnızca sonucu etkileyebilecek bilgiler açık olsun; gereğinden çok bilgi dengeyi zorlaştırır (bkz. 4.1)."
+  2. **Türler.**
+     - eski: "puan, yaş, gelir gibi miktarlar Sayı, okul kodu gibi adlar seçenek olmalı. Yanlışsa [[türü değiştir]] ile
+       düzeltin (bkz. 4.2)."
+     - yeni: "miktarlar Sayı, adlar seçenek olmalı; yanlışsa [[türü değiştir]] ile düzeltin (bkz. 4.2)."
+  3. **Orantılı dağıtma kutuları.**
+     - eski: "[[Her seçeneği gruplara orantılı dağıt]] kutusunu yalnızca en önemli bir ya da iki bilgide işaretleyin
+       (bkz. 4.3)."
+     - yeni: "kutuyu yalnızca en önemli bir ya da iki bilgide işaretleyin (bkz. 4.3)."
+  4. **Grup büyüklükleri.**
+     - eski: "her grupta en az 2 kişi olmalı; iki grubun toplamı gruplara ayrılabilecek kişi sayısını geçemez. Kişi sayısı
+       tekse [[Eşit böl]] bir kişiyi hiçbir gruba almaz (bkz. 5. bölüm)."
+     - yeni: "her grupta en az 2 kişi; toplam, gruplara ayrılabilecek kişi sayısını geçemez. Kişi sayısı tekse [[Eşit
+       böl]] bir kişiyi hiçbir gruba almaz (bkz. 5. bölüm)."
+     - "En az 2 kişi" programın gerçek kuralıdır. Arayüzde `web/src/model/durum.ts:683`'te, çekirdekte
+       `crates/core/src/encode/matrix.rs:352`'de (`GrupCokKucuk`) ve `crates/core/src/strata.rs:98`'de uygulanır.
+  5. **Denge hassasiyeti.**
+     - eski: "bir bilgide daha sıkı denge istiyorsanız bunu şimdi kararlaştırın. Değer küçüldükçe gruplar birbirine
+       daha çok benzer, ama grupları oluşturmak daha uzun sürebilir (bkz. 5.1 ve 6.3)."
+     - yeni: "daha sıkı denge istiyorsanız şimdi kararlaştırın; değer küçüldükçe gruplar daha çok benzer, ama süre
+       uzayabilir (bkz. 5.1 ve 6.3)." Ara metin de 901 ve 1280 pikselde yalnızca CSS ile tek
+  satıra sığmadı; ölçüm planda, Görev 33'te. "Dengelemeye katılamaz" bilgisini yanındaki "dengelenmez" durum
+  yazısı veriyor. Kılavuzdaki 4.4 alıntısı (`docs/kullanim-kilavuzu.md:190`)
+  A düzeltmelerinde yeni metne uyarlanır.
 
 - **Kaynaklar:**
   - spec §10 (`2026-12-16-v031-tur-dengelensin-alfa-design.md`);

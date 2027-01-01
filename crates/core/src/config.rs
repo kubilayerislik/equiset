@@ -4,11 +4,49 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::CoreError;
-use crate::io::sonuc::GRUP_ATANMADI;
+use crate::encode::Duzey;
+use crate::error::{Ayrinti, CoreError, ayrinti};
+use crate::metin::{Dil, EN, Metinler, TR};
 
-/// Varsayılan grup etiketleri (deney, kontrol).
-pub const VARSAYILAN_ETIKETLER: (&str, &str) = ("Deney", "Kontrol");
+/// Türkçe varsayılan grup etiketleri (deney, kontrol; `Metinler::grup`).
+pub const VARSAYILAN_ETIKETLER_TR: (&str, &str) =
+    (TR.grup.varsayilan_deney, TR.grup.varsayilan_kontrol);
+/// İngilizce varsayılan grup etiketleri (kesin; proje sahibi, 27 Aralık 2026, K6). Bir dilin çiftine
+/// birebir eşit adlar varsayılan sayılır ve arayüzün diline uyar (spec §12/4; arayüzde
+/// `varsayilanCiftMi`).
+pub const VARSAYILAN_ETIKETLER_EN: (&str, &str) =
+    (EN.grup.varsayilan_deney, EN.grup.varsayilan_kontrol);
+
+/// Dilin varsayılan grup etiketleri.
+pub fn varsayilan_etiketler(dil: Dil) -> (&'static str, &'static str) {
+    match dil {
+        Dil::Tr => VARSAYILAN_ETIKETLER_TR,
+        Dil::En => VARSAYILAN_ETIKETLER_EN,
+    }
+}
+
+/// Etiketler bir dilin varsayılan çiftine birebir (sırasıyla) eşitse o dil (arayüzde
+/// `varsayilanCiftMi`; spec §12/4).
+pub fn varsayilan_cift(etiketler: &(String, String)) -> Option<Dil> {
+    [Dil::Tr, Dil::En].into_iter().find(|&d| {
+        let v = varsayilan_etiketler(d);
+        etiketler.0 == v.0 && etiketler.1 == v.1
+    })
+}
+
+/// Varsayılan çift `dil`in çiftine döner; öteki etiketler olduğu gibi kalır (spec §12/4).
+pub fn dile_uyan_etiketler(etiketler: &(String, String), dil: Dil) -> (String, String) {
+    match varsayilan_cift(etiketler) {
+        Some(_) => {
+            let v = varsayilan_etiketler(dil);
+            (v.0.into(), v.1.into())
+        }
+        None => etiketler.clone(),
+    }
+}
+/// Grup adı olarak kullanılamayan sözcükler: atanmayanların Grup hücresi, iki dilde de
+/// (spec §4.3; Türkçe arayüzde İngilizcesi de reddedilir).
+pub const YASAK_GRUP_ADLARI: [&str; 2] = [TR.deger.atanmadi, EN.deger.atanmadi];
 /// Bir grup etiketinin en çok UTF-16 birimi (Atama sayfasının her satırına yazılır).
 pub const GRUP_ETIKETI_SINIRI: usize = 255;
 
@@ -38,6 +76,10 @@ pub struct AllocationConfig {
     /// JSON'da sayı (güvenli tamsayı aralığında).
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub created_at_unix_ms: i64,
+    /// Sonuç dosyasının dili (spec §4.1): arayüzün o anki dili. Şablondan alınmaz; alanı
+    /// olmayan (sürüm 1–2) dosyalarda Türkçe.
+    #[serde(default)]
+    pub dil: Dil,
 }
 
 /// `created_at_unix_ms` için geçerli aralık (ms): 1900–9999; rust_xlsxwriter
@@ -55,7 +97,7 @@ pub struct ColumnSpec {
     pub tur: Tur,
     /// Atamada dengelenir (kodlanır).
     pub dengelensin: bool,
-    /// Seçenekleri gruplara eşit dağıtılır (tabaka); `tur = secenek` ve `dengelensin` ister.
+    /// Seçenekleri gruplara orantılı dağıtılır (tabaka); `tur = secenek` ve `dengelensin` ister.
     pub esit_dagit: bool,
     pub merges: Vec<LevelMerge>,
     /// Sayı metinlerinin ondalık ayırıcısı; yoksa `otomatik` okunur.
@@ -114,8 +156,8 @@ pub enum Role {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(deny_unknown_fields)]
 pub struct LevelMerge {
-    pub from: Vec<String>,
-    pub to: String,
+    pub from: Vec<Duzey>,
+    pub to: Duzey,
 }
 
 impl ColumnSpec {
@@ -139,7 +181,7 @@ impl ColumnSpec {
 }
 
 impl AllocationConfig {
-    /// Sütunun kodlama rolü: kimlik → `Id`; kapalı → `Unused`; eşit dağıtılan → `Stratum`;
+    /// Sütunun kodlama rolü: kimlik → `Id`; kapalı → `Unused`; orantılı dağıtılan → `Stratum`;
     /// sayı → `Numeric`; seçenek → `Categorical`.
     pub fn kodlama_rolu(&self, c: &ColumnSpec) -> Role {
         c.rol(self.kimlik_sutunu)
@@ -148,37 +190,37 @@ impl AllocationConfig {
     /// Dosyaya bakmadan yapılabilen denetimler: grup etiketleri, kimlik, sütun alanları ve
     /// birleştirmeler.
     pub fn dogrula(&self) -> Result<(), CoreError> {
-        etiketleri_dogrula(&self.group_labels)?;
-        let gecersiz = |m: String| Err(CoreError::GecersizYapilandirma(m));
+        self.dogrula_surumle(crate::io::sonuc::BICIM_SURUMU)
+    }
+
+    /// `dogrula`, verilen `bicim_surumu`'nun grup adı kuralıyla (yeniden üretim:
+    /// `Allocator::surumle`).
+    pub(crate) fn dogrula_surumle(&self, bicim_surumu: u32) -> Result<(), CoreError> {
+        etiketleri_dogrula_surumle(&self.group_labels, bicim_surumu)?;
+        let gecersiz = |a: Ayrinti| Err(CoreError::GecersizYapilandirma(a));
         if !CREATED_AT_ARALIGI.contains(&self.created_at_unix_ms) {
-            return gecersiz("Oluşturulma zamanı geçerli aralıkta değil (1900–9999)".to_string());
+            return gecersiz(ayrinti!(olusturma_zamani));
         }
         if let Some(k) = self.kimlik_sutunu {
             let Some(c) = self.columns.iter().find(|c| c.index == k) else {
-                return gecersiz(format!("Kişileri tanıtan sütun ({k}) sütun listesinde yok"));
+                return gecersiz(ayrinti!(kimlik_listede_yok(&k.to_string())));
             };
             if c.dengelensin {
-                return gecersiz(format!("{}: kişileri tanıtan sütun dengelenemez", c.header));
+                return gecersiz(ayrinti!(kimlik_dengelenemez(&c.header)));
             }
             if c.esit_dagit {
-                return gecersiz(format!(
-                    "{}: kişileri tanıtan sütun eşit dağıtılamaz",
-                    c.header
-                ));
+                return gecersiz(ayrinti!(kimlik_orantili_dagitilamaz(&c.header)));
             }
         }
         for c in &self.columns {
             if c.esit_dagit && c.tur != Tur::Secenek {
-                return gecersiz(format!(
-                    "{}: eşit dağıtılan bilgi seçenekli olmalı",
-                    c.header
-                ));
+                return gecersiz(ayrinti!(orantili_secenekli_olmali(&c.header)));
             }
             if c.esit_dagit && !c.dengelensin {
-                return gecersiz(format!("{}: eşit dağıtılan bilgi dengelenmeli", c.header));
+                return gecersiz(ayrinti!(orantili_dengelenmeli(&c.header)));
             }
             if c.tur == Tur::Kullanilamaz && c.dengelensin {
-                return gecersiz(format!("{}: kullanılamaz bilgi dengelenemez", c.header));
+                return gecersiz(ayrinti!(kullanilamaz_dengelenemez(&c.header)));
             }
             birlestirmeleri_dogrula(&c.header, &c.merges)?;
         }
@@ -186,28 +228,51 @@ impl AllocationConfig {
     }
 }
 
-/// Grup etiketi kuralları (yapılandırma ve ayar şablonu ortak kullanır).
+/// Grup etiketi kuralları, yasaklı adlar dahil (ayar şablonu yalnızca
+/// `etiket_bicimini_dogrula`'yı uygular).
 pub fn etiketleri_dogrula(etiketler: &(String, String)) -> Result<(), CoreError> {
-    let gecersiz = |m: String| Err(CoreError::GecersizYapilandirma(m));
-    let (l_t, l_c) = (etiketler.0.trim(), etiketler.1.trim());
-    if l_t.is_empty() || l_c.is_empty() {
-        return gecersiz("Grup etiketi boş olamaz".to_string());
-    }
-    if l_t == l_c {
-        return gecersiz("Grup etiketleri aynı olamaz".to_string());
-    }
-    for (ad, etiket) in [("Deney", &etiketler.0), ("Kontrol", &etiketler.1)] {
-        let birim = etiket.encode_utf16().count();
-        if birim > GRUP_ETIKETI_SINIRI {
-            return gecersiz(format!(
-                "{ad} grubu etiketi çok uzun ({birim} karakter); en çok {GRUP_ETIKETI_SINIRI} karakter olabilir"
-            ));
+    etiketleri_dogrula_surumle(etiketler, crate::io::sonuc::BICIM_SURUMU)
+}
+
+/// `etiketleri_dogrula`, verilen `bicim_surumu`'nun yasak adlarıyla: 1–2'de yalnızca
+/// "Atanmadı" (v0.3.1 ve öncesi başka adı reddetmiyordu), 3'te `YASAK_GRUP_ADLARI`.
+fn etiketleri_dogrula_surumle(
+    etiketler: &(String, String),
+    bicim_surumu: u32,
+) -> Result<(), CoreError> {
+    etiket_bicimini_dogrula(etiketler)?;
+    let yasaklar = if bicim_surumu >= 3 {
+        &YASAK_GRUP_ADLARI[..]
+    } else {
+        &YASAK_GRUP_ADLARI[..1]
+    };
+    for etiket in [etiketler.0.trim(), etiketler.1.trim()] {
+        if let Some(yasak) = yasaklar.iter().find(|y| **y == etiket) {
+            return Err(CoreError::GecersizYapilandirma(ayrinti!(etiket_ayrilmis(
+                yasak
+            ))));
         }
     }
-    if l_t == GRUP_ATANMADI || l_c == GRUP_ATANMADI {
-        return gecersiz(format!(
-            "Grup etiketi \"{GRUP_ATANMADI}\" olamaz (atanmayan katılımcılar için ayrılmıştır)"
-        ));
+    Ok(())
+}
+
+/// Yasaklı ad dışındaki grup etiketi kuralları: boş, aynı, çok uzun. Ayar şablonu yalnızca
+/// bunları uygular; yasaklı adlı şablon yüklenir, adı Gruplar adımı gösterir ve yeni atama
+/// reddeder (proje sahibi, 28 Aralık 2026).
+pub(crate) fn etiket_bicimini_dogrula(etiketler: &(String, String)) -> Result<(), CoreError> {
+    let gecersiz = |a: Ayrinti| Err(CoreError::GecersizYapilandirma(a));
+    let (l_t, l_c) = (etiketler.0.trim(), etiketler.1.trim());
+    if l_t.is_empty() || l_c.is_empty() {
+        return gecersiz(ayrinti!(etiket_bos));
+    }
+    if l_t == l_c {
+        return gecersiz(ayrinti!(etiketler_ayni));
+    }
+    for (deney, etiket) in [(true, &etiketler.0), (false, &etiketler.1)] {
+        let birim = etiket.encode_utf16().count();
+        if birim > GRUP_ETIKETI_SINIRI {
+            return gecersiz(ayrinti!(etiket_cok_uzun(deney, birim, GRUP_ETIKETI_SINIRI)));
+        }
     }
     Ok(())
 }
@@ -216,29 +281,46 @@ pub fn etiketleri_dogrula(etiketler: &(String, String)) -> Result<(), CoreError>
 /// birleştirmenin hedefi başka bir birleştirmenin kaynağı olamaz (zincirleme yok).
 /// Hedefin kendi kaynakları arasında olması (`{K, Kadın} → K`) geçerlidir.
 pub fn birlestirmeleri_dogrula(sutun: &str, merges: &[LevelMerge]) -> Result<(), CoreError> {
-    let mut hedefler: BTreeMap<&str, &str> = BTreeMap::new();
+    birlestirmeleri_dogrula_adla(|_| sutun, merges)
+}
+
+/// `birlestirmeleri_dogrula`; ayrıntıdaki sütun adı her dilin metin kümesinden gelir
+/// (`encode::build_levels`: `AyrintiMetinleri::birlestirme`).
+pub(crate) fn birlestirmeleri_dogrula_adla<'a>(
+    sutun_adi: impl Fn(&Metinler) -> &'a str,
+    merges: &[LevelMerge],
+) -> Result<(), CoreError> {
+    let mut hedefler: BTreeMap<&Duzey, &Duzey> = BTreeMap::new();
     for m in merges {
         for f in &m.from {
-            if let Some(onceki) = hedefler.insert(f.as_str(), m.to.as_str())
-                && onceki != m.to
+            if let Some(onceki) = hedefler.insert(f, &m.to)
+                && *onceki != m.to
             {
-                return Err(CoreError::GecersizYapilandirma(format!(
-                    "{sutun}: \"{f}\" düzeyi birden fazla birleştirmede ({onceki}, {})",
-                    m.to
+                // Düzeyler her dilin metniyle yazılır (işaretli düzeyin adı dile göre).
+                return Err(CoreError::GecersizYapilandirma(Ayrinti::metinden(
+                    "duzey_cok_birlestirmede",
+                    |t| {
+                        (t.ayrinti.duzey_cok_birlestirmede)(
+                            sutun_adi(t),
+                            &f.metinle(t),
+                            &onceki.metinle(t),
+                            &m.to.metinle(t),
+                        )
+                    },
                 )));
             }
         }
     }
-    let kaynaklar: BTreeSet<&str> = hedefler
+    let kaynaklar: BTreeSet<&Duzey> = hedefler
         .iter()
         .filter(|(f, t)| f != t)
         .map(|(f, _)| *f)
         .collect();
     for m in merges {
-        if kaynaklar.contains(m.to.as_str()) {
-            return Err(CoreError::GecersizYapilandirma(format!(
-                "{sutun}: zincirleme birleştirme; \"{}\" hem hedef hem kaynak",
-                m.to
+        if kaynaklar.contains(&m.to) {
+            return Err(CoreError::GecersizYapilandirma(Ayrinti::metinden(
+                "zincirleme_birlestirme",
+                |t| (t.ayrinti.zincirleme_birlestirme)(sutun_adi(t), &m.to.metinle(t)),
             )));
         }
     }
@@ -362,8 +444,10 @@ mod tests {
             missing: MissingMethod::MeanIndicator,
             seed: u64::MAX,
             created_at_unix_ms: 1_700_000_000_000,
+            dil: Dil::En,
         };
         let j = serde_json::to_string(&c).unwrap();
+        assert!(j.ends_with(",\"dil\":\"en\"}"), "{j}");
         assert_eq!(serde_json::from_str::<AllocationConfig>(&j).unwrap(), c);
         assert!(j.contains("\"seed\":\"18446744073709551615\""));
         assert!(j.contains("\"mean_indicator\"") && j.contains("\"tur\":\"secenek\""));
@@ -385,6 +469,7 @@ mod tests {
             missing: MissingMethod::MeanIndicator,
             seed: 1,
             created_at_unix_ms: created_at,
+            dil: Dil::Tr,
         }
     }
 

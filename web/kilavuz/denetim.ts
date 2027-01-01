@@ -2,7 +2,11 @@
 
 export type Isaret = { tur: 'etiket' | 'alinti'; metin: string };
 
-export type KilavuzBasligi = { surum: string; htmlSha256: string };
+/**
+ * `yerTutucu`: başlıkta ` yer_tutucu` işareti var; SHA yayımlanacak HTML'in değil, yerel bir aday derlemenin SHA'sıdır
+ * (Görev 16, proje sahibi 28 Aralık 2026). Yayımda (Görev 19) SHA zinciri baştan kurulur ve işaret kalkar.
+ */
+export type KilavuzBasligi = { surum: string; htmlSha256: string; yerTutucu?: true };
 
 export type Metinler = {
   surum: string;
@@ -29,6 +33,9 @@ export function isaretleriCikar(md: string): Isaret[] {
   return sonuc;
 }
 
+/** Kısaltılmış alıntıda ("…" ile) kalan metnin en az uzunluğu (karakter). */
+export const KISALTMA_EN_AZ = 12;
+
 export function bosluklariBirlestir(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
 }
@@ -39,18 +46,26 @@ export function eksikIsaretler(
 ): Isaret[] {
   const ekranMetinleri = ekranlar.map((e) => bosluklariBirlestir(e.metin));
   return isaretler.filter((i) => {
-    const aranan = bosluklariBirlestir(i.metin);
+    // Kısaltılmış alıntı (Görev 31 A kararları, madde 3 ve 7): "…" yalnızca alıntının başında ya da sonunda
+    // olabilir ve atlanan metni gösterir; kalan en az KISALTMA_EN_AZ karakter olmalı ve ekranda aranır.
+    // Ortada "…" ya da çok kısa kalan alıntı bulunmamış sayılır (denetim düşer).
+    const tam = bosluklariBirlestir(i.metin);
+    const aranan = bosluklariBirlestir(tam.replace(/^…\s*/, '').replace(/\s*…$/, ''));
+    if (aranan.includes('…')) return true;
+    if (aranan !== tam && [...aranan].length < KISALTMA_EN_AZ) return true;
     return !ekranMetinleri.some((e) => e.includes(aranan));
   });
 }
 
 export function kilavuzBasligiOku(md: string): KilavuzBasligi {
   const ilkSatir = md.split('\n', 1)[0]?.replace(/\r$/, '') ?? '';
-  const m = /^<!-- kilavuz: surum=(\S+) html_sha256=([0-9a-f]{64}) -->$/.exec(ilkSatir);
+  const m = /^<!-- kilavuz: surum=(\S+) html_sha256=([0-9a-f]{64})( yer_tutucu)? -->$/.exec(ilkSatir);
   if (!m) {
     throw new Error(
-      'kılavuzun ilk satırı "<!-- kilavuz: surum=… html_sha256=<64 küçük hex> -->" olmalı',
+      'kılavuzun ilk satırı "<!-- kilavuz: surum=… html_sha256=<64 küçük hex>[ yer_tutucu] -->" olmalı',
     );
   }
-  return { surum: m[1] as string, htmlSha256: m[2] as string };
+  const baslik: KilavuzBasligi = { surum: m[1] as string, htmlSha256: m[2] as string };
+  if (m[3] !== undefined) baslik.yerTutucu = true;
+  return baslik;
 }

@@ -16,7 +16,7 @@ use equiset_core::Role::{Categorical, Id, Numeric, Unused};
 use equiset_core::analiz::metinler::tr as metinler;
 use equiset_core::analiz::{AnalizDosyasi, AnalizHatasi, Tasarim, analiz_dosyasi_oku, tasarim_kur};
 use equiset_core::{
-    AcceptanceProb, Alfa, AllocationConfig, Allocator, Cell, Grup, MissingMethod, sonuc_yaz,
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, Cell, Dil, Grup, MissingMethod, sonuc_yaz,
 };
 use ortak::{kimlik, sutunlar};
 use rust_xlsxwriter::{Format, Formula, Workbook};
@@ -448,6 +448,7 @@ fn tarihli_sonuc() -> Vec<u8> {
         missing: MissingMethod::ExcludeRows,
         seed: 20_261_220,
         created_at_unix_ms: 0,
+        dil: Dil::Tr,
     };
     let mut a = Allocator::new(&girdi, config).unwrap();
     assert!(a.step(u32::MAX).unwrap().accepted);

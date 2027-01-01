@@ -4,7 +4,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test, expect, htmlYolu } from './yardimci';
+import { en } from '../src/metin/en';
+import { tr } from '../src/metin/tr';
+import { test, expect, htmlYolu, dilSec } from './yardimci';
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
@@ -78,6 +80,76 @@ test('"Örnek dosyayı indir" gömülü dosyayı indirir; inen dosya önerilen a
   await expect(page.getByTestId('hata-kutusu')).toHaveCount(0);
 });
 
+/** Arayüz diline göre örnek tablo ve gömülü örnek dosya (v0.4.0, Görev 14). */
+function ornekTablosu(ad: string) {
+  return JSON.parse(readFileSync(testdata(ad), 'utf8')) as { basliklar: string[]; satirlar: string[][] };
+}
+
+async function ornekKartiniDogrula(
+  page: import('@playwright/test').Page,
+  tablo: { basliklar: string[]; satirlar: string[][] },
+) {
+  const t = page.getByTestId('ornek-karti').getByRole('table');
+  await expect(t.getByRole('columnheader')).toHaveText(tablo.basliklar);
+  const satirlar = t.locator('tbody tr');
+  await expect(satirlar).toHaveCount(4);
+  for (let i = 0; i < 3; i++) await expect(satirlar.nth(i).locator('td')).toHaveText(tablo.satirlar[i]!);
+}
+
+/** Karttaki bağlantıyla indirir; ad ve baytlar depodaki dosyayla aynı olmalı. */
+async function ornekIndir(
+  page: import('@playwright/test').Page,
+  info: import('@playwright/test').TestInfo,
+  dugme: string,
+  ad: string,
+) {
+  const indirme = page.waitForEvent('download');
+  await page.getByRole('button', { name: dugme }).click();
+  const d = await indirme;
+  expect(d.suggestedFilename()).toBe(ad);
+  const yol = info.outputPath(ad);
+  await d.saveAs(yol);
+  expect(sha256(yol)).toBe(sha256(testdata(ad)));
+  return yol;
+}
+
+test.describe('İngilizce arayüzde örnek dosya', () => {
+  test.use({ locale: 'en-US' });
+
+  test('örnek tablo İngilizce; dil değişince tablo ve indirilen dosya da değişir', async ({ page }, info) => {
+    await ac(page);
+    const en_ = ornekTablosu('equiset-sample-satirlar.json');
+    expect(en_.basliklar).toEqual(['ID', 'Age', 'Gender', 'Education', 'City']);
+    await ornekKartiniDogrula(page, en_);
+    await ornekIndir(page, info, en.ornek.indir, 'equiset-sample.xlsx');
+
+    await dilSec(page, 'tr');
+    await ornekKartiniDogrula(page, ornekTablosu('equiset-ornek-satirlar.json'));
+    await ornekIndir(page, info, tr.ornek.indir, 'equiset-ornek.xlsx');
+
+    await dilSec(page, 'en');
+    await ornekKartiniDogrula(page, en_);
+  });
+
+  test('"Download the sample file" ile inen dosya önerilen ayarlarla Sonuç\'a kadar gider', async ({ page }, info) => {
+    await ac(page);
+    const yol = await ornekIndir(page, info, en.ornek.indir, 'equiset-sample.xlsx');
+    await page.getByTestId('dosya-girdi').setInputFiles(yol);
+    const kart = page.getByTestId('dosya-karti');
+    await expect(kart).toContainText('equiset-sample.xlsx');
+    await expect(kart).toContainText(en.dosya.ozet(55, 5));
+    await expect(kart).toContainText(en.dosya.sayfa('Participants'));
+    await expect(page.getByTestId('dosya-hatasi')).toHaveCount(0);
+    for (const n of [2, 3, 5]) {
+      await expect(page.getByTestId('devam')).toBeEnabled({ timeout: 30_000 });
+      await page.getByTestId('devam').click();
+      await expect(page).toHaveURL(new RegExp(`#adim-${n}$`), { timeout: 60_000 });
+    }
+    await expect(page.getByRole('button', { name: en.sonuc.excelIndir })).toBeVisible();
+    await expect(page.getByTestId('hata-kutusu')).toHaveCount(0);
+  });
+});
+
 test('küçük dosya okunur: kart kişi ve bilgi sayısını gösterir, Devam etkinleşir', async ({ page }) => {
   await ac(page);
   await expect(page.getByText('Dosya bilgisayarınızdan çıkmaz.')).toBeVisible();
@@ -115,10 +187,10 @@ test('bırakma alanı tıklama ve klavyeyle dosya seçme penceresini açar; sür
     return dt;
   });
   await page.getByTestId('birakma-alani').dispatchEvent('drop', { dataTransfer: veri });
-  await expect(page.getByTestId('dosya-hatasi')).toContainText('OKUNAMADI');
+  await expect(page.getByTestId('dosya-hatasi')).toContainText('Dosya okunamadı.');
 });
 
-test('Excel olmayan dosya: OKUNAMADI metni ve kutunun renginde kod', async ({ page }) => {
+test('Excel olmayan dosya: OKUNAMADI metni; yönlendirme olduğu için kod satırı yok', async ({ page }) => {
   await ac(page);
   await page.getByTestId('dosya-girdi').setInputFiles({
     name: 'notlar.txt',
@@ -127,16 +199,9 @@ test('Excel olmayan dosya: OKUNAMADI metni ve kutunun renginde kod', async ({ pa
   });
   const hata = page.getByTestId('dosya-hatasi');
   await expect(hata).toContainText('Dosya okunamadı.');
-  await expect(hata.locator('code')).toHaveText('OKUNAMADI');
-  // (a) kod, kutudaki metinle aynı hesaplanmış renkte.
-  const renkler = await hata.getByTestId('hata-kutusu').evaluate((kutu) => ({
-    metin: getComputedStyle(kutu.querySelector('p')!).color,
-    kod: getComputedStyle(kutu.querySelector('code')!).color,
-    kutu: getComputedStyle(kutu).color,
-  }));
-  expect(renkler.kod).toBe(renkler.metin);
-  expect(renkler.kod).toBe(renkler.kutu);
-  await expect(hata.locator('code')).toHaveCSS('font-family', /mono|Menlo|Consolas|Courier/i);
+  // Spec §7: yönlendirmede kod satırı DOM'da yok. Kodun rengi ve yazı tipi hata sınıfında
+  // sınanır (hatalar.spec.ts).
+  await expect(hata.locator('code')).toHaveCount(0);
   await expect(page.getByTestId('birakma-alani')).toBeVisible();
   await expect(page.getByTestId('devam')).toBeDisabled();
 });
@@ -150,7 +215,7 @@ test('boş dosya: BOS_DOSYA', async ({ page }) => {
   });
   const hata = page.getByTestId('dosya-hatasi');
   await expect(hata).toContainText('Dosya boş.');
-  await expect(hata.locator('code')).toHaveText('BOS_DOSYA');
+  await expect(hata.locator('code')).toHaveCount(0);
 });
 
 test('birden çok veri sayfası: sayfa seçimi yeniden okur; başlık satırı değiştirilebilir', async ({ page }) => {
@@ -215,10 +280,9 @@ test('bozuk JSON şablon: SABLON_OKUNAMADI ve katlı Ayrıntı en altta', async 
   });
   const hata = page.getByTestId('sablon-hatasi');
   await expect(hata).toContainText('Bu dosya bir Equiset ayar dosyası ya da sonuç dosyası olarak okunamadı.');
-  await expect(hata.locator('code')).toHaveText('SABLON_OKUNAMADI');
-  // (b) DOM sırası: metin, kod, katlı Ayrıntı.
+  // (b) DOM sırası: metin, katlı Ayrıntı; yönlendirmede kod satırı yok (spec §7).
   const sira = await hata.getByTestId('hata-kutusu').evaluate((kutu) => Array.from(kutu.children).map((c) => c.tagName));
-  expect(sira).toEqual(['P', 'CODE', 'DETAILS']);
+  expect(sira).toEqual(['P', 'DETAILS']);
   const ayrinti = hata.getByTestId('hata-ayrinti');
   await expect(ayrinti).not.toHaveAttribute('open', '');
   await ayrinti.locator('summary').click();
@@ -249,7 +313,7 @@ test('büyük dosyada okuma İptal ile 1 sn içinde bırakılır; ardından kü�
   expect(gecikme).toBeLessThanOrEqual(1000);
   await expect(page.getByTestId('okuma-karti')).toHaveCount(0);
   await expect(page.getByTestId('bildirim').locator('p').first()).toHaveText('İptal edildi.');
-  await expect(page.getByTestId('bildirim').locator('code')).toHaveText('OKUMA_IPTAL_EDILDI');
+  await expect(page.getByTestId('bildirim').locator('code')).toHaveCount(0);
   // İptal düğmesi kalkınca odak bırakma alanına geçer (sayfa gövdesine düşmez).
   await expect(page.getByTestId('birakma-alani')).toBeFocused();
   await expect(page.getByTestId('devam')).toBeDisabled();
@@ -312,14 +376,14 @@ test('eşleştirme başarısızsa hata gösterilir ve şablon bırakılır', asy
   await expect(page.getByTestId('sablon-durumu')).toBeVisible();
   await page.getByTestId('dosya-girdi').setInputFiles(testdata('ornek-kucuk.xlsx'));
   await expect(page.getByTestId('dosya-karti')).toContainText('25 kişi');
-  await expect(page.getByTestId('sablon-hatasi').locator('code')).not.toBeEmpty();
+  await expect(page.getByTestId('sablon-hatasi').getByTestId('hata-kutusu')).not.toBeEmpty();
   await expect(page.getByTestId('sablon-durumu')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Önceki bir çalışmanın ayarlarını kullan' })).toBeVisible();
   await expect(page.getByTestId('devam')).toBeEnabled();
 
   // Dosyadan sonra yüklenen şablonda da aynı.
   await page.getByTestId('sablon-girdi').setInputFiles(SURUM_SONUCU);
-  await expect(page.getByTestId('sablon-hatasi').locator('code')).not.toBeEmpty();
+  await expect(page.getByTestId('sablon-hatasi').getByTestId('hata-kutusu')).not.toBeEmpty();
   await expect(page.getByTestId('sablon-durumu')).toHaveCount(0);
   await expect(page.getByTestId('devam')).toBeEnabled();
 });
@@ -360,7 +424,7 @@ test('alan dışına bırakılan dosyayı tarayıcı açmaz; kartın üstüne b�
     return dt;
   });
   await page.getByTestId('dosya-karti').dispatchEvent('drop', { dataTransfer: veri });
-  await expect(page.getByTestId('dosya-hatasi').locator('code')).toHaveText('OKUNAMADI');
+  await expect(page.getByTestId('dosya-hatasi')).toContainText('Dosya okunamadı.');
   expect(page.url()).toBe(adres);
 });
 

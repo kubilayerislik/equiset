@@ -2,11 +2,14 @@
 import Isci from './worker?worker&inline';
 import { WASM_BASE64 } from './generated/wasm-base64';
 import { base64Coz } from './wasm-baytlari';
+import { en } from './metin/en';
+import { tr } from './metin/tr';
 import { varsayilanKanalAciciniAyarla, type IsciKanali } from './wasm-istemci-cekirdek';
 
 export {
   WasmIstemcisi,
   ISTEMCI_HATA_KODLARI,
+  ikiDilde,
   type WasmIstemciHatasi,
 } from './wasm-istemci-cekirdek';
 
@@ -29,9 +32,10 @@ function workerKanali(w: Worker): IsciKanali {
       w.onmessage = (e) => d.ileti(e.data);
       w.onerror = (e) => {
         e.preventDefault();
-        d.hata(e.message || 'Worker hatası');
+        if (e.message) d.hata(e.message);
+        else d.hata(tr.teknik.workerHatasi, en.teknik.workerHatasi);
       };
-      w.onmessageerror = () => d.hata('messageerror: Worker yanıtı çözülemedi');
+      w.onmessageerror = () => d.hata(tr.teknik.yanitCozulemedi, en.teknik.yanitCozulemedi);
     },
   };
 }

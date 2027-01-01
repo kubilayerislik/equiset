@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { kilavuzHtml, KILAVUZ_SURUMU, YAYIMLANAN_SHA256 } from './html.ts';
+import { kilavuzHtml, KILAVUZ_SURUMU, SHA_YER_TUTUCU, YAYIMLANAN_SHA256 } from './html.ts';
 
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
 const X_SHA = sha('x');
@@ -18,8 +18,9 @@ function geciciDosya(icerik: string) {
 }
 
 test('sabitler', () => {
-  assert.equal(YAYIMLANAN_SHA256, 'afcc95d3fa6dd3478e8805066734c069e212c6c29dfbf772e79502b4bc68dc69');
-  assert.equal(KILAVUZ_SURUMU, '0.3.0');
+  assert.equal(YAYIMLANAN_SHA256, '5e78a333a265dd9c716f1220d5b83d11868f755a4e5756dc296dbf002594c06d');
+  assert.equal(SHA_YER_TUTUCU, false);
+  assert.equal(KILAVUZ_SURUMU, '0.4.0');
 });
 
 test('doğru SHA kabul edilir', () => {

@@ -57,6 +57,7 @@ fn yapilandirma(bayt: &[u8]) -> AllocationConfig {
         missing: MissingMethod::MeanIndicator,
         seed: 20261212,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 

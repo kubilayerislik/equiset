@@ -33,7 +33,7 @@ fn eksik_veri(missing: MissingMethod) -> AllocationResult {
 }
 
 fn esit(ad: &str, r: &AllocationResult, p: &SonucParametreleri) {
-    assert_eq!(p.bicim_surumu, 2, "{ad}");
+    assert_eq!(p.bicim_surumu, 3, "{ad}");
     assert_eq!(p.config, r.config, "{ad}: config");
     assert_eq!(p.kriter, r.kriter, "{ad}: kriter");
     assert_eq!(p.atama, r.atama, "{ad}: atama");
@@ -121,10 +121,43 @@ fn v010_v020_v030_fikstur_okunur() {
     }
 }
 
-/// Fikstürlerin baytları donmuştur (her etiketteki altın `xlsx_sha256`).
+/// v0.3.1'in sonuç dosyası (`bicim_surumu` 2).
+const V031: (&str, &str) = (
+    "surumler/v0.3.1-ornek-kucuk-sonuc.xlsx",
+    "19c75d6067a1f99b6000428cd2523778d7497d9da93087986d8c005588d52370",
+);
+
+/// Sürüm 2 (v0.3.1) dosyası: alanlar olduğu gibi okunur; dil Türkçe, sayfa eşlemesi yok.
+#[test]
+fn v031_fikstur_okunur() {
+    let mut beklenen = ornek_kucuk().config;
+    beklenen.input_name = "altin.xlsx".into();
+    let p = parametreler_oku(&testdata(V031.0)).unwrap();
+    assert_eq!(p.bicim_surumu, 2);
+    assert_eq!(p.config, beklenen);
+    assert!(p.sayfalar.is_empty());
+    assert_eq!(p.degiskenler.len(), 2);
+    p.config.dogrula().unwrap();
+}
+
+/// v0.3.1 çekirdeğiyle üretilmiş işaretli düzey adları fikstürü (Görev 5b; üretimi
+/// `testdata/surumler/README.md`'de) ve girdisi.
+const V031_OZEL: [(&str, &str); 2] = [
+    (
+        "surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx",
+        "e6fea3c77f8a23add9a9527e3f81f23e990aab33ef71d18282f3eb3ad55c9acd",
+    ),
+    (
+        "ozel-duzeyler.xlsx",
+        "7bd51f3662114ec3e55c0b07bf7d9fb1d057056e0ad02e9940264856c610f037",
+    ),
+];
+
+/// Fikstürlerin baytları donmuştur (her etiketteki altın `xlsx_sha256`; Görev 5b fikstürü
+/// üretildiği andaki değer).
 #[test]
 fn fiksturler_donmus() {
-    for (ad, beklenen) in FIKSTURLER {
+    for (ad, beklenen) in FIKSTURLER.into_iter().chain([V031]).chain(V031_OZEL) {
         let ozet: String = Sha256::digest(testdata(ad))
             .iter()
             .map(|x| format!("{x:02x}"))
@@ -193,7 +226,8 @@ fn cok_parcali() {
     let metin = {
         use calamine::{Reader, Xlsx, open_workbook_from_rs};
         let mut wb: Xlsx<_> = open_workbook_from_rs(std::io::Cursor::new(bayt.clone())).unwrap();
-        let a = wb.worksheet_range(SAYFA_PARAMETRELER).unwrap();
+        let ad = equiset_core::io::sayfa::parametreler_sayfasi(&mut wb).unwrap();
+        let a = wb.worksheet_range(&ad).unwrap();
         a.rows()
             .filter(|s| s[0].to_string().starts_with("yapilandirma_json_"))
             .count()
@@ -209,15 +243,17 @@ fn sayfa_yok() {
     assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI");
 }
 
-/// Parametreler sayfasında (A, C) çiftleri yazan sentetik kitap.
+/// Parametreler sayfasında (A, C) çiftleri yazan sentetik kitap. Sayfa içeriğinden tanınsın
+/// diye `bicim_surumu` satırı (A sütunu) yazıcıdaki gibi ilk satırdadır (spec §4.2).
 fn kitap(satirlar: &[(&str, &str)]) -> Vec<u8> {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
     ws.set_name(SAYFA_PARAMETRELER).unwrap();
     ws.write_string(0, 0, "Anahtar").unwrap();
+    ws.write_string(1, 0, "bicim_surumu").unwrap();
     for (i, (a, c)) in satirlar.iter().enumerate() {
-        ws.write_string(i as u32 + 1, 0, *a).unwrap();
-        ws.write_string(i as u32 + 1, 2, *c).unwrap();
+        ws.write_string(i as u32 + 2, 0, *a).unwrap();
+        ws.write_string(i as u32 + 2, 2, *c).unwrap();
     }
     wb.save_to_buffer().unwrap()
 }
@@ -245,12 +281,12 @@ fn parca_yok_ve_bozuk_json() {
 #[test]
 fn yeni_bicim_surumu() {
     let b = kitap(&[
-        ("yapilandirma_json_1", "{\"bicim_surumu\":3,"),
+        ("yapilandirma_json_1", "{\"bicim_surumu\":4,"),
         ("yapilandirma_json_2", "\"gelecek\":true}"),
     ]);
     match parametreler_oku(&b).unwrap_err() {
         CoreError::BicimSurumuYeni { surum, desteklenen } => {
-            assert_eq!((surum, desteklenen), (3, 2));
+            assert_eq!((surum, desteklenen), (4, 3));
         }
         e => panic!("beklenmeyen hata: {e:?}"),
     }

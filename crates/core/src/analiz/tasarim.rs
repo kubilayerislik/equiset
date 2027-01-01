@@ -91,7 +91,7 @@ fn parmak_izi(sayfa: &ParsedSheet, gruplar: &[Grup]) -> Result<String, AnalizHat
 /// "dosya ile tasarım uyuşmuyor"dur.
 fn cekirdek_hatasi(e: CoreError) -> AnalizHatasi {
     match e {
-        CoreError::IcHata(ayrinti) => AnalizHatasi::IcHata(ayrinti),
+        CoreError::IcHata(ayrinti) => AnalizHatasi::IcHata(ayrinti.to_string()),
         e => uretilemedi(e.to_string()),
     }
 }
@@ -226,7 +226,7 @@ mod tests {
     /// "dosya ile tasarım uyuşmuyor"dur.
     #[test]
     fn cekirdek_hatasi_eslemesi() {
-        match cekirdek_hatasi(CoreError::IcHata("bozuk".into())) {
+        match cekirdek_hatasi(CoreError::IcHata(crate::error::Ayrinti::ham("bozuk"))) {
             AnalizHatasi::IcHata(s) => assert_eq!(s, "bozuk"),
             diger => panic!("{diger:?}"),
         }

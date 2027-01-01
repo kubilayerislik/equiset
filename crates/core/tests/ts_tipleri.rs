@@ -5,8 +5,8 @@
 
 use equiset_core::apa::{ApaBicimi, ApaTablosu, GrafikDegeri};
 use equiset_core::{
-    AllocationConfig, BalanceReport, HATA_KODLARI, KalanKisi, KalanKisiIstegi, KriterOzeti, Sablon,
-    SablonEslesmesi, SheetSchema, Uyari,
+    AllocationConfig, BalanceReport, HATA_KODLARI, HataAlanlari, KalanKisi, KalanKisiIstegi,
+    KriterOzeti, Sablon, SablonEslesmesi, SheetSchema, Uyari,
 };
 use std::path::PathBuf;
 use std::sync::Once;
@@ -66,6 +66,7 @@ fn uret() {
         ApaBicimi::export_all(&cfg).unwrap();
         ApaTablosu::export_all(&cfg).unwrap();
         GrafikDegeri::export_all(&cfg).unwrap();
+        HataAlanlari::export_all(&cfg).unwrap();
         std::fs::write(d.join("HataKodu.ts"), hata_kodu_ts()).unwrap();
         basliklari_ekle(&d);
     });
@@ -116,6 +117,8 @@ fn tipler_uretilir() {
         "Parca",
         "GrafikDegeri",
         "HataKodu",
+        "HataAlanlari",
+        "GostergeTuru",
     ] {
         assert!(!oku(&format!("{ad}.ts")).is_empty(), "{ad}");
     }
@@ -138,6 +141,31 @@ fn bigint_yok() {
         let yol = e.unwrap().path();
         let t = std::fs::read_to_string(&yol).unwrap();
         assert!(!t.contains("bigint"), "{}: {t}", yol.display());
+    }
+}
+
+#[test]
+fn hata_alanlari_bicimi() {
+    let t = oku("HataAlanlari.ts");
+    for alan in [
+        "satir: number | null",
+        "sutun: string | null",
+        "ornekler: Array<string>",
+        "n_t: number | null",
+        "n_c: number | null",
+        "n: number | null",
+        "sayfa: string | null",
+        "denenen: Array<string>",
+        "ayrinti_anahtari: string | null",
+        "gosterge: GostergeTuru | null",
+        "sinir: number | null",
+        "a: number | null",
+    ] {
+        assert!(t.contains(alan), "{alan}: {t}");
+    }
+    let g = oku("GostergeTuru.ts");
+    for alan in ["\"eksik\"", "{ \"secenek\": Duzey }"] {
+        assert!(g.contains(alan), "{alan}: {g}");
     }
 }
 

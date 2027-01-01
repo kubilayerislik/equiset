@@ -18,8 +18,10 @@ pub use eslestir::{
 };
 pub use oku::sablon_oku;
 
-/// Şablon biçim sürümü. Sürüm 1 (v0.2.0–v0.3.0, `rol` alanlı) `io::eski` çevirisiyle okunur.
-pub const SABLON_SURUMU: u32 = 2;
+/// Şablon biçim sürümü. Sürüm 1 (v0.2.0–v0.3.0, `rol` alanlı) `io::eski` çevirisiyle okunur;
+/// sürüm 1–2'nin metin düzeyleri (`Diğer`, `DOĞRU` …) işaretli düzeye çevrilir. 3 (v0.4.0):
+/// birleştirmelerde işaretli düzeyler (`Duzey`).
+pub const SABLON_SURUMU: u32 = 3;
 
 /// Ayar şablonu.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -89,7 +91,8 @@ impl Sablon {
 
 /// Şablonu okunaklı JSON olarak yazar (sonda `\n`).
 pub fn sablon_yaz(s: &Sablon) -> Result<String, CoreError> {
-    let mut t = serde_json::to_string_pretty(s).map_err(|e| CoreError::IcHata(e.to_string()))?;
+    let mut t = serde_json::to_string_pretty(s)
+        .map_err(|e| CoreError::IcHata(crate::error::Ayrinti::ham(e)))?;
     t.push('\n');
     Ok(t)
 }

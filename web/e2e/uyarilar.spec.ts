@@ -1,7 +1,7 @@
 // Dört uyarı metninin Sonuç ekranında son hâlleri (sentetik, bellekte üretilen girdilerle).
 // `UYARI_PNG_DIZINI` verilirse her durumun ekran görüntüsü o dizine de kaydedilir.
 import type { Page } from '@playwright/test';
-import { test, expect, htmlYolu } from './yardimci';
+import { test, expect, htmlYolu, sabitTohum } from './yardimci';
 import { xlsxDosyasi, type Hucre } from './xlsx-uret.ts';
 
 /** `Şube`'yi (herkeste aynı sütun) kategorik olarak açık tutan sentetik ayar şablonu. */
@@ -55,6 +55,8 @@ async function sonucaGit(
   const gelismis = page.locator('details', { has: page.locator('summary', { hasText: 'Gelişmiş' }) });
   if ((await gelismis.getAttribute('open')) === null) await gelismis.locator('summary').click();
   await page.getByRole('group', { name: 'Denge hassasiyeti' }).getByRole('button', { name: '0,05', exact: true }).click();
+  await sabitTohum(page);
+  await expect(page.getByTestId('devam')).toBeEnabled();
   await page.getByTestId('devam').click();
   await expect(page).toHaveURL(/#adim-5$/, { timeout: 60_000 });
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

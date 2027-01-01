@@ -16,19 +16,22 @@ import type { SablonEslesmesi } from "../tipler/cekirdek/SablonEslesmesi.ts";
 import type { SheetSchema } from "../tipler/cekirdek/SheetSchema.ts";
 import type { Tur } from "../tipler/cekirdek/Tur.ts";
 import type { Uyari } from "../tipler/cekirdek/Uyari.ts";
-import { COK_SECENEK_BILGISI, KIMLIK_BENZERI_NEDENI, YENI_DOSYA_SORUSU_ALFA } from "../metinler-v031.ts";
+import type { WasmIstemciHatasi } from "../wasm-istemci-cekirdek.ts";
+import { duzeyAdi } from "./duzey.ts";
+import { en } from "../metin/en.ts";
+import type { Dil, Metinler } from "../metin/tipler.ts";
+import { tr } from "../metin/tr.ts";
 import { tohumDenetle } from "./tohum.ts";
-import { sabitSutunlar } from "./sonuc.ts";
+import { COK_SECENEK_ESIGI, sabitSutunlar, type EksikSayisi } from "./sonuc.ts";
 import { birlestirmeler, kalanIstegi, sablondanUygula, sutunTuru } from "./yapilandirma.ts";
 
 export type Adim = 1 | 2 | 3 | 4 | 5;
 
 /** Tekrar uyarısı; Gruplar ("Yeni sayı") ve Sonuç (ikinci atama) aynı metni gösterir. */
-export const TEKRAR_UYARISI =
-  "Bu dosya için bu oturumda daha önce de gruplar oluşturdunuz. Her çalışma için tek bir sonuç kullanın; beğenileni seçmek sonuçları yanıltabilir.";
+export const TEKRAR_UYARISI = tr.sonuc.tekrarUyarisi;
 
 /** İndirilmemiş sonuç varken yeni dosyaya geçme sorusu (tasarım §5.5). */
-export const YENI_DOSYA_SORUSU = "Excel'i indirmediniz. Yine de yeni dosyaya geçilsin mi?";
+export const YENI_DOSYA_SORUSU = tr.sonuc.yeniDosyaSorusu;
 
 /** Bilgiler ekranında seçilebilen tür ("türü değiştir"). */
 export type SecilenTur = Exclude<Tur, "kullanilamaz">;
@@ -90,13 +93,21 @@ export type Calisma =
   | { tur: "bitti" }
   /** Kullanıcı iptal etti; Gruplar'da bildirim gösterilir. */
   | { tur: "iptal" }
-  | { tur: "hata"; kod: string; ayrinti: string };
+  /**
+   * Hata nesnesi (çekirdeğin yapılı hatası ya da web hatası) olduğu gibi taşınır; `hassasiyet`
+   * hatayı üreten atamanın denge hassasiyetidir (`AZAMI_CEKIM_ASILDI`'nın biçimi; Görev 12b/12c).
+   */
+  | ({ tur: "hata"; hassasiyet: AcceptanceProb } & WasmIstemciHatasi);
 
 /** Çekirdeğin ürettiği üç APA tablosu biçimi. */
 export type ApaUcBicim = { tr_virgul: ApaTablosu; tr_nokta: ApaTablosu; en: ApaTablosu };
 
-/** Bir α'nın sonucu: APA tablosu modeli üç biçimde ve o α ile yazılmış sonuç dosyası. */
-export type AlfaSonucu = { apa: ApaUcBicim; xlsx: Uint8Array };
+/**
+ * Bir α'nın sonucu: APA tablosu modeli üç biçimde ve o α ile yazılmış sonuç dosyası, iki dilde
+ * (aynı atama; varsayılan grup adları dile uyar). Gösterilen ve indirilen, o anki arayüz dilinin
+ * tablosu ve dosyasıdır (spec §4.1, §12/4).
+ */
+export type AlfaSonucu = { apa: Record<Dil, ApaUcBicim>; xlsx: Record<Dil, Uint8Array> };
 
 const VARSAYILAN_ALFA: Alfa = "0.05";
 
@@ -106,8 +117,16 @@ export type SonucBilgisi = {
   kriter: KriterOzeti;
   /** Her α'nın APA tabloları ve dosyası; ekran, kopyalama ve indirme `alfa`'nınkini kullanır. */
   sonuclar: Record<Alfa, AlfaSonucu>;
-  /** Denge grafiğinin değer sütunları (rapor satırlarıyla aynı sıra). */
-  grafik: GrafikDegeri[];
+  /**
+   * Denge grafiğinin ve ayrıntılı tablonun değerleri (rapor satırlarıyla aynı sıra), iki dilin
+   * biçiminde; Sonuç o anki dilinkini gösterir (Görev 15a).
+   */
+  grafik: Record<Dil, GrafikDegeri[]>;
+  /**
+   * Eksik bilgi yüzünden gruplara alınmayanların sütun başına sayısı (Görev 32; çekirdekten, WASM
+   * sonucunun `eksik_sayilari` alanı). Yalnızca "gruplara alma" yönteminde dolar.
+   */
+  eksikSayilari: EksikSayisi[];
   /** Bu sonucu üreten yapılandırma (dosya adı tarihi, grup adları, hüküm). α'sı seçimi izlemez. */
   yapilandirma: AllocationConfig;
   /** Sonuç ekranında seçili α; atamayı etkilemez (v0.3.1 §6.1). */
@@ -140,6 +159,11 @@ export type Durum = {
   /** Bu oturumda atanan girdi özetleri (yalnız bellekte). */
   oturumOzetleri: ReadonlySet<string>;
   tekrarUyarisi: boolean;
+  /**
+   * Arayüzün dili (`useDil`'den `dilDegisti` ile izlenir): yapılandırmanın `dil`i (sonuç dosyasının
+   * dili, spec §4.1) ve varsayılan grup adlarının dili (§12/4).
+   */
+  dil: Dil;
 };
 
 type Grup = 0 | 1;
@@ -178,18 +202,47 @@ export type Eylem =
       uyarilar: Uyari[];
       kriter: KriterOzeti;
       sonuclar: Record<Alfa, AlfaSonucu>;
-      grafik: GrafikDegeri[];
+      grafik: Record<Dil, GrafikDegeri[]>;
+      eksikSayilari: EksikSayisi[];
       yapilandirma: AllocationConfig;
     }
   | { tur: "calismaIptal" }
-  | { tur: "calismaHata"; kod: string; ayrinti: string }
+  /** `hassasiyet`: atamanın başlatıldığı yapılandırmanın `p_a`'sı (ekrandaki o anki değer değil). */
+  | ({ tur: "calismaHata"; hassasiyet: AcceptanceProb } & WasmIstemciHatasi)
   /** Sonuç ekranında α seçimi; gruplar yeniden oluşturulmaz. */
   | { tur: "alfaSec"; alfa: Alfa }
   /** Seçili α'nın dosyası indirildi. */
   | { tur: "indirildi" }
-  | { tur: "sifirla"; tohum: string };
+  | { tur: "sifirla"; tohum: string }
+  /** Arayüzün dili değişti; varsayılan grup adları yeni dile uyar (spec §12/4). */
+  | { tur: "dilDegisti"; dil: Dil };
 
-const VARSAYILAN_ADLAR: [string, string] = ["Deney", "Kontrol"];
+const DIL_METINLERI: Record<Dil, Metinler> = { tr, en };
+
+/** Dilin varsayılan grup adları (çekirdekte `VARSAYILAN_ETIKETLER_TR` / `_EN`). */
+export function varsayilanAdlar(dil: Dil): [string, string] {
+  const g = DIL_METINLERI[dil].grup;
+  return [g.varsayilanDeney, g.varsayilanKontrol];
+}
+
+/**
+ * Adlar bir dilin varsayılan çiftine birebir (sırasıyla, boşluk ve büyük-küçük harf dahil) eşitse o
+ * dil; değilse `null` (spec §12/4). Varsayılan çift arayüzün diline uyar, öteki adlar olduğu gibi
+ * kalır.
+ */
+export function varsayilanCiftMi(ad: [string, string]): Dil | null {
+  for (const dil of ["tr", "en"] as const) {
+    const v = varsayilanAdlar(dil);
+    if (ad[0] === v[0] && ad[1] === v[1]) return dil;
+  }
+  return null;
+}
+
+/** Varsayılan çift `dil`in çiftine döner; başka adlar olduğu gibi kalır. */
+export function dileUyar(ad: [string, string], dil: Dil): [string, string] {
+  const cift = varsayilanCiftMi(ad);
+  return cift === null || cift === dil ? ad : varsayilanAdlar(dil);
+}
 const VARSAYILAN_P_A: AcceptanceProb = "0.01";
 const VARSAYILAN_EKSIK: MissingMethod = "mean_indicator";
 
@@ -215,13 +268,16 @@ export function indirilmemisSonucVar(d: Durum): boolean {
  * Yeni dosyaya geçme onayının sorusu. Başka bir α'nın dosyası indirilmişse "Excel'i indirmediniz"
  * yanlış olur; soru indirilmeyen (seçili) α'yı söyler.
  */
-export function yeniDosyaSorusu(d: Durum): string {
+export function yeniDosyaSorusu(d: Durum, m: Metinler = tr): string {
   const s = d.sonuc;
-  return s && s.indirilenler.length > 0 ? YENI_DOSYA_SORUSU_ALFA(s.alfa) : YENI_DOSYA_SORUSU;
+  return s && s.indirilenler.length > 0 ? m.sonuc.yeniDosyaSorusuAlfa(s.alfa) : m.sonuc.yeniDosyaSorusu;
 }
 
-/** `tohum`: çağıranın `yeniTohum()` ile ürettiği ilk başlangıç sayısı. */
-export function baslangicDurumu(tohum: string): Durum {
+/**
+ * `tohum`: çağıranın `yeniTohum()` ile ürettiği ilk başlangıç sayısı; `dil`: arayüzün dili
+ * (varsayılan grup adları ve yapılandırmanın `dil`i).
+ */
+export function baslangicDurumu(tohum: string, dil: Dil = "tr"): Durum {
   return {
     okunuyor: false,
     dosya: null,
@@ -229,7 +285,7 @@ export function baslangicDurumu(tohum: string): Durum {
     kimlik: null,
     kimlikSorusu: null,
     bilgiler: [],
-    gruplar: { adlar: VARSAYILAN_ADLAR, n_t: 0, n_c: 0, elle: false },
+    gruplar: { adlar: varsayilanAdlar(dil), n_t: 0, n_c: 0, elle: false },
     gelismis: { p_a: VARSAYILAN_P_A, eksik: VARSAYILAN_EKSIK, tohum },
     kalan: null,
     calisma: { tur: "yok" },
@@ -237,6 +293,7 @@ export function baslangicDurumu(tohum: string): Durum {
     sonuc: null,
     oturumOzetleri: new Set(),
     tekrarUyarisi: false,
+    dil,
   };
 }
 
@@ -371,10 +428,22 @@ export function apaKutusuVar(d: Durum, b: BilgiAyari): boolean {
 }
 
 /** Kimlik benzeri sütun kapalı ve tabloya alınmıyorken satırdaki neden (§13); yoksa `null`. */
-export function kimlikBenzeriNedeni(d: Durum, b: BilgiAyari): string | null {
+export function kimlikBenzeriNedeni(d: Durum, b: BilgiAyari, m: Metinler = tr): string | null {
   if (!apaKutusuVar(d, b) || b.apaGoster) return null;
   const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
-  return c?.kimlik_benzeri ? KIMLIK_BENZERI_NEDENI : null;
+  return c?.kimlik_benzeri ? m.bilgiler.kimlikBenzeriNedeni : null;
+}
+
+/**
+ * Tek değerli ve boş hücreli sütunun satırının altındaki ileti (Görev 31a); yoksa `null`. Koşul
+ * şemadan gelir: `distinct === 1 && missing > 0` (Görev 17'nin "herkeste aynı sayılmaz" durumu;
+ * `sabitSutunlar`ın tümleyeni). Değer, çekirdeğin `levels` listesindeki tek düzeydir.
+ */
+export function tekDegerBosIletisi(d: Durum, b: BilgiAyari, m: Metinler = tr): string | null {
+  const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
+  if (!c || c.distinct !== 1 || c.missing === 0) return null;
+  const deger = c.levels[0]?.[0];
+  return deger === undefined ? null : m.bilgiler.tekDegerBos(c.header, duzeyAdi(deger, m));
 }
 
 /** Açık sütunun birleştirmelerden sonra kalan seçenek sayısı (her birleştirme tek seçenek olur). */
@@ -383,15 +452,48 @@ function kalanSecenek(d: Durum, b: BilgiAyari, distinct: number): number {
 }
 
 /**
- * Önerisi kullanılamaz olan (tarih ya da 20'den fazla farklı değerli) ve kilitli olmayan sütun
- * açıkken satırın altındaki bilgi (§7.1); yoksa `null`.
+ * Açık, kilitli olmayan seçenek sütununun altındaki çok seçenek bilgisi (§7.1); yoksa `null`.
+ * Önerisi kullanılamaz olan sütunda (tarih ya da 20'den fazla farklı değer) ve B2(a) gereği
+ * nasıl seçenek olmuş olursa olsun 20'den fazla farklı değerli her sütunda çıkar (proje
+ * sahibinin kararları 2 ve 3, 26 Aralık; sayım şemadaki `distinct`, boş hücreler hariç).
  */
-export function cokSecenekBilgisi(d: Durum, b: BilgiAyari): string | null {
-  if (!b.acik || b.index === d.kimlik || b.onerilenTur !== "kullanilamaz" || b.tur !== "secenek") return null;
+export function cokSecenekBilgisi(d: Durum, b: BilgiAyari, m: Metinler = tr): string | null {
+  if (!b.acik || b.index === d.kimlik || b.tur !== "secenek") return null;
   if (kilitNedeni(d, b.index) !== null) return null;
   const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
-  if (!c || c.distinct <= 1) return null;
-  return COK_SECENEK_BILGISI(b.baslik, kalanSecenek(d, b, c.distinct));
+  if (!c) return null;
+  const esik = b.onerilenTur === "kullanilamaz" ? 1 : COK_SECENEK_ESIGI;
+  if (c.distinct <= esik) return null;
+  return m.bilgiler.cokSecenekBilgisi(b.baslik, kalanSecenek(d, b, c.distinct));
+}
+
+/**
+ * B2(a)'nın kapalı hâl uyarısı: kapalı ama türü seçenek olan (öneriden değil, "türü değiştir"den
+ * ya da şablondan; önerisi kullanılamaz olan kapalı sütun yapılandırmaya kullanılamaz gider) ve
+ * 20'den fazla farklı değerli sütunda, dosya açılırken çok seçenekli sütunlara verilen uyarı
+ * (`COK_DUZEYLI`); açık sütunda bunun yerine `cokSecenekBilgisi` çıkar. Yoksa `null`.
+ */
+export function turDegisikligiUyarisi(d: Durum, b: BilgiAyari): Uyari | null {
+  if (b.acik || b.index === d.kimlik || sutunTuru(b) !== "secenek") return null;
+  const c = d.dosya?.sema.columns.find((x) => x.index === b.index);
+  if (!c || c.distinct <= COK_SECENEK_ESIGI) return null;
+  return { kod: "COK_DUZEYLI", sutun: b.baslik, duzey_sayisi: c.distinct };
+}
+
+/**
+ * Satırın şema uyarıları (`cekirdek`: çekirdeğin bu sütun için yazdıkları) ile B2(a)'nın kapalı
+ * hâl uyarısı; çok seçenek bilgisi görünürken `COK_DUZEYLI` gösterilmez ve aynı uyarı iki kez
+ * yer almaz.
+ */
+export function bilgiUyarilari(d: Durum, b: BilgiAyari, cekirdek: Uyari[], m: Metinler = tr): Uyari[] {
+  const ek = turDegisikligiUyarisi(d, b);
+  const tum = ek && !cekirdek.some((u) => u.kod === "COK_DUZEYLI") ? [...cekirdek, ek] : cekirdek;
+  return cokSecenekBilgisi(d, b, m) === null ? tum : tum.filter((u) => u.kod !== "COK_DUZEYLI");
+}
+
+/** Sonuç'ta ve indirilen dosyada grup adları: varsayılan çift arayüzün diline uyar (§12/4). */
+export function sonucGrupAdlari(s: SonucBilgisi, dil: Dil): [string, string] {
+  return dileUyar([s.yapilandirma.group_labels[0], s.yapilandirma.group_labels[1]], dil);
 }
 
 function cekirdekIndirge(d: Durum, e: Eylem): Durum {
@@ -429,7 +531,7 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
         ...d,
         sablon: null,
         sonAlfa: VARSAYILAN_ALFA,
-        gruplar: { ...d.gruplar, adlar: VARSAYILAN_ADLAR },
+        gruplar: { ...d.gruplar, adlar: varsayilanAdlar(d.dil) },
         gelismis: { ...d.gelismis, p_a: VARSAYILAN_P_A, eksik: VARSAYILAN_EKSIK },
       });
     case "bilgiAc":
@@ -527,6 +629,7 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
           kriter: e.kriter,
           sonuclar: e.sonuclar,
           grafik: e.grafik,
+          eksikSayilari: e.eksikSayilari,
           yapilandirma: e.yapilandirma,
           alfa: d.sonAlfa,
           indirilenler: [],
@@ -537,8 +640,10 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
     }
     case "calismaIptal":
       return { ...d, calisma: { tur: "iptal" } };
-    case "calismaHata":
-      return { ...d, calisma: { tur: "hata", kod: e.kod, ayrinti: e.ayrinti } };
+    case "calismaHata": {
+      const { tur: _tur, ...hata } = e;
+      return { ...d, calisma: { tur: "hata", ...hata } };
+    }
     case "alfaSec":
       return d.sonuc ? { ...d, sonAlfa: e.alfa, sonuc: { ...d.sonuc, alfa: e.alfa } } : d;
     case "indirildi": {
@@ -547,8 +652,14 @@ function cekirdekIndirge(d: Durum, e: Eylem): Durum {
       return { ...d, sonuc: { ...s, indirilenler: [...s.indirilenler, s.alfa] } };
     }
     case "sifirla":
-      // "Yeni dosyayla başla": oturumun atama özetleri korunur.
-      return { ...baslangicDurumu(e.tohum), oturumOzetleri: d.oturumOzetleri };
+      // "Yeni dosyayla başla": oturumun atama özetleri ve arayüzün dili korunur.
+      return { ...baslangicDurumu(e.tohum, d.dil), oturumOzetleri: d.oturumOzetleri };
+    case "dilDegisti": {
+      if (e.dil === d.dil) return d;
+      // Sonuç ekranındaki sonuç değişmez: iki dilin dosyası ve APA tabloları atamayla birlikte
+      // üretildi; Sonuç'taki varsayılan grup adları `sonucGrupAdlari` ile dile uyar (karar 4).
+      return { ...d, dil: e.dil, gruplar: { ...d.gruplar, adlar: dileUyar(d.gruplar.adlar, e.dil) } };
+    }
   }
 }
 
@@ -563,8 +674,8 @@ export function indirge(d: Durum, e: Eylem): Durum {
   return sayimAnahtari(yeni) === sayimAnahtari(d) ? yeni : { ...yeni, kalan: null };
 }
 
-export function tekrarUyarisiMetni(d: Durum): string | null {
-  return d.tekrarUyarisi ? TEKRAR_UYARISI : null;
+export function tekrarUyarisiMetni(d: Durum, m: Metinler = tr): string | null {
+  return d.tekrarUyarisi ? m.sonuc.tekrarUyarisi : null;
 }
 
 function belirsizMi(c: ColumnSchema | undefined): boolean {
@@ -589,32 +700,33 @@ export function ondalikDenetimi(d: Durum, b: BilgiAyari): boolean {
   return b.index !== d.kimlik && sutunTuru(b) === "sayi" && (b.acik || b.apaGoster);
 }
 
-function bilgilerNedeni(d: Durum): string | null {
+function bilgilerNedeni(d: Durum, m: Metinler): string | null {
+  const t = m.denetim;
   const sema = d.dosya?.sema;
   const sutun = (i: number) => sema?.columns.find((c) => c.index === i);
   for (const b of d.bilgiler)
-    if (sayisalAcik(d, b) && b.ayirici === "otomatik" && belirsizMi(sutun(b.index)))
-      return `${b.baslik} sütunu için bir seçim yapın.`;
+    if (sayisalAcik(d, b) && b.ayirici === "otomatik" && belirsizMi(sutun(b.index))) return t.belirsizSecim(b.baslik);
   for (const b of d.bilgiler)
-    if (sayisalAcik(d, b) && celiskiliMi(sutun(b.index)))
-      return `${b.baslik} sütunundaki sayılar okunamıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.`;
+    if (sayisalAcik(d, b) && celiskiliMi(sutun(b.index))) return t.celiskiOkunamiyor(b.baslik);
   const soru = d.kimlikSorusu;
   const soruda = (i: number) => soru !== null && (i === soru.sablondakiIndex || i === soru.yeniIndex);
   const onaysizlar = d.bilgiler.filter((b) => !b.onaylandi && !soruda(b.index));
   if (onaysizlar.length > 0) {
     // Gözden geçirilecek (yeni olmayan) sütun varsa sayım "yeni" demez; şablon bandının sözü.
     const gozden = onaysizlar.some((b) => b.durum === "gozden_gecir");
-    return gozden
-      ? `${onaysizlar.length} bilgiyi gözden geçirip onaylayın.`
-      : `Yeni ${onaysizlar.length} bilgiyi onaylayın.`;
+    return gozden ? t.gozdenOnayla(onaysizlar.length) : t.yeniOnayla(onaysizlar.length);
   }
-  if (soru) return "Kişileri tanıtan sütunu seçin.";
+  if (soru) return t.kimlikSecin;
   const aciklar = d.bilgiler.filter((b) => b.acik && b.index !== d.kimlik);
-  if (aciklar.length === 0) return "En az bir bilgi seçin.";
+  if (aciklar.length === 0) return t.enAzBir;
   return null;
 }
 
-const ATANMADI = "Atanmadı";
+/**
+ * Grup adı olarak kullanılamayan sözcükler: atanmayanların Grup hücresi, iki dilde de (çekirdek
+ * `YASAK_GRUP_ADLARI`; spec §4.3). Türkçe arayüzde İngilizcesi de reddedilir.
+ */
+export const YASAK_GRUP_ADLARI = [tr.deger.atanmadi, en.deger.atanmadi] as const;
 const GRUP_ADI_SINIRI = 255;
 
 /** Gruplar ekranında alanların altında gösterilen doğrulama metinleri (yoksa `null`). */
@@ -641,42 +753,46 @@ function ilkHata(kurallar: [metin: string, hatali: (i: 0 | 1) => boolean][]): Al
   return null;
 }
 
-function adHatasi(d: Durum): AlanHatasi {
+function adHatasi(d: Durum, m: Metinler): AlanHatasi {
+  const t = m.denetim;
   const adlar = d.gruplar.adlar;
   const ayni = adlar[0].trim() === adlar[1].trim();
+  const yasak = (i: 0 | 1) => YASAK_GRUP_ADLARI.find((y) => adlar[i].trim() === y);
+  // İletide yazılan, alanda yazılmış yasak sözcüktür ("Atanmadı" ya da "Not assigned").
+  const yasakAd = yasak(0) ?? yasak(1) ?? YASAK_GRUP_ADLARI[0];
   return ilkHata([
-    ["Grup adı boş olamaz.", (i) => adlar[i].trim() === ""],
-    ["Grup adı “Atanmadı” olamaz.", (i) => adlar[i].trim() === ATANMADI],
-    ["İki grubun adı aynı olamaz.", () => ayni],
-    [`Grup adı en çok ${GRUP_ADI_SINIRI} karakter olabilir.`, (i) => adlar[i].length > GRUP_ADI_SINIRI],
+    [t.adBos, (i) => adlar[i].trim() === ""],
+    [t.adYasak(yasakAd), (i) => yasak(i) !== undefined],
+    [t.adlarAyni, () => ayni],
+    [t.adUzun(GRUP_ADI_SINIRI), (i) => adlar[i].length > GRUP_ADI_SINIRI],
   ]);
 }
 
-function sayiHatasi(d: Durum): AlanHatasi {
+function sayiHatasi(d: Durum, m: Metinler): AlanHatasi {
   const sayilar = [d.gruplar.n_t, d.gruplar.n_c];
   const kalan = d.kalan?.kalan;
   return ilkHata([
-    ["Her grupta en az 2 kişi olmalı.", (i) => !Number.isInteger(sayilar[i]) || sayilar[i] < 2],
-    [`Toplam ${kalan ?? 0} kişiyi geçemez.`, () => kalan !== undefined && sayilar[0] + sayilar[1] > kalan],
+    [m.denetim.sayiAz, (i) => !Number.isInteger(sayilar[i]) || sayilar[i] < 2],
+    [m.denetim.sayiToplam(kalan ?? 0), () => kalan !== undefined && sayilar[0] + sayilar[1] > kalan],
   ]);
 }
 
-export function grupHatalari(d: Durum): GrupHatalari {
-  const ad = adHatasi(d);
-  const sayi = sayiHatasi(d);
+export function grupHatalari(d: Durum, m: Metinler = tr): GrupHatalari {
+  const ad = adHatasi(d, m);
+  const sayi = sayiHatasi(d, m);
   return {
     ad: ad?.metin ?? null,
     sayi: sayi?.metin ?? null,
-    tohum: tohumDenetle(d.gelismis.tohum) ? null : "Başlangıç sayısı geçersiz.",
+    tohum: tohumDenetle(d.gelismis.tohum) ? null : m.denetim.tohumGecersiz,
     hataliAd: ad?.alanlar ?? [false, false],
     hataliSayi: sayi?.alanlar ?? [false, false],
   };
 }
 
-function gruplarNedeni(d: Durum): string | null {
-  const h = grupHatalari(d);
+function gruplarNedeni(d: Durum, m: Metinler): string | null {
+  const h = grupHatalari(d, m);
   if (h.ad ?? h.sayi ?? h.tohum) return h.ad ?? h.sayi ?? h.tohum;
-  if (!d.kalan) return "Kişi sayısı hesaplanıyor…";
+  if (!d.kalan) return m.gruplar.kisiHesaplaniyor;
   return null;
 }
 
@@ -686,17 +802,17 @@ function sablonEslesiyor(d: Durum): boolean {
 }
 
 /** Devam düğmesini engelleyen ilk neden (tasarım §5.0–5.3 öncelik sırası); yoksa `null`. */
-export function devamNedeni(d: Durum, adim: Adim): string | null {
+export function devamNedeni(d: Durum, adim: Adim, m: Metinler = tr): string | null {
   switch (adim) {
     case 1:
-      if (d.okunuyor) return "Dosya okunuyor…";
-      if (!d.dosya) return "Önce bir dosya seçin.";
-      return sablonEslesiyor(d) ? "Ayarlar eşleştiriliyor…" : null;
+      if (d.okunuyor) return m.dosya.okunuyor;
+      if (!d.dosya) return m.denetim.onceDosya;
+      return sablonEslesiyor(d) ? m.denetim.eslestiriliyor : null;
     case 2:
-      return bilgilerNedeni(d);
+      return bilgilerNedeni(d, m);
     case 3:
       // Adresle ya da tarayıcı ileriyle Gruplar'a gelinse de Bilgiler engelleri geçerli kalır.
-      return bilgilerNedeni(d) ?? gruplarNedeni(d);
+      return bilgilerNedeni(d, m) ?? gruplarNedeni(d, m);
     default:
       return null;
   }
@@ -709,5 +825,5 @@ export function devamNedeni(d: Durum, adim: Adim): string | null {
 export function izinliEnIleri(d: Durum): Adim {
   if (!d.dosya || sablonEslesiyor(d)) return 1;
   if (d.sonuc) return 5;
-  return bilgilerNedeni(d) !== null ? 2 : 3;
+  return bilgilerNedeni(d, tr) !== null ? 2 : 3;
 }

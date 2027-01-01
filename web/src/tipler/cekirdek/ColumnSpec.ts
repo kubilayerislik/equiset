@@ -14,7 +14,7 @@ export type ColumnSpec = { index: number, header: string, tur: Tur,
  */
 dengelensin: boolean, 
 /**
- * Seçenekleri gruplara eşit dağıtılır (tabaka); `tur = secenek` ve `dengelensin` ister.
+ * Seçenekleri gruplara orantılı dağıtılır (tabaka); `tur = secenek` ve `dengelensin` ister.
  */
 esit_dagit: boolean, merges: Array<LevelMerge>, 
 /**

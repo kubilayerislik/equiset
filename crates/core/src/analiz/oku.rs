@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 
 use crate::analiz::hata::{AnalizHatasi, SatirNoNedeni};
 use crate::analiz::metinler::tr as m;
+use crate::error::Ayrinti;
 use crate::io::sonuc::{GRUP_ATANMADI, SAYFA_ATAMA, SAYFA_PARAMETRELER};
 use crate::{Cell, CoreError, Grup, ParsedRow, ParsedSheet, SonucParametreleri};
 use crate::{parametreler_oku, parse_sheet, sutun_harfi};
@@ -57,7 +58,9 @@ pub struct AnalizDosyasi {
 }
 
 fn parametre_hatasi(ayrinti: impl Into<String>) -> AnalizHatasi {
-    AnalizHatasi::Cekirdek(CoreError::ParametrelerOkunamadi(ayrinti.into()))
+    AnalizHatasi::Cekirdek(CoreError::ParametrelerOkunamadi(Ayrinti::ham(
+        ayrinti.into(),
+    )))
 }
 
 /// Hücrenin listelemede ve iletilerde kullanılan metni.

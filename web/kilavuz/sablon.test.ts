@@ -24,7 +24,7 @@ test('sablonda_duz_upper_yok: upper( yalnızca buyuk tanımında geçer', () => 
     .map((s, i) => ({ s, no: i + 1 }))
     .filter(({ s }) => s.replace(/\/\/.*$/, '').includes('upper('));
   assert.equal(satirlar.length, 1, `upper( geçen satırlar: ${JSON.stringify(satirlar)}`);
-  assert.match(satirlar[0]?.s ?? '', /^#let buyuk\(s\) = upper\(/);
+  assert.match(satirlar[0]?.s ?? '', /^#let buyuk\(s, dil: "tr"\) = upper\(/);
 });
 
 test('sablonda_paket_yok: #import "@ (Typst Universe paketi) yok', () => {
@@ -382,6 +382,9 @@ test('buyuk_turkce: buyuk ve ilk-buyuk Türkçe büyük harf verir', () => {
         '#assert(buyuk("önemli") == "ÖNEMLİ")',
         '#assert(buyuk("dikkat ılık") == "DİKKAT ILIK")',
         '#assert(ilk-buyuk("iki grubu") == "İki grubu")',
+        // İngilizcede düz büyük harf (Görev 16): "Tip" → "TIP", "TİP" değil.
+        '#assert(buyuk("tip", dil: "en") == "TIP")',
+        '#assert(ilk-buyuk("in each group", dil: "en") == "In each group")',
         '',
       ].join('\n'),
     );

@@ -77,6 +77,7 @@ test("yapilandirmaKur: ornek-kucuk varsayılanları", () => {
     missing: "mean_indicator",
     seed: "42",
     created_at_unix_ms: SIMDI,
+    dil: "tr",
   });
 });
 
@@ -265,7 +266,7 @@ test("tek dolu + boş seçenek sütunu kapalıyken APA tablosuna girer (Review F
   try {
     assert.equal(a.step(1_000_000).kabul, true);
     const s = a.finish();
-    const apa = JSON.parse(s.sonuclar[0].apa) as { tr_virgul: ApaTablosu };
+    const apa = JSON.parse(s.sonuclar[0].apa_tr) as { tr_virgul: ApaTablosu };
     const degiskenler = apa.tr_virgul.satirlar.map((r) => r.hucreler[0].map((p) => p.metin).join(""));
     assert.ok(degiskenler.some((m) => m.startsWith("Gönüllü")), degiskenler.join(" | "));
     // Dengelenmediği için denge raporunda yok.
@@ -357,7 +358,7 @@ test("kimlik benzeri sütunlar kapalı ve gizli başlar; seçimler APA tablosuna
   try {
     assert.equal(a.step(1_000_000).kabul, true);
     const s = a.finish();
-    const apa = JSON.parse(s.sonuclar[0].apa) as { tr_virgul: ApaTablosu };
+    const apa = JSON.parse(s.sonuclar[0].apa_tr) as { tr_virgul: ApaTablosu };
     const ilk = apa.tr_virgul.satirlar.map((r) => r.hucreler[0].map((p) => p.metin).join(""));
     assert.ok(ilk.some((m) => m.startsWith("Yaş")), ilk.join(" | "));
     assert.ok(ilk.some((m) => m.startsWith("Telefon")), ilk.join(" | "));

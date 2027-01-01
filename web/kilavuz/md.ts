@@ -42,6 +42,12 @@ export const BASLIK_YORUMU = /^<!-- kilavuz:[^\n]*-->[ \t]*\r?\n?/;
 export const CAPA_YORUMU = /^<!-- çapa: ([\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*) -->/u;
 
 /**
+ * Görünmez sayfa sonu yorumu (Görev 19c; proje sahibi, 30 Aralık 2026): kendi satırında (blok olarak) durur, PDF'te
+ * o yerde zayıf bir sayfa sonu olur; GitHub göstermez. İlk kullanımı: "3.1 Tema ve dil" yeni sayfadan başlasın diye.
+ */
+export const SAYFA_SONU_YORUMU = '<!-- sayfa-sonu -->';
+
+/**
  * Göreli bağlantılar (docs/ dizinine göre) PDF'te çalışmaz; depodaki `v<surum>` etiketinin
  * GitHub adresine çevrilir (#parça korunur). Mutlak (şemalı) bağlantılar ve #çapalar aynen kalır.
  */

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # CI ile aynı adımları aynı sırayla çalıştırır; ilk hatada durur.
-# E2E_PROJECTS="chromium webkit" ile e2e projeleri daraltılabilir (varsayılan: üçü de).
+# E2E_PROJECTS ile e2e projeleri seçilir (varsayılan: chromium ve webkit; Firefox yalnızca CI'da).
 # Yavaş (#[ignore]) testler varsayılan olarak koşmaz; EQUISET_YAVAS=1 ile 5. adımda koşar.
 # Yalnız CI: EQUISET_CI_ISTATISTIK_AYRI=1 ve EQUISET_CI_E2E_AYRI=1 ilgili adımı ayrı işe bırakır.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-E2E_PROJECTS="${E2E_PROJECTS:-chromium firefox webkit}"
+E2E_PROJECTS="${E2E_PROJECTS:-chromium webkit}"
+# CI'daki gibi artımlı derleme kapalı: target/debug/incremental yerelde birikip GB'larca yer tutuyordu.
+export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
 
 adim() {
   echo
@@ -81,7 +83,14 @@ pnpm build
 # Birim testleri build'den sonra koşar: wasm-baglama.test.ts derlenmiş WASM paketini yükler.
 adim 12/14 "birim testleri"
 pnpm test:unit
+# scripts/atif-denetimi.test.mjs: .zenodo.json ↔ CITATION.cff ↔ crates/core/Cargo.toml (her yerde koşar).
 node --test scripts/*.test.mjs
+# CITATION.cff şema doğrulaması; CI'da ayrı adımda zorunludur (.github/cffconvert-requirements.txt).
+if command -v cffconvert >/dev/null 2>&1; then
+  cffconvert --validate -i CITATION.cff
+else
+  echo "cffconvert yok; CITATION.cff doğrulaması atlandı (CI'da zorunlu)."
+fi
 
 adim 13/14 "tip denetimi"
 pnpm --filter @equiset/web exec tsc --noEmit

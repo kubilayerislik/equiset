@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { betikDizesi } from '../lisanslar/bildirim.ts';
-import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc } from './yardimci';
+import { test, expect, htmlYolu, genisYaziTipi, tasmaOlc, dilSec } from './yardimci';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const HTML = fileURLToPath(htmlYolu);
@@ -60,6 +60,14 @@ test('penceredeki metin ayrı dosyayla aynıdır; adresler düz metindir', async
 
   for (const ad of ['react', 'calamine', 'tailwindcss']) expect(dosya).toMatch(new RegExp(`^- ${ad} \\d`, 'm'));
   for (const ad of ['axe-core', 'nalgebra']) expect(dosya).not.toContain(ad);
+});
+
+test('İngilizce penceredeki metin İngilizce ayrı dosyayla aynıdır', async ({ page }) => {
+  await page.goto(htmlYolu);
+  await dilSec(page, 'en');
+  await page.getByRole('button', { name: 'Licenses', exact: true }).click();
+  const dosya = readFileSync(HTML.replace(/\.html$/, '-third-party-licenses.txt'), 'utf8');
+  expect(await metniOku(page)).toEqual({ metin: dosya, dugumler: ['#text'] });
 });
 
 test('klavyeyle açılır, kaydırılır ve kapanır; odak bağlantıya döner', async ({ page }) => {

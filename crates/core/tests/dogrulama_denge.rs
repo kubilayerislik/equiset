@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use equiset_core::{Ozet, PERMUTASYON_SAYISI, RaporSatiri, TestTuru};
+use equiset_core::{Dil, Duzey, Ozet, PERMUTASYON_SAYISI, RaporSatiri, SatirTuru, TestTuru};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -137,7 +137,13 @@ impl Denetci {
     }
 
     fn satir(&self, r: &RaporSatiri) {
-        let taban = format!("{}|{}", r.degisken, r.duzey.as_deref().unwrap_or("-"));
+        // R anahtarları v0.3.1'in Türkçe adlarıdır ("Eksik: <başlık>", "Eksik" düzeyi).
+        let duzey = r.duzey.as_ref().map(|d| d.goster(Dil::Tr));
+        let taban = format!(
+            "{}|{}",
+            r.gorunen_ad(Dil::Tr),
+            duzey.as_deref().unwrap_or("-")
+        );
         let k = |alan: &str| format!("{taban}|{alan}");
         let u = |v: u32| Some(f64::from(v));
         match (&r.deney, &r.kontrol) {
@@ -179,7 +185,7 @@ impl Denetci {
         }
         self.kontrol(&k("smd"), r.smd, "istatistik");
         if let Some(t) = &r.test {
-            let kt = |alan: &str| format!("{}|-|{alan}", r.degisken);
+            let kt = |alan: &str| format!("{}|-|{alan}", r.gorunen_ad(Dil::Tr));
             let kod = match t.tur {
                 TestTuru::WelchT => 1.0,
                 TestTuru::KiKare => 2.0,
@@ -316,10 +322,13 @@ fn denge_kapali_kapsami() {
     assert_eq!(test("Bolge"), Some(TestTuru::KiKare));
     assert_eq!(test("Ikili"), Some(TestTuru::FisherKesin));
     // Kapalı sayıda eksik var: gösterge satırı çıkar ve "Eksik" düzeyi bölgede teste girer.
-    assert!(kap.iter().any(|r| r.degisken == "Eksik: Boy"));
     assert!(
         kap.iter()
-            .any(|r| r.degisken == "Bolge" && r.duzey.as_deref() == Some("Eksik"))
+            .any(|r| r.tur == SatirTuru::Gosterge && r.degisken == "Boy")
+    );
+    assert!(
+        kap.iter()
+            .any(|r| r.degisken == "Bolge" && r.duzey == Some(Duzey::Eksik))
     );
     // Dengelenen satırlarda kapalılar yok; Yas eksikleri düşürülmüş (gösterge/Eksik düzeyi yok).
     let d = &sen.sonuc.rapor.satirlar;
@@ -327,7 +336,7 @@ fn denge_kapali_kapsami() {
         d.iter()
             .all(|r| !["Boy", "Bolge", "Ikili"].contains(&r.degisken.as_str()))
     );
-    assert!(d.iter().all(|r| !r.degisken.starts_with("Eksik:")));
+    assert!(d.iter().all(|r| r.tur != SatirTuru::Gosterge));
     assert!(!sen.sonuc.kodlama.excluded.is_empty());
 }
 
@@ -341,7 +350,7 @@ fn denge_senaryo_kapsami() {
             .rapor
             .satirlar
             .iter()
-            .filter(|r| r.degisken == degisken)
+            .filter(|r| r.gorunen_ad(Dil::Tr) == degisken)
             .cloned()
             .collect()
     };
@@ -364,7 +373,7 @@ fn denge_senaryo_kapsami() {
     assert!(
         satir(s, "Kayip")
             .iter()
-            .any(|r| r.duzey.as_deref() == Some("Eksik"))
+            .any(|r| r.duzey == Some(Duzey::Eksik))
     );
     assert!(tur(s, "Eksik: Sayisal").is_some());
     // Her iki grupta sıfır varyans: Welch testi türü var, istatistik/df/p yok.
@@ -372,8 +381,8 @@ fn denge_senaryo_kapsami() {
     assert_eq!((t, df, p), (TestTuru::WelchT, None, None));
     // ExcludeRows: gösterge satırı ve "Eksik" düzeyi yok.
     let h = &sen("denge_haric").sonuc.rapor.satirlar;
-    assert!(h.iter().all(|r| !r.degisken.starts_with("Eksik:")));
-    assert!(h.iter().all(|r| r.duzey.as_deref() != Some("Eksik")));
+    assert!(h.iter().all(|r| r.tur != SatirTuru::Gosterge));
+    assert!(h.iter().all(|r| r.duzey != Some(Duzey::Eksik)));
     assert_eq!(sen("denge_haric").sonuc.kodlama.excluded.len(), 10);
     // Büyük senaryolarda ki-kare yolu.
     assert!(

@@ -1,7 +1,7 @@
 // Typst komut satırını ağsız ve yalnız depodaki yazı tipleriyle çağıran yardımcılar.
 // Typst sürümü sabittir; kurulum: README.md, "Typst kurulumu" (arşivin SHA-256'sı tools.env ile doğrulanır).
 import { spawnSync } from 'node:child_process';
-import { renameSync, rmSync } from 'node:fs';
+import { readFileSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { DEPO_KOKU } from './html.ts';
 
@@ -86,7 +86,7 @@ export const TANI_IFADESI = `{
 
 /** Durulmayan belgede tanı; ölçülemezse (ör. tanı sorgusu da hata verirse) `undefined`. */
 export function yerlesimTanisi(giris: string): YerlesimTanisi | undefined {
-  const sonuc = cagir(['eval', ...ortakArgumanlar(), '--in', giris, TANI_IFADESI]);
+  const sonuc = cagir(['eval', ...ortakArgumanlar(giris), '--in', giris, TANI_IFADESI]);
   if (sonuc.status !== 0) return undefined;
   let tani: YerlesimTanisi;
   try {
@@ -98,7 +98,7 @@ export function yerlesimTanisi(giris: string): YerlesimTanisi | undefined {
   const tek = degisen[0];
   if (degisen.length === 1 && tek !== undefined) {
     // Doğrulama: şeklin son kararı sabitlenip belge bir kez daha yerleştirilir (PDF yazılmaz).
-    const sabit = cagir(['eval', ...ortakArgumanlar(), '--input', `sekil-sabit=${tek.no}:${String(tek.kayar)}`,
+    const sabit = cagir(['eval', ...ortakArgumanlar(giris), '--input', `sekil-sabit=${tek.no}:${String(tek.kayar)}`,
       '--in', giris, '0']);
     tani.dogrulandi = sonuc.status === 0 && sabit.status === 0 && !sabit.stderr.includes('did not converge');
   }
@@ -219,7 +219,7 @@ export function typstSurumunuDenetle(): void {
 export function typstDerle(giris: string, cikis: string, kaynak?: string): void {
   const gecici = path.join(path.dirname(cikis), `.${path.basename(cikis, '.pdf')}.derleniyor.pdf`);
   try {
-    calistir(['compile', ...ortakArgumanlar(), giris, gecici], giris, kaynak);
+    calistir(['compile', ...ortakArgumanlar(giris), giris, gecici], giris, kaynak);
     renameSync(gecici, cikis);
   } finally {
     rmSync(gecici, { force: true });
@@ -236,7 +236,7 @@ export function typstSorgula(giris: string, etiket: string): unknown[] {
 
 /** `giris` belgesinin bağlamında Typst `ifade`sini değerlendirir; sonucu JSON olarak döndürür. */
 export function typstDegerlendir(giris: string, ifade: string): unknown {
-  const { stdout } = calistir(['eval', ...ortakArgumanlar(), '--in', giris, ifade], giris);
+  const { stdout } = calistir(['eval', ...ortakArgumanlar(giris), '--in', giris, ifade], giris);
   return JSON.parse(stdout) as unknown;
 }
 
@@ -249,6 +249,21 @@ export function sekilBaskiGenisligi(genis: string): number {
   return typstDegerlendir(SABLON, ifade) as number;
 }
 
-function ortakArgumanlar(): string[] {
-  return ['--root', DEPO_KOKU, '--ignore-system-fonts', '--font-path', YAZITIPLERI];
+/**
+ * Gövdenin dili (Görev 16): typst.ts `#show: kilavuz.with(…, dil: "en")` yazar; yoksa Türkçe. Şablon sabit
+ * etiketlerini derlemenin diline (`--input dil=…`) göre seçer ve gövdenin diliyle karşılaştırır.
+ */
+export function govdeDili(giris: string): string {
+  let kaynak: string;
+  try {
+    kaynak = readFileSync(giris, 'utf8');
+  } catch {
+    return 'tr';
+  }
+  return /^#show: kilavuz\.with\([^\n]*\bdil: "([a-z]+)"/m.exec(kaynak)?.[1] ?? 'tr';
+}
+
+function ortakArgumanlar(giris?: string): string[] {
+  const dil = giris === undefined ? 'tr' : govdeDili(giris);
+  return ['--root', DEPO_KOKU, '--ignore-system-fonts', '--font-path', YAZITIPLERI, '--input', `dil=${dil}`];
 }

@@ -1,6 +1,9 @@
 // Üçüncü taraf bildirim metninin üreticisi (tasarım §12). Saf işlevlerdir: dosya okumaz; saate, makineye ve
 // yerel ayara bakmaz. Bileşenleri `bilesenler.ts` toplar, elle kayıtlar `elle.ts`'tedir.
 
+import type { LisansCercevesi } from '../src/metin/tipler.ts';
+import { tr } from '../src/metin/tr.ts';
+
 export type Dosya = { ad: string; metin: string };
 
 /** HTML'e kodu ya da çıktısı giren bir paket. */
@@ -32,7 +35,21 @@ export type ElleKayit = {
   kaynak: { paket: string; surum: string; dosya: string; bas?: string; son?: string };
 };
 
-type GrupBileseni = { ad: string; etiket: string; telif: string[]; ekler: Dosya[] };
+/** `etiket` metne yazılır (çerçevenin dilinde); `sira` sıralama anahtarıdır (Türkçe etiket; dilden bağımsız sıra). */
+type GrupBileseni = { ad: string; etiket: string; sira: string; telif: string[]; ekler: Dosya[] };
+
+/**
+ * Bileşen adının çerçevenin dilindeki biçimi: Equiset'in kendi verdiği Türkçe kimlik adları
+ * (Rust standart kitaplığı ve bölümleri) çevrilir; paket adları olduğu gibi kalır.
+ */
+function gorunenAd(ad: string, cerceve: LisansCercevesi): string {
+  const k = tr.lisansCercevesi;
+  if (ad === k.rustStd) return cerceve.rustStd;
+  const onek = k.rustStdBolum('');
+  if (!ad.startsWith(onek)) return ad;
+  const yol = ad.slice(onek.length);
+  return cerceve.rustStdBolum(yol === k.yolsuzBolum ? cerceve.yolsuzBolum : yol);
+}
 export type Grup = { lisans: string; govde: string; bilesenler: GrupBileseni[] };
 
 /** Metin, boşlukları teke indirilince parçaların hepsini (`yok` dışında) taşıyorsa o lisanstır. */
@@ -168,10 +185,16 @@ function elleMetin({ kaynak, lisans }: ElleKayit, bilesenler: Bilesen[]): string
   return bolum;
 }
 
+/**
+ * Bildirim metni. Çerçeve (giriş, bölüm başlıkları, telif yer tutucuları, gömülü bileşenin
+ * etiketi) `cerceve`nin dilindedir (verilmezse Türkçe; `web/src/metin/`); lisans metinleri özgün
+ * dilinde kalır. Sıra çerçeveden bağımsızdır: etiket bileşenin kimliğiyle başlar.
+ */
 export function bildirimUret(
   bilesenler: Bilesen[],
   elle: ElleKayit[],
   surum: string,
+  cerceve: LisansCercevesi = tr.lisansCercevesi,
 ): { metin: string; gruplar: Grup[]; bilesenSayisi: number } {
   const sorunlar: string[] = [];
   const kullanilan = new Set<ElleKayit>();
@@ -228,7 +251,8 @@ export function bildirimUret(
     metinler.forEach(({ lisans, ham }, i) =>
       ekle(lisans, ham, {
         ad: b.ad,
-        etiket: `${kimlik(b)} [${b.kaynak}; ${b.beyan}]`,
+        etiket: `${kimlik({ ad: gorunenAd(b.ad, cerceve), surum: b.surum })} [${b.kaynak}; ${b.beyan}]`,
+        sira: `${kimlik(b)} [${b.kaynak}; ${b.beyan}]`,
         telif: b.telif ?? [],
         ekler: i === 0 ? ekler : [],
       }),
@@ -244,7 +268,13 @@ export function bildirimUret(
     dene(kimlik(k), () =>
       ekle(k.lisans, elleMetin(k, sirali), {
         ad: k.ad,
-        etiket: `${kimlik(k)} [${k.kaynak.paket} ${k.kaynak.surum} içinde; ${k.lisans}]`,
+        etiket: cerceve.gomuluEtiket(
+          kimlik({ ad: gorunenAd(k.ad, cerceve), surum: k.surum }),
+          gorunenAd(k.kaynak.paket, cerceve),
+          k.kaynak.surum,
+          k.lisans,
+        ),
+        sira: tr.lisansCercevesi.gomuluEtiket(kimlik(k), k.kaynak.paket, k.kaynak.surum, k.lisans),
         telif: [],
         ekler: [],
       }),
@@ -256,42 +286,33 @@ export function bildirimUret(
   }
 
   const liste = [...gruplar.values()];
-  for (const g of liste) g.bilesenler.sort((a, b) => karsilastir(a.etiket, b.etiket));
-  liste.sort((a, b) => karsilastir(a.lisans, b.lisans) || karsilastir(a.bilesenler[0].etiket, b.bilesenler[0].etiket));
+  for (const g of liste) g.bilesenler.sort((a, b) => karsilastir(a.sira, b.sira));
+  liste.sort((a, b) => karsilastir(a.lisans, b.lisans) || karsilastir(a.bilesenler[0].sira, b.bilesenler[0].sira));
   const bilesenSayisi = sirali.length + gomulu.length;
-  return { metin: yaz(liste, bilesenSayisi, surum), gruplar: liste, bilesenSayisi };
+  return { metin: yaz(liste, bilesenSayisi, surum, cerceve), gruplar: liste, bilesenSayisi };
 }
 
 const girintile = (metin: string, bosluk: string) => metin.replace(/^(?=.)/gm, bosluk);
 
-function bilesenYaz(b: GrupBileseni, govde: string): string {
+function bilesenYaz(b: GrupBileseni, govde: string, cerceve: LisansCercevesi): string {
   const telif =
     b.telif.length > 0
       ? b.telif.join('\n')
       : /copyright[^\n]*\d{4}/i.test(govde)
-        ? '(Telif satırları aşağıdaki lisans metninin içinde.)'
-        : '(Lisans dosyasında telif satırı yok.)';
+        ? cerceve.telifMetinde
+        : cerceve.telifYok;
   const ekler = b.ekler.map((d) => `\n    ${d.ad}:\n${girintile(sadelestir(d.metin), '      ')}`);
   return `- ${b.etiket}\n${girintile(telif, '    ')}${ekler.join('')}\n`;
 }
 
-function yaz(gruplar: Grup[], bilesenSayisi: number, surum: string): string {
+function yaz(gruplar: Grup[], bilesenSayisi: number, surum: string, cerceve: LisansCercevesi): string {
   const cizgi = '='.repeat(78);
   const bolumler = gruplar.map(
     (g, i) =>
-      `${cizgi}\n${i + 1}. ${g.lisans} (${g.bilesenler.length} bileşen)\n${cizgi}\n\n` +
-      `${g.bilesenler.map((b) => bilesenYaz(b, g.govde)).join('')}\nLisans metni:\n\n${g.govde}\n`,
+      `${cizgi}\n${cerceve.bolum(i + 1, g.lisans, g.bilesenler.length)}\n${cizgi}\n\n` +
+      `${g.bilesenler.map((b) => bilesenYaz(b, g.govde, cerceve)).join('')}\n${cerceve.lisansMetni}\n\n${g.govde}\n`,
   );
-  return `Equiset ${surum}: üçüncü taraf lisansları
-
-equiset-v${surum}.html dosyasına kodu ya da çıktısı giren ${bilesenSayisi} bileşenin telif
-bildirimleri ve lisans metinleri. Aynı lisans metni bir kez yazılır; üstünde onu
-kullanan bileşenler, her birinin kendi telif satırlarıyla listelenir. Köşeli
-ayraçta bileşenin kaynağı ve beyan ettiği lisans vardır; seçenekli lisanslarda
-bölüm başlığındaki seçilmiştir. wasm-bindgen'in ürettiği JavaScript,
-wasm-bindgen'in bildirimi kapsamındadır.
-
-${bolumler.join('\n')}`;
+  return `${cerceve.giris(surum, bilesenSayisi)}\n\n${bolumler.join('\n')}`;
 }
 
 /** Metni betiğe konacak dizeye çevirir. `<` kalmadığı için HTML ayrıştırıcısı ve check-dist içinde etiket görmez. */

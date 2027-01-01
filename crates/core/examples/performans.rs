@@ -18,7 +18,7 @@ const GIRDI: &[u8] = include_bytes!("../../../testdata/buyuk-1000.xlsx");
 
 /// Başlık sırası: Kimlik, Ad, Yaş, Boy, Kilo, Puan 1..6, Cinsiyet, Öğrenim düzeyi, İl, Şube.
 fn yapilandirma(tabakali: bool, p_a: AcceptanceProb, tohum: u64) -> AllocationConfig {
-    // (tür, dengelensin, eşit dağıt); Kimlik ayrıca `kimlik_sutunu`.
+    // (tür, dengelensin, orantılı dağıt); Kimlik ayrıca `kimlik_sutunu`.
     let kapali = (Tur::Kullanilamaz, false, false);
     let sayi = (Tur::Sayi, true, false);
     let secenek = (Tur::Secenek, true, false);
@@ -76,6 +76,7 @@ fn yapilandirma(tabakali: bool, p_a: AcceptanceProb, tohum: u64) -> AllocationCo
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 
@@ -225,9 +226,9 @@ fn seyrek_yapilandirma(diger: bool, p_a: AcceptanceProb, tohum: u64) -> Allocati
         let merges = if diger {
             vec![LevelMerge {
                 from: (SEYREK_SIK..SEYREK_DUZEY)
-                    .map(|d| format!("D{d:02}"))
+                    .map(|d| equiset_core::Duzey::Deger(format!("D{d:02}")))
                     .collect(),
-                to: "Diğer".into(),
+                to: equiset_core::Duzey::Diger,
             }]
         } else {
             vec![]
@@ -248,6 +249,7 @@ fn seyrek_yapilandirma(diger: bool, p_a: AcceptanceProb, tohum: u64) -> Allocati
         missing: MissingMethod::MeanIndicator,
         seed: tohum,
         created_at_unix_ms: 0,
+        dil: equiset_core::Dil::Tr,
     }
 }
 

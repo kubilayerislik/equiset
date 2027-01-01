@@ -2,6 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::encode::Duzey;
+use crate::strata::TabakaEtiketi;
+
 /// Yinelenen bir kimlik değeri ve geçtiği satırlar.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -31,7 +34,7 @@ pub enum Uyari {
     },
     NadirDuzey {
         sutun: String,
-        duzeyler: Vec<String>,
+        duzeyler: Vec<Duzey>,
     },
     BirlesikHucre {
         bolge_sayisi: u32,
@@ -59,10 +62,10 @@ pub enum Uyari {
     EksikNedeniyleDisarida {
         sayi: u32,
     },
-    /// 1b kullanır.
+    /// 1b kullanır. Etiketler yapıdır (spec §4.3); metni arayüz kendi dilinde kurar.
     TabakaBirlestirildi {
-        ozgun: Vec<String>,
-        hedef: String,
+        ozgun: Vec<TabakaEtiketi>,
+        hedef: TabakaEtiketi,
     },
     /// 1b kullanır.
     TabakalamaKapali,
@@ -76,7 +79,11 @@ pub enum Uyari {
     /// Betimleyici bir istatistik beklenmedik biçimde NaN/±∞ çıktı ve "—" (`None`) yapıldı.
     /// `alan`: `smd`, `p`, `istatistik`, `df`, `ortalama`, `ss`, `oran`.
     SonluOlmayanIstatistik {
+        /// Sütunun başlığı; gösterge satırında "Eksik: " öneki metni kuranındır.
         degisken: String,
+        /// Satır eksik göstergesi satırı mı. Eski dosyalarda alan yoktur (ad önekiyle yazılıdır).
+        #[serde(default)]
+        gosterge: bool,
         alan: String,
     },
     /// Rolü "kullanılmayacak" olan sütunlara ait okuma uyarılarının tek satırlık özeti.
@@ -141,7 +148,7 @@ mod tests {
             },
             Uyari::NadirDuzey {
                 sutun: s(),
-                duzeyler: vec![s()],
+                duzeyler: vec![Duzey::Deger(s())],
             },
             Uyari::BirlesikHucre { bolge_sayisi: 1 },
             Uyari::HataliHucre {
@@ -163,8 +170,8 @@ mod tests {
             },
             Uyari::EksikNedeniyleDisarida { sayi: 2 },
             Uyari::TabakaBirlestirildi {
-                ozgun: vec![s()],
-                hedef: s(),
+                ozgun: vec![TabakaEtiketi::Degerler(vec![Duzey::Deger(s())])],
+                hedef: TabakaEtiketi::Kucuk,
             },
             Uyari::TabakalamaKapali,
             Uyari::OlcutYok,
@@ -174,6 +181,7 @@ mod tests {
             },
             Uyari::SonluOlmayanIstatistik {
                 degisken: s(),
+                gosterge: false,
                 alan: s(),
             },
             Uyari::KullanilmayanSutunUyarilari {

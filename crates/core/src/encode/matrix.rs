@@ -2,11 +2,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::levels::{build_levels, level_key};
+use super::levels::{Duzey, build_levels, duzey_veride_yok, level_key_surumle};
 use crate::config::{
     AllocationConfig, ColumnSpec, LevelMerge, MissingMethod, OndalikAyirici, Role, Tur,
 };
-use crate::error::CoreError;
+use crate::error::{CoreError, ayrinti};
 use crate::io::ParsedSheet;
 use crate::kriter::{AZAMI_DEGISKEN, AZAMI_HUCRE};
 use crate::schema::{Ayirici, OndalikCikarim, Value, interpret_with, ondalik_cikar};
@@ -17,7 +17,7 @@ use crate::uyari::Uyari;
 pub enum EncodedColumn {
     Numeric { source: u32 },
     MissingIndicator { source: u32 },
-    Dummy { source: u32, level: String },
+    Dummy { source: u32, level: Duzey },
 }
 
 /// Bir denge değişkeninin kodlama bilgisi.
@@ -27,7 +27,7 @@ pub struct VariableEncoding {
     pub header: String,
     pub role: Role,
     /// Kategorik/tabaka: `build_levels` sırası, `levels[0]` referans; sayısalda boş.
-    pub levels: Vec<String>,
+    pub levels: Vec<Duzey>,
     /// MeanIndicator ve sütunda eksik varsa ortalama.
     pub imputed_mean: Option<f64>,
     /// Uygun havuzdaki eksik hücre sayısı (çıkarmadan önce).
@@ -58,7 +58,7 @@ pub struct EncodedMatrix {
 /// Bir denge değişkeninin ham (yorumlanmış) sütunu; tüm satırlar için.
 pub(crate) enum RawColumn {
     Numeric(Vec<Option<f64>>),
-    Categorical(Vec<Option<String>>),
+    Categorical(Vec<Option<Duzey>>),
 }
 
 impl RawColumn {
@@ -133,22 +133,13 @@ pub(crate) fn sutunlari_denetle(
     // 1. Sütun eşleşmesi.
     if columns.len() != sheet.headers.len() {
         return Err(CoreError::SutunYapilandirmasiUyumsuz {
-            ayrinti: format!(
-                "sütun sayısı uyuşmuyor: yapılandırmada {}, sayfada {}",
-                columns.len(),
-                sheet.headers.len()
-            ),
+            ayrinti: ayrinti!(sutun_sayisi_uyusmuyor(columns.len(), sheet.headers.len())),
         });
     }
     for (i, (spec, header)) in columns.iter().zip(&sheet.headers).enumerate() {
         if spec.index as usize != i || &spec.header != header {
             return Err(CoreError::SutunYapilandirmasiUyumsuz {
-                ayrinti: format!(
-                    "{}. sütun: yapılandırmada \"{}\", dosyada \"{}\"",
-                    i + 1,
-                    spec.header,
-                    header
-                ),
+                ayrinti: ayrinti!(sutun_uyusmuyor(i + 1, &spec.header, header)),
             });
         }
     }
@@ -157,13 +148,15 @@ pub(crate) fn sutunlari_denetle(
 
 /// Tek sütunun bütün satırlardaki ham (yorumlanmış) değerleri. `rol == Numeric` ise sayı olmayan
 /// (metin, DOĞRU/YANLIŞ) hücreler eksik sayılır ve `SayiOlmayanDeger` uyarısı döner; değilse
-/// değerler düzey anahtarıdır. Dengelenen ve kapalı sütunlar ortak kullanır.
+/// değerler düzey anahtarıdır (`bicim_surumu`'nun kuralıyla, `level_key_surumle`). Dengelenen ve
+/// kapalı sütunlar ortak kullanır.
 pub(crate) fn ham_sutun(
     sheet: &ParsedSheet,
     spec: &ColumnSpec,
     ci: usize,
     rol: Role,
     ayirici: Option<Ayirici>,
+    bicim_surumu: u32,
 ) -> (RawColumn, Option<Uyari>) {
     let values = sheet.rows.iter().map(|r| {
         r.cells
@@ -172,7 +165,11 @@ pub(crate) fn ham_sutun(
     });
     if rol != Role::Numeric {
         return (
-            RawColumn::Categorical(values.map(|v| level_key(&v)).collect()),
+            RawColumn::Categorical(
+                values
+                    .map(|v| level_key_surumle(&v, bicim_surumu))
+                    .collect(),
+            ),
             None,
         );
     }
@@ -262,11 +259,13 @@ pub(crate) struct HamSutunlar {
 
 /// Kodlama rolü sayısal, kategorik ya da tabaka olan (dengelenen) sütunların ham değerlerini
 /// çıkarır (ondalık ayırıcı denetimi dahil; `encode` ve `kalan_kisi` ortak kullanır).
-/// `kimlik`: yapılandırmanın kimlik sütunu.
+/// `kimlik`: yapılandırmanın kimlik sütunu; `bicim_surumu`: düzey anahtarlarının kuralı
+/// (`level_key_surumle`).
 pub(crate) fn ham_sutunlar(
     sheet: &ParsedSheet,
     columns: &[ColumnSpec],
     kimlik: Option<u32>,
+    bicim_surumu: u32,
 ) -> Result<HamSutunlar, CoreError> {
     let mut warnings: Vec<Uyari> = Vec::new();
     let roller: Vec<Role> = columns.iter().map(|c| c.rol(kimlik)).collect();
@@ -286,7 +285,14 @@ pub(crate) fn ham_sutunlar(
     // Ham sütunlar.
     let mut raws: Vec<RawColumn> = Vec::with_capacity(balance.len());
     for (b, &ci) in balance.iter().enumerate() {
-        let (ham, uyari) = ham_sutun(sheet, &columns[ci], ci, roller[ci], ayiricilar[b]);
+        let (ham, uyari) = ham_sutun(
+            sheet,
+            &columns[ci],
+            ci,
+            roller[ci],
+            ayiricilar[b],
+            bicim_surumu,
+        );
         warnings.extend(uyari);
         raws.push(ham);
     }
@@ -318,22 +324,33 @@ pub(crate) fn kisileri_ayir(
     (persons, excluded)
 }
 
-/// Kodlama: doğrulama, eksik veri işleme, kukla değişkenler.
+/// Kodlama: doğrulama, eksik veri işleme, kukla değişkenler; bugünkü biçim sürümünün
+/// (`BICIM_SURUMU`) kuralıyla. Yeni atamalar bunu kullanır.
 pub fn encode(
     sheet: &ParsedSheet,
     config: &AllocationConfig,
 ) -> Result<(EncodedMatrix, Vec<Uyari>), CoreError> {
+    encode_surumle(sheet, config, crate::io::sonuc::BICIM_SURUMU)
+}
+
+/// `encode`, verilen `bicim_surumu`'nun düzey kuralıyla (`level_key_surumle`): eski sürüm bir
+/// sonuç dosyasının atamasını yeniden üretmek için dosyanın sürümü verilir (spec §4.3).
+pub fn encode_surumle(
+    sheet: &ParsedSheet,
+    config: &AllocationConfig,
+    bicim_surumu: u32,
+) -> Result<(EncodedMatrix, Vec<Uyari>), CoreError> {
     // 1-2. Sütun eşleşmesi ve kimlik.
     sutunlari_denetle(sheet, &config.columns)?;
     // 3. Etiketler ve birleştirmeler (dosyadan bağımsız denetimler).
-    config.dogrula()?;
+    config.dogrula_surumle(bicim_surumu)?;
 
     let n_rows = sheet.rows.len();
     let HamSutunlar {
         raws,
         denge: balance,
         uyarilar: mut warnings,
-    } = ham_sutunlar(sheet, &config.columns, config.kimlik_sutunu)?;
+    } = ham_sutunlar(sheet, &config.columns, config.kimlik_sutunu, bicim_surumu)?;
 
     // Eksik sayıları (çıkarmadan önce) ve dışarıda bırakma.
     let missing_counts: Vec<u32> = raws
@@ -432,19 +449,17 @@ pub fn encode(
                 blocks.push(block);
             }
             RawColumn::Categorical(col) => {
-                let keys: Vec<Option<String>> = persons.iter().map(|&p| col[p].clone()).collect();
+                let keys: Vec<Option<Duzey>> = persons.iter().map(|&p| col[p].clone()).collect();
                 // Birleştirmelerin `from` değerleri tüm satırlarda aranır; yalnızca
                 // uygun kişilerde bulunanlar `build_levels`e geçirilir.
                 let mut merges: Vec<LevelMerge> = Vec::with_capacity(spec.merges.len());
                 for m in &spec.merges {
                     let mut from = Vec::with_capacity(m.from.len());
                     for f in &m.from {
-                        if !col.iter().any(|k| k.as_deref() == Some(f.as_str())) {
-                            return Err(CoreError::GecersizYapilandirma(format!(
-                                "Birleştirilecek düzey veride yok: {f}"
-                            )));
+                        if !col.iter().any(|k| k.as_ref() == Some(f)) {
+                            return Err(duzey_veride_yok(f));
                         }
-                        if keys.iter().any(|k| k.as_deref() == Some(f.as_str())) {
+                        if keys.iter().any(|k| k.as_ref() == Some(f)) {
                             from.push(f.clone());
                         }
                     }
@@ -477,7 +492,7 @@ pub fn encode(
                     for (i, a) in table.assignment.iter().enumerate() {
                         // Eksik düzey varsa atanmıştır; ExcludeRows'ta eksik kalmaz.
                         let a = a.ok_or_else(|| {
-                            CoreError::IcHata("Tabaka değeri atanmamış kişi".to_string())
+                            CoreError::IcHata(ayrinti!(ic_tabaka_degeri_atanmamis))
                         })?;
                         strata_keys[i].push(a);
                     }
@@ -491,7 +506,7 @@ pub fn encode(
 
     let k = columns.len();
     let k_u32 =
-        u32::try_from(k).map_err(|_| CoreError::IcHata("kodlama: sütun sayısı taştı".into()))?;
+        u32::try_from(k).map_err(|_| CoreError::IcHata(ayrinti!(ic_kodlama_sutun_tasti)))?;
     let mut data = vec![0.0_f64; n * k];
     let mut c = 0;
     for block in &blocks {
@@ -508,8 +523,7 @@ pub fn encode(
     let u32_cevir = |v: &[usize]| -> Result<Vec<u32>, CoreError> {
         v.iter()
             .map(|&x| {
-                u32::try_from(x)
-                    .map_err(|_| CoreError::IcHata("kodlama: satır sayısı taştı".into()))
+                u32::try_from(x).map_err(|_| CoreError::IcHata(ayrinti!(ic_kodlama_satir_tasti)))
             })
             .collect()
     };

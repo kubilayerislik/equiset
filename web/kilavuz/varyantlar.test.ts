@@ -9,9 +9,13 @@ import {
   digerVaryanti,
   sabitVaryanti,
   kimlikVaryanti,
+  ekVaryanti,
+  turBastaVaryanti,
 } from './varyantlar.ts';
 
 const VARYANTLAR = [
+  ['equiset-ornek-tur-basta.xlsx', turBastaVaryanti],
+  ['equiset-ornek-ek.xlsx', ekVaryanti],
   ['equiset-ornek-ondalik.xlsx', ondalikVaryanti],
   ['equiset-ornek-tur.xlsx', turVaryanti],
   ['equiset-ornek-diger.xlsx', digerVaryanti],
@@ -72,4 +76,19 @@ test('varyantlar yalnız tanımlı değişikliği yapar', () => {
   assert.deepEqual(kimlik.map((s) => s.slice(1)), ornek);
   for (let i = 0; i < veri; i++) assert.strictEqual(kimlik[i + 1]![0], 1001 + i);
   assert.equal(kimlik[0]![1], 'Kimlik');
+
+  const basta = ilkSayfayiOku(turBastaVaryanti().buffer);
+  assert.deepEqual(basta.map((s) => [s[0], ...s.slice(2)]), ornek);
+  assert.equal(basta[0]![1], 'Ön test');
+  for (let i = 0; i < veri; i++) assert.strictEqual(basta[i + 1]![1], i % 9);
+
+  const ek = ilkSayfayiOku(ekVaryanti().buffer);
+  assert.deepEqual(ilkBes(ek), ornek);
+  assert.deepEqual(ek[0]!.slice(5), ['Telefon', 'Burs', 'Okul']);
+  for (let i = 0; i < veri; i++) {
+    assert.strictEqual(ek[i + 1]![5], 5320000000 + 7 * i);
+    assert.strictEqual(ek[i + 1]![6] ?? null, i % 2 === 0 ? 'Evet' : null);
+    assert.strictEqual(ek[i + 1]![7], `Okul ${(i % 23) + 1}`);
+  }
+  assert.equal(new Set(ek.slice(1).map((s) => s[7])).size, 23);
 });

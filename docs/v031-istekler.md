@@ -85,3 +85,5 @@ v0.3.0'ın yöntem kılavuzunda (`docs/kilavuz.md`) programın sütun türünü 
 ### 5.2 Tek değerli ve boş hücreli sütunlar APA tablosunda (pilot sonrası, proje sahibi)
 
 Tek değerli ve boş hücreli sütunlar gerçek dosyalarda çoğu zaman ikili bir bilgiyi kodlar (ör. bursu olanlara "Evet", olmayanlara boş). Dengeleme doğru çalışıyor, ama APA tablosu boş hücreleri "Eksik, n (%)" diye raporluyor; oysa bunlar "Hayır" yanıtları. Seçenekler: Bilgiler'de böyle sütunlar için "boş hücreler: eksik / ayrı bir seçenek (ör. Hayır)" seçimi, ya da yalnızca kılavuzda ve ekranda bir uyarı. Pilottan sonra karar verilecek.
+
+**Karar (proje sahibi, 20 Aralık 2026): kapandı.** Boş hücre eksik sayılmaya devam eder. Gerekçe: pilotta geri bildirim yok; "boş = hayır" tahmini veri uydurmak olur. Kullanıcıya, boşlar "hayır" anlamına geliyorsa dosyaya açıkça yazması söylenir; kılavuz 4.4 bunu bir cümleyle anlatır (v031 planı, Görev 31).

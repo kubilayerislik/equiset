@@ -7,6 +7,10 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { lisansSec, type Bilesen, type Dosya } from './bildirim.ts';
+import { tr } from '../src/metin/tr.ts';
+
+/** Rust standart kitaplığı bölümlerinin kimlik adları (Türkçe metin kümesinden). */
+const STD_ADI = tr.lisansCercevesi;
 
 type Crate = { ad: string; surum: string; beyan: string };
 
@@ -152,11 +156,12 @@ function stdBilesenleri(kok: string): Bilesen[] {
     const anahtar = [beyan, ...telif].join('\n');
     // Lisansı ve telifi önceki bir bölümle aynı olan alt bölüm yeni bir bildirim taşımaz.
     if (STD.derlenmeyenler.includes(yol) || bolumler.has(anahtar)) continue;
-    const ad = yol === '.' ? 'Rust standart kitaplığı' : `Rust standart kitaplığı, ${yol || 'belgede yolu yazılmamış bölüm'}`;
+    // Ad bileşenin kimliğidir (Türkçe); metne pencerenin dilindeki ad yazılır (`bildirim.ts` `gorunenAd`).
+    const ad = yol === '.' ? STD_ADI.rustStd : STD_ADI.rustStdBolum(yol || STD_ADI.yolsuzBolum);
     bolumler.set(anahtar, { ad, surum: STD.surum, kaynak: 'Rust', beyan, telif, dosyalar: lisansSec(beyan).map(lisansDosyasi) });
   }
   // Araç zincirinin belgesinde bulunmayan alt bölüm bildirimleri (bkz. STD); elle kayıtlar buradan okur.
-  const anaBolum = [...bolumler.values()].find((b) => b.ad === 'Rust standart kitaplığı');
+  const anaBolum = [...bolumler.values()].find((b) => b.ad === STD_ADI.rustStd);
   if (!anaBolum) throw new Error('COPYRIGHT-library.html içinde "." bölümü yok');
   const depodakiler = path.join(kok, 'web', 'lisanslar', 'rust');
   anaBolum.dosyalar.push(

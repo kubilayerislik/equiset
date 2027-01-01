@@ -83,6 +83,10 @@ const PAKET = 'http://schemas.openxmlformats.org/package/2006/relationships';
 
 /** Tek sayfalı xlsx: ilk satır başlıklar. Metinler satır içi metin, sayılar sayı hücresi. */
 export function xlsxUret(satirlar: Hucre[][], sayfa = 'Veri', birlesik: string[] = []): Buffer {
+  return xlsxSayfalarUret([{ ad: sayfa, satirlar, birlesik }]);
+}
+
+function sayfaXml(satirlar: Hucre[][], birlesik: string[]): string {
   const govde = satirlar
     .map((satir, r) => {
       const hucreler = satir
@@ -99,30 +103,46 @@ export function xlsxUret(satirlar: Hucre[][], sayfa = 'Veri', birlesik: string[]
   const birlesikXml = birlesik.length
     ? `<mergeCells count="${birlesik.length}">${birlesik.map((r) => `<mergeCell ref="${r}"/>`).join('')}</mergeCells>`
     : '';
-  const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  return `${XML}<worksheet xmlns="${ANA}"><sheetData>${govde}</sheetData>${birlesikXml}</worksheet>`;
+}
+
+const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+
+/** Çok sayfalı xlsx; sayfalar verilen sırayla (tek sayfada `xlsxUret` ile aynı baytlar). */
+export function xlsxSayfalarUret(sayfalar: { ad: string; satirlar: Hucre[][]; birlesik?: string[] }[]): Buffer {
+  const no = sayfalar.map((_, i) => i + 1);
   return zip([
     [
       '[Content_Types].xml',
-      `${xml}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+      `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
         '<Default Extension="xml" ContentType="application/xml"/>' +
         '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+        no
+          .map(
+            (i) =>
+              `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`,
+          )
+          .join('') +
         '</Types>',
     ],
     [
       '_rels/.rels',
-      `${xml}<Relationships xmlns="${PAKET}"><Relationship Id="rId1" Type="${ILISKI}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+      `${XML}<Relationships xmlns="${PAKET}"><Relationship Id="rId1" Type="${ILISKI}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     ],
     [
       'xl/workbook.xml',
-      `${xml}<workbook xmlns="${ANA}" xmlns:r="${ILISKI}"><sheets><sheet name="${kacir(sayfa)}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      `${XML}<workbook xmlns="${ANA}" xmlns:r="${ILISKI}"><sheets>${sayfalar
+        .map((s, i) => `<sheet name="${kacir(s.ad)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
+        .join('')}</sheets></workbook>`,
     ],
     [
       'xl/_rels/workbook.xml.rels',
-      `${xml}<Relationships xmlns="${PAKET}"><Relationship Id="rId1" Type="${ILISKI}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+      `${XML}<Relationships xmlns="${PAKET}">${no
+        .map((i) => `<Relationship Id="rId${i}" Type="${ILISKI}/worksheet" Target="worksheets/sheet${i}.xml"/>`)
+        .join('')}</Relationships>`,
     ],
-    ['xl/worksheets/sheet1.xml', `${xml}<worksheet xmlns="${ANA}"><sheetData>${govde}</sheetData>${birlesikXml}</worksheet>`],
+    ...sayfalar.map((s, i): [string, string] => [`xl/worksheets/sheet${i + 1}.xml`, sayfaXml(s.satirlar, s.birlesik ?? [])]),
   ]);
 }
 

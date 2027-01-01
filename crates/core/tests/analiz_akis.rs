@@ -25,7 +25,17 @@ use equiset_core::analiz::{
     TauYokNedeni, analiz_dosyasi_oku, analiz_ornegi, analiz_ornegi_dengesi, sonuc_degerleri,
     tasarim_kur, tau,
 };
-use equiset_core::{Allocator, BalanceReport, Ozet, RaporSatiri, SatirTuru, sonuc_yaz};
+use equiset_core::{Allocator, BalanceReport, Dil, Duzey, Ozet, RaporSatiri, SatirTuru, sonuc_yaz};
+use std::borrow::Cow;
+
+/// Düzeyin Türkçe görünen adı (analiz sonucundaki `duzey` metni); işaretli düzeyler metin
+/// kümesinden.
+fn duzey_tr(d: &Option<Duzey>) -> Option<&str> {
+    d.as_ref().map(|d| match d.goster(Dil::Tr) {
+        Cow::Borrowed(s) => s,
+        Cow::Owned(_) => unreachable!("Duzey::goster ödünç metin döner"),
+    })
+}
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::SeedableRng;
 use rust_xlsxwriter::{Format, Formula, Workbook};
@@ -802,13 +812,13 @@ fn k3_denge_yalniz_smd_ve_sayi() {
                 && !tabaka_mi(a)
                 && secenek_sayilari(a).0.min(secenek_sayilari(a).1) < 10
         })
-        .map(|a| (a.degisken.as_str(), a.duzey.as_deref().unwrap()))
+        .map(|a| (a.degisken.as_str(), duzey_tr(&a.duzey).unwrap()))
         .collect();
     println!("atamada az kişili seçenekler (İl dışında): {az:?}");
     let trabzon = atama
         .satirlar
         .iter()
-        .find(|a| a.duzey.as_deref() == Some("Trabzon"))
+        .find(|a| duzey_tr(&a.duzey) == Some("Trabzon"))
         .expect("Trabzon satırı yok");
     assert_eq!(secenek_sayilari(trabzon), (1, 1));
     assert!(!satirlar.iter().any(|r| r["degisken"] == "İl"));
@@ -829,9 +839,9 @@ fn k3_denge_yalniz_smd_ve_sayi() {
         .filter(|a| !tabaka_mi(a))
         .filter(|a| {
             a.tur != SatirTuru::Duzey
-                || !az.contains(&(a.degisken.as_str(), a.duzey.as_deref().unwrap()))
+                || !az.contains(&(a.degisken.as_str(), duzey_tr(&a.duzey).unwrap()))
         })
-        .map(|a| (a.degisken.as_str(), a.duzey.as_deref()))
+        .map(|a| (a.degisken.as_str(), duzey_tr(&a.duzey)))
         .collect();
     let gosterilen: Vec<(&str, Option<&str>)> = satirlar
         .iter()
@@ -849,7 +859,7 @@ fn k3_denge_yalniz_smd_ve_sayi() {
         .filter(|(h, a)| {
             h.tur == SatirTuru::Duzey
                 && !tabaka_mi(a)
-                && !az.contains(&(a.degisken.as_str(), a.duzey.as_deref().unwrap()))
+                && !az.contains(&(a.degisken.as_str(), duzey_tr(&a.duzey).unwrap()))
         })
         .min_by_key(|(_, a)| secenek_sayilari(a).0 + secenek_sayilari(a).1)
         .expect("gösterilen seçenek satırı yok");
@@ -862,7 +872,7 @@ fn k3_denge_yalniz_smd_ve_sayi() {
     );
     let r = satirlar
         .iter()
-        .find(|r| r["degisken"] == h.degisken.as_str() && r["duzey"] == h.duzey.as_deref().unwrap())
+        .find(|r| r["degisken"] == h.degisken.as_str() && r["duzey"] == duzey_tr(&h.duzey).unwrap())
         .expect("seçenek satırı sonuçta yok");
     let smd = r["smd"].as_f64().expect("SMD yok");
     assert!(en_cok_iki_ondalik(smd), "{smd}");
@@ -976,7 +986,7 @@ fn k3a_dokuz_on_gizli_on_on_gorunur() {
             atama
                 .satirlar
                 .iter()
-                .find(|a| a.duzey.as_deref() == Some(dz))
+                .find(|a| duzey_tr(&a.duzey) == Some(dz))
                 .unwrap_or_else(|| panic!("{dz} yok")),
         )
     };
@@ -1103,7 +1113,7 @@ fn atama_sayisi(atama: &BalanceReport, degisken: &str, duzey: Option<&str>) -> (
         atama
             .satirlar
             .iter()
-            .find(|a| a.degisken == degisken && a.duzey.as_deref() == duzey)
+            .find(|a| a.degisken == degisken && duzey_tr(&a.duzey) == duzey)
             .unwrap_or_else(|| panic!("{degisken} = {duzey:?} yok")),
     )
 }
@@ -1352,7 +1362,10 @@ fn s2_smd_yuvarlanmis() {
         let h = ham
             .satirlar
             .iter()
-            .find(|h| (&h.degisken, &h.duzey, h.tur) == (&r.degisken, &r.duzey, r.tur))
+            .find(|h| {
+                (h.degisken.as_str(), duzey_tr(&h.duzey), h.tur)
+                    == (r.degisken.as_str(), r.duzey.as_deref(), r.tur)
+            })
             .expect("satır ham raporda yok");
         match (h.smd, r.smd) {
             (Some(h), Some(r)) => {
@@ -1503,7 +1516,10 @@ fn k3_atama_smd_yan_yana() {
         let a = atama
             .satirlar
             .iter()
-            .find(|a| (&a.degisken, &a.duzey, a.tur) == (&r.degisken, &r.duzey, r.tur))
+            .find(|a| {
+                (a.degisken.as_str(), duzey_tr(&a.duzey), a.tur)
+                    == (r.degisken.as_str(), r.duzey.as_deref(), r.tur)
+            })
             .unwrap_or_else(|| panic!("{} atamada yok", r.degisken));
         assert_eq!(r.smd_atama, a.smd.map(iki), "{} {:?}", r.degisken, r.duzey);
         for x in [r.smd, r.smd_atama].into_iter().flatten() {

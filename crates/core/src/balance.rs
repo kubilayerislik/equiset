@@ -6,10 +6,11 @@ use rand_chacha::ChaCha20Rng;
 
 use crate::config::{LevelMerge, Role};
 use crate::encode::matrix::{KapaliOkuma, RawColumn, ham_sutun, kapali_okuma};
-use crate::encode::{EncodedColumn, build_levels};
-use crate::error::CoreError;
+use crate::encode::{Duzey, EncodedColumn, build_levels};
+use crate::error::{CoreError, ayrinti};
 use crate::kriter::Grup;
 use crate::math::{hipergeometrik_olasilik, ki_kare_ust, t_iki_yonlu_p};
+use crate::metin::Dil;
 use crate::rerand::AllocationResult;
 use crate::rng::{Akis, aralikli, kapali_uretec, uretec};
 use crate::schema::{Value, interpret_with};
@@ -108,13 +109,23 @@ pub struct TestSonucu {
     pub permutasyon: Option<u32>,
 }
 
+/// Eksik göstergesinin satırı (spec §4.3): göstergenin geldiği sütun (`ParsedSheet::headers`
+/// dizini, `ColumnSpec::index`). Satırın görünen adı ("Eksik: <başlık>") yazılırken kurulur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct GostergeSatiri {
+    pub sutun: u32,
+}
+
 /// Rapor satırı.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RaporSatiri {
-    /// Başlık; gösterge için "Eksik: <başlık>".
+    /// Sütunun başlığı (gösterge satırında da; görünen ad `gorunen_ad`).
     pub degisken: String,
-    pub duzey: Option<String>,
+    pub duzey: Option<Duzey>,
+    /// Yalnızca `tur = Gosterge` satırında.
+    pub gosterge: Option<GostergeSatiri>,
     pub tur: SatirTuru,
     pub deney: Ozet,
     pub kontrol: Ozet,
@@ -124,6 +135,16 @@ pub struct RaporSatiri {
     pub test: Option<TestSonucu>,
     pub eksik_t: u32,
     pub eksik_c: u32,
+}
+
+impl RaporSatiri {
+    /// Satırın verilen dildeki adı: başlık; gösterge satırında "Eksik: <başlık>".
+    pub fn gorunen_ad(&self, dil: Dil) -> String {
+        match self.gosterge {
+            Some(_) => (dil.metinler().deger.gosterge)(&self.degisken),
+            None => self.degisken.clone(),
+        }
+    }
 }
 
 /// |SMD| ≥ 0,1 mi?
@@ -224,7 +245,7 @@ fn oran(sayi: u32, n: u32) -> Option<f64> {
 /// Bir düzeyin satırı (test dışarıda doldurulur). `etiket`: true = Deney.
 fn duzey_satiri(
     degisken: String,
-    duzey_adi: Option<String>,
+    duzey_adi: Option<Duzey>,
     tur: SatirTuru,
     d: usize,
     duzey: &[usize],
@@ -245,6 +266,7 @@ fn duzey_satiri(
     RaporSatiri {
         degisken,
         duzey: duzey_adi,
+        gosterge: None,
         tur,
         deney: Ozet::Oran {
             n: nt,
@@ -398,9 +420,7 @@ fn kategorik_test(
 /// Deney ve Kontrol kişileri (kişi sırasıyla): `persons` dizini ve etiket (true = Deney).
 fn deney_kontrol(result: &AllocationResult) -> Result<(Vec<usize>, Vec<bool>), CoreError> {
     if result.atama.gruplar.len() != result.kodlama.persons.len() {
-        return Err(CoreError::IcHata(
-            "denge: grup sayısı kişi sayısı değil".into(),
-        ));
+        return Err(CoreError::IcHata(ayrinti!(ic_denge_grup_sayisi)));
     }
     let mut secili: Vec<usize> = Vec::new();
     let mut etiket: Vec<bool> = Vec::new();
@@ -421,9 +441,11 @@ fn deney_kontrol(result: &AllocationResult) -> Result<(Vec<usize>, Vec<bool>), C
 }
 
 /// Sayı bilgisinin satırları: `Sayisal` ve (`gostergeli` ise) `Gosterge`. `gozlem`: seçili
-/// kişilerin gözlenen değerleri (eksik `None`). Gösterge testi `rng`den çekebilir.
+/// kişilerin gözlenen değerleri (eksik `None`). Gösterge testi `rng`den çekebilir. `sutun`:
+/// sütunun `ColumnSpec::index`'i (gösterge satırının yapısı).
 fn sayisal_satirlar(
     baslik: &str,
+    sutun: u32,
     gozlem: &[Option<f64>],
     etiket: &[bool],
     gostergeli: bool,
@@ -445,6 +467,7 @@ fn sayisal_satirlar(
     satirlar.push(RaporSatiri {
         degisken: baslik.to_string(),
         duzey: None,
+        gosterge: None,
         tur: SatirTuru::Sayisal,
         deney: Ozet::Sayisal {
             n: ot.0,
@@ -465,13 +488,14 @@ fn sayisal_satirlar(
     if gostergeli {
         let duzey: Vec<usize> = gozlem.iter().map(|g| usize::from(g.is_none())).collect();
         let mut s = duzey_satiri(
-            format!("Eksik: {baslik}"),
+            baslik.to_string(),
             None,
             SatirTuru::Gosterge,
             1,
             &duzey,
             etiket,
         );
+        s.gosterge = Some(GostergeSatiri { sutun });
         s.test = kategorik_test(&duzey, 2, etiket, rng);
         satirlar.push(s);
     }
@@ -481,7 +505,7 @@ fn sayisal_satirlar(
 /// `duzeyler` dizini.
 fn secenek_satirlari(
     baslik: &str,
-    duzeyler: &[String],
+    duzeyler: &[Duzey],
     duzey: &[usize],
     etiket: &[bool],
     rng: &mut ChaCha20Rng,
@@ -524,7 +548,7 @@ pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreErro
             .columns
             .iter()
             .position(|c| c.index == var.source)
-            .ok_or_else(|| CoreError::IcHata("denge: değişken sütunu yapılandırmada yok".into()))?;
+            .ok_or_else(|| CoreError::IcHata(ayrinti!(ic_denge_sutun_yok)))?;
         let spec = &result.config.columns[ci];
         if var.role == Role::Numeric {
             let ayirici =
@@ -545,6 +569,7 @@ pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreErro
             );
             sayisal_satirlar(
                 &var.header,
+                var.source,
                 &gozlem,
                 &etiket,
                 gostergeli,
@@ -605,8 +630,10 @@ pub fn denge_raporu(result: &AllocationResult) -> Result<BalanceReport, CoreErro
 /// `kapali_uretec(tohum, spec.index)`. Bir kapalı sütunu gizlemek, göstermek ya da tablodaki
 /// yerini değiştirmek başka hiçbir satırın *p* değerini değiştirmez; dengelenenlerin akışına
 /// (`Akis::Permutasyon`) dokunulmaz. Satırlar `satirlari_temizle`'den geçirilmelidir.
+/// `bicim_surumu`: düzey anahtarlarının kuralı (`level_key_surumle`), atamayla aynı.
 pub(crate) fn kapali_raporu(
     result: &AllocationResult,
+    bicim_surumu: u32,
 ) -> Result<(Vec<RaporSatiri>, Vec<Uyari>), CoreError> {
     let kod = &result.kodlama;
     let (secili, etiket) = deney_kontrol(result)?;
@@ -624,7 +651,7 @@ pub(crate) fn kapali_raporu(
             Some(KapaliOkuma::Oku { rol, ayirici }) => (rol, ayirici),
         };
         let rng = &mut kapali_uretec(result.config.seed, spec.index);
-        let (ham, uyari) = ham_sutun(&result.sayfa, spec, ci, rol, ayirici);
+        let (ham, uyari) = ham_sutun(&result.sayfa, spec, ci, rol, ayirici, bicim_surumu);
         uyarilar.extend(uyari);
         match ham {
             RawColumn::Numeric(col) => {
@@ -635,6 +662,7 @@ pub(crate) fn kapali_raporu(
                 let gostergeli = kod.persons.iter().any(|&p| col[p as usize].is_none());
                 sayisal_satirlar(
                     &spec.header,
+                    spec.index,
                     &gozlem,
                     &etiket,
                     gostergeli,
@@ -643,7 +671,7 @@ pub(crate) fn kapali_raporu(
                 );
             }
             RawColumn::Categorical(col) => {
-                let keys: Vec<Option<String>> = kod
+                let keys: Vec<Option<Duzey>> = kod
                     .persons
                     .iter()
                     .map(|&p| col[p as usize].clone())
@@ -654,10 +682,10 @@ pub(crate) fn kapali_raporu(
                     .merges
                     .iter()
                     .filter_map(|m| {
-                        let from: Vec<String> = m
+                        let from: Vec<Duzey> = m
                             .from
                             .iter()
-                            .filter(|f| keys.iter().any(|k| k.as_deref() == Some(f.as_str())))
+                            .filter(|f| keys.iter().any(|k| k.as_ref() == Some(*f)))
                             .cloned()
                             .collect();
                         (!from.is_empty()).then(|| LevelMerge {
@@ -670,9 +698,9 @@ pub(crate) fn kapali_raporu(
                 let duzey: Vec<usize> = secili
                     .iter()
                     .map(|&i| {
-                        tablo.assignment[i].map(|a| a as usize).ok_or_else(|| {
-                            CoreError::IcHata("kapalı: düzeyi atanmamış kişi".into())
-                        })
+                        tablo.assignment[i]
+                            .map(|a| a as usize)
+                            .ok_or_else(|| CoreError::IcHata(ayrinti!(ic_kapali_atanmamis)))
                     })
                     .collect::<Result<_, _>>()?;
                 secenek_satirlari(
@@ -714,17 +742,18 @@ fn temizle_ic(
     kati: bool,
 ) -> Result<(), CoreError> {
     for (i, satir) in satirlar.iter_mut().enumerate() {
+        // Uyarı başlığı ve gösterge olduğunu taşır; adı arayüz kendi dilinde kurar.
         let degisken = satir.degisken.clone();
+        let gosterge = satir.gosterge.is_some();
         let mut kontrol = |alan: &str, yol: &str, x: &mut Option<f64>| -> Result<(), CoreError> {
             if x.is_some_and(|v| !v.is_finite()) {
                 if kati {
-                    return Err(CoreError::IcHata(format!(
-                        "denge: sonlu olmayan değer: satirlar[{i}].{yol}"
-                    )));
+                    return Err(CoreError::IcHata(ayrinti!(denge_sonlu_degil(i, yol))));
                 }
                 *x = None;
                 uyarilar.push(Uyari::SonluOlmayanIstatistik {
                     degisken: degisken.clone(),
+                    gosterge,
                     alan: alan.to_string(),
                 });
             }
@@ -785,6 +814,7 @@ mod tests {
         RaporSatiri {
             degisken: "Yaş".into(),
             duzey: None,
+            gosterge: None,
             tur: SatirTuru::Sayisal,
             deney: Ozet::Sayisal {
                 n: 5,
@@ -850,13 +880,37 @@ mod tests {
             vec![
                 Uyari::SonluOlmayanIstatistik {
                     degisken: "Yaş".into(),
+                    gosterge: false,
                     alan: "smd".into()
                 },
                 Uyari::SonluOlmayanIstatistik {
                     degisken: "Yaş".into(),
+                    gosterge: false,
                     alan: "p".into()
                 },
             ]
+        );
+    }
+
+    /// Gösterge satırının uyarısı adı dile göre kurmaz: başlığı ve gösterge olduğunu taşır,
+    /// metni arayüz kendi dilinde kurar.
+    #[test]
+    fn gosterge_uyarisi_dile_bagli_ad_tasimaz() {
+        let mut s = satir(Some(f64::NAN), Some(0.5));
+        s.degisken = "Age".into();
+        s.tur = SatirTuru::Gosterge;
+        s.gosterge = Some(GostergeSatiri { sutun: 0 });
+        let mut r = rapor(s);
+        let mut u = Vec::new();
+        temizle_ic(&mut r.satirlar, &mut u, false).unwrap();
+        assert_eq!(
+            serde_json::to_value(&u).unwrap(),
+            serde_json::json!([{
+                "kod": "SONLU_OLMAYAN_ISTATISTIK",
+                "degisken": "Age",
+                "gosterge": true,
+                "alan": "smd"
+            }])
         );
     }
 

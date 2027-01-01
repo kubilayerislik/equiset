@@ -1,0 +1,8 @@
+{
+  "basliklar": ["ID", "Age", "Gender", "Education", "City"],
+  "satirlar": [
+    ["K001", "19", "Male", "Doctorate", "Antalya"],
+    ["K002", "55", "Female", "High school", "Istanbul"],
+    ["K003", "27", "Female", "Master's", "Antalya"]
+  ]
+}

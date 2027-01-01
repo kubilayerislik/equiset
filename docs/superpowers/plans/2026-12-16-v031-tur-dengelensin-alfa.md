@@ -1047,6 +1047,12 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
     - **Üç test verisinin adı** (`web/kilavuz/typst.test.ts:455, 468, 473`): yalnızca altın dosya adlarına ya da
       yollarına yansımıyorsa değiştirilir; yansıyorsa olduğu gibi kalır. Görev 24c'de denetlenir.
 - [ ] **Görev 24b: Çekirdek APA metinleri ve altın yenilemesi, tek commit** (Görev 19'dan sonra).
+  - **Altın yenileme ve kanca** (proje sahibi, 20 Aralık 2026; karar verildi). Altın dosyalar projenin kendi aracının
+    ürettiği çıktılardır.
+    - Araç dosyaları kendi içinde yazıyorsa (cargo/pnpm yenileme modu) bu, kanca kuralının kapsamında değildir.
+    - Yenileme komut satırında `>` ya da `tee` ile yazıyorsa üreticiye bir çıktı yolu seçeneği eklenir (ör.
+      `--cikti testdata/altin/…`). Bu değişiklik, commit'ten önce sahibe gösterilen farka girer.
+    - Kancayı atlatmak için başka bir yol (geçici dosya + `cp`, satır içi node) kullanılmaz.
   - Kapsam: "Ort. (SS)" (yalnızca Türkçe tablo), Not cümlesi (TR ve EN), "orantılı dağıtım yapılamadı" ve EN
     " Stratified allocation was not possible.", dipnot metinleri.
   - **Akış (proje sahibi, 20 Aralık 2026; karar verildi, 2. yol; açık soru kapandı).** "Ayrı commit" isteği geri
@@ -1087,7 +1093,8 @@ ve (b) doğrulama görevleri, paralel çalışma kuralıyla v031'in pilot sonras
   1. metinler ve grafik;
   2. Görev 19;
   3. altın dosyaların tek seferde yenilenmesi (onayla);
-  4. geçiş modunun kaldırılması;
+  4. geçiş modunun kaldırılması: **Görev 24b ile kapandı** (proje sahibi, 20 Aralık 2026). `APA_GOSTER_GECIS` ve
+     `KAPALI_AKIS_GECIS`, altın yenilemesiyle aynı commit'te kaldırıldı;
   5. kılavuzun yeniden üretilmesi (kısa son sayfa denetimi dahil);
   6. son inceleme ve yayım (her adım onayla).
 
@@ -1208,6 +1215,325 @@ v050 Görev 6). Yürütme: küçük bir görev, kendi gözden geçirmesiyle.
     3. onaydan sonra `gorev28`'de commit, push ve CI;
     4. CI yeşilse v031'e birleştirme.
 
+### Task 31: Kılavuzun yeniden üretilmesi, sıranın 5. adımı (proje sahibi kararı, 20 Aralık 2026; karar verildi)
+
+**İki aşama.**
+- **A. Kaynak ve doğrulama.**
+  - Bekleyen bütün kılavuz değişiklikleri uygulanır (aşağıdaki liste).
+  - Görsel üreticisi v0.3.1 ekranlarına uyarlanır.
+  - Deneme görselleri ve deneme PDF'iyle sayfa denetimi yapılır:
+    - bölüm içinde üçte birden büyük boşluk yok;
+    - başlık, giriş ve görsel aynı sayfada;
+    - hiçbir bölüm kısa bir son sayfayla bitmiyor;
+    - "son iki paragraf" kuralının kısa sayfaya yol açıp açmadığı raporlanır.
+  - Gerekirse önce metin kısaltılır; yazı boyutu ve boşluklar küçültülmez.
+- **B. Yayım adayında, tek sefer.**
+  - Sürüm 0.3.1'e çekilir (ayrı commit; onayla).
+  - O commit'in CI yapıtındaki HTML (`equiset-yapit`) görsellerin kaynağıdır. Yerel derleme kullanılmaz; yerel ve CI
+    SHA'ları farklıdır.
+  - `YAYIMLANAN_SHA256` bu yapıtın SHA'sı olur, `KILAVUZ_SURUMU` ise `0.3.1`.
+  - Görseller, `metinler.json` ve PDF bu dosyadan bir kez üretilip commit edilir.
+
+**A aşamasında CI'ın yeşil kalması** (proje sahibi, 20 Aralık 2026; karar verildi).
+- A, `kilavuz-a` dalında ve ayrı bir klasörde yürür.
+- Görseller ve `metinler.json`, v031'in bir CI yapıtından üretilir. `YAYIMLANAN_SHA256` o yapıtın SHA'sıdır.
+- Yerel derleme kullanılmaz; `metinler.json` HTML'in SHA'sını taşıdığı için yerel ve CI çıktıları birebir aynı
+  olamaz.
+- Kesin üretim yalnızca B'dedir.
+- Sıra: önce Görev 31a v031'e girer; A, o commit'in CI yapıtıyla başlar.
+
+- [ ] **Görev 31a: Tek değerli ve boş hücreli sütun iletisi** (proje sahibi, 20 Aralık 2026; karar verildi).
+  - Bilgiler adımında satırın altında yazar (yer tutucu): "“Burs” sütununda tek bir değer (“Evet”) ve boş
+    hücreler var. Boş hücreler eksik sayılır. Boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın."
+    Sütun adı ve değer, dosyadakilerdir.
+  - Testler:
+    - tek değer + boş → ileti var;
+    - iki değer + boş → ileti yok;
+    - tek değer, boş yok → "herkeste aynı" kilidi (Görev 17'nin davranışı değişmez).
+  - Kılavuz 4.4 ileti için bir cümle alır; bu cümle A aşamasında yazılır.
+  - **Denetim ve rapor (değişiklik yok).** Eksik veri yöntemi "bilgisi eksik kişileri gruplara alma" iken böyle bir
+    sütun açıksa, boş hücreli herkes dışarıda kalır. Sonuç ekranı ya da bir uyarı, dışarıda kalan kişi sayısını
+    açıkça söylüyor mu? Söylemiyorsa proje sahibine getirilir; şimdi değiştirilmez.
+
+**Etiket kuralı.** CI'daki "Kılavuz sürümünün etiketi" adımı ve `yontemKilavuzu`:
+- etiket varsa alınır;
+- etiket yoksa ve `KILAVUZ_SURUMU`, `web/package.json` sürümünün `-dev`'siz hâline eşitse, yöntem kılavuzu
+  çalışma ağacından okunur ve bir uyarı satırı yazılır;
+- öteki durumlarda adım düşer.
+
+Üç durum testle sınanır. Adım devre dışı bırakılmaz.
+
+**Baskı tarihi.** `BASKI_TARIHI` yayım günüdür. Yayım kayarsa yalnızca `BASKI_TARIHI` ile typst testindeki
+tarihler değişir ve PDF yeniden derlenir. Görseller, `metinler.json` ve HTML SHA'sı değişmez; PDF'in iki
+derlemede aynı SHA'yı verdiği yeniden doğrulanır.
+
+**B'de SHA zinciri.**
+1. Sürüm commit'i, 2. kılavuz commit'i, 3. main birleştirmesi, 4. etiket.
+2. HTML'in SHA'sı her adımda okunur ve aynı olmalıdır.
+3. Farklıysa durulur ve proje sahibine bildirilir.
+
+Bu denetim `docs/surum-yayimlama.md`'ye de yazıldı.
+
+**Bekleyen kılavuz değişiklikleri, tek liste:**
+1. Görev 24'ün bekleyen yaması (`docs/superpowers/plans/bekleyen/kilavuz-metin-gorev24.patch`).
+2. Görev 24'ün 7d-1, 7d-2, 9b ve 10 metinleri (metin tablosu, Kararlar). Yamanın kapsayıp kapsamadığı denetlenir.
+3. Görev 24c:
+   - tabakalama uyarısının son cümlesi;
+   - gri satır metni;
+   - "kullanılamaz" yazısı;
+   - "türü değiştir"in yalnızca kullanılamaz satırda gizlenmesi.
+4. Görev 25'in 6.4 listesi ("Bekleyen yamaya 5. adımda eklenecek değişiklikler").
+5. Görev 27:
+   - ④ yönü v0.3.0'daki gibi kalır;
+   - Fark sütunu işaretsizdir;
+   - ekran okuyucu metni.
+6. Görev 24b:
+   - "Ort. (SS)";
+   - CONSORT'suz Not cümlesi;
+   - "Orantılı dağıtım yapılamadı".
+7. Görev 14'ün pilot sonrası kalanlarından APA kutusunun metni. Karar sütununun dili ("Fark anlamlı / anlamlı
+   değil") ve "Ort. (SS)" zaten karara bağlandı (metin tablosu, Kararlar); APA kutusunun metni bu kararlara göre
+   yazılır (proje sahibi, 20 Aralık 2026).
+8. Görev 18 ve 20: kimlik benzeri sütunların neden cümlesi (madde 10'un yeni metni).
+9. "Eşit dağıt" taramasının kılavuz satırları, görsellerin metin dosyası ve `gorseller.gorsel.ts:620`'deki eski
+   etiket.
+10. Kısa son sayfa kuralı ve "son iki paragraf" kuralının raporu.
+11. Kılavuzun ilk iki satırı (sürüm), `KILAVUZ_SURUMU`, `YAYIMLANAN_SHA256` ve `kilavuz.test.ts`'teki SHA
+    (`docs/surum-yayimlama.md`).
+12. Kılavuzdaki `{{…}}` ekran alıntılarının yeni `metinler.json`'la tutarlılığı.
+13. **Tek değerli ve boş hücreli sütun** (`docs/v031-istekler.md` §5.2). Soru kapandı (proje sahibi, 20 Aralık
+    2026): boş hücre eksik sayılmaya devam eder. Gerekçe: pilotta geri bildirim yok; "boş = hayır" tahmini veri
+    uydurmak olur. Kılavuz 4.4 bunu bir cümleyle anlatır. Ekrandaki metin ayrıca sahibe sunuldu.
+
+### Task 32: Eksik veri yüzünden dışarıda kalanlar satırı (proje sahibi kararı, 20 Aralık 2026; ilke olarak; kılavuzun B aşamasından önce)
+
+- **İlke.** Sonuç ekranında, eksik bilgi yüzünden gruplara alınmayan kişi varsa ayrı bir satır gösterilir. Yer
+  tutucu metin: "Eksik bilgi yüzünden 42 kişi (listenin %35'i) gruplara alınmadı: Burs 40, Yaş 3. Bir kişi birden
+  fazla bilgide eksik olabilir."
+- **Sıralama ve sınır.** Sütunlar eksik sayısına göre azalan sırada yazılır. En çok 5 sütun yazılır; kalanlar için
+  "ve N bilgi daha" eklenir.
+- [ ] **Önce rapor (uygulamadan).** Şunlar ekran görüntüsüyle proje sahibine getirilir:
+  - kullanıcının bugün Sonuç ekranında ve Excel'de (Parametreler, APA Not'u) bu durumda tam olarak ne gördüğü;
+  - satırın nereye konacağı (Sonuç kartı mı, uyarı listesi mi) ve hangi dosyalara dokunacağı;
+  - çekirdeğe ya da altın dosyalara dokunması gerekip gerekmediği. Gerekiyorsa durulur.
+- Kılavuzun A aşamasına 6.2 için not düşüldü: satır onaylanınca kılavuzda anlatılır.
+- [x] Önce rapor: `docs/superpowers/specs/2026-12-20-gorev32-rapor/` (`353d8c4`).
+- **Kararlar** (proje sahibi, 20 Aralık 2026):
+  - **Yer.** Satır, Sonuç kartında "gruba alınmayan N" satırının hemen altında, onun dökümü olarak durur.
+  - **Yüzdenin paydası.** Listedeki bütün satır sayısıdır (Parametreler'deki `n_toplam`).
+  - **Rastgele dışarıda kalanlar.** Döküm cümlesi: "Öteki N kişi, grup sayıları listeden az olduğu için rastgele
+    seçimle dışarıda kaldı."
+    - "rastgele seçilmedi" ifadesi kullanılmaz, çünkü ters anlaşılabilir.
+    - Cümle yalnızca iki neden birlikte varsa gösterilir: eksik veri yüzünden dışarıda kalan kişi var ve rastgele
+      dışarıda kalan kişi var.
+  - **Veri yolu: W** (proje sahibi, 20 Aralık 2026).
+    - Sütun başına eksik sayıları çekirdekten WASM sonucuna bir alan olarak eklenir (`crates/wasm`).
+    - Bir test, ekrandaki toplamın ve sütun başına sayıların çekirdeğin gerçekten dışarıda bıraktıklarıyla aynı
+      olduğunu gösterir. Bir kişinin birden fazla sütunda eksik olduğu durum da teste dahildir.
+    - Yer, yüzde paydası ve rastgele dışarıda kalanlar kararları geçerlidir.
+  - **Uygulayıcının sorusu üzerine kararlar** (proje sahibi, 20 Aralık 2026):
+    - **Dosya listesine eklenenler:** `web/src/protocol.ts`, `web/src/wasm-istemci-cekirdek.ts` ve
+      `web/src/wasm-istemci-cekirdek.test.ts`. Gerekçe: Worker iletisi, sonuçtan yalnızca belirli alanları
+      kopyalıyor.
+    - **Alan.** Sütun adı ve sayıdan oluşan bir liste. Yalnızca "gruplara alma" yönteminde dolar ve yalnızca eksiği
+      olan sütunları içerir.
+    - **Görünüm:**
+      1. Sıfıra yuvarlanan yüzde "%1'den az" diye yazılır.
+      2. Herkes dışarıda değilken 100'e yuvarlanan yüzde "%99'dan fazla" diye yazılır.
+      3. Rastgele dışarıda kalanlar cümlesi aynı satırın sonuna gelir.
+      4. Sütun adı, dosyadaki başlık metnidir.
+      5. Noktalama: "…: A 5, B 4, C 1 ve 2 bilgi daha."
+      6. "Bir kişi birden fazla bilgide eksik olabilir." cümlesi yalnızca sütun sayılarının toplamı dışarıda kalan
+         kişi sayısından büyükse görünür.
+    - **Testler:**
+      - %1'den az;
+      - %99'dan fazla;
+      - tek sütun;
+      - altıdan fazla sütun (taşma);
+      - çakışan eksikler (ek cümle var);
+      - çakışmasız eksikler (ek cümle yok).
+  - **Görev 32 düzeltme kararları** (proje sahibi, 20 Aralık 2026):
+    1. **Uç yüzdeler doğal biçimde yazılır:** "(listenin %1'inden azı)" ve "(listenin %99'undan fazlası)".
+       - Bu iki uç biçim önceki "%1'den az" ve "%99'dan fazla" kararının yerini alır.
+       - Test: 1'den 99'a kadar her tam yüzdenin iyelik eki (%43'ü, %40'ı, %50'si, %70'i, %10'u, %6'sı …) ve iki uç
+         biçim, beklenen metinle karşılaştırılır.
+       - Beklenen ekler testte elle yazılmış bir tablodan gelir; eki üreten işlevden türetilmez.
+    2. **`web/src/model/durum.test.ts` dosya listesine eklenir.** Yeni alan zorunlu olur.
+
+### Task 33: Şube satırında anahtarın kayması (proje sahibi kararı, 20 Aralık 2026; kılavuzun B aşamasından önce)
+
+- **Sorun.** Bilgiler adımında, herkeste aynı değeri olan bir sütunun satırında açma/kapama anahtarı sağda
+  durmuyor, kendi satırına düşüyor. Kılavuz görseli: `varyant-sabit.png`, 1280 px.
+- **Sıra.** Önce testi yaz, sonra yalnızca CSS'i düzelt.
+- **Pencere genişlikleri.** 900 pikselin hemen altında, hemen üstünde ve 1280 pikselde denenir.
+- **Başlangıç.** Hatanın ne zaman başladığı bulunur ve raporlanır: Görev 31a mı, öncesi mi.
+- **Sayı olmayan değer uyarısına ek** (proje sahibi, 20 Aralık 2026). CSS düzeltmesiyle karışmasın diye **ayrı bir
+  commit** olur.
+  - Eksik veri yöntemi "gruplara alma" iken `SAYI_OLMAYAN_DEGER` cümlesinin sonuna şu eklenir: "Bilgisi eksik
+    kişiler gruplara alınmayacağı için bu kişiler de dışarıda kalacak."
+  - Öteki yöntemde metin aynı kalır.
+  - Uyarı her zaman o anki yöntem ayarına göre kurulur; yöntem değişince güncellenir.
+  - Testler: iki yöntem; yöntem değiştirildikten sonra Bilgiler adımına dönüş.
+- **Görev 33 kararları** (proje sahibi, 20 Aralık 2026):
+  1. **Kilitli satırın açıklaması kısaltılır:** "Herkeste aynı; dengelemeye katılamaz." (metin tablosu, Kararlar).
+     - Bu, `gorev33` dalında küçük bir commit olur.
+     - Üç genişlik testi yeniden koşar ve dar satırda metnin tek satırda kaldığı denetlenir.
+     - Kılavuzun 4.4 alıntısı A düzeltmelerinde güncellenir.
+  2. **Sonuç ekranı.** Sayı olmayan değer metnine "gruplara alma" eki konmaz; Görev 32'nin dökümü bu kişileri zaten
+     sayıyor.
+  3. **Ardından** `gorev33` v031'e `--no-ff` ile birleştirilir. CI yeşil okununca dal ve klasör temizlenir.
+  - **Ölçüm** (uygulayıcı, 20 Aralık 2026). Kısa metin yalnızca CSS ile 901 pikselde tek satıra sığmaz: tek satır
+    için yaklaşık 251 piksel gerekiyor, kalan yer yaklaşık 201 piksel. 1280 pikselde de bugünkü CSS'le 3 satıra
+    kırılır.
+  - **Karar yinelendi** (proje sahibi, 20 Aralık 2026). Açıklama yerinde kalır ve kısalır (b). Sütun adının altına
+    taşınmaz (c), çünkü o zaman anahtardan uzaklaşır.
+  - **Ek CSS değişikliği** (proje sahibi, 20 Aralık 2026). Görev 33 içinde, şimdi yapılır.
+    - 900 piksel ve üstünde kilitli satırın açıklaması daha geniş bir alan alır.
+    - 1280 pikselde açıklama tek satırda kalır; 901 pikselde en çok 2 satır kabul edilir.
+    - Anahtarın yeri değişmez.
+    - Test: 899 ve 1280 pikselde tek satır, 901 pikselde en çok 2 satır, üç genişlikte de anahtarın konumu.
+      Ölçülen satır sayıları test çıktısına yazılır.
+    - Kılavuz testleri düşerse kılavuza dokunulmaz; durulur ve bildirilir. Kılavuz B aşamasında güncellenir.
+  - **Ölçüm** (uygulayıcı, 20 Aralık 2026). Ek CSS ile de hedefler tutmadı: 1280 pikselde 2 satır (en çok 250 piksel
+    kalıyor, 251 gerekiyor), 901 pikselde 3 satır.
+  - **Son karar** (proje sahibi, 20 Aralık 2026). Bu karar ek CSS kararının ve ara metnin yerini alır.
+    - Açıklama "Herkeste aynı değer." olur.
+    - Ek CSS değişikliği yapılmaz; ilk commit'teki yerleşim düzeltmesi yeterlidir.
+    - Testler:
+      - 899, 901 ve 1280 pikselde açıklama tek satırdır;
+      - üç genişlikte de anahtarın konumu denetlenir;
+      - ölçülen satır sayıları test çıktısına yazılır.
+    - Metin tablosunun Kararlar bölümü güncellendi.
+    - Ardından `gorev33` v031'e birleştirilir ve temizlik yapılır.
+  - **Ölçüm ve düzeltme** (proje sahibi, 20 Aralık 2026). "Herkeste aynı değer." 899 ve 1280 pikselde 1 satır, 901
+    pikselde 2 satır çıktı. Ad bloğu en az 79,1, açıklama 132,5 piksel istiyor; kalan yer yaklaşık 201 piksel.
+    - **Karar: seçenek 1.** Test 899 ve 1280 pikselde tek satırı, 901 pikselde en çok 2 satırı ve üç genişlikte de
+      anahtarın konumunu denetler.
+    - **Ardından sırayla:**
+      1. commit, push ve CI;
+      2. CI yeşilse `gorev33` v031'e `--no-ff` ile birleştirilir;
+      3. birleştirmenin CI'ı yeşil okununca dal ve klasör temizlenir.
+
+### Task 31 A aşaması kararları (proje sahibi, 20 Aralık 2026; `kilavuz-a`, B'den önce)
+
+1. **5. bölümün kısa son sayfası.** Adımlar sırayla uygulanır:
+   1. Tekrar kısaltmaları yapılır. Grup adı kuralları ana metinden çıkmaz: tek cümleye iner ve "(ayrıntı: SSS)"
+      diye bağlanır.
+   2. Yetmezse ölçülür ve raporlanır: bölümdeki görsellerden biri, içindeki en küçük yazı 6 puntonun altına
+      düşmeden küçültülebiliyor mu?
+   3. Yine yetmezse kontrol listesi ve ÖNEMLİ kutusu için önerilen metinler, eski ve yeni hâliyle proje sahibine
+      gelir. Sahibi seçer. Hiçbiri uygun değilse kısa sayfa bilinen sorun olarak yazılır.
+2. **Küçük yazılı iki görsel.** `bilgiler-liste` ve `sablon-bandi` `KIRILMA_IZINLERI`'ne eklenir ve dar
+   pencereden yeniden alınır. En küçük yazının baskıda en az 6 punto olduğu ölçülüp raporlanır; değilse proje
+   sahibine dönülür.
+3. **`COK_DUZEYLI` için SSS maddesi.** SSS'ye kısa bir madde eklenir; metni önce proje sahibine gelir. Özü: her
+   seçenek ayrı bir denge koşulu sayılır; koşul arttıkça her bilgi daha gevşek dengelenir; az kişili seçenekleri
+   birleştirmek bunu önler.
+   - **Onaylı metin** (proje sahibi, 20 Aralık 2026). 9. bölüm, "Bilgiler" alt başlığına aynen girer:
+     "**{{… farklı seçenek var}} uyarısı çıkıyor.** Program bir bilgiyi dengelerken her seçeneği ayrı bir denge
+     koşulu sayar; 23 seçenekli bir sütun yirmiden fazla ayrı koşul demektir. Koşul sayısı arttıkça program her
+     birini daha az sıkı tutabilir ve her bilgi, bu sütun da dahil, daha gevşek dengelenir. Az kişili seçenekleri
+     dosyanızda birleştirin (örneğin “Diğer” altında) ya da bu bilgiyi kapalı bırakın."
+5. **Sıra (proje sahibi, 20 Aralık 2026).** Görev 32 → Görev 33 → A düzeltmeleri → B aşaması.
+7. **A düzeltme turu 1'in sonucu** (`a43fe65`, kilavuz-a). Üç nokta açık kaldı: 5. bölümün kısa sayfası, 6 puntonun
+   altındaki görseller ve yeni "…" kuralı.
+   - **Kararlar** (proje sahibi, 20 Aralık 2026):
+     1. **5. bölüm: Seçenek A ve Gelişmiş ayarlar görselinin %74'e küçültülmesi.** A, kontrol listesinin
+        kısaltılmasıdır. Görselde en küçük yazı en az 6 punto kalmalıdır; ölçülüp raporlanır. Koşullar:
+        - "Kişi sayısı tekse [[Eşit böl]] bir kişiyi hiçbir gruba almaz" bilgisi kontrol listesinde kalır.
+        - "her grupta en az 2 kişi" ifadesi yalnızca programın gerçek bir kuralıysa kalır; kodda nerede olduğu
+          raporlanır. Değilse çıkarılır.
+        - Sonuç dizilmiş PDF'te doğrulanır. 5. bölüm kısa bir son sayfayla bitmemeli. Başka hiçbir bölümde yeni kısa
+          sayfa ya da üçte birden büyük boşluk oluşmamalı. Oluşursa durulur ve sayfa görüntüleriyle proje sahibine
+          getirilir.
+        - Kontrol listesinin eski ve yeni hâli metin tablosunun Kararlar bölümüne yazılır. Kesin metin bu turda
+          çıkar ve tur bitince yazılır.
+     2. **6 punto: seçenek (a).** Kılavuz aracının yerleşim denetimi, içinde denetim öğesi olmayan blok metni (span
+        dahil) paragraf sayar. Arayüz değişmez. İki görsel yaklaşık 1100 pikselden yeniden alınır. En küçük yazının
+        en az 6 punto olduğu ölçülür; "Yeni" rozeti de buna dahildir.
+     3. **"…" kuralı onaylandı.** "…" yalnızca alıntının başında ya da sonunda olabilir. Kalan kısım en az 12
+        karakter olmalıdır; değilse denetim düşer. Testler:
+        - geçerli bir kısaltma;
+        - ortada "…" (düşer);
+        - çok kısa kalan kısım (düşer).
+8. **A düzeltme turu 2'nin sonucu** (`8961da3`). 5. bölüm düzeldi. 6 punto sorunu sürdü: yaklaşık 1100 pikselde komşu
+   öğe yardım satırının yanından üstüne geçiyor. "Yeni" rozeti ise 6 punto için yaklaşık 1040 piksel istiyor.
+   - **Kararlar** (proje sahibi, 21 Aralık 2026):
+     1. `bilgiler-liste` ve `sablon-bandi` için kırılma izni, komşu öğenin yanından üstüne ya da altına geçmesini de
+        kapsar. Bu yalnızca bu iki görsel için geçerlidir; öteki görsellerde denetim aynen kalır.
+     2. `sablon-bandi` yaklaşık 1040 pikselden alınır. "Yeni" rozeti dahil en küçük yazının en az 6 punto olduğu
+        ölçülür ve raporlanır. İstisna yoktur.
+   - **Ölçüm** (1040 px): iki görselde de yazı 5,82 punto, rozet 4,99 punto; yeterli değil.
+     - Sol sütuna kırpma (e): `bilgiler-liste` 7,34 punto; `sablon-bandi` 7,04 punto, rozet 6,03 punto. Ama bandın
+       cümlesi ortadan kesiliyor.
+     - Rozetin büyütülmesi (c): 1005 pikselde `sablon-bandi` yerleşim denetiminde düşüyor.
+   - **Kararlar** (proje sahibi, 21 Aralık 2026):
+     1. **`bilgiler-liste`: (e).** Görsel sol sütuna kırpılır ve ④ Öğrenim'e taşınır. 4. bölümdeki ⑤ maddesinin
+        sayaç cümlesi numarasız düz metne çevrilir. Eski ve yeni hâli proje sahibine getirilir.
+     2. **`sablon-bandi`.** Bant görselden çıkarılmaz. Önce şu seçenek ölçülür:
+        - **(f) İki ayrı görsel:**
+          - (i) yalnızca bant, yazısının kapladığı genişliğe kırpılmış;
+          - (ii) sol sütundaki satır, rozet ve Onayla ile birlikte.
+        - Her görselde en küçük yazı ve rozet ölçülür, yerleşim denetimi koşturulur.
+        - (f) 6 puntoyu sağlarsa uygulanır: ① banda, ② ve ③ satıra bağlanır.
+        - Sağlamazsa ölçümlerle proje sahibine getirilir. O durumda bu tek görsel için istisnaya proje sahibi karar
+          verir.
+   - **Sonuç: (e) ve (f) tuttu.** Ölçümler:
+     - `bilgiler-liste`: 7,64 punto;
+     - `sablon-bandi` (yalnızca bant): 6,59 punto;
+     - `sablon-satiri`: 7,64 punto, rozet 6,55 punto.
+   - **Kararlar** (proje sahibi, 21 Aralık 2026):
+     1. **⑤ maddesi.** Numara kalkar ve "(listenin sağ üstünde)" eklenir.
+     2. **4.4.** Art arda iki görsel konur. Alt yazıları: "Adım 2: Önceki ayarlar uygulandı bandı" ve "Adım 2: Yeni
+        bilginin satırı".
+     3. **Test kuralı.** Art arda gelen görseller tek bir grup sayılır.
+   - **Commit raporu** 5. bölüm kararının iki koşulunun sonucunu yazar:
+     - (a) "Kişi sayısı tekse …" bilgisi kontrol listesinde kaldı mı;
+     - (b) "her grupta en az 2 kişi" programın gerçek bir kuralı mı. Kuralsa kodda nerede olduğu yazılır, değilse
+       metinden çıkarıldığı belirtilir.
+   - **Ardından** tek commit ve push yapılır; CI yeşil okununca bildirilir.
+6. **SSS, sayı olmayan değerler** (proje sahibi, 20 Aralık 2026; B aşamasında yapılır). 9. bölümdeki "Sayı olmayan
+   değerlerin boş sayılacağını söylüyor." maddesinin sonuna şu eklenir: "«Bilgisi eksik kişiler» için
+   [[Gruplara alma]] seçiliyse bu kişiler gruplara alınmaz ve Sonuç ekranındaki eksik bilgi dökümünde o sütunun
+   sayısına katılır."
+   - Görev 32, `gorev32` dalında ve `../equiset-g32` çalışma klasöründe yapılır.
+   - Görev 32 ile v050 Görev 9 paralel yürür; ikisinin dosya listeleri ayrıktır.
+4. **Madde 7'nin yorumu.** Uygulayıcının yorumu doğru: 6.5, Sonuç ekranındaki APA bölümü.
+
+### v031'in kalan sırası (proje sahibi, 21 Aralık 2026)
+
+Görev 29 → kılavuzun B aşaması → son gözden geçirme ve yayım.
+
+**Kararlar** (proje sahibi, 21 Aralık 2026):
+1. **Baskı tarihi.** `BASKI_TARIHI` 23 Aralık 2026'dır. Tarih kayarsa yalnızca `BASKI_TARIHI` ve PDF yeniden üretilir.
+2. **Sütun düzeyinde "fark hesaplanamadı" (ertelendi).** Mevcut davranış korunur; v0.3.1'de arayüz değişikliği yok.
+   - Bugün atananlar arasında tek değerli kalan sütun "Herkeste aynı" diye gösterilir ve grafikten çıkar.
+   - Gerekirse v0.4.0'da yeniden ele alınır.
+3. **Kılavuzun B aşaması** plandaki sırayla başlar.
+   - HTML'in SHA'sı her adımda okunur; farklıysa durulur.
+   - main birleştirmesi, etiket ve Release her biri ayrı onayla yapılır.
+4. **El ile kontrol listesi.** Son gözden geçirmeden önce v0.3.1 için el ile kontrol listesi proje sahibine getirilir.
+   Kapsamı:
+   - Windows'ta Edge;
+   - Excel'de aç-kaydet;
+   - Sonuç satırı;
+   - denge grafiği;
+   - kılavuz PDF'i;
+   - önceki listelerden kalan maddeler.
+
+   Listeyi yayımdan önce proje sahibi uygular.
+5. **Sürüm commit'inde altın yenilemesi** (proje sahibi, 21 Aralık 2026; onay: Evet).
+   - Altı altın dosyada yalnızca şu iki satır değişebilir: Parametreler'deki `arac_surumu` (`0.3.1-dev` → `0.3.1`) ve
+     `xlsx_sha256`.
+   - Sıra:
+     1. `8aecc23`'ün CI'ı `completed`/`success` okunur;
+     2. altın dosyalar yenilenir;
+     3. fark denetlenir: Atama, Denge raporu ve APA sayfaları aynı kalmalı, başka hiçbir hücre değişmemeli;
+     4. tam takım koşturulur;
+     5. commit ve push yapılır.
+   - Başka bir fark çıkarsa durulur ve proje sahibine getirilir.
+   - CI yapıtındaki HTML'in ve lisans dosyasının SHA-256'sı, zincirin başlangıcı olarak kayda yazılır.
+
 ### Task 29: e2e testlerinde sabit tohum (proje sahibi kararı, 20 Aralık 2026; Görev 28'den sonra)
 
 Gerekçe: Görev 27'nin `b64f8c1` koşusu düştü. 10 seçenekli Love testi sabit bir tohumla koşmuyor; bu yüzden bir
@@ -1251,6 +1577,236 @@ kapatılır.
    ikinci argüman) benzeri. Öneri: "Treat any literal path that contains a backslash (or any escape sequence) as
    computed (yol = null, deny)."
 
+**Push sonrası ikinci inceleme** (v031 birleştirmesi `057a367`): bulgu 2 yinelendi. Yeni bulgu:
+4. [MEDIUM] Fail-open on error. `check-ignore` 0 ya da 1 dışında bir durum döndürürse (hata ya da zaman aşımı) yol
+   yoksayılmış sayılıyor. Bu, Görev 28'de onaylanan "çökme ve zaman aşımı engellemez" ilkesinin bilinçli sonucudur.
+   İncelemenin önerisi: yalnızca 0 "yoksayılmış" sayılsın; öteki durumlar ya engellesin ya da yolu yoksayılmış
+   saymasın.
+   - **Karar** (proje sahibi, 20 Aralık 2026; karar verildi): `check-ignore` yalnızca 0 döndürürse yol
+     "yoksayılmış" sayılır. Hata, zaman aşımı ya da başka bir durumda yol yoksayılmamış sayılır ve depo içi
+     kuralları uygulanır.
+   - Betiğin beklenmedik çöküşünde komutu engellememe ilkesi aynen kalır. Bu ikisi ayrı durumlardır.
+   - [ ] Test: `check-ignore` hata verdiğinde metin dosyasına yönlendirme reddedilir.
+
+**Gerçek bir ihlalden çıkan bulgu (20 Aralık 2026; v050 Görev 9):**
+5. [YÜKSEK, kazara oluştu] Kabuk değişkeniyle verilen hedef denetlenmiyor.
+   - Görev 9'un uygulayıcısı şu komutu çalıştırdı:
+     `cd …/equiset-v050 && f=crates/core/tests/analiz_senaryolar/mod.rs && perl -0pi -e '…' $f`
+   - Kanca hiçbir ileti vermedi ve dosya kabukla değişti.
+   - Betik doğrudan çağrılarak denendi (20 Aralık 2026). Değişken hedefli şu biçimlerin hepsi geçiyor (çıkış 0):
+     - `f=…; perl -pi -e … $f`;
+     - `f=…; sed -i '' … $f`;
+     - `f=docs/a.md; echo x > $f`.
+   - `perl -0pi` biçimi ise değişkensiz kullanıldığında engelleniyor (çıkış 2). Açık birleşik bayrakta değil,
+     değişkenle verilen hedefte.
+   - Bu yol bilerek kurulmadan da, düzenli komut yazarken ortaya çıkıyor. Bu yüzden öteki bulgulardan farklıdır.
+   - [ ] Test: yukarıdaki dört biçim reddedilir. Aynı komutta düz bir atamayla kurulan değişken çözülür; çözülemeyen
+     değişkenli hedef "hesaplanmış hedef" sayılır ve reddedilir.
+
+**Karar: Görev 30 öne alınır** (proje sahibi, 20 Aralık 2026).
+- İlk boşalan uygulayıcı yerinde, ayrı klasör (`../equiset-g30`) ve dalda (`gorev30`) yapılır.
+- **Kapsam, hepsi bir arada:**
+  - **Bulgu 5, değişkenli hedef:**
+    - aynı komuttaki düz atamalar çözülür;
+    - kancanın kendi ortamındaki değişkenler çözülür (`$TMPDIR`, `$HOME`, `$RUNNER_TEMP` vb.);
+    - döngü değişkeni, `$(…)` ve çözülemeyen öteki biçimler reddedilir.
+  - **Testler:**
+    - reddedilenler: `f=… && perl -0pi … $f`, `sed -i … $f`, `echo x > $f` ve `for f in …; do sed -i … $f; done`;
+    - serbest olan: `echo x > $TMPDIR/a`.
+  - **Daha önce kararlaştırılanlar:**
+    - ters eğik çizgili yol "hesaplanmış hedef" sayılır;
+    - iç içe `.git` depo içi sayılır;
+    - `check-ignore` yalnızca 0 döndürürse yol "yoksayılmış" sayılır.
+- **Commit'ten önce** fark, testler ve örnek komutlar proje sahibine gelir.
+- **Kararlar** (proje sahibi, 20 Aralık 2026):
+  1. **Dört sıkı seçim kalır:**
+     - `export`/`source` sonrasında değişken çözülmez;
+     - hedefte `$(…)` reddedilir;
+     - `$$` reddedilir;
+     - tek tırnak içindeki `$` değişken gibi çözülür.
+
+     `$(…)` için `/tmp` gevşetmesi yapılmaz.
+  2. **Ret iletisi doğrudan yazılmış bir örnek içerir:** "… Yolu doğrudan yazın (örneğin /tmp/equiset-log.txt) ya
+     da Edit veya Write aracını kullanın." Metin yer tutucudur.
+  3. **Koşullu onay.** İki koşul aranır:
+     - bağımsız güvenlik gözden geçirmesi kritik ya da önemli bulgu getirmez;
+     - yanlış ret ölçümünde sık kullanılan geliştirici komutlarından (cargo, pnpm, git, gh, rustup, node betikleri)
+       hiçbiri reddedilmez.
+
+     İkisi de sağlanırsa şunlar onaylıdır:
+     - `gorev30`'da commit ve push;
+     - CI `completed`/`success` okununca v031'e `--no-ff` birleştirme ve push;
+     - birleştirmeden sonra canlı kancanın üç komutla gösterilmesi:
+       - `f=docs/a.md; echo x > $f` reddedilir;
+       - `echo x > $TMPDIR/a` serbesttir;
+       - `cat docs/kullanim-kilavuzu.md` serbesttir;
+     - raporlar kayıt alanına kopyalandıktan sonra dalın (yerel ve GitHub) ve `../equiset-g30` klasörünün
+       kaldırılması.
+
+     Gözden geçirme önemli bir bulgu ya da yanlış ret getirirse commit edilmez; proje sahibine getirilir.
+- **Güvenlik gözden geçirmesinin sonucu** (20 Aralık 2026): koşullar sağlanmadı, commit edilmedi. Bulgular:
+  - `$_` ile `mkdir -p docs/new && cd $_ && echo x > a.md` geçiyor;
+  - iki gerileme var;
+  - koşullu atama yapılmış sayılıyor;
+  - `t=$(mktemp); git diff > "$t"` reddediliyor.
+- **Düzeltme kararları** (proje sahibi, 20 Aralık 2026):
+  - **(a) Düzeltme turu, commit'siz:**
+    - `$_`, `OLDPWD` ve `cd -` bilinmez sayılır.
+    - İki gerileme giderilir: dizi atamasında ve `${…}` içinde tırnak ve kaçış izlenir.
+    - Koşullu atama ya da `cd` (`&&`, `||`, `if`/`else` dalı, boru hattı) değişkeni ve çalışma klasörünü bilinmez
+      yapar.
+    - `case` dallarındaki ve `function` gövdelerindeki komutlar denetlenir.
+    - Başarısız olabilecek bir `cd` başarılı varsayılmaz.
+    - Tek tırnak içindeki `'$X'` değişken olarak çözülmez.
+  - **(b) `mktemp` istisnası.** `$(mktemp)` ve `$(mktemp -d)`, argümansız ya da yalnızca `-d` ile kullanıldığında
+    geçici klasör sayılır.
+    - İstisna şu durumlarda uygulanmaz:
+      - şablon verildiğinde;
+      - `-p` ya da `--tmpdir` verildiğinde;
+      - aynı komutta `TMPDIR` yeniden atanmışsa.
+    - Testler:
+      - `t=$(mktemp); git diff > "$t"` serbesttir;
+      - `export TMPDIR=docs; t=$(mktemp); echo x > "$t"` reddedilir.
+  - **(c) Görev 34** açılır (aşağıda).
+  - **Sonrası.** Düzeltme turundan sonra güvenlik gözden geçirmesi yeniden yapılır. Koşullu onay aynı koşullarla
+    geçerlidir:
+    - kritik ya da önemli bulgu olmamalı;
+    - sık kullanılan geliştirici komutlarından hiçbiri reddedilmemeli; `mktemp` kalıbı da buna dahildir.
+
+    Bu koşullarla commit, CI, v031'e birleştirme, üç komutla canlı gösterim ve temizlik onaylıdır. Koşullar
+    sağlanmazsa proje sahibine getirilir.
+
+- **Uygulayıcının iki yorumu üzerine kararlar** (proje sahibi, 20 Aralık 2026):
+  1. **`cd`'nin geçerli olduğu yer.** `cd` yalnızca kendi `&&` zincirinde geçerlidir. Ardından `|| exit` geliyorsa
+     komutun sonuna kadar geçerlidir. Bu yorum onaylandı, bir düzeltmeyle:
+     - `|| return`, yalnızca bir `function` gövdesinin içindeyse `|| exit` gibi sayılır.
+     - En üst düzeyde `return` çalışmayı durdurmaz; orada `cd`'den sonraki göreli hedef reddedilir.
+     - Test: en üst düzeyde `cd docs || return; echo x > a.md` reddedilir. Aynı komut bir `function` gövdesi
+       içindeyse kurala göre değerlendirilir.
+  2. **`&&`'den sonraki atama.** Atama zincir bitene kadar kesin, sonra bilinmezdir. Onaylandı; kabuğun gerçek
+     davranışıyla aynıdır.
+  - Bu düzeltme güvenlik gözden geçirmesine dahil edilir. Koşullu onay aynı koşullarla geçerlidir.
+- **İkinci güvenlik gözden geçirmesinin sonucu** (20 Aralık 2026): koşullar sağlanmadı, commit edilmedi. 7 önemli
+  bulgu çıktı, hepsi modelin kenarlarında:
+  1. `&&`/`||`'den sonra gelen `{ }` grubu koşullu sayılmıyor;
+  2. fonksiyon ve döngü gövdeleri tanımlandıkları andaki durumla denetleniyor;
+  3. `! cd` ve `|| exit | cat` biçimleri;
+  4. tırnak içindeki bir anahtar sözcük bloğu erken kapatıyor;
+  5. `$(…)` içindeki bir `case` deseni ayracı erken kapatıyor;
+  6. `cd` yalnızca dar biçimleriyle izleniyor;
+  7. zsh yönlendirmeleri tanınmıyor.
+
+  Makinedeki kabuk zsh 5.9'dur; kanca ise bash'e göre yazılmıştır.
+- **Karar: yaklaşım tersine çevrilir** (proje sahibi, 20 Aralık 2026).
+  - **(A) Kanca yalnızca açıkça tanıdığı biçimlerde durum izler; geri kalan her şey bilinmez sayılır.**
+    - **cd.** Tercih edilen sade biçimde `cd` hiç izlenmez.
+      - Komutta `cd`, `pushd`, `popd`, `builtin cd` ya da `eval` varsa göreli ve değişkenli yazma hedefleri
+        reddedilir.
+      - `cd`'siz komutlarda göreli hedefler, eskisi gibi oturumun çalışma klasörüne göre çözülür.
+    - **Değişkenler.** Yalnızca şunlar çözülür:
+      - en üst düzeyde koşulsuz düz atama;
+      - kancanın kendi ortamındaki değişkenler;
+      - `$(mktemp)` istisnası.
+
+      Şunlar değişkenleri bilinmez yapar: `{ }` grubu, `!`, `function`, döngü gövdesi, `$(…)` içinde `case` ve
+      koşullu atama.
+    - **zsh.** `>|`, `>>|`, `>!`, `&>|`, `&|` ve `<>` biçimleri eklenir. zsh'nin MULTIOS davranışı nedeniyle bir
+      komuttaki her yönlendirme hedefi ayrı ayrı denetlenir.
+    - **Yedek yol.** Yanlış ret ölçümü sık kullanılan komutlarda ret gösterirse sade biçimden dar `cd` izlemesine
+      dönülür. Dar izlemede yalnızca en üst düzeyde düz `cd`, onun `&&` zinciri ya da ardından gelen `|| exit` izlenir.
+      Bu dönüş raporlanır.
+    - **Testler.** Şunlar reddedilir:
+      - `cd /tmp || return; echo x > a.md`;
+      - `echo x > /tmp/a > docs/b.md`.
+  - **(B) Onay ölçütü:**
+    - kazara yazılabilecek hiçbir atlatma kalmamalı;
+    - canlı kancaya göre hiçbir gerileme olmamalı;
+    - sık kullanılan komutlarda yanlış ret olmamalı. Bu komutlar: cargo, pnpm, git, gh, rustup, node betikleri,
+      `mktemp` kalıbı ve `/tmp`'ye yönlendirme.
+
+    Gözden geçirici her bulguyu "kazara olası" ya da "yalnızca bilerek" diye ayırır. "Yalnızca bilerek" olanlar
+    planda "bilinen sınır" listesine yazılır ve Görev 34'e eklenir.
+  - **Koşullu onay** (B) ölçütüyle geçerlidir. Ölçüt sağlanırsa şunlar yapılır: commit, CI, v031'e birleştirme,
+    canlı gösterim ve temizlik. Sağlanmazsa proje sahibine getirilir.
+- **İkinci düzeltme turunun ardından iki ek karar** (proje sahibi, 20 Aralık 2026). İkisi de üçüncü güvenlik
+  gözden geçirmesine dahil edilir; koşullu onay (B) ölçütüyle geçerlidir.
+  1. **Mutlak yola çözülen değişken.** Değişkenli hedef kancanın ortamından (`$TMPDIR`, `$HOME` vb.) ya da
+     `$(mktemp)`'ten mutlak bir yola çözülüyorsa, komutta `cd` olsa da mutlak yol gibi değerlendirilir.
+     - `cd` yalnızca göreli hedefleri ve çözülemeyen değişkenleri etkiler.
+     - Değişken aynı komutta yeniden atanmışsa bilinmez kalır.
+     - Testler:
+       - serbest: `cd web && pnpm test > "$TMPDIR/w.log"` ve `t=$(mktemp); cd web && pnpm test > "$t"`;
+       - reddedilir: `cd /tmp && echo x > a.txt` ve `export TMPDIR=docs; cd web && echo x > "$TMPDIR/a"`.
+  2. **Tırnak içindeki sözcükler** (örneğin commit mesajındaki "eval" ya da "case") anahtar sözcük sayılmaz. Bu
+     ucuz değilse bilinen sınır olarak yazılır.
+  3. **Mutlak yol olan düz atama** (proje sahibi, 20 Aralık 2026). En üst düzeyde, koşulsuz ve değeri düz yazılmış
+     mutlak bir yol olan atama, komutta `cd` olsa da mutlak yol gibi değerlendirilir.
+     - Yol önce normalleştirilir (`..` çözülür), sonra depo dışında mı diye denetlenir.
+     - Değeri göreli olan atama (`f=docs/a.md`), komutta `cd` varken bilinmez sayılır.
+     - Testler:
+       - `f=/tmp/a.log; cd web && echo x > "$f"` serbesttir;
+       - `f=docs/a.md; cd web && echo x > "$f"` reddedilir;
+       - `f=/tmp/../<depo yolu>/docs/a.md; echo x > "$f"` reddedilir.
+     - Güvenlik gözden geçirmesi bu kuralı da kapsar. Koşullu onay (B) ölçütüyle geçerlidir.
+- **Üçüncü güvenlik gözden geçirmesinin sonucu** (20 Aralık 2026).
+  - Kazara oluşabilecek atlatma kalmadı.
+  - Canlı kancaya göre gerileme yok.
+  - Sık kullanılan komutlarda yanlış ret var; bu yüzden (B) sağlanmadı:
+    - heredoc ile `mktemp`/`$TMPDIR` kullanan komutlar;
+    - döngü değişkeni ya da `$$` ile `/tmp`'ye yazan komutlar;
+    - `cd` varken mutlak yollu düz atama.
+- **Düzeltme turu 4 kararları** (proje sahibi, 20 Aralık 2026):
+  1. **Mutlak yollu atama kuralı,** gözden geçiricinin üç notuyla:
+     - `~` yalnızca tırnaksızsa genişletilir;
+     - değerinde `*`, `?` ya da `[` olan atamaya kural uygulanmaz;
+     - birden çok kez atanmış değişken bilinmez kalır.
+  2. **Anahtar sözcük taraması,** heredoc gövdeleri çıkarılmış metin üzerinde yapılır.
+  3. **Döngü değişkeni ve `$$`, seçenek (a):**
+     - Yalnızca düz sözcükler üzerinde dönen bir döngüde (`for i in 1 2 3`) her değer yerine konarak ayrı ayrı
+       denetlenir.
+     - Glob, `$(…)` ya da değişken üzerinde dönen döngülerin değişkeni bilinmez kalır.
+     - `$$` bir sayı olarak değerlendirilir.
+     - Testler:
+       - serbest: `for i in 1 2 3; do cargo test > /tmp/run$i.log; done` ve `> /tmp/run-$$.log`;
+       - reddedilir: `for i in a ../docs/x; do echo x > /tmp/$i.md; done` ve `for f in *.md; do echo x > $f; done`.
+  4. **Çift tırnak içindeki `$(…)`** de taranır.
+  - **Sonrası.** Düzeltmeye özel güvenlik gözden geçirmesi yapılır. Koşullu onay (B) ölçütüyle geçerlidir.
+
+### Task 34: Kancanın kapsam dışı kalan yazma yolları (düşük öncelik; proje sahibi kararı, 20 Aralık 2026; v0.3.1 yayımını bekletmez)
+
+- **Kapsam:**
+  - `xargs … sed -i`;
+  - `find -exec sed -i`;
+  - `python3 - <<EOF`;
+  - `bash -c` ve `sh -c`; içteki komut aynı kurallarla denetlenir;
+  - `dd of=`;
+  - `sort -o`.
+- **Kapsam dışı:** `git apply`, `checkout`, `restore` ve `merge`. Bunlar sürüm denetimi işlemleridir; yaptıkları
+  değişiklik commit farkında görünür.
+- **Onay kuralı:** Görev 30'daki gibidir. Ayrı klasör ve dalda çalışılır; commit'ten önce proje sahibinin onayı
+  alınır.
+- **Görev 30'dan kalan bilinen sınırlar** (dört güvenlik gözden geçirmesi; hepsi "yalnızca bilerek"). Tam liste
+  `task-30-review-d3.md` §8'dedir ve Görev 30'un kayıt alanına kopyalanmıştır. Bunlardan önce yapılması önerilen
+  ikisi ucuzdur:
+  - kapanan tırnaktan sonra değişken adının devam etmesi (`"$f"docs/a.md`, `$fdocs` diye okunuyor;
+    kabuk-yazma.mjs:329-334, :529-531);
+  - `((…))` ya da `$[…]` içindeki `<<` işaretinin heredoc sanılması (:120-124, :156). Düzeltme: bu yapılar aritmetik
+    olarak atlanır.
+
+  Öteki sınırlar:
+  - gizli yeniden atamalar (`time f=`, `print -v`, `${f::=}` …);
+  - kılık değiştirmiş `cd`/`eval` (`$x docs`, `$'\x63d'` …);
+  - hiç ayrıştırılmayan kod;
+  - aynı komutta oluşturulan sembolik bağlantı;
+  - sembolik bağlantıdan sonra gelen `..`;
+  - çok derin iç içe yapı. Bu durumda kanca çöker ve komutu engellemez; canlı kanca da böyle.
+- **Görev 30'un sıkı seçimlerinden doğan retler** (bilinçli; kararlar gereği). Gözden geçirici ilkini en gerçekçi
+  bulgu olarak işaretledi:
+  - `cd` varken `OUT=$TMPDIR/x; cd web && … > "$OUT"`;
+  - `cd … && LOG=/tmp/x && …`;
+  - `/tmp` yolunda `$RANDOM`;
+  - C biçimli `for ((…))`.
+
 **Yapılacaklar:**
 - [ ] Satır içi koddaki hedef yolda ters eğik çizgi (kaçış dizisi) varsa yol "hesaplanmış hedef" sayılır ve
   reddedilir. Bu, bütün kalıplar için geçerlidir (bulgu 1 ve 3).
@@ -1289,9 +1845,9 @@ ayrık dosyalar.
   - **Sınır:** Bir dalın açık PR'ı varken (ör. yayımdan önce v031 → main), yalnızca belge değiştiren bir push
     `pull_request` CI'ını yine başlatır, çünkü PR'ın farkında kod da vardır. Bu not `docs/surum-yayimlama.md`'ye de
     eklenir.
-  - [ ] `docs/surum-yayimlama.md:8`'deki "PR'ın son push koşusu" ifadesi yeni CI düzenine göre düzeltilir ("CI'ın
-    koştuğu son commit'in koşusu"). v0.3.1 yayımından önce yapılır. Yapıldığı, "Sürüm öncesi elle denetim"deki
-    maddeyle denetlenir.
+  - [x] `docs/surum-yayimlama.md:8`'deki "PR'ın son push koşusu" ifadesi yeni CI düzenine göre düzeltilir ("CI'ın
+    koştuğu son commit'in koşusu"). v0.3.1 yayımından önce yapılır. Kontrolcü son gözden geçirmede doğruladı
+    (21 Aralık 2026): 8., 11. ve 13. satırlar güncel.
   - README'nin CI bölümü (82. ve 84. satırlar) belge PR'ına kalır.
   - **Birleştirme sırası (onaylı):**
     1. Görev 24c bitince `ci-hizlandirma` v031'e birleştirilir.
@@ -1312,12 +1868,85 @@ ayrık dosyalar.
 
 ## Sürüm öncesi elle denetim
 
-- [ ] Windows: indirilmemiş bir sonuç varken Dosya adımındaki sayfa listesini açıp Enter ile başka bir sayfa seç;
-  "yeni dosyaya geçilsin mi?" sorusu açık kalmalı. (Otomatik test sistem listesine ulaşamıyor.)
-- [ ] `docs/surum-yayimlama.md` yeni CI düzenine göre güncel (proje sahibi, 20 Aralık 2026; Görev 26):
-  - 8. satırdaki koşu ifadesi düzeltildi;
-  - açık PR varken belge push'unun CI'ı başlatacağı not edildi;
-  - yapıt adımları `equiset-yapit`'e göre doğru.
+### v0.3.1 el ile kontrol listesi (proje sahibi, 21 Aralık 2026; aşağıdaki değişikliklerle onaylandı)
+
+Denetim, yayımlanacak dosyanın kendisiyle yapılır: `equiset-v0.3.1.html`. Dosya, kılavuz commit'inin CI yapıtından
+(`equiset-yapit`) alınır; SHA-256'sı ve koşu bağlantısı tabloya yazılır. Tarayıcılar Safari, Chrome ve Edge'dir.
+Edge Windows'ta denenir; sistem ve sürüm Not sütununa yazılır. Excel maddeleri Windows Excel ve Mac Excel'de
+denenir. Örnek dosya `testdata/ornek-kucuk.xlsx`'tir; eksik veri maddeleri için sentetik dosya `testdata/` altından
+verilir.
+
+**Sonuç (proje sahibi, 23 Aralık 2026): elle denetim tamamlandı.** 1–9. maddeler Safari, Chrome ve Edge'de
+(Windows), Excel maddesi Windows Excel ve Mac Excel'de sorunsuz. Denetlenen dosya: PR #15 koşusunun (51004274728,
+`equiset-yapit`) `equiset-v0.3.1.html` dosyası, SHA-256
+`4d666c51b611ed21990cbb9a2f4c30aac313cbffdc3c17c9eadb5b097364e41f`. Kılavuz PDF'i
+`182a11025f7326c2b5fdc15e1ebd1e418f5cf0328f04c0f25343c9efd3558c14`. 10. madde yayımdan sonra yapılır. Denetimde
+çıkan üç bulgu (B1–B3) v0.4.0'a bırakıldı; v0.3.1'de kod değişikliği yok ("Yayım sonrası" bölümü).
+
+| # | Madde | Safari | Chrome | Edge (Windows) | Not |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **Önceki maddeler.** `file://` ile çift tıklayarak açılır ve konsol temizdir (CSP ihlali yok). Tema seçimi yeniden açılışta hatırlanır. Beş ekran ve geri düğmesi çalışır. İptal çalışır. Excel indirilmeden ayrılırken uyarı çıkar. Beş ekran yalnızca klavyeyle tamamlanır. Hareketi azalt ayarı uygulanır. | ✓ | ✓ | ✓ | 23 Aralık 2026 |
+| 2 | **Excel'de aç-kaydet.** İndirilen dosya Excel'de açılır, kaydedilir, kapatılır ve yeniden açılır. Onarım ya da hata iletisi çıkmaz. Atama, Denge raporu, Parametreler ve iki APA sayfası okunur; hücreler kesilmez. Excel'de kaydedilen bu dosya Dosya adımında [[Önceki bir çalışmanın ayarlarını kullan]] ile seçilir ve ayarlar uygulanır. <br>• `testdata/surumler/v0.3.0-ornek-kucuk-sonuc.xlsx`, `ornek-kucuk.xlsx` ile [[Önceki bir çalışmanın ayarlarını kullan]] üzerinden seçilir; ayarlar uygulanır, hata çıkmaz. | — | — | — | Windows Excel ve Mac Excel: ✓ (23 Aralık 2026) |
+| 3 | **İndirilen dosyanın adı.** Türkçe karakterler doğru görünür. α eki (`-alfa-0.001`) seçime göre değişir. | ✓ | ✓ | ✓ | 23 Aralık 2026 |
+| 4 | **Sonuç satırı (Görev 32).** Dosya: `testdata/el-denetimi.xlsx` (60 kişi; Burs 24 boş, Yaş 3 boş, K041'de ikisi birden boş). <br>• Kurulum: Bilgiler'de Burs'un anahtarı açılır, Puan'ınki kapatılır; Yaş açık kalır, öteki satırlara dokunulmaz. Gruplar'da [[Gelişmiş]] → «Bilgisi eksik kişiler» → [[Gruplara alma]]. Gruplar ekranında "34 kişi gruplara ayrılabilir. (Bilgisi eksik 26 kişi gruplara alınmayacak.)" yazar. <br>• (a) Varsayılan 17 / 17: "Deney 17 kişi · Kontrol 17 kişi · gruba alınmayan 26"; altında "Eksik bilgi yüzünden 26 kişi (listenin %43'ü) gruplara alınmadı: Burs 24, Yaş 3. Bir kişi birden fazla bilgide eksik olabilir." <br>• (b) 12 / 12: "gruba alınmayan 36"; satır (a)'daki metin ve sonunda "Öteki 10 kişi, grup sayıları listeden az olduğu için rastgele seçimle dışarıda kaldı." <br>• (c) [[Gruplara al]] seçiliyken: Gruplar ekranında "60 kişi gruplara ayrılabilir." yazar. «Denge hassasiyeti» 0,05 seçilir, gruplar 30 / 30 olur. Sonuç: "Deney 30 kişi · Kontrol 30 kişi"; eksik bilgi satırı hiç görünmez. (Varsayılan hassasiyette bu dosyayla "Yeterince dengeli gruplar bulunamadı. Denge hassasiyetini “0,05” yapın ya da dengelenecek bilgi sayısını azaltın." iletisi çıkar; bu, programın beklenen yönlendirmesidir.) <br>• Not: Sonuç ekranında Burs “Herkeste aynı” görünür ve grafikte yer almaz, çünkü gruplara alınan 34 kişinin hepsinde değer “Evet”. Bu beklenen davranıştır (21 Aralık, karar 2). | ✓ | ✓ | ✓ | 23 Aralık 2026 |
+| 5 | **Denge grafiği.** <br>• İki temada okunur; eksen aynalıdır (solda deney, sağda kontrol). <br>• Fark sütunu işaretsizdir. <br>• ▲ satırlarında "küçük fark" yazar. <br>• Özet listesi grafikle aynı sıradadır. <br>• Orantılı dağıtılan bilgiler için gri satır görünür. <br>• "Ayrıntılı grafik" açılıp kapanır. <br>• Ekran okuyucu (macOS'ta VoiceOver, Windows'ta Ekran Okuyucusu) satırları değerleriyle okur. <br>• Başlık cümlesi Sonuç kartıyla aynı şeyi söyler. | ✓ | ✓ | ✓ | 23 Aralık 2026 |
+| 6 | **Bilgiler adımı.** Dosya: `testdata/el-denetimi.xlsx`. <br>• **Dönem** (herkeste "2026 Güz"): Tam ekran pencerede anahtar sağda durur ve “Herkeste aynı değer.” tek satırdır. Piksel ölçüleri otomatik testte kalır. Altında "“Dönem” sütununda herkeste aynı değer var; bu sütun dengelemeye bir şey katmaz." yazar. Satırda "türü değiştir" yoktur. <br>• **Burs** (yalnızca "Evet" ve boş): "“Burs” sütununda tek bir değer (“Evet”) ve boş hücreler var. Boş hücreler eksik sayılır. Boşlar “Hayır” anlamına geliyorsa dosyada “Hayır” diye açıkça yazın." <br>• **Puan** ("yok" ve "-" içerir): dosya açılınca "11 seçenek" olarak önerilir; uyarı görünmez. Puan satırında [[türü değiştir]] ile Sayı seçilir. Ardından [[Gruplara al]] seçiliyken: "6 kişide “Puan” yerine sayı olmayan bir değer yazıyor (örneğin “yok”). Bu kişilerin “Puan” bilgisi boş sayılacak." Gruplar'da [[Gruplara alma]] seçilip Bilgiler'e dönülünce sonuna şu eklenir: "Bilgisi eksik kişiler gruplara alınmayacağı için bu kişiler de dışarıda kalacak." Yöntem geri alınınca bu cümle kalkar. <br>• **Meslek** (25 seçenek). Kapalıyken: "“Meslek” sütununda 25 farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirin ya da bu bilgiyi kapalı bırakın." Açılınca: "“Meslek” 25 farklı seçenek içeriyor. Bu kadar çok seçenek, öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirmeyi düşünün." | ✓ | ✓ | ✓ | 23 Aralık 2026; bulgu B1 ve B2 "Yayım sonrası"nda |
+| 7 | **APA.** "Tabloyu kopyala" ile Word'e yapıştırınca biçim korunur (koyu temada da). α seçimi Karar sütununu ve dosya adını değiştirir. Excel'deki APA Not satırı taşmaz. <br>• Kapalı ama tabloda gösterilen bir bilgi APA tablosunda dipnotuyla görünür; dipnot Word'e yapıştırınca da korunur. | ✓ | ✓ | ✓ | 23 Aralık 2026 |
+| 8 | **Kılavuz PDF'i** (`equiset-kullanim-kilavuzu-v0.3.1.pdf`). <br>• Açılır. <br>• Kapak ve künyede baskı tarihi 23 Aralık 2026'dır; ilk satırdaki HTML SHA'sı yayımlanan dosyanınkiyle aynıdır. <br>• Görseller nettir; en küçük yazı basılı çıktıda okunur. <br>• İç bağlantılar ve yöntem kılavuzu bağlantısı çalışır. <br>• Kısa son sayfa yoktur. <br>• Yazdırma önizlemesi düzgündür. | — | — | — | PDF okuyucu ve yazdırma: ✓ (23 Aralık 2026) |
+| 9 | **Windows: sayfa listesi.** İndirilmemiş bir sonuç varken Dosya adımındaki sayfa listesi açılır ve Enter ile başka bir sayfa seçilir; "yeni dosyaya geçilsin mi?" sorusu açık kalmalıdır. Otomatik test sistem listesine ulaşamıyor. | — | — | ✓ | yalnızca Windows; 23 Aralık 2026 |
+| 10 | **SHA.** Denetlenen ve yayımlanan dosyanın SHA-256'sı aynıdır. Release'ten yeniden indirilerek denetlenir. | — | — | — | yayımdan sonra: ✓ (23 Aralık 2026). Release v0.3.1 yayımlandı (etiket 997663a → ed42d95). Release'ten yeniden indirildi: HTML `4d666c51…e41f`, lisans `a8da97c4…1e4b`, PDF `182a1102…8c14`; üçü de kayıttakiyle aynı. |
+
+**Liste kararları** (proje sahibi, 21 Aralık 2026; liste bu değişikliklerle onaylandı):
+1. **Sentetik deneme dosyası.** 4. ve 6. maddeleri tek bir dosya karşılar.
+   - Dosya `equiset-testdata-gen` ile belirlenimci olarak üretilir ve `testdata/README.md`'ye yazılır.
+   - Sütunlar:
+     - Burs: yalnızca "Evet" ve boş hücreler. Görev 31a iletisini ve Sonuç satırını tetikler.
+     - Yaş: sayı; birkaç hücresi boş.
+     - Sayı türünde bir sütun; birkaç hücresinde "yok" ve "-". Sayı olmayan değer uyarısını tetikler.
+     - Herkeste aynı değeri olan bir sütun.
+     - Çok seçenek uyarısını tetikleyecek kadar seçenekli bir sütun.
+   - En az bir kişi iki bilgide birden eksiktir. Bu, "Bir kişi birden fazla bilgide eksik olabilir." cümlesini
+     tetikler.
+   - 4. ve 6. maddelere şunlar yazılır:
+     - dosyanın adı;
+     - hangi sütunun hangi alt maddeyi tetiklediği;
+     - girilecek grup büyüklükleri;
+     - ekranda beklenen cümleler, sayılarıyla.
+   - Bu commit'ten sonra da HTML'in SHA'sı `4d666c51…` kalmalıdır; değişirse durulur.
+2. **2. maddeye eklenir.** `testdata/surumler/v0.3.0-ornek-kucuk-sonuc.xlsx` dosyası, `ornek-kucuk.xlsx` ile
+   [[Önceki bir çalışmanın ayarlarını kullan]] üzerinden seçilir. Ayarlar uygulanır, hata çıkmaz.
+3. **7. maddeye eklenir.** Kapalı ama tabloda gösterilen bir bilgi APA tablosunda dipnotuyla görünür. Dipnot
+   Word'e yapıştırınca da korunur.
+4. **Eski 10. madde (belge) listeden çıkarıldı.** `docs/surum-yayimlama.md` güncel: 8. satırdaki koşu ifadesi,
+   11. satırdaki açık PR notu ve 13. satırdaki `equiset-yapit` adımı. Kontrolcü 21 Aralık'ta doğruladı.
+5. **Tablonun altındaki iki kutu kaldırıldı.** Bunlar 9. maddenin ve eski 10. maddenin tekrarıydı.
+
+**Yöntem eki** (proje sahibi, 21 Aralık 2026). Sayı olmayan değer uyarısının yöntem eki kılavuzda yalnızca SSS'de,
+bugünkü hâliyle anlatılır: 9. bölüm, "Sayı olmayan değerlerin boş sayılacağını söylüyor." maddesi. 4.4'e ekleme
+yapılmaz.
+
+**4(c), "Yeterince dengeli gruplar bulunamadı"** (proje sahibi, 22 Aralık 2026). Bir hata değil; v0.3.0'dan beri
+var olan yapısal bir durum. PR #15'i engellemez; kod değişikliği yok.
+- Neden: `MeanIndicator`'da tek bir boş hücre bile M'ye bir eksik göstergesi ekler. Kişi hangi gruba düşerse düşsün
+  göstergenin standartlaştırılmış farkının karesi 1'dir ve M ≥ d_j²/V_jj olduğu için M ≥ 1 olur. Eşik a = χ²_r(p_a)
+  ise p_a = 0,001'de r ≤ 8 için 1'in altındadır. el-denetimi'nde (3 boş hücre) taban 0,345 çıktı; 0,05'te kabul
+  oranı yaklaşık %1.
+- **Release notlarına girecek paragraf.** Release onayı isteğinde notların tam metni gösterilir:
+  > "Bilinen sorun: Bir sayı sütununda bir ya da birkaç boş hücre varsa ve «Bilgisi eksik kişiler» için «Gruplara
+  > al» seçiliyse, az sayıda bilgi dengelenirken “Yeterince dengeli gruplar bulunamadı.” iletisi çıkabilir. Denge
+  > hassasiyetini 0,05 yapmak her zaman yetmez. Nedeni, boş hücreli kişilerin iki gruba tam eşit bölünememesi
+  > yüzünden istenen dengeye ulaşılamamasıdır. Çözüm: boş hücreleri doldurun, «Bilgisi eksik kişiler» için
+  > «Gruplara alma»yı seçin ya da o bilgiyi kapatın. Sorun v0.3.0'da da vardı; sonraki bir sürümde giderilecek."
+
+## Yayım sonrası
+
+- [x] **Taşındı (24 Aralık 2026).** "Ulaşılamayan denge eşiği" ve elle denetim bulguları B1–B3,
+  `docs/v040-istekler.md` §4'e taşındı; orada v0.4.0 tasarımında ele alınır.
+
+## Ertelenenler (düşük öncelik)
+
+- [ ] **`apa_goster = false` altın senaryosu** (proje sahibi, 20 Aralık 2026). Altın dosyaların hiçbirinde
+  `apa_goster = false` yok. İleride bir altın senaryoya eklenebilir.
 
 ## Sonraki belge PR'ına kalanlar
 

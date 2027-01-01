@@ -15,7 +15,7 @@ use equiset_core::Role::{Id, Stratum, Unused};
 use equiset_core::analiz::istatistik::{Kaynak, Ornek, ayrilma_farki, kaydet, tau};
 use equiset_core::analiz::{SonucDegerleri, Tasarim, analiz_dosyasi_oku, tasarim_kur};
 use equiset_core::{
-    AcceptanceProb, Alfa, AllocationConfig, Allocator, MissingMethod, Role, sonuc_yaz,
+    AcceptanceProb, Alfa, AllocationConfig, Allocator, Dil, MissingMethod, Role, sonuc_yaz,
 };
 use ortak::{kimlik, sutunlar};
 use rust_xlsxwriter::Workbook;
@@ -61,6 +61,7 @@ fn tasarim(etiketler: &[Option<&str>], n_t: u32, n_c: u32) -> Tasarim {
         missing: MissingMethod::ExcludeRows,
         seed: 20_261_220,
         created_at_unix_ms: 0,
+        dil: Dil::Tr,
     };
     let mut a = Allocator::new(&girdi, config).unwrap();
     assert!(a.step(u32::MAX).unwrap().accepted);
@@ -75,7 +76,7 @@ fn tabaka(t: &Tasarim, etiket: &str) -> usize {
         .plan
         .tabakalar
         .iter()
-        .position(|tb| tb.etiket == etiket)
+        .position(|tb| tb.etiket.goster(Dil::Tr) == etiket)
         .unwrap_or_else(|| panic!("tabaka yok: {etiket}"))
 }
 

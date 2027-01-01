@@ -10,6 +10,10 @@
   tarih sütunu, α = 0,01, eksik veri yöntemi "dışarıda bırak".
   Biçim: `xlsx_sha256` (xlsx baytları) ve `sayfalar` (Atama için sayfa dökümünün SHA-256'sı;
   Denge raporu, Parametreler, APA Tablo ve APA Table için hücre dökümü, `tur:deger`; ayrıntı `crates/core/tests/altin.rs`).
+- `en-<senaryo>.json` (v0.4.0, Görev 13): aynı altı senaryonun İngilizce sonuç dosyası (`config.dil` İngilizce,
+  varsayılan grup adları "Treatment"/"Control"). Biçim aynıdır; `sayfalar` anahtarları İngilizce sayfa adlarıdır
+  (Assignment, Balance report, Parameters, APA Tablo, APA Table). Senaryolar `crates/core/tests/altin_senaryolari/`.
+  Yapılandırma JSON'undaki `atama` Türkçe eşiyle bayt bayt aynıdır (`tests/dil_bagimsiz.rs`).
 
 Aynı altın dosya yerelde ve `wasm32-wasip1` altında doğrulanır (CI `wasm-esitlik` işi): yerel = wasm32 bayt eşitliği.
 

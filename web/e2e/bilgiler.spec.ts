@@ -12,9 +12,14 @@ import {
   kimlikBenzeriSecenekDosyasi,
   kimlikDosyasi,
   sabitSutunluDosya,
+  tekDegerBosDosyasi,
 } from './fikstur/bilgiler.ts';
 import AxeBuilder from '@axe-core/playwright';
-import { COK_SECENEK_BILGISI, KIMLIK_BENZERI_NEDENI } from '../src/metinler-v031.ts';
+import { tr } from '../src/metin/tr.ts';
+
+// metinler-v031.ts kalktı (Görev 7b); metinler Türkçe metin kümesinde, adlar aynı.
+const COK_SECENEK_BILGISI = tr.bilgiler.cokSecenekBilgisi;
+const KIMLIK_BENZERI_NEDENI = tr.bilgiler.kimlikBenzeriNedeni;
 
 const buDizin = path.dirname(fileURLToPath(import.meta.url));
 const testdata = (ad: string) => path.resolve(buDizin, '..', '..', 'testdata', ad);
@@ -88,7 +93,8 @@ test('belirsiz ayırıcı: soru ve okunuş düğmeleri; seçim sonrası çelişk
   await expect(celiski.locator('p').first()).toHaveText(
     '“Puan” sütununda bazı sayılar ondalık için nokta, bazıları virgül kullanıyor; bu bilgiyi kapatın ya da dosyayı düzeltin.',
   );
-  await expect(celiski.locator('code')).toHaveText('ONDALIK_AYIRICI_CELISKI');
+  // Yönlendirme (spec §7): kod satırı yok.
+  await expect(celiski.locator('code')).toHaveCount(0);
   await anahtar(page, 'Puan').click();
   await expect(anahtar(page, 'Puan')).toHaveAttribute('aria-checked', 'false');
   await expect(satir(page, 'Puan').getByTestId('hata-kutusu')).toHaveCount(0);
@@ -227,7 +233,7 @@ test('"Diğer" önerisi: Ayrı tut / Birleştir; çok düzeyli sütunun uyarıs�
   const meslek = satir(page, 'Meslek');
   await expect(anahtar(page, 'Meslek')).toHaveAttribute('aria-checked', 'false');
   await expect(meslek.getByTestId('sutun-uyarisi')).toHaveText(
-    '“Meslek” sütununda 40 farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; az kişili seçenekleri birleştirin ya da bu bilgiyi kapalı bırakın.',
+    '“Meslek” sütununda 40 farklı seçenek var. Bu kadar çok seçenek öteki bilgilerin dengesini zayıflatabilir; bu bilgiyi açmadan önce az kişili seçenekleri birleştirmeyi düşünün.',
   );
 });
 
@@ -420,14 +426,46 @@ test('sayı olmayan değerler okuma sırasında sütunun altında görünür; ka
   await expect(uyari).toHaveCount(0);
 });
 
+// Görev 33 (proje sahibi, 20 Aralık 2026): uyarı o anki eksik veri yöntemiyle kurulur; Gruplar
+// adımında yöntem değişip Bilgiler'e dönülünce metin güncellenir.
+test('sayı olmayan değer uyarısı: "Gruplara alma" seçilip Bilgiler\'e dönülünce ek cümle; geri alınınca kalkar', async ({
+  page,
+}) => {
+  await bilgilereGec(page, bilinmiyorDosyasi());
+  const temel = '3 kişide “Gelir” yerine “bilinmiyor” yazıyor. Bu kişilerin “Gelir” bilgisi boş sayılacak.';
+  const ek = 'Bilgisi eksik kişiler gruplara alınmayacağı için bu kişiler de dışarıda kalacak.';
+  const uyari = satir(page, 'Gelir').getByTestId('sutun-uyarisi');
+  await page.getByRole('button', { name: 'türü değiştir: Gelir' }).click();
+  // Varsayılan yöntem "Gruplara al": metin değişmez.
+  await expect(uyari).toHaveText(temel);
+
+  const yontemSec = async (ad: 'Gruplara al' | 'Gruplara alma') => {
+    await page.getByTestId('devam').click();
+    await expect(page).toHaveURL(/#adim-3$/);
+    const gelismis = page.locator('details', { has: page.locator('summary', { hasText: 'Gelişmiş' }) });
+    if (!(await gelismis.evaluate((el) => (el as HTMLDetailsElement).open)))
+      await page.locator('summary', { hasText: 'Gelişmiş' }).click();
+    const grup = page.getByRole('group', { name: 'Bilgisi eksik kişiler' });
+    await grup.getByRole('button', { name: ad, exact: true }).click();
+    await expect(grup.getByRole('button', { name: ad, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Geri' }).click();
+    await expect(page).toHaveURL(/#adim-2$/);
+  };
+
+  await yontemSec('Gruplara alma');
+  await expect(uyari).toHaveText(`${temel} ${ek}`);
+  await yontemSec('Gruplara al');
+  await expect(uyari).toHaveText(temel);
+});
+
 test('herkeste aynı sütun: anahtar kapalı ve pasif, açıklama yazılı; Tümü açmaz', async ({ page }) => {
   await bilgilereGec(page, sabitSutunluDosya());
   const sabit = anahtar(page, 'Şube');
   await expect(sabit).toHaveAttribute('aria-checked', 'false');
   await expect(sabit).toBeDisabled();
   await expect(sabit).toHaveAttribute('aria-describedby', 'sabit-2');
-  await expect(page.locator('#sabit-2')).toHaveText('Herkeste aynı değer var; dengelemeye katılamaz.');
-  await expect(satir(page, 'Şube')).toContainText('Herkeste aynı değer var; dengelemeye katılamaz.');
+  await expect(page.locator('#sabit-2')).toHaveText('Herkeste aynı değer.');
+  await expect(satir(page, 'Şube')).toContainText('Herkeste aynı değer.');
   await expect(satir(page, 'Yaş')).not.toContainText('Herkeste aynı değer var');
   await expect(page.getByTestId('tumu-durumu')).toHaveText('Açık: 1 / 1');
   await tumu(page).click();
@@ -452,6 +490,46 @@ test('boş sütun kilitli; tek dolu seçenek + boş hücreli sütun açılabilir
   await expect(page.getByTestId('tumu-durumu')).toHaveText('Açık: 2 / 2');
 });
 
+// Görev 33: herkeste aynı sütunun satırında anahtar, sütun adıyla aynı satırda ve sağ uçta durur;
+// altına düşmez. 900 px, Bilgiler listesinin iki sütuna geçtiği kırılma noktasıdır (`min-[900px]:`).
+// Açıklama (proje sahibi kararı, seçenek 1): 899 ve 1280 px'te tek satır; 901 px'te en çok 2 satır
+// (iki sütunlu listenin en dar satırında ad + açıklamaya ~201 px kalır; ad 79 + metin 132,5 px sığmaz).
+const EN_COK_SATIR: Record<number, number> = { 899: 1, 901: 2, 1280: 1 };
+for (const genislik of [899, 901, 1280]) {
+  test(`herkeste aynı sütun: anahtar ad satırında, sağ uçta (${genislik} px)`, async ({ page }) => {
+    await page.setViewportSize({ width: genislik, height: 900 });
+    await bilgilereGec(page, sabitSutunluDosya());
+    const sube = satir(page, 'Şube');
+    await expect(sube.getByTestId('sabit-aciklama')).toBeVisible();
+    // Üç kutu tek seferde ölçülür: ekran geçişi (kayma) sürerken ayrı ölçümler farklı karelere düşer.
+    const { satirKutusu, adKutusu, anahtarKutusu } = await sube.evaluate((el) => {
+      const kutu = (e: Element | null) => {
+        if (!e) throw new Error('kutu ölçülemedi');
+        const r = e.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      };
+      return {
+        satirKutusu: kutu(el),
+        adKutusu: kutu(el.querySelector('.font-medium')),
+        anahtarKutusu: kutu(el.querySelector('[role="switch"]')),
+      };
+    });
+    // Aynı satır: anahtar adın altında başlamaz, adın üstünde de bitmez (dikeyde örtüşür).
+    expect(anahtarKutusu.y).toBeLessThan(adKutusu.y + adKutusu.height);
+    expect(anahtarKutusu.y + anahtarKutusu.height).toBeGreaterThan(adKutusu.y);
+    // Sağ uç: anahtarın sağ kenarı satırın sağ kenarında.
+    expect(Math.abs(anahtarKutusu.x + anahtarKutusu.width - (satirKutusu.x + satirKutusu.width))).toBeLessThanOrEqual(1);
+    const { yukseklik, satirYuksekligi } = await sube.getByTestId('sabit-aciklama').evaluate((el) => ({
+      yukseklik: el.getBoundingClientRect().height,
+      satirYuksekligi: parseFloat(getComputedStyle(el).lineHeight),
+    }));
+    expect(satirYuksekligi).toBeGreaterThan(0);
+    const enCok = EN_COK_SATIR[genislik]!;
+    console.log(`${genislik} px: açıklama ${Math.round(yukseklik / satirYuksekligi)} satır (en çok ${enCok})`);
+    expect(yukseklik).toBeLessThanOrEqual(satirYuksekligi * enCok + 1);
+  });
+}
+
 // Görev 17: tek dolu değer + boş hücreli sütun herkeste aynı değildir (spec §7.1); satırın altında
 // "herkeste aynı" uyarısı çıkmaz, anahtar açılabilir. Herkeste aynı sütunda uyarı sürer.
 test('tek dolu değer + boş hücreli sütunda "herkeste aynı" uyarısı yok; anahtar açılabilir', async ({ page }) => {
@@ -469,6 +547,34 @@ test('tek dolu değer + boş hücreli sütunda "herkeste aynı" uyarısı yok; a
 
   await bilgilereGec(page, sabitSutunluDosya());
   await expect(satir(page, 'Şube').getByTestId('sutun-uyarisi')).toContainText('herkeste aynı değer var');
+});
+
+// Görev 31a: tek değer + boş hücreli sütunun altında ileti (sütun adı ve değer dosyadan); iki değer +
+// boşta ileti yok; boşsuz tek değerde Görev 17'nin "herkeste aynı" kilidi değişmez.
+test('tek değer + boş hücreli sütunda ileti; iki değer + boşta yok; boşsuz tek değer kilitli', async ({ page }) => {
+  await bilgilereGec(page, tekDegerBosDosyasi());
+  const burs = satir(page, 'Burs');
+  const ileti = burs.getByTestId('tek-deger-bos-iletisi');
+  await expect(ileti).toHaveText(
+    '“Burs” sütununda tek bir değer (“Evet”) ve boş hücreler var. Boş hücreler eksik sayılır. Boşlar başka bir değer anlamına geliyorsa (örneğin “Hayır” ya da 0) bunu dosyaya açıkça yazın.',
+  );
+  await expect(ileti).toBeVisible();
+  await expect(burs).not.toContainText('herkeste aynı');
+  // Satır açılınca da ileti kalır.
+  await anahtar(page, 'Burs').click();
+  await expect(anahtar(page, 'Burs')).toHaveAttribute('aria-checked', 'true');
+  await expect(ileti).toHaveCount(1);
+
+  await expect(satir(page, 'Kulüp')).toBeVisible();
+  await expect(satir(page, 'Kulüp').getByTestId('tek-deger-bos-iletisi')).toHaveCount(0);
+  await expect(page.getByTestId('tek-deger-bos-iletisi')).toHaveCount(1);
+
+  const sube = anahtar(page, 'Şube');
+  await expect(sube).toHaveAttribute('aria-checked', 'false');
+  await expect(sube).toBeDisabled();
+  await expect(satir(page, 'Şube').getByTestId('sabit-aciklama')).toHaveText('Herkeste aynı değer.');
+  await expect(satir(page, 'Şube').getByTestId('sutun-uyarisi')).toContainText('herkeste aynı değer var');
+  await expect(satir(page, 'Şube').getByTestId('tek-deger-bos-iletisi')).toHaveCount(0);
 });
 
 test('tarih ve 20\'den fazla seçenekli sütun: açılınca seçenek sayısı bilgisi görünür, kapatılınca kaybolur', async ({ page }) => {
@@ -562,6 +668,91 @@ test('"türü değiştir" kapalı ama kullanılabilir satırda kalır; tür APA 
   await bilgilereGec(page, bosSutunluDosya());
   await expect(anahtar(page, 'Gönüllü')).toHaveAttribute('aria-checked', 'false');
   await expect(satir(page, 'Gönüllü').getByRole('button', { name: 'türü değiştir: Gönüllü' })).toBeVisible();
+});
+
+// v0.4.0 B1: ızgaranın aynı satırındaki kartlar satır yüksekliğine uzar; alt çizgiler aynı hizada.
+test('aynı satırdaki kartların alt çizgileri aynı hizada; 900 px altında tek sütun', async ({ page }) => {
+  await bilgilereGec(page, testdata('el-denetimi.xlsx'));
+  const satirlar = () =>
+    page.getByTestId('bilgi-satiri').evaluateAll((kartlar) => {
+      const sira = new Map<number, { baslik: string; alt: number }[]>();
+      for (const k of kartlar) {
+        const r = k.getBoundingClientRect();
+        const ust = Math.round(r.top);
+        sira.set(ust, [...(sira.get(ust) ?? []), { baslik: (k as HTMLElement).dataset.baslik!, alt: r.bottom }]);
+      }
+      return [...sira.values()];
+    });
+  const ikili = [['Yaş', 'Burs'], ['Puan', 'Dönem'], ['Meslek']];
+  const tekli = [['Yaş'], ['Burs'], ['Puan'], ['Dönem'], ['Meslek']];
+  for (const [genislik, beklenen] of [[899, tekli], [901, ikili], [1280, ikili]] as const) {
+    await page.setViewportSize({ width: genislik, height: 900 });
+    const olculen = await satirlar();
+    expect(olculen.map((s) => s.map((k) => k.baslik)), `${genislik} px`).toEqual(beklenen);
+    for (const s of olculen) for (const k of s) expect(k.alt, `${genislik} px ${k.baslik}`).toBeCloseTo(s[0]!.alt, 1);
+  }
+});
+
+// v0.4.0 B1: kartların uzaması klavye sırasını değiştirmez.
+test('bilgi listesinde klavye sırası üç genişlikte aynı', async ({ page }, info) => {
+  await bilgilereGec(page, testdata('el-denetimi.xlsx'));
+  // macOS WebKit'te Tab yalnız metin alanlarında gezer.
+  const tus = info.project.name === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+  const beklenen = [
+    'Yaş:button', 'Yaş:switch',
+    'Burs:button', 'Burs:checkbox', 'Burs:switch',
+    'Puan:button', 'Puan:checkbox', 'Puan:switch',
+    'Meslek:switch',
+    'devam değil', // Geri
+  ];
+  for (const genislik of [899, 901, 1280]) {
+    await page.setViewportSize({ width: genislik, height: 900 });
+    await tumu(page).focus();
+    const sira: string[] = [];
+    for (let i = 0; i < beklenen.length; i++) {
+      await page.keyboard.press(tus);
+      sira.push(
+        await page.evaluate(() => {
+          const e = document.activeElement as HTMLInputElement;
+          const kart = e.closest<HTMLElement>('[data-testid="bilgi-satiri"]');
+          if (!kart) return e.dataset.testid === 'devam' ? 'devam' : 'devam değil';
+          return `${kart.dataset.baslik}:${e.getAttribute('role') ?? (e.type === 'checkbox' ? 'checkbox' : 'button')}`;
+        }),
+      );
+    }
+    expect(sira, `${genislik} px`).toEqual(beklenen);
+    await page.keyboard.press(tus);
+    await expect(page.getByTestId('devam')).toBeFocused();
+  }
+});
+
+// v0.4.0 B2(a) (proje sahibinin kararları 2 ve 3, 26 Aralık): "türü değiştir" ile 20'den fazla
+// seçenekli olan sütunda Meslek'teki gibi: açıkken açık hâlin bilgisi, kapalıyken kapalı hâlin
+// uyarısı; sütunun durumu değişince ileti de değişir, aynı uyarı iki kez görünmez.
+test('sayı sütunu seçeneğe çevrilip 20\'den fazla seçenekli olunca açıkken bilgi, kapalıyken uyarı çıkar', async ({ page }) => {
+  await bilgilereGec(page, testdata('el-denetimi.xlsx'));
+  const yas = satir(page, 'Yaş');
+  const uyari = yas.getByTestId('sutun-uyarisi');
+  const bilgi = yas.getByTestId('cok-secenek-bilgisi');
+  await expect(yas).toContainText('Sayı');
+  await expect(uyari).toHaveCount(0);
+  await expect(bilgi).toHaveCount(0);
+  await yas.getByRole('button', { name: 'türü değiştir: Yaş' }).click();
+  await expect(yas).toContainText('34 seçenek');
+  await expect(bilgi).toHaveText(COK_SECENEK_BILGISI('Yaş', 34));
+  await expect(uyari).toHaveCount(0);
+  // Kapalı: kapalı hâlin uyarısı, bir kez.
+  await anahtar(page, 'Yaş').click();
+  await expect(uyari).toHaveText(tr.uyari.cokDuzeyli('Yaş', 34));
+  await expect(bilgi).toHaveCount(0);
+  // Yeniden açık: bilgi döner.
+  await anahtar(page, 'Yaş').click();
+  await expect(bilgi).toHaveText(COK_SECENEK_BILGISI('Yaş', 34));
+  await expect(uyari).toHaveCount(0);
+  await yas.getByRole('button', { name: 'türü değiştir: Yaş' }).click();
+  await expect(yas).toContainText('Sayı');
+  await expect(uyari).toHaveCount(0);
+  await expect(bilgi).toHaveCount(0);
 });
 
 test('kapalı sayı sütununda ondalık sorusu cevaplanabilir; Devam etkin kalır', async ({ page }) => {

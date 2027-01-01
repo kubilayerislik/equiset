@@ -1,4 +1,4 @@
-//! 14 test dosyasının tanımları ve yazıcıları.
+//! 17 test dosyasının tanımları ve yazıcıları.
 
 use std::error::Error;
 use std::path::Path;
@@ -7,7 +7,7 @@ use rand_chacha::ChaCha8Rng;
 use rand_chacha::rand_core::{Rng, SeedableRng};
 use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet};
 
-use crate::{ORNEK_ADI, ORNEK_SATIRLAR_ADI, TOHUM, ornek};
+use crate::{ORNEK_ADI, ORNEK_EN_ADI, ORNEK_SATIRLAR_ADI, ORNEK_SATIRLAR_EN_ADI, TOHUM, ornek};
 
 pub(crate) type Sonuc<T = ()> = Result<T, Box<dyn Error>>;
 type Yazici = fn(&mut Workbook, &mut ChaCha8Rng, &[&'static str]) -> Sonuc;
@@ -167,16 +167,43 @@ pub fn tanimlar() -> Vec<Tanim> {
         t(
             ORNEK_ADI,
             ORNEK_DURUM,
-            ornek::BASLIKLAR.to_vec(),
+            ornek::TR.basliklar.to_vec(),
             ornek::yaz,
+        ),
+        t(
+            "el-denetimi.xlsx",
+            EL_DENETIMI_DURUM,
+            vec!["Kimlik", "Yaş", "Burs", "Puan", "Dönem", "Meslek"],
+            el_denetimi,
+        ),
+        t(
+            "ozel-duzeyler.xlsx",
+            OZEL_DUZEYLER_DURUM,
+            vec!["Kimlik", "Yaş", "Durum", "Yanıt"],
+            ozel_duzeyler,
+        ),
+        // Tohumu Türkçe örnek dosyanınkidir (`sira`); sona eklenir ki öteki dosyalar değişmesin.
+        t(
+            ORNEK_EN_ADI,
+            ORNEK_EN_DURUM,
+            ornek::EN.basliklar.to_vec(),
+            ornek::yaz_en,
         ),
     ]
 }
 
+const OZEL_DUZEYLER_DURUM: &str = "Verideki işaretli düzey adları (spec §4.3, Görev 5b; `testdata/surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx`'in girdisi): 60 veri satırı, sayfa `Katılımcılar`, `Kimlik` K001–K060, `Yaş` sayısal. `Durum` sıra no mod 12'ye göre: 0 boş, 1 `Eksik`, 2 `Diğer`, 3 `Missing`, 4 `Other`, 5 ` Eksik ` (baş ve sonda boşluk), 6 `eksik`, 7–9 `Evet`, 10–11 `Hayır`; 13. satır `Belki`, 26. satır `Bilmiyorum`. `Yanıt` sıra no mod 10'a göre: 0–2 mantıksal DOĞRU, 3–4 mantıksal YANLIŞ, 5 metin `DOĞRU`, 6 metin `YANLIŞ`, 7 `TRUE`, 8 `FALSE` (metin), 9 boş.";
+
+const EL_DENETIMI_DURUM: &str = "Sürüm öncesi el ile kontrol listesinin (Sonuç satırı ve Bilgiler adımı maddeleri) deneme dosyası: 60 veri satırı, sayfa `Katılımcılar`, `Kimlik` K001–K060. `Burs` yalnızca `Evet` ve boş (24 boş: sıra no mod 5 = 1 ya da 3); `Yaş` sayısal (3 boş: 7., 29., 41. veri satırı; 41. satırda `Burs` da boş); `Puan` 2–10 arası sayılar, 10., 30., 50. satırda `yok`, 20., 40., 60. satırda `-`; `Dönem` herkeste `2026 Güz`; `Meslek` 25 seçenekli (`Meslek 01`–`Meslek 25`).";
+
 const ORNEK_DURUM: &str = "Dosya adımındaki örnek dosya (arayüze gömülü, \"Örnek dosyayı indir\"): 55 uydurma veri satırı; `Kimlik` K001–K055, `Yaş` sayısal (3 boş: 12., 29., 47. veri satırı), `Cinsiyet` (Kadın/Erkek), `Öğrenim` (Lise/Lisans/Yüksek lisans/Doktora; 2 boş: 20., 38. veri satırı), `İl` (5 il). Sayfa `Katılımcılar`.";
 
+const ORNEK_EN_DURUM: &str = "Örnek dosyanın İngilizcesi (arayüze gömülü, İngilizce arayüzde \"Download the sample file\"): `equiset-ornek.xlsx` ile aynı tohum ve aynı veri (kimlikler, sayılar, boş hücreler); sayfa `Participants`, `ID`, `Age`, `Gender` (Female/Male), `Education` (High school/Bachelor's/Master's/Doctorate), `City` (Ankara/Istanbul/Izmir/Bursa/Antalya).";
+
 /// Dosyanın sırası (1 tabanlı) `tanimlar()` içindeki konumudur; tohum `TOHUM ^ sira`.
-fn sira(ad: &str) -> u64 {
+/// İngilizce örnek dosya Türkçesinin sırasını (tohumunu) kullanır: aynı veri.
+pub fn sira(ad: &str) -> u64 {
+    let ad = if ad == ORNEK_EN_ADI { ORNEK_ADI } else { ad };
     let i = tanimlar()
         .iter()
         .position(|t| t.ad == ad)
@@ -199,18 +226,16 @@ pub fn yaz(t: &Tanim, sira: u64, yol: &Path) -> Sonuc {
     Ok(())
 }
 
-pub fn ornek_dosya() -> Sonuc<Vec<u8>> {
+/// `ad` örnek dosyalardan biridir (`ORNEK_ADI` ya da `ORNEK_EN_ADI`).
+pub fn ornek_dosya(ad: &str) -> Sonuc<Vec<u8>> {
     let tanimlar = tanimlar();
-    let t = tanimlar
-        .iter()
-        .find(|t| t.ad == ORNEK_ADI)
-        .expect("örnek tanımlı");
-    baytlar(t, sira(ORNEK_ADI))
+    let t = tanimlar.iter().find(|t| t.ad == ad).expect("örnek tanımlı");
+    baytlar(t, sira(ad))
 }
 
-pub fn ornek_satirlar_json() -> String {
+pub fn ornek_satirlar_json(dil: &ornek::Dil) -> String {
     let mut rng = ChaCha8Rng::seed_from_u64(TOHUM ^ sira(ORNEK_ADI));
-    ornek::satirlar_json(&mut rng)
+    ornek::satirlar_json(&mut rng, dil)
 }
 
 pub fn readme(tanimlar: &[Tanim]) -> String {
@@ -226,7 +251,7 @@ pub fn readme(tanimlar: &[Tanim]) -> String {
         s.push_str(&format!("| `{}` | {} |\n", t.ad, t.durum));
     }
     s.push_str(&format!(
-        "\nYan dosya: `{ORNEK_SATIRLAR_ADI}` — `{ORNEK_ADI}` dosyasının başlıkları ve ilk üç veri satırı; arayüz Dosya adımındaki örnek tabloyu derlemede buradan okur.\n"
+        "\nYan dosyalar: `{ORNEK_SATIRLAR_ADI}` ve `{ORNEK_SATIRLAR_EN_ADI}` — `{ORNEK_ADI}` ve `{ORNEK_EN_ADI}` dosyalarının başlıkları ve ilk üç veri satırı; arayüz Dosya adımındaki örnek tabloyu (arayüz diline göre) derlemede buradan okur.\n"
     ));
     s
 }
@@ -461,6 +486,75 @@ fn eksik_veri(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
         let tarih = ExcelDateTime::from_serial_datetime(tarih.to_excel() + i as f64)?;
         ws.write_datetime_with_format(r, 5, &tarih, &tarih_bicimi)?;
         ws.write_boolean(r, 6, sec(rng, 2) == 0)?;
+    }
+    Ok(())
+}
+
+/// El ile kontrol listesinin deneme dosyası (v0.3.1). Eksik ve sayı olmayan hücrelerin yeri
+/// sabittir; yalnız `Yaş` değerleri tohumdan gelir.
+fn el_denetimi(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    ws.set_name("Katılımcılar")?;
+    baslik(ws, 0, b)?;
+    for i in 1..=60usize {
+        let r = i as u32;
+        ws.write_string(r, 0, kimlik(i))?;
+        let yas = (18 + sec(rng, 48)) as f64;
+        if ![7, 29, 41].contains(&i) {
+            ws.write_number(r, 1, yas)?;
+        }
+        if !matches!(i % 5, 1 | 3) {
+            ws.write_string(r, 2, "Evet")?;
+        }
+        match i % 20 {
+            10 => ws.write_string(r, 3, "yok")?,
+            0 => ws.write_string(r, 3, "-")?,
+            _ => ws.write_number(r, 3, (1 + i % 10) as f64)?,
+        };
+        ws.write_string(r, 4, "2026 Güz")?;
+        ws.write_string(r, 5, format!("Meslek {:02}", (i - 1) % 25 + 1))?;
+    }
+    Ok(())
+}
+
+/// Verideki işaretli düzey adları (Görev 5b). Yerler sabittir; yalnız `Yaş` tohumdan gelir.
+fn ozel_duzeyler(wb: &mut Workbook, rng: &mut ChaCha8Rng, b: &[&str]) -> Sonuc {
+    let ws = wb.add_worksheet();
+    ws.set_name("Katılımcılar")?;
+    baslik(ws, 0, b)?;
+    for i in 1..=60usize {
+        let r = i as u32;
+        ws.write_string(r, 0, kimlik(i))?;
+        ws.write_number(r, 1, (18 + sec(rng, 48)) as f64)?;
+        let durum = match (i, i % 12) {
+            (13, _) => Some("Belki"),
+            (26, _) => Some("Bilmiyorum"),
+            (_, 0) => None,
+            (_, 1) => Some("Eksik"),
+            (_, 2) => Some("Diğer"),
+            (_, 3) => Some("Missing"),
+            (_, 4) => Some("Other"),
+            (_, 5) => Some(" Eksik "),
+            (_, 6) => Some("eksik"),
+            (_, 7..=9) => Some("Evet"),
+            _ => Some("Hayır"),
+        };
+        if let Some(d) = durum {
+            ws.write_string(r, 2, d)?;
+        }
+        match i % 10 {
+            0..=2 => {
+                ws.write_boolean(r, 3, true)?;
+            }
+            3 | 4 => {
+                ws.write_boolean(r, 3, false)?;
+            }
+            9 => {}
+            k => {
+                let metin = ["DOĞRU", "YANLIŞ", "TRUE", "FALSE"][k - 5];
+                ws.write_string(r, 3, metin)?;
+            }
+        }
     }
     Ok(())
 }

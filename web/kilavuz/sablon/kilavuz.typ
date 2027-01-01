@@ -32,14 +32,79 @@
 #let serif = "Libertinus Serif"
 #let sans = "Inter"
 
-// Türkçe büyük harf: upper() dile duyarlı değil (i → I olurdu). Önce i/ı çevrilir.
-// Şablonda büyük harfli her etiket bununla yazılır; düz upper( yalnızca bu satırda geçer (test denetler).
-#let buyuk(s) = upper(s.replace("i", "İ").replace("ı", "I"))
-// Türkçe ilk harf büyük (yalnızca dizgide; kaynak metin değişmez).
-#let ilk-buyuk(s) = {
+// Türkçe büyük harf: upper() dile duyarlı değil (i → I olurdu). Önce i/ı çevrilir; İngilizcede (`dil: "en"`)
+// düz upper. Şablonda büyük harfli her etiket bununla yazılır; düz upper( yalnızca bu satırda geçer (test denetler).
+#let buyuk(s, dil: "tr") = upper(if dil == "tr" { s.replace("i", "İ").replace("ı", "I") } else { s })
+// İlk harf büyük (yalnızca dizgide; kaynak metin değişmez).
+#let ilk-buyuk(s, dil: "tr") = {
   let k = s.clusters()
-  if k.len() == 0 { s } else { buyuk(k.first()) + k.slice(1).join() }
+  if k.len() == 0 { s } else { buyuk(k.first(), dil: dil) + k.slice(1).join() }
 }
+
+// ---- Dil (Görev 16) ----
+// Derlemenin dili `--input dil=en` ile verilir (typst-derle.ts); verilmezse Türkçe. Şablonun sabit etiketleri
+// buradan okunur: kılavuzun metni değil, yalnızca dizginin kendi yazıları. Gövde `kilavuz.with(dil: …)` ile kendi
+// dilini de söyler; ikisi tutmazsa derleme durur (bir dilin gövdesi öbür dilin etiketleriyle dizilmesin).
+#let derleme-dili = sys.inputs.at("dil", default: "tr")
+#let _etiketler = (
+  tr: (
+    belge: "Equiset kullanım kılavuzu",
+    kapak: "Kullanım kılavuzu",
+    surum: "Sürüm",
+    tarih: "Tarih",
+    baski: "Bu baskı",
+    depo: "Kaynak depo",
+    yontem: "Yöntem kılavuzu",
+    yazitipleri: "Yazı tipleri",
+    yazitipi-satiri: "Inter 4.1 ve Libertinus Serif, SIL Open Font License 1.1",
+    icindekiler: "İçindekiler",
+    bolum: "Bölüm",
+    ek: "Ek",
+    kisim: "Kısım",
+    ekler-no: "Ek",
+    sekil: "Şekil",
+    degistirilmis: "Değiştirilmiş örnek dosya",
+    sayfa: "s.",
+    soru: "S",
+    "not": "Not",
+    ipucu: "İpucu",
+    onemli: "Önemli",
+    dikkat: "Dikkat",
+    kontrol: "Kontrol listesi",
+    // "ya": "ya da"nın ilk sözcüğü.
+    baglaclar: ("ve", "ile", "veya", "ya"),
+  ),
+  en: (
+    belge: "Equiset user guide",
+    kapak: "User guide",
+    surum: "Version",
+    tarih: "Date",
+    baski: "This printing",
+    depo: "Source repository",
+    yontem: "Method guide",
+    yazitipleri: "Typefaces",
+    yazitipi-satiri: "Inter 4.1 and Libertinus Serif, SIL Open Font License 1.1",
+    icindekiler: "Contents",
+    bolum: "Section",
+    ek: "Appendix",
+    kisim: "Part",
+    ekler-no: "App.",
+    sekil: "Figure",
+    degistirilmis: "Modified sample file",
+    sayfa: "p.",
+    soru: "Q",
+    "not": "Note",
+    ipucu: "Tip",
+    onemli: "Important",
+    dikkat: "Warning",
+    kontrol: "Checklist",
+    baglaclar: ("and", "or", "with"),
+  ),
+)
+#assert(derleme-dili in _etiketler, message: "kılavuz: bilinmeyen dil: " + derleme-dili + " (tr ya da en)")
+#let _e(anahtar) = _etiketler.at(derleme-dili).at(anahtar)
+// Büyük harfli etiketler derlemenin diliyle.
+#let _buyuk(s) = buyuk(s, dil: derleme-dili)
 
 // ---- Yapı işaretleri ----
 // Her başlık bir <baslik> metadata'sı bırakır: (tur: "kisim" | "bolum" | "alt", no, ad).
@@ -132,8 +197,8 @@
   let bulunan = query(hedef-etiket)
   assert(bulunan.len() == 1,
     message: "bkz: hedef bulunamadı ya da birden çok: " + str(hedef-etiket))
-  // "s." ile sayfa numarası satır sonunda ayrılmaz (~).
-  link(hedef-etiket, text(fill: renk.vurgu)[#metin, s.~#_sayfa-no(bulunan.first().location())])
+  // "s." ("p.") ile sayfa numarası satır sonunda ayrılmaz (~).
+  link(hedef-etiket, text(fill: renk.vurgu)[#metin, #_e("sayfa")~#_sayfa-no(bulunan.first().location())])
 }
 
 // Başlığıyla ("bkz. 4.4, “…”") ya da Markdown'daki çapa yorumuyla gönderilen paragrafın, maddenin
@@ -143,7 +208,7 @@
 // Yöntem kılavuzu göndermesi: "Yöntem kılavuzu, §2.6", GitHub adresine tıklanır. Çapasız
 // göndermede (`bolum: none`) yalnızca "Yöntem kılavuzu" yazar.
 #let yontem(bolum, url) = link(url, text(fill: renk.vurgu,
-  if bolum == none [Yöntem kılavuzu] else [Yöntem kılavuzu, §#bolum]))
+  if bolum == none [#_e("yontem")] else [#_e("yontem"), §#bolum]))
 
 // ---- Bloklar ----
 
@@ -180,11 +245,11 @@
 // "kontrol": kontrol listesi; maddeleri `kontrol-maddesi`dir (basılı kutucuklu).
 #let kutu(tur, baslik: none, govde) = {
   let ayarlar = (
-    "not": (ad: "Not", renk: renk.bilgi, zemin: renk.bilgi-zemin, cizgi: (thickness: 0.6pt, dash: "solid")),
-    ipucu: (ad: "İpucu", renk: renk.basari, zemin: renk.basari-zemin, cizgi: (thickness: 0.6pt, dash: "dashed")),
-    onemli: (ad: "Önemli", renk: renk.mor, zemin: renk.mor-zemin, cizgi: (thickness: 1.2pt, dash: "solid")),
-    dikkat: (ad: "Dikkat", renk: renk.uyari, zemin: renk.uyari-zemin, cizgi: (thickness: 1.6pt, dash: "solid")),
-    kontrol: (ad: "Kontrol listesi", renk: renk.murekkep, zemin: renk.yuzey, cizgi: (thickness: 0.9pt, dash: "densely-dotted")),
+    "not": (ad: _e("not"), renk: renk.bilgi, zemin: renk.bilgi-zemin, cizgi: (thickness: 0.6pt, dash: "solid")),
+    ipucu: (ad: _e("ipucu"), renk: renk.basari, zemin: renk.basari-zemin, cizgi: (thickness: 0.6pt, dash: "dashed")),
+    onemli: (ad: _e("onemli"), renk: renk.mor, zemin: renk.mor-zemin, cizgi: (thickness: 1.2pt, dash: "solid")),
+    dikkat: (ad: _e("dikkat"), renk: renk.uyari, zemin: renk.uyari-zemin, cizgi: (thickness: 1.6pt, dash: "solid")),
+    kontrol: (ad: _e("kontrol"), renk: renk.murekkep, zemin: renk.yuzey, cizgi: (thickness: 0.9pt, dash: "densely-dotted")),
   )
   assert(tur in ayarlar, message: "kutu: bilinmeyen tür: " + str(tur))
   let ayar = ayarlar.at(tur)
@@ -196,7 +261,7 @@
       block(width: 100%, fill: ayar.zemin, inset: (x: 8pt, y: 5pt), below: 0pt, {
         set text(hyphenate: false)
         stack(dir: ltr, spacing: 5pt, box(baseline: 1.5pt, simge(tur)),
-          text(font: sans, weight: "semibold", size: 8.5pt, fill: ayar.renk, buyuk(ayar.ad)))
+          text(font: sans, weight: "semibold", size: 8.5pt, fill: ayar.renk, _buyuk(ayar.ad)))
       })
       block(width: 100%, inset: (x: 10pt, top: 7pt, bottom: 8pt), above: 0pt, {
         if baslik != none {
@@ -228,13 +293,13 @@
       set par(justify: false)
       set text(font: sans, size: 7.8pt, fill: renk.murekkep-2, hyphenate: false)
       align(center)[
-        #text(weight: "semibold", fill: renk.murekkep)[Şekil #no] — #alt
+        #text(weight: "semibold", fill: renk.murekkep)[#_e("sekil") #no] — #alt
       ]
       // "Değiştirilmiş örnek dosya" rozeti her zaman alt yazının altında, kendi satırında.
       if degistirilmis {
         block(above: 4pt, width: 100%, align(center, box(fill: renk.uyari-zemin, radius: 2pt,
           inset: (x: 3pt, y: 1.5pt), outset: (y: 1pt),
-          text(size: 6.8pt, weight: "medium", fill: renk.uyari)[Değiştirilmiş örnek dosya])))
+          text(size: 6.8pt, weight: "medium", fill: renk.uyari, _e("degistirilmis")))))
       }
     },
   )),
@@ -370,8 +435,7 @@
   let sinir = sayfa-duzeni.metin-genisligi
   if genislik(ad) <= sinir { return bicim(ad) }
   let sozler = ad.split(" ")
-  // "ya": "ya da"nın ilk sözcüğü.
-  let baglaclar = ("ve", "ile", "veya", "ya")
+  let baglaclar = _e("baglaclar")
   let en-iyi = none
   for i in range(1, sozler.len()) {
     if sozler.at(i - 1) in baglaclar { continue }
@@ -400,14 +464,14 @@
     ust
   } else {
     let ek = no-metin.match(regex("^[A-Z]$")) != none
-    (if ek { "Ek " } else { "Bölüm " }) + no-metin + if ust != none { " · " + ust } else { "" }
+    (if ek { _e("ek") } else { _e("bolum") }) + " " + no-metin + if ust != none { " · " + ust } else { "" }
   }
   if no-metin != none {
     place(dx: -18mm, dy: -2mm, rect(width: 10mm, height: 34mm, fill: renk.vurgu, radius: (right: 2pt),
       align(center + bottom, pad(bottom: 3mm, text(font: sans, weight: "bold", size: 20pt, fill: white, no-metin)))))
   }
   if etiket-metni != none {
-    text(font: sans, weight: "semibold", size: 8.5pt, tracking: 1.6pt, fill: renk.vurgu, buyuk(etiket-metni))
+    text(font: sans, weight: "semibold", size: 8.5pt, tracking: 1.6pt, fill: renk.vurgu, _buyuk(etiket-metni))
     v(2mm)
   }
   context _dengeli-baslik(ad, s => text(font: sans, weight: "bold", size: 26pt, fill: renk.murekkep,
@@ -456,7 +520,7 @@
     {
       set text(hyphenate: false)
       v(10mm)
-      text(font: sans, weight: "bold", size: 26pt, fill: renk.murekkep, "İçindekiler")
+      text(font: sans, weight: "bold", size: 26pt, fill: renk.murekkep, _e("icindekiler"))
       v(1mm)
       _cubuk()
       v(6mm)
@@ -488,7 +552,7 @@
   // Kapak metni iç sayfaların metin bloğuyla aynı sol kenardan başlar.
   let sol = sayfa-duzeni.kenar.left
   place(top + left, dx: sol, dy: 46mm, {
-    text(font: sans, weight: "semibold", size: 10pt, tracking: 2pt, fill: renk.vurgu, buyuk("Kullanım kılavuzu"))
+    text(font: sans, weight: "semibold", size: 10pt, tracking: 2pt, fill: renk.vurgu, _buyuk(_e("kapak")))
     v(4mm)
     text(font: sans, weight: "bold", size: 54pt, fill: renk.murekkep, "Equiset")
   })
@@ -496,7 +560,7 @@
     line(length: sayfa-duzeni.metin-genisligi, stroke: 0.5pt + renk.cizgi-koyu)
     v(4mm)
     grid(columns: (sayfa-duzeni.metin-genisligi / 2, sayfa-duzeni.metin-genisligi / 2),
-      text(font: sans, weight: "semibold", size: 9pt, fill: renk.murekkep, "Sürüm " + surum),
+      text(font: sans, weight: "semibold", size: 9pt, fill: renk.murekkep, _e("surum") + " " + surum),
       align(right, text(font: sans, size: 9pt, fill: renk.murekkep-2, tarih)))
   })
 })
@@ -508,14 +572,14 @@
   set text(font: sans, size: 8pt, fill: renk.murekkep-2, hyphenate: false)
   let satir(ad, deger) = grid(columns: (32mm, 1fr), column-gutter: 3mm,
     text(weight: "medium", fill: renk.murekkep, ad), deger)
-  text(weight: "semibold", size: 9pt, fill: renk.murekkep, "Equiset kullanım kılavuzu")
+  text(weight: "semibold", size: 9pt, fill: renk.murekkep, _e("belge"))
   v(2mm)
-  satir("Sürüm", surum)
-  satir("Tarih", tarih)
-  satir("Bu baskı", baski)
-  satir("Kaynak depo", link(depo, text(fill: renk.vurgu, depo)))
-  satir("Yöntem kılavuzu", link(yontem-url, text(fill: renk.vurgu, yontem-url)))
-  satir("Yazı tipleri", "Inter 4.1 ve Libertinus Serif, SIL Open Font License 1.1")
+  satir(_e("surum"), surum)
+  satir(_e("tarih"), tarih)
+  satir(_e("baski"), baski)
+  satir(_e("depo"), link(depo, text(fill: renk.vurgu, depo)))
+  satir(_e("yontem"), link(yontem-url, text(fill: renk.vurgu, yontem-url)))
+  satir(_e("yazitipleri"), _e("yazitipi-satiri"))
   v(2mm)
   lisans
 })
@@ -564,8 +628,8 @@
   set text(hyphenate: false)
   _baslik("kisim", no, ad)
   // Ekler bir kısım değildir: "KISIM" etiketi çıkmaz, yer imi yalnızca adıdır.
-  let ekler = no == "Ek"
-  _yer-imi(1, if ekler { ad } else { "Kısım " + no + ". " + ad })
+  let ekler = no == _e("ekler-no")
+  _yer-imi(1, if ekler { ad } else { _e("kisim") + " " + no + ". " + ad })
   place(top + right, dx: 22mm, dy: -26mm, rect(width: 74mm, height: 297mm, fill: renk.yuzey))
   place(top + right, dx: 6mm, {
     for (x, y) in ((0, 0), (6, 0), (12, 0), (3, -5.2), (9, -5.2), (6, -10.4)) {
@@ -576,7 +640,7 @@
   text(font: serif, weight: "bold", size: 120pt, fill: renk.vurgu, no)
   v(-4mm)
   if not ekler {
-    text(font: sans, weight: "semibold", size: 9pt, tracking: 2pt, fill: renk.murekkep-2, buyuk("Kısım"))
+    text(font: sans, weight: "semibold", size: 9pt, tracking: 2pt, fill: renk.murekkep-2, _buyuk(_e("kisim")))
     v(1mm)
   }
   // Ad sağdaki gri şeride taşmasın: beyaz alanda kalır, gerekirse satır kırılır (heceleme kapalı).
@@ -615,11 +679,11 @@
 #let sss-grup(ad) = block(above: 1.4em, below: 0.6em, sticky: true,
   stack(dir: ltr, spacing: 6pt, box(width: 3pt, height: 10pt, fill: renk.vurgu, radius: 1pt),
     text(font: sans, weight: "semibold", size: 8.5pt, tracking: 1.2pt, fill: renk.murekkep-2,
-      hyphenate: false, buyuk(ad))))
+      hyphenate: false, _buyuk(ad))))
 
 #let soru(s, cevap) = block(above: 0.9em, below: 0.9em, breakable: false, {
   grid(columns: (7mm, 1fr),
-    text(font: sans, weight: "bold", size: 10pt, fill: renk.vurgu, "S"),
+    text(font: sans, weight: "bold", size: 10pt, fill: renk.vurgu, _e("soru")),
     text(font: sans, weight: "semibold", size: 9.8pt, fill: renk.murekkep, hyphenate: false, s))
   v(0.3em)
   grid(columns: (7mm, 1fr), [], cevap)
@@ -634,7 +698,7 @@
     set text(hyphenate: false)
     text(font: sans, weight: "semibold", size: 9.4pt, fill: renk.murekkep, t)
     linebreak()
-    text(size: 10pt, if type(d) == str { ilk-buyuk(d) } else { d })
+    text(size: 10pt, if type(d) == str { ilk-buyuk(d, dil: derleme-dili) } else { d })
   })
   let yari = calc.ceil(terimler.len() / 2)
   set par(justify: false)
@@ -647,12 +711,15 @@
 // ---- Belge ayarı ----
 
 // `tarih`: PDF'in belge tarihi; typst.ts'teki BASKI_TARIHI'den gelir. Verilmezse tarih yazılmaz (saat okunmaz).
-#let kilavuz(tarih: none, govde) = {
-  set document(title: "Equiset kullanım kılavuzu", author: "Equiset", date: tarih)
+// `dil`: gövdenin dili (typst.ts yazar); derlemenin diliyle (`--input dil=…`) aynı olmalı.
+#let kilavuz(tarih: none, dil: "tr", govde) = {
+  assert(dil == derleme-dili,
+    message: "kılavuz: gövdenin dili (" + dil + ") derlemenin diliyle (" + derleme-dili + ") aynı değil; typst'e --input dil=" + dil + " verin")
+  set document(title: _e("belge"), author: "Equiset", date: tarih)
   // Heceleme kuralı öğe türüne göre: gövde paragrafı ve madde metninde açık (buradaki varsayılan);
   // başlık, kısım tanıtımı, şekil alt yazısı, kutu başlığı, içindekiler, üst/alt bilgi, kapak, künye,
   // SSS soru ve grup adları ile sözlük terim ve tanımlarında ilgili işlev kapatır (sablon.test.ts denetler).
-  set text(font: serif, size: 10.8pt, lang: "tr", fill: renk.murekkep, hyphenate: true)
+  set text(font: serif, size: 10.8pt, lang: dil, fill: renk.murekkep, hyphenate: true)
   set par(justify: true, leading: 0.62em, spacing: paragraf-araligi)
   set list(marker: text(fill: renk.vurgu, "•"), indent: 2pt, body-indent: 6pt)
   show strong: set text(font: sans, weight: "semibold", size: 0.92em)

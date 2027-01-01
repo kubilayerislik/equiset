@@ -49,6 +49,29 @@ test('metin betiğe ve ayrı dosyaya aynen yazılır; üretici ana sayfanın ve 
   assert.ok(!gorulen.some((id) => id.includes('ucuncu-taraf-lisanslari')));
 });
 
+test('İngilizce metin de sürümden adlanan ayrı bir dosyaya aynen yazılır', async () => {
+  const ana = path.join(proje, 'ana.js');
+  const onceki = readFileSync(ana, 'utf8');
+  const en = `English text $& "'\n`;
+  writeFileSync(
+    ana,
+    `import tr from 'virtual:ucuncu-taraf-lisanslari';\nimport en from 'virtual:ucuncu-taraf-lisanslari-en';\ndocument.body.append(tr, en);\n`,
+  );
+  try {
+    await derle(() => '', lisansEklentileri('1.2.3', () => 'Türkçe metin', () => en));
+  } finally {
+    writeFileSync(ana, onceki);
+  }
+  const dist = path.join(proje, 'dist');
+  assert.deepEqual(readdirSync(dist).sort(), [
+    'equiset-v1.2.3-third-party-licenses.txt',
+    'equiset-v1.2.3-ucuncu-taraf-lisanslari.txt',
+    'index.html',
+  ]);
+  assert.equal(readFileSync(path.join(dist, 'equiset-v1.2.3-third-party-licenses.txt'), 'utf8'), en);
+  assert.equal(readFileSync(path.join(dist, 'equiset-v1.2.3-ucuncu-taraf-lisanslari.txt'), 'utf8'), 'Türkçe metin');
+});
+
 test('aynı eklentiyle ikinci derleme önceki derlemenin modüllerini taşımaz', async () => {
   const gorulen: string[][] = [];
   const lisanslar = lisansEklentileri('1.2.3', (moduller) => {

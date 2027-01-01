@@ -1,7 +1,7 @@
-// Yeni kabuk: adım göstergesi, tema düğmesi (kalıcılık, sistem ayarı, depolama kapalıyken).
+// Yeni kabuk: adım göstergesi, tema seçimi (ayarlar panelinde; kalıcılık, sistem ayarı, depolama kapalıyken).
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test, expect, htmlYolu } from './yardimci';
+import { test, expect, htmlYolu, ayarlariAc } from './yardimci';
 
 test('kabuk açılır: başlık, adım göstergesi ve adres', async ({ page }) => {
   await page.goto(htmlYolu);
@@ -26,13 +26,14 @@ test('WASM gömülü baytlardan Worker içinde başlar: blob Worker açılır, d
   await expect(page.getByTestId('hata-kutusu')).toHaveCount(0);
 });
 
-test('tema düğmesi html[data-tema]yı değiştirir ve yenilemede korunur', async ({ page }) => {
+test('tema seçimi (ayarlar paneli) html[data-tema]yı değiştirir ve yenilemede korunur', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(htmlYolu);
   const html = page.locator('html');
   await expect(html).toHaveAttribute('data-tema', 'acik');
-  const acik = page.getByRole('button', { name: 'Açık tema' });
-  const koyu = page.getByRole('button', { name: 'Koyu tema' });
+  await ayarlariAc(page);
+  const acik = page.getByRole('button', { name: 'Açık', exact: true });
+  const koyu = page.getByRole('button', { name: 'Koyu', exact: true });
   await expect(acik).toHaveAttribute('aria-pressed', 'true');
   await expect(koyu).toHaveAttribute('aria-pressed', 'false');
   const zeminAcik = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -46,9 +47,10 @@ test('tema düğmesi html[data-tema]yı değiştirir ve yenilemede korunur', asy
 
   await page.reload();
   await expect(html).toHaveAttribute('data-tema', 'koyu');
-  await expect(page.getByRole('button', { name: 'Koyu tema' })).toHaveAttribute('aria-pressed', 'true');
+  await ayarlariAc(page);
+  await expect(page.getByRole('button', { name: 'Koyu', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('button', { name: 'Açık tema' }).click();
+  await page.getByRole('button', { name: 'Açık', exact: true }).click();
   await expect(html).toHaveAttribute('data-tema', 'acik');
   await page.reload();
   await expect(html).toHaveAttribute('data-tema', 'acik');
@@ -68,7 +70,8 @@ test.describe('sistem koyu', () => {
     await page.goto(htmlYolu);
     await expect(page.locator('html')).toHaveAttribute('data-tema', 'koyu');
     expect(await page.evaluate(() => (window as unknown as { __ilkTema: string | null }).__ilkTema)).toBe('koyu');
-    await expect(page.getByRole('button', { name: 'Koyu tema' })).toHaveAttribute('aria-pressed', 'true');
+    await ayarlariAc(page);
+    await expect(page.getByRole('button', { name: 'Koyu', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 });
 
@@ -88,7 +91,8 @@ test.describe('depolama kapalı', () => {
     await expect(html).toHaveAttribute('data-tema', 'koyu');
     await expect(page.getByTestId('adim-gostergesi')).toContainText('Adım 1 / 5');
     // Seçim yalnız bu oturum için geçerli; tıklama yine çalışır.
-    await page.getByRole('button', { name: 'Açık tema' }).click();
+    await ayarlariAc(page);
+    await page.getByRole('button', { name: 'Açık', exact: true }).click();
     await expect(html).toHaveAttribute('data-tema', 'acik');
     // Sayfa hatası olmadığını yardimci.ts fikstürü sökülmede denetler.
   });

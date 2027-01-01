@@ -13,13 +13,13 @@ use crate::balance::{
 };
 use crate::config::{Alfa, AllocationConfig, Role};
 use crate::encode::matrix::kullanilan_sutun;
-use crate::encode::{EncodedColumn, EncodedMatrix, encode};
+use crate::encode::{EncodedColumn, EncodedMatrix, encode_surumle};
 use crate::error::CoreError;
 use crate::io::{ParsedSheet, parse_sheet};
 use crate::kriter::{Grup, Kriter, KriterOzeti};
 use crate::ozet::{VeriOzetleri, girdi_ozeti, veri_ozetleri};
 use crate::rng::{Akis, aralikli, uretec};
-use crate::sonlu::sonlu_denetle;
+use crate::sonlu::sonlu_denetle_yapili;
 use crate::strata::{StrataPlan, tabakalari_kur};
 use crate::uyari::Uyari;
 
@@ -156,6 +156,8 @@ pub struct Allocator {
     en_iyi_m: f64,
     atama: Option<Allocation>,
     tampon: MTamponu,
+    /// Düzey anahtarlarının kuralı (`level_key_surumle`); kapalı bilgiler de bununla okunur.
+    bicim_surumu: u32,
 }
 
 /// [`m_hesapla`]'nın çekimler arasında yeniden kullanılan ara toplamları (her biri k uzunlukta).
@@ -224,25 +226,50 @@ pub(crate) fn m_hesapla(
 }
 
 impl Allocator {
-    /// Dosyayı okur, kodlar, tabakaları ve ölçütü kurar.
+    /// Dosyayı okur, kodlar, tabakaları ve ölçütü kurar; bugünkü biçim sürümünün
+    /// (`BICIM_SURUMU`) kuralıyla. Yeni atamalar bunu kullanır.
     /// Yapılandırma denetimleri dosya okunmadan önce, hücre uzunluğu denetimi ayrıştırmada
     /// (kodlamadan önce) yapılır.
     pub fn new(bytes: &[u8], config: AllocationConfig) -> Result<Allocator, CoreError> {
-        config.dogrula()?;
-        let sayfa = parse_sheet(bytes, &config.sheet, config.header_row)?;
-        Allocator::sayfadan(sayfa, config, girdi_ozeti(bytes))
+        Allocator::surumle(bytes, config, crate::io::sonuc::BICIM_SURUMU)
     }
 
-    /// Ayrıştırılmış sayfadan kurar: kodlar, tabakaları ve ölçütü kurar. `girdi_sha256`: girdi
-    /// dosyası baytlarının SHA-256'sı (sonuca aynen geçer). `new` parse'tan sonra bunu çağırır;
-    /// analiz, sonuç dosyasının Atama sayfasından okunan sayfayla çağırır.
+    /// `new`, verilen `bicim_surumu`'nun kuralıyla (`encode_surumle`). Eski sürüm bir sonuç
+    /// dosyasının atamasını yeniden üretmek için dosyadaki yapılandırma ve dosyanın
+    /// `bicim_surumu`'su verilir (spec §4.3, genel ilke: atamayı etkileyen hiçbir değişiklik
+    /// eski sürüm dosyalarının yeniden üretimini değiştiremez).
+    pub fn surumle(
+        bytes: &[u8],
+        config: AllocationConfig,
+        bicim_surumu: u32,
+    ) -> Result<Allocator, CoreError> {
+        config.dogrula_surumle(bicim_surumu)?;
+        let sayfa = parse_sheet(bytes, &config.sheet, config.header_row)?;
+        Allocator::sayfadan_surumle(sayfa, config, girdi_ozeti(bytes), bicim_surumu)
+    }
+
+    /// Ayrıştırılmış sayfadan kurar: kodlar, tabakaları ve ölçütü kurar; bugünkü biçim
+    /// sürümünün (`BICIM_SURUMU`) kuralıyla. `girdi_sha256`: girdi dosyası baytlarının
+    /// SHA-256'sı (sonuca aynen geçer). Analiz, sonuç dosyasının Atama sayfasından okunan
+    /// sayfayla çağırır.
     pub fn sayfadan(
         sayfa: ParsedSheet,
         config: AllocationConfig,
         girdi_sha256: String,
     ) -> Result<Allocator, CoreError> {
-        config.dogrula()?;
-        let (mut kodlama, mut uyarilar) = encode(&sayfa, &config)?;
+        Allocator::sayfadan_surumle(sayfa, config, girdi_sha256, crate::io::sonuc::BICIM_SURUMU)
+    }
+
+    /// `sayfadan`, verilen `bicim_surumu`'nun kuralıyla (`encode_surumle`). `surumle` parse'tan
+    /// sonra bunu çağırır.
+    fn sayfadan_surumle(
+        sayfa: ParsedSheet,
+        config: AllocationConfig,
+        girdi_sha256: String,
+        bicim_surumu: u32,
+    ) -> Result<Allocator, CoreError> {
+        config.dogrula_surumle(bicim_surumu)?;
+        let (mut kodlama, mut uyarilar) = encode_surumle(&sayfa, &config, bicim_surumu)?;
         let veri_ozetleri = veri_ozetleri(&sayfa, &config)?;
         let (plan, u2) = tabakalari_kur(&kodlama, config.n_t, config.n_c, config.seed)?;
         uyarilar.extend(u2);
@@ -265,6 +292,8 @@ impl Allocator {
         let (kriter, ozet, u3) =
             Kriter::kur(veri, kodlama.k as usize, &plan, config.p_a.value(), &maske)?;
         uyarilar.extend(u3);
+        // Ulaşılamayan eşik (spec §5): çekilişten önce; rastgele sayı çekmez.
+        crate::esik::esik_denetle(&kodlama, &plan, &kriter)?;
         let k = kodlama.k as usize;
         let diziler = plan.tabakalar.iter().map(|t| t.uyeler.clone()).collect();
         let rng = uretec(config.seed, Akis::Cekim);
@@ -285,6 +314,7 @@ impl Allocator {
             en_iyi_m: f64::INFINITY,
             atama: None,
             tampon: MTamponu::new(k),
+            bicim_surumu,
         })
     }
 
@@ -361,15 +391,21 @@ impl Allocator {
         // Dengelenenler `Akis::Permutasyon`'dan, her kapalı sütun kendi akışından çeker (§7.2).
         sonuc.rapor = denge_raporu(&sonuc)?;
         betimleyicileri_temizle(&mut sonuc.rapor, &mut sonuc.uyarilar)?;
-        let (mut kapali, kapali_uyarilari) = kapali_raporu(&sonuc)?;
+        let (mut kapali, kapali_uyarilari) = kapali_raporu(&sonuc, self.bicim_surumu)?;
         sonuc.uyarilar.extend(kapali_uyarilari);
         satirlari_temizle(&mut kapali, &mut sonuc.uyarilar)?;
         sonuc.kapali_satirlar = kapali;
         // Kritik değerler (M, a, ölçüt özeti, atama, genel satır) sonlu olmak zorundadır.
-        sonlu_denetle(&sonuc.kriter).map_err(|e| CoreError::IcHata(format!("kriter: {e}")))?;
-        sonlu_denetle(&sonuc.atama).map_err(|e| CoreError::IcHata(format!("atama: {e}")))?;
-        sonlu_denetle(&sonuc.rapor.genel)
-            .map_err(|e| CoreError::IcHata(format!("rapor.genel: {e}")))?;
+        let adli = |ad: &'static str| {
+            move |e: crate::sonlu::Hata| {
+                CoreError::IcHata(e.ayrinti("sonlu_degil_adli", |m, ileti| {
+                    (m.ayrinti.sonlu_degil_adli)(ad, ileti)
+                }))
+            }
+        };
+        sonlu_denetle_yapili(&sonuc.kriter).map_err(adli("kriter"))?;
+        sonlu_denetle_yapili(&sonuc.atama).map_err(adli("atama"))?;
+        sonlu_denetle_yapili(&sonuc.rapor.genel).map_err(adli("rapor.genel"))?;
         Ok(sonuc)
     }
 

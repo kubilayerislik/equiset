@@ -30,6 +30,9 @@
   - Onay soruları tek mesajda toplanır; her sorunun hangi dala ait olduğu yazılır.
 - **CI kuralı.**
   - Her commit'ten önce yerelde tam test takımı çalıştırılır.
+  - `crates/` altında ya da analiz kodunda değişiklik olan her commit'te, gönderimden önce tam yerel takım
+    `EQUISET_YAVAS=1` ile (yavaş testler dahil) koşar. Yalnızca belge ve arayüz metni değişikliklerinde gerekmez
+    (proje sahibi, 1 Ocak 2027; Görev 20'de bir yavaş test birleştirmede gözden kaçtı).
   - Her commit'ten sonra push edilir; CI beklenmeden devam edilebilir.
   - Kırmızı bir CI koşusu yeni kod push'unu durdurur; önce o düzeltilir. Ortam hatası nedeni adıyla yazılarak bir
     kez yeniden çalıştırılabilir; test hatası yeniden çalıştırmayla "düzeltilmez".

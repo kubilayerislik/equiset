@@ -99,6 +99,37 @@ fn her_zaman_uc_sayisi(k: &[CekimKaydi]) -> u32 {
     k.iter().filter(|r| r.her_zaman_uc).count() as u32
 }
 
+/// İki yönlü p 1'e kırpılır (spec §5.1 madde 3: p = min(1, 2 · min(p₊, p₋)); Görev 20e, C; proje
+/// sahibi, 2 Ocak 2027). Bozulmamış kayıtlar (D'ler farklı, SD > 0), τ̂ = 0, τ₀ = 0, B = 6,
+/// ε = 1e-9: D = −2, −1, 0, 0, 1, 2. Üst uç (g ≥ −ε): 0, 0, 1, 2; alt uç (g ≤ ε): −2, −1, 0, 0.
+/// n₊ = n₋ = 1 + 4 = 5; p₊ = p₋ = 5/7 > 0,5; 2 · 5/7 = 10/7 > 1, p = 1. Etki testinin (`p_degerleri`)
+/// ve ayrılma testinin (`ayrilma_p_degerleri`) ikisi de kırpar.
+#[test]
+fn p_bire_kirpilir() {
+    let k: Vec<CekimKaydi> = [-2.0, -1.0, 0.0, 0.0, 1.0, 2.0]
+        .into_iter()
+        .map(|d| kayit(d, 0.5))
+        .collect();
+    let eps = 1e-9;
+    assert_eq!(g_sayimi(&k, 0.0, 0.0, eps), (5, 5));
+    let p = p_degerleri(&k, 0.0, 0.0, eps);
+    assert_eq!((p.arti, p.eksi), (5.0 / 7.0, 5.0 / 7.0));
+    assert!(2.0 * p.arti.min(p.eksi) > 1.0);
+    assert_eq!(p.p, 1.0);
+    assert_eq!(p, sayimdan(5, 5, 6));
+
+    // Ayrılma testi: aynı sayım, kaydın `ayrilma`'sı ile.
+    let ayr: Vec<CekimKaydi> = k
+        .iter()
+        .map(|r| CekimKaydi {
+            ayrilma: r.d_y.unwrap(),
+            ..*r
+        })
+        .collect();
+    let pa = ayrilma_p_degerleri(&ayr, 0.0, eps);
+    assert_eq!((pa.arti, pa.eksi, pa.p), (5.0 / 7.0, 5.0 / 7.0, 1.0));
+}
+
 /// B = 9, τ̂ = 1, ε = 1e-9 (|Y| ≤ 1). Kayıtlar ve a = D − τ̂:
 ///
 /// | # | D | c | a | τ₀ = 0'da | τ₀ = −10'da g = a + τ₀(1 − c) |

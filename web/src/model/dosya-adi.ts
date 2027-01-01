@@ -50,13 +50,19 @@ export function sonucDosyaAdi(girdiAdi: string, createdAtMs: number, alfa: Alfa,
   return `${p.sonuc}-${adTemizle(girdiAdi, dil)}-${t.getFullYear()}-${iki(t.getMonth() + 1)}-${iki(t.getDate())}${ek}.xlsx`;
 }
 
-/** Aracın sonuç dosyası adına yazdığı α ekleri (`sonucDosyaAdi`); 0,05'te ek yoktur. */
-const ARAC_ALFA_EKI = /-alfa-(0\.01|0\.001)$/;
+/**
+ * Aracın sonuç dosyası adına yazdığı α ekleri (`sonucDosyaAdi`), iki dilde (`AD_PARCALARI`:
+ * `-alfa-`, `-alpha-`); 0,05'te ek yoktur.
+ */
+const ARAC_ALFA_EKI = new RegExp(
+  `-(${AD_PARCALARI.tr.alfa}|${AD_PARCALARI.en.alfa})-(0\\.01|0\\.001)$`,
+);
 
 /**
  * Analiz Excel dosyasının adı (v0.5.0 spec §4.1 madde 7; proje sahibi, 19 Aralık 2026):
- * - sonuç dosyasının kökü (`.xlsx` uzantısı atılmış ad) aracın yazdığı `-alfa-X` ekiyle bitiyorsa ek
- *   atılır; denge α'sı atamayı etkilemez. Ek kökün sonunda değilse ada dokunulmaz;
+ * - sonuç dosyasının kökü (`.xlsx` uzantısı atılmış ad) aracın yazdığı `-alfa-X` ya da (İngilizce
+ *   sonuç dosyasında) `-alpha-X` ekiyle bitiyorsa ek atılır; denge α'sı atamayı etkilemez. Ek kökün
+ *   sonunda değilse ada dokunulmaz;
  * - kökten sonra `-analiz-<sütun>` gelir; sütun adı `adTemizle` gibi güvenli karakterlere
  *   çevrilir, ama uzantı ayıklanmaz ("Puan 1.5" korunur; Görev 11 kararı 6);
  * - analiz α'sı 0,01 ise sona `-alfa-0.01` eklenir.

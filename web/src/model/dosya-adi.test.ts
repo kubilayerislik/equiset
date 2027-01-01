@@ -126,6 +126,23 @@ test("analizDosyaAdi: ek var (sonda) → atılır", () => {
   );
 });
 
+test("analizDosyaAdi: İngilizce sonuç dosyasının -alpha- eki de atılır (Görev 20b)", () => {
+  assert.equal(
+    analizDosyaAdi("equiset-result-list-2026-12-18-alpha-0.01.xlsx", "Post test", "0.05"),
+    "equiset-result-list-2026-12-18-analiz-Post test.xlsx",
+  );
+  assert.equal(
+    analizDosyaAdi(sonucDosyaAdi("Liste 1.xlsx", GUN, "0.001", "en"), "kaygi", "0.05"),
+    "equiset-result-Liste 1-2026-12-11-analiz-kaygi.xlsx",
+  );
+  // Ortadaki ve aracın yazmadığı (0,05) ek atılmaz.
+  assert.equal(
+    analizDosyaAdi("study-alpha-0.01-final.xlsx", "kaygi", "0.05"),
+    "study-alpha-0.01-final-analiz-kaygi.xlsx",
+  );
+  assert.equal(analizDosyaAdi("study-alpha-0.05.xlsx", "kaygi", "0.05"), "study-alpha-0.05-analiz-kaygi.xlsx");
+});
+
 test("analizDosyaAdi: ek yok → kök aynen kalır", () => {
   assert.equal(
     analizDosyaAdi("equiset-sonuc-liste-2026-12-18.xlsx", "kaygi", "0.05"),

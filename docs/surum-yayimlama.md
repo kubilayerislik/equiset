@@ -59,3 +59,6 @@ Derleme, lisansı eksik ya da izinli listede olmayan paketi adıyla yazar ve dur
 ## Sonra
 
 - [ ] Birleşen dal yerelde ve GitHub'da silinir (yalnızca `main`'e tamamen birleşmişse).
+- [ ] Ana çalışma klasöründe ve açık çalışma klasörlerinde, çalışan bir derleme ya da test yokken `cargo clean`
+  yapılır; kazanılan alan kayda yazılır. Cargo her derleme varyantını `target/` altında ayrı tutar ve eskilerini
+  silmez (v0.4.0'dan sonra ana klasörde 25,5 GB, `../equiset-v050`'de 9,6 GB birikmişti).

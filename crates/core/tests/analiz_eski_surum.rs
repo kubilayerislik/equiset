@@ -10,98 +10,31 @@
 //! - `v0.3.1-not-assigned-sonuc.xlsx`: Deney grubunun adı "Not assigned". v0.3.1 yalnızca
 //!   "Atanmadı"yı yasaklıyordu; sürüm 3 bu adı da yasaklar.
 //!
-//! Sonuç sütunu Atama sayfasına test içinde eklenir (`altin_analiz.rs`'teki `ornek_kucuk_sonuclu`
-//! ile aynı kural, ayrı tohum). Analiz ürün akışıyla koşar (ön çekim, 100 blok, `bitir`;
-//! B = 10 000; `altin_analiz.rs` `uret`). Debug'da 10 saniyeyi aşan tam analiz `#[ignore]`'dur
-//! ve CI'ın istatistik işinde release'te koşar (altın analiz dosyalarının kuralı, 23 Aralık 2026);
-//! iki dosyanın yeniden üretimi (`tasarim_kur`) debug takımında da sınanır.
+//! Sonuç sütunu Atama sayfasına test içinde eklenir (`altin_analiz.rs`'teki `sonuclu` ile aynı
+//! kural ve tohumlar). Analiz ürün akışıyla koşar (ön çekim, 100 blok, `bitir`; B = 10 000).
+//! Debug'da 10 saniyeyi aşan tam analiz `#[ignore]`'dur ve CI'ın istatistik işinde release'te koşar
+//! (altın analiz dosyalarının kuralı, 23 Aralık 2026); iki dosyanın yeniden üretimi (`tasarim_kur`)
+//! debug takımında da sınanır.
 //!
-//! Beklenen değerler, v050'nin birleştirmeden önceki hâlinin (`1fb9a63`; biçim 2 = v0.3.1 kuralı)
-//! aynı girdiyle verdiği analiz sonucudur. Sonuç bu değerlerle bit düzeyinde aynıdır; yalnızca
-//! araç sürümü (`sonuc.surum`, analiz Excel'inin Parametreler sayfasındaki `arac_surumu` hücresi)
-//! dışarıda tutulur: `1fb9a63` 0.3.1-dev, bugünkü çekirdek 0.4.0 yazar. Analiz JSON'unun
-//! parçaları sayfa dökümünde yer tutucudur (`altin_analiz.rs`); birleşimleri `sonuc`'tadır.
+//! Analizin bütün çıktısı altın dosyalardadır (`testdata/altin-analiz/v031_ozel_duzeyler.json`,
+//! `v031_not_assigned.json`; `altin_analiz.rs`; proje sahibi, 1 Ocak 2027, "20a altınları"). Bu
+//! dosyadaki sabitler, v050'nin birleştirmeden önceki hâlinin (`1fb9a63`; biçim 2 = v0.3.1 kuralı)
+//! aynı girdiyle verdiği değerlerdir ve bit düzeyinde karşılaştırılır: altınlar yenilense de
+//! p, güven aralığı, etiketler ve grup adları birleştirmeden önceki sonuca bağlı kalır.
 
 mod analiz_senaryolar;
 
-use std::io::Cursor;
-
 use analiz_senaryolar::{G, gurultu, istek, sonuc_ekle};
-use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
-use equiset_core::analiz::{
-    Analiz, BlokSonucu, CalismaOlcumleri, OnCekimOzeti, analiz_dosyasi_oku, analiz_yaz, tasarim_kur,
-};
+use equiset_core::analiz::{Analiz, BlokSonucu, analiz_dosyasi_oku, tasarim_kur};
 use equiset_core::tohum::tohum_metni;
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::SeedableRng;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 const OZEL_DUZEYLER: &[u8] =
     include_bytes!("../../../testdata/surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx");
 const NOT_ASSIGNED: &[u8] =
     include_bytes!("../../../testdata/surumler/v0.3.1-not-assigned-sonuc.xlsx");
-
-/// Sabit çalışma ölçümleri (`altin_analiz.rs` ile aynı): 2026-12-21 12:00:00 UTC.
-const OLCUM: CalismaOlcumleri = CalismaOlcumleri {
-    zaman_unix_ms: 1_797_854_400_000,
-    sure_sn: 1.5,
-    on_cekim: OnCekimOzeti {
-        deneme: 1_000,
-        kabul: 100,
-        kabul_orani: 0.1,
-        farkli_atama: 97,
-    },
-};
-
-fn sha(b: &[u8]) -> String {
-    Sha256::digest(b)
-        .iter()
-        .map(|x| format!("{x:02x}"))
-        .collect()
-}
-
-fn hucre(d: &Data) -> String {
-    match d {
-        Data::Empty => "e:".into(),
-        Data::String(s) => format!("s:{s}"),
-        Data::Float(f) => format!("f:{f}"),
-        Data::Int(i) => format!("i:{i}"),
-        Data::Bool(b) => format!("b:{b}"),
-        Data::DateTime(t) => format!("d:{}", t.as_f64()),
-        Data::DateTimeIso(s) => format!("t:{s}"),
-        Data::DurationIso(s) => format!("u:{s}"),
-        Data::Error(e) => format!("x:{e:?}"),
-    }
-}
-
-/// Analiz Excel'inin bütün sayfaları (`altin_analiz.rs` `sayfalar`); ayrıca Parametreler'deki
-/// `arac_surumu` değeri yer tutucuyla.
-fn sayfalar(xlsx: &[u8]) -> Value {
-    let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(xlsx.to_vec())).unwrap();
-    let mut out = serde_json::Map::new();
-    for ad in wb.sheet_names() {
-        let r = wb.worksheet_range(&ad).unwrap();
-        let satirlar: Vec<Vec<String>> = r
-            .rows()
-            .map(|s| {
-                let mut v: Vec<String> = s.iter().map(hucre).collect();
-                if ad == "Parametreler" && v.len() > 2 {
-                    if v[0] == "s:dosya_sha256" {
-                        v[2] = "s:<girdi_sha256>".into();
-                    } else if v[0].starts_with("s:analiz_json_") {
-                        v[2] = "s:<analiz_json>".into();
-                    } else if v[0] == "s:arac_surumu" {
-                        v[2] = "s:<arac_surumu>".into();
-                    }
-                }
-                v
-            })
-            .collect();
-        out.insert(ad, json!(satirlar));
-    }
-    Value::Object(out)
-}
 
 /// Sonuç sütunu: dosya sırasıyla 50 + 2·gürültü + 1,5·W; atanmayan ilk iki satırın da değeri var.
 fn sonuclu(atama: &[u8], tohum: u64) -> Vec<u8> {
@@ -120,19 +53,15 @@ fn sonuclu(atama: &[u8], tohum: u64) -> Vec<u8> {
     })
 }
 
-/// Ürün akışıyla analiz: (`sonuc` araç sürümü çıkarılmış, sayfa dökümü).
-fn analiz(girdi: &[u8]) -> (Value, Value) {
+/// Ürün akışıyla analiz; sonucun JSON'u, tohum metin olarak.
+fn analiz(girdi: &[u8]) -> Value {
     let mut a = Analiz::kur(girdi, istek()).unwrap_or_else(|e| panic!("{e}"));
     while !a.on_cekim().step(1_000).bitti {}
     let bloklar: Vec<BlokSonucu> = (0..100).map(|i| a.blok(i)).collect();
     let s = a.bitir(bloklar).unwrap_or_else(|e| panic!("{e}"));
-    let xlsx = analiz_yaz(&s, &OLCUM).unwrap();
     let mut sonuc = serde_json::to_value(&s).unwrap();
     sonuc["analiz_tohumu"] = Value::String(tohum_metni(s.analiz_tohumu));
-    assert_eq!(sonuc["dosya_sha256"], Value::String(sha(girdi)));
-    sonuc["dosya_sha256"] = Value::String("<girdi_sha256>".into());
-    sonuc.as_object_mut().unwrap().remove("surum");
-    (sonuc, sayfalar(&xlsx))
+    sonuc
 }
 
 /// `1fb9a63`'ün sonucundan beklenenler.
@@ -148,10 +77,6 @@ struct Beklenen {
     parmak_izi: &'static str,
     tabakalar: &'static [&'static str],
     grup_adlari: (&'static str, &'static str),
-    /// `sonuc`'un (araç sürümü çıkarılmış) `serde_json::to_vec`'inin SHA-256'sı.
-    sonuc_sha256: &'static str,
-    /// Sayfa dökümünün `serde_json::to_vec`'inin SHA-256'sı.
-    sayfalar_sha256: &'static str,
 }
 
 fn bit(v: &Value) -> u64 {
@@ -167,7 +92,7 @@ fn dogrula(fikstur: &[u8], tohum: u64, b: &Beklenen) {
         "fikstür v0.3.1 biçiminde değil"
     );
 
-    let (s, sayfa) = analiz(&sonuclu(fikstur, tohum));
+    let s = analiz(&sonuclu(fikstur, tohum));
     let e = &s["etki"];
     assert_eq!(bit(&e["p"]["p"]), b.p.to_bits(), "p");
     assert_eq!(
@@ -198,16 +123,6 @@ fn dogrula(fikstur: &[u8], tohum: u64, b: &Beklenen) {
         s["grup_adlari"],
         json!({"deney": b.grup_adlari.0, "kontrol": b.grup_adlari.1}),
         "grup adları"
-    );
-    assert_eq!(
-        sha(&serde_json::to_vec(&s).unwrap()),
-        b.sonuc_sha256,
-        "analiz sonucunun öbür alanları 1fb9a63'ünkinden farklı"
-    );
-    assert_eq!(
-        sha(&serde_json::to_vec(&sayfa).unwrap()),
-        b.sayfalar_sha256,
-        "analiz Excel'inin hücreleri 1fb9a63'ünkinden farklı"
     );
 }
 
@@ -253,8 +168,6 @@ fn v031_ozel_duzeyler_dosyanin_surumuyle_analiz_edilir() {
             parmak_izi: "3e2a6b69b04438de15d575de1548b49d5372fd2c5f6d4104feb053e22b147b20",
             tabakalar: &["DOĞRU", "YANLIŞ", "TRUE", "FALSE", "Eksik"],
             grup_adlari: ("Deney", "Kontrol"),
-            sonuc_sha256: "ba260afd6235c4f01b5916106a5c348fe5800f82463cb8d0ca44098b668bf5be",
-            sayfalar_sha256: "46f124e394c9b1981fcff3597725f09774e28de677946486b84ea585517dc86a",
         },
     );
 }
@@ -277,8 +190,6 @@ fn v031_not_assigned_dosyanin_surumuyle_analiz_edilir() {
             parmak_izi: "0ef228c48790f8a6d4fbf6ffa888ae1188e5e6e3e66d78e8162b7b3ce12c66ec",
             tabakalar: &["Tüm katılımcılar"],
             grup_adlari: ("Not assigned", "Kontrol"),
-            sonuc_sha256: "c3b8b078a810c1efbc4825eb2621a7cd64993ed83963df0dc30e5762ee6431d8",
-            sayfalar_sha256: "70350039325bb035f1b79178ffc40d41e1ca9c93478f2bce2e7fd32c535c9a3a",
         },
     );
 }

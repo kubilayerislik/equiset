@@ -185,7 +185,13 @@ fn dogrula(ad: &str, girdi: &[u8], ist: AnalizIstegi, gomulu: &str) {
 /// sabit sonuç sütunu; dosya sırasıyla 50 + 2·gürültü + 1,5·W. Atanmayan ilk iki satırın da değeri
 /// var (`ATANMAYAN_…`; altın analiz dosyaları kararı, madde 1).
 fn ornek_kucuk_sonuclu(atama: &[u8]) -> Vec<u8> {
-    let mut r = ChaCha20Rng::seed_from_u64(9_301);
+    sonuclu(atama, 9_301)
+}
+
+/// `ornek_kucuk_sonuclu`'nun kuralı, verilen tohumla (v031_* senaryoları; `analiz_eski_surum.rs`
+/// ile aynı girdi).
+fn sonuclu(atama: &[u8], tohum: u64) -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(tohum);
     let mut atanmayan = 0u32;
     sonuc_ekle(atama, |_, g, _| {
         let e = 50.0 + 2.0 * gurultu(&mut r);
@@ -261,6 +267,31 @@ altin!(
     #[ignore = "yavaş (debug'da 10 saniyeden uzun): CI istatistik işinde --ignored ile koşar"]
     cokmus_tabakali,
     (analiz_senaryolar::cokmus_tabakali(), istek())
+);
+// Görev 20a (proje sahibi, 1 Ocak 2027, "20a altınları"): v0.3.1'in koduyla üretilmiş sabit sonuç
+// dosyaları (`testdata/surumler/README.md`), dosyanın kendi biçim sürümüyle yeniden üretilir.
+// Anlamsal değerler v050'nin birleştirmeden önceki hâlinin (`1fb9a63`) çıktısıyla aynıdır; yalnızca
+// araç sürümü farklıdır.
+altin!(
+    #[ignore = "yavaş (debug'da 10 saniyeden uzun): CI istatistik işinde --ignored ile koşar"]
+    v031_ozel_duzeyler,
+    (
+        sonuclu(
+            include_bytes!("../../../testdata/surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx"),
+            9_311
+        ),
+        istek()
+    )
+);
+altin!(
+    v031_not_assigned,
+    (
+        sonuclu(
+            include_bytes!("../../../testdata/surumler/v0.3.1-not-assigned-sonuc.xlsx"),
+            9_321
+        ),
+        istek()
+    )
 );
 
 /// Review Focus 2: Atama sayfası başka bir sütuna göre (Kimlik, azalan) sıralanmış kopya,

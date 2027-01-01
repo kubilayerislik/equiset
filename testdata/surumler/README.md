@@ -103,7 +103,8 @@ okuyabildiğini sınar.
 - Sınayan testler: `tests/bicim3.rs` (`v031_ozel_duzeyler_ayni_uretilir`,
   `surum3_ingilizce_adlar_katilir`, `eski_surum_atamalari_ayni_uretilir`),
   `tests/analiz_eski_surum.rs` (Görev 20a: `v031_ozel_duzeyler_tasarimi_kurulur`,
-  `v031_ozel_duzeyler_dosyanin_surumuyle_analiz_edilir`).
+  `v031_ozel_duzeyler_dosyanin_surumuyle_analiz_edilir`), `tests/altin_analiz.rs`
+  (`v031_ozel_duzeyler`, altın `testdata/altin-analiz/v031_ozel_duzeyler.json`).
 - Yeniden doğrulama (1 Ocak 2027, Görev 20a): aynı yöntemle yeniden üretildi. `v0.3.1` etiketinden
   (`ed42d9535ff0596824b9f23d11f4aca05c2bf0c7`) geçici worktree
   (`git worktree add --detach <geçici-dizin>/v031-wt v0.3.1`), geçici örnek
@@ -189,7 +190,8 @@ okuyabildiğini sınar.
 
 - SHA-256: `7a3d986938c7c9e40d8583495763aa8f309c4ee969ba0c216154638ded4511fb`.
 - Sınayan testler: `tests/analiz_eski_surum.rs` (`v031_not_assigned_tasarimi_kurulur`,
-  `v031_not_assigned_dosyanin_surumuyle_analiz_edilir`), `tests/bicim3.rs`
+  `v031_not_assigned_dosyanin_surumuyle_analiz_edilir`), `tests/altin_analiz.rs`
+  (`v031_not_assigned`, altın `testdata/altin-analiz/v031_not_assigned.json`), `tests/bicim3.rs`
   (`eski_surum_atamalari_ayni_uretilir`), `tests/parametreler.rs` (`fiksturler_donmus`).
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
 

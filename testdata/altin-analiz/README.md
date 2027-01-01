@@ -34,6 +34,8 @@ dosyaları"). Veri sentetiktir; girdiler test içinde kurulur. Analiz ürün ak�
 | `cokmus_tabakali.json` | tabakalama tek tabakaya çökmüş (120 kişi) | K3e yok; tabakalama sütunlarına K3a/K3b |
 | `tasarim_eksik_rastgele.json` | 40 kişi, 4 eksik X ("dışarıda bırak"), 15/15 | `TASARIM` iki nedenle |
 | `sdp_sifir.json` | ornek-kucuk, bütün sonuçlar 5 | `NEDEN_SDP_SIFIR` |
+| `v031_ozel_duzeyler.json` | v0.3.1'in yazdığı `testdata/surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx` + sabit sonuç (tohum 9311); yavaş | Görev 20a: dosyanın biçim sürümüyle yeniden üretim; verideki "Other"/"Missing"/"TRUE"/"FALSE" düz değer kalır, tabaka etiketleri "TRUE"/"FALSE"; anlamsal değerler `1fb9a63`'ünkiyle aynı (yalnızca araç sürümü farklı) |
+| `v031_not_assigned.json` | v0.3.1'in yazdığı `testdata/surumler/v0.3.1-not-assigned-sonuc.xlsx` + sabit sonuç (tohum 9321) | Görev 20a: sürüm 2 dosyasında "Not assigned" grup adı kabul edilir; grup adı etiketlerde; anlamsal değerler `1fb9a63`'ünkiyle aynı |
 
 `MC_DUYARLI` doğal bir senaryoda çıkmaz; dalını `analiz_yaz` testindeki `kosullu_cumleler` sınar.
 

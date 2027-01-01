@@ -15,7 +15,8 @@
 //! Sonuç sütunlu girdiler sabit dosyalardır (`…-sonuclu.xlsx`; Görev 20e, proje sahibi, 1 Ocak
 //! 2027, "20e'ye ek" b): sütun testte yazılmaz. Kural: dosya sırasıyla 50 + 2·gürültü + 1,5·W,
 //! atanmayan ilk iki satırın da değeri var (tohumlar 9311, 9321, 9301); `diger-other`'da atananların
-//! sonucu 0,1 olasılıkla boş (tohum 9341). Analiz ürün akışıyla koşar (ön çekim, 100 blok, `bitir`; B = 10 000).
+//! sonucu 0,1 olasılıkla boş ve etki 0,25 (tohum 9341; p ortalarda, proje sahibi, 2 Ocak 2027).
+//! Analiz ürün akışıyla koşar (ön çekim, 100 blok, `bitir`; B = 10 000).
 //! Debug'da 10 saniyeyi aşan tam analiz `#[ignore]`'dur ve CI'ın istatistik işinde release'te koşar
 //! (altın analiz dosyalarının kuralı, 23 Aralık 2026); iki dosyanın yeniden üretimi (`tasarim_kur`)
 //! debug takımında da sınanır.
@@ -197,7 +198,7 @@ fn sonuclu_fiksturler_donmus() {
         (
             "v0.3.1-diger-other-sonuclu",
             DIGER_OTHER_SONUCLU,
-            "1891906bd44e858b8745c9da077c51cad1cb5791a8239143d8ac1b5618359db9",
+            "1520092f04872d7bfb5332004741bd0eed9db89f9713e5ff45960662508b771a",
         ),
     ] {
         let ozet: String = Sha256::digest(bayt)

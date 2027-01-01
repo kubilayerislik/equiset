@@ -328,12 +328,22 @@ okuyabildiğini sınar.
   | `v0.3.0-ornek-kucuk-sonuclu-kucuk.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | 9004 | yalnızca ilk 2 Deney (e + 1) ve ilk 3 Kontrol (e) | `3145b3b825ec11b39cd88788fedb6d15cbfec2779a7348c1651363b0e27b89a6` | `kucuk` |
   | `v0.3.0-ornek-kucuk-sonuclu-tau-tanimsiz.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | 9101 | yalnızca Deney (e) | `b64372287202c2c82c98bf5932b2e3d73fa898e787e722a6e4bf01d684d48d83` | `tau_tanimsiz` |
   | `v0.3.0-ornek-kucuk-sonuclu-sdp-sifir.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | — | her atanan 5 | `622e5d4cabc5370acb86f6d9e0ebf3af27044a892ab303b14afcb562d24151e3` | `sdp_sifir` |
-  | `v0.3.1-diger-other-sonuclu.xlsx` | `v0.3.1-diger-other-sonuc.xlsx` | 9341 | her kişide önce e, sonra u = tekdüze; atananın sonucu u ≥ 0,1 ise (Deney e + 1,5, Kontrol e), değilse boş; atanmayanlar boş | `1891906bd44e858b8745c9da077c51cad1cb5791a8239143d8ac1b5618359db9` | (yok; önerildi, onay bekliyor) |
+  | `v0.3.1-diger-other-sonuclu.xlsx` | `v0.3.1-diger-other-sonuc.xlsx` | 9341 | her kişide önce e, sonra u = tekdüze; atananın sonucu u ≥ 0,1 ise (Deney e + 0,25, Kontrol e), değilse boş; atanmayanlar boş | `1520092f04872d7bfb5332004741bd0eed9db89f9713e5ff45960662508b771a` | `v031_diger_other` (önerildi, onay bekliyor) |
 
   Geçici testin `sonuclu` işlevi (ilk beş satır) bugünkü `altin_analiz.rs`'ten kaldırılan işlevin
   aynısıdır; `kucuk`, `tau_tanimsiz` ve `sdp_sifir` satırları `analiz_senaryolar/mod.rs`'teki
   eski kurucuların çıktısıdır (kurallar bu kurucuların belge yorumlarında da duruyor). Geçici test
   depoya girmedi.
+
+  `v0.3.1-diger-other-sonuclu.xlsx` (2 Ocak 2027, proje sahibinin kararıyla yeniden yazıldı): ilk
+  sürümü etki 1,5 ile yazılmıştı (SHA-256 `1891906b…9b7c`; p en küçük değerdeydi). Proje sahibi p'nin
+  ortalarda çıkmasını istedi (0,05–0,5). Aynı kural ve tohumla etki 0; 0,25; 0,5; 0,75; 1 tarandı
+  (p sırasıyla 0,302; 0,117; 0,035; 0,0082; 0,0016; denge satırları beşinde de aynı) ve 0,25 seçildi
+  (p 0,117, güven aralığı [−0,168; 1,583]). Dosyayı depoya girmeyen geçici bir test
+  (`crates/core/tests/gecici_etki_20e.rs`, a98e79d'nin `sonuc_ekle`'si; v050 `c4858cb` ağacında)
+  yazdı: `EQUISET_20E_ETKI=0.25 EQUISET_20E_HEDEF=<depo>/testdata/surumler/v0.3.1-diger-other-sonuclu.xlsx
+  cargo test -q --release --locked -p equiset-core --test gecici_etki_20e yaz -- --ignored`. Önce iki
+  geçici dosyaya çalıştırıldı; üç çıktı bayt bayt aynıdır.
 - Sınayan testler: `tests/analiz_eski_surum.rs` (`sonuclu_fiksturler_donmus`; v0.3.1 dosyalarının
   analizi), `tests/altin_analiz.rs` (yedi altın), `tests/analiz_yaz.rs` ve `tests/dogrulama_analiz.rs`
   (`tau_tanimsiz`, `sdp_sifir`, `kucuk` kurucularıyla).

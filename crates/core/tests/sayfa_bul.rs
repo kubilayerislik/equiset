@@ -350,20 +350,23 @@ fn testdata_dosyalari_birden_cok_reddine_takilmaz() {
         let bayt = std::fs::read(y).unwrap();
         let mut k = kitap(&bayt);
         let ad = y.strip_prefix(&kok).unwrap().display().to_string();
-        if ad.starts_with("surumler/") {
+        if ad.starts_with("surumler/") && !ad.ends_with("-girdi.xlsx") {
             sonuc_dosyasi += 1;
-            assert_eq!(
-                parametreler_sayfasi(&mut k).unwrap(),
-                "Parametreler",
-                "{ad}"
-            );
+            // Görev 20b'nin İngilizce v0.4.0 dosyalarında varsayılan ad "Parameters".
+            let beklenen = if ad.starts_with("surumler/v0.4.0-en-") {
+                "Parameters"
+            } else {
+                "Parametreler"
+            };
+            assert_eq!(parametreler_sayfasi(&mut k).unwrap(), beklenen, "{ad}");
             parametreler_oku(&bayt).unwrap();
         } else if let Err(e) = parametreler_sayfasi(&mut k) {
             assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI", "{ad}");
         }
     }
-    // 8: Görev 20a'nın `v0.3.1-not-assigned-sonuc.xlsx`'i dahil.
-    assert_eq!(sonuc_dosyasi, 8);
+    // 12: Görev 20a'nın `v0.3.1-not-assigned-sonuc.xlsx`'i ve Görev 20b'nin dört v0.4.0 sonuç
+    // dosyası (Türkçe, İngilizce; sonuç sütunlu kopyaları) dahil; girdi dosyası sayılmaz.
+    assert_eq!(sonuc_dosyasi, 12);
 }
 
 /// v0.3.1'in sonuç dosyası (`bicim_surumu` 2).

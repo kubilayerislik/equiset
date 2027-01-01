@@ -195,6 +195,146 @@ okuyabildiğini sınar.
   (`eski_surum_atamalari_ayni_uretilir`), `tests/parametreler.rs` (`fiksturler_donmus`).
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
 
+## v0.4.0-grup-group-girdi.xlsx, v0.4.0-tr-grup-group-sonuc.xlsx, v0.4.0-en-grup-group-sonuc.xlsx
+
+- Kaynak sürüm: `v0.4.0` etiketi (etiket nesnesi `1fe5bb83dd2f80aa5a5dfdda2ae3b89397f67972`, commit
+  `32d79b6a0d024f0ab04a11cb3a7dccb16709f9a6`; `bicim_surumu` 3). Amaç (Görev 20b): analiz, v0.4.0'ın
+  İngilizce arayüzle yazdığı sonuç dosyasını Türkçe dosyayla aynı okur. Aynı girdi, yapılandırma ve
+  tohum; Türkçe dosya `"dil": "tr"` ve Deney/Kontrol ile, İngilizce dosya `"dil": "en"` ve
+  Treatment/Control ile (her dilin varsayılan grup adları).
+- İngilizce dosyada: sayfalar "Assignment", "Balance report", "Parameters", "APA Tablo", "APA Table";
+  ek sütunlar "Row number", "Group (assignment)" (girdide "Group" sütunu var), "Stratum",
+  "Reason not assigned"; 15 Treatment, 15 Control, 14 "Not assigned" (2 "Missing data": `Age` boş,
+  eksik veri dışarıda; 12 "Left out at random"); tabakalar "Small categories + North" (East ve West
+  birer kişiyle North'a katıldı) ve "South". Türkçe dosyada aynı yerlerde "Atama", "Parametreler",
+  "Satır no", "Grup (atama)" (girdide "Grup" sütunu var), "Tabaka", "Atanmama nedeni", "Atanmadı",
+  "Eksik veri", "Rastgele seçilmedi", "Az kişili seçenekler + North".
+- Üretim (1 Ocak 2027): depo dışında geçici worktree
+  (`git worktree add --detach <geçici-dizin>/v040-wt v0.4.0`); o ağaca geçici bir örnek,
+  `crates/core/examples/fikstur_yaz.rs` (aşağıda), eklendi. Komutlar, geçici ağaçta
+  (`CARGO_TARGET_DIR=<geçici-dizin>/hedef-v040`, `cargo build -q --locked -p equiset-core --example
+  fikstur_yaz`; `E=<geçici-dizin>/hedef-v040/debug/examples/fikstur_yaz`):
+  `$E --girdi <depo>/testdata/surumler/v0.4.0-grup-group-girdi.xlsx`,
+  `$E <geçici-dizin>/tr.json <depo>/testdata/surumler/v0.4.0-grup-group-girdi.xlsx
+  <depo>/testdata/surumler/v0.4.0-tr-grup-group-sonuc.xlsx` ve aynısı `en.json` ile
+  `v0.4.0-en-grup-group-sonuc.xlsx`'e (çıktı yolları doğrudan bu dizin). Üç komut önce geçici
+  dosyalara ikişer kez çalıştırıldı; çıktılar bayt bayt aynıdır ve bu dosyalarla aynıdır. Kabul
+  edilen atamanın M'si iki dilde de 6.290948935496319e-1. Etikete hiçbir şey işlenmedi; worktree
+  `git worktree remove` ile kaldırıldı.
+- Yapılandırma (v0.4.0 tipleriyle; `en.json`, `tr.json`'dan yalnızca `group_labels`
+  `["Deney", "Kontrol"]` ve `"dil": "tr"` ile ayrılır):
+
+  ```json
+  {
+    "input_name": "v0.4.0-girdi-grup-group.xlsx",
+    "sheet": "Participants",
+    "header_row": 1,
+    "kimlik_sutunu": 0,
+    "columns": [
+      {"index": 0, "header": "ID", "tur": "kullanilamaz", "dengelensin": false, "esit_dagit": false, "merges": []},
+      {"index": 1, "header": "Age", "tur": "sayi", "dengelensin": true, "esit_dagit": false, "merges": []},
+      {"index": 2, "header": "Sex", "tur": "secenek", "dengelensin": true, "esit_dagit": false, "merges": []},
+      {"index": 3, "header": "Site", "tur": "secenek", "dengelensin": true, "esit_dagit": true, "merges": []},
+      {"index": 4, "header": "Grup", "tur": "secenek", "dengelensin": false, "esit_dagit": false, "merges": []},
+      {"index": 5, "header": "Group", "tur": "secenek", "dengelensin": false, "esit_dagit": false, "merges": []}
+    ],
+    "n_t": 15,
+    "n_c": 15,
+    "group_labels": ["Treatment", "Control"],
+    "p_a": "0.05",
+    "alfa": "0.05",
+    "missing": "exclude_rows",
+    "seed": "20",
+    "created_at_unix_ms": 1798761600000,
+    "dil": "en"
+  }
+  ```
+
+- Geçici örnek (`crates/core/examples/fikstur_yaz.rs`, v0.4.0 ağacında):
+
+  ```rust
+  use equiset_core::{AllocationConfig, Allocator, sonuc_yaz};
+  use rust_xlsxwriter::{DocProperties, ExcelDateTime, Workbook};
+
+  fn girdi_yaz(yol: &str) {
+      let mut wb = Workbook::new();
+      let tarih = ExcelDateTime::from_ymd(2027, 1, 1).unwrap();
+      wb.set_properties(&DocProperties::new().set_creation_datetime(&tarih));
+      let ws = wb.add_worksheet();
+      ws.set_name("Participants").unwrap();
+      let basliklar = ["ID", "Age", "Sex", "Site", "Grup", "Group"];
+      for (c, b) in basliklar.iter().enumerate() {
+          ws.write_string(0, c as u16, *b).unwrap();
+      }
+      // Site: North 23, South 19, East 1, West 1 (44 satır). Age: 2 satır boş (satır 7 ve 30).
+      for i in 0..44u32 {
+          let r = i + 1;
+          ws.write_string(r, 0, format!("P{:02}", i + 1)).unwrap();
+          if i != 5 && i != 28 {
+              let yas = 20 + (i * 7 + 3) % 31;
+              ws.write_number(r, 1, f64::from(yas)).unwrap();
+          }
+          ws.write_string(r, 2, if (i * 5 + 1) % 3 == 0 { "M" } else { "F" })
+              .unwrap();
+          let site = match i {
+              10 => "East",
+              33 => "West",
+              _ if i % 2 == 0 => "North",
+              _ => "South",
+          };
+          ws.write_string(r, 3, site).unwrap();
+          ws.write_string(r, 4, if i % 4 < 2 { "a" } else { "b" }).unwrap();
+          ws.write_string(r, 5, if i % 3 == 0 { "x" } else { "y" }).unwrap();
+      }
+      wb.save(yol).unwrap();
+  }
+
+  fn main() {
+      let a: Vec<String> = std::env::args().collect();
+      if a[1] == "--girdi" {
+          girdi_yaz(&a[2]);
+          return;
+      }
+      let c: AllocationConfig =
+          serde_json::from_str(&std::fs::read_to_string(&a[1]).unwrap()).unwrap();
+      let girdi = std::fs::read(&a[2]).unwrap();
+      let mut al = Allocator::new(&girdi, c).unwrap_or_else(|e| panic!("kurulum: {e}"));
+      let p = al.step(100_000).unwrap();
+      assert!(p.accepted, "kabul yok");
+      let s = al.finish().unwrap();
+      std::fs::write(&a[3], sonuc_yaz(&s).unwrap()).unwrap();
+  }
+  ```
+
+  (Örnekte ayrıca yalnızca bilgi için yazdıran `eprintln!` satırları vardı; çıktıyı etkilemez.
+  Koddaki "North 23, South 19" yorumu yanlıştır; girdide gerçekte North 21, South 21, East 1, West 1
+  kişi var, `Age` Excel satırı 7 (South) ve 30'da (North) boş. Kod, çalıştırıldığı gibi
+  bırakıldı.)
+- SHA-256: girdi `418709b8f29ef84eb85b2355d8033857b28a21afbfa4f4c9d7b60b71f97aa9e6`; Türkçe sonuç
+  `577bebaef97603e5eb3ff649b969ea5f165376b82021e22bb4128b558dca9e4b`; İngilizce sonuç
+  `a419f4ba68af7a61fde766701e2cc9d673ecf27d7ab57fa55d1b3aa749598021`.
+- Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
+
+## v0.4.0-tr-grup-group-sonuclu.xlsx, v0.4.0-en-grup-group-sonuclu.xlsx
+
+- Yukarıdaki iki v0.4.0 sonuç dosyası, Atama sayfasının en sağında "Son test" sonuç sütunuyla (analiz
+  girdisi; sonuç sütunlu girdiler testte yazılmaz, sabit dosyadır: proje sahibi, 1 Ocak 2027, 20e
+  eki b). Sütun Görev 20b'nin çalışma ağacındaki v050 test yardımcısıyla yazıldı
+  (`crates/core/tests/analiz_senaryolar/mod.rs`, `sonuc_ekle`; İngilizce dosyada Atama sayfası
+  `sayfalar` eşlemesiyle bulunur; bütün sayfalar değerleriyle, sabit oluşturma zamanıyla yeniden
+  yazılır). Değer: dosya sırasıyla `ChaCha20Rng::seed_from_u64(9_331)` ile 50 + 2·gürültü + 1,5·W
+  (Kontrol için 1,5 eklenmez); atanmayanlardan ilk ikisinin değeri var, öbürleri boş
+  (`tests/analiz_eski_surum.rs`'teki `sonuclu` ile aynı kural). Geçici bir test
+  (`sonuc_ekle` → `std::fs::write` doğrudan bu dizine) iki kez çalıştırıldı; iki çıktı bayt bayt
+  aynıdır. Geçici test depoya girmedi.
+- SHA-256: Türkçe `febe95a8242d7efcea45c5f55885a4a735cfb82810d25e79a67912ff7d2d0bb3`; İngilizce
+  `5de83b196b05838fcd07d547b7e629618db7a92553724e3f4ece803b2ec37a6d`.
+- Sınayan testler (beş dosya): `tests/analiz_ingilizce.rs` (`fiksturler_donmus`,
+  `v040_turkce_okunur`, `v040_ingilizce_okunur`, `v040_ingilizce_turkceyle_ayni_okunur`,
+  `v040_ingilizce_tasarimi_turkceyle_ayni`, `surum3_atanmadi_iki_dilde_taninir`,
+  `grup_farki_iletisi_dosyanin_dilinde`, `v040_ingilizce_analizi_turkceyle_ayni`).
+- Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
+
 ## v0.2.0-sablon.json ve v0.3.0-sablon.json
 
 - Kaynak sürüm: `v0.2.0` ve `v0.3.0` etiketleri (şablon v0.2.0'da geldi; v0.1.0'da yoktu).

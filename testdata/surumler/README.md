@@ -295,7 +295,8 @@ okuyabildiğini sınar.
 - SHA-256: girdi `c534a601f5ca021ea4ae8bee7ef869945bb1c69b7a03b7a46c83d22896d7f780`; sonuç
   `04b0c5c3e9c75655c033aee9fad75550f95a49073d4e60092c735a3575ecf3a8`.
 - Sınayan testler: `tests/analiz_eski_surum.rs` (`v031_diger_other_denge_satiri_gorunur`, sonuç
-  sütunlu kopyasıyla), `tests/bicim3.rs` (`eski_surum_atamalari_ayni_uretilir`),
+  sütunlu kopyasıyla), `tests/altin_analiz.rs` (`v031_diger_other`, altın
+  `testdata/altin-analiz/v031_diger_other.json`), `tests/bicim3.rs` (`eski_surum_atamalari_ayni_uretilir`),
   `tests/parametreler.rs` (`fiksturler_donmus`).
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
 
@@ -328,7 +329,7 @@ okuyabildiğini sınar.
   | `v0.3.0-ornek-kucuk-sonuclu-kucuk.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | 9004 | yalnızca ilk 2 Deney (e + 1) ve ilk 3 Kontrol (e) | `3145b3b825ec11b39cd88788fedb6d15cbfec2779a7348c1651363b0e27b89a6` | `kucuk` |
   | `v0.3.0-ornek-kucuk-sonuclu-tau-tanimsiz.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | 9101 | yalnızca Deney (e) | `b64372287202c2c82c98bf5932b2e3d73fa898e787e722a6e4bf01d684d48d83` | `tau_tanimsiz` |
   | `v0.3.0-ornek-kucuk-sonuclu-sdp-sifir.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | — | her atanan 5 | `622e5d4cabc5370acb86f6d9e0ebf3af27044a892ab303b14afcb562d24151e3` | `sdp_sifir` |
-  | `v0.3.1-diger-other-sonuclu.xlsx` | `v0.3.1-diger-other-sonuc.xlsx` | 9341 | her kişide önce e, sonra u = tekdüze; atananın sonucu u ≥ 0,1 ise (Deney e + 0,25, Kontrol e), değilse boş; atanmayanlar boş | `1520092f04872d7bfb5332004741bd0eed9db89f9713e5ff45960662508b771a` | `v031_diger_other` (önerildi, onay bekliyor) |
+  | `v0.3.1-diger-other-sonuclu.xlsx` | `v0.3.1-diger-other-sonuc.xlsx` | 9341 | her kişide önce e, sonra u = tekdüze; atananın sonucu u ≥ 0,1 ise (Deney e + 0,25, Kontrol e), değilse boş; atanmayanlar boş | `1520092f04872d7bfb5332004741bd0eed9db89f9713e5ff45960662508b771a` | `v031_diger_other` |
 
   Geçici testin `sonuclu` işlevi (ilk beş satır) bugünkü `altin_analiz.rs`'ten kaldırılan işlevin
   aynısıdır; `kucuk`, `tau_tanimsiz` ve `sdp_sifir` satırları `analiz_senaryolar/mod.rs`'teki

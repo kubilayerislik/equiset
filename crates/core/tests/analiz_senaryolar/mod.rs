@@ -82,6 +82,8 @@ pub const V031_OZEL_DUZEYLER_SONUCLU: &[u8] =
     include_bytes!("../../../../testdata/surumler/v0.3.1-ozel-duzeyler-sonuclu.xlsx");
 pub const V031_NOT_ASSIGNED_SONUCLU: &[u8] =
     include_bytes!("../../../../testdata/surumler/v0.3.1-not-assigned-sonuclu.xlsx");
+pub const V031_DIGER_OTHER_SONUCLU: &[u8] =
+    include_bytes!("../../../../testdata/surumler/v0.3.1-diger-other-sonuclu.xlsx");
 /// `testdata/tabakali-600.xlsx`.
 pub const TABAKALI_600: &[u8] = include_bytes!("../../../../testdata/tabakali-600.xlsx");
 

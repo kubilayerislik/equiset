@@ -272,6 +272,16 @@ altin!(
         istek()
     )
 );
+// Görev 20e (a) (proje sahibi, 1–2 Ocak 2027): v0.3.1'in yazdığı dosya, ayrılmalı; analiz örneğinde
+// denge sayfasında düz metin "Other" ve birleştirilmiş "Diğer" ayrı satırlar. Etki 0,25 (p ortalarda).
+altin!(
+    #[ignore = "yavaş (debug'da 10 saniyeden uzun): CI istatistik işinde --ignored ile koşar"]
+    v031_diger_other,
+    (
+        analiz_senaryolar::V031_DIGER_OTHER_SONUCLU.to_vec(),
+        istek()
+    )
+);
 
 /// Review Focus 2: Atama sayfası başka bir sütuna göre (Kimlik, azalan) sıralanmış kopya,
 /// v030_ornek_kucuk'un anlamsal altın değerlerini verir (ayrı dosya yok).

@@ -29,6 +29,7 @@ use equiset_core::Role::{Categorical, Id, Numeric, Stratum, Unused};
 use equiset_core::analiz::{
     Analiz, AnalizAlfa, AnalizIstegi, AnalizSonucu, BlokSonucu, SonucTuru, analiz_dosyasi_oku,
 };
+use equiset_core::io::sayfa::SayfaGorevi;
 use equiset_core::{Allocator, sonuc_yaz};
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::SeedableRng;
@@ -181,10 +182,15 @@ pub fn sonuc_ekle(xlsx: &[u8], mut deger: impl FnMut(usize, G, &str) -> Option<f
     let (deney, kontrol) = p.config.group_labels.clone();
     let grup_basligi = p.atama_sutunlari.grup.clone();
     let tabaka_basligi = p.atama_sutunlari.tabaka.clone();
+    // Atama sayfasının adı: sürüm 3'te `sayfalar` eşlemesinden (İngilizce dosyada "Assignment").
+    let atama = p
+        .sayfalar
+        .get(&SayfaGorevi::Atama)
+        .map_or("Atama", String::as_str);
     let mut sayfalar = kitap_oku(xlsx);
     let izgara = &mut sayfalar
         .iter_mut()
-        .find(|(ad, _)| ad == "Atama")
+        .find(|(ad, _)| ad == atama)
         .expect("Atama yok")
         .1;
     let genislik = izgara.iter().map(Vec::len).max().unwrap();

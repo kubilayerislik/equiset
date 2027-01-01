@@ -15,7 +15,8 @@ use sha2::{Digest, Sha256};
 use crate::analiz::hata::{AnalizHatasi, SatirNoNedeni};
 use crate::analiz::metinler::tr as m;
 use crate::error::Ayrinti;
-use crate::io::sonuc::{GRUP_ATANMADI, SAYFA_ATAMA, SAYFA_PARAMETRELER};
+use crate::io::sayfa::{SayfaGorevi, parametreler_sayfasi, sayfa_bul};
+use crate::metin::{Dil, TANINAN};
 use crate::{Cell, CoreError, Grup, ParsedRow, ParsedSheet, SonucParametreleri};
 use crate::{parametreler_oku, parse_sheet, sutun_harfi};
 
@@ -78,7 +79,8 @@ pub(crate) fn hucre_metni(c: &Cell) -> String {
 /// Parametreler sayfası yok: “Parametreler” sayfası yok.
 fn sayfa_yok() -> AnalizHatasi {
     parametre_hatasi(format!(
-        "\u{201c}{SAYFA_PARAMETRELER}\u{201d} {}",
+        "\u{201c}{}\u{201d} {}",
+        SayfaGorevi::Parametreler.varsayilan_ad(Dil::Tr),
         m::OKUNAMADI_SAYFA_YOK
     ))
 }
@@ -98,19 +100,44 @@ fn kitap_ac(xlsx: &[u8]) -> Result<Xlsx<Cursor<&[u8]>>, AnalizHatasi> {
     })
 }
 
+/// Parametreler sayfasının aralığı. Sayfa adıyla değil içeriğiyle bulunur
+/// (`parametreler_sayfasi`, spec §4.2; İngilizce dosyada adı "Parameters"). Bulunamazsa ileti
+/// Görev 20b'den önceki gibi “Parametreler” sayfası yok der; birden çok aday sayfa çekirdeğin
+/// hatasıyla reddedilir.
+fn parametreler_araligi(xlsx: &[u8]) -> Result<calamine::Range<Data>, AnalizHatasi> {
+    let mut kitap = kitap_ac(xlsx)?;
+    let ad = match parametreler_sayfasi(&mut kitap) {
+        Ok(ad) => ad,
+        Err(e @ CoreError::ParametrelerBirdenCok { .. }) => return Err(AnalizHatasi::Cekirdek(e)),
+        Err(_) => return Err(sayfa_yok()),
+    };
+    kitap.worksheet_range(&ad).map_err(|_| sayfa_yok())
+}
+
+/// Atama sayfasının dosyadaki adı: Parametreler'deki `sayfalar` eşlemesindeki ad → Türkçe ad →
+/// İngilizce ad (`sayfa_bul`, spec §4.2). Hiçbiri yoksa Türkçe ad döner: okuma Görev 20b'den
+/// önceki gibi o adla yapılır ve aynı hatayı verir (`SAYFA_YOK`'un sınıfı ayrı bir karar; plan,
+/// Task 20).
+fn atama_adi(xlsx: &[u8], p: &SonucParametreleri) -> Result<String, AnalizHatasi> {
+    Ok(
+        sayfa_bul(&kitap_ac(xlsx)?, SayfaGorevi::Atama, Some(&p.sayfalar))
+            .unwrap_or_else(|_| SayfaGorevi::Atama.varsayilan_ad(Dil::Tr).to_string()),
+    )
+}
+
 /// Atama sayfasının ham aralığı. `parse_sheet` hata hücrelerini boşalttığı için aday sütunların
 /// hata hücreleri buradan geri alınır (spec §4.1 madde 8: eksik sayılan tek şey boş hücredir).
-fn atama_ham(xlsx: &[u8]) -> Result<calamine::Range<Data>, AnalizHatasi> {
+fn atama_ham(xlsx: &[u8], atama: &str) -> Result<calamine::Range<Data>, AnalizHatasi> {
     kitap_ac(xlsx)?
-        .worksheet_range(SAYFA_ATAMA)
+        .worksheet_range(atama)
         .map_err(|e| AnalizHatasi::Cekirdek(CoreError::Okunamadi(e.to_string())))
 }
 
 /// Atama sayfasındaki ilk birleştirilmiş hücre bölgesinin yeri ("F12:F13"; satır, sonra sütun
 /// sırasıyla ilk bölge); yoksa `None`.
-fn birlesik_bolge(xlsx: &[u8]) -> Result<Option<String>, AnalizHatasi> {
+fn birlesik_bolge(xlsx: &[u8], atama: &str) -> Result<Option<String>, AnalizHatasi> {
     let bolgeler = kitap_ac(xlsx)?
-        .merge_cells_by_sheet_name(SAYFA_ATAMA)
+        .merge_cells_by_sheet_name(atama)
         .map_err(|e| AnalizHatasi::Cekirdek(CoreError::Okunamadi(e.to_string())))?;
     Ok(bolgeler.iter().min_by_key(|b| (b.start, b.end)).map(|b| {
         format!(
@@ -125,10 +152,7 @@ fn birlesik_bolge(xlsx: &[u8]) -> Result<Option<String>, AnalizHatasi> {
 
 /// Parametreler sayfasındaki `arac_surumu` satırının değeri (C sütunu).
 fn arac_surumu_oku(xlsx: &[u8]) -> Result<String, AnalizHatasi> {
-    let mut kitap = kitap_ac(xlsx)?;
-    let aralik = kitap
-        .worksheet_range(SAYFA_PARAMETRELER)
-        .map_err(|_| sayfa_yok())?;
+    let aralik = parametreler_araligi(xlsx)?;
     for satir in aralik.rows() {
         if matches!(satir.first(), Some(Data::String(a)) if a == ANAHTAR_ARAC_SURUMU) {
             return match satir.get(2) {
@@ -149,9 +173,7 @@ fn arac_surumu_oku(xlsx: &[u8]) -> Result<String, AnalizHatasi> {
 /// Parametreler sayfasındaki `olusturma_zamani` satırının değeri (C sütunu), olduğu gibi; satır
 /// ya da değer yoksa `None`.
 fn atama_zamani_oku(xlsx: &[u8]) -> Result<Option<String>, AnalizHatasi> {
-    let aralik = kitap_ac(xlsx)?
-        .worksheet_range(SAYFA_PARAMETRELER)
-        .map_err(|_| sayfa_yok())?;
+    let aralik = parametreler_araligi(xlsx)?;
     Ok(aralik
         .rows()
         .find(|s| matches!(s.first(), Some(Data::String(a)) if a == ANAHTAR_OLUSTURMA_ZAMANI))
@@ -165,9 +187,7 @@ fn atama_zamani_oku(xlsx: &[u8]) -> Result<Option<String>, AnalizHatasi> {
 /// Parametreler sayfasındaki `n_toplam` satırının değeri (C sütunu, metin olarak yazılır); satır
 /// yoksa ya da değer tam sayı değilse `None`.
 fn n_toplam_oku(xlsx: &[u8]) -> Result<Option<u32>, AnalizHatasi> {
-    let aralik = kitap_ac(xlsx)?
-        .worksheet_range(SAYFA_PARAMETRELER)
-        .map_err(|_| sayfa_yok())?;
+    let aralik = parametreler_araligi(xlsx)?;
     Ok(aralik
         .rows()
         .find(|s| matches!(s.first(), Some(Data::String(a)) if a == ANAHTAR_N_TOPLAM))
@@ -205,10 +225,11 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
     // Birleştirilmiş bölgede yalnızca ilk hücrenin değeri saklıdır; öbür satırların değeri
     // sessizce yanlış okunurdu (`parse_sheet` ilk hücrenin değerini bölgeye kopyalar). Aracın
     // yazdığı Atama sayfasında birleştirilmiş hücre yoktur (proje sahibi, 20 Aralık 2026).
-    if let Some(bolge) = birlesik_bolge(xlsx)? {
+    let atama = atama_adi(xlsx, &parametreler)?;
+    if let Some(bolge) = birlesik_bolge(xlsx, &atama)? {
         return Err(AnalizHatasi::AnalizBirlesikHucre { bolge });
     }
-    let ham = parse_sheet(xlsx, SAYFA_ATAMA, 1)?;
+    let ham = parse_sheet(xlsx, &atama, 1)?;
 
     // Sütunlar: özgün sütunlar, ardından dört ek sütun (`atama_basliklari`); sonra adaylar.
     let ek = &parametreler.atama_sutunlari;
@@ -243,7 +264,7 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
     let (i_satir_no, i_grup) = (n, n + 1);
 
     // Aday sütunlardaki hata hücreleri (`parse_sheet` boşaltır) ham aralıktan geri alınır.
-    let ham_aralik = atama_ham(xlsx)?;
+    let ham_aralik = atama_ham(xlsx, &atama)?;
     let ilk_sutun = ham_aralik.start().map_or(0, |(_, c)| c);
     let mut satirlar_ham = ham.rows;
     for satir in &mut satirlar_ham {
@@ -279,14 +300,18 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
     }
     satirlar.sort_by_key(|(no, _)| *no);
 
-    // Grup etiketleri.
+    // Grup etiketleri. Atanmayanların hücresi `bicim_surumu` 3'te iki dilde de tanınır ("Atanmadı",
+    // "Not assigned"; Görev 20b); 1–2'de yalnızca Türkçe ad (v0.3.1 "Not assigned"ı grup adı
+    // olarak kabul ediyordu). Grup adları önce denenir.
     let (deney, kontrol) = &parametreler.config.group_labels;
+    let a = &TANINAN.atanmadi;
+    let atanmadi = |s: &str| s == a.tr || (parametreler.bicim_surumu >= 3 && s == a.en);
     let mut gruplar = Vec::with_capacity(satirlar.len());
     for (_, satir) in &satirlar {
         let g = match &satir.cells[i_grup] {
             Cell::String(s) if s == deney => Grup::Deney,
             Cell::String(s) if s == kontrol => Grup::Kontrol,
-            Cell::String(s) if s == GRUP_ATANMADI => Grup::Atanmadi,
+            Cell::String(s) if atanmadi(s) => Grup::Atanmadi,
             diger => {
                 return Err(AnalizHatasi::AnalizYenidenUretilemedi {
                     neden: format!(

@@ -487,14 +487,18 @@ pub struct IsaretliDuzeyAdlari {
 }
 
 /// Okuyucunun geri tanıdığı metinler, iki dilde (spec §4.3, `metin::TANINAN`). Her metin `TR` ve
-/// `EN` kümelerinden alınır; burada yeni metin yazılmaz. Şimdilik yalnızca verideki işaretli
-/// düzey adları vardır (Görev 5b); öteki satırlar (sayfa adları, Grup hücresi, atama başlıkları
-/// …) okuyucuları geldikçe eklenir.
+/// `EN` kümelerinden alınır; burada yeni metin yazılmaz. Verideki işaretli düzey adları (Görev 5b)
+/// ve atanmayanların Grup hücresi (Görev 20b) vardır; öteki satırlar okuyucuları geldikçe eklenir.
+/// Sayfa adlarını `io::sayfa::SayfaGorevi::varsayilan_ad`, Atama sayfasının ek sütun adlarını
+/// Parametreler'deki `atama_sutunlari` verir.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Taninan {
     /// Veride bu adlarla birebir yazılmış metin ilgili işaretli düzeye katılır
     /// (`encode::level_key_surumle`): `bicim_surumu` 1–2'de yalnızca Türkçe ad, 3'te iki dil.
     pub isaretli_duzey: IsaretliDuzeyAdlari,
+    /// Atama sayfasında atanmayanların Grup hücresi (analiz okuyucusu, Görev 20b):
+    /// `bicim_surumu` 1–2'de yalnızca Türkçe ad, 3'te iki dil.
+    pub atanmadi: IkiDilde,
 }
 
 /// Okuyucunun geri tanıdığı metinlerin tablosu (spec §4.3).
@@ -516,6 +520,10 @@ pub const TANINAN: Taninan = Taninan {
             tr: TR.deger.yanlis,
             en: EN.deger.yanlis,
         },
+    },
+    atanmadi: IkiDilde {
+        tr: TR.deger.atanmadi,
+        en: EN.deger.atanmadi,
     },
 };
 

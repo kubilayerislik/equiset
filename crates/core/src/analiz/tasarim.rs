@@ -21,7 +21,6 @@ use crate::analiz::oku::AnalizDosyasi;
 use crate::config::AllocationConfig;
 use crate::error::CoreError;
 use crate::io::ParsedSheet;
-use crate::io::sonuc::GRUP_ATANMADI;
 use crate::kriter::{Grup, Kriter};
 use crate::rerand::{AllocationResult, Allocator};
 use crate::schema::{Value, interpret};
@@ -45,12 +44,13 @@ pub struct Tasarim {
     pub(crate) kriter: Kriter,
 }
 
-/// Grubun Grup sütunundaki etiketi.
+/// Grubun Grup sütunundaki etiketi; atanmayanlarınki dosyanın dilinde (`config.dil`; sürüm 1–2
+/// dosyalarında Türkçe).
 fn grup_etiketi(config: &AllocationConfig, g: Grup) -> &str {
     match g {
         Grup::Deney => &config.group_labels.0,
         Grup::Kontrol => &config.group_labels.1,
-        Grup::Atanmadi => GRUP_ATANMADI,
+        Grup::Atanmadi => config.dil.metinler().deger.atanmadi,
     }
 }
 

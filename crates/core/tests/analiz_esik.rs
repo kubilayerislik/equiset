@@ -110,7 +110,7 @@ fn esige_cok_yakin_kabul_analizde_yeniden_uretilir() {
     assert!(m <= a, "M {m} > a {a}");
     assert!((m - s).abs() <= 1e-9 * s, "M {m} ≠ sınır {s}");
 
-    // Analizin yeniden üretimi (`tasarim_kur` → `Allocator::sayfadan` → `esik_denetle`):
+    // Analizin yeniden üretimi (`tasarim_kur` → `Allocator::sayfadan_surumle` → `esik_denetle`):
     // denetim tetiklenmez; aynı çekimde aynı M bit düzeyinde.
     let xlsx = sonuc_yaz(&sonuc).unwrap();
     let d = analiz_dosyasi_oku(&xlsx).unwrap_or_else(|e| panic!("{e}"));

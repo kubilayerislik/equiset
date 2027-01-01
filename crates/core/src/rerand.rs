@@ -248,21 +248,13 @@ impl Allocator {
         Allocator::sayfadan_surumle(sayfa, config, girdi_ozeti(bytes), bicim_surumu)
     }
 
-    /// Ayrıştırılmış sayfadan kurar: kodlar, tabakaları ve ölçütü kurar; bugünkü biçim
-    /// sürümünün (`BICIM_SURUMU`) kuralıyla. `girdi_sha256`: girdi dosyası baytlarının
-    /// SHA-256'sı (sonuca aynen geçer). Analiz, sonuç dosyasının Atama sayfasından okunan
-    /// sayfayla çağırır.
-    pub fn sayfadan(
-        sayfa: ParsedSheet,
-        config: AllocationConfig,
-        girdi_sha256: String,
-    ) -> Result<Allocator, CoreError> {
-        Allocator::sayfadan_surumle(sayfa, config, girdi_sha256, crate::io::sonuc::BICIM_SURUMU)
-    }
-
-    /// `sayfadan`, verilen `bicim_surumu`'nun kuralıyla (`encode_surumle`). `surumle` parse'tan
-    /// sonra bunu çağırır.
-    fn sayfadan_surumle(
+    /// Ayrıştırılmış sayfadan kurar: kodlar, tabakaları ve ölçütü kurar; verilen
+    /// `bicim_surumu`'nun kuralıyla (grup adı yasakları `dogrula_surumle`, düzey anahtarları
+    /// `encode_surumle`). `girdi_sha256`: girdi dosyası baytlarının SHA-256'sı (sonuca aynen
+    /// geçer). `surumle` parse'tan sonra bunu çağırır. Analiz, sonuç dosyasının Atama sayfasından
+    /// okunan sayfayla ve dosyanın kendi `bicim_surumu`'suyla çağırır (Görev 20a): eski sürüm bir
+    /// dosyanın ataması, atama yapılırken uygulanan kuralla yeniden üretilir.
+    pub fn sayfadan_surumle(
         sayfa: ParsedSheet,
         config: AllocationConfig,
         girdi_sha256: String,

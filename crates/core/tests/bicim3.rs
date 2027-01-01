@@ -623,7 +623,7 @@ fn excel_kaydedilmis_okunur() {
 }
 
 /// `testdata/surumler`'deki dondurulmuş sonuç dosyaları ve girdileri (sentetik).
-const ESKI_SONUCLAR: [(&str, &str); 7] = [
+const ESKI_SONUCLAR: [(&str, &str); 8] = [
     ("surumler/bicim3-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),
     (
         "surumler/bicim3-excel-kaydedilmis-ornek-kucuk-sonuc.xlsx",
@@ -633,6 +633,10 @@ const ESKI_SONUCLAR: [(&str, &str); 7] = [
     ("surumler/v0.2.0-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),
     ("surumler/v0.3.0-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),
     ("surumler/v0.3.1-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),
+    (
+        "surumler/v0.3.1-not-assigned-sonuc.xlsx",
+        "ornek-kucuk.xlsx",
+    ),
     (
         "surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx",
         "ozel-duzeyler.xlsx",

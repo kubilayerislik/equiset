@@ -352,6 +352,10 @@ jobs:
       - name: Altın analiz dosyaları (yavaş senaryolar)
         run: cargo test -p equiset-core --release --test altin_analiz --locked -- --ignored
 
+      # Eski sürüm dosyalarının tam analizi, debug'da 10 saniyeden uzun olanlar (Görev 20a).
+      - name: Eski sürüm dosyalarının analizi (yavaş testler)
+        run: cargo test -p equiset-core --release --test analiz_eski_surum --locked -- --ignored
+
       # Sonlu değer kuralı sürüm derlemesinde de geçerli (debug_assertions kapalı).
       - name: Sonlu değer testleri (sürüm derlemesi)
         run: cargo test -p equiset-core --release --test sonlu --locked

@@ -2,8 +2,8 @@
 //! §5.4, §5.7).
 //!
 //! Atama, sonuç dosyasının Atama sayfasından okunan özgün sütunlarla (`Satır no` sırasıyla) ve
-//! Parametreler'deki yapılandırmayla, atamanın kod yoluyla (`Allocator::sayfadan`, `step`,
-//! `finish`) yeniden üretilir. Ardından tam üç denetim bu sırayla yapılır; ilk fark analizi
+//! Parametreler'deki yapılandırmayla ve dosyanın `bicim_surumu`'suyla, atamanın kod yoluyla
+//! (`Allocator::sayfadan_surumle`, `step`, `finish`) yeniden üretilir. Ardından tam üç denetim bu sırayla yapılır; ilk fark analizi
 //! nedeniyle durdurur (proje sahibi, 20 Aralık 2026):
 //! 1. dosyanın Grup sütunu, yeniden üretilen `atama.gruplar` ile satır satır;
 //! 2. M, `to_bits` ile (tolerans yok);
@@ -121,9 +121,16 @@ fn yeniden_uret(d: &AnalizDosyasi) -> Result<Tasarim, AnalizHatasi> {
     let p = &d.parametreler;
     let cekirdek = cekirdek_hatasi;
 
-    // Yeniden üretim: atamanın kod yolu, kayıtlı çekim sayısı kadar.
-    let mut a = Allocator::sayfadan(d.sayfa.clone(), p.config.clone(), p.girdi_sha256.clone())
-        .map_err(cekirdek)?;
+    // Yeniden üretim: atamanın kod yolu, kayıtlı çekim sayısı kadar; dosyanın kendi biçim
+    // sürümünün kuralıyla (Görev 20a). Bugünkü `BICIM_SURUMU` eski dosyalarda verideki
+    // "Other"/"Missing"/"TRUE"/"FALSE"yi işaretli düzeye katar ve "Not assigned"ı yasaklar.
+    let mut a = Allocator::sayfadan_surumle(
+        d.sayfa.clone(),
+        p.config.clone(),
+        p.girdi_sha256.clone(),
+        p.bicim_surumu,
+    )
+    .map_err(cekirdek)?;
     a.step(u32::try_from(p.atama.cekim).unwrap_or(u32::MAX))
         .map_err(cekirdek)?;
     let kriter = a.kriter_ic().clone();

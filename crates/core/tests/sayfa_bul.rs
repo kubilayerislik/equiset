@@ -362,7 +362,8 @@ fn testdata_dosyalari_birden_cok_reddine_takilmaz() {
             assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI", "{ad}");
         }
     }
-    assert_eq!(sonuc_dosyasi, 7);
+    // 8: Görev 20a'nın `v0.3.1-not-assigned-sonuc.xlsx`'i dahil.
+    assert_eq!(sonuc_dosyasi, 8);
 }
 
 /// v0.3.1'in sonuç dosyası (`bicim_surumu` 2).

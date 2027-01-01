@@ -101,7 +101,96 @@ okuyabildiğini sınar.
 - SHA-256: `e6fea3c77f8a23add9a9527e3f81f23e990aab33ef71d18282f3eb3ad55c9acd`
   (`tests/parametreler.rs`, `fiksturler_donmus`).
 - Sınayan testler: `tests/bicim3.rs` (`v031_ozel_duzeyler_ayni_uretilir`,
-  `surum3_ingilizce_adlar_katilir`, `eski_surum_atamalari_ayni_uretilir`).
+  `surum3_ingilizce_adlar_katilir`, `eski_surum_atamalari_ayni_uretilir`),
+  `tests/analiz_eski_surum.rs` (Görev 20a: `v031_ozel_duzeyler_tasarimi_kurulur`,
+  `v031_ozel_duzeyler_dosyanin_surumuyle_analiz_edilir`).
+- Yeniden doğrulama (1 Ocak 2027, Görev 20a): aynı yöntemle yeniden üretildi. `v0.3.1` etiketinden
+  (`ed42d9535ff0596824b9f23d11f4aca05c2bf0c7`) geçici worktree
+  (`git worktree add --detach <geçici-dizin>/v031-wt v0.3.1`), geçici örnek
+  `crates/core/examples/fikstur_yaz.rs` (aşağıda, `v0.3.1-not-assigned-sonuc.xlsx`), yukarıdaki
+  yapılandırma bir JSON dosyasında:
+  `CARGO_TARGET_DIR=<geçici-dizin>/hedef-v031 cargo run -q --locked -p equiset-core --example
+  fikstur_yaz -- <geçici-dizin>/ozel-duzeyler.json <depo>/testdata/ozel-duzeyler.xlsx
+  <geçici-dizin>/ozel-1.xlsx`, iki kez. İki çıktı da bu dosyayla bayt bayt aynıdır (SHA-256 yukarıdaki).
+- Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
+
+## v0.3.1-not-assigned-sonuc.xlsx
+
+- Kaynak sürüm: `v0.3.1` etiketi (`ed42d9535ff0596824b9f23d11f4aca05c2bf0c7`; `bicim_surumu` 2).
+  Amaç (Görev 20a): Deney grubunun adı "Not assigned". v0.3.1 yalnızca "Atanmadı"yı yasaklıyordu
+  (`config.rs` `etiketleri_dogrula`); bu kurulum v0.3.1'de geçerlidir ve atama kabul edildi. Sürüm 3
+  "Not assigned"ı da yasaklar; analiz dosyanın sürümünün kuralını uygulamalıdır.
+- Girdi: `testdata/ornek-kucuk.xlsx` (v0.3.1 etiketindekiyle aynı; SHA-256
+  `9a7b0b034206987ebcb7fa3a2c3c9216a6b1feca2c4d27b7ecfbd8590280e56f`).
+- Üretim (1 Ocak 2027): depo dışında geçici worktree
+  (`git worktree add --detach <geçici-dizin>/v031-wt v0.3.1`); o ağaca geçici bir örnek,
+  `crates/core/examples/fikstur_yaz.rs`, eklendi. Örnek birinci argümandaki yapılandırma JSON'unu
+  `serde_json::from_str` ile `AllocationConfig`'e çevirir, ikinci argümandaki girdiyle
+  `Allocator::new` → `step(100_000)` (kabul denetlenir) → `finish` → `sonuc_yaz` ile sonucu üçüncü
+  argümandaki dosyaya yazar. Komut, geçici ağaçta:
+  `CARGO_TARGET_DIR=<geçici-dizin>/hedef-v031 cargo run -q --locked -p equiset-core --example
+  fikstur_yaz -- <geçici-dizin>/not-assigned.json <depo>/testdata/ornek-kucuk.xlsx
+  <depo>/testdata/surumler/v0.3.1-not-assigned-sonuc.xlsx` (çıktı yolu doğrudan bu dizin). Aynı komut
+  iki kez daha geçici dosyalara çalıştırıldı; üç çıktı bayt bayt aynıdır. Kabul edilen atamanın
+  M'si 1.9899312878427104e-2. Etikete hiçbir şey işlenmedi; worktree `git worktree remove` ile
+  kaldırıldı.
+- Yapılandırma (v0.3.1 tipleriyle; `ornek_kucuk` senaryosunun rolleri: Kimlik kimlik, Yaş sayı,
+  Cinsiyet seçenek ve dengelenir, öbürleri kapalı):
+
+  ```json
+  {
+    "input_name": "ornek-kucuk.xlsx",
+    "sheet": "Katılımcılar",
+    "header_row": 1,
+    "kimlik_sutunu": 0,
+    "columns": [
+      {"index": 0, "header": "Kimlik", "tur": "kullanilamaz", "dengelensin": false, "esit_dagit": false, "merges": []},
+      {"index": 1, "header": "Yaş", "tur": "sayi", "dengelensin": true, "esit_dagit": false, "merges": []},
+      {"index": 2, "header": "Cinsiyet", "tur": "secenek", "dengelensin": true, "esit_dagit": false, "merges": []},
+      {"index": 3, "header": "Öğrenim düzeyi", "tur": "secenek", "dengelensin": false, "esit_dagit": false, "merges": []},
+      {"index": 4, "header": "İl", "tur": "secenek", "dengelensin": false, "esit_dagit": false, "merges": []},
+      {"index": 5, "header": "Şube", "tur": "secenek", "dengelensin": false, "esit_dagit": false, "merges": []}
+    ],
+    "n_t": 10,
+    "n_c": 10,
+    "group_labels": ["Not assigned", "Kontrol"],
+    "p_a": "0.05",
+    "alfa": "0.05",
+    "missing": "mean_indicator",
+    "seed": "1",
+    "created_at_unix_ms": 1700000000000
+  }
+  ```
+
+- Geçici örnek (`crates/core/examples/fikstur_yaz.rs`, v0.3.1 ağacında):
+
+  ```rust
+  use equiset_core::{AllocationConfig, Allocator, parse_sheet, sonuc_yaz};
+
+  fn main() {
+      let a: Vec<String> = std::env::args().collect();
+      if a[1] == "--basliklar" {
+          let b = std::fs::read(&a[2]).unwrap();
+          let p = parse_sheet(&b, &a[3], 1).unwrap();
+          println!("{:?}", p.headers);
+          return;
+      }
+      let c: AllocationConfig =
+          serde_json::from_str(&std::fs::read_to_string(&a[1]).unwrap()).unwrap();
+      let girdi = std::fs::read(&a[2]).unwrap();
+      let mut al = Allocator::new(&girdi, c).unwrap_or_else(|e| panic!("kurulum: {e}"));
+      let p = al.step(100_000).unwrap();
+      assert!(p.accepted, "kabul yok");
+      let s = al.finish().unwrap();
+      std::fs::write(&a[3], sonuc_yaz(&s).unwrap()).unwrap();
+      eprintln!("yazildi: {} (m = {:e})", a[3], s.atama.m);
+  }
+  ```
+
+- SHA-256: `7a3d986938c7c9e40d8583495763aa8f309c4ee969ba0c216154638ded4511fb`.
+- Sınayan testler: `tests/analiz_eski_surum.rs` (`v031_not_assigned_tasarimi_kurulur`,
+  `v031_not_assigned_dosyanin_surumuyle_analiz_edilir`), `tests/bicim3.rs`
+  (`eski_surum_atamalari_ayni_uretilir`), `tests/parametreler.rs` (`fiksturler_donmus`).
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
 
 ## v0.2.0-sablon.json ve v0.3.0-sablon.json

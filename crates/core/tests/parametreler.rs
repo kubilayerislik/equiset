@@ -153,11 +153,22 @@ const V031_OZEL: [(&str, &str); 2] = [
     ),
 ];
 
-/// Fikstürlerin baytları donmuştur (her etiketteki altın `xlsx_sha256`; Görev 5b fikstürü
-/// üretildiği andaki değer).
+/// v0.3.1 çekirdeğiyle üretilmiş, Deney grubunun adı "Not assigned" olan fikstür (Görev 20a;
+/// üretimi `testdata/surumler/README.md`'de).
+const V031_NOT_ASSIGNED: (&str, &str) = (
+    "surumler/v0.3.1-not-assigned-sonuc.xlsx",
+    "7a3d986938c7c9e40d8583495763aa8f309c4ee969ba0c216154638ded4511fb",
+);
+
+/// Fikstürlerin baytları donmuştur (her etiketteki altın `xlsx_sha256`; Görev 5b ve 20a
+/// fikstürleri üretildiği andaki değer).
 #[test]
 fn fiksturler_donmus() {
-    for (ad, beklenen) in FIKSTURLER.into_iter().chain([V031]).chain(V031_OZEL) {
+    for (ad, beklenen) in FIKSTURLER
+        .into_iter()
+        .chain([V031, V031_NOT_ASSIGNED])
+        .chain(V031_OZEL)
+    {
         let ozet: String = Sha256::digest(testdata(ad))
             .iter()
             .map(|x| format!("{x:02x}"))

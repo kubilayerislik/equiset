@@ -46,6 +46,70 @@ const ORNEK_KUCUK_SONUCLU: &[u8] =
 /// v0.3.1'in yazdığı `v0.3.1-diger-other-sonuc.xlsx`, sonuç sütunuyla (sabit dosya).
 const DIGER_OTHER_SONUCLU: &[u8] =
     include_bytes!("../../../testdata/surumler/v0.3.1-diger-other-sonuclu.xlsx");
+/// Aynı dosya, etki 1,5 (Görev 20e, A: p en küçük değerde).
+const DIGER_OTHER_ETKI15: &[u8] =
+    include_bytes!("../../../testdata/surumler/v0.3.1-diger-other-sonuclu-etki15.xlsx");
+/// v0.4.0'ın yazdığı `tabakali_60` ataması (`v0.4.0-tabakali-60-sonuc.xlsx`).
+const TABAKALI_60_V040: &[u8] =
+    include_bytes!("../../../testdata/surumler/v0.4.0-tabakali-60-sonuc.xlsx");
+/// Aynı atama, evet/hayır sonucu, Deney'e −0,25 oran farkı (Görev 20e, B).
+const EVET_HAYIR_NEGATIF: &[u8] =
+    include_bytes!("../../../testdata/surumler/v0.4.0-tabakali-60-sonuclu-evet-hayir-negatif.xlsx");
+
+/// Hızlı analiz (B = 200, `b_ile`); sonucun JSON'u.
+fn hizli(girdi: &[u8], ist: equiset_core::analiz::AnalizIstegi) -> Value {
+    let mut a = Analiz::kur(girdi, ist).unwrap_or_else(|e| panic!("{e}"));
+    while !a.on_cekim().step(1_000).bitti {}
+    serde_json::to_value(a.b_ile(200).unwrap_or_else(|e| panic!("{e}"))).unwrap()
+}
+
+/// Görev 20e, A (proje sahibi, 2 Ocak 2027): güçlü etkide (1,5) p ulaşılabilir en küçük değerdir,
+/// 2(1 + A)/(B + 1); güven aralığı tamamen pozitiftir. Hızlı olsun diye B = 200.
+#[test]
+fn v031_diger_other_etki15_p_tabanda() {
+    let s = hizli(DIGER_OTHER_ETKI15, istek());
+    let e = &s["etki"];
+    assert_eq!(s["b"], json!(200));
+    assert_eq!(e["p"]["p"], s["en_kucuk_p"], "p tabanda değil: {}", e["p"]);
+    assert_eq!(s["en_kucuk_p"], json!(2.0 / 201.0));
+    assert!(e["tau"].as_f64().unwrap() > 0.0);
+    let (alt, ust) = (
+        e["aralik"]["Sinirli"]["alt"].as_f64().unwrap(),
+        e["aralik"]["Sinirli"]["ust"].as_f64().unwrap(),
+    );
+    assert!(0.0 < alt && alt < ust && ust.is_finite(), "[{alt}, {ust}]");
+    assert_eq!(e["anlamli"], json!(true));
+}
+
+/// Görev 20e, B (proje sahibi, 2 Ocak 2027): evet/hayır sonuçta negatif oran farkı. τ̂ < 0; iki
+/// yönlü p, p₋'den gelir (p₋ < p₊, p = 2 · p₋); ikili sonuçta güven aralığı yoktur. Hızlı olsun
+/// diye B = 200.
+#[test]
+fn v040_evet_hayir_negatif_fark() {
+    let d = analiz_dosyasi_oku(EVET_HAYIR_NEGATIF).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        d.parametreler.bicim_surumu, 3,
+        "fikstür v0.4.0 biçiminde değil"
+    );
+    let s = hizli(
+        EVET_HAYIR_NEGATIF,
+        equiset_core::analiz::AnalizIstegi {
+            tur: equiset_core::analiz::SonucTuru::EvetHayir,
+            ..istek()
+        },
+    );
+    let e = &s["etki"];
+    assert_eq!(s["fark_turu"], json!("OranFarki"));
+    assert!(e["tau"].as_f64().unwrap() < 0.0, "τ̂ = {}", e["tau"]);
+    let (arti, eksi, p) = (
+        e["p"]["arti"].as_f64().unwrap(),
+        e["p"]["eksi"].as_f64().unwrap(),
+        e["p"]["p"].as_f64().unwrap(),
+    );
+    assert!(eksi < arti, "{}", e["p"]);
+    assert_eq!(p, 2.0 * eksi);
+    assert!(e["aralik"].is_null(), "{}", e["aralik"]);
+}
 
 /// Ürün akışıyla analiz; sonucun JSON'u, tohum metin olarak.
 fn analiz(girdi: &[u8]) -> Value {
@@ -200,6 +264,21 @@ fn sonuclu_fiksturler_donmus() {
             DIGER_OTHER_SONUCLU,
             "1520092f04872d7bfb5332004741bd0eed9db89f9713e5ff45960662508b771a",
         ),
+        (
+            "v0.3.1-diger-other-sonuclu-etki15",
+            DIGER_OTHER_ETKI15,
+            "1891906bd44e858b8745c9da077c51cad1cb5791a8239143d8ac1b5618359db9",
+        ),
+        (
+            "v0.4.0-tabakali-60-sonuc",
+            TABAKALI_60_V040,
+            "de37a23d9daef09dcaecc298241cdce33dfd0df9495967e523a39b9b07dbf24c",
+        ),
+        (
+            "v0.4.0-tabakali-60-sonuclu-evet-hayir-negatif",
+            EVET_HAYIR_NEGATIF,
+            "4c320191a7f8fdb7058984aa75f504b8f2524a1bf9b6490f80f90844eaa376f0",
+        ),
     ] {
         let ozet: String = Sha256::digest(bayt)
             .iter()
@@ -209,7 +288,7 @@ fn sonuclu_fiksturler_donmus() {
     }
 }
 
-/// Sonuç sütunlu on bir sabit dosyanın (20e'nin dokuzu, 20b'nin ikisi) her birinde okunan Parametreler, kaynak sonuç dosyasınınkiyle
+/// Sonuç sütunlu on üç sabit dosyanın (20e'nin on biri, 20b'nin ikisi) her birinde okunan Parametreler, kaynak sonuç dosyasınınkiyle
 /// aynıdır (Görev 20e kararı 2; proje sahibi, 2 Ocak 2027): sütun eklenirken atama ve yapılandırma
 /// değişmedi.
 #[test]
@@ -264,6 +343,16 @@ fn sonuclu_fiksturlerin_parametreleri_kaynakla_ayni() {
             "v0.3.1-diger-other-sonuclu",
             DIGER_OTHER_SONUCLU,
             v031_diger_other,
+        ),
+        (
+            "v0.3.1-diger-other-sonuclu-etki15",
+            DIGER_OTHER_ETKI15,
+            v031_diger_other,
+        ),
+        (
+            "v0.4.0-tabakali-60-sonuclu-evet-hayir-negatif",
+            EVET_HAYIR_NEGATIF,
+            TABAKALI_60_V040,
         ),
         // Görev 20b'nin iki kopyası da (aynı kural).
         (

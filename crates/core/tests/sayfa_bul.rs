@@ -367,8 +367,10 @@ fn testdata_dosyalari_birden_cok_reddine_takilmaz() {
     // 12: Görev 20a'nın `v0.3.1-not-assigned-sonuc.xlsx`'i ve Görev 20b'nin dört v0.4.0 sonuç
     // dosyası (Türkçe, İngilizce; sonuç sütunlu kopyaları) dahil; girdi dosyası sayılmaz. 22:
     // Görev 20e'nin `v0.3.1-diger-other-sonuc.xlsx`'i ve dokuz sonuç sütunlu kopyası
-    // (`…-sonuclu*.xlsx`) eklendi.
-    assert_eq!(sonuc_dosyasi, 22);
+    // (`…-sonuclu*.xlsx`) eklendi. 25: Görev 20e'nin A ve B fikstürleri
+    // (`v0.3.1-diger-other-sonuclu-etki15.xlsx`, `v0.4.0-tabakali-60-sonuc.xlsx` ve sonuç sütunlu
+    // kopyası).
+    assert_eq!(sonuc_dosyasi, 25);
 }
 
 /// v0.3.1'in sonuç dosyası (`bicim_surumu` 2).

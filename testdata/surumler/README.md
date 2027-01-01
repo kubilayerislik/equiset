@@ -300,6 +300,47 @@ okuyabildiğini sınar.
   `tests/parametreler.rs` (`fiksturler_donmus`).
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
 
+## v0.4.0-tabakali-60-sonuc.xlsx
+
+- Kaynak sürüm: `v0.4.0` etiketi (commit `32d79b6a0d024f0ab04a11cb3a7dccb16709f9a6`;
+  `bicim_surumu` 3). Amaç (Görev 20e, B; proje sahibi, 2 Ocak 2027): `evet_hayir` senaryosunun
+  tasarımının (`analiz_senaryolar::tabakali_60`) atama dosyası, sabit dosya olarak. Bu dosyanın
+  üzerine negatif oran farklı evet/hayır sonucu eklenir.
+- Girdi: `testdata/tabakali-600.xlsx`. Roller: Kimlik kimlik; Yaş, Puan, Gelir sayı; Cinsiyet,
+  Öğrenim düzeyi seçenek; İl seçenek + orantılı dağıt (tabaka); Şube kapalı. Ayrıca 30/30, tohum
+  20261210, eksik = ortalama + gösterge, `dil` "tr", `created_at_unix_ms` 0.
+- Yapılandırma: v050'de `senaryolar::yapilandirma(..)`'nın `serde_json` dökümü
+  (`tabakali60.json`, SHA-256 `c212c2f40abbc68c69826ff2160812769980e034532095410a87baee876ed2ad`).
+  Alanlar: `input_name` "dogrulama.xlsx", `sheet` "Sheet1", `header_row` 1, `kimlik_sutunu` 0. Her
+  sütunda `merges` boş, `ondalik_ayirici` "otomatik", `apa_goster` true. `n_t`/`n_c` 30, `group_labels`
+  Deney/Kontrol, `p_a` ve `alfa` "0.05", `missing` "mean_indicator", `seed` "20261210".
+  | index | header | tur | dengelensin | esit_dagit |
+  |---|---|---|---|---|
+  | 0 | Kimlik | kullanilamaz | false | false |
+  | 1 | Yaş | sayi | true | false |
+  | 2 | Puan | sayi | true | false |
+  | 3 | Gelir | sayi | true | false |
+  | 4 | Cinsiyet | secenek | true | false |
+  | 5 | Öğrenim düzeyi | secenek | true | false |
+  | 6 | İl | secenek | true | true |
+  | 7 | Şube | kullanilamaz | false | false |
+- Üretim (2 Ocak 2027):
+  - Depo dışında geçici worktree: `git worktree add --detach <geçici-dizin>/v040-wt v0.4.0`.
+  - O ağaca geçici bir örnek (`crates/core/examples/fikstur_yaz.rs`) eklendi. Örnek,
+    yapılandırmayı `serde_json::from_str` ile `AllocationConfig`'e çevirir, sonra
+    `Allocator::new` → kabule dek `step(100_000)` → `finish` → `sonuc_yaz`.
+  - Komut, geçici ağaçta (`CARGO_TARGET_DIR=<geçici-dizin>/hedef-v040`):
+    `fikstur_yaz <geçici-dizin>/tabakali60.json <depo>/testdata/tabakali-600.xlsx
+    <depo>/testdata/surumler/v0.4.0-tabakali-60-sonuc.xlsx`.
+  - Önce iki kez geçici dosyaya çalıştırıldı; çıktılar bayt bayt aynıdır. Aynı baytları v050'nin
+    testteki `tabakali_60()`'ı da üretir. M = 1.7674493638554574.
+  - Etikete hiçbir şey işlenmedi; worktree `git worktree remove --force` ile kaldırıldı.
+- SHA-256: `de37a23d9daef09dcaecc298241cdce33dfd0df9495967e523a39b9b07dbf24c`.
+- Sınayan testler: `tests/bicim3.rs` (`eski_surum_atamalari_ayni_uretilir`), `tests/parametreler.rs`
+  (`fiksturler_donmus`), `tests/analiz_eski_surum.rs` (sonuç sütunlu kopyasıyla
+  `v040_evet_hayir_negatif_fark`).
+- Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
+
 ## Sonuç sütunlu analiz girdileri (`…-sonuclu*.xlsx`, Görev 20e)
 
 - Amaç (proje sahibi, 1 Ocak 2027, "20e'ye ek" b): analiz testlerinin sonuç sütunlu girdileri
@@ -330,6 +371,8 @@ okuyabildiğini sınar.
   | `v0.3.0-ornek-kucuk-sonuclu-tau-tanimsiz.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | 9101 | yalnızca Deney (e) | `b64372287202c2c82c98bf5932b2e3d73fa898e787e722a6e4bf01d684d48d83` | `tau_tanimsiz` |
   | `v0.3.0-ornek-kucuk-sonuclu-sdp-sifir.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | — | her atanan 5 | `622e5d4cabc5370acb86f6d9e0ebf3af27044a892ab303b14afcb562d24151e3` | `sdp_sifir` |
   | `v0.3.1-diger-other-sonuclu.xlsx` | `v0.3.1-diger-other-sonuc.xlsx` | 9341 | her kişide önce e, sonra u = tekdüze; atananın sonucu u ≥ 0,1 ise (Deney e + 0,25, Kontrol e), değilse boş; atanmayanlar boş | `1520092f04872d7bfb5332004741bd0eed9db89f9713e5ff45960662508b771a` | `v031_diger_other` |
+  | `v0.3.1-diger-other-sonuclu-etki15.xlsx` | `v0.3.1-diger-other-sonuc.xlsx` | 9341 | aynı kural, Deney e + 1,5 (Görev 20e, A: p en küçük değerde) | `1891906bd44e858b8745c9da077c51cad1cb5791a8239143d8ac1b5618359db9` | (aday; `v031_diger_other_etki15_p_tabanda`) |
+  | `v0.4.0-tabakali-60-sonuclu-evet-hayir-negatif.xlsx` | `v0.4.0-tabakali-60-sonuc.xlsx` | 9351 | her kişide u, v tekdüze; k. tabakada (ilk görülme sırasıyla, 0'dan) Kontrol P(1) = 0,3 + 0,1·k, Deney 0,25 eksik; atananın sonucu v ≥ 0,08 ise 1{u < P}, değilse boş; atanmayanlar boş (Görev 20e, B) | `4c320191a7f8fdb7058984aa75f504b8f2524a1bf9b6490f80f90844eaa376f0` | (aday; `v040_evet_hayir_negatif_fark`) |
 
   Geçici testin `sonuclu` işlevi (ilk beş satır) bugünkü `altin_analiz.rs`'ten kaldırılan işlevin
   aynısıdır; `kucuk`, `tau_tanimsiz` ve `sdp_sifir` satırları `analiz_senaryolar/mod.rs`'teki
@@ -345,6 +388,17 @@ okuyabildiğini sınar.
   yazdı: `EQUISET_20E_ETKI=0.25 EQUISET_20E_HEDEF=<depo>/testdata/surumler/v0.3.1-diger-other-sonuclu.xlsx
   cargo test -q --release --locked -p equiset-core --test gecici_etki_20e yaz -- --ignored`. Önce iki
   geçici dosyaya çalıştırıldı; üç çıktı bayt bayt aynıdır.
+
+  A ve B (2 Ocak 2027, proje sahibinin kararı; altınları henüz eklenmedi):
+  - Yazan: depoya girmeyen geçici test `crates/core/tests/gecici_ab_20e.rs`, v050 `964bfdf`
+    ağacında, aynı `sonuc_ekle` ile:
+    `EQUISET_20E_HEDEF=<depo>/testdata/surumler/ cargo test -q --locked -p equiset-core --test
+    gecici_ab_20e yaz -- --ignored`.
+  - Önce iki geçici dizine çalıştırıldı; üç çıktı bayt bayt aynıdır.
+  - A'nın baytları, etki 1,5 ile yazılmış ilk `v0.3.1-diger-other-sonuclu.xlsx`'inkiyle aynıdır
+    (`1891906b…9b7c`).
+  - B'nin kuralı, `analiz_senaryolar/mod.rs`'teki `evet_hayir` kuralıdır; tek fark Deney'in
+    olasılığından 0,25 çıkarılmasıdır.
 - Sınayan testler: `tests/analiz_eski_surum.rs` (`sonuclu_fiksturler_donmus`,
   `sonuclu_fiksturlerin_parametreleri_kaynakla_ayni`; v0.3.1 dosyalarının
   analizi), `tests/altin_analiz.rs` (yedi altın), `tests/analiz_yaz.rs` ve `tests/dogrulama_analiz.rs`
@@ -549,9 +603,9 @@ Türkçe adlar (`Diğer`, `Eksik`, `DOĞRU`, `YANLIŞ`), sürüm 3'te Türkçe v
 (`Other`, `Missing`, `TRUE`, `FALSE`) katılır (`Allocator::surumle`, `encode_surumle`,
 `level_key_surumle`; adlar `metin::TANINAN`'dan). `tests/bicim3.rs`
 (`eski_surum_atamalari_ayni_uretilir`) bu dizindeki her atama sonucu dosyasının (`…-sonuc.xlsx`:
-v0.1.0–v0.3.1, iki v0.4.0 dosyası ve iki `bicim3-…` dosyası) atamasını dosyanın sürümünün kuralıyla
+v0.1.0–v0.3.1, üç v0.4.0 dosyası ve iki `bicim3-…` dosyası) atamasını dosyanın sürümünün kuralıyla
 yeniden üretir ve dosyadakiyle bit düzeyinde karşılaştırır. Sonuç sütunlu kopyalar
-(`…-sonuclu*.xlsx`) listede yoktur. On birinin de (20e'nin dokuzu, 20b'nin iki v0.4.0 kopyası) okunan
+(`…-sonuclu*.xlsx`) listede yoktur. On üçünün de (20e'nin on biri, 20b'nin iki v0.4.0 kopyası) okunan
 Parametreler'i kaynak sonuç dosyasınınkiyle aynıdır; `tests/analiz_eski_surum.rs`
 (`sonuclu_fiksturlerin_parametreleri_kaynakla_ayni`) hepsini sınar (Görev 20e kararı 2, 2 Ocak
 2027). Analiz bu kopyaların atamasını yeniden üretirken M eşitliğini de denetler.

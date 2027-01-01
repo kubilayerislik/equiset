@@ -173,13 +173,20 @@ const V031_DIGER_OTHER: [(&str, &str); 2] = [
     ),
 ];
 
+/// v0.4.0 çekirdeğiyle üretilmiş `tabakali_60` ataması (Görev 20e, B; üretimi
+/// `testdata/surumler/README.md`'de).
+const V040_TABAKALI_60: (&str, &str) = (
+    "surumler/v0.4.0-tabakali-60-sonuc.xlsx",
+    "de37a23d9daef09dcaecc298241cdce33dfd0df9495967e523a39b9b07dbf24c",
+);
+
 /// Fikstürlerin baytları donmuştur (her etiketteki altın `xlsx_sha256`; Görev 5b, 20a ve 20e
 /// fikstürleri üretildiği andaki değer).
 #[test]
 fn fiksturler_donmus() {
     for (ad, beklenen) in FIKSTURLER
         .into_iter()
-        .chain([V031, V031_NOT_ASSIGNED])
+        .chain([V031, V031_NOT_ASSIGNED, V040_TABAKALI_60])
         .chain(V031_OZEL)
         .chain(V031_DIGER_OTHER)
     {

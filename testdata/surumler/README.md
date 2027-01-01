@@ -344,7 +344,8 @@ okuyabildiğini sınar.
   yazdı: `EQUISET_20E_ETKI=0.25 EQUISET_20E_HEDEF=<depo>/testdata/surumler/v0.3.1-diger-other-sonuclu.xlsx
   cargo test -q --release --locked -p equiset-core --test gecici_etki_20e yaz -- --ignored`. Önce iki
   geçici dosyaya çalıştırıldı; üç çıktı bayt bayt aynıdır.
-- Sınayan testler: `tests/analiz_eski_surum.rs` (`sonuclu_fiksturler_donmus`; v0.3.1 dosyalarının
+- Sınayan testler: `tests/analiz_eski_surum.rs` (`sonuclu_fiksturler_donmus`,
+  `sonuclu_fiksturlerin_parametreleri_kaynakla_ayni`; v0.3.1 dosyalarının
   analizi), `tests/altin_analiz.rs` (yedi altın), `tests/analiz_yaz.rs` ve `tests/dogrulama_analiz.rs`
   (`tau_tanimsiz`, `sdp_sifir`, `kucuk` kurucularıyla).
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
@@ -549,8 +550,10 @@ Türkçe adlar (`Diğer`, `Eksik`, `DOĞRU`, `YANLIŞ`), sürüm 3'te Türkçe v
 (`eski_surum_atamalari_ayni_uretilir`) bu dizindeki her atama sonucu dosyasının (`…-sonuc.xlsx`:
 v0.1.0–v0.3.1, iki v0.4.0 dosyası ve iki `bicim3-…` dosyası) atamasını dosyanın sürümünün kuralıyla
 yeniden üretir ve dosyadakiyle bit düzeyinde karşılaştırır. Sonuç sütunlu kopyalar
-(`…-sonuclu*.xlsx`) listede yoktur; Parametreler'leri kaynak dosyalarınkiyle aynıdır ve analiz
-atamalarını yeniden üretirken aynı denetimden (M eşitliği) geçer.
+(`…-sonuclu*.xlsx`) listede yoktur. On birinin de (20e'nin dokuzu, 20b'nin iki v0.4.0 kopyası) okunan
+Parametreler'i kaynak sonuç dosyasınınkiyle aynıdır; `tests/analiz_eski_surum.rs`
+(`sonuclu_fiksturlerin_parametreleri_kaynakla_ayni`) hepsini sınar (Görev 20e kararı 2, 2 Ocak
+2027). Analiz bu kopyaların atamasını yeniden üretirken M eşitliğini de denetler.
 `tests/bicim3.rs` (`eski_surumler_okunur`, `eski_metinler_isaretli_duzeye_cevrilir`,
 `surum_sifir_reddedilir`) ve `tests/parametreler.rs` (`v031_fikstur_okunur`) sınar.
 

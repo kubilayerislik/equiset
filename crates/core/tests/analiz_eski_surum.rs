@@ -209,6 +209,80 @@ fn sonuclu_fiksturler_donmus() {
     }
 }
 
+/// Sonuç sütunlu on bir sabit dosyanın (20e'nin dokuzu, 20b'nin ikisi) her birinde okunan Parametreler, kaynak sonuç dosyasınınkiyle
+/// aynıdır (Görev 20e kararı 2; proje sahibi, 2 Ocak 2027): sütun eklenirken atama ve yapılandırma
+/// değişmedi.
+#[test]
+fn sonuclu_fiksturlerin_parametreleri_kaynakla_ayni() {
+    use analiz_senaryolar as s;
+    let v031_ornek_kucuk: &[u8] =
+        include_bytes!("../../../testdata/surumler/v0.3.1-ornek-kucuk-sonuc.xlsx");
+    let v031_diger_other: &[u8] =
+        include_bytes!("../../../testdata/surumler/v0.3.1-diger-other-sonuc.xlsx");
+    for (ad, sonuclu, kaynak) in [
+        (
+            "v0.2.0-ornek-kucuk-sonuclu",
+            s::ORNEK_KUCUK_V020_SONUCLU,
+            s::ORNEK_KUCUK_V020,
+        ),
+        (
+            "v0.3.0-ornek-kucuk-sonuclu",
+            s::ORNEK_KUCUK_V030_SONUCLU,
+            s::ORNEK_KUCUK_V030,
+        ),
+        (
+            "v0.3.0-ornek-kucuk-sonuclu-kucuk",
+            s::ORNEK_KUCUK_V030_KUCUK,
+            s::ORNEK_KUCUK_V030,
+        ),
+        (
+            "v0.3.0-ornek-kucuk-sonuclu-tau-tanimsiz",
+            s::ORNEK_KUCUK_V030_TAU_TANIMSIZ,
+            s::ORNEK_KUCUK_V030,
+        ),
+        (
+            "v0.3.0-ornek-kucuk-sonuclu-sdp-sifir",
+            s::ORNEK_KUCUK_V030_SDP_SIFIR,
+            s::ORNEK_KUCUK_V030,
+        ),
+        (
+            "v0.3.1-ozel-duzeyler-sonuclu",
+            V031_OZEL_DUZEYLER_SONUCLU,
+            OZEL_DUZEYLER,
+        ),
+        (
+            "v0.3.1-not-assigned-sonuclu",
+            V031_NOT_ASSIGNED_SONUCLU,
+            NOT_ASSIGNED,
+        ),
+        (
+            "v0.3.1-ornek-kucuk-sonuclu",
+            ORNEK_KUCUK_SONUCLU,
+            v031_ornek_kucuk,
+        ),
+        (
+            "v0.3.1-diger-other-sonuclu",
+            DIGER_OTHER_SONUCLU,
+            v031_diger_other,
+        ),
+        // Görev 20b'nin iki kopyası da (aynı kural).
+        (
+            "v0.4.0-tr-grup-group-sonuclu",
+            include_bytes!("../../../testdata/surumler/v0.4.0-tr-grup-group-sonuclu.xlsx"),
+            include_bytes!("../../../testdata/surumler/v0.4.0-tr-grup-group-sonuc.xlsx"),
+        ),
+        (
+            "v0.4.0-en-grup-group-sonuclu",
+            include_bytes!("../../../testdata/surumler/v0.4.0-en-grup-group-sonuclu.xlsx"),
+            include_bytes!("../../../testdata/surumler/v0.4.0-en-grup-group-sonuc.xlsx"),
+        ),
+    ] {
+        let a = analiz_dosyasi_oku(sonuclu).unwrap_or_else(|e| panic!("{ad}: {e}"));
+        let b = analiz_dosyasi_oku(kaynak).unwrap_or_else(|e| panic!("{ad} kaynağı: {e}"));
+        assert_eq!(a.parametreler, b.parametreler, "{ad}");
+    }
+}
+
 /// Görev 20e: v0.3.1'in yazdığı `ornek-kucuk` sonucu (sürüm 2), v0.3.0'ınkiyle (sürüm 1) aynı
 /// yapılandırma ve atama. Aynı sonuç sütunu kuralıyla (tohum 9301; sabit dosya) analizi,
 /// `v030_ornek_kucuk` altınının analiz sonucuyla dosyanın SHA-256'sı dışında aynıdır.

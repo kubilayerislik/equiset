@@ -3,7 +3,11 @@
 > Bu dizindeki `.json` dosyaları `crates/core/tests/altin_analiz.rs` testiyle otomatik üretilir; elle düzenlemeyin.
 
 Analiz Excel'inin (v0.5.0 analiz modu, Görev 11) altın dosyaları (proje sahibi, 23 Aralık 2026, "Altın analiz
-dosyaları"). Veri sentetiktir; girdiler test içinde kurulur. Analiz ürün akışıyla koşar: ön çekim, 100 blok,
+dosyaları"). Veri sentetiktir. Eski sürümlerin sonuç dosyalarına dayanan yedi senaryonun (`v020_ornek_kucuk`,
+`v030_ornek_kucuk`, `kucuk`, `tau_tanimsiz`, `sdp_sifir`, `v031_ozel_duzeyler`, `v031_not_assigned`) girdisi
+sonuç sütunlu sabit dosyadır (`testdata/surumler/…-sonuclu*.xlsx`; Görev 20e, proje sahibi, 1 Ocak 2027); altı
+"v0.4.0 girdisi" senaryosunun (`tabakali`, `bos_tabaka`, `evet_hayir`, `grup_adli`, `cokmus_tabakali`,
+`tasarim_eksik_rastgele`) girdisi test içinde bugünkü yazıcıyla kurulur. Analiz ürün akışıyla koşar: ön çekim, 100 blok,
 `bitir`; B = 10 000. Çalışma ölçümleri sabittir: analiz zamanı 2026-12-21 12:00:00 UTC, süre 1,5 s, ön çekim
 1.000 deneme, 100 kabul.
 
@@ -58,5 +62,7 @@ Komutlar:
     `cargo test -p equiset-core --release --test altin_analiz -- --ignored`;
   - wasm32 (CI `wasm-esitlik` işi): `cargo test -p equiset-core --target wasm32-wasip1 --test altin_analiz`.
 
-Girdiler test içinde kurulur ve oluşturma zamanları sabittir (`analiz_senaryolar::sabit_zaman`). Girdilerin
-baytları yalnızca rust_xlsxwriter/zip yükseltmesinde değişebilir.
+"v0.4.0 girdisi" senaryolarının girdileri test içinde kurulur ve oluşturma zamanları sabittir
+(`analiz_senaryolar::sabit_zaman`); baytları yalnızca rust_xlsxwriter/zip yükseltmesinde ya da atama yazıcısı
+değiştiğinde değişebilir. Sabit girdili yedi senaryonun `girdi_sha256`'sı değişmez; anlamsal altınları yalnızca
+analiz kodu değiştiğinde değişir.

@@ -65,6 +65,23 @@ pub const ORNEK_KUCUK_V030: &[u8] =
 /// `testdata/surumler/v0.2.0-ornek-kucuk-sonuc.xlsx`.
 pub const ORNEK_KUCUK_V020: &[u8] =
     include_bytes!("../../../../testdata/surumler/v0.2.0-ornek-kucuk-sonuc.xlsx");
+/// Sonuç sütunlu sabit girdiler (Görev 20e; proje sahibi, 1 Ocak 2027, "20e'ye ek" b): sütun
+/// testte yazılmaz; altın analiz dosyaları yazıcıdaki değişikliklerden bağımsızdır. Nasıl
+/// üretildikleri `testdata/surumler/README.md`'de.
+pub const ORNEK_KUCUK_V030_SONUCLU: &[u8] =
+    include_bytes!("../../../../testdata/surumler/v0.3.0-ornek-kucuk-sonuclu.xlsx");
+pub const ORNEK_KUCUK_V020_SONUCLU: &[u8] =
+    include_bytes!("../../../../testdata/surumler/v0.2.0-ornek-kucuk-sonuclu.xlsx");
+pub const ORNEK_KUCUK_V030_KUCUK: &[u8] =
+    include_bytes!("../../../../testdata/surumler/v0.3.0-ornek-kucuk-sonuclu-kucuk.xlsx");
+pub const ORNEK_KUCUK_V030_TAU_TANIMSIZ: &[u8] =
+    include_bytes!("../../../../testdata/surumler/v0.3.0-ornek-kucuk-sonuclu-tau-tanimsiz.xlsx");
+pub const ORNEK_KUCUK_V030_SDP_SIFIR: &[u8] =
+    include_bytes!("../../../../testdata/surumler/v0.3.0-ornek-kucuk-sonuclu-sdp-sifir.xlsx");
+pub const V031_OZEL_DUZEYLER_SONUCLU: &[u8] =
+    include_bytes!("../../../../testdata/surumler/v0.3.1-ozel-duzeyler-sonuclu.xlsx");
+pub const V031_NOT_ASSIGNED_SONUCLU: &[u8] =
+    include_bytes!("../../../../testdata/surumler/v0.3.1-not-assigned-sonuclu.xlsx");
 /// `testdata/tabakali-600.xlsx`.
 pub const TABAKALI_600: &[u8] = include_bytes!("../../../../testdata/tabakali-600.xlsx");
 
@@ -302,24 +319,11 @@ fn bos_tabaka() -> Vec<u8> {
 }
 
 /// Küçük: yalnızca ilk 2 Deney ve ilk 3 Kontrol kişisinin sonucu var (kişi başına farklı,
-/// tam sayı olmayan değerler).
+/// tam sayı olmayan değerler). Sabit dosya (Görev 20e): `ornek_kucuk()`'a `sonuc_ekle` ile,
+/// `ChaCha20Rng::seed_from_u64(9_004)`, 50 + 2·gürültü (Deney'e + 1) yazıldı
+/// (`testdata/surumler/README.md`).
 fn kucuk() -> Vec<u8> {
-    let mut r = ChaCha20Rng::seed_from_u64(9_004);
-    let (mut d, mut k) = (0u32, 0u32);
-    sonuc_ekle(&ornek_kucuk(), |_, g, _| {
-        let e = 50.0 + 2.0 * gurultu(&mut r);
-        match g {
-            G::Deney => {
-                d += 1;
-                (d <= 2).then_some(e + 1.0)
-            }
-            G::Kontrol => {
-                k += 1;
-                (k <= 3).then_some(e)
-            }
-            G::Atanmadi => None,
-        }
-    })
+    ORNEK_KUCUK_V030_KUCUK.to_vec()
 }
 
 /// Genişletilmiş "her zaman uç" (düzeltme turu 1, a): ilk görülen iki tabakada yalnızca ilk Deney
@@ -431,13 +435,11 @@ pub fn sabit_zamanli(wb: &mut Workbook) {
 }
 
 /// ornek-kucuk; Kontrol'ün bütün sonuçları boş: gözlenen atamada τ̂ tanımsız (bütün tabakalar
-/// düştü).
+/// düştü). Sabit dosya (Görev 20e): `ornek_kucuk()`'a `sonuc_ekle` ile,
+/// `ChaCha20Rng::seed_from_u64(9_101)`, yalnızca Deney'e 50 + 2·gürültü yazıldı
+/// (`testdata/surumler/README.md`).
 pub fn tau_tanimsiz() -> Vec<u8> {
-    let mut r = ChaCha20Rng::seed_from_u64(9_101);
-    sonuc_ekle(&ornek_kucuk(), |_, g, _| {
-        let e = 50.0 + 2.0 * gurultu(&mut r);
-        (g == G::Deney).then_some(e)
-    })
+    ORNEK_KUCUK_V030_TAU_TANIMSIZ.to_vec()
 }
 
 /// `grup_adli` senaryosunun grup adları (beş noktadaki kararlar 1).
@@ -551,9 +553,10 @@ pub fn tasarim_dosyasi(eksik: u32, n_t: u32, n_c: u32, tohum: u64) -> Vec<u8> {
     })
 }
 
-/// SD_p = 0 senaryosu (K6): ornek-kucuk, her atananın sonucu 5.
+/// SD_p = 0 senaryosu (K6): ornek-kucuk, her atananın sonucu 5. Sabit dosya (Görev 20e):
+/// `ornek_kucuk()`'a `sonuc_ekle` ile yazıldı (`testdata/surumler/README.md`).
 pub fn sdp_sifir() -> Vec<u8> {
-    sonuc_ekle(&ornek_kucuk(), |_, g, _| (g != G::Atanmadi).then_some(5.0))
+    ORNEK_KUCUK_V030_SDP_SIFIR.to_vec()
 }
 
 /// Bütün akış, tek işçide: ön çekim bitene kadar, bloklar 0..100 sırasıyla, `bitir`.

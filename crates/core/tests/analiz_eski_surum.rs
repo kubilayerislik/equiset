@@ -10,8 +10,12 @@
 //! - `v0.3.1-not-assigned-sonuc.xlsx`: Deney grubunun adı "Not assigned". v0.3.1 yalnızca
 //!   "Atanmadı"yı yasaklıyordu; sürüm 3 bu adı da yasaklar.
 //!
-//! Sonuç sütunu Atama sayfasına test içinde eklenir (`altin_analiz.rs`'teki `sonuclu` ile aynı
-//! kural ve tohumlar). Analiz ürün akışıyla koşar (ön çekim, 100 blok, `bitir`; B = 10 000).
+//! - `v0.3.1-ornek-kucuk-sonuc.xlsx` ve `v0.3.1-diger-other-sonuc.xlsx` (Görev 20e).
+//!
+//! Sonuç sütunlu girdiler sabit dosyalardır (`…-sonuclu.xlsx`; Görev 20e, proje sahibi, 1 Ocak
+//! 2027, "20e'ye ek" b): sütun testte yazılmaz. Kural: dosya sırasıyla 50 + 2·gürültü + 1,5·W,
+//! atanmayan ilk iki satırın da değeri var (tohumlar 9311, 9321, 9301); `diger-other`'da atananların
+//! sonucu 0,1 olasılıkla boş (tohum 9341). Analiz ürün akışıyla koşar (ön çekim, 100 blok, `bitir`; B = 10 000).
 //! Debug'da 10 saniyeyi aşan tam analiz `#[ignore]`'dur ve CI'ın istatistik işinde release'te koşar
 //! (altın analiz dosyalarının kuralı, 23 Aralık 2026); iki dosyanın yeniden üretimi (`tasarim_kur`)
 //! debug takımında da sınanır.
@@ -24,34 +28,23 @@
 
 mod analiz_senaryolar;
 
-use analiz_senaryolar::{G, gurultu, istek, sonuc_ekle};
+use analiz_senaryolar::{V031_NOT_ASSIGNED_SONUCLU, V031_OZEL_DUZEYLER_SONUCLU, istek};
+use equiset_core::SatirTuru;
 use equiset_core::analiz::{Analiz, BlokSonucu, analiz_dosyasi_oku, tasarim_kur};
 use equiset_core::tohum::tohum_metni;
-use rand_chacha::ChaCha20Rng;
-use rand_chacha::rand_core::SeedableRng;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 const OZEL_DUZEYLER: &[u8] =
     include_bytes!("../../../testdata/surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx");
 const NOT_ASSIGNED: &[u8] =
     include_bytes!("../../../testdata/surumler/v0.3.1-not-assigned-sonuc.xlsx");
-
-/// Sonuç sütunu: dosya sırasıyla 50 + 2·gürültü + 1,5·W; atanmayan ilk iki satırın da değeri var.
-fn sonuclu(atama: &[u8], tohum: u64) -> Vec<u8> {
-    let mut r = ChaCha20Rng::seed_from_u64(tohum);
-    let mut atanmayan = 0u32;
-    sonuc_ekle(atama, |_, g, _| {
-        let e = 50.0 + 2.0 * gurultu(&mut r);
-        match g {
-            G::Deney => Some(e + 1.5),
-            G::Kontrol => Some(e),
-            G::Atanmadi => {
-                atanmayan += 1;
-                (atanmayan <= 2).then_some(e)
-            }
-        }
-    })
-}
+/// v0.3.1'in yazdığı `v0.3.1-ornek-kucuk-sonuc.xlsx`, sonuç sütunuyla (sabit dosya).
+const ORNEK_KUCUK_SONUCLU: &[u8] =
+    include_bytes!("../../../testdata/surumler/v0.3.1-ornek-kucuk-sonuclu.xlsx");
+/// v0.3.1'in yazdığı `v0.3.1-diger-other-sonuc.xlsx`, sonuç sütunuyla (sabit dosya).
+const DIGER_OTHER_SONUCLU: &[u8] =
+    include_bytes!("../../../testdata/surumler/v0.3.1-diger-other-sonuclu.xlsx");
 
 /// Ürün akışıyla analiz; sonucun JSON'u, tohum metin olarak.
 fn analiz(girdi: &[u8]) -> Value {
@@ -85,14 +78,20 @@ fn bit(v: &Value) -> u64 {
         .to_bits()
 }
 
-fn dogrula(fikstur: &[u8], tohum: u64, b: &Beklenen) {
+/// `sonuclu`: `fikstur`'ün Atama sayfasına sonuç sütunu eklenmiş sabit dosya.
+fn dogrula(fikstur: &[u8], sonuclu: &[u8], b: &Beklenen) {
     let d = analiz_dosyasi_oku(fikstur).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(
         d.parametreler.bicim_surumu, 2,
         "fikstür v0.3.1 biçiminde değil"
     );
+    let ds = analiz_dosyasi_oku(sonuclu).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        ds.parametreler, d.parametreler,
+        "sonuç sütunlu dosya başka bir atamanın"
+    );
 
-    let s = analiz(&sonuclu(fikstur, tohum));
+    let s = analiz(sonuclu);
     let e = &s["etki"];
     assert_eq!(bit(&e["p"]["p"]), b.p.to_bits(), "p");
     assert_eq!(
@@ -148,6 +147,136 @@ fn v031_not_assigned_tasarimi_kurulur() {
     tasarim_kurulur(NOT_ASSIGNED);
 }
 
+/// Sonuç sütunlu sabit girdiler (Görev 20e) donmuştur; SHA-256'ları `testdata/surumler/README.md`'de.
+/// Altın analiz dosyalarına giren yedisinin değeri, altının `girdi_sha256`'sıyla aynıdır (bu
+/// dosyalar eskiden testte aynı baytlarla yazılıyordu).
+#[test]
+fn sonuclu_fiksturler_donmus() {
+    use analiz_senaryolar as s;
+    for (ad, bayt, beklenen) in [
+        (
+            "v0.2.0-ornek-kucuk-sonuclu",
+            s::ORNEK_KUCUK_V020_SONUCLU,
+            "ffb465fa7cc806d6586891c54d52686778da6c2e00dedd20fe212de40eaa753c",
+        ),
+        (
+            "v0.3.0-ornek-kucuk-sonuclu",
+            s::ORNEK_KUCUK_V030_SONUCLU,
+            "f1c7b8c6cf243c63c6d03727d206a6bc1e2ae521aca15c4a13a9f1dc2283a147",
+        ),
+        (
+            "v0.3.0-ornek-kucuk-sonuclu-kucuk",
+            s::ORNEK_KUCUK_V030_KUCUK,
+            "3145b3b825ec11b39cd88788fedb6d15cbfec2779a7348c1651363b0e27b89a6",
+        ),
+        (
+            "v0.3.0-ornek-kucuk-sonuclu-tau-tanimsiz",
+            s::ORNEK_KUCUK_V030_TAU_TANIMSIZ,
+            "b64372287202c2c82c98bf5932b2e3d73fa898e787e722a6e4bf01d684d48d83",
+        ),
+        (
+            "v0.3.0-ornek-kucuk-sonuclu-sdp-sifir",
+            s::ORNEK_KUCUK_V030_SDP_SIFIR,
+            "622e5d4cabc5370acb86f6d9e0ebf3af27044a892ab303b14afcb562d24151e3",
+        ),
+        (
+            "v0.3.1-ozel-duzeyler-sonuclu",
+            V031_OZEL_DUZEYLER_SONUCLU,
+            "f712f65bccf7040cac1b53d6317a3a8d6a69f04b2d1350b1d2d84a99b0189b7c",
+        ),
+        (
+            "v0.3.1-not-assigned-sonuclu",
+            V031_NOT_ASSIGNED_SONUCLU,
+            "8bd6b0816252292904194e04430570a2fda9d39ed39183a4c3d0620211980040",
+        ),
+        (
+            "v0.3.1-ornek-kucuk-sonuclu",
+            ORNEK_KUCUK_SONUCLU,
+            "77fa02be06c5b4207549d1219ba7e057a608cde7a7759fcd4e7a9682995db5ed",
+        ),
+        (
+            "v0.3.1-diger-other-sonuclu",
+            DIGER_OTHER_SONUCLU,
+            "1891906bd44e858b8745c9da077c51cad1cb5791a8239143d8ac1b5618359db9",
+        ),
+    ] {
+        let ozet: String = Sha256::digest(bayt)
+            .iter()
+            .map(|x| format!("{x:02x}"))
+            .collect();
+        assert_eq!(ozet, beklenen, "{ad}");
+    }
+}
+
+/// Görev 20e: v0.3.1'in yazdığı `ornek-kucuk` sonucu (sürüm 2), v0.3.0'ınkiyle (sürüm 1) aynı
+/// yapılandırma ve atama. Aynı sonuç sütunu kuralıyla (tohum 9301; sabit dosya) analizi,
+/// `v030_ornek_kucuk` altınının analiz sonucuyla dosyanın SHA-256'sı dışında aynıdır.
+#[test]
+fn v031_ornek_kucuk_v030_ile_ayni_analiz_edilir() {
+    let d = analiz_dosyasi_oku(ORNEK_KUCUK_SONUCLU).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        d.parametreler.bicim_surumu, 2,
+        "fikstür v0.3.1 biçiminde değil"
+    );
+    let mut s = analiz(ORNEK_KUCUK_SONUCLU);
+    let altin: Value = serde_json::from_str(include_str!(
+        "../../../testdata/altin-analiz/v030_ornek_kucuk.json"
+    ))
+    .unwrap();
+    s["dosya_sha256"] = altin["sonuc"]["dosya_sha256"].clone();
+    assert_eq!(s, altin["sonuc"]);
+}
+
+/// Görev 20e (a) (proje sahibi, 1 Ocak 2027): ayrılmalı analizde denge tablosunda "Other" satırı
+/// görünür. v0.3.1'in yazdığı dosya (sürüm 2): `Durum`'da düz metin "Other" (40 kişi) ve
+/// "Belki"/"Bilmiyorum"un birleştirildiği "Diğer" (40 kişi); 60/60 atandı. Atama anında her
+/// seçenekte her grupta 10'dan çok kişi var (K3a gizlemez); atananların sonucu 0,1 olasılıkla boş.
+/// Sürüm 2'de "Other" verideki düz değerdir: "Diğer"e katılmaz, "Diğer" diye yazılmaz (Görev 20a,
+/// Minor 8). Denge B'ye bağlı değildir; hızlı olsun diye B = 200 (`b_ile`).
+#[test]
+fn v031_diger_other_denge_satiri_gorunur() {
+    let d = analiz_dosyasi_oku(DIGER_OTHER_SONUCLU).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        d.parametreler.bicim_surumu, 2,
+        "fikstür v0.3.1 biçiminde değil"
+    );
+    let mut a = Analiz::kur(DIGER_OTHER_SONUCLU, istek()).unwrap_or_else(|e| panic!("{e}"));
+    while !a.on_cekim().step(1_000).bitti {}
+    let s = a.b_ile(200).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(s.analiz_ornegi_dengesi_yok, None, "denge verilmedi");
+    let denge = s.analiz_ornegi_dengesi.expect("denge yok");
+    assert_eq!(denge.az_kisili_secenek, 0, "K3a satır gizledi");
+    assert!(
+        denge.n_deney + denge.n_kontrol + 5 <= 120,
+        "ayrılma 5'ten az: {} + {}",
+        denge.n_deney,
+        denge.n_kontrol
+    );
+    let durum: Vec<(Option<&str>, SatirTuru)> = denge
+        .satirlar
+        .iter()
+        .filter(|r| r.degisken == "Durum")
+        .map(|r| (r.duzey.as_deref(), r.tur))
+        .collect();
+    assert_eq!(
+        durum,
+        [
+            (Some("Evet"), SatirTuru::Duzey),
+            (Some("Hayır"), SatirTuru::Duzey),
+            (Some("Other"), SatirTuru::Duzey),
+            (Some("Diğer"), SatirTuru::Duzey),
+        ],
+        "Durum satırları"
+    );
+    for r in denge.satirlar.iter().filter(|r| r.degisken == "Durum") {
+        assert!(
+            r.smd.is_some() && r.smd_atama.is_some(),
+            "{:?}: SMD yok",
+            r.duzey
+        );
+    }
+}
+
 /// "Other", "Missing", "TRUE", "FALSE" verideki düz değerler olarak kalır: atama aynı üretilir,
 /// tabaka etiketleri "TRUE"/"FALSE" kalır ("DOĞRU"/"YANLIŞ" ile birleşmez).
 #[test]
@@ -155,7 +284,7 @@ fn v031_not_assigned_tasarimi_kurulur() {
 fn v031_ozel_duzeyler_dosyanin_surumuyle_analiz_edilir() {
     dogrula(
         OZEL_DUZEYLER,
-        9_311,
+        V031_OZEL_DUZEYLER_SONUCLU,
         &Beklenen {
             p: 0.11178882111788821,
             aralik: (-0.23522952329518637, 2.1052667139779397),
@@ -177,7 +306,7 @@ fn v031_ozel_duzeyler_dosyanin_surumuyle_analiz_edilir() {
 fn v031_not_assigned_dosyanin_surumuyle_analiz_edilir() {
     dogrula(
         NOT_ASSIGNED,
-        9_321,
+        V031_NOT_ASSIGNED_SONUCLU,
         &Beklenen {
             p: 0.037196280371962806,
             aralik: (0.1197163772808139, 3.5060300690705963),

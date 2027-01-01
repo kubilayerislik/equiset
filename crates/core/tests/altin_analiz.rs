@@ -8,7 +8,9 @@
 //! - **bayt düzeyi:** `girdi_sha256` (analiz edilen dosyanın baytları) ve `xlsx_sha256` (analiz
 //!   Excel'inin baytları).
 //!
-//! Girdi dosyaları testte rust_xlsxwriter ile kurulur; baytları bağımlılık yükseltmesinde değişebilir.
+//! Eski sürümlerin sonuç dosyalarına dayanan senaryoların girdisi sonuç sütunlu sabit dosyadır
+//! (`testdata/surumler/`, Görev 20e). "v0.4.0 girdisi" senaryolarının girdi dosyaları testte
+//! rust_xlsxwriter ile kurulur; baytları bağımlılık yükseltmesinde değişebilir.
 //! Bu yüzden anlamsal dökümde girdinin SHA-256'sı (`dosya_sha256`; Parametreler'in `dosya_sha256`
 //! satırı ve analiz JSON'u) `<girdi_sha256>` ile değiştirilir; değerin kendisi bayt düzeyindedir.
 //! Analiz JSON'unun parçaları (`analiz_json_<i>`) sayfa dökümünde `<analiz_json>` olarak durur;
@@ -23,14 +25,12 @@ mod analiz_senaryolar;
 
 use std::io::Cursor;
 
-use analiz_senaryolar::{G, gurultu, istek, kitap_oku, kitap_yaz, ornek_kucuk, sonuc_ekle};
+use analiz_senaryolar::{istek, kitap_oku, kitap_yaz};
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::analiz::{
     Analiz, AnalizIstegi, BlokSonucu, CalismaOlcumleri, OnCekimOzeti, analiz_yaz,
 };
 use equiset_core::tohum::tohum_metni;
-use rand_chacha::ChaCha20Rng;
-use rand_chacha::rand_core::SeedableRng;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -181,33 +181,18 @@ fn dogrula(ad: &str, girdi: &[u8], ist: AnalizIstegi, gomulu: &str) {
 // ---------------------------------------------------------------------------------------------
 // Senaryolar.
 
-/// v030_ornek_kucuk ve v020_ornek_kucuk: ornek-kucuk sonuç dosyasına (25 satır; 10/10, 5 atanmadı)
-/// sabit sonuç sütunu; dosya sırasıyla 50 + 2·gürültü + 1,5·W. Atanmayan ilk iki satırın da değeri
-/// var (`ATANMAYAN_…`; altın analiz dosyaları kararı, madde 1).
-fn ornek_kucuk_sonuclu(atama: &[u8]) -> Vec<u8> {
-    sonuclu(atama, 9_301)
-}
-
-/// `ornek_kucuk_sonuclu`'nun kuralı, verilen tohumla (v031_* senaryoları; `analiz_eski_surum.rs`
-/// ile aynı girdi).
-fn sonuclu(atama: &[u8], tohum: u64) -> Vec<u8> {
-    let mut r = ChaCha20Rng::seed_from_u64(tohum);
-    let mut atanmayan = 0u32;
-    sonuc_ekle(atama, |_, g, _| {
-        let e = 50.0 + 2.0 * gurultu(&mut r);
-        match g {
-            G::Deney => Some(e + 1.5),
-            G::Kontrol => Some(e),
-            G::Atanmadi => {
-                atanmayan += 1;
-                (atanmayan <= 2).then_some(e)
-            }
-        }
-    })
-}
+// Girdiler (Görev 20e; proje sahibi, 1 Ocak 2027, "20e'ye ek"): eski sürümlerin sonuç dosyalarına
+// dayanan yedi senaryonun girdisi sonuç sütunlu sabit dosyadır (`testdata/surumler/`; testte
+// yazılmaz). Altı "v0.4.0 girdisi" senaryosunun (`tabakali`, `bos_tabaka`, `evet_hayir`,
+// `grup_adli`, `cokmus_tabakali`, `tasarim_eksik_rastgele`) girdisi testte bugünkü yazıcıyla kurulur.
+//
+// v030_ornek_kucuk ve v020_ornek_kucuk: ornek-kucuk sonuç dosyasına (25 satır; 10/10, 5 atanmadı)
+// sonuç sütunu; dosya sırasıyla 50 + 2·gürültü + 1,5·W (tohum 9301). Atanmayan ilk iki satırın da
+// değeri var (`ATANMAYAN_…`; altın analiz dosyaları kararı, madde 1). v031_* aynı kural, tohum 9311
+// ve 9321.
 
 fn v030() -> Vec<u8> {
-    ornek_kucuk_sonuclu(&ornek_kucuk())
+    analiz_senaryolar::ORNEK_KUCUK_V030_SONUCLU.to_vec()
 }
 
 fn tumu_senaryo(ad: &str) -> (Vec<u8>, AnalizIstegi) {
@@ -239,7 +224,7 @@ altin!(v030_ornek_kucuk, (v030(), istek()));
 altin!(
     v020_ornek_kucuk,
     (
-        ornek_kucuk_sonuclu(analiz_senaryolar::ORNEK_KUCUK_V020),
+        analiz_senaryolar::ORNEK_KUCUK_V020_SONUCLU.to_vec(),
         istek()
     )
 );
@@ -276,20 +261,14 @@ altin!(
     #[ignore = "yavaş (debug'da 10 saniyeden uzun): CI istatistik işinde --ignored ile koşar"]
     v031_ozel_duzeyler,
     (
-        sonuclu(
-            include_bytes!("../../../testdata/surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx"),
-            9_311
-        ),
+        analiz_senaryolar::V031_OZEL_DUZEYLER_SONUCLU.to_vec(),
         istek()
     )
 );
 altin!(
     v031_not_assigned,
     (
-        sonuclu(
-            include_bytes!("../../../testdata/surumler/v0.3.1-not-assigned-sonuc.xlsx"),
-            9_321
-        ),
+        analiz_senaryolar::V031_NOT_ASSIGNED_SONUCLU.to_vec(),
         istek()
     )
 );

@@ -41,6 +41,8 @@ sonuç sütunlu sabit dosyadır (`testdata/surumler/…-sonuclu*.xlsx`; Görev 2
 | `v031_ozel_duzeyler.json` | v0.3.1'in yazdığı `testdata/surumler/v0.3.1-ozel-duzeyler-sonuc.xlsx` + sabit sonuç (tohum 9311); yavaş | Görev 20a: dosyanın biçim sürümüyle yeniden üretim; verideki "Other"/"Missing"/"TRUE"/"FALSE" düz değer kalır, tabaka etiketleri "TRUE"/"FALSE"; anlamsal değerler `1fb9a63`'ünkiyle aynı (yalnızca araç sürümü farklı) |
 | `v031_not_assigned.json` | v0.3.1'in yazdığı `testdata/surumler/v0.3.1-not-assigned-sonuc.xlsx` + sabit sonuç (tohum 9321) | Görev 20a: sürüm 2 dosyasında "Not assigned" grup adı kabul edilir; grup adı etiketlerde; anlamsal değerler `1fb9a63`'ünkiyle aynı |
 | `v031_diger_other.json` | v0.3.1'in yazdığı `testdata/surumler/v0.3.1-diger-other-sonuc.xlsx` + sabit sonuç (`…-sonuclu.xlsx`, tohum 9341, etki 0,25, atananın sonucu 0,1 olasılıkla boş); yavaş | Görev 20e (a): ayrılmalı analizde denge sayfası; sürüm 2'de düz metin "Other" ve birleştirilmiş "Diğer" ayrı satırlar, hiçbiri gizli değil; p ortalarda (0,117), sınırlı aralık 0'ı içerir. SMD'ler elle doğrulandı (proje sahibi, 2 Ocak 2027) |
+| `v031_diger_other_etki15.json` | aynı v0.3.1 dosyası, sonuç sütunu etki 1,5 ile (`…-sonuclu-etki15.xlsx`); yavaş | Görev 20e, A: p ulaşılabilir en küçük değerde (`en_kucuk_p` = 2/(B+1)); aralık tamamen pozitif |
+| `v040_evet_hayir_negatif.json` | v0.4.0'ın yazdığı `tabakali_60` ataması (`testdata/surumler/v0.4.0-tabakali-60-sonuc.xlsx`) + evet/hayır sonuç, Deney'e −0,25 oran farkı (tohum 9351) | Görev 20e, B: negatif oran farkı, p p₋'den (0,034); `ARALIK_IKILI_YOK`; ayrılma 4 kişi, denge verilmez (S2) |
 
 `MC_DUYARLI` doğal bir senaryoda çıkmaz; dalını `analiz_yaz` testindeki `kosullu_cumleler` sınar.
 

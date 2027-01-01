@@ -371,8 +371,8 @@ okuyabildiğini sınar.
   | `v0.3.0-ornek-kucuk-sonuclu-tau-tanimsiz.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | 9101 | yalnızca Deney (e) | `b64372287202c2c82c98bf5932b2e3d73fa898e787e722a6e4bf01d684d48d83` | `tau_tanimsiz` |
   | `v0.3.0-ornek-kucuk-sonuclu-sdp-sifir.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | — | her atanan 5 | `622e5d4cabc5370acb86f6d9e0ebf3af27044a892ab303b14afcb562d24151e3` | `sdp_sifir` |
   | `v0.3.1-diger-other-sonuclu.xlsx` | `v0.3.1-diger-other-sonuc.xlsx` | 9341 | her kişide önce e, sonra u = tekdüze; atananın sonucu u ≥ 0,1 ise (Deney e + 0,25, Kontrol e), değilse boş; atanmayanlar boş | `1520092f04872d7bfb5332004741bd0eed9db89f9713e5ff45960662508b771a` | `v031_diger_other` |
-  | `v0.3.1-diger-other-sonuclu-etki15.xlsx` | `v0.3.1-diger-other-sonuc.xlsx` | 9341 | aynı kural, Deney e + 1,5 (Görev 20e, A: p en küçük değerde) | `1891906bd44e858b8745c9da077c51cad1cb5791a8239143d8ac1b5618359db9` | (aday; `v031_diger_other_etki15_p_tabanda`) |
-  | `v0.4.0-tabakali-60-sonuclu-evet-hayir-negatif.xlsx` | `v0.4.0-tabakali-60-sonuc.xlsx` | 9351 | her kişide u, v tekdüze; k. tabakada (ilk görülme sırasıyla, 0'dan) Kontrol P(1) = 0,3 + 0,1·k, Deney 0,25 eksik; atananın sonucu v ≥ 0,08 ise 1{u < P}, değilse boş; atanmayanlar boş (Görev 20e, B) | `4c320191a7f8fdb7058984aa75f504b8f2524a1bf9b6490f80f90844eaa376f0` | (aday; `v040_evet_hayir_negatif_fark`) |
+  | `v0.3.1-diger-other-sonuclu-etki15.xlsx` | `v0.3.1-diger-other-sonuc.xlsx` | 9341 | aynı kural, Deney e + 1,5 (Görev 20e, A: p en küçük değerde) | `1891906bd44e858b8745c9da077c51cad1cb5791a8239143d8ac1b5618359db9` | `v031_diger_other_etki15` (ve `v031_diger_other_etki15_p_tabanda`) |
+  | `v0.4.0-tabakali-60-sonuclu-evet-hayir-negatif.xlsx` | `v0.4.0-tabakali-60-sonuc.xlsx` | 9351 | her kişide u, v tekdüze; k. tabakada (ilk görülme sırasıyla, 0'dan) Kontrol P(1) = 0,3 + 0,1·k, Deney 0,25 eksik; atananın sonucu v ≥ 0,08 ise 1{u < P}, değilse boş; atanmayanlar boş (Görev 20e, B) | `4c320191a7f8fdb7058984aa75f504b8f2524a1bf9b6490f80f90844eaa376f0` | `v040_evet_hayir_negatif` (ve `v040_evet_hayir_negatif_fark`) |
 
   Geçici testin `sonuclu` işlevi (ilk beş satır) bugünkü `altin_analiz.rs`'ten kaldırılan işlevin
   aynısıdır; `kucuk`, `tau_tanimsiz` ve `sdp_sifir` satırları `analiz_senaryolar/mod.rs`'teki
@@ -389,7 +389,8 @@ okuyabildiğini sınar.
   cargo test -q --release --locked -p equiset-core --test gecici_etki_20e yaz -- --ignored`. Önce iki
   geçici dosyaya çalıştırıldı; üç çıktı bayt bayt aynıdır.
 
-  A ve B (2 Ocak 2027, proje sahibinin kararı; altınları henüz eklenmedi):
+  A ve B (2 Ocak 2027, proje sahibinin kararı; altınları onayla eklendi: `v031_diger_other_etki15`,
+  `v040_evet_hayir_negatif`):
   - Yazan: depoya girmeyen geçici test `crates/core/tests/gecici_ab_20e.rs`, v050 `964bfdf`
     ağacında, aynı `sonuc_ekle` ile:
     `EQUISET_20E_HEDEF=<depo>/testdata/surumler/ cargo test -q --locked -p equiset-core --test
@@ -401,7 +402,8 @@ okuyabildiğini sınar.
     olasılığından 0,25 çıkarılmasıdır.
 - Sınayan testler: `tests/analiz_eski_surum.rs` (`sonuclu_fiksturler_donmus`,
   `sonuclu_fiksturlerin_parametreleri_kaynakla_ayni`; v0.3.1 dosyalarının
-  analizi), `tests/altin_analiz.rs` (yedi altın), `tests/analiz_yaz.rs` ve `tests/dogrulama_analiz.rs`
+  analizi), `tests/altin_analiz.rs` (on altın: yedi eski senaryo, `v031_diger_other`,
+  `v031_diger_other_etki15`, `v040_evet_hayir_negatif`), `tests/analiz_yaz.rs` ve `tests/dogrulama_analiz.rs`
   (`tau_tanimsiz`, `sdp_sifir`, `kucuk` kurucularıyla).
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
 

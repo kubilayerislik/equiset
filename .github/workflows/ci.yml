@@ -406,8 +406,8 @@ jobs:
           CARGO_TARGET_WASM32_WASIP1_RUNNER: wasmtime
         run: cargo test -p equiset-core --target wasm32-wasip1 --locked --test tekrar_uretim --test altin
 
-      # Altın analiz dosyalarının 14'ü de wasm'da doğrulanır; #[ignore] olan yavaş dört senaryo dahil
-      # (proje sahibi, 24 Aralık 2026; 20a ile 13, 20e ile 14 dosya). --include-ignored yalnızca bu test dosyasına uygulanır.
+      # Altın analiz dosyalarının 16'sı da wasm'da doğrulanır; #[ignore] olan yavaş beş senaryo dahil
+      # (proje sahibi, 24 Aralık 2026; 20a ile 13, 20e ile 16 dosya). --include-ignored yalnızca bu test dosyasına uygulanır.
       - name: Yerel = wasm32 altın analiz dosyaları (yavaşlar dahil)
         env:
           CARGO_TARGET_WASM32_WASIP1_RUNNER: wasmtime

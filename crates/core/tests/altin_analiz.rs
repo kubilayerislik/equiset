@@ -282,6 +282,30 @@ altin!(
         istek()
     )
 );
+// Görev 20e, A ve B (proje sahibi, 2 Ocak 2027): p en küçük değerde (aynı dosya, etki 1,5) ve
+// evet/hayır sonuçta negatif oran farkı (v0.4.0'ın yazdığı `tabakali_60` ataması, Deney'e −0,25).
+altin!(
+    #[ignore = "yavaş (debug'da 10 saniyeden uzun): CI istatistik işinde --ignored ile koşar"]
+    v031_diger_other_etki15,
+    (
+        include_bytes!("../../../testdata/surumler/v0.3.1-diger-other-sonuclu-etki15.xlsx")
+            .to_vec(),
+        istek()
+    )
+);
+altin!(
+    v040_evet_hayir_negatif,
+    (
+        include_bytes!(
+            "../../../testdata/surumler/v0.4.0-tabakali-60-sonuclu-evet-hayir-negatif.xlsx"
+        )
+        .to_vec(),
+        equiset_core::analiz::AnalizIstegi {
+            tur: equiset_core::analiz::SonucTuru::EvetHayir,
+            ..istek()
+        }
+    )
+);
 
 /// Review Focus 2: Atama sayfası başka bir sütuna göre (Kimlik, azalan) sıralanmış kopya,
 /// v030_ornek_kucuk'un anlamsal altın değerlerini verir (ayrı dosya yok).

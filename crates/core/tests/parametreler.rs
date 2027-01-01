@@ -160,7 +160,20 @@ const V031_NOT_ASSIGNED: (&str, &str) = (
     "7a3d986938c7c9e40d8583495763aa8f309c4ee969ba0c216154638ded4511fb",
 );
 
-/// Fikstürlerin baytları donmuştur (her etiketteki altın `xlsx_sha256`; Görev 5b ve 20a
+/// v0.3.1 çekirdeğiyle üretilmiş, verisinde düz metin "Other" ve birleştirilmiş "Diğer" olan
+/// fikstür (Görev 20e; üretimi `testdata/surumler/README.md`'de) ve girdisi.
+const V031_DIGER_OTHER: [(&str, &str); 2] = [
+    (
+        "surumler/v0.3.1-diger-other-sonuc.xlsx",
+        "04b0c5c3e9c75655c033aee9fad75550f95a49073d4e60092c735a3575ecf3a8",
+    ),
+    (
+        "surumler/v0.3.1-diger-other-girdi.xlsx",
+        "c534a601f5ca021ea4ae8bee7ef869945bb1c69b7a03b7a46c83d22896d7f780",
+    ),
+];
+
+/// Fikstürlerin baytları donmuştur (her etiketteki altın `xlsx_sha256`; Görev 5b, 20a ve 20e
 /// fikstürleri üretildiği andaki değer).
 #[test]
 fn fiksturler_donmus() {
@@ -168,6 +181,7 @@ fn fiksturler_donmus() {
         .into_iter()
         .chain([V031, V031_NOT_ASSIGNED])
         .chain(V031_OZEL)
+        .chain(V031_DIGER_OTHER)
     {
         let ozet: String = Sha256::digest(testdata(ad))
             .iter()

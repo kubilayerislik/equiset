@@ -13,6 +13,8 @@ okuyabildiğini sınar.
   etiketin kendisine hiçbir şey işlenmedi.
 - Doğrulama: SHA-256 değeri `git show v0.1.0:testdata/altin/1c-ornek_kucuk.json` içindeki `xlsx_sha256` ile
   aynıdır: `9419eb0e4e939e3c7b29256b408e2dc2d5ab59f8befd5acd54b45cc8d3f426ff`.
+- Analiz bu dosyayı sürüm iletisiyle reddeder (analizin en eski sürümü 0.2.0, spec §5.4):
+  `tests/analiz_oku.rs` (`v010_desteklenmiyor`, `hata_iletileri_turkce`).
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
 
 ## v0.2.0-ornek-kucuk-sonuc.xlsx
@@ -195,6 +197,148 @@ okuyabildiğini sınar.
   (`eski_surum_atamalari_ayni_uretilir`), `tests/parametreler.rs` (`fiksturler_donmus`).
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
 
+## v0.3.1-diger-other-girdi.xlsx, v0.3.1-diger-other-sonuc.xlsx
+
+- Kaynak sürüm: `v0.3.1` etiketi (`ed42d9535ff0596824b9f23d11f4aca05c2bf0c7`; `bicim_surumu` 2).
+  Amaç (Görev 20e, "20e'ye ek" a; proje sahibi, 1 Ocak 2027): ayrılmalı analizde denge tablosunda
+  "Other" satırı görünür. Dengelenen seçenekli `Durum` sütununda düz metin "Other" (40 kişi) ve
+  "Belki"/"Bilmiyorum"un (20 + 20) birleştirildiği "Diğer"; öbür seçenekler "Evet" ve "Hayır" (40'ar
+  kişi). 160 kişi, 60/60 atandı; atama anında her seçenekte her grupta 10'dan çok kişi var (K3a
+  gizlemez). Sürüm 2'de "Other" verideki düz değerdir, "Diğer"e katılmaz.
+- Üretim (2 Ocak 2027): depo dışında geçici worktree
+  (`git worktree add --detach <geçici-dizin>/v031-wt v0.3.1`); o ağaca geçici bir örnek,
+  `crates/core/examples/fikstur_yaz.rs` (aşağıda), eklendi. Komutlar, geçici ağaçta
+  (`CARGO_TARGET_DIR=<geçici-dizin>/hedef-v031 cargo build -q --locked -p equiset-core --example
+  fikstur_yaz`; `E=<geçici-dizin>/hedef-v031/debug/examples/fikstur_yaz`):
+  `$E --girdi <depo>/testdata/surumler/v0.3.1-diger-other-girdi.xlsx` ve
+  `$E <geçici-dizin>/diger-other.json <depo>/testdata/surumler/v0.3.1-diger-other-girdi.xlsx
+  <depo>/testdata/surumler/v0.3.1-diger-other-sonuc.xlsx` (çıktı yolları doğrudan bu dizin). İki
+  komut önce geçici dosyalara ikişer kez çalıştırıldı; çıktılar bayt bayt aynıdır ve bu dosyalarla
+  aynıdır. Kabul edilen atamanın M'si 6.754680908106792e-1. Etikete hiçbir şey işlenmedi; worktree
+  `git worktree remove` ile kaldırıldı.
+- Yapılandırma (`diger-other.json`, v0.3.1 tipleriyle):
+
+  ```json
+  {
+    "input_name": "v0.3.1-diger-other-girdi.xlsx",
+    "sheet": "Katılımcılar",
+    "header_row": 1,
+    "kimlik_sutunu": 0,
+    "columns": [
+      {"index": 0, "header": "Kimlik", "tur": "kullanilamaz", "dengelensin": false, "esit_dagit": false, "merges": []},
+      {"index": 1, "header": "Yaş", "tur": "sayi", "dengelensin": true, "esit_dagit": false, "merges": []},
+      {"index": 2, "header": "Durum", "tur": "secenek", "dengelensin": true, "esit_dagit": false,
+       "merges": [{"from": ["Belki", "Bilmiyorum"], "to": "Diğer"}]}
+    ],
+    "n_t": 60,
+    "n_c": 60,
+    "group_labels": ["Deney", "Kontrol"],
+    "p_a": "0.05",
+    "alfa": "0.05",
+    "missing": "mean_indicator",
+    "seed": "31",
+    "created_at_unix_ms": 1798848000000
+  }
+  ```
+
+- Geçici örnek (`crates/core/examples/fikstur_yaz.rs`, v0.3.1 ağacında):
+
+  ```rust
+  use equiset_core::{AllocationConfig, Allocator, sonuc_yaz};
+  use rust_xlsxwriter::{DocProperties, ExcelDateTime, Workbook};
+
+  /// Girdi: 160 kişi. Durum: Evet 40, Hayır 40, Other 40 (düz metin), Belki 20 + Bilmiyorum 20
+  /// (birleştirilip "Diğer"). Yaş sayı, boş hücre yok.
+  fn girdi_yaz(yol: &str) {
+      let mut wb = Workbook::new();
+      let tarih = ExcelDateTime::from_ymd(2027, 1, 2).unwrap();
+      wb.set_properties(&DocProperties::new().set_creation_datetime(&tarih));
+      let ws = wb.add_worksheet();
+      ws.set_name("Katılımcılar").unwrap();
+      for (c, b) in ["Kimlik", "Yaş", "Durum"].iter().enumerate() {
+          ws.write_string(0, c as u16, *b).unwrap();
+      }
+      for i in 0..160u32 {
+          let r = i + 1;
+          ws.write_string(r, 0, format!("K{:03}", i + 1)).unwrap();
+          ws.write_number(r, 1, f64::from(18 + (i * 7 + 3) % 43)).unwrap();
+          let durum = match i % 8 {
+              0 | 1 => "Evet",
+              2 | 3 => "Hayır",
+              4 | 5 => "Other",
+              6 => "Belki",
+              _ => "Bilmiyorum",
+          };
+          ws.write_string(r, 2, durum).unwrap();
+      }
+      wb.save(yol).unwrap();
+  }
+
+  fn main() {
+      let a: Vec<String> = std::env::args().collect();
+      if a[1] == "--girdi" {
+          girdi_yaz(&a[2]);
+          return;
+      }
+      let c: AllocationConfig =
+          serde_json::from_str(&std::fs::read_to_string(&a[1]).unwrap()).unwrap();
+      let girdi = std::fs::read(&a[2]).unwrap();
+      let mut al = Allocator::new(&girdi, c).unwrap_or_else(|e| panic!("kurulum: {e}"));
+      let p = al.step(100_000).unwrap();
+      assert!(p.accepted, "kabul yok");
+      let s = al.finish().unwrap();
+      std::fs::write(&a[3], sonuc_yaz(&s).unwrap()).unwrap();
+      eprintln!("yazildi: {} (m = {:e})", a[3], s.atama.m);
+  }
+  ```
+
+- SHA-256: girdi `c534a601f5ca021ea4ae8bee7ef869945bb1c69b7a03b7a46c83d22896d7f780`; sonuç
+  `04b0c5c3e9c75655c033aee9fad75550f95a49073d4e60092c735a3575ecf3a8`.
+- Sınayan testler: `tests/analiz_eski_surum.rs` (`v031_diger_other_denge_satiri_gorunur`, sonuç
+  sütunlu kopyasıyla), `tests/bicim3.rs` (`eski_surum_atamalari_ayni_uretilir`),
+  `tests/parametreler.rs` (`fiksturler_donmus`).
+- Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
+
+## Sonuç sütunlu analiz girdileri (`…-sonuclu*.xlsx`, Görev 20e)
+
+- Amaç (proje sahibi, 1 Ocak 2027, "20e'ye ek" b): analiz testlerinin sonuç sütunlu girdileri
+  sabit dosyadır, testte yazılmaz; böylece altın analiz dosyaları yazıcıdaki değişikliklerden
+  bağımsız olur. Her dosya, bu dizindeki bir sonuç dosyasının Atama sayfasının en sağına "Son test"
+  sonuç sütunu eklenmiş kopyasıdır. Kaynak sonuç dosyaları eski sürümlerin kendi koduyla yazılmıştır
+  (yukarıdaki bölümler); sütunu ekleyen araç v050'nin test yardımcısıdır.
+- Üretim (2 Ocak 2027): v050 dalında `a98e79d` üzerinde, depoya girmeyen geçici bir test
+  (`crates/core/tests/gecici_fikstur_20e.rs`) `crates/core/tests/analiz_senaryolar/mod.rs`'teki
+  `sonuc_ekle` ile (bütün sayfalar değerleriyle, sabit oluşturma zamanıyla, 2023-11-14 22:13:20,
+  rust_xlsxwriter ile yeniden yazılır) dosyaları yazdı:
+  `EQUISET_20E_HEDEF=<depo>/testdata/surumler/ cargo test -q --locked -p equiset-core --test
+  gecici_fikstur_20e -- --ignored` (çıktı yolları doğrudan bu dizin). Aynı test önce iki ayrı
+  geçici dizine çalıştırıldı; iki çıktı bayt bayt aynıdır ve bu dosyalarla aynıdır. Altın analiz
+  dosyalarına giren yedi dosyanın SHA-256'sı, altının `girdi_sha256`'sıyla aynıdır (bu girdiler
+  eskiden testte aynı kuralla ve aynı baytlarla yazılıyordu; altınlar değişmedi).
+- Kural: `r = ChaCha20Rng::seed_from_u64(tohum)`; dosya sırasıyla her kişi satırı için
+  e = 50 + 2·gürültü (`gurultu`: 12 tekdüze değerin toplamı − 6).
+
+  | Dosya | Kaynak | Tohum | Değer | SHA-256 | Altın |
+  |---|---|---|---|---|---|
+  | `v0.2.0-ornek-kucuk-sonuclu.xlsx` | `v0.2.0-ornek-kucuk-sonuc.xlsx` | 9301 | Deney e + 1,5; Kontrol e; atanmayan ilk ikisi e, öbürleri boş | `ffb465fa7cc806d6586891c54d52686778da6c2e00dedd20fe212de40eaa753c` | `v020_ornek_kucuk` |
+  | `v0.3.0-ornek-kucuk-sonuclu.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | 9301 | aynı | `f1c7b8c6cf243c63c6d03727d206a6bc1e2ae521aca15c4a13a9f1dc2283a147` | `v030_ornek_kucuk` (ve `siralanmis_atama`) |
+  | `v0.3.1-ornek-kucuk-sonuclu.xlsx` | `v0.3.1-ornek-kucuk-sonuc.xlsx` | 9301 | aynı | `77fa02be06c5b4207549d1219ba7e057a608cde7a7759fcd4e7a9682995db5ed` | (yok; `v031_ornek_kucuk_v030_ile_ayni_analiz_edilir`) |
+  | `v0.3.1-ozel-duzeyler-sonuclu.xlsx` | `v0.3.1-ozel-duzeyler-sonuc.xlsx` | 9311 | aynı | `f712f65bccf7040cac1b53d6317a3a8d6a69f04b2d1350b1d2d84a99b0189b7c` | `v031_ozel_duzeyler` |
+  | `v0.3.1-not-assigned-sonuclu.xlsx` | `v0.3.1-not-assigned-sonuc.xlsx` | 9321 | aynı | `8bd6b0816252292904194e04430570a2fda9d39ed39183a4c3d0620211980040` | `v031_not_assigned` |
+  | `v0.3.0-ornek-kucuk-sonuclu-kucuk.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | 9004 | yalnızca ilk 2 Deney (e + 1) ve ilk 3 Kontrol (e) | `3145b3b825ec11b39cd88788fedb6d15cbfec2779a7348c1651363b0e27b89a6` | `kucuk` |
+  | `v0.3.0-ornek-kucuk-sonuclu-tau-tanimsiz.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | 9101 | yalnızca Deney (e) | `b64372287202c2c82c98bf5932b2e3d73fa898e787e722a6e4bf01d684d48d83` | `tau_tanimsiz` |
+  | `v0.3.0-ornek-kucuk-sonuclu-sdp-sifir.xlsx` | `v0.3.0-ornek-kucuk-sonuc.xlsx` | — | her atanan 5 | `622e5d4cabc5370acb86f6d9e0ebf3af27044a892ab303b14afcb562d24151e3` | `sdp_sifir` |
+  | `v0.3.1-diger-other-sonuclu.xlsx` | `v0.3.1-diger-other-sonuc.xlsx` | 9341 | her kişide önce e, sonra u = tekdüze; atananın sonucu u ≥ 0,1 ise (Deney e + 1,5, Kontrol e), değilse boş; atanmayanlar boş | `1891906bd44e858b8745c9da077c51cad1cb5791a8239143d8ac1b5618359db9` | (yok; önerildi, onay bekliyor) |
+
+  Geçici testin `sonuclu` işlevi (ilk beş satır) bugünkü `altin_analiz.rs`'ten kaldırılan işlevin
+  aynısıdır; `kucuk`, `tau_tanimsiz` ve `sdp_sifir` satırları `analiz_senaryolar/mod.rs`'teki
+  eski kurucuların çıktısıdır (kurallar bu kurucuların belge yorumlarında da duruyor). Geçici test
+  depoya girmedi.
+- Sınayan testler: `tests/analiz_eski_surum.rs` (`sonuclu_fiksturler_donmus`; v0.3.1 dosyalarının
+  analizi), `tests/altin_analiz.rs` (yedi altın), `tests/analiz_yaz.rs` ve `tests/dogrulama_analiz.rs`
+  (`tau_tanimsiz`, `sdp_sifir`, `kucuk` kurucularıyla).
+- Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
+
 ## v0.4.0-grup-group-girdi.xlsx, v0.4.0-tr-grup-group-sonuc.xlsx, v0.4.0-en-grup-group-sonuc.xlsx
 
 - Kaynak sürüm: `v0.4.0` etiketi (etiket nesnesi `1fe5bb83dd2f80aa5a5dfdda2ae3b89397f67972`, commit
@@ -332,7 +476,8 @@ okuyabildiğini sınar.
 - Sınayan testler (beş dosya): `tests/analiz_ingilizce.rs` (`fiksturler_donmus`,
   `v040_turkce_okunur`, `v040_ingilizce_okunur`, `v040_ingilizce_turkceyle_ayni_okunur`,
   `v040_ingilizce_tasarimi_turkceyle_ayni`, `surum3_atanmadi_iki_dilde_taninir`,
-  `grup_farki_iletisi_dosyanin_dilinde`, `v040_ingilizce_analizi_turkceyle_ayni`).
+  `grup_farki_iletisi_dosyanin_dilinde`, `v040_ingilizce_analizi_turkceyle_ayni`); iki sonuç
+  dosyası ayrıca `tests/bicim3.rs` (`eski_surum_atamalari_ayni_uretilir`; Görev 20e).
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
 
 ## v0.2.0-sablon.json ve v0.3.0-sablon.json
@@ -391,8 +536,11 @@ büyük/küçük harfe duyarlı) o düzeye katılır. Sürüm 1–2 dosyaları y
 Türkçe adlar (`Diğer`, `Eksik`, `DOĞRU`, `YANLIŞ`), sürüm 3'te Türkçe ve İngilizce adlar
 (`Other`, `Missing`, `TRUE`, `FALSE`) katılır (`Allocator::surumle`, `encode_surumle`,
 `level_key_surumle`; adlar `metin::TANINAN`'dan). `tests/bicim3.rs`
-(`eski_surum_atamalari_ayni_uretilir`) bu dizindeki her sonuç dosyasının atamasını dosyanın
-sürümünün kuralıyla yeniden üretir ve dosyadakiyle bit düzeyinde karşılaştırır.
+(`eski_surum_atamalari_ayni_uretilir`) bu dizindeki her atama sonucu dosyasının (`…-sonuc.xlsx`:
+v0.1.0–v0.3.1, iki v0.4.0 dosyası ve iki `bicim3-…` dosyası) atamasını dosyanın sürümünün kuralıyla
+yeniden üretir ve dosyadakiyle bit düzeyinde karşılaştırır. Sonuç sütunlu kopyalar
+(`…-sonuclu*.xlsx`) listede yoktur; Parametreler'leri kaynak dosyalarınkiyle aynıdır ve analiz
+atamalarını yeniden üretirken aynı denetimden (M eşitliği) geçer.
 `tests/bicim3.rs` (`eski_surumler_okunur`, `eski_metinler_isaretli_duzeye_cevrilir`,
 `surum_sifir_reddedilir`) ve `tests/parametreler.rs` (`v031_fikstur_okunur`) sınar.
 

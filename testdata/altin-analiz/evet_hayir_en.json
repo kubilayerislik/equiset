@@ -1,0 +1,895 @@
+{
+  "girdi_sha256": "913fcfafa2ee9efff16f62a66f5010e7360d2892d2bc3587befc1f733a48add1",
+  "sayfalar": {
+    "Attrition": [
+      [
+        "s:Overall attrition",
+        "f:0.06666666666666667",
+        "e:"
+      ],
+      [
+        "s:Differential attrition (Treatment − Control)",
+        "f:0.06666666666666668",
+        "e:"
+      ],
+      [
+        "s:p for differential attrition (two-sided)",
+        "f:0.7351264873512648",
+        "e:"
+      ],
+      [
+        "s:WWC rating, cautious boundary",
+        "s:High attrition",
+        "e:"
+      ],
+      [
+        "s:WWC rating, optimistic boundary",
+        "s:Low attrition",
+        "e:"
+      ],
+      [
+        "s:Source",
+        "s:What Works Clearinghouse, Procedures and Standards Handbook, Version 5.0 (December 2022 revision), Table C.1, pp. 150–151; PDF SHA-256 e603da1684993273e8cc3a4f7ebd76060261ef61107b8db9776c99efcfaf07ea",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Treatment",
+        "s:Control"
+      ],
+      [
+        "s:Assigned",
+        "f:30",
+        "f:30"
+      ],
+      [
+        "s:With outcome",
+        "f:27",
+        "f:29"
+      ]
+    ],
+    "Balance (analysis sample)": [
+      [
+        "s:This sheet is not shown: because the groups are small or very few people are missing an outcome, the table could reveal information about individuals."
+      ]
+    ],
+    "Parameters": [
+      [
+        "s:Key",
+        "s:Description",
+        "s:Value"
+      ],
+      [
+        "s:arac_surumu",
+        "s:Tool version",
+        "s:0.4.0"
+      ],
+      [
+        "s:atama_zamani",
+        "s:Assignment time (from the assignment file)",
+        "s:1970-01-01T00:00:00Z"
+      ],
+      [
+        "s:analiz_zamani",
+        "s:Analysis time (UTC; differs between runs)",
+        "s:2026-12-21T12:00:00Z"
+      ],
+      [
+        "s:dosya_sha256",
+        "s:SHA-256 of the analyzed file",
+        "s:<girdi_sha256>"
+      ],
+      [
+        "s:parmak_izi",
+        "s:Assignment fingerprint (computed from the file contents)",
+        "s:e25861634e2d42b94eb6fa689e930e3f85cc532942316ec0c9c2a956725a13d4"
+      ],
+      [
+        "s:analiz_tohumu",
+        "s:Analysis seed (derived from the assignment seed)",
+        "s:8670791751666311940"
+      ],
+      [
+        "s:b",
+        "s:Number of reference assignments (B)",
+        "s:10000"
+      ],
+      [
+        "s:alfa",
+        "s:Analysis α",
+        "s:0.05"
+      ],
+      [
+        "s:sonuc_sutunu",
+        "s:Outcome column",
+        "s:Post test"
+      ],
+      [
+        "s:sonuc_turu",
+        "s:Outcome type",
+        "s:EvetHayir"
+      ],
+      [
+        "s:on_cekim_deneme",
+        "s:Pre-draw (for the time estimate): number of tries (may differ between runs)",
+        "s:1000"
+      ],
+      [
+        "s:on_cekim_kabul",
+        "s:Pre-draw: accepted assignments (may differ between runs)",
+        "s:100"
+      ],
+      [
+        "s:on_cekim_kabul_orani",
+        "s:Pre-draw: acceptance rate (may differ between runs)",
+        "s:0.1"
+      ],
+      [
+        "s:on_cekim_farkli_atama",
+        "s:Pre-draw: distinct assignments (may differ between runs)",
+        "s:97"
+      ],
+      [
+        "s:farkli_atama",
+        "s:Distinct assignments among the B reference assignments",
+        "s:10000"
+      ],
+      [
+        "s:en_kucuk_p",
+        "s:Smallest attainable p",
+        "s:0.00019998000199980003"
+      ],
+      [
+        "s:tanimsiz_atama",
+        "s:Reference assignments with undefined statistic",
+        "s:0"
+      ],
+      [
+        "s:ayni_bolunme",
+        "s:Reference assignments giving the same split as the observed one",
+        "s:0"
+      ],
+      [
+        "s:dusen_cekilis",
+        "s:Reference assignments with at least one dropped stratum",
+        "s:3319"
+      ],
+      [
+        "s:sure_sn",
+        "s:Analysis duration (seconds; differs between runs)",
+        "s:1.5"
+      ],
+      [
+        "s:denetim_kapsami",
+        "s:Scope of checks",
+        "s:Checked: column order and headers, the group column (row by row, by reproducing the assignment), M (bit for bit), and data summaries of the identifier column, the balanced variables and the variables shown in the APA table (against the record in Parameters). Values in other columns are not checked; they do not affect the analysis."
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:analiz_json_1",
+        "s:Analysis JSON, part 1/1 — concatenate the parts in order",
+        "s:<analiz_json>"
+      ]
+    ],
+    "Randomization distribution": [
+      [
+        "s:Distribution of the statistic over the reference assignments under no effect (τ₀ = 0), in 40 equal-width bins. The p-value reflects where the observed τ̂ falls in this distribution.",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Bin lower bound",
+        "s:Bin upper bound",
+        "s:Frequency",
+        "e:"
+      ],
+      [
+        "f:-0.5208931419457735",
+        "f:-0.4947003588516746",
+        "f:1",
+        "e:"
+      ],
+      [
+        "f:-0.4947003588516746",
+        "f:-0.46850757575757573",
+        "f:1",
+        "e:"
+      ],
+      [
+        "f:-0.46850757575757573",
+        "f:-0.44231479266347684",
+        "f:7",
+        "e:"
+      ],
+      [
+        "f:-0.44231479266347684",
+        "f:-0.416122009569378",
+        "f:6",
+        "e:"
+      ],
+      [
+        "f:-0.416122009569378",
+        "f:-0.3899292264752791",
+        "f:15",
+        "e:"
+      ],
+      [
+        "f:-0.3899292264752791",
+        "f:-0.3637364433811802",
+        "f:13",
+        "e:"
+      ],
+      [
+        "f:-0.3637364433811802",
+        "f:-0.3375436602870814",
+        "f:33",
+        "e:"
+      ],
+      [
+        "f:-0.3375436602870814",
+        "f:-0.3113508771929825",
+        "f:49",
+        "e:"
+      ],
+      [
+        "f:-0.3113508771929825",
+        "f:-0.2851580940988836",
+        "f:83",
+        "e:"
+      ],
+      [
+        "f:-0.2851580940988836",
+        "f:-0.2589653110047847",
+        "f:86",
+        "e:"
+      ],
+      [
+        "f:-0.2589653110047847",
+        "f:-0.2327725279106858",
+        "f:161",
+        "e:"
+      ],
+      [
+        "f:-0.2327725279106858",
+        "f:-0.20657974481658692",
+        "f:216",
+        "e:"
+      ],
+      [
+        "f:-0.20657974481658692",
+        "f:-0.18038696172248803",
+        "f:315",
+        "e:"
+      ],
+      [
+        "f:-0.18038696172248803",
+        "f:-0.1541941786283892",
+        "f:343",
+        "e:"
+      ],
+      [
+        "f:-0.1541941786283892",
+        "f:-0.1280013955342903",
+        "f:500",
+        "e:"
+      ],
+      [
+        "f:-0.1280013955342903",
+        "f:-0.1018086124401914",
+        "f:635",
+        "e:"
+      ],
+      [
+        "f:-0.1018086124401914",
+        "f:-0.07561582934609251",
+        "f:486",
+        "e:"
+      ],
+      [
+        "f:-0.07561582934609251",
+        "f:-0.04942304625199362",
+        "f:712",
+        "e:"
+      ],
+      [
+        "f:-0.04942304625199362",
+        "f:-0.02323026315789478",
+        "f:709",
+        "e:"
+      ],
+      [
+        "f:-0.02323026315789478",
+        "f:0.002962519936204111",
+        "f:810",
+        "e:"
+      ],
+      [
+        "f:0.002962519936204111",
+        "f:0.029155303030303004",
+        "f:666",
+        "e:"
+      ],
+      [
+        "f:0.029155303030303004",
+        "f:0.055348086124401896",
+        "f:736",
+        "e:"
+      ],
+      [
+        "f:0.055348086124401896",
+        "f:0.08154086921850079",
+        "f:685",
+        "e:"
+      ],
+      [
+        "f:0.08154086921850079",
+        "f:0.10773365231259968",
+        "f:579",
+        "e:"
+      ],
+      [
+        "f:0.10773365231259968",
+        "f:0.13392643540669857",
+        "f:471",
+        "e:"
+      ],
+      [
+        "f:0.13392643540669857",
+        "f:0.16011921850079747",
+        "f:465",
+        "e:"
+      ],
+      [
+        "f:0.16011921850079747",
+        "f:0.18631200159489625",
+        "f:385",
+        "e:"
+      ],
+      [
+        "f:0.18631200159489625",
+        "f:0.21250478468899514",
+        "f:258",
+        "e:"
+      ],
+      [
+        "f:0.21250478468899514",
+        "f:0.23869756778309403",
+        "f:190",
+        "e:"
+      ],
+      [
+        "f:0.23869756778309403",
+        "f:0.2648903508771929",
+        "f:109",
+        "s:◀ observed τ̂"
+      ],
+      [
+        "f:0.2648903508771929",
+        "f:0.2910831339712918",
+        "f:108",
+        "e:"
+      ],
+      [
+        "f:0.2910831339712918",
+        "f:0.3172759170653907",
+        "f:70",
+        "e:"
+      ],
+      [
+        "f:0.3172759170653907",
+        "f:0.3434687001594896",
+        "f:38",
+        "e:"
+      ],
+      [
+        "f:0.3434687001594896",
+        "f:0.3696614832535885",
+        "f:31",
+        "e:"
+      ],
+      [
+        "f:0.3696614832535885",
+        "f:0.3958542663476874",
+        "f:10",
+        "e:"
+      ],
+      [
+        "f:0.3958542663476874",
+        "f:0.4220470494417863",
+        "f:11",
+        "e:"
+      ],
+      [
+        "f:0.4220470494417863",
+        "f:0.4482398325358852",
+        "f:4",
+        "e:"
+      ],
+      [
+        "f:0.4482398325358852",
+        "f:0.47443261562998396",
+        "f:1",
+        "e:"
+      ],
+      [
+        "f:0.47443261562998396",
+        "f:0.5006253987240828",
+        "f:0",
+        "e:"
+      ],
+      [
+        "f:0.5006253987240828",
+        "f:0.5268181818181817",
+        "f:2",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Observed τ̂",
+        "f:0.2507575757575758",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Reference assignments with undefined statistic (not in histogram)",
+        "f:0",
+        "e:",
+        "e:"
+      ]
+    ],
+    "Strata": [
+      [
+        "s:Stratum",
+        "s:Assigned, total (m_s)",
+        "s:Design weight",
+        "s:Weight used in analysis",
+        "s:Assigned (Treatment)",
+        "s:Assigned (Control)",
+        "s:With outcome (Treatment)",
+        "s:With outcome (Control)",
+        "s:Status"
+      ],
+      [
+        "s:Ankara",
+        "f:24",
+        "f:0.4",
+        "f:0.4",
+        "f:12",
+        "f:12",
+        "f:12",
+        "f:11",
+        "e:"
+      ],
+      [
+        "s:Istanbul",
+        "f:21",
+        "f:0.35",
+        "f:0.35",
+        "f:10",
+        "f:11",
+        "f:10",
+        "f:11",
+        "e:"
+      ],
+      [
+        "s:Izmir",
+        "f:12",
+        "f:0.2",
+        "f:0.2",
+        "f:6",
+        "f:6",
+        "s:hidden",
+        "s:hidden",
+        "e:"
+      ],
+      [
+        "s:Small categories + Bursa",
+        "f:3",
+        "f:0.05",
+        "f:0.05",
+        "f:2",
+        "f:1",
+        "s:hidden",
+        "s:hidden",
+        "e:"
+      ],
+      [
+        "s:Strata whose outcome counts are hidden to protect small strata: 2.",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:",
+        "e:"
+      ]
+    ],
+    "Summary": [
+      [
+        "s:Because some strata are small, this file may reveal which individuals are missing an outcome. Store and share this file as you would a file containing personal data.",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Outcome column",
+        "s:Post test",
+        "e:"
+      ],
+      [
+        "s:Outcome type",
+        "s:Yes/no (0/1)",
+        "e:"
+      ],
+      [
+        "s:Analysis α",
+        "f:0.05",
+        "e:"
+      ],
+      [
+        "s:People in list",
+        "f:600",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "e:",
+        "s:Treatment",
+        "s:Control"
+      ],
+      [
+        "s:Assigned",
+        "f:30",
+        "f:30"
+      ],
+      [
+        "s:With outcome",
+        "f:27",
+        "f:29"
+      ],
+      [
+        "s:Analyzed",
+        "f:27",
+        "f:29"
+      ],
+      [
+        "s:Stratum-weighted proportion",
+        "f:0.575",
+        "f:0.3242424242424242"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:Difference in proportions, τ̂ (Treatment − Control)",
+        "f:0.2507575757575758",
+        "e:"
+      ],
+      [
+        "s:p (two-sided)",
+        "f:0.06519348065193481",
+        "e:"
+      ],
+      [
+        "s:Decision",
+        "s:Not significant (p > α)",
+        "e:"
+      ],
+      [
+        "s:Monte Carlo standard error of p",
+        "f:0.003551573895955924",
+        "e:"
+      ],
+      [
+        "s:95% confidence interval (lower, upper)",
+        "s:No confidence interval is given for a yes/no outcome: the interval assumes the same effect for everyone, which cannot hold for a 0/1 outcome.",
+        "e:"
+      ],
+      [
+        "e:",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:60 of the 600 people in the list were assigned (540 left out by random selection). The effect estimate refers to the assigned people, not the whole list.",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:This estimate compares the people with an outcome; strata are weighted by their shares at assignment.",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:If the people with a missing outcome resemble those with an outcome in the same stratum and group, the estimate also applies to everyone assigned.",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:The p-value tests the joint null hypothesis that the intervention affected neither the outcome nor attrition.",
+        "e:",
+        "e:"
+      ],
+      [
+        "s:If several outcome columns from the same file are analyzed, each is a separate test, and some may be significant by chance alone. Decide in advance which outcomes you will analyze.",
+        "e:",
+        "e:"
+      ]
+    ]
+  },
+  "sonuc": {
+    "alfa": 0.05,
+    "analiz_ornegi_dengesi": null,
+    "analiz_ornegi_dengesi_yok": "KucukSayilar",
+    "analiz_tohumu": "8670791751666311940",
+    "atama_zamani": "1970-01-01T00:00:00Z",
+    "atanmayan_degerli": 0,
+    "ayrilma": {
+      "fark": 0.06666666666666668,
+      "genel": 0.06666666666666667,
+      "p": {
+        "arti": 0.3675632436756324,
+        "eksi": 0.9241075892410759,
+        "p": 0.7351264873512648
+      },
+      "wwc_iyimser": "Dusuk",
+      "wwc_temkinli": "Yuksek"
+    },
+    "b": 10000,
+    "dosya_sha256": "<girdi_sha256>",
+    "dusen_cekilis": 3319,
+    "en_kucuk_p": 0.00019998000199980003,
+    "etki": {
+      "anlamli": false,
+      "aralik": null,
+      "duyarli": false,
+      "gruplar": {
+        "deney": {
+          "n": 27,
+          "ortalama": 0.575,
+          "ss": 0.5063696835418333
+        },
+        "g": null,
+        "kontrol": {
+          "n": 29,
+          "ortalama": 0.3242424242424242,
+          "ss": 0.47082361543075846
+        }
+      },
+      "histogram": {
+        "gozlenen": 0.2507575757575758,
+        "sikliklar": [
+          1,
+          1,
+          7,
+          6,
+          15,
+          13,
+          33,
+          49,
+          83,
+          86,
+          161,
+          216,
+          315,
+          343,
+          500,
+          635,
+          486,
+          712,
+          709,
+          810,
+          666,
+          736,
+          685,
+          579,
+          471,
+          465,
+          385,
+          258,
+          190,
+          109,
+          108,
+          70,
+          38,
+          31,
+          10,
+          11,
+          4,
+          1,
+          0,
+          2
+        ],
+        "sinirlar": [
+          -0.5208931419457735,
+          -0.4947003588516746,
+          -0.46850757575757573,
+          -0.44231479266347684,
+          -0.416122009569378,
+          -0.3899292264752791,
+          -0.3637364433811802,
+          -0.3375436602870814,
+          -0.3113508771929825,
+          -0.2851580940988836,
+          -0.2589653110047847,
+          -0.2327725279106858,
+          -0.20657974481658692,
+          -0.18038696172248803,
+          -0.1541941786283892,
+          -0.1280013955342903,
+          -0.1018086124401914,
+          -0.07561582934609251,
+          -0.04942304625199362,
+          -0.02323026315789478,
+          0.002962519936204111,
+          0.029155303030303004,
+          0.055348086124401896,
+          0.08154086921850079,
+          0.10773365231259968,
+          0.13392643540669857,
+          0.16011921850079747,
+          0.18631200159489625,
+          0.21250478468899514,
+          0.23869756778309403,
+          0.2648903508771929,
+          0.2910831339712918,
+          0.3172759170653907,
+          0.3434687001594896,
+          0.3696614832535885,
+          0.3958542663476874,
+          0.4220470494417863,
+          0.4482398325358852,
+          0.47443261562998396,
+          0.5006253987240828,
+          0.5268181818181817
+        ],
+        "tanimsiz": 0
+      },
+      "mc_se": 0.003551573895955924,
+      "p": {
+        "arti": 0.032596740325967405,
+        "eksi": 0.9681031896810319,
+        "p": 0.06519348065193481
+      },
+      "tau": 0.2507575757575758
+    },
+    "fark_turu": "OranFarki",
+    "farkli_atama": 10000,
+    "grup_adlari": {
+      "deney": "Treatment",
+      "kontrol": "Control"
+    },
+    "her_zaman_uc": {
+      "ayni_bolunme": 0,
+      "tanimsiz": 0
+    },
+    "istek": {
+      "alfa": "0.05",
+      "sutun": "Post test",
+      "tur": "EvetHayir"
+    },
+    "kucuk_ornek_uyarisi": false,
+    "kucuk_tabaka_uyarisi": true,
+    "parmak_izi": "e25861634e2d42b94eb6fa689e930e3f85cc532942316ec0c9c2a956725a13d4",
+    "sayimlar": {
+      "analize_giren": {
+        "deney": 27,
+        "kontrol": 29
+      },
+      "atanan": {
+        "deney": 30,
+        "kontrol": 30
+      },
+      "eksik_bilgi": 0,
+      "listede": 600,
+      "rastgele_secilmedi": 540,
+      "sonuclu": {
+        "deney": 27,
+        "kontrol": 29
+      }
+    },
+    "surum": "0.4.0",
+    "tabakalar": [
+      {
+        "atanan": {
+          "deney": 12,
+          "kontrol": 12
+        },
+        "dustu": false,
+        "etiket": {
+          "degerler": [
+            "Ankara"
+          ]
+        },
+        "m_s": 24,
+        "sonuclu": {
+          "deney": 12,
+          "kontrol": 11
+        },
+        "w_s": 0.4
+      },
+      {
+        "atanan": {
+          "deney": 10,
+          "kontrol": 11
+        },
+        "dustu": false,
+        "etiket": {
+          "degerler": [
+            "Istanbul"
+          ]
+        },
+        "m_s": 21,
+        "sonuclu": {
+          "deney": 10,
+          "kontrol": 11
+        },
+        "w_s": 0.35
+      },
+      {
+        "atanan": {
+          "deney": 6,
+          "kontrol": 6
+        },
+        "dustu": false,
+        "etiket": {
+          "degerler": [
+            "Izmir"
+          ]
+        },
+        "m_s": 12,
+        "sonuclu": null,
+        "w_s": 0.2
+      },
+      {
+        "atanan": {
+          "deney": 2,
+          "kontrol": 1
+        },
+        "dustu": false,
+        "etiket": {
+          "kucuk_arti": [
+            "Bursa"
+          ]
+        },
+        "m_s": 3,
+        "sonuclu": null,
+        "w_s": 0.05
+      }
+    ],
+    "tau_yok": null
+  },
+  "xlsx_sha256": "80129272741487086fb938b25e477fd2aa7249c2f7d6a9d34d884898180e1413"
+}

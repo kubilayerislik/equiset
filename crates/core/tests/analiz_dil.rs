@@ -246,6 +246,47 @@ fn turkce_metin_yok(kitap: &[(String, Vec<Vec<Data>>)]) {
     );
 }
 
+/// Evet/hayır sonuçta güven aralığı verilmez: analiz sonucunda (`aralik` yok) ve iki dildeki
+/// Excel'de (aralık satırında sayı yok, yerinde `aralik_ikili_yok`'un cümlesi; `aralik_varsayimi`
+/// yazılmaz). Girdi `evet_hayir_en` altınınınki (proje sahibi, 2 Ocak 2027).
+#[test]
+fn evet_hayir_aralik_iki_dilde_yok() {
+    let girdi =
+        include_bytes!("../../../testdata/surumler/v0.4.0-en-tabakali-60-sonuclu-evet-hayir.xlsx");
+    let s = analiz(
+        girdi,
+        AnalizIstegi {
+            sutun: "Post test".into(),
+            tur: SonucTuru::EvetHayir,
+            ..istek()
+        },
+    );
+    assert_eq!(s.etki.as_ref().expect("etki yok").aralik, None);
+    for (dil, ozet) in [(Dil::En, "Summary"), (Dil::Tr, "Özet")] {
+        let m = &dil.metinler().analiz.excel;
+        let kitap = kitap_oku(&analiz_yaz(&s, &OLCUM, dil).unwrap());
+        let izgara = sayfa(&kitap, ozet);
+        let etiket = (m.aralik)(95);
+        let satir = izgara
+            .iter()
+            .find(|r| r.first().and_then(metin) == Some(etiket.as_str()))
+            .unwrap_or_else(|| panic!("{dil:?}: aralık satırı yok"));
+        assert_eq!(
+            satir.get(1).and_then(metin),
+            Some(m.aralik_ikili_yok),
+            "{dil:?}"
+        );
+        assert!(
+            !satir
+                .iter()
+                .any(|h| matches!(h, Data::Float(_) | Data::Int(_))),
+            "{dil:?}: aralık satırında sayı var: {satir:?}"
+        );
+        let metinler: Vec<&str> = izgara.iter().flatten().filter_map(metin).collect();
+        assert!(!metinler.contains(&m.aralik_varsayimi), "{dil:?}");
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Eksik sayfalar (yönlendirme; kesin metinler).
 

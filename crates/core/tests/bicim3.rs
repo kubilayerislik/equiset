@@ -623,7 +623,7 @@ fn excel_kaydedilmis_okunur() {
 }
 
 /// `testdata/surumler`'deki dondurulmuş sonuç dosyaları ve girdileri (sentetik).
-const ESKI_SONUCLAR: [(&str, &str); 14] = [
+const ESKI_SONUCLAR: [(&str, &str); 15] = [
     ("surumler/bicim3-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),
     (
         "surumler/bicim3-excel-kaydedilmis-ornek-kucuk-sonuc.xlsx",
@@ -665,6 +665,11 @@ const ESKI_SONUCLAR: [(&str, &str); 14] = [
     (
         "surumler/v0.4.0-en-gosterge-sonuc.xlsx",
         "surumler/v0.4.0-en-gosterge-girdi.xlsx",
+    ),
+    // Görev 20d: `tabakali_60`'ın İngilizce ikizi (evet_hayir_en).
+    (
+        "surumler/v0.4.0-en-tabakali-60-sonuc.xlsx",
+        "surumler/v0.4.0-en-tabakali-60-girdi.xlsx",
     ),
 ];
 

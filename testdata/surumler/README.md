@@ -379,6 +379,31 @@ okuyabildiğini sınar.
   `tests/altin_analiz.rs` (`v040_gosterge`, `v040_gosterge_en`).
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
 
+## v0.4.0-en-tabakali-60-girdi.xlsx, v0.4.0-en-tabakali-60-sonuc.xlsx
+
+- Kaynak sürüm: atama dosyası `v0.4.0` etiketinin çekirdeğiyle (commit
+  `32d79b6a0d024f0ab04a11cb3a7dccb16709f9a6`; `bicim_surumu` 3). Amaç (Görev 20d; proje sahibi, 2 Ocak
+  2027): `evet_hayir` altınının İngilizce ikizi (`evet_hayir_en`), İngilizce arayüzde; sayı alanları
+  `evet_hayir` ile bit düzeyinde aynı.
+- Girdi: `testdata/tabakali-600.xlsx`'in İngilizcesi; satırlar ve sayılar aynı, yalnızca başlıklar ve
+  seçenek adları çevrildi (calamine ile okunup rust_xlsxwriter ile, sabit oluşturma zamanıyla yeniden
+  yazıldı): Kimlik → ID, Yaş → Age, Puan → Score, Gelir → Income, Cinsiyet → Gender, Öğrenim düzeyi →
+  Education, İl → City, Şube → Branch; Kadın → Female, Erkek → Male, Lise → High school, Önlisans →
+  Associate degree, Lisans → Bachelor's, Yüksek lisans → Master's, İstanbul → Istanbul, İzmir → Izmir
+  (Ankara, Bursa, Trabzon, A/B/C ve kimlikler aynı).
+- Yapılandırma: `v0.4.0-tabakali-60-sonuc.xlsx`'inkiyle aynı roller, 30/30, tohum 20261210; `dil` "en",
+  Treatment/Control, `input_name` "dogrulama.xlsx".
+- Üretim (2 Ocak 2027): gösterge dosyalarındaki yöntemle. Geçici test (`gecici_20d_son.rs`, depoya
+  girmedi) girdiyi ve yapılandırmayı yazdı; v0.4.0 worktree'sindeki `fikstur_yaz` örneği atamayı üç kez
+  yazdı (`--release`, ayrı `CARGO_TARGET_DIR`). Üç çıktı ve v050'nin çıktısı bayt bayt aynıdır. M =
+  1.7674493638554574 (Türkçe `v0.4.0-tabakali-60-sonuc.xlsx` ile aynı). Worktree kaldırıldı.
+- SHA-256:
+  - `v0.4.0-en-tabakali-60-girdi.xlsx`: `ca950b5d2c044a83fe65b2752aac91b317f203f3567d18ac5907b4cdc14d7189`
+  - `v0.4.0-en-tabakali-60-sonuc.xlsx`: `3dfe8c9ee87fc656a908c1d983aa0bd09f27131aacb5bada3c143be5493c4772`
+- Sınayan testler: `tests/bicim3.rs`, `tests/parametreler.rs`, `tests/analiz_eski_surum.rs`,
+  `tests/altin_analiz.rs` (`evet_hayir_en`), `tests/analiz_dil.rs` (`evet_hayir_aralik_iki_dilde_yok`).
+- Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
+
 ## Sonuç sütunlu analiz girdileri (`…-sonuclu*.xlsx`, Görev 20e)
 
 - Amaç (proje sahibi, 1 Ocak 2027, "20e'ye ek" b): analiz testlerinin sonuç sütunlu girdileri
@@ -414,6 +439,11 @@ okuyabildiğini sınar.
 
   | `v0.4.0-gosterge-sonuclu.xlsx` | `v0.4.0-gosterge-sonuc.xlsx` | 9361 | akış girdinin yazılışından sonra sürer (`gosterge_sonuc_ekle`); her kişide e, sonra u; atananın sonucu u ≥ 0,15 ise (Deney e + 0,5, Kontrol e), değilse boş; atanmayan yok; sütun "Son test" (Görev 20d) | `37a95bd638c15f249c3f4505760dbba6c2b38fe307aab8fa51fe7ad43b16fb10` | `v040_gosterge` |
   | `v0.4.0-en-gosterge-sonuclu.xlsx` | `v0.4.0-en-gosterge-sonuc.xlsx` | 9361 | aynı kural; sütun "Post test" | `8ae74927b068c864ab873aa81708724baf854a6d93fa1762cd35c3359710f05a` | `v040_gosterge_en` |
+
+  | `v0.4.0-en-tabakali-60-sonuclu-evet-hayir.xlsx` | `v0.4.0-en-tabakali-60-sonuc.xlsx` | 9006 | `evet_hayir`'in kuralı (`analiz_senaryolar::evet_hayir_sonucu`): k. tabakada (ilk görülme sırasıyla) Kontrol P(1) = 0,3 + 0,1·k, Deney 0,25 fazlası, %8 boş; sütun "Post test" (Görev 20d) | `913fcfafa2ee9efff16f62a66f5010e7360d2892d2bc3587befc1f733a48add1` | `evet_hayir_en` |
+
+  `evet_hayir`'in İngilizce ikizinin sonuç sütununu geçici test (`gecici_20d_son.rs`, v050 `c0c2f94`
+  üzerinde) v0.4.0'ın yazdığı atama dosyasına ekledi (`evet_hayir_en_sonuclu`).
 
   Gösterge dosyalarının sonuç sütununu geçici test (`gecici_fikstur_20d.rs`, v050 `3b7daab` üzerinde)
   v0.4.0'ın yazdığı atama dosyalarına ekledi: `EQUISET_20D_SONUC=<depo>/testdata/surumler cargo test

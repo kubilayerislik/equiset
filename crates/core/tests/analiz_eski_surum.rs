@@ -294,6 +294,13 @@ fn sonuclu_fiksturler_donmus() {
             include_bytes!("../../../testdata/surumler/v0.4.0-en-gosterge-sonuclu.xlsx"),
             "8ae74927b068c864ab873aa81708724baf854a6d93fa1762cd35c3359710f05a",
         ),
+        (
+            "v0.4.0-en-tabakali-60-sonuclu-evet-hayir",
+            include_bytes!(
+                "../../../testdata/surumler/v0.4.0-en-tabakali-60-sonuclu-evet-hayir.xlsx"
+            ),
+            "913fcfafa2ee9efff16f62a66f5010e7360d2892d2bc3587befc1f733a48add1",
+        ),
     ] {
         let ozet: String = Sha256::digest(bayt)
             .iter()
@@ -303,7 +310,7 @@ fn sonuclu_fiksturler_donmus() {
     }
 }
 
-/// Sonuç sütunlu on beş sabit dosyanın (20e'nin on biri, 20b'nin ikisi, 20d'nin ikisi) her birinde okunan Parametreler, kaynak sonuç dosyasınınkiyle
+/// Sonuç sütunlu on altı sabit dosyanın (20e'nin on biri, 20b'nin ikisi, 20d'nin üçü) her birinde okunan Parametreler, kaynak sonuç dosyasınınkiyle
 /// aynıdır (Görev 20e kararı 2; proje sahibi, 2 Ocak 2027): sütun eklenirken atama ve yapılandırma
 /// değişmedi.
 #[test]
@@ -390,6 +397,13 @@ fn sonuclu_fiksturlerin_parametreleri_kaynakla_ayni() {
             "v0.4.0-en-gosterge-sonuclu",
             include_bytes!("../../../testdata/surumler/v0.4.0-en-gosterge-sonuclu.xlsx"),
             include_bytes!("../../../testdata/surumler/v0.4.0-en-gosterge-sonuc.xlsx"),
+        ),
+        (
+            "v0.4.0-en-tabakali-60-sonuclu-evet-hayir",
+            include_bytes!(
+                "../../../testdata/surumler/v0.4.0-en-tabakali-60-sonuclu-evet-hayir.xlsx"
+            ),
+            include_bytes!("../../../testdata/surumler/v0.4.0-en-tabakali-60-sonuc.xlsx"),
         ),
     ] {
         let a = analiz_dosyasi_oku(sonuclu).unwrap_or_else(|e| panic!("{ad}: {e}"));

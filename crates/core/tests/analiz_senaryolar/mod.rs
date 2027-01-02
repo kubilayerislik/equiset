@@ -369,9 +369,15 @@ fn genis_uc() -> Vec<u8> {
 /// Evet/hayır (düzeltme turu 1, b): k. tabakada (ilk görülme sırasıyla, 0'dan) Kontrol için
 /// P(1) = 0,3 + 0,1·k, Deney için 0,25 fazlası; her kişinin sonucu 0,08 olasılıkla boş.
 fn evet_hayir() -> Vec<u8> {
+    evet_hayir_sonucu(&tabakali_60(), SUTUN)
+}
+
+/// `evet_hayir`'in sonuç sütunu kuralı, verilen atama dosyasına ve başlıkla (İngilizce ikiz
+/// `evet_hayir_en`'in sabit girdisi de bu kuralla yazıldı; `testdata/surumler/README.md`).
+pub fn evet_hayir_sonucu(atama: &[u8], baslik: &str) -> Vec<u8> {
     let mut r = ChaCha20Rng::seed_from_u64(9_006);
     let mut tabakalar: Vec<String> = Vec::new();
-    sonuc_ekle(&tabakali_60(), |_, g, tabaka| {
+    sonuc_ekle_adli(atama, baslik, |_, g, tabaka| {
         let u = senaryolar::tekduze(&mut r);
         let v = senaryolar::tekduze(&mut r);
         if g == G::Atanmadi {

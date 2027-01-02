@@ -367,8 +367,8 @@ fn testdata_dosyalari_birden_cok_reddine_takilmaz() {
     // (`…-sonuclu*.xlsx`) eklendi. 25: Görev 20e'nin A ve B fikstürleri
     // (`v0.3.1-diger-other-sonuclu-etki15.xlsx`, `v0.4.0-tabakali-60-sonuc.xlsx` ve sonuç sütunlu
     // kopyası). 29: Görev 20d'nin gösterge senaryosu (Türkçe ve İngilizce; sonuç dosyası ve sonuç
-    // sütunlu kopyası).
-    assert_eq!(sonuc_dosyasi, 29);
+    // sütunlu kopyası). 31: `evet_hayir`'in İngilizce ikizinin atama dosyası ve sonuç sütunlu kopyası.
+    assert_eq!(sonuc_dosyasi, 31);
 }
 
 /// v0.3.1'in sonuç dosyası (`bicim_surumu` 2).

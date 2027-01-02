@@ -336,6 +336,23 @@ altin!(
     Dil::En
 );
 
+// Görev 20d (proje sahibi, 2 Ocak 2027): `evet_hayir`'in İngilizce ikizi. Girdi `tabakali-600`'ün
+// İngilizcesinin v0.4.0 etiketinin çekirdeğiyle yazılan ataması ve aynı evet/hayır kuralı
+// (`testdata/surumler/README.md`); sayı alanları `evet_hayir` ile bit düzeyinde aynıdır.
+altin!(
+    evet_hayir_en,
+    (
+        include_bytes!("../../../testdata/surumler/v0.4.0-en-tabakali-60-sonuclu-evet-hayir.xlsx")
+            .to_vec(),
+        AnalizIstegi {
+            sutun: "Post test".into(),
+            tur: equiset_core::analiz::SonucTuru::EvetHayir,
+            ..istek()
+        }
+    ),
+    Dil::En
+);
+
 /// Review Focus 2: Atama sayfası başka bir sütuna göre (Kimlik, azalan) sıralanmış kopya,
 /// v030_ornek_kucuk'un anlamsal altın değerlerini verir (ayrı dosya yok).
 #[test]

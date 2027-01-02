@@ -180,9 +180,18 @@ const V040_TABAKALI_60: (&str, &str) = (
     "de37a23d9daef09dcaecc298241cdce33dfd0df9495967e523a39b9b07dbf24c",
 );
 
-/// v0.4.0 çekirdeğiyle üretilmiş gösterge senaryosu atamaları ve girdileri (Görev 20d; üretimi
+/// v0.4.0 çekirdeğiyle üretilmiş Görev 20d atamaları ve girdileri (`tabakali_60`'ın İngilizce
+/// ikizi, gösterge senaryosu; üretimi
 /// `testdata/surumler/README.md`'de).
-const V040_GOSTERGE: [(&str, &str); 4] = [
+const V040_GOSTERGE: [(&str, &str); 6] = [
+    (
+        "surumler/v0.4.0-en-tabakali-60-sonuc.xlsx",
+        "3dfe8c9ee87fc656a908c1d983aa0bd09f27131aacb5bada3c143be5493c4772",
+    ),
+    (
+        "surumler/v0.4.0-en-tabakali-60-girdi.xlsx",
+        "ca950b5d2c044a83fe65b2752aac91b317f203f3567d18ac5907b4cdc14d7189",
+    ),
     (
         "surumler/v0.4.0-gosterge-sonuc.xlsx",
         "adbbf9bb2e998626d2cda7b56fc972b202016c72cbd083517e9a511ca6081a90",

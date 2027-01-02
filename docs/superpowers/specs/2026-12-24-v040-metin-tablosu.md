@@ -662,6 +662,9 @@ Yer: sonuç dosyası, sayfa adı · io/sonuc.rs, io/sayfa.rs. Okuyucu bir görev
 | `core:sayfa.apa_tr` | sekme adı | APA Tablo | APA Tablo | — | Kesin (27 Aralık) · TR = EN · her dilde aynı |
 | `core:sayfa.apa_en` | sekme adı | APA Table | APA Table | — | Kesin (27 Aralık) · TR = EN · her dilde aynı |
 
+v0.5.0 analiz Excel'inin beş sayfa adı (`core:sayfa.ozet`, `ayrilma`, `analiz_denge`, `tabakalar`, `dagilim`) ve
+`core:analiz.*` anahtarları analiz metin tablosundadır (`2026-12-21-v050-analiz-metinleri.md`; Görev 20d).
+
 ### 3.2 Atama sayfasının sütun başlıkları
 
 Yer: sonuç dosyası · io/sonuc.rs. Eklenen sütunun adı girdi başlıklarıyla çakışırsa `excel.atama_eki` kullanılır
@@ -871,7 +874,8 @@ Yer: Bilgiler · ekranlar/Bilgiler.tsx; Sonuç · ekranlar/Sonuc.tsx, model/sonu
 ## 8. Metin kümelerinin dışındaki v0.3.1 metinleri
 
 Analiz dışı: v0.5.0 analiz Excel'inin metinleri bu tabloda yoktur; kesin metinleri kendi tablosundadır
-(`2026-12-21-v050-analiz-metinleri.md`, v050 dalı) ve v050 taşınırken (Görev 20) `Metinler`'e girer. Bu bölüm
+(`2026-12-21-v050-analiz-metinleri.md`, v050 dalı) ve Görev 20d'de `Metinler::analiz`'e girdi (o tablonun
+"Karşılaştırma" bölümü; analiz dosyasının adı da orada, "Analiz dosyasının adı"). Bu bölüm
 `Metinler` kümelerine girmemiş metinleri listeler; karşılaştırma betiği `dis:` satırlarına bakmaz. Atama sütunlarının
 çakışma eki artık metin kümesindedir (`core:excel.atama_eki`, bölüm 3.2).
 

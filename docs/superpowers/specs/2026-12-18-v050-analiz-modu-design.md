@@ -349,6 +349,11 @@ sınıflandırmayı da verir; seçim araştırmacınındır.
      - Analiz α'sı 0,05 değilse (yani 0,01 ise) sona `-alfa-0.01` eki eklenir.
      - Örnek: `calisma-alfa-0.001.xlsx` → `calisma-analiz-kaygi-alfa-0.01.xlsx` (19 Aralık 2026'da güncellendi;
        analiz α'sı artık 0,001 olamaz).
+     - Dosya adının dile bağlı parçaları indirme anındaki arayüz dilinde kurulur (v0.4.0 K11 gibi; Görev 20d, proje
+       sahibi, 2 Ocak 2027): Türkçe `{kök}-analiz-{sütun}[-alfa-0.01].xlsx`, İngilizce
+       `{kök}-analysis-{sütun}[-alpha-0.01].xlsx`. Sonuç dosyasının kökünden atılan α eki iki dilde de tanınır
+       (`-alfa-X`, `-alpha-X`). Örnek (İngilizce arayüz): `equiset-result-list-2026-12-18-alpha-0.001.xlsx`, sütun
+       "Final test", analiz α'sı 0,01 → `equiset-result-list-2026-12-18-analysis-Final test-alpha-0.01.xlsx`.
      - Kullanıcı dosyayı yeniden adlandırmışsa ve ek tam aracın biçiminde olsa da sonda değilse, ada dokunulmaz.
      - Testler üç durumu kapsar: ek var, ek yok, ek ortada.
    - Ekranda kısa bir özet de gösterilir.

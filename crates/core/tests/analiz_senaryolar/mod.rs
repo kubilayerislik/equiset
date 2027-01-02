@@ -570,7 +570,30 @@ pub fn tasarim_dosyasi(eksik: u32, n_t: u32, n_c: u32, tohum: u64) -> Vec<u8> {
 /// 9361). Atamada iki grupta da en az 10 eksik ve 10 dolu "Yaş" (K3b gizlemez); ayrılma 5'ten çok
 /// (S2 gizlemez). `dil` İngilizceyse girdi ve sonuç dosyası İngilizcedir ("ID", "Age", "Gender":
 /// "Female"/"Male", "Post test"; Treatment/Control, `config.dil` En).
+///
+/// Altınlar (`v040_gosterge`, `v040_gosterge_en`) aynı senaryonun sabit dosyalarını kullanır:
+/// girdi `gosterge_girdi`, atama v0.4.0 etiketinin çekirdeğiyle `gosterge_yapilandirma`'dan, sonuç
+/// sütunu `gosterge_sonuc_ekle` ile (`testdata/surumler/README.md`). Bu işlev üçünü birleştirir.
 pub fn gosterge_dosyasi(dil: equiset_core::Dil) -> Vec<u8> {
+    let b = gosterge_girdi(dil);
+    let mut a = Allocator::new(&b, gosterge_yapilandirma(&b, dil)).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    let atama = sonuc_yaz(&a.finish().unwrap()).unwrap();
+    gosterge_sonuc_ekle(&atama, dil)
+}
+
+/// Gösterge senaryosunun sonuç sütununun başlığı.
+pub fn gosterge_sutunu(dil: equiset_core::Dil) -> &'static str {
+    if dil == equiset_core::Dil::En {
+        "Post test"
+    } else {
+        SUTUN
+    }
+}
+
+/// Gösterge senaryosunun girdisinin yazılışı; `r` tohum 9361 akışı (girdiden sonra sonuç için
+/// sürer).
+fn gosterge_girdi_yaz(dil: equiset_core::Dil, r: &mut ChaCha20Rng) -> Vec<u8> {
     let en = dil == equiset_core::Dil::En;
     let (kimlik, yas, cinsiyet) = if en {
         ("ID", "Age", "Gender")
@@ -582,7 +605,6 @@ pub fn gosterge_dosyasi(dil: equiset_core::Dil) -> Vec<u8> {
     } else {
         ["Kadın", "Erkek"]
     };
-    let mut r = ChaCha20Rng::seed_from_u64(9_361);
     let mut wb = Workbook::new();
     sabit_zamanli(&mut wb);
     let ws = wb.add_worksheet();
@@ -594,15 +616,28 @@ pub fn gosterge_dosyasi(dil: equiset_core::Dil) -> Vec<u8> {
         let satir = i + 1;
         ws.write_string(satir, 0, format!("P{i:03}")).unwrap();
         if !matches!(i % 8, 0 | 3 | 5) {
-            let y = 20.0 + (senaryolar::tekduze(&mut r) * 40.0).floor();
+            let y = 20.0 + (senaryolar::tekduze(r) * 40.0).floor();
             ws.write_number(satir, 1, y).unwrap();
         }
-        let s = usize::from(senaryolar::tekduze(&mut r) < 0.5);
+        let s = usize::from(senaryolar::tekduze(r) < 0.5);
         ws.write_string(satir, 2, secenek[s]).unwrap();
     }
-    let b = wb.save_to_buffer().unwrap();
+    wb.save_to_buffer().unwrap()
+}
+
+/// Gösterge senaryosunun girdisi (katılımcı dosyası, "Sheet1").
+pub fn gosterge_girdi(dil: equiset_core::Dil) -> Vec<u8> {
+    gosterge_girdi_yaz(dil, &mut ChaCha20Rng::seed_from_u64(9_361))
+}
+
+/// Gösterge senaryosunun atama yapılandırması: Kimlik kimlik, Yaş sayı, Cinsiyet seçenek; 40/40,
+/// tohum `senaryolar::TOHUM`, eksik = ortalama + gösterge; İngilizcede `dil` En ve Treatment/Control.
+pub fn gosterge_yapilandirma(
+    girdi: &[u8],
+    dil: equiset_core::Dil,
+) -> equiset_core::AllocationConfig {
     let mut c = senaryolar::yapilandirma(
-        &b,
+        girdi,
         "Sheet1",
         &[Id, Numeric, Categorical],
         40,
@@ -610,14 +645,18 @@ pub fn gosterge_dosyasi(dil: equiset_core::Dil) -> Vec<u8> {
         senaryolar::TOHUM,
     );
     c.dil = dil;
-    if en {
+    if dil == equiset_core::Dil::En {
         c.group_labels = ("Treatment".into(), "Control".into());
     }
-    let mut a = Allocator::new(&b, c).unwrap();
-    assert!(a.step(u32::MAX).unwrap().accepted);
-    let atama = sonuc_yaz(&a.finish().unwrap()).unwrap();
-    let baslik = if en { "Post test" } else { SUTUN };
-    sonuc_ekle_adli(&atama, baslik, |_, g, _| {
+    c
+}
+
+/// Gösterge senaryosunun sonuç sütunu, atama dosyasına: tohum 9361 akışı girdinin yazılışından
+/// sonra sürer.
+pub fn gosterge_sonuc_ekle(atama: &[u8], dil: equiset_core::Dil) -> Vec<u8> {
+    let mut r = ChaCha20Rng::seed_from_u64(9_361);
+    gosterge_girdi_yaz(dil, &mut r);
+    sonuc_ekle_adli(atama, gosterge_sutunu(dil), |_, g, _| {
         let e = 50.0 + 2.0 * gurultu(&mut r);
         let ayrildi = senaryolar::tekduze(&mut r) < 0.15;
         match g {

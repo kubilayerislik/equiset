@@ -313,6 +313,29 @@ altin!(
     )
 );
 
+// Görev 20d (proje sahibi, 2 Ocak 2027): eksik göstergesi satırı ("Eksik: Yaş" / "Missing: Age";
+// K7) ve İngilizce ikizi, İngilizce analiz çıktısını sabitleyen ilk altın. Girdiler v0.4.0
+// etiketinin yazdığı atama dosyalarıdır (`testdata/surumler/README.md`); iki ikizin sayı alanları
+// bit düzeyinde aynıdır, yalnızca adlar farklıdır.
+altin!(
+    v040_gosterge,
+    (
+        include_bytes!("../../../testdata/surumler/v0.4.0-gosterge-sonuclu.xlsx").to_vec(),
+        istek()
+    )
+);
+altin!(
+    v040_gosterge_en,
+    (
+        include_bytes!("../../../testdata/surumler/v0.4.0-en-gosterge-sonuclu.xlsx").to_vec(),
+        AnalizIstegi {
+            sutun: "Post test".into(),
+            ..istek()
+        }
+    ),
+    Dil::En
+);
+
 /// Review Focus 2: Atama sayfası başka bir sütuna göre (Kimlik, azalan) sıralanmış kopya,
 /// v030_ornek_kucuk'un anlamsal altın değerlerini verir (ayrı dosya yok).
 #[test]

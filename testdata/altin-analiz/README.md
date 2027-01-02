@@ -7,7 +7,10 @@ dosyaları"). Veri sentetiktir. Eski sürümlerin sonuç dosyalarına dayanan ye
 `v030_ornek_kucuk`, `kucuk`, `tau_tanimsiz`, `sdp_sifir`, `v031_ozel_duzeyler`, `v031_not_assigned`) girdisi
 sonuç sütunlu sabit dosyadır (`testdata/surumler/…-sonuclu*.xlsx`; Görev 20e, proje sahibi, 1 Ocak 2027); altı
 "v0.4.0 girdisi" senaryosunun (`tabakali`, `bos_tabaka`, `evet_hayir`, `grup_adli`, `cokmus_tabakali`,
-`tasarim_eksik_rastgele`) girdisi test içinde bugünkü yazıcıyla kurulur. Analiz ürün akışıyla koşar: ön çekim, 100 blok,
+`tasarim_eksik_rastgele`) girdisi test içinde bugünkü yazıcıyla kurulur. Sonradan eklenen senaryoların
+(`v031_diger_other`, `v031_diger_other_etki15`, `v040_evet_hayir_negatif`, `v040_gosterge`, `v040_gosterge_en`)
+girdileri de sabit dosyadır. `v040_gosterge_en`'in analiz Excel'i İngilizce arayüzde, öbürlerininki Türkçe arayüzde
+yazılır (`altin!(…, Dil::En)`). Analiz ürün akışıyla koşar: ön çekim, 100 blok,
 `bitir`; B = 10 000. Çalışma ölçümleri sabittir: analiz zamanı 2026-12-21 12:00:00 UTC, süre 1,5 s, ön çekim
 1.000 deneme, 100 kabul.
 
@@ -45,6 +48,8 @@ sonuç sütunlu sabit dosyadır (`testdata/surumler/…-sonuclu*.xlsx`; Görev 2
 | `v031_diger_other.json` | v0.3.1'in yazdığı `testdata/surumler/v0.3.1-diger-other-sonuc.xlsx` + sabit sonuç (`…-sonuclu.xlsx`, tohum 9341, etki 0,25, atananın sonucu 0,1 olasılıkla boş); yavaş | Görev 20e (a): ayrılmalı analizde denge sayfası; sürüm 2'de düz metin "Other" ve birleştirilmiş "Diğer" ayrı satırlar, hiçbiri gizli değil; p ortalarda (0,117), sınırlı aralık 0'ı içerir. SMD'ler elle doğrulandı (proje sahibi, 2 Ocak 2027) |
 | `v031_diger_other_etki15.json` | aynı v0.3.1 dosyası, sonuç sütunu etki 1,5 ile (`…-sonuclu-etki15.xlsx`); yavaş | Görev 20e, A: p ulaşılabilir en küçük değerde (`en_kucuk_p` = 2/(B+1)); aralık tamamen pozitif |
 | `v040_evet_hayir_negatif.json` | v0.4.0'ın yazdığı `tabakali_60` ataması (`testdata/surumler/v0.4.0-tabakali-60-sonuc.xlsx`) + evet/hayır sonuç, Deney'e −0,25 oran farkı (tohum 9351) | Görev 20e, B: negatif oran farkı, p p₋'den (0,034); `ARALIK_IKILI_YOK`; ayrılma 4 kişi, denge verilmez (S2) |
+| `v040_gosterge.json` | v0.4.0'ın yazdığı gösterge senaryosu ataması (`testdata/surumler/v0.4.0-gosterge-sonuc.xlsx`: 80 kişi, "Yaş" 30 boş, eksik = ortalama + gösterge, 40/40) + sayı sonucu (`…-sonuclu.xlsx`, tohum 9361, etki 0,5, ~%15 ayrılma); Türkçe arayüz | Görev 20d: eksik göstergesi satırı "Eksik: Yaş" (K7, seçenek ii); p 0,218, aralık sınırlı; yüksek ayrılma (WWC iki sınırda da Yüksek) |
+| `v040_gosterge_en.json` | aynı senaryonun İngilizce ikizi (`v0.4.0-en-gosterge-…`: "ID", "Age", "Gender", Treatment/Control, "Post test"); İngilizce arayüz | Görev 20d: İngilizce analiz Excel'ini sabitleyen ilk altın ("Missing: Age", "All participants", İngilizce sayfa adları); sayı alanları `v040_gosterge` ile bit düzeyinde aynı, yalnızca adlar (ve parmak izi, SHA'lar) farklı |
 
 `MC_DUYARLI` doğal bir senaryoda çıkmaz; dalını `analiz_yaz` testindeki `kosullu_cumleler` sınar.
 

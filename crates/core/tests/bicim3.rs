@@ -623,7 +623,7 @@ fn excel_kaydedilmis_okunur() {
 }
 
 /// `testdata/surumler`'deki dondurulmuş sonuç dosyaları ve girdileri (sentetik).
-const ESKI_SONUCLAR: [(&str, &str); 12] = [
+const ESKI_SONUCLAR: [(&str, &str); 14] = [
     ("surumler/bicim3-ornek-kucuk-sonuc.xlsx", "ornek-kucuk.xlsx"),
     (
         "surumler/bicim3-excel-kaydedilmis-ornek-kucuk-sonuc.xlsx",
@@ -656,6 +656,15 @@ const ESKI_SONUCLAR: [(&str, &str); 12] = [
     (
         "surumler/v0.4.0-tabakali-60-sonuc.xlsx",
         "tabakali-600.xlsx",
+    ),
+    // Görev 20d: gösterge senaryosu (Türkçe ve İngilizce ikiz).
+    (
+        "surumler/v0.4.0-gosterge-sonuc.xlsx",
+        "surumler/v0.4.0-gosterge-girdi.xlsx",
+    ),
+    (
+        "surumler/v0.4.0-en-gosterge-sonuc.xlsx",
+        "surumler/v0.4.0-en-gosterge-girdi.xlsx",
     ),
 ];
 

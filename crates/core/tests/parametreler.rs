@@ -180,7 +180,28 @@ const V040_TABAKALI_60: (&str, &str) = (
     "de37a23d9daef09dcaecc298241cdce33dfd0df9495967e523a39b9b07dbf24c",
 );
 
-/// Fikstürlerin baytları donmuştur (her etiketteki altın `xlsx_sha256`; Görev 5b, 20a ve 20e
+/// v0.4.0 çekirdeğiyle üretilmiş gösterge senaryosu atamaları ve girdileri (Görev 20d; üretimi
+/// `testdata/surumler/README.md`'de).
+const V040_GOSTERGE: [(&str, &str); 4] = [
+    (
+        "surumler/v0.4.0-gosterge-sonuc.xlsx",
+        "adbbf9bb2e998626d2cda7b56fc972b202016c72cbd083517e9a511ca6081a90",
+    ),
+    (
+        "surumler/v0.4.0-gosterge-girdi.xlsx",
+        "bb5489ab2858cba903271106314f6c48329b92f909b1cd56d30a377ae53d065e",
+    ),
+    (
+        "surumler/v0.4.0-en-gosterge-sonuc.xlsx",
+        "2fe759de863d3028db5a6f6d813c73a67f8c4f9422751c4010a67a9e71228766",
+    ),
+    (
+        "surumler/v0.4.0-en-gosterge-girdi.xlsx",
+        "b639870d5df23fff99435038d723b5c3430e93a70a0705a4eafbaf772df86e5f",
+    ),
+];
+
+/// Fikstürlerin baytları donmuştur (her etiketteki altın `xlsx_sha256`; Görev 5b, 20a, 20e ve 20d
 /// fikstürleri üretildiği andaki değer).
 #[test]
 fn fiksturler_donmus() {
@@ -189,6 +210,7 @@ fn fiksturler_donmus() {
         .chain([V031, V031_NOT_ASSIGNED, V040_TABAKALI_60])
         .chain(V031_OZEL)
         .chain(V031_DIGER_OTHER)
+        .chain(V040_GOSTERGE)
     {
         let ozet: String = Sha256::digest(testdata(ad))
             .iter()

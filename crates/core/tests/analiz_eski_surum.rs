@@ -284,6 +284,16 @@ fn sonuclu_fiksturler_donmus() {
             EVET_HAYIR_NEGATIF,
             "4c320191a7f8fdb7058984aa75f504b8f2524a1bf9b6490f80f90844eaa376f0",
         ),
+        (
+            "v0.4.0-gosterge-sonuclu",
+            include_bytes!("../../../testdata/surumler/v0.4.0-gosterge-sonuclu.xlsx"),
+            "37a95bd638c15f249c3f4505760dbba6c2b38fe307aab8fa51fe7ad43b16fb10",
+        ),
+        (
+            "v0.4.0-en-gosterge-sonuclu",
+            include_bytes!("../../../testdata/surumler/v0.4.0-en-gosterge-sonuclu.xlsx"),
+            "8ae74927b068c864ab873aa81708724baf854a6d93fa1762cd35c3359710f05a",
+        ),
     ] {
         let ozet: String = Sha256::digest(bayt)
             .iter()
@@ -293,7 +303,7 @@ fn sonuclu_fiksturler_donmus() {
     }
 }
 
-/// Sonuç sütunlu on üç sabit dosyanın (20e'nin on biri, 20b'nin ikisi) her birinde okunan Parametreler, kaynak sonuç dosyasınınkiyle
+/// Sonuç sütunlu on beş sabit dosyanın (20e'nin on biri, 20b'nin ikisi, 20d'nin ikisi) her birinde okunan Parametreler, kaynak sonuç dosyasınınkiyle
 /// aynıdır (Görev 20e kararı 2; proje sahibi, 2 Ocak 2027): sütun eklenirken atama ve yapılandırma
 /// değişmedi.
 #[test]
@@ -369,6 +379,17 @@ fn sonuclu_fiksturlerin_parametreleri_kaynakla_ayni() {
             "v0.4.0-en-grup-group-sonuclu",
             include_bytes!("../../../testdata/surumler/v0.4.0-en-grup-group-sonuclu.xlsx"),
             include_bytes!("../../../testdata/surumler/v0.4.0-en-grup-group-sonuc.xlsx"),
+        ),
+        // Görev 20d'nin gösterge senaryosu (Türkçe ve İngilizce ikiz).
+        (
+            "v0.4.0-gosterge-sonuclu",
+            include_bytes!("../../../testdata/surumler/v0.4.0-gosterge-sonuclu.xlsx"),
+            include_bytes!("../../../testdata/surumler/v0.4.0-gosterge-sonuc.xlsx"),
+        ),
+        (
+            "v0.4.0-en-gosterge-sonuclu",
+            include_bytes!("../../../testdata/surumler/v0.4.0-en-gosterge-sonuclu.xlsx"),
+            include_bytes!("../../../testdata/surumler/v0.4.0-en-gosterge-sonuc.xlsx"),
         ),
     ] {
         let a = analiz_dosyasi_oku(sonuclu).unwrap_or_else(|e| panic!("{ad}: {e}"));

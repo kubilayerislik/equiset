@@ -341,6 +341,44 @@ okuyabildiğini sınar.
   `v040_evet_hayir_negatif_fark`).
 - Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
 
+## v0.4.0-gosterge-girdi.xlsx, v0.4.0-gosterge-sonuc.xlsx, v0.4.0-en-gosterge-girdi.xlsx, v0.4.0-en-gosterge-sonuc.xlsx
+
+- Kaynak sürüm: atama dosyaları `v0.4.0` etiketinin çekirdeğiyle (commit
+  `32d79b6a0d024f0ab04a11cb3a7dccb16709f9a6`; `bicim_surumu` 3). Amaç (Görev 20d; proje sahibi, 2 Ocak
+  2027): analiz örneğinde dengede eksik göstergesi satırı ("Eksik: Yaş" / "Missing: Age") ve
+  İngilizce analiz çıktısını sabitleyen ilk altın (`v040_gosterge`, `v040_gosterge_en`).
+- Girdiler (katılımcı dosyası, sayfa "Sheet1"): `analiz_senaryolar::gosterge_girdi` (v050
+  `crates/core/tests/analiz_senaryolar/mod.rs`; rust_xlsxwriter, sabit oluşturma zamanı). 80 kişi;
+  "Kimlik"/"ID" ("P000"…), "Yaş"/"Age" (sayı; i mod 8 ∈ {0, 3, 5} olan 30 satırda boş, öbürlerinde
+  20 + ⌊40·u⌋), "Cinsiyet"/"Gender" ("Kadın"/"Erkek", "Female"/"Male"; u < 0,5); u'lar
+  `ChaCha20Rng::seed_from_u64(9361)` akışından, satır sırasıyla. İngilizce girdi aynı akışla yazılır;
+  yalnızca başlıklar ve seçenek adları İngilizcedir.
+- Yapılandırma (`analiz_senaryolar::gosterge_yapilandirma`; `serde_json` dökümleri depo dışında,
+  kanıt kaydında): `senaryolar::yapilandirma(girdi, "Sheet1", [Id, Numeric, Categorical], 40, 40,
+  20261210)`: `input_name` "dogrulama.xlsx", `header_row` 1, `kimlik_sutunu` 0, eksik = ortalama +
+  gösterge, `p_a` ve `alfa` "0.05", `created_at_unix_ms` 0; Türkçede `dil` "tr" ve Deney/Kontrol,
+  İngilizcede `dil` "en" ve Treatment/Control.
+- Üretim (2 Ocak 2027):
+  - v050'de depoya girmeyen geçici bir test (`crates/core/tests/gecici_fikstur_20d.rs`) girdileri,
+    yapılandırma JSON'larını ve v050 yazıcısının atama dosyalarını geçici bir dizine yazdı.
+  - Depo dışında geçici worktree: `git worktree add --detach <geçici-dizin>/v040-wt v0.4.0`. O ağaca
+    geçici bir örnek (`crates/core/examples/fikstur_yaz.rs`) eklendi: yapılandırmayı
+    `serde_json::from_str` ile `AllocationConfig`'e çevirir; `Allocator::new` → kabule dek
+    `step(100_000)` → `finish` → `sonuc_yaz`. Komut (`CARGO_TARGET_DIR=<geçici-dizin>/hedef-v040`,
+    `--release`): `fikstur_yaz <yapılandırma.json> <girdi.xlsx> <çıktı.xlsx>`, her dil için iki kez.
+  - Sonuç: v0.4.0'ın iki koşusu ve v050'nin çıktısı bayt bayt aynıdır (iki dilde). M =
+    0.23969618793395492 (iki dilde aynı). Etikete hiçbir şey işlenmedi; worktree `git worktree remove
+    --force` ile kaldırıldı.
+- SHA-256:
+  - `v0.4.0-gosterge-girdi.xlsx`: `bb5489ab2858cba903271106314f6c48329b92f909b1cd56d30a377ae53d065e`
+  - `v0.4.0-gosterge-sonuc.xlsx`: `adbbf9bb2e998626d2cda7b56fc972b202016c72cbd083517e9a511ca6081a90`
+  - `v0.4.0-en-gosterge-girdi.xlsx`: `b639870d5df23fff99435038d723b5c3430e93a70a0705a4eafbaf772df86e5f`
+  - `v0.4.0-en-gosterge-sonuc.xlsx`: `2fe759de863d3028db5a6f6d813c73a67f8c4f9422751c4010a67a9e71228766`
+- Sınayan testler: `tests/bicim3.rs` (`eski_surum_atamalari_ayni_uretilir`), `tests/parametreler.rs`
+  (`fiksturler_donmus`), `tests/analiz_eski_surum.rs` (sonuç sütunlu kopyalarıyla),
+  `tests/altin_analiz.rs` (`v040_gosterge`, `v040_gosterge_en`).
+- Veri tamamen sentetiktir; gerçek katılımcı verisi içermez.
+
 ## Sonuç sütunlu analiz girdileri (`…-sonuclu*.xlsx`, Görev 20e)
 
 - Amaç (proje sahibi, 1 Ocak 2027, "20e'ye ek" b): analiz testlerinin sonuç sütunlu girdileri
@@ -373,6 +411,14 @@ okuyabildiğini sınar.
   | `v0.3.1-diger-other-sonuclu.xlsx` | `v0.3.1-diger-other-sonuc.xlsx` | 9341 | her kişide önce e, sonra u = tekdüze; atananın sonucu u ≥ 0,1 ise (Deney e + 0,25, Kontrol e), değilse boş; atanmayanlar boş | `1520092f04872d7bfb5332004741bd0eed9db89f9713e5ff45960662508b771a` | `v031_diger_other` |
   | `v0.3.1-diger-other-sonuclu-etki15.xlsx` | `v0.3.1-diger-other-sonuc.xlsx` | 9341 | aynı kural, Deney e + 1,5 (Görev 20e, A: p en küçük değerde) | `1891906bd44e858b8745c9da077c51cad1cb5791a8239143d8ac1b5618359db9` | `v031_diger_other_etki15` (ve `v031_diger_other_etki15_p_tabanda`) |
   | `v0.4.0-tabakali-60-sonuclu-evet-hayir-negatif.xlsx` | `v0.4.0-tabakali-60-sonuc.xlsx` | 9351 | her kişide u, v tekdüze; k. tabakada (ilk görülme sırasıyla, 0'dan) Kontrol P(1) = 0,3 + 0,1·k, Deney 0,25 eksik; atananın sonucu v ≥ 0,08 ise 1{u < P}, değilse boş; atanmayanlar boş (Görev 20e, B) | `4c320191a7f8fdb7058984aa75f504b8f2524a1bf9b6490f80f90844eaa376f0` | `v040_evet_hayir_negatif` (ve `v040_evet_hayir_negatif_fark`) |
+
+  | `v0.4.0-gosterge-sonuclu.xlsx` | `v0.4.0-gosterge-sonuc.xlsx` | 9361 | akış girdinin yazılışından sonra sürer (`gosterge_sonuc_ekle`); her kişide e, sonra u; atananın sonucu u ≥ 0,15 ise (Deney e + 0,5, Kontrol e), değilse boş; atanmayan yok; sütun "Son test" (Görev 20d) | `37a95bd638c15f249c3f4505760dbba6c2b38fe307aab8fa51fe7ad43b16fb10` | `v040_gosterge` |
+  | `v0.4.0-en-gosterge-sonuclu.xlsx` | `v0.4.0-en-gosterge-sonuc.xlsx` | 9361 | aynı kural; sütun "Post test" | `8ae74927b068c864ab873aa81708724baf854a6d93fa1762cd35c3359710f05a` | `v040_gosterge_en` |
+
+  Gösterge dosyalarının sonuç sütununu geçici test (`gecici_fikstur_20d.rs`, v050 `3b7daab` üzerinde)
+  v0.4.0'ın yazdığı atama dosyalarına ekledi: `EQUISET_20D_SONUC=<depo>/testdata/surumler cargo test
+  -p equiset-core --test gecici_fikstur_20d sonuclu -- --ignored`. Çıktılar, proje sahibine gösterilen
+  önizlemenin girdileriyle bayt bayt aynıdır (`analiz_senaryolar::gosterge_dosyasi`'nın çıktısı).
 
   Geçici testin `sonuclu` işlevi (ilk beş satır) bugünkü `altin_analiz.rs`'ten kaldırılan işlevin
   aynısıdır; `kucuk`, `tau_tanimsiz` ve `sdp_sifir` satırları `analiz_senaryolar/mod.rs`'teki

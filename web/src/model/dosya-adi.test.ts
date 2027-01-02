@@ -110,64 +110,88 @@ test("kapali_bilgiler altın senaryosunun sonuç dosyası adı -alfa-0.01 ile bi
 // `-analiz-<sütun>` eklenir, analiz α'sı 0,01 ise `-alfa-0.01` eklenir.
 test("analizDosyaAdi: spec örneği (ek var, analiz α'sı 0,01)", () => {
   assert.equal(
-    analizDosyaAdi("calisma-alfa-0.001.xlsx", "kaygi", "0.01"),
+    analizDosyaAdi("calisma-alfa-0.001.xlsx", "kaygi", "0.01", "tr"),
     "calisma-analiz-kaygi-alfa-0.01.xlsx",
   );
 });
 
 test("analizDosyaAdi: ek var (sonda) → atılır", () => {
   assert.equal(
-    analizDosyaAdi("equiset-sonuc-liste-2026-12-18-alfa-0.01.xlsx", "Son test", "0.05"),
+    analizDosyaAdi("equiset-sonuc-liste-2026-12-18-alfa-0.01.xlsx", "Son test", "0.05", "tr"),
     "equiset-sonuc-liste-2026-12-18-analiz-Son test.xlsx",
   );
   assert.equal(
-    analizDosyaAdi("calisma-alfa-0.001.xlsx", "kaygi", "0.05"),
+    analizDosyaAdi("calisma-alfa-0.001.xlsx", "kaygi", "0.05", "tr"),
     "calisma-analiz-kaygi.xlsx",
   );
 });
 
 test("analizDosyaAdi: İngilizce sonuç dosyasının -alpha- eki de atılır (Görev 20b)", () => {
   assert.equal(
-    analizDosyaAdi("equiset-result-list-2026-12-18-alpha-0.01.xlsx", "Post test", "0.05"),
+    analizDosyaAdi("equiset-result-list-2026-12-18-alpha-0.01.xlsx", "Post test", "0.05", "tr"),
     "equiset-result-list-2026-12-18-analiz-Post test.xlsx",
   );
   assert.equal(
-    analizDosyaAdi(sonucDosyaAdi("Liste 1.xlsx", GUN, "0.001", "en"), "kaygi", "0.05"),
+    analizDosyaAdi(sonucDosyaAdi("Liste 1.xlsx", GUN, "0.001", "en"), "kaygi", "0.05", "tr"),
     "equiset-result-Liste 1-2026-12-11-analiz-kaygi.xlsx",
   );
   // Ortadaki ve aracın yazmadığı (0,05) ek atılmaz.
   assert.equal(
-    analizDosyaAdi("study-alpha-0.01-final.xlsx", "kaygi", "0.05"),
+    analizDosyaAdi("study-alpha-0.01-final.xlsx", "kaygi", "0.05", "tr"),
     "study-alpha-0.01-final-analiz-kaygi.xlsx",
   );
-  assert.equal(analizDosyaAdi("study-alpha-0.05.xlsx", "kaygi", "0.05"), "study-alpha-0.05-analiz-kaygi.xlsx");
+  assert.equal(
+    analizDosyaAdi("study-alpha-0.05.xlsx", "kaygi", "0.05", "tr"),
+    "study-alpha-0.05-analiz-kaygi.xlsx",
+  );
 });
 
 test("analizDosyaAdi: ek yok → kök aynen kalır", () => {
   assert.equal(
-    analizDosyaAdi("equiset-sonuc-liste-2026-12-18.xlsx", "kaygi", "0.05"),
+    analizDosyaAdi("equiset-sonuc-liste-2026-12-18.xlsx", "kaygi", "0.05", "tr"),
     "equiset-sonuc-liste-2026-12-18-analiz-kaygi.xlsx",
   );
-  assert.equal(analizDosyaAdi("calisma.xlsx", "kaygi", "0.01"), "calisma-analiz-kaygi-alfa-0.01.xlsx");
+  assert.equal(analizDosyaAdi("calisma.xlsx", "kaygi", "0.01", "tr"), "calisma-analiz-kaygi-alfa-0.01.xlsx");
 });
 
 test("analizDosyaAdi: ek ortada (yeniden adlandırılmış) → ada dokunulmaz", () => {
   assert.equal(
-    analizDosyaAdi("calisma-alfa-0.01-son.xlsx", "kaygi", "0.05"),
+    analizDosyaAdi("calisma-alfa-0.01-son.xlsx", "kaygi", "0.05", "tr"),
     "calisma-alfa-0.01-son-analiz-kaygi.xlsx",
   );
   // Aracın yazmadığı bir α eki (0,05) atılmaz.
   assert.equal(
-    analizDosyaAdi("calisma-alfa-0.05.xlsx", "kaygi", "0.05"),
+    analizDosyaAdi("calisma-alfa-0.05.xlsx", "kaygi", "0.05", "tr"),
     "calisma-alfa-0.05-analiz-kaygi.xlsx",
   );
 });
 
 test("analizDosyaAdi: sütun adı güvenli karakterlere çevrilir; uzantı ayıklanmaz", () => {
-  assert.equal(analizDosyaAdi("calisma.xlsx", "a/b:c*?", "0.05"), "calisma-analiz-a_b_c_.xlsx");
-  assert.equal(analizDosyaAdi("calisma.xlsx", "Kaygı puanı", "0.05"), "calisma-analiz-Kaygı puanı.xlsx");
+  assert.equal(analizDosyaAdi("calisma.xlsx", "a/b:c*?", "0.05", "tr"), "calisma-analiz-a_b_c_.xlsx");
+  assert.equal(analizDosyaAdi("calisma.xlsx", "Kaygı puanı", "0.05", "tr"), "calisma-analiz-Kaygı puanı.xlsx");
   // Görev 11 kararı 6: sütun adındaki nokta uzantı sayılmaz.
-  assert.equal(analizDosyaAdi("calisma.xlsx", "Puan 1.5", "0.05"), "calisma-analiz-Puan 1.5.xlsx");
+  assert.equal(analizDosyaAdi("calisma.xlsx", "Puan 1.5", "0.05", "tr"), "calisma-analiz-Puan 1.5.xlsx");
+});
+
+// Görev 20d (proje sahibi, 2 Ocak 2027): analiz dosyasının adı indirme anındaki arayüz dilinde
+// kurulur. TR `{kök}-analiz-{sütun}[-alfa-0.01].xlsx`, EN `{kök}-analysis-{sütun}[-alpha-0.01].xlsx`.
+test("analizDosyaAdi: İngilizce arayüzde -analysis- ve -alpha-", () => {
+  assert.equal(
+    analizDosyaAdi("equiset-result-list-2026-12-18-alpha-0.001.xlsx", "Final test", "0.01", "en"),
+    "equiset-result-list-2026-12-18-analysis-Final test-alpha-0.01.xlsx",
+  );
+  assert.equal(
+    analizDosyaAdi("equiset-result-list-2026-12-18.xlsx", "Final test", "0.05", "en"),
+    "equiset-result-list-2026-12-18-analysis-Final test.xlsx",
+  );
+  // Türkçe sonuç dosyası İngilizce arayüzde: ad arayüzün dilinde.
+  assert.equal(
+    analizDosyaAdi("equiset-sonuc-liste-2026-12-18-alfa-0.01.xlsx", "kaygi", "0.01", "en"),
+    "equiset-sonuc-liste-2026-12-18-analysis-kaygi-alpha-0.01.xlsx",
+  );
+  // Sütun adı temizlenince boş kalırsa dilin yedek adı.
+  assert.equal(analizDosyaAdi("study.xlsx", "???", "0.05", "en"), "study-analysis-list.xlsx");
+  assert.equal(analizDosyaAdi("calisma.xlsx", "???", "0.05", "tr"), "calisma-analiz-liste.xlsx");
 });
 
 test("sablonDosyaAdi", () => {

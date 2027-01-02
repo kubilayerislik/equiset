@@ -7,9 +7,12 @@ const AYRILMIS = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
  * Dosya adlarının dile bağlı parçaları (K11, proje sahibi 27 Aralık 2026; metin tablosu bölüm 8).
  * Adlar ASCII'dir; arayüzün dilinde kurulur.
  */
-const AD_PARCALARI: Record<Dil, { sonuc: string; ayarlar: string; alfa: string; bos: string }> = {
-  tr: { sonuc: "equiset-sonuc", ayarlar: "equiset-ayarlar", alfa: "alfa", bos: "liste" },
-  en: { sonuc: "equiset-result", ayarlar: "equiset-settings", alfa: "alpha", bos: "list" },
+const AD_PARCALARI: Record<
+  Dil,
+  { sonuc: string; ayarlar: string; alfa: string; bos: string; analiz: string }
+> = {
+  tr: { sonuc: "equiset-sonuc", ayarlar: "equiset-ayarlar", alfa: "alfa", bos: "liste", analiz: "analiz" },
+  en: { sonuc: "equiset-result", ayarlar: "equiset-settings", alfa: "alpha", bos: "list", analiz: "analysis" },
 };
 
 /** Tasarım §6.4: girdi adından güvenli dosya adı gövdesi üretir; ad boş kalırsa dilin yedek adı. */
@@ -63,14 +66,18 @@ const ARAC_ALFA_EKI = new RegExp(
  * - sonuç dosyasının kökü (`.xlsx` uzantısı atılmış ad) aracın yazdığı `-alfa-X` ya da (İngilizce
  *   sonuç dosyasında) `-alpha-X` ekiyle bitiyorsa ek atılır; denge α'sı atamayı etkilemez. Ek kökün
  *   sonunda değilse ada dokunulmaz;
- * - kökten sonra `-analiz-<sütun>` gelir; sütun adı `adTemizle` gibi güvenli karakterlere
- *   çevrilir, ama uzantı ayıklanmaz ("Puan 1.5" korunur; Görev 11 kararı 6);
- * - analiz α'sı 0,01 ise sona `-alfa-0.01` eklenir.
+ * - kökten sonra `-analiz-<sütun>` (İngilizcede `-analysis-<sütun>`) gelir; sütun adı `adTemizle`
+ *   gibi güvenli karakterlere çevrilir, ama uzantı ayıklanmaz ("Puan 1.5" korunur; Görev 11
+ *   kararı 6);
+ * - analiz α'sı 0,01 ise sona `-alfa-0.01` (İngilizcede `-alpha-0.01`) eklenir.
+ *
+ * Dile bağlı parçalar indirme anındaki arayüz dilindedir (Görev 20d; proje sahibi, 2 Ocak 2027).
  */
-export function analizDosyaAdi(sonucDosyaAdi: string, sutun: string, alfa: "0.05" | "0.01"): string {
+export function analizDosyaAdi(sonucDosyaAdi: string, sutun: string, alfa: "0.05" | "0.01", dil: Dil): string {
+  const p = AD_PARCALARI[dil];
   const kok = sonucDosyaAdi.replace(/\.xlsx$/i, "").replace(ARAC_ALFA_EKI, "");
-  const ek = alfa === "0.05" ? "" : `-alfa-${alfa}`;
-  return `${kok}-analiz-${govdeTemizle(sutun)}${ek}.xlsx`;
+  const ek = alfa === "0.05" ? "" : `-${p.alfa}-${alfa}`;
+  return `${kok}-${p.analiz}-${govdeTemizle(sutun, dil)}${ek}.xlsx`;
 }
 
 /** Şablonun (JSON) adı α'ya bağlı değildir (spec §6.1). */

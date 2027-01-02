@@ -184,6 +184,66 @@ fn ingilizce_excel() {
             );
         }
     }
+    turkce_metin_yok(&kitap);
+}
+
+/// Bir metnin sözcükleri (harf dizileri, en az 4 harf).
+fn sozcukler(s: &str) -> impl Iterator<Item = &str> {
+    s.split(|c: char| !c.is_alphabetic())
+        .filter(|w| w.chars().count() >= 4)
+}
+
+/// Türkçe metin kümesine özgü sözcükler: `metin::alanlar(&TR)`'nin bütün metinlerinin (kalıplar
+/// örnek argümanlarıyla) sözcüklerinden İngilizce metin kümesinde de geçenler çıkarılır. Türkçe
+/// harf aramasına dayanmaz: "Analiz", "Sonucu", "Tabaka", "Atanan", "Eksik" gibi ASCII Türkçe
+/// sözcükler de kümededir (gözden geçirme M5, proje sahibi, 2 Ocak 2027).
+fn turkceye_ozgu_sozcukler() -> std::collections::BTreeSet<String> {
+    let en: std::collections::BTreeSet<String> =
+        equiset_core::metin::alanlar(&equiset_core::metin::EN)
+            .iter()
+            .flat_map(|(_, m)| sozcukler(m).map(str::to_string).collect::<Vec<_>>())
+            .collect();
+    equiset_core::metin::alanlar(&equiset_core::metin::TR)
+        .iter()
+        .flat_map(|(_, m)| sozcukler(m).map(str::to_string).collect::<Vec<_>>())
+        .filter(|w| !en.contains(w))
+        .collect()
+}
+
+/// İngilizce analiz Excel'inin hiçbir hücresinde Türkçe metin kümesine özgü bir sözcük yoktur.
+/// Hariç: Parametreler'in A sütunu (makine anahtarları, iki dilde aynı), analiz JSON'unun
+/// parçaları (makine içindir, dilden bağımsız) ve `sonuc_turu`'nun makine değeri. Verinin kendi değerleri bu dosyada İngilizcedir; donmuş adlar da (Missing, Other, …)
+/// İngilizce yazılmalıdır, bu yüzden hariç tutulmaz.
+fn turkce_metin_yok(kitap: &[(String, Vec<Vec<Data>>)]) {
+    let yasak = turkceye_ozgu_sozcukler();
+    assert!(
+        yasak.contains("Analiz") && yasak.contains("Tabaka"),
+        "{yasak:?}"
+    );
+    let mut bulunan = Vec::new();
+    for (ad, izgara) in kitap {
+        for satir in izgara {
+            let json = satir
+                .first()
+                .and_then(metin)
+                .is_some_and(|a| a.starts_with("analiz_json_"));
+            for (c, h) in satir.iter().enumerate() {
+                let Some(h) = metin(h) else { continue };
+                if ad == "Parameters"
+                    && (c == 0 || (c == 2 && json) || h == "Sayi" || h == "EvetHayir")
+                {
+                    continue;
+                }
+                for w in sozcukler(h).filter(|w| yasak.contains(*w)) {
+                    bulunan.push(format!("{ad}: {w} ({h})"));
+                }
+            }
+        }
+    }
+    assert!(
+        bulunan.is_empty(),
+        "İngilizce Excel'de Türkçe sözcükler: {bulunan:#?}"
+    );
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -95,9 +95,10 @@ pub fn wwc_siniflandir(
     genel_yuzde: f64,
     fark_yuzde_puan: f64,
 ) -> Result<(Sinif, Sinif), AnalizHatasi> {
-    for (ad, v) in [("genel", genel_yuzde), ("fark", fark_yuzde_puan)] {
+    // Ayrıntı iki dilde: hangi girdinin aralık dışı olduğu metin kümesinde adlandırılır.
+    for (genel, v) in [(true, genel_yuzde), (false, fark_yuzde_puan)] {
         if !(0.0..=100.0).contains(&v) {
-            return Err(AnalizHatasi::ic("wwc_aralik", |t| (t.wwc_aralik)(ad, v)));
+            return Err(AnalizHatasi::ic("wwc_aralik", |t| (t.wwc_aralik)(genel, v)));
         }
     }
     if genel_yuzde > 65.0 {

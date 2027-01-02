@@ -347,7 +347,8 @@ mod ic {
         format!("persons satırı {s} yok")
     }
 
-    pub fn wwc_aralik(ad: &str, v: f64) -> String {
+    pub fn wwc_aralik(genel: bool, v: f64) -> String {
+        let ad = if genel { "genel" } else { "fark" };
         format!("wwc: {ad} değeri 0–100 aralığında değil: {v}")
     }
 

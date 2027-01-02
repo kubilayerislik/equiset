@@ -345,7 +345,12 @@ mod ic {
         format!("persons row {s} does not exist")
     }
 
-    pub fn wwc_aralik(ad: &str, v: f64) -> String {
+    pub fn wwc_aralik(genel: bool, v: f64) -> String {
+        let ad = if genel {
+            "overall attrition"
+        } else {
+            "differential attrition"
+        };
         format!("wwc: the {ad} value is not in the range 0–100: {v}")
     }
 

@@ -4,6 +4,8 @@ import { test as temel, expect, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { en } from '../src/metin/en';
+import { tr } from '../src/metin/tr';
 
 declare global {
   interface Window {
@@ -192,22 +194,55 @@ const TURKCE_SAYI = [
   /\d sn\b/,
 ];
 
+/** Bir metin kümesinin bütün metinleri: dizeler ve birkaç örnek argümanla çağrılan kalıplar. */
+function kumeMetinleri(o: unknown, out: string[] = []): string[] {
+  if (typeof o === 'string') out.push(o);
+  else if (typeof o === 'function') {
+    for (const args of [[], ['X'], ['X', 'Y'], [2], [2, 3], ['X', 2], [2, 'X']]) {
+      try {
+        const r: unknown = (o as (...a: unknown[]) => unknown)(...args);
+        if (typeof r === 'string') out.push(r);
+      } catch {
+        // Bu argümanlarla çağrılamayan kalıp; öteki denemeler yeter.
+      }
+    }
+  } else if (Array.isArray(o)) o.forEach((x) => kumeMetinleri(x, out));
+  else if (o && typeof o === 'object') Object.values(o).forEach((x) => kumeMetinleri(x, out));
+  return out;
+}
+
+/** Metnin sözcükleri: harf dizileri, en az 4 harf. */
+const sozcukler = (s: string) => s.split(/\P{L}+/u).filter((w) => [...w].length >= 4);
+
 /**
- * İngilizce ekranda Türkçe kalıntı denetimi (Görev 15): görünen hiçbir metinde Türkçe harf ve
- * Türkçe sayı biçimi (dil verilmeden çağrılan biçimlendirme işlevlerinin izi; Görev 8 M3) yoktur.
- * Kullanıcı verisi hariç tutulmaz; çağıran İngilizce başlıklı ve değerli bir dosya kullanır.
+ * Türkçe metin kümesine özgü sözcükler (gözden geçirme M5; proje sahibi, 2 Ocak 2027): `tr`'nin
+ * bütün metinlerinin sözcüklerinden `en`'de de geçenler çıkarılır. Türkçe harf aramasına dayanmaz:
+ * "Bilgiler", "Gruplar", "Sonuç" gibi sözcüklerin ASCII olanları da ("Dosya", "Tabaka") kümededir.
+ */
+const TURKCEYE_OZGU: ReadonlySet<string> = (() => {
+  const ingilizce = new Set(kumeMetinleri(en).flatMap(sozcukler));
+  return new Set(kumeMetinleri(tr).flatMap(sozcukler).filter((w) => !ingilizce.has(w)));
+})();
+
+/**
+ * İngilizce ekranda Türkçe kalıntı denetimi (Görev 15; gözden geçirme M5): görünen hiçbir metinde
+ * Türkçe harf, Türkçe sayı biçimi (dil verilmeden çağrılan biçimlendirme işlevlerinin izi; Görev 8
+ * M3) ve Türkçe metin kümesine özgü bir sözcük (`TURKCEYE_OZGU`) yoktur. Kullanıcı verisi hariç
+ * tutulmaz; çağıran İngilizce başlıklı ve değerli bir dosya kullanır. Donmuş adlar (Missing, Other,
+ * …) İngilizce ekranda İngilizce yazılır.
  */
 export async function ingilizceEkranDenetle(page: Page, ekran: string) {
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   const metinler = await gorunurMetinler(page);
   const harfli = metinler.filter((t) => TURKCE_HARF.test(t));
   const sayili = metinler.filter((t) => TURKCE_SAYI.some((d) => d.test(t)));
+  const sozcuklu = metinler.filter((t) => sozcukler(t).some((w) => TURKCEYE_OZGU.has(w)));
   // Yumuşak: bir koşuda bütün ekranların bulguları birlikte görünür; test yine düşer.
   expect.soft(harfli, `${ekran}: İngilizce ekranda Türkçe harf`).toEqual([]);
   expect.soft(sayili, `${ekran}: İngilizce ekranda Türkçe sayı biçimi`).toEqual([]);
+  expect.soft(sozcuklu, `${ekran}: İngilizce ekranda Türkçe metin kümesinin sözcüğü`).toEqual([]);
   expect(metinler.length, `${ekran}: denetlenen metin sayısı`).toBeGreaterThan(5);
 }
-
 /** Sayfa genişliği ve sağ kenarı pencereyi aşan öğeler (hata iletisi için). */
 export async function tasmaOlc(page: Page) {
   return page.evaluate(() => {

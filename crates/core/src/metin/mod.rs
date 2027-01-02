@@ -344,7 +344,8 @@ metin_yapilari! {
         kalip parmak_izi: fn(&str) -> String => ("e");
         kalip persons_satiri: fn(u32) -> String => (5);
         metin grup_sayisi: &'static str;
-        kalip wwc_aralik: fn(&str, f64) -> String => ("genel", 101.0);
+        /// WWC girdisi aralık dışı: genel ayrılma mı (değilse ayrılma farkı) ve değer.
+        kalip wwc_aralik: fn(bool, f64) -> String => (true, 101.0);
         metin tabakalar_m_s: &'static str;
         metin dagilim_tutarsiz: &'static str;
         metin alfa_yazilamadi: &'static str;
@@ -638,10 +639,12 @@ metin_yapilari! {
         kalip yapilandirma_parcasi: fn(usize, usize) -> String => (1, 2);
     }
 
-    /// Sonuç dosyasının varsayılan sayfa adları, sayfa görevi başına (spec §4.2, §4.3).
-    /// Okuyucu bir görevin sayfasını eşlemedeki ad, Türkçe ad, İngilizce ad sırasıyla arar
-    /// (`io::sayfa::sayfa_bul`). APA sayfalarının ikisi her dilde dosyada kalır; adları her
-    /// dilde aynıdır.
+    /// Sonuç dosyasının ve analiz dosyasının varsayılan sayfa adları, sayfa görevi başına
+    /// (`io::sayfa::SayfaGorevi`; spec §4.2, §4.3; analiz sayfaları Görev 20d). Sonuç dosyası
+    /// yalnızca kendi beş görevini (Atama, Denge raporu, Parametreler, iki APA sayfası) yazar;
+    /// analiz dosyası `ozet` … `dagilim` ve `parametreler`'i. Okuyucu bir görevin sayfasını
+    /// eşlemedeki ad, Türkçe ad, İngilizce ad sırasıyla arar (`io::sayfa::sayfa_bul`). APA
+    /// sayfalarının ikisi her dilde dosyada kalır; adları her dilde aynıdır.
     pub struct SayfaAdlari {
         metin atama: &'static str;
         metin denge: &'static str;

@@ -333,8 +333,9 @@ yönlendirmesidir.
 ### İç hata ayrıntıları
 
 `AnalizHatasi::IcHata`'nın ayrıntısı (f1–f20; 20d kararları: yalnızca "Ayrıntı" / "Details" altında görünür, İngilizce
-taslaklar kabul). Yalnızca yazılım hatasında görünür. "daralt", "bitir" işlev adlarıdır; `{ad}` (`wwc_aralik`) makine
-adıdır ("genel" / "fark").
+taslaklar kabul). Yalnızca yazılım hatasında görünür. "daralt", "bitir" işlev adlarıdır. `wwc_aralik`'te aralık dışı
+girdinin adı dile göredir (gözden geçirme M3, proje sahibi, 2 Ocak 2027): TR "genel" / "fark", EN "overall attrition" /
+"differential attrition".
 
 | Yer | Anahtar | Türkçe | İngilizce | Durum |
 |---|---|---|---|---|
@@ -353,7 +354,7 @@ adıdır ("genel" / "fark").
 | f13, `tasarim.rs` | `core:analiz.ic.parmak_izi` | parmak izi: {e} | fingerprint: {e} | Kesin (2 Ocak) |
 | f14, `tasarim.rs` | `core:analiz.ic.persons_satiri` | persons satırı {s} yok | persons row {s} does not exist | Kesin (2 Ocak) |
 | f15, `tasarim.rs` | `core:analiz.ic.grup_sayisi` | grup sayısı satır sayısından farklı | group count differs from row count | Kesin (2 Ocak) |
-| f16, `wwc.rs` | `core:analiz.ic.wwc_aralik` | wwc: {ad} değeri 0–100 aralığında değil: {v} | wwc: the {ad} value is not in the range 0–100: {v} | Kesin (2 Ocak) |
+| f16, `wwc.rs` | `core:analiz.ic.wwc_aralik` | genel ‖ fark ‖ wwc: {ad} değeri 0–100 aralığında değil: {v} | overall attrition ‖ differential attrition ‖ wwc: the {ad} value is not in the range 0–100: {v} | Kesin (2 Ocak) |
 | f17, `yaz.rs` | `core:analiz.ic.tabakalar_m_s` | tabakalar: düşmeyen tabaka var ama m_s toplamı 0 | strata: some strata did not drop out but the m_s total is 0 | Kesin (2 Ocak) |
 | f18, `yaz.rs` | `core:analiz.ic.dagilim_tutarsiz` | dağılım: sınır ve sıklık sayıları tutarsız | distribution: bin bound and frequency counts are inconsistent | Kesin (2 Ocak) |
 | f19, `yaz.rs` | `core:analiz.ic.alfa_yazilamadi` | parametreler: α yazılamadı | parameters: α could not be written | Kesin (2 Ocak) |

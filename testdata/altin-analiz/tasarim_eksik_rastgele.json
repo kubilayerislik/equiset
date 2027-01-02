@@ -789,7 +789,7 @@
           "kontrol": 15
         },
         "dustu": false,
-        "etiket": "Tüm katılımcılar",
+        "etiket": "tum",
         "m_s": 30,
         "sonuclu": {
           "deney": 15,
@@ -800,5 +800,5 @@
     ],
     "tau_yok": null
   },
-  "xlsx_sha256": "21118f9b5b48030672eb3b86b4282c807b841054682f66fdde1d778468da767b"
+  "xlsx_sha256": "6a78ad74f96a536a6d3e8fcee7e553b5082ef8b8523ca48c7549a9472dfcb82b"
 }

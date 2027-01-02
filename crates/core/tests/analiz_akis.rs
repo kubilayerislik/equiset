@@ -518,7 +518,12 @@ fn dusen_tabaka_sayaci() {
         s.dusen_cekilis
     );
     for t in &s.tabakalar {
-        assert_eq!(t.dustu, t.etiket == secilen, "{}", t.etiket);
+        assert_eq!(
+            t.dustu,
+            t.etiket.goster(Dil::Tr) == secilen,
+            "{:?}",
+            t.etiket
+        );
     }
     let so = s.sayimlar.sonuclu;
     let g = s.sayimlar.analize_giren;
@@ -1005,7 +1010,7 @@ fn k3a_dokuz_on_gizli_on_on_gorunur() {
     let goster = |dz: &str| {
         d.satirlar
             .iter()
-            .any(|r| r.degisken == "Bölge kopyası" && r.duzey.as_deref() == Some(dz))
+            .any(|r| r.degisken == "Bölge kopyası" && duzey_tr(&r.duzey) == Some(dz))
     };
     assert!(!goster("Dokuz"), "9/10 gösteriliyor");
     assert!(goster("On"), "10/10 gösterilmiyor");
@@ -1124,7 +1129,7 @@ fn gosteriliyor(s: &AnalizSonucu, degisken: &str, duzey: Option<&str>) -> bool {
         .expect("denge yok")
         .satirlar
         .iter()
-        .any(|r| r.degisken == degisken && r.duzey.as_deref() == duzey)
+        .any(|r| r.degisken == degisken && duzey_tr(&r.duzey) == duzey)
 }
 
 /// K3b madde 1: iki seçenekli sütunda bir seçenek 10'dan az ("a") → ikisi de gizlenir; özet
@@ -1392,8 +1397,7 @@ fn s2_smd_yuvarlanmis() {
             .satirlar
             .iter()
             .find(|h| {
-                (h.degisken.as_str(), duzey_tr(&h.duzey), h.tur)
-                    == (r.degisken.as_str(), r.duzey.as_deref(), r.tur)
+                (h.degisken.as_str(), &h.duzey, h.tur) == (r.degisken.as_str(), &r.duzey, r.tur)
             })
             .expect("satır ham raporda yok");
         match (h.smd, r.smd) {
@@ -1546,8 +1550,7 @@ fn k3_atama_smd_yan_yana() {
             .satirlar
             .iter()
             .find(|a| {
-                (a.degisken.as_str(), duzey_tr(&a.duzey), a.tur)
-                    == (r.degisken.as_str(), r.duzey.as_deref(), r.tur)
+                (a.degisken.as_str(), &a.duzey, a.tur) == (r.degisken.as_str(), &r.duzey, r.tur)
             })
             .unwrap_or_else(|| panic!("{} atamada yok", r.degisken));
         assert_eq!(r.smd_atama, a.smd.map(iki), "{} {:?}", r.degisken, r.duzey);
@@ -1895,7 +1898,7 @@ fn k3d_akista() {
     let beklenen = k3d_gizle(&atanan, &dustu);
     assert!(beklenen.iter().any(|&g| g), "küçük tabaka yok");
     for (t, &g) in s.tabakalar.iter().zip(&beklenen) {
-        assert_eq!(t.sonuclu.is_none(), g, "{}", t.etiket);
+        assert_eq!(t.sonuclu.is_none(), g, "{:?}", t.etiket);
         assert!(t.w_s > 0.0 && t.m_s == t.atanan.deney + t.atanan.kontrol);
     }
     // K5'in genişlemesi: herkesin sonucu var (üçüncü koşul eksik), uyarı yok.

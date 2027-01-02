@@ -14,7 +14,9 @@ sonuç sütunlu sabit dosyadır (`testdata/surumler/…-sonuclu*.xlsx`; Görev 2
 ## Biçim
 
 - **Anlamsal:**
-  - `sonuc`: `AnalizSonucu`'nun JSON'u, tohum metin olarak.
+  - `sonuc`: `AnalizSonucu`'nun JSON'u, tohum metin olarak. Tabaka etiketleri ve işaretli seçenekler dilden
+    bağımsız yapıdır (`"tum"`, `{"degerler": [...]}`, `{"kucuk_arti": [...]}`, `{"ozel": "diger"}`; Görev 20d, proje
+    sahibi, 2 Ocak 2027); görünen adları `sayfalar`'da, analiz Excel'inin yazıldığı dilde (altınlarda Türkçe arayüz).
   - `sayfalar`: altı sayfanın hücre dökümü, `tur:deger` (`tests/altin.rs`'teki biçim).
   - Girdinin SHA-256'sı anlamsal dökümde `<girdi_sha256>` olarak durur. Parametreler'deki analiz JSON parçaları
     `<analiz_json>` olarak durur; birleşimleri `sonuc`'tadır.

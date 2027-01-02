@@ -38,6 +38,11 @@ pub const TR: Metinler = Metinler {
         parametreler: "Parametreler",
         apa_tr: "APA Tablo",
         apa_en: "APA Table",
+        ozet: "Özet",
+        ayrilma: "Ayrılma",
+        analiz_denge: "Analiz örneğinde denge",
+        tabakalar: "Tabakalar",
+        dagilim: "Randomizasyon dağılımı",
     },
     // Ayrıntılar v0.3.1'deki metinlerle aynıdır (taşındı; değişmedi).
     ayrinti: AyrintiMetinleri {
@@ -208,6 +213,7 @@ pub const TR: Metinler = Metinler {
         varsayilan_deney: "Deney",
         varsayilan_kontrol: "Kontrol",
     },
+    analiz: super::tr_analiz::ANALIZ,
 };
 
 /// APA kalıpları.

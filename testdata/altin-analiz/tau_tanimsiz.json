@@ -360,7 +360,7 @@
           "kontrol": 10
         },
         "dustu": true,
-        "etiket": "Tüm katılımcılar",
+        "etiket": "tum",
         "m_s": 20,
         "sonuclu": {
           "deney": 10,
@@ -371,5 +371,5 @@
     ],
     "tau_yok": "TumTabakalarDustu"
   },
-  "xlsx_sha256": "e4d9f94eab71936835aa3fad02b7bc49c05bd44525bffac6e0cc0a53690b1a4a"
+  "xlsx_sha256": "8dc8226d9cfbb3fb2d141b5da113b61a86b77404a6bf4fa4ec7188da0dd05423"
 }

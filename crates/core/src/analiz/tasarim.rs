@@ -15,10 +15,10 @@
 
 use sha2::{Digest, Sha256};
 
-use crate::analiz::hata::AnalizHatasi;
-use crate::analiz::metinler::tr as m;
+use crate::analiz::hata::{AnalizHatasi, AtamaAdlari, UretimNedeni};
 use crate::analiz::oku::AnalizDosyasi;
 use crate::config::AllocationConfig;
+use crate::error::Ayrinti;
 use crate::error::CoreError;
 use crate::io::ParsedSheet;
 use crate::kriter::{Grup, Kriter};
@@ -79,7 +79,7 @@ fn parmak_izi(sayfa: &ParsedSheet, gruplar: &[Grup]) -> Result<String, AnalizHat
         })
         .collect();
     let json = serde_json::to_vec(&satirlar)
-        .map_err(|e| AnalizHatasi::IcHata(format!("parmak izi: {e}")))?;
+        .map_err(|e| AnalizHatasi::ic("parmak_izi", |t| (t.parmak_izi)(&e.to_string())))?;
     Ok(Sha256::digest(&json)
         .iter()
         .map(|x| format!("{x:02x}"))
@@ -88,30 +88,39 @@ fn parmak_izi(sayfa: &ParsedSheet, gruplar: &[Grup]) -> Result<String, AnalizHat
 
 /// Yeniden üretimde çekirdeğin verdiği hata: `CoreError::IcHata` iç hatadır (düzeltme turu 1);
 /// öbürleri (ör. satır silindiği için tabaka küçüldü, kayıtlı çekim sayısında kabul gelmedi)
-/// "dosya ile tasarım uyuşmuyor"dur.
-fn cekirdek_hatasi(e: CoreError) -> AnalizHatasi {
+/// "dosya ile tasarım uyuşmuyor"dur. Çekirdek hatası yapısıyla saklanır: iletide "dosya
+/// değiştirilmiş görünüyor" yazar, çekirdeğin ayrıntısı "Ayrıntı" altındadır (satır 12).
+fn cekirdek_hatasi(adlar: &AtamaAdlari, e: CoreError) -> AnalizHatasi {
     match e {
-        CoreError::IcHata(ayrinti) => AnalizHatasi::IcHata(ayrinti.to_string()),
-        e => uretilemedi(e.to_string()),
+        CoreError::IcHata(ayrinti) => AnalizHatasi::IcHata(ayrinti),
+        e => uretilemedi(adlar, UretimNedeni::Cekirdek(e)),
     }
 }
 
-fn uretilemedi(neden: String) -> AnalizHatasi {
-    AnalizHatasi::AnalizYenidenUretilemedi { neden }
+fn uretilemedi(adlar: &AtamaAdlari, neden: UretimNedeni) -> AnalizHatasi {
+    AnalizHatasi::AnalizYenidenUretilemedi {
+        adlar: Box::new(adlar.clone()),
+        neden,
+        satir_silmeyin: false,
+    }
 }
 
 /// Atamayı yeniden üretir ve dosyayla karşılaştırır (modül belgesindeki üç denetim).
 ///
 /// Yeniden üretim tutmadığında (`AnalizYenidenUretilemedi`) ve Atama'daki satır sayısı
-/// Parametreler'deki `n_toplam`'dan azsa iletinin sonuna [`m::SATIR_SILMEYIN`] eklenir
+/// Parametreler'deki `n_toplam`'dan azsa iletinin sonuna "satırı silmeyin" cümlesi eklenir
 /// (düzeltme turu 1, seçenek B; yalnızca azsa: kesin metinlerin koşulları, madde 7, proje sahibi,
 /// 23 Aralık 2026). Satır sayısı ayrı bir denetim değildir; yalnızca iletiyi seçer.
 pub fn tasarim_kur(d: &AnalizDosyasi) -> Result<Tasarim, AnalizHatasi> {
     yeniden_uret(d).map_err(|e| match e {
-        AnalizHatasi::AnalizYenidenUretilemedi { neden }
+        AnalizHatasi::AnalizYenidenUretilemedi { adlar, neden, .. }
             if d.n_toplam.is_some_and(|n| d.sayfa.rows.len() < n as usize) =>
         {
-            uretilemedi(format!("{neden}. {}", m::SATIR_SILMEYIN))
+            AnalizHatasi::AnalizYenidenUretilemedi {
+                adlar,
+                neden,
+                satir_silmeyin: true,
+            }
         }
         e => e,
     })
@@ -119,7 +128,7 @@ pub fn tasarim_kur(d: &AnalizDosyasi) -> Result<Tasarim, AnalizHatasi> {
 
 fn yeniden_uret(d: &AnalizDosyasi) -> Result<Tasarim, AnalizHatasi> {
     let p = &d.parametreler;
-    let cekirdek = cekirdek_hatasi;
+    let cekirdek = |e| cekirdek_hatasi(&d.adlar, e);
 
     // Yeniden üretim: atamanın kod yolu, kayıtlı çekim sayısı kadar; dosyanın kendi biçim
     // sürümünün kuralıyla (Görev 20a). Bugünkü `BICIM_SURUMU` eski dosyalarda verideki
@@ -139,31 +148,30 @@ fn yeniden_uret(d: &AnalizDosyasi) -> Result<Tasarim, AnalizHatasi> {
     let n_satir = d.sayfa.rows.len();
     let mut satir_kisi: Vec<Option<u32>> = vec![None; n_satir];
     for (k, &s) in sonuc.kodlama.persons.iter().enumerate() {
-        let k = u32::try_from(k).map_err(|e| AnalizHatasi::IcHata(e.to_string()))?;
+        let k = u32::try_from(k).map_err(|e| AnalizHatasi::IcHata(Ayrinti::ham(e)))?;
         *satir_kisi
             .get_mut(s as usize)
-            .ok_or_else(|| AnalizHatasi::IcHata(format!("persons satırı {s} yok")))? = Some(k);
+            .ok_or_else(|| AnalizHatasi::ic("persons_satiri", |t| (t.persons_satiri)(s)))? =
+            Some(k);
     }
     if d.gruplar.len() != n_satir {
-        return Err(AnalizHatasi::IcHata(
-            "grup sayısı satır sayısından farklı".into(),
-        ));
+        return Err(AnalizHatasi::ic("grup_sayisi", |t| {
+            t.grup_sayisi.to_string()
+        }));
     }
 
     // 1. Grup sütunu, satır satır.
     for ((r, &dosyada), kisi) in d.sayfa.rows.iter().zip(&d.gruplar).zip(&satir_kisi) {
         let uretilen = kisi.map_or(Grup::Atanmadi, |k| sonuc.atama.gruplar[k as usize]);
         if uretilen != dosyada {
-            return Err(uretilemedi(format!(
-                "{}: {} {}, {} \u{201c}{}\u{201d}, {} \u{201c}{}\u{201d}",
-                m::GRUP_FARKLI,
-                m::SATIR,
-                r.excel_row,
-                m::GRUP_DOSYADA,
-                grup_etiketi(&p.config, dosyada),
-                m::GRUP_URETILEN,
-                grup_etiketi(&p.config, uretilen)
-            )));
+            return Err(uretilemedi(
+                &d.adlar,
+                UretimNedeni::GrupFarkli {
+                    satir: r.excel_row,
+                    dosyada: grup_etiketi(&p.config, dosyada).to_string(),
+                    uretilen: grup_etiketi(&p.config, uretilen).to_string(),
+                },
+            ));
         }
     }
 
@@ -179,11 +187,10 @@ fn yeniden_uret(d: &AnalizDosyasi) -> Result<Tasarim, AnalizHatasi> {
     if sonuc.veri_ozetleri != p.veri_ozetleri {
         let (u, f) = (&sonuc.veri_ozetleri.sutunlar, &p.veri_ozetleri.sutunlar);
         let ilk = (0..u.len().max(f.len())).find(|&i| u.get(i) != f.get(i));
-        let neden = match ilk.and_then(|i| f.get(i).or(u.get(i))) {
-            Some(s) => format!("{}: \u{201c}{}\u{201d}", m::VERI_OZETI_FARKLI, s.baslik),
-            None => m::VERI_OZETI_FARKLI.to_string(),
-        };
-        return Err(uretilemedi(neden));
+        let sutun = ilk
+            .and_then(|i| f.get(i).or(u.get(i)))
+            .map(|s| s.baslik.clone());
+        return Err(uretilemedi(&d.adlar, UretimNedeni::VeriOzeti { sutun }));
     }
 
     let gruplar = &sonuc.atama.gruplar;
@@ -233,14 +240,23 @@ mod tests {
     /// "dosya ile tasarım uyuşmuyor"dur.
     #[test]
     fn cekirdek_hatasi_eslemesi() {
-        match cekirdek_hatasi(CoreError::IcHata(crate::error::Ayrinti::ham("bozuk"))) {
-            AnalizHatasi::IcHata(s) => assert_eq!(s, "bozuk"),
+        let adlar = AtamaAdlari {
+            sayfa: "Atama".into(),
+            satir_no: "Satır no".into(),
+            grup: "Grup".into(),
+            tabaka: "Tabaka".into(),
+            neden: "Atanmama nedeni".into(),
+        };
+        match cekirdek_hatasi(&adlar, CoreError::IcHata(Ayrinti::ham("bozuk"))) {
+            AnalizHatasi::IcHata(s) => assert_eq!(s, Ayrinti::ham("bozuk")),
             diger => panic!("{diger:?}"),
         }
-        match cekirdek_hatasi(CoreError::KabulYok) {
-            AnalizHatasi::AnalizYenidenUretilemedi { neden } => {
-                assert_eq!(neden, CoreError::KabulYok.to_string())
-            }
+        match cekirdek_hatasi(&adlar, CoreError::KabulYok) {
+            AnalizHatasi::AnalizYenidenUretilemedi {
+                neden: UretimNedeni::Cekirdek(CoreError::KabulYok),
+                satir_silmeyin: false,
+                ..
+            } => {}
             diger => panic!("{diger:?}"),
         }
     }

@@ -698,7 +698,9 @@
         },
         {
           "degisken": "Durum",
-          "duzey": "Diğer",
+          "duzey": {
+            "ozel": "diger"
+          },
           "smd": 0.01,
           "smd_atama": 0.04,
           "tur": "Duzey"
@@ -887,7 +889,7 @@
           "kontrol": 60
         },
         "dustu": false,
-        "etiket": "Tüm katılımcılar",
+        "etiket": "tum",
         "m_s": 120,
         "sonuclu": {
           "deney": 52,
@@ -898,5 +900,5 @@
     ],
     "tau_yok": null
   },
-  "xlsx_sha256": "21322f8ac5e25adbbaf86bc05f5a7309a9da1e7c2e9a000b952f7a2a2a0ef36e"
+  "xlsx_sha256": "a961d68121349512e7a0403e1c6f787b8bb4e1a7550f747e409b51737746b0c7"
 }

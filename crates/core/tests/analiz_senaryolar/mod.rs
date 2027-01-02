@@ -196,7 +196,16 @@ pub fn kitap_yaz(sayfalar: &[(String, Vec<Vec<Data>>)]) -> Vec<u8> {
 /// Atama sayfasının en sağına `SUTUN` başlıklı sonuç sütunu ekler. `deger(i, g, tabaka)`: dosyadaki
 /// i. kişi satırının (0 tabanlı) değeri; `tabaka` satırın Tabaka hücresinin metnidir; `None` boş
 /// hücredir.
-pub fn sonuc_ekle(xlsx: &[u8], mut deger: impl FnMut(usize, G, &str) -> Option<f64>) -> Vec<u8> {
+pub fn sonuc_ekle(xlsx: &[u8], deger: impl FnMut(usize, G, &str) -> Option<f64>) -> Vec<u8> {
+    sonuc_ekle_adli(xlsx, SUTUN, deger)
+}
+
+/// `sonuc_ekle`, sonuç sütununun başlığı `baslik` olarak.
+pub fn sonuc_ekle_adli(
+    xlsx: &[u8],
+    baslik: &str,
+    mut deger: impl FnMut(usize, G, &str) -> Option<f64>,
+) -> Vec<u8> {
     let p = analiz_dosyasi_oku(xlsx).unwrap().parametreler;
     let (deney, kontrol) = p.config.group_labels.clone();
     let grup_basligi = p.atama_sutunlari.grup.clone();
@@ -224,7 +233,7 @@ pub fn sonuc_ekle(xlsx: &[u8], mut deger: impl FnMut(usize, G, &str) -> Option<f
         .iter()
         .position(|h| *h == Data::String(tabaka_basligi.clone()))
         .expect("Tabaka sütunu yok");
-    izgara[0].push(Data::String(SUTUN.into()));
+    izgara[0].push(Data::String(baslik.into()));
     for (i, satir) in izgara[1..].iter_mut().enumerate() {
         let g = match &satir[j] {
             Data::String(s) if *s == deney => G::Deney,
@@ -552,6 +561,71 @@ pub fn tasarim_dosyasi(eksik: u32, n_t: u32, n_c: u32, tohum: u64) -> Vec<u8> {
     sonuc_ekle(&atama, |_, g, _| {
         let e = 50.0 + 2.0 * gurultu(&mut r);
         (g != G::Atanmadi).then_some(e)
+    })
+}
+
+/// Gösterge satırı senaryosu (Görev 20d; `v040_gosterge` altın önerisi): 80 kişi; "Yaş" sayı
+/// sütununun 30 hücresi boş (eksik = ortalama + gösterge), "Cinsiyet" iki seçenekli; tabakalama
+/// yok, 40/40. Sonuç 50 + 2·gürültü + 0,5·Deney; atananların yaklaşık %15'inin sonucu boş (tohum
+/// 9361). Atamada iki grupta da en az 10 eksik ve 10 dolu "Yaş" (K3b gizlemez); ayrılma 5'ten çok
+/// (S2 gizlemez). `dil` İngilizceyse girdi ve sonuç dosyası İngilizcedir ("ID", "Age", "Gender":
+/// "Female"/"Male", "Post test"; Treatment/Control, `config.dil` En).
+pub fn gosterge_dosyasi(dil: equiset_core::Dil) -> Vec<u8> {
+    let en = dil == equiset_core::Dil::En;
+    let (kimlik, yas, cinsiyet) = if en {
+        ("ID", "Age", "Gender")
+    } else {
+        ("Kimlik", "Yaş", "Cinsiyet")
+    };
+    let secenek = if en {
+        ["Female", "Male"]
+    } else {
+        ["Kadın", "Erkek"]
+    };
+    let mut r = ChaCha20Rng::seed_from_u64(9_361);
+    let mut wb = Workbook::new();
+    sabit_zamanli(&mut wb);
+    let ws = wb.add_worksheet();
+    ws.set_name("Sheet1").unwrap();
+    for (c, h) in [kimlik, yas, cinsiyet].iter().enumerate() {
+        ws.write_string(0, c as u16, *h).unwrap();
+    }
+    for i in 0..80u32 {
+        let satir = i + 1;
+        ws.write_string(satir, 0, format!("P{i:03}")).unwrap();
+        if !matches!(i % 8, 0 | 3 | 5) {
+            let y = 20.0 + (senaryolar::tekduze(&mut r) * 40.0).floor();
+            ws.write_number(satir, 1, y).unwrap();
+        }
+        let s = usize::from(senaryolar::tekduze(&mut r) < 0.5);
+        ws.write_string(satir, 2, secenek[s]).unwrap();
+    }
+    let b = wb.save_to_buffer().unwrap();
+    let mut c = senaryolar::yapilandirma(
+        &b,
+        "Sheet1",
+        &[Id, Numeric, Categorical],
+        40,
+        40,
+        senaryolar::TOHUM,
+    );
+    c.dil = dil;
+    if en {
+        c.group_labels = ("Treatment".into(), "Control".into());
+    }
+    let mut a = Allocator::new(&b, c).unwrap();
+    assert!(a.step(u32::MAX).unwrap().accepted);
+    let atama = sonuc_yaz(&a.finish().unwrap()).unwrap();
+    let baslik = if en { "Post test" } else { SUTUN };
+    sonuc_ekle_adli(&atama, baslik, |_, g, _| {
+        let e = 50.0 + 2.0 * gurultu(&mut r);
+        let ayrildi = senaryolar::tekduze(&mut r) < 0.15;
+        match g {
+            G::Atanmadi => None,
+            _ if ayrildi => None,
+            G::Deney => Some(e + 0.5),
+            G::Kontrol => Some(e),
+        }
     })
 }
 

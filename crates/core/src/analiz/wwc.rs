@@ -15,14 +15,12 @@ pub enum Sinif {
     Yuksek,
 }
 
-/// Kaynak: What Works Clearinghouse, Procedures and Standards Handbook, sürüm 5.0 (Aralık 2022 gözden
-/// geçirmesi), Tablo C.1, s. 150–151; PDF SHA-256
-/// `e603da1684993273e8cc3a4f7ebd76060261ef61107b8db9776c99efcfaf07ea`.
-pub const WWC_KAYNAK: &str = "What Works Clearinghouse, Procedures and Standards Handbook, sürüm 5.0 (Aralık 2022 gözden geçirmesi), Tablo C.1, s. 150–151; PDF SHA-256 e603da1684993273e8cc3a4f7ebd76060261ef61107b8db9776c99efcfaf07ea";
-
 /// Tablo C.1: dizin genel ayrılma yüzdesidir (0..=65). (temkinli, iyimser) sınırları, yüzde puanı.
 /// `None`: temkinli sınır yok (N/A), hiçbir fark düşük sayılmaz.
-/// Kaynak: `WWC_KAYNAK`.
+/// Kaynak: What Works Clearinghouse, Procedures and Standards Handbook, sürüm 5.0 (Aralık 2022
+/// gözden geçirmesi), Tablo C.1, s. 150–151; PDF SHA-256
+/// `e603da1684993273e8cc3a4f7ebd76060261ef61107b8db9776c99efcfaf07ea` (künye metni iki dilde
+/// `AnalizExcelMetinleri::wwc_kaynak`).
 const TABLO_C1: [(Option<f64>, f64); 66] = [
     (Some(5.7), 10.0), // 0
     (Some(5.8), 10.1), // 1
@@ -99,9 +97,7 @@ pub fn wwc_siniflandir(
 ) -> Result<(Sinif, Sinif), AnalizHatasi> {
     for (ad, v) in [("genel", genel_yuzde), ("fark", fark_yuzde_puan)] {
         if !(0.0..=100.0).contains(&v) {
-            return Err(AnalizHatasi::IcHata(format!(
-                "wwc: {ad} değeri 0–100 aralığında değil: {v}"
-            )));
+            return Err(AnalizHatasi::ic("wwc_aralik", |t| (t.wwc_aralik)(ad, v)));
         }
     }
     if genel_yuzde > 65.0 {
@@ -203,9 +199,10 @@ mod tests {
 
     #[test]
     fn kaynak_adi() {
-        assert!(
-            WWC_KAYNAK.contains("e603da1684993273e8cc3a4f7ebd76060261ef61107b8db9776c99efcfaf07ea")
-        );
-        assert!(WWC_KAYNAK.contains("C.1") && WWC_KAYNAK.contains("150–151"));
+        for dil in [crate::Dil::Tr, crate::Dil::En] {
+            let k = dil.metinler().analiz.excel.wwc_kaynak;
+            assert!(k.contains("e603da1684993273e8cc3a4f7ebd76060261ef61107b8db9776c99efcfaf07ea"));
+            assert!(k.contains("C.1") && k.contains("150–151"));
+        }
     }
 }

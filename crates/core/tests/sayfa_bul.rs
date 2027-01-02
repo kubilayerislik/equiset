@@ -352,14 +352,11 @@ fn testdata_dosyalari_birden_cok_reddine_takilmaz() {
         let ad = y.strip_prefix(&kok).unwrap().display().to_string();
         if ad.starts_with("surumler/") && !ad.ends_with("-girdi.xlsx") {
             sonuc_dosyasi += 1;
-            // Görev 20b'nin İngilizce v0.4.0 dosyalarında varsayılan ad "Parameters".
-            let beklenen = if ad.starts_with("surumler/v0.4.0-en-") {
-                "Parameters"
-            } else {
-                "Parametreler"
-            };
+            // Varsayılan ad dosyanın dilindedir; dil dosyanın adından değil Parametreler'den
+            // okunur (Görev 20d; İngilizce v0.4.0 dosyalarında "Parameters").
+            let dil = parametreler_oku(&bayt).unwrap().config.dil;
+            let beklenen = equiset_core::io::sayfa::SayfaGorevi::Parametreler.varsayilan_ad(dil);
             assert_eq!(parametreler_sayfasi(&mut k).unwrap(), beklenen, "{ad}");
-            parametreler_oku(&bayt).unwrap();
         } else if let Err(e) = parametreler_sayfasi(&mut k) {
             assert_eq!(e.kod(), "PARAMETRELER_OKUNAMADI", "{ad}");
         }

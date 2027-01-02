@@ -15,7 +15,10 @@
 //! girmez. Aynı sonuç ve aynı ölçümler bayt bayt aynı dosyayı verir; aynı dosyanın iki analizi
 //! yalnızca bu satırlarda (ve dosyanın oluşturma tarihinde) ayrışabilir.
 //!
-//! **Metinler** `metinler::tr`'dendir (Görev 11 kararı 8; İngilizce v0.4.0'da).
+//! **Dil** (Görev 20d; proje sahibi, 2 Ocak 2027): dosya indirme anındaki arayüz dilinde yazılır
+//! (`Metinler::analiz`, `SayfaAdlari`). Tabaka etiketleri, işaretli seçenekler ve eksik göstergesi
+//! satırının adı sonuçta yapıdır; metinleri burada bu dilde kurulur. Analiz JSON'u (Parametreler'deki
+//! parçalar) makine içindir ve dilden bağımsızdır (seçenek i).
 
 use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet, XlsxError};
 
@@ -24,18 +27,16 @@ use crate::analiz::akis::{
 };
 use crate::analiz::cikarim::Aralik;
 use crate::analiz::hata::AnalizHatasi;
-use crate::analiz::metinler::tr as m;
 use crate::analiz::sonuc::SonucTuru;
-use crate::analiz::wwc::{Sinif, WWC_KAYNAK};
+use crate::analiz::wwc::Sinif;
+use crate::balance::SatirTuru;
+use crate::io::sayfa::SayfaGorevi;
 use crate::io::sonuc::{JSON_HUCRE_SINIRI, iso_utc, json_parcala, yazilamadi};
+use crate::metin::{AnalizExcelMetinleri, Dil, Metinler};
 use crate::tohum::tohum_metni;
 
 fn hata(e: XlsxError) -> AnalizHatasi {
     AnalizHatasi::Cekirdek(yazilamadi(e))
-}
-
-fn ic(ayrinti: impl Into<String>) -> AnalizHatasi {
-    AnalizHatasi::IcHata(ayrinti.into())
 }
 
 /// Hücre biçimleri (yalnızca gösterim; hücredeki sayı tam değerdir).
@@ -137,52 +138,65 @@ pub struct CalismaOlcumleri {
     pub on_cekim: OnCekimOzeti,
 }
 
-/// Analiz Excel'ini yazar.
-pub fn analiz_yaz(s: &AnalizSonucu, olcum: &CalismaOlcumleri) -> Result<Vec<u8>, AnalizHatasi> {
+/// Analiz Excel'ini yazar; `dil` indirme anındaki arayüz dilidir.
+pub fn analiz_yaz(
+    s: &AnalizSonucu,
+    olcum: &CalismaOlcumleri,
+    dil: Dil,
+) -> Result<Vec<u8>, AnalizHatasi> {
+    let t = dil.metinler();
     let saniye = olcum.zaman_unix_ms.div_euclid(1000);
     let tarih = ExcelDateTime::from_timestamp(saniye).map_err(hata)?;
     let b = Bicimler::new();
     let mut wb = Workbook::new();
     wb.set_properties(&DocProperties::new().set_creation_datetime(&tarih));
+    let ad = |g: SayfaGorevi| g.varsayilan_ad(dil);
 
     let ws = wb.add_worksheet();
-    ws.set_name(m::SAYFA_OZET).map_err(hata)?;
-    ozet(ws, s, &b)?;
+    ws.set_name(ad(SayfaGorevi::AnalizOzet)).map_err(hata)?;
+    ozet(ws, s, t, &b)?;
 
     let ws = wb.add_worksheet();
-    ws.set_name(m::SAYFA_AYRILMA).map_err(hata)?;
-    ayrilma(ws, s, &b)?;
+    ws.set_name(ad(SayfaGorevi::AnalizAyrilma)).map_err(hata)?;
+    ayrilma(ws, s, t, &b)?;
 
     if s.analiz_ornegi_dengesi.is_some() || s.analiz_ornegi_dengesi_yok.is_some() {
         let ws = wb.add_worksheet();
-        ws.set_name(m::SAYFA_DENGE).map_err(hata)?;
-        denge(ws, s, &b)?;
+        ws.set_name(ad(SayfaGorevi::AnalizDenge)).map_err(hata)?;
+        denge(ws, s, t, &b)?;
     }
 
     let ws = wb.add_worksheet();
-    ws.set_name(m::SAYFA_TABAKALAR).map_err(hata)?;
-    tabakalar(ws, s, &b)?;
+    ws.set_name(ad(SayfaGorevi::AnalizTabakalar))
+        .map_err(hata)?;
+    tabakalar(ws, s, t, &b)?;
 
     let ws = wb.add_worksheet();
-    ws.set_name(m::SAYFA_DAGILIM).map_err(hata)?;
-    dagilim(ws, s, &b)?;
+    ws.set_name(ad(SayfaGorevi::AnalizDagilim)).map_err(hata)?;
+    dagilim(ws, s, t, &b)?;
 
     let ws = wb.add_worksheet();
-    ws.set_name(m::SAYFA_PARAMETRELER).map_err(hata)?;
-    parametreler(ws, s, olcum)?;
+    ws.set_name(ad(SayfaGorevi::Parametreler)).map_err(hata)?;
+    parametreler(ws, s, olcum, t)?;
 
     wb.save_to_buffer().map_err(hata)
 }
 
 /// Özet (spec §4.2, §5.8): K5 uyarısı başta; sayımlar; grup özetleri; etki, p, SE, aralık;
 /// varsayım ve yorum cümleleri.
-fn ozet(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), AnalizHatasi> {
+fn ozet(
+    ws: &mut Worksheet,
+    s: &AnalizSonucu,
+    t: &Metinler,
+    b: &Bicimler,
+) -> Result<(), AnalizHatasi> {
+    let m = &t.analiz.excel;
     let mut y = Yazici { ws, r: 0 };
     // K5 ve genişlemesi (proje sahibi, 23 Aralık 2026): ikisi de açıksa yalnızca K5'in cümlesi.
     let uyari = if s.kucuk_ornek_uyarisi {
-        Some(m::KUCUK_ORNEK_UYARISI)
+        Some(m.kucuk_ornek_uyarisi)
     } else if s.kucuk_tabaka_uyarisi {
-        Some(m::KUCUK_TABAKA_UYARISI)
+        Some(m.kucuk_tabaka_uyarisi)
     } else {
         None
     };
@@ -191,142 +205,134 @@ fn ozet(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), Analiz
         y.r += 2;
     }
     let sayi_sonucu = s.istek.tur == SonucTuru::Sayi;
-    y.metin(0, m::ETIKET_SONUC_SUTUNU)?;
+    y.metin(0, m.etiket_sonuc_sutunu)?;
     y.metin(1, &s.istek.sutun)?;
     y.r += 1;
-    y.metin(0, m::ETIKET_SONUC_TURU)?;
+    y.metin(0, m.etiket_sonuc_turu)?;
     y.metin(
         1,
         if sayi_sonucu {
-            m::TUR_SAYI
+            m.tur_sayi
         } else {
-            m::TUR_EVET_HAYIR
+            m.tur_evet_hayir
         },
     )?;
     y.r += 1;
-    y.metin(0, m::ETIKET_ANALIZ_ALFA)?;
+    y.metin(0, m.etiket_analiz_alfa)?;
     y.sayi(1, Some(s.alfa), Some(&b.iki))?;
     y.r += 1;
     // Listedeki kişi sayısı bütün listenin toplamıdır; grup sütunlarının altına değil, üst
     // bölüme yazılır (gözden geçirme Ö2).
     let sy = &s.sayimlar;
-    y.metin(0, m::ETIKET_LISTEDE)?;
+    y.metin(0, m.etiket_listede)?;
     y.tam(1, sy.listede)?;
     y.r += 1;
     y.bos();
 
     y.grup_basligi(&s.grup_adlari, b)?;
-    y.gruplar(m::ETIKET_ATANAN, sy.atanan)?;
-    y.gruplar(m::ETIKET_SONUCLU, sy.sonuclu)?;
-    y.gruplar(m::ETIKET_ANALIZE_GIREN, sy.analize_giren)?;
+    y.gruplar(m.etiket_atanan, sy.atanan)?;
+    y.gruplar(m.etiket_sonuclu, sy.sonuclu)?;
+    y.gruplar(m.etiket_analize_giren, sy.analize_giren)?;
 
     if let Some(e) = &s.etki {
         match &e.gruplar {
             Some(g) => {
                 let etiket = if sayi_sonucu {
-                    m::ETIKET_ORTALAMA
+                    m.etiket_ortalama
                 } else {
-                    m::ETIKET_ORAN
+                    m.etiket_oran
                 };
                 y.metin(0, etiket)?;
                 y.sayi(1, g.deney.ortalama, Some(&b.uc))?;
                 y.sayi(2, g.kontrol.ortalama, Some(&b.uc))?;
                 y.r += 1;
                 if sayi_sonucu {
-                    y.metin(0, m::ETIKET_SS)?;
+                    y.metin(0, m.etiket_ss)?;
                     y.sayi(1, g.deney.ss, Some(&b.uc))?;
                     y.sayi(2, g.kontrol.ss, Some(&b.uc))?;
                     y.r += 1;
                     match g.g {
                         Some(gv) => {
-                            y.metin(0, m::ETIKET_G)?;
+                            y.metin(0, m.etiket_g)?;
                             y.sayi(1, Some(gv), Some(&b.iki))?;
                             y.r += 1;
                         }
-                        None => y.cumle(m::NEDEN_SDP_SIFIR)?,
+                        None => y.cumle(m.neden_sdp_sifir)?,
                     }
                 }
             }
-            None => y.cumle(m::NEDEN_KUCUK_GRUP)?,
+            None => y.cumle(m.neden_kucuk_grup)?,
         }
     }
     y.bos();
 
     match &s.etki {
         Some(e) => {
-            let etiket = match s.fark_turu {
-                FarkTuru::OrtalamaFarki => m::ETIKET_ETKI,
-                FarkTuru::OranFarki => m::ETIKET_ORAN_FARKI,
-            };
             // Farkın yönü etikette, grup adlarıyla (kesin metinler, değişiklik özeti 3).
             let g = &s.grup_adlari;
-            y.metin(0, &format!("{etiket} ({} − {})", g.deney, g.kontrol))?;
+            let etiket = match s.fark_turu {
+                FarkTuru::OrtalamaFarki => (m.etki)(&g.deney, &g.kontrol),
+                FarkTuru::OranFarki => (m.oran_farki)(&g.deney, &g.kontrol),
+            };
+            y.metin(0, &etiket)?;
             y.sayi(1, Some(e.tau), Some(&b.uc))?;
             y.r += 1;
-            y.metin(0, m::ETIKET_P)?;
+            y.metin(0, m.etiket_p)?;
             y.sayi(1, Some(e.p.p), Some(&b.dort))?;
             y.r += 1;
-            y.metin(0, m::ETIKET_KARAR)?;
+            y.metin(0, m.etiket_karar)?;
             y.metin(
                 1,
                 if e.anlamli {
-                    m::KARAR_ANLAMLI
+                    m.karar_anlamli
                 } else {
-                    m::KARAR_ANLAMSIZ
+                    m.karar_anlamsiz
                 },
             )?;
             y.r += 1;
-            y.metin(0, m::ETIKET_MC_SE)?;
+            y.metin(0, m.etiket_mc_se)?;
             y.sayi(1, Some(e.mc_se), Some(&b.dort))?;
             y.r += 1;
             if e.duyarli {
-                y.cumle(m::MC_DUYARLI)?;
+                y.cumle(m.mc_duyarli)?;
             }
             let duzey = ((1.0 - s.alfa) * 100.0).round() as u32;
-            y.metin(
-                0,
-                &format!("{}{duzey} {}", m::ARALIK_ONEK, m::ETIKET_ARALIK),
-            )?;
+            y.metin(0, &(m.aralik)(duzey))?;
             match e.aralik {
                 Some(Aralik::Sinirli { alt, ust }) => {
                     y.sayi(1, Some(alt), Some(&b.uc))?;
                     y.sayi(2, Some(ust), Some(&b.uc))?;
                 }
-                Some(Aralik::TumGercek) => y.metin(1, m::ARALIK_SINIRSIZ)?,
-                None => y.metin(1, m::ARALIK_IKILI_YOK)?,
+                Some(Aralik::TumGercek) => y.metin(1, m.aralik_sinirsiz)?,
+                None => y.metin(1, m.aralik_ikili_yok)?,
             }
             y.r += 1;
         }
-        None => y.cumle(m::TAU_TANIMSIZ)?,
+        None => y.cumle(m.tau_tanimsiz)?,
     }
     y.bos();
 
-    // Yorum cümleleri yalnızca tahmin varken; yokken `TAU_TANIMSIZ` tek başına kalır (kesin
+    // Yorum cümleleri yalnızca tahmin varken; yokken `tau_tanimsiz` tek başına kalır (kesin
     // metinlerin koşulları, madde 1; proje sahibi, 23 Aralık 2026).
     if let Some(e) = &s.etki {
-        if let Some(c) = tasarim_cumlesi(sy) {
+        if let Some(c) = tasarim_cumlesi(sy, m) {
             y.cumle(&c)?;
         }
-        y.cumle(m::IKI_KATMAN_A)?;
+        y.cumle(m.iki_katman_a)?;
         // Madde 4: bazı tabakalar düştüyse tahminin kapsamı düşmeyen tabakalardır.
         y.cumle(if s.tabakalar.iter().any(|t| t.dustu) {
-            m::IKI_KATMAN_B_DUSEN
+            m.iki_katman_b_dusen
         } else {
-            m::IKI_KATMAN_B
+            m.iki_katman_b
         })?;
-        y.cumle(m::SIFIR_HIPOTEZI)?;
+        y.cumle(m.sifir_hipotezi)?;
         if e.aralik.is_some() {
-            y.cumle(m::ARALIK_VARSAYIMI)?;
+            y.cumle(m.aralik_varsayimi)?;
         }
-        y.cumle(m::COKLU_KARSILASTIRMA)?;
+        y.cumle(m.coklu_karsilastirma)?;
     }
     if s.atanmayan_degerli > 0 {
-        y.cumle(&format!(
-            "{} {} {}",
-            m::ATANMAYAN_ONCE,
-            s.atanmayan_degerli,
-            m::ATANMAYAN_SONRA
-        ))?;
+        y.cumle(&(m.atanmayan)(s.atanmayan_degerli))?;
     }
     y.ws.set_column_width(0, 48).map_err(hata)?;
     y.ws.set_column_width(1, 16).map_err(hata)?;
@@ -336,114 +342,109 @@ fn ozet(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), Analiz
 
 /// Tasarım cümlesi (Karar 3 madde 4; kesin metinlerin koşulları, madde 2): tek kalıp, dışarıda
 /// kalma nedenleri parantezde; sıfır olan neden yazılmaz. Herkes atandıysa `None`.
-fn tasarim_cumlesi(sy: &Sayimlar) -> Option<String> {
+fn tasarim_cumlesi(sy: &Sayimlar, m: &AnalizExcelMetinleri) -> Option<String> {
     let atanan = sy.atanan.deney + sy.atanan.kontrol;
     let (e, r) = (sy.eksik_bilgi, sy.rastgele_secilmedi);
-    let nedenler = match (e, r) {
-        (0, 0) => return None,
-        (e, 0) => format!("{e} {}", m::TASARIM_EKSIK),
-        (0, r) => format!("{r} {}", m::TASARIM_RASTGELE),
-        (e, r) => format!("{e} {}, {r} {}", m::TASARIM_EKSIK, m::TASARIM_RASTGELE),
-    };
-    Some(format!(
-        "{} {} {} {atanan} {} ({nedenler} {}). {}",
-        m::TASARIM_ONCE,
-        sy.listede,
-        m::TASARIM_ORTA,
-        m::TASARIM_ATANDI,
-        m::TASARIM_DISARIDA,
-        m::TASARIM_SONRA
-    ))
+    if (e, r) == (0, 0) {
+        return None;
+    }
+    Some((m.tasarim)(sy.listede, atanan, e, r))
 }
 
-fn wwc_metni(s: Sinif) -> &'static str {
+fn wwc_metni(s: Sinif, m: &AnalizExcelMetinleri) -> &'static str {
     match s {
-        Sinif::Dusuk => m::WWC_DUSUK,
-        Sinif::Yuksek => m::WWC_YUKSEK,
+        Sinif::Dusuk => m.wwc_dusuk,
+        Sinif::Yuksek => m.wwc_yuksek,
     }
 }
 
 /// Ayrılma (spec §4.2, §5.2, bölüm 3).
-fn ayrilma(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), AnalizHatasi> {
+fn ayrilma(
+    ws: &mut Worksheet,
+    s: &AnalizSonucu,
+    t: &Metinler,
+    b: &Bicimler,
+) -> Result<(), AnalizHatasi> {
+    let m = &t.analiz.excel;
     let a = &s.ayrilma;
     let mut y = Yazici { ws, r: 0 };
-    y.metin(0, m::ETIKET_GENEL_AYRILMA)?;
+    y.metin(0, m.etiket_genel_ayrilma)?;
     y.sayi(1, Some(a.genel), Some(&b.yuzde))?;
     y.r += 1;
     // Farkın yönü: ilk grup eksi ikinci grup, adlarla.
     let g = &s.grup_adlari;
-    y.metin(
-        0,
-        &format!("{} ({} − {})", m::ETIKET_AYRILMA_FARKI, g.deney, g.kontrol),
-    )?;
+    y.metin(0, &(m.ayrilma_farki)(&g.deney, &g.kontrol))?;
     y.sayi(1, Some(a.fark), Some(&b.yuzde))?;
     y.r += 1;
-    y.metin(0, m::ETIKET_AYRILMA_P)?;
+    y.metin(0, m.etiket_ayrilma_p)?;
     y.sayi(1, Some(a.p.p), Some(&b.dort))?;
     y.r += 1;
-    y.metin(0, m::ETIKET_WWC_TEMKINLI)?;
-    y.metin(1, wwc_metni(a.wwc_temkinli))?;
+    y.metin(0, m.etiket_wwc_temkinli)?;
+    y.metin(1, wwc_metni(a.wwc_temkinli, m))?;
     y.r += 1;
-    y.metin(0, m::ETIKET_WWC_IYIMSER)?;
-    y.metin(1, wwc_metni(a.wwc_iyimser))?;
+    y.metin(0, m.etiket_wwc_iyimser)?;
+    y.metin(1, wwc_metni(a.wwc_iyimser, m))?;
     y.r += 1;
-    y.metin(0, m::ETIKET_KAYNAK)?;
-    y.metin(1, WWC_KAYNAK)?;
+    y.metin(0, m.etiket_kaynak)?;
+    y.metin(1, m.wwc_kaynak)?;
     y.r += 1;
     y.bos();
     y.grup_basligi(g, b)?;
-    y.gruplar(m::ETIKET_ATANAN, s.sayimlar.atanan)?;
-    y.gruplar(m::ETIKET_SONUCLU, s.sayimlar.sonuclu)?;
+    y.gruplar(m.etiket_atanan, s.sayimlar.atanan)?;
+    y.gruplar(m.etiket_sonuclu, s.sayimlar.sonuclu)?;
     y.ws.set_column_width(0, 40).map_err(hata)?;
     Ok(())
 }
 
 /// Analiz örneğinde denge (Karar 1 madde 4; Görev 11 kararı 1): iki SMD yan yana; S2'de yalnızca
 /// neden cümlesi. K3e: tabakalama sütunu varsa satırların üstünde cümlesi; gösterilecek başka
-/// satır kalmadıysa tablo başlığı yazılmaz (sayfada cümle ve grup toplamları kalır).
-fn denge(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), AnalizHatasi> {
+/// satır kalmadıysa tablo başlığı yazılmaz (sayfada cümle ve grup toplamları kalır). Eksik
+/// göstergesi satırının adı "Eksik: {sütun}" / "Missing: {sütun}"dur (K7; Görev 20d, seçenek ii).
+fn denge(
+    ws: &mut Worksheet,
+    s: &AnalizSonucu,
+    t: &Metinler,
+    b: &Bicimler,
+) -> Result<(), AnalizHatasi> {
+    let m = &t.analiz.excel;
     let mut y = Yazici { ws, r: 0 };
     let Some(d) = &s.analiz_ornegi_dengesi else {
-        return y.cumle(m::ANALIZ_ORNEGI_DENGESI_YOK);
+        return y.cumle(m.analiz_ornegi_dengesi_yok);
     };
     let k3e = !d.tabakalama_sutunlari.is_empty();
     if k3e {
-        y.cumle(&format!(
-            "{} ({}) {}",
-            m::K3E_ONCE,
-            d.tabakalama_sutunlari.join(", "),
-            m::K3E_SONRA
-        ))?;
+        y.cumle(&(m.k3e)(&d.tabakalama_sutunlari.join(", ")))?;
     }
     if !d.satirlar.is_empty() || !k3e {
         if k3e {
             y.bos();
         }
-        y.kalin(0, m::ETIKET_BILGI, b)?;
-        y.kalin(1, m::ETIKET_SECENEK, b)?;
-        y.kalin(2, m::ETIKET_SMD_ATAMA, b)?;
-        y.kalin(3, m::ETIKET_SMD_ANALIZ, b)?;
+        y.kalin(0, m.etiket_bilgi, b)?;
+        y.kalin(1, m.etiket_secenek, b)?;
+        y.kalin(2, m.etiket_smd_atama, b)?;
+        y.kalin(3, m.etiket_smd_analiz, b)?;
         y.r += 1;
     }
     for r in &d.satirlar {
-        y.metin(0, &r.degisken)?;
-        y.metin(1, r.duzey.as_deref().unwrap_or(""))?;
+        let bilgi = match r.tur {
+            SatirTuru::Gosterge => (t.deger.gosterge)(&r.degisken),
+            _ => r.degisken.clone(),
+        };
+        y.metin(0, &bilgi)?;
+        if let Some(dz) = &r.duzey {
+            y.metin(1, &dz.metinle(t))?;
+        }
         y.sayi(2, r.smd_atama, Some(&b.iki))?;
         y.sayi(3, r.smd, Some(&b.iki))?;
         y.r += 1;
     }
     if d.az_kisili_secenek > 0 {
-        y.cumle(&format!(
-            "{} {} {}",
-            m::AZ_KISILI_SECENEK_ONCE,
-            d.az_kisili_secenek,
-            m::AZ_KISILI_SECENEK_SONRA
-        ))?;
+        y.cumle(&(m.az_kisili_secenek)(d.az_kisili_secenek))?;
     }
     y.bos();
     y.grup_basligi(&s.grup_adlari, b)?;
     y.gruplar(
-        m::ETIKET_N_ANALIZ,
+        m.etiket_n_analiz,
         GrupSayilari {
             deney: d.n_deney,
             kontrol: d.n_kontrol,
@@ -455,19 +456,25 @@ fn denge(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), Anali
 }
 
 /// Tabakalar (spec §4.2; Görev 8 kararı 1): yalnızca kişi sayıları, iki ağırlık ve "düştü".
-fn tabakalar(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), AnalizHatasi> {
+fn tabakalar(
+    ws: &mut Worksheet,
+    s: &AnalizSonucu,
+    t: &Metinler,
+    b: &Bicimler,
+) -> Result<(), AnalizHatasi> {
+    let m = &t.analiz.excel;
     let mut y = Yazici { ws, r: 0 };
-    let ad = |a: &str, g: &str| format!("{a} ({g})");
+    let g = &s.grup_adlari;
     let basliklar = [
-        m::ETIKET_TABAKA.to_string(),
-        m::ETIKET_M_S.to_string(),
-        m::ETIKET_TASARIM_AGIRLIGI.to_string(),
-        m::ETIKET_ANALIZ_AGIRLIGI.to_string(),
-        ad(m::ETIKET_ATANAN, &s.grup_adlari.deney),
-        ad(m::ETIKET_ATANAN, &s.grup_adlari.kontrol),
-        ad(m::ETIKET_SONUCLU, &s.grup_adlari.deney),
-        ad(m::ETIKET_SONUCLU, &s.grup_adlari.kontrol),
-        m::ETIKET_DURUM.to_string(),
+        m.etiket_tabaka.to_string(),
+        m.etiket_m_s.to_string(),
+        m.etiket_tasarim_agirligi.to_string(),
+        m.etiket_analiz_agirligi.to_string(),
+        (m.atanan_grup)(&g.deney),
+        (m.atanan_grup)(&g.kontrol),
+        (m.sonuclu_grup)(&g.deney),
+        (m.sonuclu_grup)(&g.kontrol),
+        m.etiket_durum.to_string(),
     ];
     for (c, h) in basliklar.iter().enumerate() {
         y.kalin(c as u16, h, b)?;
@@ -479,43 +486,41 @@ fn tabakalar(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), A
         .filter(|t| !t.dustu)
         .map(|t| u64::from(t.m_s))
         .sum();
-    for t in &s.tabakalar {
-        y.metin(0, &t.etiket)?;
-        y.tam(1, t.m_s)?;
-        y.sayi(2, Some(t.w_s), Some(&b.dort))?;
-        if t.dustu {
-            y.metin(3, m::TIRE)?;
+    for tb in &s.tabakalar {
+        y.metin(0, &tb.etiket.metinle(t))?;
+        y.tam(1, tb.m_s)?;
+        y.sayi(2, Some(tb.w_s), Some(&b.dort))?;
+        if tb.dustu {
+            y.metin(3, m.tire)?;
         } else {
             if kalan == 0 {
-                return Err(ic("tabakalar: düşmeyen tabaka var ama m_s toplamı 0"));
+                return Err(AnalizHatasi::ic("tabakalar_m_s", |t| {
+                    t.tabakalar_m_s.to_string()
+                }));
             }
-            y.sayi(3, Some(f64::from(t.m_s) / kalan as f64), Some(&b.dort))?;
+            y.sayi(3, Some(f64::from(tb.m_s) / kalan as f64), Some(&b.dort))?;
         }
-        y.tam(4, t.atanan.deney)?;
-        y.tam(5, t.atanan.kontrol)?;
+        y.tam(4, tb.atanan.deney)?;
+        y.tam(5, tb.atanan.kontrol)?;
         // K3d: gizlenen tabakanın "Sonucu olan" hücrelerinde "gizli" yazar (boş bırakılmaz).
-        match t.sonuclu {
+        match tb.sonuclu {
             Some(so) => {
                 y.tam(6, so.deney)?;
                 y.tam(7, so.kontrol)?;
             }
             None => {
-                y.metin(6, m::K3D_GIZLI)?;
-                y.metin(7, m::K3D_GIZLI)?;
+                y.metin(6, m.k3d_gizli)?;
+                y.metin(7, m.k3d_gizli)?;
             }
         }
-        if t.dustu {
-            y.metin(8, m::DUSTU)?;
+        if tb.dustu {
+            y.metin(8, m.dustu)?;
         }
         y.r += 1;
     }
     let gizli = s.tabakalar.iter().filter(|t| t.sonuclu.is_none()).count();
     if gizli > 0 {
-        y.cumle(&format!(
-            "{} {gizli} {}",
-            m::K3D_TABAKA_ONCE,
-            m::K3D_TABAKA_SONRA
-        ))?;
+        y.cumle(&(m.k3d_tabaka)(gizli as u32))?;
     }
     if s.tabakalar.iter().any(|t| t.dustu) {
         let say = |t: &&crate::analiz::akis::TabakaSatiri| t.atanan.deney + t.atanan.kontrol;
@@ -530,9 +535,9 @@ fn tabakalar(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), A
         // Yalnızca bazı tabakalar düştüyse; hepsi düştüyse kalan tabaka ve tahmin yoktur (kesin
         // metinlerin koşulları, madde 3).
         if !s.tabakalar.iter().all(|t| t.dustu) {
-            y.cumle(m::DUSEN_TABAKA)?;
+            y.cumle(m.dusen_tabaka)?;
         }
-        y.metin(0, m::ETIKET_HESAP_DISI)?;
+        y.metin(0, m.etiket_hesap_disi)?;
         if tum > 0 {
             y.sayi(1, Some(f64::from(dusen) / f64::from(tum)), Some(&b.yuzde))?;
         }
@@ -544,22 +549,30 @@ fn tabakalar(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), A
 
 /// Randomizasyon dağılımı (spec K12): 40 sınıf; histogram yoksa A1'de neden cümlesi (K2 ya da τ̂
 /// tanımsız; Görev 11 kararı 7).
-fn dagilim(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), AnalizHatasi> {
+fn dagilim(
+    ws: &mut Worksheet,
+    s: &AnalizSonucu,
+    t: &Metinler,
+    b: &Bicimler,
+) -> Result<(), AnalizHatasi> {
+    let m = &t.analiz.excel;
     let mut y = Yazici { ws, r: 0 };
     let Some(e) = &s.etki else {
-        return y.cumle(m::DAGILIM_TAU_YOK);
+        return y.cumle(m.dagilim_tau_yok);
     };
     let Some(h) = &e.histogram else {
-        return y.cumle(m::HISTOGRAM_YOK);
+        return y.cumle(m.histogram_yok);
     };
     if h.sinirlar.len() != h.sikliklar.len() + 1 {
-        return Err(ic("dağılım: sınır ve sıklık sayıları tutarsız"));
+        return Err(AnalizHatasi::ic("dagilim_tutarsiz", |t| {
+            t.dagilim_tutarsiz.to_string()
+        }));
     }
-    y.cumle(m::DAGILIM_ACIKLAMA)?;
+    y.cumle(m.dagilim_aciklama)?;
     y.bos();
-    y.kalin(0, m::ETIKET_SINIF_ALT, b)?;
-    y.kalin(1, m::ETIKET_SINIF_UST, b)?;
-    y.kalin(2, m::ETIKET_SIKLIK, b)?;
+    y.kalin(0, m.etiket_sinif_alt, b)?;
+    y.kalin(1, m.etiket_sinif_ust, b)?;
+    y.kalin(2, m.etiket_siklik, b)?;
     y.r += 1;
     // Gözlenen τ̂'nın sınıfı, çekirdekteki kuralla: kendisinden küçük ya da ona eşit iç
     // sınırların sayısı.
@@ -570,15 +583,15 @@ fn dagilim(ws: &mut Worksheet, s: &AnalizSonucu, b: &Bicimler) -> Result<(), Ana
         y.sayi(1, Some(h.sinirlar[k + 1]), Some(&b.uc))?;
         y.tam(2, f)?;
         if k == gozlenen_sinif {
-            y.metin(3, m::GOZLENEN_ISARETI)?;
+            y.metin(3, m.gozlenen_isareti)?;
         }
         y.r += 1;
     }
     y.bos();
-    y.metin(0, m::ETIKET_GOZLENEN)?;
+    y.metin(0, m.etiket_gozlenen)?;
     y.sayi(1, Some(h.gozlenen), Some(&b.uc))?;
     y.r += 1;
-    y.metin(0, m::ETIKET_TANIMSIZ)?;
+    y.metin(0, m.etiket_tanimsiz)?;
     y.tam(1, h.tanimsiz)?;
     y.r += 1;
     y.ws.set_column_width(0, 20).map_err(hata)?;
@@ -594,12 +607,15 @@ fn f(x: f64) -> String {
 /// Parametreler (spec §4.2; Görev 11 kararı 5): sonuç dosyasındaki düzen (Anahtar, Açıklama,
 /// Değer), ardından analiz JSON'unun parçaları. Analiz tohumu her yerde metindir.
 /// Çalışma ölçümleri (`analiz_zamani`, `on_cekim_*`, `sure_sn`) yalnızca buradaki satırlardadır;
-/// analiz JSON'u sonucun kendisidir ve onları içermez.
+/// analiz JSON'u sonucun kendisidir ve onları içermez. Anahtarlar ve değerler makine içindir
+/// (iki dilde aynı); açıklamalar dosyanın dilindedir.
 fn parametreler(
     ws: &mut Worksheet,
     s: &AnalizSonucu,
     olcum: &CalismaOlcumleri,
+    t: &Metinler,
 ) -> Result<(), AnalizHatasi> {
+    let m = &t.analiz.excel;
     let saniye = olcum.zaman_unix_ms.div_euclid(1000);
     let mut y = Yazici { ws, r: 0 };
     let satir = |y: &mut Yazici, a: &str, b: &str, d: &str| -> Result<(), AnalizHatasi> {
@@ -610,12 +626,7 @@ fn parametreler(
         y.r += 1;
         Ok(())
     };
-    satir(
-        &mut y,
-        m::ETIKET_ANAHTAR,
-        m::ETIKET_ACIKLAMA,
-        m::ETIKET_DEGER,
-    )?;
+    satir(&mut y, m.etiket_anahtar, m.etiket_aciklama, m.etiket_deger)?;
     let tur = match s.istek.tur {
         SonucTuru::Sayi => "Sayi",
         SonucTuru::EvetHayir => "EvetHayir",
@@ -623,93 +634,81 @@ fn parametreler(
     let alfa = serde_json::to_value(s.istek.alfa)
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))
-        .ok_or_else(|| ic("parametreler: α yazılamadı"))?;
+        .ok_or_else(|| AnalizHatasi::ic("alfa_yazilamadi", |t| t.alfa_yazilamadi.to_string()))?;
     let o = &olcum.on_cekim;
     let satirlar: [(&str, &str, String); 21] = [
-        ("arac_surumu", m::P_ARAC_SURUMU, s.surum.clone()),
+        ("arac_surumu", m.p_arac_surumu, s.surum.clone()),
         // Atama dosyasındaki değer, olduğu gibi (beş noktadaki kararlar 2); yoksa "-".
         (
             "atama_zamani",
-            m::P_ATAMA_ZAMANI,
+            m.p_atama_zamani,
             s.atama_zamani.clone().unwrap_or_default(),
         ),
-        ("analiz_zamani", m::P_ANALIZ_ZAMANI, iso_utc(saniye)),
-        ("dosya_sha256", m::P_DOSYA_SHA256, s.dosya_sha256.clone()),
-        ("parmak_izi", m::P_PARMAK_IZI, s.parmak_izi.clone()),
+        ("analiz_zamani", m.p_analiz_zamani, iso_utc(saniye)),
+        ("dosya_sha256", m.p_dosya_sha256, s.dosya_sha256.clone()),
+        ("parmak_izi", m.p_parmak_izi, s.parmak_izi.clone()),
         (
             "analiz_tohumu",
-            m::P_ANALIZ_TOHUMU,
+            m.p_analiz_tohumu,
             tohum_metni(s.analiz_tohumu),
         ),
-        ("b", m::P_B, s.b.to_string()),
-        ("alfa", m::P_ALFA, alfa),
-        ("sonuc_sutunu", m::P_SONUC_SUTUNU, s.istek.sutun.clone()),
-        ("sonuc_turu", m::P_SONUC_TURU, tur.to_string()),
-        (
-            "on_cekim_deneme",
-            m::P_ON_CEKIM_DENEME,
-            o.deneme.to_string(),
-        ),
-        ("on_cekim_kabul", m::P_ON_CEKIM_KABUL, o.kabul.to_string()),
+        ("b", m.p_b, s.b.to_string()),
+        ("alfa", m.p_alfa, alfa),
+        ("sonuc_sutunu", m.p_sonuc_sutunu, s.istek.sutun.clone()),
+        ("sonuc_turu", m.p_sonuc_turu, tur.to_string()),
+        ("on_cekim_deneme", m.p_on_cekim_deneme, o.deneme.to_string()),
+        ("on_cekim_kabul", m.p_on_cekim_kabul, o.kabul.to_string()),
         (
             "on_cekim_kabul_orani",
-            m::P_ON_CEKIM_KABUL_ORANI,
+            m.p_on_cekim_kabul_orani,
             f(o.kabul_orani),
         ),
         (
             "on_cekim_farkli_atama",
-            m::P_ON_CEKIM_FARKLI,
+            m.p_on_cekim_farkli,
             o.farkli_atama.to_string(),
         ),
-        (
-            "farkli_atama",
-            m::P_FARKLI_ATAMA,
-            s.farkli_atama.to_string(),
-        ),
-        ("en_kucuk_p", m::P_EN_KUCUK_P, f(s.en_kucuk_p)),
+        ("farkli_atama", m.p_farkli_atama, s.farkli_atama.to_string()),
+        ("en_kucuk_p", m.p_en_kucuk_p, f(s.en_kucuk_p)),
         (
             "tanimsiz_atama",
-            m::P_TANIMSIZ,
+            m.p_tanimsiz,
             s.her_zaman_uc.tanimsiz.to_string(),
         ),
         (
             "ayni_bolunme",
-            m::P_AYNI_BOLUNME,
+            m.p_ayni_bolunme,
             s.her_zaman_uc.ayni_bolunme.to_string(),
         ),
         (
             "dusen_cekilis",
-            m::P_DUSEN_CEKILIS,
+            m.p_dusen_cekilis,
             s.dusen_cekilis.to_string(),
         ),
-        ("sure_sn", m::P_SURE, f(olcum.sure_sn)),
+        ("sure_sn", m.p_sure, f(olcum.sure_sn)),
         (
             "denetim_kapsami",
-            m::P_DENETIM_KAPSAMI,
-            m::DENETIM_KAPSAMI.to_string(),
+            m.p_denetim_kapsami,
+            m.denetim_kapsami.to_string(),
         ),
     ];
     for (a, b, d) in &satirlar {
         satir(&mut y, a, b, d)?;
     }
 
-    // Analiz JSON'u: sonucun JSON'u, tohum metin olarak.
+    // Analiz JSON'u: sonucun JSON'u, tohum metin olarak; dilden bağımsız (etiketler yapı).
     y.bos();
-    let mut j = serde_json::to_value(s).map_err(|e| ic(format!("analiz JSON'u: {e}")))?;
+    let json_hatasi =
+        |e: serde_json::Error| AnalizHatasi::ic("analiz_json", |t| (t.analiz_json)(&e.to_string()));
+    let mut j = serde_json::to_value(s).map_err(json_hatasi)?;
     j["analiz_tohumu"] = serde_json::Value::String(tohum_metni(s.analiz_tohumu));
-    let tam = serde_json::to_string(&j).map_err(|e| ic(format!("analiz JSON'u: {e}")))?;
+    let tam = serde_json::to_string(&j).map_err(json_hatasi)?;
     let parcalar = json_parcala(&tam, JSON_HUCRE_SINIRI);
     for (i, p) in parcalar.iter().enumerate() {
         satir(
             &mut y,
             &format!("analiz_json_{}", i + 1),
-            &format!(
-                "{} {}/{} {}",
-                m::P_JSON,
-                i + 1,
-                parcalar.len(),
-                m::P_JSON_SONRA
-            ),
+            &(m.json_parcasi)(i + 1, parcalar.len()),
             p,
         )?;
     }

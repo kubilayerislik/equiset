@@ -40,6 +40,11 @@ pub const EN: Metinler = Metinler {
         parametreler: "Parameters",
         apa_tr: "APA Tablo",
         apa_en: "APA Table",
+        ozet: "Summary",
+        ayrilma: "Attrition",
+        analiz_denge: "Balance (analysis sample)",
+        tabakalar: "Strata",
+        dagilim: "Randomization distribution",
     },
     // Ayrıntılar kesin (proje sahibi, 27 Aralık 2026; K10: "category").
     ayrinti: AyrintiMetinleri {
@@ -208,6 +213,7 @@ pub const EN: Metinler = Metinler {
         varsayilan_deney: "Treatment",
         varsayilan_kontrol: "Control",
     },
+    analiz: super::en_analiz::ANALIZ,
 };
 
 /// APA kalıpları (v0.3.1'deki İngilizce APA metinleri; apa/tablo.rs'ten taşındı).

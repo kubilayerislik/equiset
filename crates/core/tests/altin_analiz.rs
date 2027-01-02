@@ -27,6 +27,7 @@ use std::io::Cursor;
 
 use analiz_senaryolar::{istek, kitap_oku, kitap_yaz};
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
+use equiset_core::Dil;
 use equiset_core::analiz::{
     Analiz, AnalizIstegi, BlokSonucu, CalismaOlcumleri, OnCekimOzeti, analiz_yaz,
 };
@@ -81,7 +82,7 @@ fn sayfalar(xlsx: &[u8]) -> Value {
             .rows()
             .map(|s| {
                 let mut v: Vec<String> = s.iter().map(hucre).collect();
-                if ad == "Parametreler" && v.len() > 2 {
+                if (ad == "Parametreler" || ad == "Parameters") && v.len() > 2 {
                     if v[0] == "s:dosya_sha256" {
                         v[2] = format!("s:{GIRDI}");
                     } else if v[0].starts_with("s:analiz_json_") {
@@ -97,12 +98,12 @@ fn sayfalar(xlsx: &[u8]) -> Value {
 }
 
 /// Ürün akışıyla analiz; altın kaydı.
-fn uret(girdi: &[u8], ist: AnalizIstegi) -> Value {
+fn uret(girdi: &[u8], ist: AnalizIstegi, dil: Dil) -> Value {
     let mut a = Analiz::kur(girdi, ist).unwrap_or_else(|e| panic!("{e}"));
     while !a.on_cekim().step(1_000).bitti {}
     let bloklar: Vec<BlokSonucu> = (0..100).map(|i| a.blok(i)).collect();
     let s = a.bitir(bloklar).unwrap_or_else(|e| panic!("{e}"));
-    let xlsx = analiz_yaz(&s, &OLCUM).unwrap();
+    let xlsx = analiz_yaz(&s, &OLCUM, dil).unwrap();
     let mut sonuc = serde_json::to_value(&s).unwrap();
     sonuc["analiz_tohumu"] = Value::String(tohum_metni(s.analiz_tohumu));
     assert_eq!(sonuc["dosya_sha256"], Value::String(sha(girdi)));
@@ -126,8 +127,8 @@ fn anlamsal(v: &Value) -> (Value, Value) {
     (v["sonuc"].clone(), v["sayfalar"].clone())
 }
 
-fn dogrula(ad: &str, girdi: &[u8], ist: AnalizIstegi, gomulu: &str) {
-    let yeni = uret(girdi, ist);
+fn dogrula(ad: &str, girdi: &[u8], ist: AnalizIstegi, dil: Dil, gomulu: &str) {
+    let yeni = uret(girdi, ist, dil);
     #[cfg(not(target_family = "wasm"))]
     if std::env::var("EQUISET_ALTIN_GUNCELLE").as_deref() == Ok("1") {
         let eski: Value = std::fs::read_to_string(yol(ad))
@@ -203,9 +204,13 @@ fn tumu_senaryo(ad: &str) -> (Vec<u8>, AnalizIstegi) {
     (s.xlsx, s.istek)
 }
 
-/// `altin!(ad, (girdi, istek))`: `testdata/altin-analiz/<ad>.json` ile karşılaştıran test.
+/// `altin!(ad, (girdi, istek))`: `testdata/altin-analiz/<ad>.json` ile karşılaştıran test; analiz
+/// Excel'i Türkçe arayüzde yazılır. `altin!(ad, (girdi, istek), dil)`: verilen arayüz dilinde.
 macro_rules! altin {
     ($(#[$m:meta])* $ad:ident, $girdi_istek:expr) => {
+        altin!($(#[$m])* $ad, $girdi_istek, Dil::Tr);
+    };
+    ($(#[$m:meta])* $ad:ident, $girdi_istek:expr, $dil:expr) => {
         #[test]
         $(#[$m])*
         fn $ad() {
@@ -214,6 +219,7 @@ macro_rules! altin {
                 stringify!($ad),
                 &girdi,
                 ist,
+                $dil,
                 include_str!(concat!("../../../testdata/altin-analiz/", stringify!($ad), ".json")),
             );
         }
@@ -322,7 +328,7 @@ fn siralanmis_atama() {
     izgara.sort_by(|a, b| hucre(&b[0]).cmp(&hucre(&a[0])));
     izgara.insert(0, baslik);
     let siralanmis = kitap_yaz(&kitap);
-    let yeni = uret(&siralanmis, istek());
+    let yeni = uret(&siralanmis, istek(), Dil::Tr);
     let beklenen: Value = serde_json::from_str(include_str!(
         "../../../testdata/altin-analiz/v030_ornek_kucuk.json"
     ))

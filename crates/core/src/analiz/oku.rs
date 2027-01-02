@@ -12,11 +12,10 @@ use std::io::Cursor;
 use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
 use sha2::{Digest, Sha256};
 
-use crate::analiz::hata::{AnalizHatasi, SatirNoNedeni};
-use crate::analiz::metinler::tr as m;
+use crate::analiz::hata::{AnalizHatasi, AtamaAdlari, Kimlik, SatirNoNedeni, UretimNedeni};
 use crate::error::Ayrinti;
 use crate::io::sayfa::{SayfaGorevi, parametreler_sayfasi, sayfa_bul};
-use crate::metin::{Dil, TANINAN};
+use crate::metin::{AnalizOkunamadiMetinleri, TANINAN};
 use crate::{Cell, CoreError, Grup, ParsedRow, ParsedSheet, SonucParametreleri};
 use crate::{parametreler_oku, parse_sheet, sutun_harfi};
 
@@ -45,9 +44,11 @@ pub struct AnalizDosyasi {
     /// `aday_hucreleri[j][i]`: `adaylar[j]` sütununun sayfa satırı `i`'deki hücresi. Excel hata
     /// hücreleri `Cell::Error` olarak korunur.
     pub aday_hucreleri: Vec<Vec<Cell>>,
-    /// Sayfa satırı sırasıyla: kimlik sütunu varsa ve hücre doluysa onun metni, değilse
-    /// "Satır N" (`Satır no`). Yalnızca listeleme içindir; eşleştirme `Satır no` ile yapılır.
-    pub kimlikler: Vec<String>,
+    /// Sayfa satırı sırasıyla: kimlik sütunu varsa ve hücre doluysa o hücre, değilse `Satır no`
+    /// (iletide "Satır N" / "Row N"). Yalnızca listeleme içindir; eşleştirme `Satır no` ile yapılır.
+    pub kimlikler: Vec<Kimlik>,
+    /// İletilerdeki adlar: Atama sayfasının ve ek sütunların dosyadaki adları.
+    pub adlar: AtamaAdlari,
     /// Parametreler'deki `n_toplam` satırı (C sütunu): atamada girdi sayfasının kişi satırı
     /// sayısı. Yalnızca yeniden üretim tutmadığında iletiyi seçer (satır silmeyin); ayrı bir
     /// denetim değildir. Satır yoksa ya da tam sayı değilse `None`.
@@ -58,31 +59,20 @@ pub struct AnalizDosyasi {
     pub atama_zamani: Option<String>,
 }
 
-fn parametre_hatasi(ayrinti: impl Into<String>) -> AnalizHatasi {
-    AnalizHatasi::Cekirdek(CoreError::ParametrelerOkunamadi(Ayrinti::ham(
-        ayrinti.into(),
+/// Parametreler okunamadı: ayrıntı `AnalizOkunamadiMetinleri`'nin bir alanından, iki dilde.
+fn parametre_hatasi(
+    anahtar: &'static str,
+    f: impl Fn(&AnalizOkunamadiMetinleri) -> String,
+) -> AnalizHatasi {
+    AnalizHatasi::Cekirdek(CoreError::ParametrelerOkunamadi(Ayrinti::metinden(
+        anahtar,
+        |m| f(&m.analiz.okunamadi),
     )))
 }
 
-/// Hücrenin listelemede ve iletilerde kullanılan metni.
-pub(crate) fn hucre_metni(c: &Cell) -> String {
-    match c {
-        Cell::Empty => String::new(),
-        Cell::String(s) | Cell::DateTimeIso(s) | Cell::DurationIso(s) | Cell::Error(s) => s.clone(),
-        Cell::Float(f) | Cell::DateTime(f) => f.to_string(),
-        Cell::Int(i) => i.to_string(),
-        Cell::Bool(true) => m::MANTIKSAL_DOGRU.to_string(),
-        Cell::Bool(false) => m::MANTIKSAL_YANLIS.to_string(),
-    }
-}
-
-/// Parametreler sayfası yok: “Parametreler” sayfası yok.
+/// Parametreler sayfası yok (yönlendirme; Görev 20d).
 fn sayfa_yok() -> AnalizHatasi {
-    parametre_hatasi(format!(
-        "\u{201c}{}\u{201d} {}",
-        SayfaGorevi::Parametreler.varsayilan_ad(Dil::Tr),
-        m::OKUNAMADI_SAYFA_YOK
-    ))
+    AnalizHatasi::AnalizParametrelerYok
 }
 
 /// `"0.3.1-dev"` gibi bir sürüm metninin sayısal kısmı; ön sürüm ve derleme ekleri atılır.
@@ -101,9 +91,9 @@ fn kitap_ac(xlsx: &[u8]) -> Result<Xlsx<Cursor<&[u8]>>, AnalizHatasi> {
 }
 
 /// Parametreler sayfasının aralığı. Sayfa adıyla değil içeriğiyle bulunur
-/// (`parametreler_sayfasi`, spec §4.2; İngilizce dosyada adı "Parameters"). Bulunamazsa ileti
-/// Görev 20b'den önceki gibi “Parametreler” sayfası yok der; birden çok aday sayfa çekirdeğin
-/// hatasıyla reddedilir.
+/// (`parametreler_sayfasi`, spec §4.2; İngilizce dosyada adı "Parameters"). Bulunamazsa
+/// `AnalizParametrelerYok` (yönlendirme; Görev 20d); birden çok aday sayfa çekirdeğin hatasıyla
+/// reddedilir.
 fn parametreler_araligi(xlsx: &[u8]) -> Result<calamine::Range<Data>, AnalizHatasi> {
     let mut kitap = kitap_ac(xlsx)?;
     let ad = match parametreler_sayfasi(&mut kitap) {
@@ -115,14 +105,19 @@ fn parametreler_araligi(xlsx: &[u8]) -> Result<calamine::Range<Data>, AnalizHata
 }
 
 /// Atama sayfasının dosyadaki adı: Parametreler'deki `sayfalar` eşlemesindeki ad → Türkçe ad →
-/// İngilizce ad (`sayfa_bul`, spec §4.2). Hiçbiri yoksa Türkçe ad döner: okuma Görev 20b'den
-/// önceki gibi o adla yapılır ve aynı hatayı verir (`SAYFA_YOK`'un sınıfı ayrı bir karar; plan,
-/// Task 20).
+/// İngilizce ad (`sayfa_bul`, spec §4.2). Hiçbiri yoksa `AnalizSayfaYok` (yönlendirme; Görev
+/// 20d): ileti sayfanın dosyanın dilindeki adını söyler (eşlemedeki ad; yoksa dosyanın dilindeki
+/// varsayılan ad).
 fn atama_adi(xlsx: &[u8], p: &SonucParametreleri) -> Result<String, AnalizHatasi> {
-    Ok(
-        sayfa_bul(&kitap_ac(xlsx)?, SayfaGorevi::Atama, Some(&p.sayfalar))
-            .unwrap_or_else(|_| SayfaGorevi::Atama.varsayilan_ad(Dil::Tr).to_string()),
-    )
+    sayfa_bul(&kitap_ac(xlsx)?, SayfaGorevi::Atama, Some(&p.sayfalar)).map_err(|_| {
+        AnalizHatasi::AnalizSayfaYok {
+            sayfa: p
+                .sayfalar
+                .get(&SayfaGorevi::Atama)
+                .cloned()
+                .unwrap_or_else(|| SayfaGorevi::Atama.varsayilan_ad(p.config.dil).to_string()),
+        }
+    })
 }
 
 /// Atama sayfasının ham aralığı. `parse_sheet` hata hücrelerini boşalttığı için aday sütunların
@@ -157,17 +152,15 @@ fn arac_surumu_oku(xlsx: &[u8]) -> Result<String, AnalizHatasi> {
         if matches!(satir.first(), Some(Data::String(a)) if a == ANAHTAR_ARAC_SURUMU) {
             return match satir.get(2) {
                 Some(Data::String(s)) => Ok(s.clone()),
-                _ => Err(parametre_hatasi(format!(
-                    "{ANAHTAR_ARAC_SURUMU} {}",
-                    m::OKUNAMADI_DEGER_METIN_DEGIL
-                ))),
+                _ => Err(parametre_hatasi("deger_metin_degil", |t| {
+                    (t.deger_metin_degil)(ANAHTAR_ARAC_SURUMU)
+                })),
             };
         }
     }
-    Err(parametre_hatasi(format!(
-        "{ANAHTAR_ARAC_SURUMU} {}",
-        m::OKUNAMADI_SATIR_YOK
-    )))
+    Err(parametre_hatasi("satir_yok", |t| {
+        (t.satir_yok)(ANAHTAR_ARAC_SURUMU)
+    }))
 }
 
 /// Parametreler sayfasındaki `olusturma_zamani` satırının değeri (C sütunu), olduğu gibi; satır
@@ -211,12 +204,8 @@ fn satir_no_degeri(c: &Cell) -> Option<u32> {
 /// Atama sayfasının sütunları, `Satır no`, grup etiketleri.
 pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
     let surum = arac_surumu_oku(xlsx)?;
-    let sayisal = surum_coz(&surum).ok_or_else(|| {
-        parametre_hatasi(format!(
-            "{ANAHTAR_ARAC_SURUMU} {}: {surum}",
-            m::OKUNAMADI_SURUM
-        ))
-    })?;
+    let sayisal = surum_coz(&surum)
+        .ok_or_else(|| parametre_hatasi("surum", |t| (t.surum)(ANAHTAR_ARAC_SURUMU, &surum)))?;
     if sayisal < EN_ESKI_SURUM {
         return Err(AnalizHatasi::AnalizSurumDesteklenmiyor { surum });
     }
@@ -227,21 +216,30 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
     // yazdığı Atama sayfasında birleştirilmiş hücre yoktur (proje sahibi, 20 Aralık 2026).
     let atama = atama_adi(xlsx, &parametreler)?;
     if let Some(bolge) = birlesik_bolge(xlsx, &atama)? {
-        return Err(AnalizHatasi::AnalizBirlesikHucre { bolge });
+        return Err(AnalizHatasi::AnalizBirlesikHucre {
+            sayfa: atama,
+            bolge,
+        });
     }
     let ham = parse_sheet(xlsx, &atama, 1)?;
 
     // Sütunlar: özgün sütunlar, ardından dört ek sütun (`atama_basliklari`); sonra adaylar.
     let ek = &parametreler.atama_sutunlari;
+    // İletilerdeki adlar dosyadaki adlardır (Görev 20d, S2).
+    let adlar = AtamaAdlari {
+        sayfa: atama.clone(),
+        satir_no: ek.satir_no.clone(),
+        grup: ek.grup.clone(),
+        tabaka: ek.tabaka.clone(),
+        neden: ek.neden.clone(),
+    };
     let basliklar = &parametreler.atama_basliklari;
     let ek_adlar = [&ek.satir_no, &ek.grup, &ek.tabaka, &ek.neden];
     let n = basliklar
         .len()
         .checked_sub(ek_adlar.len())
         .filter(|&n| basliklar[n..].iter().eq(ek_adlar))
-        .ok_or_else(|| {
-            parametre_hatasi(format!("atama_basliklari, {}", m::OKUNAMADI_EK_SUTUNLAR))
-        })?;
+        .ok_or_else(|| parametre_hatasi("ek_sutunlar", |t| t.ek_sutunlar.to_string()))?;
     // Katı düzen (proje sahibi, 20 Aralık 2026): ileti beklenen ve bulunan ilk farklı sütunu
     // adıyla yazar.
     if let Some((beklenen, bulunan)) = basliklar
@@ -251,14 +249,12 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
         .find(|(b, h)| *h != Some(*b))
     {
         return Err(AnalizHatasi::AnalizYenidenUretilemedi {
-            neden: format!(
-                "{}: {} \u{201c}{beklenen}\u{201d}, {} \u{201c}{}\u{201d}. {}",
-                m::SUTUNLAR_UYUSMUYOR,
-                m::SUTUN_BEKLENEN,
-                m::SUTUN_BULUNAN,
-                bulunan.map_or(m::SUTUN_YOK, String::as_str),
-                m::SONUC_SUTUNU_EN_SAGA
-            ),
+            adlar: Box::new(adlar),
+            neden: UretimNedeni::SutunDuzeni {
+                beklenen: beklenen.clone(),
+                bulunan: bulunan.cloned(),
+            },
+            satir_silmeyin: false,
         });
     }
     let (i_satir_no, i_grup) = (n, n + 1);
@@ -288,8 +284,9 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
     for satir in satirlar_ham {
         let c = &satir.cells[i_satir_no];
         let hata = |neden| AnalizHatasi::AnalizSatirNo {
+            adlar: Box::new(adlar.clone()),
             satir: satir.excel_row,
-            deger: hucre_metni(c),
+            deger: c.clone(),
             neden,
         };
         let no = satir_no_degeri(c).ok_or_else(|| hata(SatirNoNedeni::PozitifTamSayiDegil))?;
@@ -314,13 +311,12 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
             Cell::String(s) if atanmadi(s) => Grup::Atanmadi,
             diger => {
                 return Err(AnalizHatasi::AnalizYenidenUretilemedi {
-                    neden: format!(
-                        "{}: {} {}, \u{201c}{}\u{201d}",
-                        m::GRUP_TANINMIYOR,
-                        m::SATIR_KUCUK,
-                        satir.excel_row,
-                        hucre_metni(diger)
-                    ),
+                    adlar: Box::new(adlar),
+                    neden: UretimNedeni::GrupTaninmiyor {
+                        satir: satir.excel_row,
+                        hucre: diger.clone(),
+                    },
+                    satir_silmeyin: false,
                 });
             }
         };
@@ -333,31 +329,19 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
             // Sütunun adı gösterilir (kesin metinlerin koşulları, madde 7): yapılandırmadaki sütun
             // tanımından. Ad hiçbir yerde yoksa 1'den sayılan sıra numarası (altın analiz dosyaları
             // kararı, madde 3; proje sahibi, 23 Aralık 2026).
-            let ayrinti = match parametreler.config.columns.iter().find(|c| c.index == k) {
-                Some(c) => format!(
-                    "{} \u{201c}{}\u{201d} {}",
-                    m::OKUNAMADI_KIMLIK_ONCE,
-                    c.header,
-                    m::OKUNAMADI_KIMLIK_SONRA
-                ),
-                None => format!(
-                    "{} ({}{}) {}",
-                    m::OKUNAMADI_KIMLIK_ONCE,
-                    u64::from(k) + 1,
-                    m::OKUNAMADI_KIMLIK_SIRA,
-                    m::OKUNAMADI_KIMLIK_SONRA
-                ),
-            };
-            parametre_hatasi(ayrinti)
+            match parametreler.config.columns.iter().find(|c| c.index == k) {
+                Some(c) => parametre_hatasi("kimlik", |t| (t.kimlik)(&c.header)),
+                None => parametre_hatasi("kimlik_sira", |t| (t.kimlik_sira)(u64::from(k) + 1)),
+            }
         })?),
         None => None,
     };
     let kimlikler = satirlar
         .iter()
         .map(|(no, s)| match kimlik.map(|k| &s.cells[k]) {
-            Some(c) if *c != Cell::Empty => hucre_metni(c),
+            Some(c) if *c != Cell::Empty => Kimlik::Hucre(c.clone()),
             // Kimlik sütunu yok ya da hücre boş: "Satır N" (proje sahibi, 20 Aralık 2026).
-            _ => format!("{} {no}", m::SATIR),
+            _ => Kimlik::SatirNo(*no),
         })
         .collect();
 
@@ -395,6 +379,7 @@ pub fn analiz_dosyasi_oku(xlsx: &[u8]) -> Result<AnalizDosyasi, AnalizHatasi> {
         adaylar,
         aday_hucreleri,
         kimlikler,
+        adlar,
         n_toplam: n_toplam_oku(xlsx)?,
         atama_zamani: atama_zamani_oku(xlsx)?,
     })

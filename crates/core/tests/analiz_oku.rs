@@ -7,17 +7,51 @@
 use calamine::{
     CellErrorType, Data, ExcelDateTime, ExcelDateTimeType, Reader, Xlsx, open_workbook_from_rs,
 };
-use equiset_core::analiz::metinler::tr as metinler;
+use equiset_core::Dil;
 use equiset_core::analiz::{
     AnalizAlfa, AnalizDosyasi, AnalizHatasi, B, BLOK, BLOK_SAYISI, HISTOGRAM_SINIF, KUCUK_GRUP,
-    ON_CEKIM_DENEME, ON_CEKIM_KABUL, SatirNoNedeni, SonucTuru, analiz_dosyasi_oku, onerilen_tur,
-    sonuc_degerleri,
+    Kimlik, ON_CEKIM_DENEME, ON_CEKIM_KABUL, SatirNoNedeni, SonucTuru, analiz_dosyasi_oku,
+    onerilen_tur, sonuc_degerleri,
 };
 use equiset_core::{Cell, Grup};
 use rust_xlsxwriter::{Format, Formula, Workbook};
 use sha2::{Digest, Sha256};
 use std::io::Cursor;
 use std::path::PathBuf;
+
+/// Türkçe ileti metinleri (Görev 20d: `Metinler::analiz`). Ek sütunların adları bu dosyalarda
+/// Türkçedir.
+mod metinler {
+    use equiset_core::metin::{AnalizHataMetinleri, TR};
+
+    const H: AnalizHataMetinleri = TR.analiz.hata;
+    pub const DEGER_BOSLUK: &str = H.deger_bosluk;
+    pub const DEGER_BOS_METIN: &str = H.deger_bos_metin;
+    pub const DEGER_TARIH: &str = H.deger_tarih;
+    pub const SUTUN_BEKLENEN: &str = H.sutun_beklenen;
+    pub const SUTUN_BULUNAN: &str = H.sutun_bulunan;
+    pub const SUTUN_YOK: &str = H.sutun_yok;
+    pub fn sonuc_sutunu_en_saga() -> String {
+        (H.sonuc_sutunu_en_saga)("Satır no", "Grup", "Tabaka", "Atanmama nedeni")
+    }
+}
+
+/// Türkçe iletideki sorunlu hücre listesi: "{kimlik}: “{değer}”" satırları.
+fn liste_metni(e: &AnalizHatasi) -> Vec<(String, String)> {
+    e.to_string()
+        .lines()
+        .skip(1)
+        .filter_map(|s| {
+            let (k, v) = s.split_once(": \u{201c}")?;
+            Some((k.to_string(), v.strip_suffix('\u{201d}')?.to_string()))
+        })
+        .collect()
+}
+
+/// Kimliklerin Türkçe metni.
+fn kimlik_metinleri(d: &AnalizDosyasi) -> Vec<String> {
+    d.kimlikler.iter().map(|k| k.metin(Dil::Tr)).collect()
+}
 
 const V010: &str = "v0.1.0-ornek-kucuk-sonuc.xlsx";
 const V020: &str = "v0.2.0-ornek-kucuk-sonuc.xlsx";
@@ -271,8 +305,8 @@ fn surum_okunur(ad: &str) {
         10
     );
     // Kimlik sütunu var: metni.
-    assert_eq!(d.kimlikler[0], "K001", "{ad}");
-    assert_eq!(d.kimlikler[24], "K025", "{ad}");
+    assert_eq!(kimlik_metinleri(&d)[0], "K001", "{ad}");
+    assert_eq!(kimlik_metinleri(&d)[24], "K025", "{ad}");
     // Dosyanın SHA-256'sı (küçük harfli onaltılık).
     let ozet: String = Sha256::digest(&b)
         .iter()
@@ -378,11 +412,21 @@ fn satir_no_bozuk() {
             AnalizHatasi::AnalizSatirNo {
                 satir,
                 neden: n,
-                deger: d,
+                adlar,
+                ..
             } => {
                 assert_eq!(*satir, 4, "{ad}");
                 assert_eq!(*n, neden, "{ad}");
-                assert_eq!(d, &deger.to_string(), "{ad}");
+                assert_eq!(
+                    (adlar.sayfa.as_str(), adlar.satir_no.as_str()),
+                    ("Atama", "Satır no")
+                );
+                // İletideki değer hücrenin metnidir.
+                let ileti = e.to_string();
+                assert!(
+                    ileti.contains(&format!("Satır 4: \u{201c}{deger}\u{201d}")),
+                    "{ad}: {ileti}"
+                );
             }
             diger => panic!("{ad}: {diger:?}"),
         }
@@ -439,7 +483,14 @@ fn bos_sayilmaz() {
         .collect();
     match &e {
         AnalizHatasi::AnalizSayiDegil { hucreler, kalan } => {
-            assert_eq!(hucreler, &beklenen);
+            let liste: Vec<(String, String)> = hucreler
+                .iter()
+                .map(|(k, c)| {
+                    let Cell::String(s) = c else { panic!("{c:?}") };
+                    (k.metin(Dil::Tr), s.clone())
+                })
+                .collect();
+            assert_eq!(liste, beklenen);
             assert_eq!(*kalan, 0);
         }
         diger => panic!("{diger:?}"),
@@ -469,7 +520,8 @@ fn sayi_degil_en_cok_yirmi() {
         AnalizHatasi::AnalizSayiDegil { hucreler, kalan } => {
             assert_eq!(hucreler.len(), 20);
             assert_eq!(*kalan, 5);
-            assert_eq!(hucreler[0], ("K001".to_string(), "yok".to_string()));
+            assert_eq!(hucreler[0].0.metin(Dil::Tr), "K001");
+            assert_eq!(hucreler[0].1, Cell::String("yok".into()));
         }
         diger => panic!("{diger:?}"),
     }
@@ -481,8 +533,8 @@ fn kimliksiz_satir_no() {
     let b = sutun_ekle(&fikstur(V030), "Kaygı", &sayilar(25));
     let d = oku(&kimliksiz(&b));
     assert_eq!(d.parametreler.config.kimlik_sutunu, None);
-    assert_eq!(d.kimlikler[0], "Satır 2");
-    assert_eq!(d.kimlikler[24], "Satır 26");
+    assert_eq!(kimlik_metinleri(&d)[0], "Satır 2");
+    assert_eq!(kimlik_metinleri(&d)[24], "Satır 26");
 }
 
 /// Kimlik sütunu var ama hücre boşsa da "Satır N" gösterilir (düzeltme turu 1).
@@ -497,11 +549,22 @@ fn bos_kimlik_satir_no() {
     let x = atama_degistir(&b, |izgara| izgara[i + 1][0] = Data::Empty);
     let d = oku(&x);
     let satir = i as u32 + 2;
-    assert_eq!(d.kimlikler[i], format!("Satır {satir}"));
-    assert_eq!(d.kimlikler[i + 1], format!("K{:03}", i + 2));
+    assert_eq!(kimlik_metinleri(&d)[i], format!("Satır {satir}"));
+    assert_eq!(kimlik_metinleri(&d)[i + 1], format!("K{:03}", i + 2));
     match sonuc_degerleri(&d, "Kaygı", SonucTuru::Sayi).unwrap_err() {
-        AnalizHatasi::AnalizSayiDegil { hucreler, .. } => {
-            assert_eq!(hucreler, [(format!("Satır {satir}"), "yok".to_string())]);
+        e @ AnalizHatasi::AnalizSayiDegil { .. } => {
+            let AnalizHatasi::AnalizSayiDegil { hucreler, .. } = &e else {
+                unreachable!()
+            };
+            assert_eq!(
+                hucreler,
+                &[(Kimlik::SatirNo(satir), Cell::String("yok".into()))]
+            );
+            assert!(
+                e.to_string()
+                    .ends_with(&format!("\nSatır {satir}: \u{201c}yok\u{201d}")),
+                "{e}"
+            );
         }
         diger => panic!("{diger:?}"),
     }
@@ -520,12 +583,14 @@ fn hata_hucresi_sayi_degil() {
     let d = oku(&sutun_ekle(&ham, "Kaygı", &degerler));
     for tur in [SonucTuru::Sayi, SonucTuru::EvetHayir] {
         let e = sonuc_degerleri(&d, "Kaygı", tur).unwrap_err();
-        let hucreler = match &e {
-            AnalizHatasi::AnalizSayiDegil { hucreler, .. }
-            | AnalizHatasi::AnalizIkiDegerliKod { hucreler, .. } => hucreler.clone(),
-            diger => panic!("{diger:?}"),
-        };
-        let ilk_iki: Vec<(String, String)> = hucreler.into_iter().take(2).collect();
+        assert!(
+            matches!(
+                &e,
+                AnalizHatasi::AnalizSayiDegil { .. } | AnalizHatasi::AnalizIkiDegerliKod { .. }
+            ),
+            "{e:?}"
+        );
+        let ilk_iki: Vec<(String, String)> = liste_metni(&e).into_iter().take(2).collect();
         assert_eq!(
             ilk_iki,
             [
@@ -551,25 +616,23 @@ fn gorunmeyen_degerlerin_adi() {
     degerler[atananlar[2]] = Cell::DateTime(45_000.0);
     let d = oku(&sutun_ekle(&ham, "Kaygı", &degerler));
     match sonuc_degerleri(&d, "Kaygı", SonucTuru::Sayi).unwrap_err() {
-        AnalizHatasi::AnalizSayiDegil { hucreler, kalan } => {
-            assert_eq!(
-                hucreler,
-                [
-                    (
-                        etiketler_kimlik(atananlar[0]),
-                        metinler::DEGER_BOSLUK.to_string()
-                    ),
-                    (
-                        etiketler_kimlik(atananlar[1]),
-                        metinler::DEGER_BOS_METIN.to_string()
-                    ),
-                    (
-                        etiketler_kimlik(atananlar[2]),
-                        metinler::DEGER_TARIH.to_string()
-                    ),
-                ]
-            );
-            assert_eq!(kalan, 0);
+        e @ AnalizHatasi::AnalizSayiDegil { .. } => {
+            let AnalizHatasi::AnalizSayiDegil { kalan, .. } = &e else {
+                unreachable!()
+            };
+            assert_eq!(*kalan, 0);
+            // İletinin listesi: değer yerine adları (Türkçe iletide).
+            let ileti = e.to_string();
+            let satirlar: Vec<&str> = ileti.lines().skip(1).collect();
+            let beklenen: Vec<String> = [
+                (atananlar[0], metinler::DEGER_BOSLUK),
+                (atananlar[1], metinler::DEGER_BOS_METIN),
+                (atananlar[2], metinler::DEGER_TARIH),
+            ]
+            .iter()
+            .map(|&(i, ad)| format!("{}: \u{201c}{ad}\u{201d}", etiketler_kimlik(i)))
+            .collect();
+            assert_eq!(satirlar, beklenen, "{ileti}");
         }
         diger => panic!("{diger:?}"),
     }
@@ -630,8 +693,11 @@ fn evet_hayir() {
     assert_eq!(onerilen_tur(&d.aday_hucreleri[0]), SonucTuru::Sayi);
     let e = sonuc_degerleri(&d, "Olay", SonucTuru::EvetHayir).unwrap_err();
     match &e {
-        AnalizHatasi::AnalizIkiDegerliKod { hucreler, kalan } => {
-            assert_eq!(hucreler, &[(etiketler_kimlik(atanan_ilk), "2".to_string())]);
+        AnalizHatasi::AnalizIkiDegerliKod { kalan, .. } => {
+            assert_eq!(
+                liste_metni(&e),
+                [(etiketler_kimlik(atanan_ilk), "2".to_string())]
+            );
             assert_eq!(*kalan, 0);
         }
         diger => panic!("{diger:?}"),
@@ -709,17 +775,17 @@ fn ozgun_sutunlar_arasina_eklenmis() {
 /// yazar ve sonuç sütununun en sağa, dört araç sütunundan sonra eklenmesini söyler.
 fn sutun_hatasi(xlsx: &[u8], beklenen: &str, bulunan: &str) {
     let e = analiz_dosyasi_oku(xlsx).unwrap_err();
-    let AnalizHatasi::AnalizYenidenUretilemedi { neden } = &e else {
+    let AnalizHatasi::AnalizYenidenUretilemedi { .. } = &e else {
         panic!("{e:?}");
     };
+    let neden = e.to_string();
     let beklenen = format!(
         "{} \u{201c}{beklenen}\u{201d}, {} \u{201c}{bulunan}\u{201d}",
         metinler::SUTUN_BEKLENEN,
         metinler::SUTUN_BULUNAN
     );
     assert!(neden.contains(&beklenen), "{neden}");
-    assert!(neden.contains(metinler::SONUC_SUTUNU_EN_SAGA), "{neden}");
-    assert!(e.to_string().contains(&beklenen), "{e}");
+    assert!(neden.contains(&metinler::sonuc_sutunu_en_saga()), "{neden}");
 }
 
 /// Araç sütunu silinmiş: yerine gelen sütun ya da sütun yokluğu adıyla yazılır.

@@ -18,7 +18,7 @@ use analiz_senaryolar::{
     kitap_oku, sdp_sifir, sonuc_ekle, tasarim_dosyasi, tau_tanimsiz,
 };
 use calamine::Data;
-use equiset_core::analiz::metinler::tr as m;
+use equiset_core::Dil;
 use equiset_core::analiz::{
     Analiz, AnalizSonucu, Aralik, BlokSonucu, CalismaOlcumleri, OnCekimOzeti, analiz_dosyasi_oku,
     analiz_yaz,
@@ -28,6 +28,103 @@ use equiset_core::io::sonuc::JSON_HUCRE_SINIRI;
 use equiset_core::tohum::tohum_metni;
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::SeedableRng;
+
+/// Türkçe analiz metinleri, eski `analiz::metinler::tr` adlarıyla (Görev 20d: metinler
+/// `Metinler::analiz`'e taşındı; testler Türkçe arayüzde yazılan dosyayı sınar). Kalıplar işlevdir.
+#[allow(dead_code)]
+mod m {
+    use equiset_core::metin::TR;
+
+    const X: equiset_core::metin::AnalizExcelMetinleri = TR.analiz.excel;
+    pub const SAYFA_OZET: &str = TR.sayfa.ozet;
+    pub const SAYFA_AYRILMA: &str = TR.sayfa.ayrilma;
+    pub const SAYFA_DENGE: &str = TR.sayfa.analiz_denge;
+    pub const SAYFA_TABAKALAR: &str = TR.sayfa.tabakalar;
+    pub const SAYFA_DAGILIM: &str = TR.sayfa.dagilim;
+    pub const SAYFA_PARAMETRELER: &str = TR.sayfa.parametreler;
+    pub const ANALIZ_ORNEGI_DENGESI_YOK: &str = X.analiz_ornegi_dengesi_yok;
+    pub const ARALIK_IKILI_YOK: &str = X.aralik_ikili_yok;
+    pub const ARALIK_SINIRSIZ: &str = X.aralik_sinirsiz;
+    pub const ARALIK_VARSAYIMI: &str = X.aralik_varsayimi;
+    pub const COKLU_KARSILASTIRMA: &str = X.coklu_karsilastirma;
+    pub const DAGILIM_TAU_YOK: &str = X.dagilim_tau_yok;
+    pub const DENETIM_KAPSAMI: &str = X.denetim_kapsami;
+    pub const DUSEN_TABAKA: &str = X.dusen_tabaka;
+    pub const DUSTU: &str = X.dustu;
+    pub const ETIKET_ACIKLAMA: &str = X.etiket_aciklama;
+    pub const ETIKET_ANAHTAR: &str = X.etiket_anahtar;
+    pub const ETIKET_ANALIZ_AGIRLIGI: &str = X.etiket_analiz_agirligi;
+    pub const ETIKET_ANALIZ_ALFA: &str = X.etiket_analiz_alfa;
+    pub const ETIKET_ANALIZE_GIREN: &str = X.etiket_analize_giren;
+    pub const ETIKET_ATANAN: &str = X.etiket_atanan;
+    pub const ETIKET_BILGI: &str = X.etiket_bilgi;
+    pub const ETIKET_DEGER: &str = X.etiket_deger;
+    pub const ETIKET_DURUM: &str = X.etiket_durum;
+    pub const ETIKET_G: &str = X.etiket_g;
+    pub const ETIKET_LISTEDE: &str = X.etiket_listede;
+    pub const ETIKET_N_ANALIZ: &str = X.etiket_n_analiz;
+    pub const ETIKET_ORTALAMA: &str = X.etiket_ortalama;
+    pub const ETIKET_P: &str = X.etiket_p;
+    pub const ETIKET_SECENEK: &str = X.etiket_secenek;
+    pub const ETIKET_SINIF_ALT: &str = X.etiket_sinif_alt;
+    pub const ETIKET_SMD_ANALIZ: &str = X.etiket_smd_analiz;
+    pub const ETIKET_SMD_ATAMA: &str = X.etiket_smd_atama;
+    pub const ETIKET_SONUC_SUTUNU: &str = X.etiket_sonuc_sutunu;
+    pub const ETIKET_SONUC_TURU: &str = X.etiket_sonuc_turu;
+    pub const ETIKET_SONUCLU: &str = X.etiket_sonuclu;
+    pub const ETIKET_SS: &str = X.etiket_ss;
+    pub const ETIKET_TABAKA: &str = X.etiket_tabaka;
+    pub const ETIKET_TASARIM_AGIRLIGI: &str = X.etiket_tasarim_agirligi;
+    pub const GOZLENEN_ISARETI: &str = X.gozlenen_isareti;
+    pub const HISTOGRAM_YOK: &str = X.histogram_yok;
+    pub const IKI_KATMAN_A: &str = X.iki_katman_a;
+    pub const IKI_KATMAN_B: &str = X.iki_katman_b;
+    pub const K3D_GIZLI: &str = X.k3d_gizli;
+    pub const KUCUK_ORNEK_UYARISI: &str = X.kucuk_ornek_uyarisi;
+    pub const KUCUK_TABAKA_UYARISI: &str = X.kucuk_tabaka_uyarisi;
+    pub const MC_DUYARLI: &str = X.mc_duyarli;
+    pub const NEDEN_KUCUK_GRUP: &str = X.neden_kucuk_grup;
+    pub const NEDEN_SDP_SIFIR: &str = X.neden_sdp_sifir;
+    pub const SIFIR_HIPOTEZI: &str = X.sifir_hipotezi;
+    pub const TAU_TANIMSIZ: &str = X.tau_tanimsiz;
+    pub const TIRE: &str = X.tire;
+
+    pub fn aralik(duzey: u32) -> String {
+        (X.aralik)(duzey)
+    }
+    pub fn az_kisili_secenek(n: u32) -> String {
+        (X.az_kisili_secenek)(n)
+    }
+    pub fn k3d_tabaka(n: u32) -> String {
+        (X.k3d_tabaka)(n)
+    }
+    pub fn k3e(adlar: &str) -> String {
+        (X.k3e)(adlar)
+    }
+    pub fn atanmayan(n: u32) -> String {
+        (X.atanmayan)(n)
+    }
+    pub fn ayrilma_farki(a: &str, b: &str) -> String {
+        (X.ayrilma_farki)(a, b)
+    }
+    pub fn atanan_grup(g: &str) -> String {
+        (X.atanan_grup)(g)
+    }
+    pub fn sonuclu_grup(g: &str) -> String {
+        (X.sonuclu_grup)(g)
+    }
+    /// Cümlenin değişen yerden önceki parçası (ör. "Atanmamış"): kalıbın işaret değerle
+    /// çağrılmasıyla.
+    fn onek(metin: String, isaret: &str) -> String {
+        metin[..metin.find(isaret).unwrap()].trim_end().to_string()
+    }
+    pub fn atanmayan_onek() -> String {
+        onek((X.atanmayan)(987_654), "987654")
+    }
+    pub fn k3e_onek() -> String {
+        onek((X.k3e)("\u{1}"), "(\u{1}")
+    }
+}
 
 /// Testlerin sabit analiz zamanı: 2026-12-21 12:00:00 UTC.
 const ZAMAN_MS: i64 = 1_797_854_400_000;
@@ -73,7 +170,7 @@ fn kur(ad: &'static str, girdi: Vec<u8>, istek: equiset_core::analiz::AnalizIste
         a.b_ile(B_TEST)
     }
     .unwrap_or_else(|e| panic!("{ad}: {e}"));
-    let xlsx = analiz_yaz(&s, &OLCUM).unwrap_or_else(|e| panic!("{ad}: {e}"));
+    let xlsx = analiz_yaz(&s, &OLCUM, Dil::Tr).unwrap_or_else(|e| panic!("{ad}: {e}"));
     let kitap = kitap_oku(&xlsx);
     Durum {
         ad,
@@ -720,7 +817,7 @@ fn tau_hucresi() {
         let r = satir(izgara, m::ETIKET_P).unwrap();
         assert_eq!(r[1], Data::Float(e.p.p), "{}", d.ad);
         if let Some(Aralik::Sinirli { alt, ust }) = e.aralik {
-            let etiket = format!("{}95 {}", m::ARALIK_ONEK, m::ETIKET_ARALIK);
+            let etiket = m::aralik(95);
             let r = satir(izgara, &etiket).unwrap_or_else(|| panic!("{}: aralık yok", d.ad));
             assert_eq!((&r[1], &r[2]), (&Data::Float(alt), &Data::Float(ust)));
         }
@@ -809,12 +906,7 @@ fn denge_sayfasi() {
                 r.degisken
             );
         }
-        let ozet = format!(
-            "{} {} {}",
-            m::AZ_KISILI_SECENEK_ONCE,
-            dg.az_kisili_secenek,
-            m::AZ_KISILI_SECENEK_SONRA
-        );
+        let ozet = m::az_kisili_secenek(dg.az_kisili_secenek);
         assert_eq!(
             metinler(izgara).contains(&ozet.as_str()),
             dg.az_kisili_secenek > 0,
@@ -866,7 +958,8 @@ fn tabakalar_iki_agirlik() {
     let mut dusen = 0;
     for (i, t) in d.s.tabakalar.iter().enumerate() {
         let s = &izgara[i + 1];
-        assert_eq!(metin(&s[c_tab]), Some(t.etiket.as_str()));
+        let etiket = t.etiket.goster(Dil::Tr);
+        assert_eq!(metin(&s[c_tab]), Some(etiket.as_str()));
         assert_eq!(s[c_w], Data::Float(t.w_s));
         if t.dustu {
             dusen += 1;
@@ -880,7 +973,7 @@ fn tabakalar_iki_agirlik() {
         let ort = |deney: bool| {
             let v: Vec<f64> = kayit
                 .iter()
-                .filter(|(tb, dn, _)| *tb == t.etiket && *dn == deney)
+                .filter(|(tb, dn, _)| *tb == etiket && *dn == deney)
                 .map(|&(_, _, y)| y)
                 .collect();
             v.iter().sum::<f64>() / v.len() as f64
@@ -899,7 +992,7 @@ fn tabakalar_iki_agirlik() {
 #[test]
 fn ayni_bayt() {
     let d = durum("tabakali");
-    assert_eq!(analiz_yaz(&d.s, &OLCUM).unwrap(), d.xlsx);
+    assert_eq!(analiz_yaz(&d.s, &OLCUM, Dil::Tr).unwrap(), d.xlsx);
 }
 
 /// Özet'teki sayımlar ve tasarım cümlesi; atanmayan değerli cümlesi yalnızca gerektiğinde.
@@ -934,7 +1027,7 @@ fn ozet_sayimlar() {
     assert!(
         !metinler(izgara)
             .iter()
-            .any(|h| h.starts_with(m::ATANMAYAN_ONCE))
+            .any(|h| h.starts_with(&m::atanmayan_onek()))
     );
 }
 
@@ -970,16 +1063,16 @@ fn grup_basliklari_kullanicinin_adlari() {
         .expect("Özet'te grup başlığı yok");
     assert_eq!(baslik.get(2).and_then(metin), Some(b));
     let ayr = sayfa(d, m::SAYFA_AYRILMA);
-    let fark = format!("{} ({a} − {b})", m::ETIKET_AYRILMA_FARKI);
+    let fark = m::ayrilma_farki(a, b);
     let r = satir(ayr, &fark).unwrap_or_else(|| panic!("{fark} yok"));
     assert_eq!(r[1], Data::Float(d.s.ayrilma.fark));
     let tab = &sayfa(d, m::SAYFA_TABAKALAR)[0];
     let basliklar: Vec<&str> = tab.iter().filter_map(metin).collect();
     for beklenen in [
-        format!("{} ({a})", m::ETIKET_ATANAN),
-        format!("{} ({b})", m::ETIKET_ATANAN),
-        format!("{} ({a})", m::ETIKET_SONUCLU),
-        format!("{} ({b})", m::ETIKET_SONUCLU),
+        m::atanan_grup(a),
+        m::atanan_grup(b),
+        m::sonuclu_grup(a),
+        m::sonuclu_grup(b),
     ] {
         assert!(basliklar.contains(&beklenen.as_str()), "{beklenen}");
     }
@@ -1092,7 +1185,7 @@ fn sdp_sifir_cumlesi() {
 }
 
 fn ozet_metinleri(s: &AnalizSonucu) -> Vec<String> {
-    let x = analiz_yaz(s, &OLCUM).unwrap();
+    let x = analiz_yaz(s, &OLCUM, Dil::Tr).unwrap();
     let k = kitap_oku(&x);
     let izgara = &k.iter().find(|(a, _)| a == m::SAYFA_OZET).unwrap().1;
     metinler(izgara).into_iter().map(str::to_string).collect()
@@ -1108,14 +1201,14 @@ fn kosullu_cumleler() {
     assert!(!e.duyarli && d.s.atanmayan_degerli == 0);
     let once = ozet_metinleri(&d.s);
     assert!(!once.iter().any(|h| h == m::MC_DUYARLI));
-    assert!(!once.iter().any(|h| h.starts_with(m::ATANMAYAN_ONCE)));
+    assert!(!once.iter().any(|h| h.starts_with(&m::atanmayan_onek())));
 
     let mut s = d.s.clone();
     s.etki.as_mut().unwrap().duyarli = true;
     s.atanmayan_degerli = 3;
     let sonra = ozet_metinleri(&s);
     assert!(sonra.iter().any(|h| h == m::MC_DUYARLI));
-    let atanmayan = format!("{} 3 {}", m::ATANMAYAN_ONCE, m::ATANMAYAN_SONRA);
+    let atanmayan = m::atanmayan(3);
     assert!(sonra.contains(&atanmayan), "{atanmayan}");
 
     // ARALIK_VARSAYIMI: sınırlı aralık ve bütün gerçek sayılar → var; 0/1 sonuç (aralık yok) → yok.
@@ -1141,11 +1234,7 @@ fn denge_ozet_satiri_var() {
             .as_ref()
             .unwrap()
             .az_kisili_secenek;
-    let ozet = format!(
-        "{} {n} {}",
-        m::AZ_KISILI_SECENEK_ONCE,
-        m::AZ_KISILI_SECENEK_SONRA
-    );
+    let ozet = m::az_kisili_secenek(n);
     assert!(metinler(sayfa(d, m::SAYFA_DENGE)).contains(&ozet.as_str()));
 }
 
@@ -1185,7 +1274,7 @@ fn k3d_tabakalar_sayfasi() {
                 }
             }
         }
-        let cumle = format!("{} {n_gizli} {}", m::K3D_TABAKA_ONCE, m::K3D_TABAKA_SONRA);
+        let cumle = m::k3d_tabaka(n_gizli as u32);
         assert_eq!(
             metinler(izgara).contains(&cumle.as_str()),
             n_gizli > 0,
@@ -1260,13 +1349,14 @@ fn k3d_gizli_sayilar_dosyada_yok() {
         for &i in &gizli {
             let t = &d.s.tabakalar[i];
             let s = &izgara[i + 1];
-            assert_eq!(metin(&s[0]), Some(t.etiket.as_str()));
+            let etiket = t.etiket.goster(Dil::Tr);
+            assert_eq!(metin(&s[0]), Some(etiket.as_str()));
             let g = Data::String(m::K3D_GIZLI.into());
-            assert_eq!((&s[6], &s[7]), (&g, &g), "{}: {}", d.ad, t.etiket);
+            assert_eq!((&s[6], &s[7]), (&g, &g), "{}: {etiket}", d.ad);
             let mut beklenen = vec![f64::from(t.m_s), t.w_s];
             if !t.dustu {
                 let Data::Float(w) = s[3] else {
-                    panic!("{}: {}: analiz ağırlığı", d.ad, t.etiket)
+                    panic!("{}: {etiket}: analiz ağırlığı", d.ad)
                 };
                 beklenen.push(w);
             }
@@ -1274,9 +1364,8 @@ fn k3d_gizli_sayilar_dosyada_yok() {
             assert_eq!(
                 sayilar(std::slice::from_ref(s)),
                 beklenen,
-                "{}: {}",
-                d.ad,
-                t.etiket
+                "{}: {etiket}",
+                d.ad
             );
         }
         // Analiz JSON'u.
@@ -1314,8 +1403,12 @@ fn k3d_gizli_sayilar_dosyada_yok() {
                     continue;
                 }
                 for &i in &gizli {
-                    let etiket = d.s.tabakalar[i].etiket.as_str();
-                    if !s.iter().filter_map(metin).any(|h| h.contains(etiket)) {
+                    let etiket = d.s.tabakalar[i].etiket.goster(Dil::Tr);
+                    if !s
+                        .iter()
+                        .filter_map(metin)
+                        .any(|h| h.contains(etiket.as_str()))
+                    {
                         continue;
                     }
                     assert_eq!(ad, m::SAYFA_DENGE, "{}: {ad}: {s:?}", d.ad);
@@ -1323,9 +1416,10 @@ fn k3d_gizli_sayilar_dosyada_yok() {
                         d.s.analiz_ornegi_dengesi
                             .as_ref()
                             .and_then(|a| {
-                                a.satirlar
-                                    .iter()
-                                    .find(|r| r.duzey.as_deref() == metin(&s[1]))
+                                a.satirlar.iter().find(|r| {
+                                    r.duzey.as_ref().map(|d| d.goster(Dil::Tr)).as_deref()
+                                        == metin(&s[1])
+                                })
                             })
                             .unwrap_or_else(|| panic!("{}: {s:?}", d.ad));
                     assert_eq!(
@@ -1366,7 +1460,7 @@ fn k3d_sinif_ici_tamamlayici() {
                 d.s.tabakalar
                     .iter()
                     .filter(|t| f(t))
-                    .map(|t| il_adi(&t.etiket))
+                    .map(|t| il_adi(&t.etiket.goster(Dil::Tr)))
                     .collect();
             v.sort();
             v
@@ -1406,7 +1500,7 @@ fn tabakalama_adlari(d: &Durum) -> Vec<String> {
 
 /// K3e cümlesi, yer tutucu metinden: adlar ", " ile birleşir.
 fn k3e_cumlesi(adlar: &[String]) -> String {
-    format!("{} ({}) {}", m::K3E_ONCE, adlar.join(", "), m::K3E_SONRA)
+    m::k3e(&adlar.join(", "))
 }
 
 /// K3e (proje sahibi, 23 Aralık 2026): tabakalama sütunlarının satırları ne "Analiz örneğinde
@@ -1428,7 +1522,9 @@ fn k3e_tabakalama_satirlari_yok() {
             tabakasiz += 1;
             assert!(dg.tabakalama_sutunlari.is_empty(), "{}", d.ad);
             assert!(
-                !metinler(izgara).iter().any(|h| h.starts_with(m::K3E_ONCE)),
+                !metinler(izgara)
+                    .iter()
+                    .any(|h| h.starts_with(&m::k3e_onek())),
                 "{}",
                 d.ad
             );
@@ -1505,7 +1601,9 @@ fn k3e_cokmus_tasarim() {
     assert!(dg.tabakalama_sutunlari.is_empty());
     let izgara = sayfa(d, m::SAYFA_DENGE);
     assert!(
-        !metinler(izgara).iter().any(|h| h.starts_with(m::K3E_ONCE)),
+        !metinler(izgara)
+            .iter()
+            .any(|h| h.starts_with(&m::k3e_onek())),
         "K3e cümlesi var"
     );
     assert_eq!(metin(hucre(izgara, 0, 0)), Some(m::ETIKET_BILGI));
@@ -1543,14 +1641,16 @@ fn k3e_cokmus_tasarim() {
             let sonucta = dg
                 .satirlar
                 .iter()
-                .any(|s| s.degisken == sutun && s.duzey == duzey);
+                .any(|s| s.degisken == sutun && s.duzey == r.duzey);
             let sayfada = izgara.iter().any(|s| {
                 s.first().and_then(metin) == Some(sutun)
                     && s.get(1).and_then(metin) == duzey.as_deref()
             });
+            // Analiz JSON'unda seçenek yapıdır (Görev 20d; dilden bağımsız).
+            let json_duzey = serde_json::to_value(&r.duzey).unwrap();
             let jsonda = json_satirlari
                 .iter()
-                .any(|s| s["degisken"] == sutun && s["duzey"].as_str() == duzey.as_deref());
+                .any(|s| s["degisken"] == sutun && s["duzey"] == json_duzey);
             assert_eq!(
                 (sonucta, sayfada, jsonda),
                 (gosterilmeli, gosterilmeli, gosterilmeli),
@@ -1565,11 +1665,7 @@ fn k3e_cokmus_tasarim() {
     assert!(!dg.satirlar.iter().any(|s| s.degisken == "Okul"));
     // Özet satırı bu satırları sayar (sütunların başka gizli satırı yoktur).
     assert_eq!(dg.az_kisili_secenek as usize, gizli);
-    let ozet = format!(
-        "{} {gizli} {}",
-        m::AZ_KISILI_SECENEK_ONCE,
-        m::AZ_KISILI_SECENEK_SONRA
-    );
+    let ozet = m::az_kisili_secenek(gizli as u32);
     assert!(metinler(izgara).contains(&ozet.as_str()));
 }
 
@@ -1593,7 +1689,11 @@ fn tabakasiz_denge_sayfasi() {
             m::ETIKET_SMD_ANALIZ
         ]
     );
-    assert!(!metinler(izgara).iter().any(|h| h.starts_with(m::K3E_ONCE)));
+    assert!(
+        !metinler(izgara)
+            .iter()
+            .any(|h| h.starts_with(&m::k3e_onek()))
+    );
     assert!(dg.satirlar.iter().any(|s| s.degisken == "X"));
     assert!(dg.satirlar.iter().any(|s| s.degisken == "Bölge"));
     assert_eq!(d.s.tabakalar.len(), 1);

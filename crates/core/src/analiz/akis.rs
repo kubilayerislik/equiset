@@ -45,6 +45,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
+use crate::VERSION;
 use crate::analiz::cekim::{KosulluCekici, OnCekim};
 use crate::analiz::cikarim::{
     Aralik, PDegerleri, ayrilma_p_degerleri, en_kucuk_p, epsilon, guven_araligi, mc_se, p_degerleri,
@@ -64,8 +65,9 @@ use crate::analiz::{
 use crate::apa::yuvarla_metin;
 use crate::balance::{BalanceReport, Ozet, SatirTuru};
 use crate::config::Role;
+use crate::encode::Duzey;
 use crate::rng::analiz_tohumu;
-use crate::{Dil, VERSION};
+use crate::strata::TabakaEtiketi;
 
 /// Ayrılma testinin toleransı (proje sahibi, 20 Aralık 2026): ayrılma farkı oranlar farkıdır
 /// (|fark| ≤ 1), bu yüzden ölçek çarpanı yoktur.
@@ -241,11 +243,16 @@ pub struct AnalizOrnegiDengesi {
 }
 
 /// Analiz örneğinde dengenin bir satırı. `degisken`, `duzey` ve `tur` satırın adıdır (sütun başlığı
-/// ve seçenek adı); kişi değeri değildir. Satır başına kişi sayısı yoktur (K3a).
+/// ve seçenek); kişi değeri değildir. Satır başına kişi sayısı yoktur (K3a).
+///
+/// Ad yapı olarak tutulur (Görev 20d, proje sahibi 2 Ocak 2027): işaretli seçenekler
+/// (`Duzey::Diger`, `Eksik`, `Dogru`, `Yanlis`) ve eksik göstergesi satırı
+/// (`SatirTuru::Gosterge`, adı "Eksik: {degisken}") görünen adlarını ekranda ve Excel yazıcısında
+/// arayüzün dilinde alır.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DengeSatiri {
     pub degisken: String,
-    pub duzey: Option<String>,
+    pub duzey: Option<Duzey>,
     pub tur: SatirTuru,
     /// Atamadaki SMD (atamanın kendi denge raporundan; Görev 11 kararı 1 (b)). `smd` ile aynı
     /// yuvarlama (2 ondalık, −0 yok); satır gizliyse iki SMD de yoktur.
@@ -290,9 +297,9 @@ impl AnalizOrnegiDengesi {
         tabakalama_sutunlari: Vec<String>,
     ) -> Result<AnalizOrnegiDengesi, AnalizHatasi> {
         if r.satirlar.len() != atama.satirlar.len() {
-            return Err(ic(
-                "daralt: analiz örneği ve atama raporlarının satır sayısı farklı",
-            ));
+            return Err(AnalizHatasi::ic("daralt_satir_sayisi", |t| {
+                t.daralt_satir_sayisi.to_string()
+            }));
         }
         // 1. Eşik (K3a, K3b madde 2): seçenek ve eksik göstergesi satırları, ATAMA ANINDAKİ
         //    sayılarla (`atama`) gruplardan birinde 10'dan azsa gizlenir. Analiz örneğinin
@@ -303,19 +310,18 @@ impl AnalizOrnegiDengesi {
         let mut gizli = Vec::with_capacity(r.satirlar.len());
         for (s, a) in r.satirlar.iter().zip(&atama.satirlar) {
             if (&s.degisken, &s.duzey, s.tur) != (&a.degisken, &a.duzey, a.tur) {
-                return Err(ic(format!(
-                    "daralt: satırlar eşleşmiyor ({} / {})",
-                    s.degisken, a.degisken
-                )));
+                return Err(AnalizHatasi::ic("daralt_eslesmiyor", |t| {
+                    (t.daralt_eslesmiyor)(&s.degisken, &a.degisken)
+                }));
             }
             let g = match a.tur {
                 SatirTuru::Sayisal => false,
                 SatirTuru::Duzey | SatirTuru::Gosterge => {
                     let sayi = |o: &Ozet| match o {
                         Ozet::Oran { sayi, .. } => Ok(*sayi),
-                        Ozet::Sayisal { .. } => {
-                            Err(ic("daralt: seçenek ya da gösterge satırında sayısal özet"))
-                        }
+                        Ozet::Sayisal { .. } => Err(AnalizHatasi::ic("daralt_sayisal_ozet", |t| {
+                            t.daralt_sayisal_ozet.to_string()
+                        })),
                     };
                     sayi(&a.deney)?.min(sayi(&a.kontrol)?) < KUCUK_ORNEK
                 }
@@ -355,7 +361,7 @@ impl AnalizOrnegiDengesi {
             }
             satirlar.push(DengeSatiri {
                 degisken: s.degisken.clone(),
-                duzey: s.duzey.as_ref().map(|d| d.goster(Dil::Tr).into_owned()),
+                duzey: s.duzey.clone(),
                 tur: s.tur,
                 smd_atama: a.smd.map(smd_yuvarla),
                 smd: s.smd.map(smd_yuvarla),
@@ -407,9 +413,11 @@ pub struct Ayrilma {
 }
 
 /// Tabakalar sayfasının bir satırı (koruma ilkesi: yalnızca sayılar, ağırlık, düştü mü).
+/// Etiket yapı olarak tutulur; metni ekranda ve Excel yazıcısında arayüzün dilinde kurulur
+/// (Görev 20d).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TabakaSatiri {
-    pub etiket: String,
+    pub etiket: TabakaEtiketi,
     /// Tabakada atanan kişi sayısı.
     pub m_s: u32,
     /// Tasarım ağırlığı m_s / Σ m_s (yeniden ölçeklenmemiş).
@@ -538,10 +546,6 @@ pub struct Analiz {
     on_cekim: OnCekim<'static>,
 }
 
-fn ic(ayrinti: impl Into<String>) -> AnalizHatasi {
-    AnalizHatasi::IcHata(ayrinti.into())
-}
-
 fn sayi(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
@@ -667,20 +671,20 @@ impl Analiz {
     /// çekimin özeti sonuçta yoktur (çalışma ölçümleri; [`Analiz::on_cekim_ozeti`]).
     pub fn bitir(self, bloklar: Vec<BlokSonucu>) -> Result<AnalizSonucu, AnalizHatasi> {
         if bloklar.len() != BLOK_SAYISI as usize {
-            return Err(ic(format!(
-                "bitir: {} blok geldi, {BLOK_SAYISI} beklenirdi",
-                bloklar.len()
-            )));
+            return Err(AnalizHatasi::ic("bitir_blok_sayisi", |t| {
+                (t.bitir_blok_sayisi)(bloklar.len(), BLOK_SAYISI)
+            }));
         }
         for (i, b) in bloklar.iter().enumerate() {
             if b.i as usize != i {
-                return Err(ic(format!("bitir: {i}. sırada blok {} var", b.i)));
+                return Err(AnalizHatasi::ic("bitir_blok_sirasi", |t| {
+                    (t.bitir_blok_sirasi)(i, b.i)
+                }));
             }
             if b.kayitlar.len() != BLOK as usize {
-                return Err(ic(format!(
-                    "bitir: blok {i}'de {} kayıt var, {BLOK} beklenirdi",
-                    b.kayitlar.len()
-                )));
+                return Err(AnalizHatasi::ic("bitir_kayit_sayisi", |t| {
+                    (t.bitir_kayit_sayisi)(i, b.kayitlar.len(), BLOK)
+                }));
             }
         }
         let dusen_cekilis = bloklar.iter().map(|b| b.dusen_cekilis).sum();
@@ -734,7 +738,9 @@ impl Analiz {
     ) -> Result<AnalizSonucu, AnalizHatasi> {
         let on = self.on_cekim.durum();
         if on.deneme == 0 {
-            return Err(ic("bitir: ön çekim yapılmadı"));
+            return Err(AnalizHatasi::ic("bitir_on_cekim_yok", |t| {
+                t.bitir_on_cekim_yok.to_string()
+            }));
         }
         if on.kabul == 0 {
             return Err(AnalizHatasi::AnalizOnCekimKabulYok { deneme: on.deneme });
@@ -954,7 +960,7 @@ impl Analiz {
             .iter()
             .enumerate()
             .map(|(s, tb)| TabakaSatiri {
-                etiket: tb.etiket.goster(Dil::Tr),
+                etiket: tb.etiket.clone(),
                 m_s: o.m_s[s],
                 w_s: f64::from(o.m_s[s]) / m_top as f64,
                 atanan: tabaka_atanan[s],

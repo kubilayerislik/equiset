@@ -6,9 +6,8 @@
 use serde::Serialize;
 
 use crate::Cell;
-use crate::analiz::hata::AnalizHatasi;
-use crate::analiz::metinler::tr as m;
-use crate::analiz::oku::{AnalizDosyasi, hucre_metni};
+use crate::analiz::hata::{AnalizHatasi, Kimlik};
+use crate::analiz::oku::AnalizDosyasi;
 use crate::kriter::Grup;
 
 /// İletide listelenen en çok sorunlu hücre sayısı (spec §4.1 madde 8).
@@ -35,17 +34,6 @@ fn sayi(c: &Cell) -> Option<f64> {
         Cell::Float(f) if f.is_finite() => Some(*f),
         Cell::Int(i) => Some(*i as f64),
         _ => None,
-    }
-}
-
-/// Sorunlu hücreler listesindeki değer: görünmeyen değerler adıyla, hata hücreleri kendi
-/// metniyle (`#N/A`), öbürleri hücre metniyle (proje sahibi, 20 Aralık 2026).
-fn liste_degeri(c: &Cell) -> String {
-    match c {
-        Cell::String(s) if s.is_empty() => m::DEGER_BOS_METIN.to_string(),
-        Cell::String(s) if s.trim().is_empty() => m::DEGER_BOSLUK.to_string(),
-        Cell::DateTime(_) | Cell::DateTimeIso(_) => m::DEGER_TARIH.to_string(),
-        diger => hucre_metni(diger),
     }
 }
 
@@ -85,15 +73,18 @@ pub fn sonuc_degerleri(
         .adaylar
         .iter()
         .position(|a| a == sutun)
-        .ok_or_else(|| AnalizHatasi::IcHata(format!("aday olmayan sütun: {sutun}")))?;
+        .ok_or_else(|| AnalizHatasi::ic("aday_degil", |t| (t.aday_degil)(sutun)))?;
     let hucreler = &d.aday_hucreleri[j];
     if hucreler.len() != d.gruplar.len() || hucreler.len() != d.kimlikler.len() {
-        return Err(AnalizHatasi::IcHata("aday sütunu uzunluğu".into()));
+        return Err(AnalizHatasi::ic("aday_uzunlugu", |t| {
+            t.aday_uzunlugu.to_string()
+        }));
     }
 
     let mut y = Vec::with_capacity(hucreler.len());
     let mut atanmayan_degerli = 0u32;
-    let mut sorunlu: Vec<(String, String)> = Vec::new();
+    // Sorunlu hücreler; değerin metni iletinin dilinde kurulur (`AnalizHatasi::ileti`).
+    let mut sorunlu: Vec<(Kimlik, Cell)> = Vec::new();
     let mut kalan = 0u32;
     for (i, c) in hucreler.iter().enumerate() {
         let bos = *c == Cell::Empty;
@@ -116,7 +107,7 @@ pub fn sonuc_degerleri(
             Some(v) => y.push(Some(v)),
             None => {
                 if sorunlu.len() < LISTE_SINIRI {
-                    sorunlu.push((d.kimlikler[i].clone(), liste_degeri(c)));
+                    sorunlu.push((d.kimlikler[i].clone(), c.clone()));
                 } else {
                     kalan += 1;
                 }

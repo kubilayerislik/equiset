@@ -211,7 +211,11 @@ fn surum2_not_assigned_atanmamis_sayilmaz() {
     assert_eq!(oku(V031).parametreler.bicim_surumu, 2);
     let x = grup_degistir(V031, "Atanmadı", "Not assigned");
     match analiz_dosyasi_oku(&x) {
-        Err(AnalizHatasi::AnalizYenidenUretilemedi { neden }) => {
+        Err(e @ AnalizHatasi::AnalizYenidenUretilemedi { .. }) => {
+            let neden = e.to_string();
+            let neden = neden
+                .strip_prefix("Dosya, kaydedilen tasarımla uyuşmuyor; atama yeniden üretilemiyor: ")
+                .unwrap_or_else(|| panic!("{neden}"));
             assert!(
                 neden.starts_with("Grup sütununda tanınmayan bir grup adı var")
                     && neden.ends_with("\u{201c}Not assigned\u{201d}"),
@@ -230,11 +234,14 @@ fn grup_farki_iletisi_dosyanin_dilinde() {
     let d = oku(&x);
     assert_eq!(say(&d), (14, 15, 15));
     match tasarim_kur(&d) {
-        Err(AnalizHatasi::AnalizYenidenUretilemedi { neden }) => assert!(
-            neden.contains("dosyada \u{201c}Not assigned\u{201d}")
-                && neden.contains("yeniden üretimde \u{201c}Treatment\u{201d}"),
-            "{neden}"
-        ),
+        Err(e @ AnalizHatasi::AnalizYenidenUretilemedi { .. }) => {
+            let neden = e.to_string();
+            assert!(
+                neden.contains("dosyada \u{201c}Not assigned\u{201d}")
+                    && neden.contains("yeniden üretimde \u{201c}Treatment\u{201d}"),
+                "{neden}"
+            )
+        }
         diger => panic!("{:?}", diger.map(|_| ())),
     }
 }

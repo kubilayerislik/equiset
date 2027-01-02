@@ -828,7 +828,11 @@
           "kontrol": 12
         },
         "dustu": false,
-        "etiket": "Ankara",
+        "etiket": {
+          "degerler": [
+            "Ankara"
+          ]
+        },
         "m_s": 24,
         "sonuclu": {
           "deney": 11,
@@ -842,7 +846,11 @@
           "kontrol": 11
         },
         "dustu": false,
-        "etiket": "İstanbul",
+        "etiket": {
+          "degerler": [
+            "İstanbul"
+          ]
+        },
         "m_s": 21,
         "sonuclu": {
           "deney": 10,
@@ -856,7 +864,11 @@
           "kontrol": 6
         },
         "dustu": false,
-        "etiket": "İzmir",
+        "etiket": {
+          "degerler": [
+            "İzmir"
+          ]
+        },
         "m_s": 12,
         "sonuclu": null,
         "w_s": 0.2
@@ -867,7 +879,11 @@
           "kontrol": 1
         },
         "dustu": false,
-        "etiket": "Az kişili seçenekler + Bursa",
+        "etiket": {
+          "kucuk_arti": [
+            "Bursa"
+          ]
+        },
         "m_s": 3,
         "sonuclu": null,
         "w_s": 0.05
@@ -875,5 +891,5 @@
     ],
     "tau_yok": null
   },
-  "xlsx_sha256": "cf8cd5c207a1b39b7429d62e6dfc33818897c3d823e8f728b5a0fc2854674530"
+  "xlsx_sha256": "904d86bf045e4c8584b0b57c8ab85ab58c21063f380d637b9113b8f04a2feb6c"
 }

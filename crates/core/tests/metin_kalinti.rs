@@ -41,6 +41,22 @@ const IZINLI: &[(&str, &[&str], &str)] = &[
         ],
         "CoreError'ın thiserror Display'i yalnız Debug/günlük içindir; arayüz ayrinti_dilde alır, serde yolu gomulu_tohum",
     ),
+    // Görev 20d, P (proje sahibi, 2 Ocak 2027): analiz modunun panik ve `debug_assert` iletileri.
+    (
+        "analiz/akis.rs",
+        &["yuvarla_metin sonlu sayı için sayı metni verir: {metin}"],
+        "panik iletisi (unreachable!): yalnızca yazılım hatasında geliştiriciye görünür, arayüze ulaşmaz",
+    ),
+    (
+        "analiz/cikarim.rs",
+        &["alt {alt} > üst {ust}", "k = {k_sira}, kök sayısı = {}"],
+        "debug_assert iletisi: yalnızca debug derlemesinde, yazılım hatasında geliştiriciye görünür",
+    ),
+    (
+        "analiz/ozet.rs",
+        &["düşmeyen tabakada iki grup da dolu"],
+        "debug_assert iletisi: yalnızca debug derlemesinde, yazılım hatasında geliştiriciye görünür",
+    ),
     (
         "encode/levels.rs",
         &["düzeyin JSON adı yok"],
@@ -57,40 +73,6 @@ const IZINLI: &[(&str, &[&str], &str)] = &[
         "kimlik benzeri başlık tanımada Türkçe büyük İ'nin küçültülmesi; metin değil",
     ),
 ];
-
-/// Mandallı geçici istisna (proje sahibi, 1 Ocak 2027; Görev 20, seçenek B): v0.5.0 analiz
-/// modunun metinleri henüz metin sistemine taşınmadı. `src/analiz/` altındaki kalıntılar en çok
-/// `ANALIZ_MANDALI.1` tanedir (birleştirme günündeki sayı); sayı artarsa ya da bu yolun dışında
-/// yeni bir dize çıkarsa test düşer. Görev 20d bu istisnayı tamamen kaldırır (d'nin gözden
-/// geçirmesi bunu denetler).
-const ANALIZ_MANDALI: (&str, usize, &str) = (
-    "analiz/",
-    156,
-    "Görev 20d'ye kadar: analiz metinleri metin sistemine taşınınca kaldırılır",
-);
-
-/// Mandal: `kalan` (izin listesi dışındaki kalıntılar) içinden `onek` altındakileri ayırır.
-/// Sayıları `tavan`'ı aşarsa `Err`; aşmazsa yolun dışında kalanları döner.
-fn mandal_uygula(
-    kalan: Vec<(String, usize, String)>,
-    onek: &str,
-    tavan: usize,
-) -> Result<Vec<(String, usize, String)>, String> {
-    let (ic, dis): (Vec<_>, Vec<_>) = kalan.into_iter().partition(|(d, _, _)| d.starts_with(onek));
-    if ic.len() > tavan {
-        let liste: Vec<String> = ic
-            .iter()
-            .map(|(d, s, m)| format!("src/{d}:{s}: {m}"))
-            .collect();
-        return Err(format!(
-            "src/{onek} altında {} Türkçe dize sabiti var, mandalın tavanı {tavan} (Görev 20d'ye \
-             kadar yeni analiz metni metin/'e yazılır):\n{}",
-            ic.len(),
-            liste.join("\n")
-        ));
-    }
-    Ok(dis)
-}
 
 const TURKCE_HARFLER: [char; 12] = ['ç', 'ğ', 'ı', 'ö', 'ş', 'ü', 'Ç', 'Ğ', 'İ', 'Ö', 'Ş', 'Ü'];
 
@@ -352,9 +334,6 @@ fn metin_modulu_disinda_turkce_dize_yok() {
                 .any(|(d, m, _)| d == dosya && m.contains(&ic_metin(metin)))
         })
         .collect();
-    let (onek, tavan, neden) = ANALIZ_MANDALI;
-    assert!(!neden.trim().is_empty(), "ANALIZ_MANDALI: neden yazılmamış");
-    let kalan = mandal_uygula(kalan, onek, tavan).unwrap_or_else(|e| panic!("{e}"));
     let liste: Vec<String> = kalan
         .iter()
         .map(|(d, s, m)| format!("src/{d}:{s}: {m}"))
@@ -365,42 +344,6 @@ fn metin_modulu_disinda_turkce_dize_yok() {
          IZINLI'ye yazın):\n{}",
         kalan.len(),
         liste.join("\n")
-    );
-}
-
-/// Mandalın kendisi: tavanda geçer, tavanın bir fazlasında düşer; yolun dışındaki dize her zaman
-/// kalır (sayıdan bağımsız).
-#[test]
-fn analiz_mandali_tavani_asinca_duser() {
-    let kalinti = |d: &str, i: usize| (d.to_string(), i, format!("\"ç{i}\""));
-    let tavanda: Vec<_> = (0..156).map(|i| kalinti("analiz/metinler.rs", i)).collect();
-    assert_eq!(mandal_uygula(tavanda.clone(), "analiz/", 156), Ok(vec![]));
-    let mut fazla = tavanda.clone();
-    fazla.push(kalinti("analiz/akis.rs", 156));
-    assert!(
-        mandal_uygula(fazla, "analiz/", 156).is_err(),
-        "157 kalıntı tavanı (156) aşar; mandal düşmeliydi"
-    );
-    let mut disarida = tavanda;
-    disarida.push(kalinti("rerand.rs", 1));
-    assert_eq!(
-        mandal_uygula(disarida, "analiz/", 156),
-        Ok(vec![kalinti("rerand.rs", 1)])
-    );
-}
-
-/// Mandalın tavanı bugünkü sayıdır: `src/analiz/` altındaki kalıntılar tavanı aşmaz.
-#[test]
-fn analiz_mandali_bugunku_sayida() {
-    let (onek, tavan, _) = ANALIZ_MANDALI;
-    let sayi = kalintilar()
-        .iter()
-        .filter(|(d, _, _)| d.starts_with(onek))
-        .count();
-    println!("src/{onek} altında {sayi} kalıntı, tavan {tavan}");
-    assert!(
-        sayi <= tavan,
-        "src/{onek} altında {sayi} kalıntı, tavan {tavan}"
     );
 }
 

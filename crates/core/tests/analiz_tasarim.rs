@@ -13,8 +13,29 @@ mod ortak;
 
 use calamine::{CellErrorType, Data, Reader, Xlsx, open_workbook_from_rs};
 use equiset_core::Role::{Categorical, Id, Numeric, Unused};
-use equiset_core::analiz::metinler::tr as metinler;
 use equiset_core::analiz::{AnalizDosyasi, AnalizHatasi, Tasarim, analiz_dosyasi_oku, tasarim_kur};
+
+/// Türkçe ileti metinleri (Görev 20d: `Metinler::analiz`). Sütun ve sayfa adları bu dosyalarda
+/// "Atama" ve "Grup"tur.
+mod metinler {
+    use equiset_core::metin::{AnalizHataMetinleri, TR};
+
+    const H: AnalizHataMetinleri = TR.analiz.hata;
+    pub const SATIR_SILMEYIN: &str = H.satir_silmeyin;
+    pub const SATIR: &str = H.satir;
+    pub const YENIDEN_URETILEMEDI: &str = H.yeniden_uretilemedi;
+    pub const M_TUTMADI: &str = H.m_tutmadi;
+    pub const VERI_OZETI_FARKLI: &str = H.veri_ozeti_farkli;
+    pub fn grup_farkli() -> String {
+        (H.grup_farkli)("Grup")
+    }
+    pub fn sutunlar_uyusmuyor() -> String {
+        (H.sutunlar_uyusmuyor)("Atama")
+    }
+    pub fn birlesik_hucre() -> String {
+        (H.birlesik_hucre)("Atama")
+    }
+}
 use equiset_core::{
     AcceptanceProb, Alfa, AllocationConfig, Allocator, Cell, Dil, Grup, MissingMethod, sonuc_yaz,
 };
@@ -142,9 +163,16 @@ fn kur(xlsx: &[u8]) -> Tasarim {
     tasarim_kur(&oku(xlsx)).unwrap_or_else(|e| panic!("{e}"))
 }
 
-fn yeniden_uretilemedi(e: &AnalizHatasi) -> &str {
+/// Yeniden üretim iletisinin nedeni (Türkçe iletinin ": "den sonrası).
+fn yeniden_uretilemedi(e: &AnalizHatasi) -> String {
     match e {
-        AnalizHatasi::AnalizYenidenUretilemedi { neden } => neden,
+        AnalizHatasi::AnalizYenidenUretilemedi { .. } => {
+            let ileti = e.to_string();
+            ileti
+                .strip_prefix(&format!("{}: ", metinler::YENIDEN_URETILEMEDI))
+                .unwrap_or_else(|| panic!("{ileti}"))
+                .to_string()
+        }
         diger => panic!("AnalizYenidenUretilemedi beklenirdi: {diger:?}"),
     }
 }
@@ -288,7 +316,7 @@ fn grup_degistirilmis() {
     });
     let e = tasarim_kur(&oku(&x)).unwrap_err();
     let neden = yeniden_uretilemedi(&e);
-    assert!(neden.contains(metinler::GRUP_FARKLI), "{neden}");
+    assert!(neden.contains(&metinler::grup_farkli()), "{neden}");
     // Satır no = Excel satırı = ızgara dizini + 1.
     let ilk_fark = i.min(j) + 1;
     assert!(
@@ -313,7 +341,7 @@ fn ozgun_hucre_degistirilmis() {
     });
     let e = tasarim_kur(&oku(&x)).unwrap_err();
     let neden = yeniden_uretilemedi(&e);
-    assert!(neden.contains(metinler::GRUP_FARKLI), "{neden}");
+    assert!(neden.contains(&metinler::grup_farkli()), "{neden}");
 }
 
 /// Review Focus 5: özgün sütunların arasına sütun eklenmiş; analiz durur.
@@ -327,7 +355,7 @@ fn araya_sutun_eklenmis() {
     });
     let e = analiz_dosyasi_oku(&x).unwrap_err();
     let neden = yeniden_uretilemedi(&e);
-    assert!(neden.contains(metinler::SUTUNLAR_UYUSMUYOR), "{neden}");
+    assert!(neden.contains(&metinler::sutunlar_uyusmuyor()), "{neden}");
 }
 
 /// Birleştirilmiş hücre (proje sahibi, 20 Aralık 2026): sonuç sütununda iki hücre birleştirilmiş;
@@ -339,12 +367,12 @@ fn birlestirilmis_hucre_durur() {
     let x = kitap_yaz(&kitap_oku(&b), &[("Atama", 11, 10, 12, 10)]);
     let e = analiz_dosyasi_oku(&x).unwrap_err();
     assert!(
-        matches!(&e, AnalizHatasi::AnalizBirlesikHucre { bolge } if bolge == "K12:K13"),
+        matches!(&e, AnalizHatasi::AnalizBirlesikHucre { bolge, sayfa } if bolge == "K12:K13" && sayfa == "Atama"),
         "{e:?}"
     );
     let ileti = e.to_string();
     assert!(ileti.contains("K12:K13"), "{ileti}");
-    assert!(ileti.contains(metinler::BIRLESIK_HUCRE), "{ileti}");
+    assert!(ileti.contains(&metinler::birlesik_hucre()), "{ileti}");
     // Birleştirmesiz aynı dosya okunur.
     oku(&kitap_yaz(&kitap_oku(&b), &[]));
 }

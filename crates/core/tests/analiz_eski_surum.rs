@@ -176,11 +176,16 @@ fn dogrula(fikstur: &[u8], sonuclu: &[u8], b: &Beklenen) {
     assert_eq!(s["farkli_atama"], json!(b.farkli_atama), "farkli_atama");
     assert_eq!(s["analiz_tohumu"], json!(b.analiz_tohumu), "analiz_tohumu");
     assert_eq!(s["parmak_izi"], json!(b.parmak_izi), "parmak_izi");
-    let etiketler: Vec<&str> = s["tabakalar"]
+    // Etiket sonuçta yapıdır (Görev 20d); Türkçe metni `1fb9a63`'ün metniyle aynıdır.
+    let etiketler: Vec<String> = s["tabakalar"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|t| t["etiket"].as_str().unwrap())
+        .map(|t| {
+            serde_json::from_value::<equiset_core::TabakaEtiketi>(t["etiket"].clone())
+                .unwrap()
+                .goster(equiset_core::Dil::Tr)
+        })
         .collect();
     assert_eq!(etiketler, b.tabakalar, "tabaka etiketleri");
     assert_eq!(
@@ -416,22 +421,35 @@ fn v031_diger_other_denge_satiri_gorunur() {
         denge.n_deney,
         denge.n_kontrol
     );
-    let durum: Vec<(Option<&str>, SatirTuru)> = denge
+    // Seçenekler yapıdır (Görev 20d): düz metin "Other" bir değerdir, birleştirilmiş "Diğer"
+    // işaretli düzeydir; Türkçe adları "Other" ve "Diğer".
+    let durum: Vec<(Option<equiset_core::Duzey>, SatirTuru)> = denge
         .satirlar
         .iter()
         .filter(|r| r.degisken == "Durum")
-        .map(|r| (r.duzey.as_deref(), r.tur))
+        .map(|r| (r.duzey.clone(), r.tur))
         .collect();
+    let deger = |s: &str| Some(equiset_core::Duzey::Deger(s.into()));
     assert_eq!(
         durum,
         [
-            (Some("Evet"), SatirTuru::Duzey),
-            (Some("Hayır"), SatirTuru::Duzey),
-            (Some("Other"), SatirTuru::Duzey),
-            (Some("Diğer"), SatirTuru::Duzey),
+            (deger("Evet"), SatirTuru::Duzey),
+            (deger("Hayır"), SatirTuru::Duzey),
+            (deger("Other"), SatirTuru::Duzey),
+            (Some(equiset_core::Duzey::Diger), SatirTuru::Duzey),
         ],
         "Durum satırları"
     );
+    let adlar: Vec<String> = durum
+        .iter()
+        .map(|(d, _)| {
+            d.as_ref()
+                .unwrap()
+                .goster(equiset_core::Dil::Tr)
+                .into_owned()
+        })
+        .collect();
+    assert_eq!(adlar, ["Evet", "Hayır", "Other", "Diğer"]);
     for r in denge.satirlar.iter().filter(|r| r.degisken == "Durum") {
         assert!(
             r.smd.is_some() && r.smd_atama.is_some(),

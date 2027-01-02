@@ -14,7 +14,9 @@
 use serde::{Deserialize, Serialize};
 
 mod en;
+mod en_analiz;
 mod tr;
+mod tr_analiz;
 
 pub use en::EN;
 pub use tr::TR;
@@ -106,6 +108,247 @@ metin_yapilari! {
         grup excel: ExcelMetinleri;
         /// Varsayılan grup adları (`config::VARSAYILAN_ETIKETLER_TR`, `_EN`; spec §12/4).
         grup grup: GrupMetinleri;
+        /// v0.5.0 analiz modunun metinleri (Görev 20d; metin tablosu
+        /// `docs/superpowers/specs/2026-12-21-v050-analiz-metinleri.md`).
+        grup analiz: AnalizMetinleri;
+    }
+
+    /// Analiz modunun metinleri (Görev 20d). Kesin metinler proje sahibinindir (23 Aralık 2026,
+    /// `e582381`; yeni ve değişen metinler 2 Ocak 2027). Analiz Excel'i ve ekrandaki sonuç
+    /// indirme anındaki arayüz dilindedir; iletilerdeki sayfa ve sütun adları dosyadaki adlardır.
+    pub struct AnalizMetinleri {
+        /// Analiz Excel'inin etiketleri ve cümleleri (sayfa adları `SayfaAdlari`'nda).
+        grup excel: AnalizExcelMetinleri;
+        /// Analizi durduran iletiler.
+        grup hata: AnalizHataMetinleri;
+        /// Parametreler okunamadı ayrıntıları (`CoreError::ParametrelerOkunamadi`'ya eklenir).
+        grup okunamadi: AnalizOkunamadiMetinleri;
+        /// Analizin iç hata ayrıntıları (`AnalizHatasi::IcHata`; yalnızca "Ayrıntı" altında).
+        grup ic: AnalizIcMetinleri;
+    }
+
+    /// Analiz Excel'inin metinleri (spec §4.2, §4.3). `{grup1}`, `{grup2}` kullanıcının grup
+    /// adlarıdır; fark her zaman {grup1} − {grup2}.
+    pub struct AnalizExcelMetinleri {
+        // Koruma kuralları.
+        /// K5 ve S4: küçük örnek uyarısı (Özet A1, kalın).
+        metin kucuk_ornek_uyarisi: &'static str;
+        /// K5'in genişlemesi: küçük tabaka uyarısı.
+        metin kucuk_tabaka_uyarisi: &'static str;
+        /// K2: histogram verilmediğinde.
+        metin histogram_yok: &'static str;
+        /// S2: analiz örneğinde denge verilmediğinde.
+        metin analiz_ornegi_dengesi_yok: &'static str;
+        /// K3a/K3b: gizlenen satır sayısı.
+        kalip az_kisili_secenek: fn(u32) -> String => (3);
+        /// K3d: gizlenen tabaka sayısı.
+        kalip k3d_tabaka: fn(u32) -> String => (2);
+        /// K3d: gizlenen "Sonucu olan" hücresi.
+        metin k3d_gizli: &'static str;
+        /// K3e: tabakalama sütunlarının adları (", " ile birleşik, dosya sırasıyla).
+        kalip k3e: fn(&str) -> String => ("A, B");
+        // Ortak etiketler.
+        metin etiket_listede: &'static str;
+        metin etiket_atanan: &'static str;
+        metin etiket_sonuclu: &'static str;
+        metin etiket_analize_giren: &'static str;
+        // Özet.
+        metin etiket_sonuc_sutunu: &'static str;
+        metin etiket_sonuc_turu: &'static str;
+        metin tur_sayi: &'static str;
+        metin tur_evet_hayir: &'static str;
+        metin etiket_analiz_alfa: &'static str;
+        metin etiket_ortalama: &'static str;
+        metin etiket_oran: &'static str;
+        metin etiket_ss: &'static str;
+        metin etiket_g: &'static str;
+        metin neden_kucuk_grup: &'static str;
+        metin neden_sdp_sifir: &'static str;
+        /// Sayı sonucunun etkisi, yönüyle (grup1, grup2).
+        kalip etki: fn(&str, &str) -> String => ("D", "K");
+        /// 0/1 sonucun oran farkı, yönüyle (grup1, grup2).
+        kalip oran_farki: fn(&str, &str) -> String => ("D", "K");
+        metin etiket_p: &'static str;
+        metin etiket_karar: &'static str;
+        metin karar_anlamli: &'static str;
+        metin karar_anlamsiz: &'static str;
+        metin etiket_mc_se: &'static str;
+        metin mc_duyarli: &'static str;
+        /// Güven aralığının etiketi: düzey (1 − α) · 100.
+        kalip aralik: fn(u32) -> String => (95);
+        metin aralik_sinirsiz: &'static str;
+        metin aralik_ikili_yok: &'static str;
+        metin tau_tanimsiz: &'static str;
+        /// Tasarım cümlesi: listedeki kişi N, atanan m, eksik bilgi yüzünden e, rastgele seçimle
+        /// r dışarıda kalan. Sıfır olan neden yazılmaz; ikisi de sıfırsa çağrılmaz.
+        kalip tasarim: fn(u32, u32, u32, u32) -> String => (40, 30, 4, 6);
+        metin iki_katman_a: &'static str;
+        metin iki_katman_b: &'static str;
+        metin iki_katman_b_dusen: &'static str;
+        metin sifir_hipotezi: &'static str;
+        metin aralik_varsayimi: &'static str;
+        metin coklu_karsilastirma: &'static str;
+        /// Sonuç hücresi dolu atanmamış kişi sayısı.
+        kalip atanmayan: fn(u32) -> String => (2);
+        // Ayrılma.
+        metin etiket_genel_ayrilma: &'static str;
+        /// Ayrılma farkı, yönüyle (grup1, grup2).
+        kalip ayrilma_farki: fn(&str, &str) -> String => ("D", "K");
+        metin etiket_ayrilma_p: &'static str;
+        metin etiket_wwc_temkinli: &'static str;
+        metin etiket_wwc_iyimser: &'static str;
+        metin wwc_dusuk: &'static str;
+        metin wwc_yuksek: &'static str;
+        metin etiket_kaynak: &'static str;
+        /// WWC el kitabının künyesi (`analiz::wwc`).
+        metin wwc_kaynak: &'static str;
+        // Analiz örneğinde denge.
+        metin etiket_bilgi: &'static str;
+        metin etiket_secenek: &'static str;
+        metin etiket_smd_atama: &'static str;
+        metin etiket_smd_analiz: &'static str;
+        metin etiket_n_analiz: &'static str;
+        // Tabakalar.
+        metin etiket_tabaka: &'static str;
+        metin etiket_m_s: &'static str;
+        metin etiket_tasarim_agirligi: &'static str;
+        metin etiket_analiz_agirligi: &'static str;
+        /// "Atanan" sütunu, grubun adıyla.
+        kalip atanan_grup: fn(&str) -> String => ("D");
+        /// "Sonucu olan" sütunu, grubun adıyla.
+        kalip sonuclu_grup: fn(&str) -> String => ("D");
+        metin etiket_durum: &'static str;
+        metin dustu: &'static str;
+        metin tire: &'static str;
+        metin dusen_tabaka: &'static str;
+        metin etiket_hesap_disi: &'static str;
+        // Randomizasyon dağılımı.
+        metin dagilim_aciklama: &'static str;
+        metin etiket_sinif_alt: &'static str;
+        metin etiket_sinif_ust: &'static str;
+        metin etiket_siklik: &'static str;
+        metin gozlenen_isareti: &'static str;
+        metin etiket_gozlenen: &'static str;
+        metin etiket_tanimsiz: &'static str;
+        metin dagilim_tau_yok: &'static str;
+        // Parametreler (Anahtar, Açıklama, Değer).
+        metin etiket_anahtar: &'static str;
+        metin etiket_aciklama: &'static str;
+        metin etiket_deger: &'static str;
+        metin p_arac_surumu: &'static str;
+        metin p_atama_zamani: &'static str;
+        metin p_analiz_zamani: &'static str;
+        metin p_dosya_sha256: &'static str;
+        metin p_parmak_izi: &'static str;
+        metin p_analiz_tohumu: &'static str;
+        metin p_b: &'static str;
+        metin p_alfa: &'static str;
+        metin p_sonuc_sutunu: &'static str;
+        metin p_sonuc_turu: &'static str;
+        metin p_on_cekim_deneme: &'static str;
+        metin p_on_cekim_kabul: &'static str;
+        metin p_on_cekim_kabul_orani: &'static str;
+        metin p_on_cekim_farkli: &'static str;
+        metin p_farkli_atama: &'static str;
+        metin p_en_kucuk_p: &'static str;
+        metin p_tanimsiz: &'static str;
+        metin p_ayni_bolunme: &'static str;
+        metin p_dusen_cekilis: &'static str;
+        metin p_sure: &'static str;
+        metin p_denetim_kapsami: &'static str;
+        metin denetim_kapsami: &'static str;
+        /// Analiz JSON'u parçasının açıklaması: parça sırası ve parça sayısı.
+        kalip json_parcasi: fn(usize, usize) -> String => (1, 2);
+    }
+
+    /// Analizi durduran iletiler (spec §4.1 madde 3, 5, 8; §5.4, §5.6, §5.7). `{atama}`,
+    /// `{satir_no}`, `{grup}`, `{tabaka}`, `{neden}`: dosyadaki sayfa ve sütun adları (Görev 20d, S2).
+    pub struct AnalizHataMetinleri {
+        metin surum_desteklenmiyor: &'static str;
+        metin surum_desteklenen: &'static str;
+        /// Atama sayfası yok (yönlendirme): sayfanın dosyadaki adı.
+        kalip sayfa_yok: fn(&str) -> String => ("S");
+        /// Parametreler sayfası yok (yönlendirme): iki dildeki ad, arayüzün dilindeki önce.
+        kalip parametreler_yok: fn(&str) -> String => ("“P” / “Q”");
+        /// `Satır no` sütunu bozulmuş: Atama sayfasının ve sütunun adı.
+        kalip satir_no_gecersiz: fn(&str, &str) -> String => ("A", "R");
+        metin satir_no_yinelenen: &'static str;
+        metin satir_no_tam_sayi_degil: &'static str;
+        metin yeniden_uretilemedi: &'static str;
+        /// Neden: Grup sütununda tanınmayan ad (sütunun adı).
+        kalip grup_taninmiyor: fn(&str) -> String => ("G");
+        /// Neden: sütun düzeni (Atama sayfasının adı).
+        kalip sutunlar_uyusmuyor: fn(&str) -> String => ("A");
+        metin sutun_beklenen: &'static str;
+        metin sutun_bulunan: &'static str;
+        metin sutun_yok: &'static str;
+        /// Sütun düzeni nedeninin sonu: eklenen dört sütunun adları.
+        kalip sonuc_sutunu_en_saga: fn(&str, &str, &str, &str) -> String => ("R", "G", "S", "N");
+        /// Birleştirilmiş hücre (Atama sayfasının adı).
+        kalip birlesik_hucre: fn(&str) -> String => ("A");
+        metin birlesik_hucre_kaldir: &'static str;
+        /// Neden: Grup sütunu yeniden üretimden farklı (sütunun adı).
+        kalip grup_farkli: fn(&str) -> String => ("G");
+        metin grup_dosyada: &'static str;
+        metin grup_uretilen: &'static str;
+        /// Neden: yeniden üretimde çekirdek hatası (satır 12; yönlendirme).
+        metin dosya_degismis: &'static str;
+        metin satir_silmeyin: &'static str;
+        metin m_tutmadi: &'static str;
+        metin veri_ozeti_farkli: &'static str;
+        metin satir: &'static str;
+        metin satir_kucuk: &'static str;
+        metin deger_bosluk: &'static str;
+        metin deger_bos_metin: &'static str;
+        metin deger_tarih: &'static str;
+        metin sayi_degil: &'static str;
+        metin iki_degerli_kod: &'static str;
+        metin ikiden_fazla_secenek: &'static str;
+        metin ve_kalan: &'static str;
+        metin on_cekim_kabul_yok: &'static str;
+        metin deneme: &'static str;
+        metin ic_hata: &'static str;
+    }
+
+    /// Parametreler okunamadı ayrıntıları (`analiz::oku`).
+    pub struct AnalizOkunamadiMetinleri {
+        /// Satırın değeri metin değil: anahtar.
+        kalip deger_metin_degil: fn(&str) -> String => ("k");
+        /// Satır yok: anahtar.
+        kalip satir_yok: fn(&str) -> String => ("k");
+        /// Sürüm metni okunamadı: anahtar, sürüm.
+        kalip surum: fn(&str, &str) -> String => ("k", "x");
+        /// `atama_basliklari` ek sütunlarla bitmiyor.
+        metin ek_sutunlar: &'static str;
+        /// Kimlik sütunu özgün sütunlarda yok: sütunun adı.
+        kalip kimlik: fn(&str) -> String => ("No");
+        /// Aynısı, ad hiçbir yerde yoksa: 1'den sayılan sıra.
+        kalip kimlik_sira: fn(u64) -> String => (3);
+    }
+
+    /// Analizin iç hata ayrıntıları (Görev 20d, f1–f20): yalnızca yazılım hatasında, "Ayrıntı"
+    /// altında görünür.
+    pub struct AnalizIcMetinleri {
+        metin daralt_satir_sayisi: &'static str;
+        kalip daralt_eslesmiyor: fn(&str, &str) -> String => ("A", "B");
+        metin daralt_sayisal_ozet: &'static str;
+        kalip bitir_blok_sayisi: fn(usize, u32) -> String => (99, 100);
+        kalip bitir_blok_sirasi: fn(usize, u32) -> String => (3, 4);
+        kalip bitir_kayit_sayisi: fn(usize, usize, u32) -> String => (3, 99, 100);
+        metin bitir_on_cekim_yok: &'static str;
+        metin sure_isci_yok: &'static str;
+        kalip sure_gecersiz: fn(f64) -> String => (-1.0);
+        metin ornek_maskesi: &'static str;
+        kalip aday_degil: fn(&str) -> String => ("S");
+        metin aday_uzunlugu: &'static str;
+        kalip parmak_izi: fn(&str) -> String => ("e");
+        kalip persons_satiri: fn(u32) -> String => (5);
+        metin grup_sayisi: &'static str;
+        kalip wwc_aralik: fn(&str, f64) -> String => ("genel", 101.0);
+        metin tabakalar_m_s: &'static str;
+        metin dagilim_tutarsiz: &'static str;
+        metin alfa_yazilamadi: &'static str;
+        kalip analiz_json: fn(&str) -> String => ("e");
     }
 
     /// Varsayılan grup adları (spec §4.3, §12/4). Bir dilin çiftine birebir eşit adlar varsayılan
@@ -405,6 +648,12 @@ metin_yapilari! {
         metin parametreler: &'static str;
         metin apa_tr: &'static str;
         metin apa_en: &'static str;
+        /// Analiz Excel'inin sayfaları (v0.5.0, Görev 20d); Parametreler sayfası `parametreler`.
+        metin ozet: &'static str;
+        metin ayrilma: &'static str;
+        metin analiz_denge: &'static str;
+        metin tabakalar: &'static str;
+        metin dagilim: &'static str;
     }
 
     /// APA tablosunun pilot sonrası kesinleşen metinleri (v0.3.1 tasarım §10). Kesin metinler
@@ -467,7 +716,12 @@ alan_sayici!(
     DegerMetinleri,
     HataMetinleri,
     ExcelMetinleri,
-    GrupMetinleri
+    GrupMetinleri,
+    AnalizMetinleri,
+    AnalizExcelMetinleri,
+    AnalizHataMetinleri,
+    AnalizOkunamadiMetinleri,
+    AnalizIcMetinleri
 );
 
 /// Bir metnin iki dildeki biçimi (`TANINAN` satırı).

@@ -6,7 +6,6 @@ pub mod cekim;
 pub mod cikarim;
 pub mod hata;
 pub mod istatistik;
-pub mod metinler;
 pub mod oku;
 pub mod ozet;
 pub mod sonuc;
@@ -26,7 +25,7 @@ pub use cekim::{KosulluCekici, OnCekim, OnCekimDurumu, SureAraligi, SureTahmini,
 pub use cikarim::{
     Aralik, PDegerleri, ayrilma_p_degerleri, en_kucuk_p, epsilon, guven_araligi, mc_se, p_degerleri,
 };
-pub use hata::{AnalizHatasi, SatirNoNedeni};
+pub use hata::{AnalizHatasi, AtamaAdlari, Kimlik, SatirNoNedeni, UretimNedeni};
 pub use istatistik::{CekimKaydi, Kaynak, Ornek, Tau, ayrilma_farki, kaydet, tau};
 pub use oku::{AnalizDosyasi, analiz_dosyasi_oku};
 pub use ozet::{GrupOzeti, analiz_ornegi, analiz_ornegi_dengesi, grup_ozetleri, hedges_g};

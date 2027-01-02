@@ -303,12 +303,14 @@ pub fn sure_tahmini(
         return Err(AnalizHatasi::AnalizOnCekimKabulYok { deneme: d.deneme });
     }
     if isci == 0 {
-        return Err(AnalizHatasi::IcHata("süre tahmini: işçi sayısı 0".into()));
+        return Err(AnalizHatasi::ic("sure_isci_yok", |t| {
+            t.sure_isci_yok.to_string()
+        }));
     }
     if gecen_sn.is_nan() || gecen_sn < 0.0 {
-        return Err(AnalizHatasi::IcHata(format!(
-            "süre tahmini: geçen süre geçersiz ({gecen_sn})"
-        )));
+        return Err(AnalizHatasi::ic("sure_gecersiz", |t| {
+            (t.sure_gecersiz)(gecen_sn)
+        }));
     }
     let deneme = d.deneme as f64;
     let oran = d.kabul as f64 / deneme;

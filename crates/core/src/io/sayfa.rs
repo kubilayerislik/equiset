@@ -26,6 +26,13 @@ pub enum SayfaGorevi {
     Parametreler,
     ApaTr,
     ApaEn,
+    /// Analiz dosyasının sayfaları (v0.5.0, Görev 20d). Analiz dosyasının Parametreler sayfası
+    /// `Parametreler` görevidir. Sonuç dosyası bu görevleri yazmaz (`io::sonuc::sayfa_adlari`).
+    AnalizOzet,
+    AnalizAyrilma,
+    AnalizDenge,
+    AnalizTabakalar,
+    AnalizDagilim,
 }
 
 impl SayfaGorevi {
@@ -38,6 +45,11 @@ impl SayfaGorevi {
             SayfaGorevi::Parametreler => a.parametreler,
             SayfaGorevi::ApaTr => a.apa_tr,
             SayfaGorevi::ApaEn => a.apa_en,
+            SayfaGorevi::AnalizOzet => a.ozet,
+            SayfaGorevi::AnalizAyrilma => a.ayrilma,
+            SayfaGorevi::AnalizDenge => a.analiz_denge,
+            SayfaGorevi::AnalizTabakalar => a.tabakalar,
+            SayfaGorevi::AnalizDagilim => a.dagilim,
         }
     }
 }

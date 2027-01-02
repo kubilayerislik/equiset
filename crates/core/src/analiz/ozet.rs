@@ -167,9 +167,9 @@ pub fn analiz_ornegi_dengesi(
 ) -> Result<BalanceReport, AnalizHatasi> {
     let mut sonuc = t.sonuc.clone();
     if analiz_ornegi.len() != sonuc.atama.gruplar.len() {
-        return Err(AnalizHatasi::IcHata(
-            "analiz örneği maskesinin uzunluğu kişi sayısı değil".into(),
-        ));
+        return Err(AnalizHatasi::ic("ornek_maskesi", |t| {
+            t.ornek_maskesi.to_string()
+        }));
     }
     for (g, &icinde) in sonuc.atama.gruplar.iter_mut().zip(analiz_ornegi) {
         if !icinde {
